@@ -130,21 +130,24 @@ while IFS= read -r script; do
 done < <(find "$REPO_ROOT/yen-cli/commands" -type f 2>/dev/null || true)
 
 # Check for GNU-only patterns not available in BSD/macOS shell tools
+# yen-terminal already holds yen-terminal/customizations, so it is not listed
+# twice; a second entry checked and counted every customization script again.
 BSD_SCAN_DIRS=(
     "$REPO_ROOT/yen-cli"
     "$REPO_ROOT/scripts"
-    "$REPO_ROOT/yen-terminal/customizations"
     "$REPO_ROOT/yen-terminal"
 )
 for BSD_DIR in "${BSD_SCAN_DIRS[@]}"; do
     while IFS= read -r bsd_script; do
         [ -f "$bsd_script" ] || continue
-        SHELL_SCANNED=$((SHELL_SCANNED + 1))
         # Skip self — our grep patterns would match themselves
         [ "$(basename "$bsd_script")" = "03-verify-components.sh" ] && continue
         case "$bsd_script" in
             "$REPO_ROOT/yen-terminal/ghostty/"*) continue ;;
         esac
+        # Count after the skips, so the untracked engine mirror, which a build
+        # fills with its package scripts, cannot change the reported number.
+        SHELL_SCANNED=$((SHELL_SCANNED + 1))
         # sed -i without '' backup extension (GNU form)
         if grep -qE "sed -i [^']" "$bsd_script" 2>/dev/null; then
             fail "GNU sed -i (no backup ext) in $(basename "$bsd_script") — use sed -i '' for BSD"
