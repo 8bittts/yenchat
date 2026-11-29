@@ -87,6 +87,7 @@ struct CommandPaletteView: View {
     @State private var query = ""
     @State private var selectedIndex: UInt?
     @State private var hoveredOptionID: String?
+    @State private var shownRows = CommandPaletteShownRows()
     @FocusState private var isTextFieldFocused: Bool
 
     private var queryBinding: Binding<String> {
@@ -140,12 +141,12 @@ struct CommandPaletteView: View {
     }
 
     var selectedOption: CommandOption? {
-        guard let selectedIndex else { return nil }
-        return if selectedIndex < filteredOptions.count {
-            filteredOptions[Int(selectedIndex)]
-        } else {
-            filteredOptions.last
-        }
+        Self.option(at: selectedIndex, in: filteredOptions)
+    }
+
+    private static func option(at index: UInt?, in options: [CommandOption]) -> CommandOption? {
+        guard let index else { return nil }
+        return index < options.count ? options[Int(index)] : options.last
     }
 
     private func dismiss() {
@@ -161,14 +162,20 @@ struct CommandPaletteView: View {
             .dark
         }
 
+        let _ = shownRows.show(filteredOptions)
+
         VStack(alignment: .leading, spacing: 0) {
             CommandPaletteQuery(query: queryBinding, isTextFieldFocused: _isTextFieldFocused) { event in
+                // SwiftUI keeps this handler from the update that last changed
+                // the field's text, so `filteredOptions` here can be an earlier
+                // list; read the rows on screen from `shownRows` instead.
+                let rows = shownRows.options
                 switch event {
                 case .exit:
                     dismiss()
 
                 case .submit:
-                    guard let selectedOption else {
+                    guard let selectedOption = Self.option(at: selectedIndex, in: rows) else {
                         dismiss()
                         break
                     }
@@ -178,16 +185,16 @@ struct CommandPaletteView: View {
                     selectedOption.action()
 
                 case .move(.up):
-                    if filteredOptions.isEmpty { break }
-                    let current = selectedIndex ?? UInt(filteredOptions.count)
+                    if rows.isEmpty { break }
+                    let current = selectedIndex ?? UInt(rows.count)
                     selectedIndex = (current == 0)
-                        ? UInt(filteredOptions.count - 1)
+                        ? UInt(rows.count - 1)
                         : current - 1
 
                 case .move(.down):
-                    if filteredOptions.isEmpty { break }
+                    if rows.isEmpty { break }
                     let current = selectedIndex ?? UInt.max
-                    selectedIndex = (current >= UInt(filteredOptions.count - 1))
+                    selectedIndex = (current >= UInt(rows.count - 1))
                         ? 0
                         : current + 1
 
@@ -244,12 +251,20 @@ struct CommandPaletteView: View {
         .shadow(radius: 32, x: 0, y: 12)
         .padding()
         .environment(\.colorScheme, scheme)
-        .onChange(of: filteredOptionIDs) { _ in
-            guard let selectedIndex else { return }
-            if filteredOptions.isEmpty {
-                self.selectedIndex = nil
-            } else if selectedIndex >= filteredOptions.count {
-                self.selectedIndex = UInt(filteredOptions.count - 1)
+        .onChange(of: filteredOptionIDs) { ids in
+            // Read `ids`: this closure's `filteredOptions` is the list from
+            // before the change.
+            if ids.isEmpty {
+                selectedIndex = nil
+            } else if let selectedIndex {
+                if selectedIndex >= ids.count {
+                    self.selectedIndex = UInt(ids.count - 1)
+                }
+            } else if !currentQuery.isEmpty {
+                // Rows that arrive after an empty list, with no keystroke
+                // (search results, Hosts answers), get the first row as a
+                // keystroke would.
+                selectedIndex = 0
             }
         }
         .onChange(of: isPresented) { newValue in
@@ -281,6 +296,21 @@ struct CommandPaletteView: View {
         displayedOptions: [CommandOption]?
     ) -> [CommandOption] {
         displayedOptions ?? options
+    }
+}
+
+/// The rows the palette shows, refreshed by every update of the palette view.
+/// YEN publishes a query's rows after the keystroke that changed it (search,
+/// then Hosts rows as answers arrive), and SwiftUI does not rebuild the query
+/// field for that later update. Its handlers read the rows here, so Return
+/// runs the highlighted row on screen, not a row from the previous list.
+/// Not observed: setting it never asks SwiftUI to update the view.
+@MainActor
+private final class CommandPaletteShownRows {
+    private(set) var options: [CommandOption] = []
+
+    func show(_ options: [CommandOption]) {
+        self.options = options
     }
 }
 

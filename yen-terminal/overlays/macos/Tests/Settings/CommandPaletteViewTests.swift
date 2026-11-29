@@ -298,8 +298,24 @@ private struct PaletteHarness {
         spin()
     }
 
+    /// A Down Arrow key press. The palette takes arrows as key equivalents
+    /// (hidden `.keyboardShortcut(.downArrow)` buttons), not as the field
+    /// editor's moveDown: command, so send the key event itself.
     func moveDown() {
-        editor?.doCommand(by: #selector(NSResponder.moveDown(_:)))
+        let down = String(Character(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!))
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.numericPad, .function],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: down,
+            charactersIgnoringModifiers: down,
+            isARepeat: false,
+            keyCode: 0x7D
+        ) else { return }
+        _ = window.performKeyEquivalent(with: event)
         spin()
     }
 
