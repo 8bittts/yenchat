@@ -34,6 +34,9 @@ Dates are the evidence in this doc; the owner docs carry none.
 - Over a tailnet, both Hosts surfaces opened a session on the peer.
   The same session survived a link drop and a Tailscale outage, and its Reconnecting indicator cleared on reattach.
   Discovery and listing also worked by IP with MagicDNS off, and through the open-source daemon beside a stopped Tailscale app.
+  Listing produced exits 10 through 16 through both the peer's Tailscale SSH server and its own sshd, with peer fixtures for 12 and 13; Tailscale SSH signs in by tailnet identity, so 16 comes only from sshd.
+  Through the peer's sshd, an attach returned to the same running session after a Tailscale outage.
+  A remote pane restored at relaunch reattached on its own and rode out a later Tailscale outage.
 - With Tailscale SSH on the peer, its in-band status distinguished missing YEN, an older installation and a missing session.
   A due check produced exit 17, the Hosts approval row and the approval link in the pane.
   A pane advanced when the check cleared immediately.
