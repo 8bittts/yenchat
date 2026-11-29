@@ -86,7 +86,7 @@ case "$skill" in
         CHECK_ID_PATTERN='^(PF|BD|VF|RL)-[0-9][0-9]$'
         ;;
     yen-vendor)
-        CHECK_ID_PATTERN='^(VC|VU|VA|VB|VK)-[0-9][0-9]$'
+        CHECK_ID_PATTERN='^(VC|VU|VA|VK)-[0-9][0-9]$'
         ;;
     yen-deps)
         CHECK_ID_PATTERN='^DP-[0-9][0-9]$'

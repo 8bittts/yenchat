@@ -16,10 +16,6 @@ import { join } from "node:path";
 
 const repoRoot = process.cwd();
 const vendorSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
-const vendorBuildRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/vendor-build.md",
-);
 const vendorCommitRefPath = join(
 	repoRoot,
 	".agents/skills/update-yen/references/vendor-commit.md",
@@ -218,11 +214,10 @@ describe("vendor process guardrails", () => {
 			"name: update-yen",
 			"mirror update rule",
 			"vendor phase",
-			"steps v1 to v5",
+			"steps v1 to v4",
 			"references/vendor-check.md",
 			"references/vendor-update.md",
 			"references/vendor-audit.md",
-			"references/vendor-build.md",
 			"references/vendor-commit.md",
 			"runs from any directory",
 			"cd $home/documents/yenchat",
@@ -239,6 +234,7 @@ describe("vendor process guardrails", () => {
 			"~/.codex/skills/yen-vendor",
 			"claude-commands/yen-vendor.md",
 			"name: yen-vendor",
+			"references/vendor-build.md",
 		]) {
 			expect(skill).not.toContain(retired);
 		}
@@ -320,51 +316,56 @@ describe("vendor process guardrails", () => {
 		).toBe(false);
 	});
 
-	test("skip-build default for non-code bumps documents its classification + zip-follows guards", () => {
-		const skill = readFileSync(vendorSkillPath, "utf8").toLowerCase();
-		const buildRef = readFileSync(vendorBuildRefPath, "utf8").toLowerCase();
-
-		for (const doc of [skill, buildRef]) {
-			// Promoted from optional shortcut to the documented default...
-			expect(doc).toContain("skip-build default for non-code bumps");
-			// ...with the non-code classification (code bumps must NOT skip the gate)...
-			expect(doc).toContain("build.zig");
-			expect(doc).toContain("overlay");
-			// ...and the standalone-bump guard (no /update-yen following → still build).
-			expect(doc).toContain("not following immediately");
-		}
-	});
-
-	test("VB-05 runs the native slice once from VB-01's saved receipt", () => {
-		// After a Ghostty refresh VB-01 skips the xcodebuild slice (no
-		// xcframework), and nothing in the vendor run executed the native suites
-		// before the commit; agents compensated by re-running all 17 component
-		// units after the build (measured 345-375s per run). The vendor build
-		// reference now tees VB-01 and hands the decision to the shared decider.
-		const buildRef = readFileSync(vendorBuildRefPath, "utf8");
+	test("the vendor phase repeats no build or release check", () => {
+		// The release runs its own clean build, component gate, native slice,
+		// artifact scans, AppleScript check and full gates (_docs/00-foundation.md
+		// -> release cost model). A vendor phase that also ran them did each one
+		// twice per /update-yen: a 209 s smoke build, a forced native slice and the
+		// project gates, all repeated minutes later by Steps 4 to 8.
 		const skill = readFileSync(vendorSkillPath, "utf8");
-		expect(buildRef).toContain(
-			"03-verify-components.sh 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/yen-vendor-components.out",
+		expect(
+			existsSync(
+				join(repoRoot, ".agents/skills/update-yen/references/vendor-build.md"),
+			),
+		).toBe(false);
+		for (const ref of [
+			"vendor-check.md",
+			"vendor-update.md",
+			"vendor-audit.md",
+			"vendor-commit.md",
+		]) {
+			const doc = readFileSync(
+				join(repoRoot, ".agents/skills/update-yen/references", ref),
+				"utf8",
+			);
+			for (const releaseWork of [
+				"01-macos-smoke.sh",
+				"build-release.sh",
+				"03-verify-components.sh",
+				"run-native-slice-if-needed.sh",
+				"13-scan-artifact-fingerprints.sh",
+				"16-verify-applescript-if-needed.sh",
+				"-scheme YEN -configuration",
+				"bun run check:full",
+				"bun run build",
+			]) {
+				expect(doc, `${ref} runs ${releaseWork}`).not.toContain(releaseWork);
+			}
+			expect(doc).not.toMatch(/^\| VB-\d\d \|/m);
+		}
+		expect(skill).toContain(
+			"**One build per run.** The vendor phase never compiles.",
 		);
-		expect(buildRef).toContain("| VB-05 |");
-		expect(buildRef).toContain(
-			"bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh yen-vendor",
-		);
-		expect(buildRef).toContain("SKIP|native-slice-vb05|");
-		expect(buildRef).toContain("RAN|native-slice-vb05|forcing the slice:");
-		expect(skill).toContain("run-native-slice-if-needed.sh yen-vendor");
-		expect(buildRef).not.toContain("Components verified (post-build");
+		expect(skill).toContain("Release Step 5's clean build is the only compile");
 	});
 
 	test("saved-output eval checks reject a file from an earlier run", () => {
-		// VB-02 passed on a smoke log at a fixed path, so a run that never
-		// started the build (or whose nohup never launched) could pass on
-		// yesterday's SMOKE_EXIT_CODE=0. Every saved-file check now tests -nt
-		// against the run id file that `begin` writes.
+		// A check that reads a saved file at a fixed path can pass on an earlier
+		// run's output. Every saved-file check tests -nt against the run id file
+		// that `begin` writes.
 		const checks: Array<[string, string]> = [
 			[".agents/skills/update-yen/references/vendor-check.md", "| VC-01 |"],
 			[".agents/skills/update-yen/references/vendor-update.md", "| VU-01 |"],
-			[".agents/skills/update-yen/references/vendor-build.md", "| VB-02 |"],
 			[".agents/skills/update-yen/references/zip-build.md", "| BD-03 |"],
 		];
 		for (const [rel, rowId] of checks) {
@@ -423,16 +424,6 @@ describe("vendor process guardrails", () => {
 		}
 		expect(vendor).toContain("YEN_VENDOR_SKIP_TOOLCHAIN_PREFLIGHT");
 		expect(validate).toContain("YEN_SKIP_ZIG_VERSION_CHECK");
-	});
-
-	test("VB-04 saves the AppleScript receipt it tells the agent to read", () => {
-		// eval-phase.sh deletes a passing check's log, so a bare VB-04 left no
-		// RAN|verifier| or SKIP|verifier| line to judge and forced a second run.
-		const buildRef = readFileSync(vendorBuildRefPath, "utf8");
-		expect(buildRef).toContain(
-			"16-verify-applescript-if-needed.sh 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/yen-vendor-applescript.out",
-		);
-		expect(buildRef).toContain("in that saved receipt, not by exit 0");
 	});
 
 	test("vendor rollback preflight reads the rollback ledger against the compare range", () => {
@@ -1039,28 +1030,26 @@ describe("vendor manifest is the single roster", () => {
 		}
 	});
 
-	test("the project gates are one VB-03 check, so a failed gate cannot be masked", () => {
+	test("the required gates are one RL-04 check, so a failed gate cannot be masked", () => {
 		// eval-phase.sh summary keeps the latest result per check ID. Recording each
-		// gate as its own VB-03 line let a later passing gate hide an earlier failure.
-		const buildRef = readFileSync(
-			join(repoRoot, ".agents/skills/update-yen/references/vendor-build.md"),
+		// gate as its own line lets a later passing gate hide an earlier failure.
+		const releaseRef = readFileSync(
+			join(repoRoot, ".agents/skills/update-yen/references/zip-release.md"),
 			"utf8",
 		);
-		const row = buildRef
+		const row = releaseRef
 			.split("\n")
-			.find((line) => line.startsWith("| VB-03 |"));
+			.find((line) => line.startsWith("| RL-04 |"));
 		expect(row).toBeDefined();
-		expect(row).not.toContain("recorded separately");
 		for (const gate of [
-			"bun run check &&",
-			"bun run build &&",
-			"bun run test:policy &&",
-			"bun run test:prod &&",
-			"react-doctor",
-			"bun test --parallel=8",
+			"set -o pipefail;",
+			"bun run check:full &&",
+			"react-doctor@latest . --verbose --scope changed --base main",
+			"tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-gates.out",
 		]) {
 			expect(row).toContain(gate);
 		}
+		expect(releaseRef).toContain("never record each gate as its own check");
 	});
 
 	test("vendor summary template has a row for every manifest vendor", () => {
@@ -1182,6 +1171,8 @@ describe("eval-phase.sh fails closed", () => {
 		try {
 			const cases: Array<[string, string]> = [
 				["yen-vendor", "VG1"],
+				// The vendor phase has no build step, so its retired VB- prefix is gone.
+				["yen-vendor", "VB-01"],
 				["update-yen", "SMOKE-01"],
 				["yen-deps", "VC-01"],
 				["yen-deps", "DP1"],
@@ -1250,12 +1241,12 @@ describe("eval-phase.sh fails closed", () => {
 			const r = run(script, [
 				"check",
 				"yen-vendor",
-				"VB-03",
+				"VA-02",
 				"later step fails",
 				"command env true; exit 7",
 			]);
 			expect(r.status).toBe(7);
-			expect(r.stdout).toContain("[FAIL] VB-03");
+			expect(r.stdout).toContain("[FAIL] VA-02");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -1298,7 +1289,7 @@ describe("eval-phase.sh fails closed", () => {
 			);
 			writeFileSync(
 				evalFileFor(root, "yen-vendor"),
-				`${'{"ts":"x","check_id":"VB-01","desc":"post-midnight ok","pass":true}'}\n`,
+				`${'{"ts":"x","check_id":"VA-01","desc":"post-midnight ok","pass":true}'}\n`,
 			);
 
 			const r = run(script, ["summary", "yen-vendor"]);
@@ -1348,7 +1339,7 @@ describe("eval-phase.sh fails closed", () => {
 			);
 			writeFileSync(
 				evalFileFor(root, "yen-vendor"),
-				`${'{"ts":"x","check_id":"VB-01","desc":"only check today","pass":true}'}\n`,
+				`${'{"ts":"x","check_id":"VA-01","desc":"only check today","pass":true}'}\n`,
 			);
 
 			const r = run(script, ["summary", "yen-vendor"]);
@@ -1362,17 +1353,22 @@ describe("eval-phase.sh fails closed", () => {
 
 	// A verdict is about ONE RUN, but the eval file is keyed to the DAY. Without a
 	// run id the summary reported the latest result per check ID across every run
-	// that day, so an earlier run's compile gate counted as this run's evidence.
+	// that day, so an earlier run's checks counted as this run's evidence.
 	test("a later run does not inherit an earlier run's checks", () => {
 		const { root, script } = sandbox();
 		try {
 			run(script, ["begin", "yen-vendor"]);
 			expect(
-				run(script, ["check", "yen-vendor", "VB-02", "compile gate", "true"])
-					.status,
+				run(script, [
+					"check",
+					"yen-vendor",
+					"VA-02",
+					"vendor-output suites",
+					"true",
+				]).status,
 			).toBe(0);
 
-			// A second run that only does a check phase must not borrow VB-02.
+			// A second run that only does a check phase must not borrow VA-02.
 			run(script, ["begin", "yen-vendor"]);
 			run(script, ["check", "yen-vendor", "VC-01", "upstream check", "true"]);
 
@@ -1381,7 +1377,7 @@ describe("eval-phase.sh fails closed", () => {
 				"Total checks (latest result per check ID): 1",
 			);
 			expect(r.stdout).toContain("from earlier runs today excluded");
-			expect(r.stdout).not.toContain("VB-02");
+			expect(r.stdout).not.toContain("VA-02");
 			expect(r.status).toBe(0);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -1438,7 +1434,7 @@ describe("eval-phase.sh fails closed", () => {
 		// One definition per skill. Two copies could drift so that `check` accepts
 		// an ID the summary then silently drops — the bug this gate exists for.
 		expect(
-			script.match(/CHECK_ID_PATTERN='\^\(VC\|VU\|VA\|VB\|VK\)/g)?.length,
+			script.match(/CHECK_ID_PATTERN='\^\(VC\|VU\|VA\|VK\)/g)?.length,
 		).toBe(1);
 		expect(
 			script.match(/CHECK_ID_PATTERN='\^\(PF\|BD\|VF\|RL\)/g)?.length,

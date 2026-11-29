@@ -8,6 +8,8 @@ Recovery patterns for the `/update-yen` vendor phase. Each entry names the sympt
 
 **`[3a/5]` pair tripwire fired** — upstream edited a file a whole-file overlay replaces. Port the change into `yen-terminal/overlays/` (including symbols upstream's tests need), rerun with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` so the manifest re-pins, and confirm the port survived with `git status --porcelain -- yen-terminal/overlays` before the build. A missing overlay or counterpart is structural and not waivable.
 
+**Release Step 5 fails to compile after a vendor bump** — the vendor phase runs no build, so a range that breaks the compile shows up here, usually as a Swift isolation error or `Cannot find type` for an API upstream renamed. Fix the overlay source or patch pair (`vendor-audit.md` Layer 1 rules, never the build tree), and iterate with `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local` until it prints `BUILD COMPLETE (local)`. Commit the repair as `vendor: repair <what>`, push it, and restart the release from Step 0.
+
 **Zig build flake (`uucode_build_tables: FileNotFound`)** — a shared or half-cleaned `.zig-cache`. Do a full `trash yen-terminal/ghostty/.zig-cache` (keep `.yen-zig-global-cache`), then rebuild from the canonical checkout.
 
 **Ghostty build hangs or the xcframework is stale after an update** — `trash yen-terminal/ghostty/macos/*.xcframework` and rebuild with `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local`. Never run `zig build` directly after a vendor update.

@@ -167,7 +167,23 @@ describe("zip process guardrails", () => {
 		expect(release).toContain("missing copy in either layer fails generation");
 	});
 
-	test("release commit validation survives the required notes follow-up", () => {
+	test("release notes ride in the release commit, with no follow-up commit", () => {
+		// A separate notes commit repeated the generator, the web build, the push
+		// and the production deploy that Step 8 already runs for the release.
+		const skill = readFileSync(zipSkillPath, "utf8");
+		const release = readFileSync(zipReleaseRefPath, "utf8");
+		expect(release).toContain(
+			"Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path",
+		);
+		expect(release).toContain("| RL-04 |");
+		for (const doc of [skill, release]) {
+			expect(doc).not.toContain("docs: publish v<version> release notes");
+			expect(doc).not.toContain("follow-up commit");
+		}
+		expect(release.match(/git push origin HEAD:main/g)?.length).toBe(1);
+	});
+
+	test("release commit validation reads history, not HEAD", () => {
 		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
 		const release = readFileSync(zipReleaseRefPath, "utf8").toLowerCase();
 		const verifier = readFileSync(zipAgentVerifierPath, "utf8");
@@ -610,7 +626,7 @@ describe("release-process gotchas stay documented", () => {
 	test("the push-HEAD ignoreCommand trap is documented in every zip surface", () => {
 		for (const rel of [".agents/skills/update-yen/references/zip-release.md"]) {
 			const doc = readFileSync(join(repoRoot, rel), "utf8");
-			expect(doc).toContain("Push the release-notes commit ALONE");
+			expect(doc).toContain("The release commit is the HEAD of the push");
 			// The mechanism, not just the instruction — an instruction without a
 			// reason gets optimized away by the next person in a hurry.
 			expect(doc).toMatch(/HEAD commit of a push/);
@@ -997,9 +1013,9 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 	// each case proves both directions: skipped when covered, forced otherwise.
 	function sandbox(
 		step4: string | null,
-		opts: { stale?: boolean; gateExit?: number; skill?: string } = {},
+		opts: { stale?: boolean; gateExit?: number } = {},
 	) {
-		const skill = opts.skill ?? "update-yen";
+		const skill = "update-yen";
 		const root = mkdtempSync(join(tmpdir(), "update-yen6a-"));
 		const scriptDir = join(root, ".agents/skills/update-yen/scripts");
 		const telemetry = join(root, "tmp/skill-telemetry");
@@ -1084,30 +1100,12 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 		expect(r.invoked).toBe("mode=always");
 	});
 
-	test("/yen-vendor VB-05 reads its own receipt and run id through the skill argument", () => {
-		// A Ghostty bump removes the xcframework, so /yen-vendor's pre-build gate
-		// skips the slice too; the same decider serves it from yen-vendor-*.out so
-		// the vendor run does not re-run all 17 units by hand after the build.
-		const skipped = run(sandbox(`${RAN}\n${PASS}\n`, { skill: "yen-vendor" }), [
-			"yen-vendor",
-		]);
-		expect(skipped.status).toBe(0);
-		expect(skipped.stdout).toContain(
-			`SKIP|native-slice-vb05|Step 4 already ran it: ${RAN}`,
-		);
-		expect(skipped.invoked).toBeNull();
-
-		// The zip receipt must not satisfy a vendor decision, or one skill's run
-		// would borrow the other's evidence.
-		const crossed = run(sandbox(`${RAN}\n${PASS}\n`), ["yen-vendor"]);
-		expect(crossed.status).toBe(0);
-		expect(crossed.stdout).toContain(
-			"RAN|native-slice-vb05|forcing the slice:",
-		);
-		expect(crossed.invoked).toBe("mode=always");
-
-		const unknown = run(sandbox(null), ["yen-ship"]);
-		expect(unknown.status).toBe(2);
+	test("the decider takes no arguments, so no other namespace can borrow its receipt", () => {
+		// The vendor phase runs no native slice, so the decider serves Step 6a only.
+		const vendor = run(sandbox(`${RAN}\n${PASS}\n`), ["yen-vendor"]);
+		expect(vendor.status).toBe(2);
+		expect(vendor.invoked).toBeNull();
+		expect(vendor.stderr).toContain("takes no arguments");
 	});
 });
 

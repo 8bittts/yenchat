@@ -78,7 +78,7 @@ bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-agent-work
 
 Asserts that all five artifacts above are actually staged, and fails when any is missing.
 Run it AFTER Step 7a — it is not a mid-phase probe.
-It previously passed on both branches (staged, or "staging deferred"), so it could not fail for the reason it existed; `tests/120` now drives it in a sandbox to keep a failing path.
+`tests/120` drives it in a sandbox to prove it can fail.
 
 ## Eval Checks
 
@@ -89,4 +89,4 @@ It previously passed on both branches (staged, or "staging deferred"), so it cou
 | VF-03 | Release staging passes | `bash $HOME/Documents/yenchat/scripts/07-stage-release.sh` |
 | VF-04 | Native slice covered exactly once: Step 6a forces it only when Step 4's saved receipt from this run shows it did not run | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh` |
 
-**Commit any vendor bump BEFORE release Step 0.** `07-stage-release.sh` stages only `public/stable/*`, `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and `package.json`. It does **not** stage `yen-terminal/.*-baseline`, `yen-terminal/VENDOR_INFO.txt` or `_docs/04-security.md`. If the vendor phase ran without its own commit first, the release ships from an engine whose baseline is untracked, and the release commit will look complete while those files sit dirty. Step V5 exists for exactly this — do not skip it just because the release follows.
+**Commit any vendor bump BEFORE release Step 0.** `07-stage-release.sh` stages only `public/stable/*`, `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and `package.json`. It does **not** stage `yen-terminal/.*-baseline`, `yen-terminal/VENDOR_INFO.txt` or `_docs/04-security.md`. If the vendor phase ran without its own commit first, the release ships from an engine whose baseline is untracked, and the release commit will look complete while those files sit dirty. Step V4 exists for exactly this — do not skip it just because the release follows.

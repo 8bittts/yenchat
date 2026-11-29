@@ -1,6 +1,6 @@
-# Vendor Commit (Step V5)
+# Vendor Commit (Step V4)
 
-Commit only after Step V4 passed: the compile gate, the project gates, and the eval checks. Never commit a vendor bump that did not build.
+Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no build and no project gates of its own. Release Step 5 compiles this commit minutes later, and Step 8 runs the `AGENTS.md` Required Gates on the tree that holds it before anything ships. The commit must exist and be pushed first, because Step 1's release window accepts a Ghostty baseline behind upstream only from a clean, pushed `vendor:` commit.
 
 ## Stage Explicitly
 
@@ -8,17 +8,17 @@ Stage what changed, by name. Baselines are the run's output; overlays, the pair 
 
 ```bash
 git -C $HOME/Documents/yenchat status --porcelain
-git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays _docs/04-security.md
+git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt _docs/04-security.md
 # plus every file a repair touched (apply-overlays.sh, scripts/lib/patches/, tests/, docs)
 git -C $HOME/Documents/yenchat diff --cached --name-status
 ```
 
 Confirm no sensitive files are staged (`.env*`, keys, credentials) and that `git status --porcelain` shows nothing left behind.
-Step V4's `bun run build` gate often rewrites `lib/csp/generated-inline-script-hashes.ts`; a vendor bump ships no web change, so restore it with `git -C $HOME/Documents/yenchat checkout -- lib/csp/generated-inline-script-hashes.ts` before VK-02 ([09-quality](../../../../_docs/09-quality.md) § Web Quality Baselines, CSP).
+A changed baseline digest line can trip gitleaks `generic-api-key`, so run `gitleaks git --pre-commit --staged --no-banner` and require `no leaks found`.
 
 ## Commit and Push
 
-Subject: `vendor: update <vendor-list> to <versions>` — for example `vendor: update ghostty to e8aa0986` or `vendor: update ghostty, yazi, fd to latest`. Body bullets name the upstream range, any overlay repair, and the gates that ran with their positive results. No AI attribution. Never put `[deploy]` in the subject; a vendor bump is native-only.
+Subject: `vendor: update <vendor-list> to <versions>` — for example `vendor: update ghostty to e8aa0986` or `vendor: update ghostty, yazi, fd to latest`. Body bullets name the upstream range, any overlay repair, and the V2 and V3 receipts with their positive results. No AI attribution. Never put `[deploy]` in the subject; a vendor bump is native-only.
 
 ```bash
 git -C $HOME/Documents/yenchat commit -F <message-file>
@@ -47,7 +47,7 @@ Keep a summary for the final `/update-yen` report. All 8 vendors get a row every
 | zmx | Current | v1.0.1 | — |
 ```
 
-For Ghostty, also state: commits ahead; whether overlays applied cleanly and what was repaired or retired; the compile gate used and its result; every `RECEIPT gate=... result=PASS` line with its unit counts (a result is read from a positive field, never from a missing string); whether `manual/16-verify-applescript-if-needed.sh` ran; new Xcode targets or embedded bundles.
+For Ghostty, also state: commits ahead; whether overlays applied cleanly and what was repaired or retired; every V2 and V3 `RECEIPT gate=... result=PASS` line with its unit counts (a result is read from a positive field, never from a missing string); new Xcode targets or embedded bundles. The Step 12 release summary adds the Step 5 compile and the VF-01 AppleScript result for this bump.
 
 ## Upstream Changelog
 

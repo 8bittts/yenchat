@@ -1,15 +1,26 @@
 # Release Phase (Steps 8-12)
 
-## Step 8: Commit
+## Step 8: Release Notes, Gates and Commit
 
-### 8a. Review Staged Changes
+The release commit carries the release artifacts Step 7a staged, both release-notes copy layers, the generated notes and the CSP hashes, so one push and one production deploy publish the build and its notes.
+
+### 8a. Write Both Copy Layers
+
 ```bash
 git diff --cached --stat
-git diff --cached
 ```
 
-The public SEO gate checks the new version against the generated weekly history before commit.
-Prepare its factual copy in `RELEASE_COPY` and update any source-preview wording before running the repository gates.
+The public release notes voice (blog.yen.chat/releases) comes from the hand-curated `lib/release-notes/release-notes-copy.ts`, merged by `scripts/gen-release-notes.ts` over the terse commit line. Builds from before the open-source history come from the frozen `lib/release-notes/release-ledger.ts`, so a regeneration must still report every earlier week; a run that prints far fewer weeks than `/release` shows is the ledger not being read, and `tests/161` fails on it. A maintenance build with no user-facing change goes in `RELEASE_EXCLUDE` instead of `RELEASE_COPY`. See `_docs/10-gtm.md` -> "Release Notes".
+
+1. Write the factual line for `v<version>` in `RELEASE_COPY`; the public SEO gate checks it against the generated weekly history.
+2. Create or refresh the current Monday-start `RELEASE_WEEK_COPY` story in the same file. Write it for the person considering the update: establish the meaningful theme or user situation, name the most important concrete improvements, and close on why YEN is better to use or worth downloading. Break the story into blank-line-separated paragraphs (a literal `\n\n` in the string) — the page renders one `<p>` per paragraph, so a missing break ships a wall of text; target 2-3 paragraphs for a substantial week, 1-2 for a thin one. Lead with the change a person would feel, address them in the second person, and prefer one concrete detail over a category. Keep it specific and proportional to the evidence; do not concatenate every build into a feature inventory. No invented benefits, emojis, hype, exclamation-mark marketing, upstream engine name, or retired runtimes. Missing copy in either layer fails generation; do not weaken that gate.
+
+**Trace every claim.** Each sentence in `RELEASE_COPY` and the week story must trace to a commit message or diff in the release range; for a vendor bump, read the upstream compare range, not the vendor commit subject. Drop any clause that adds a benefit the change does not state (for example a bug the change never mentions fixing).
+
+Feature documentation is not part of the release commit. A user-facing change updates its owner docs (`_docs/12-commands.md`, `_docs/13-desktop-features.md`, the field guide at yen.chat/#guide, `public/llms.txt`) in its own commit, and the vendor commit carries `_docs/04-security.md`.
+
+### 8b. Generate Against the Pending Commit
+
 The generator reads the ship date from Git history.
 To give it the pending bump, use a temporary bare repository with the staged release tree, the intended subject, and the same author date as the release commit:
 
@@ -25,15 +36,26 @@ git --git-dir="$release_history" update-ref HEAD "$release_draft"
 GIT_DIR="$release_history" bun scripts/gen-release-notes.ts
 ```
 
-Run the required gates and stage the release artifacts, current public copy, generated notes, and CSP hashes by path.
-After committing, regenerate from the real history and verify that the data matches before pushing.
-Step 11 publishes the finished weekly story.
-Never `git add .` or `git add -A`.
+Every Bash-tool call is a fresh shell, so save `release_history`, `release_subject` and `release_date` to a scratch file for 8d.
+The generator prints curated and fallback counts and warns on typo'd keys; confirm the new version and every week use curated copy.
 
-### 8b. Commit
+### 8c. Gates (RL-04)
+
+Run the `AGENTS.md` Required Gates once, as the single RL-04 check, on the final tree. The tree holds the `vendor:` commit, so this is also that commit's web gate. Its `bun run build` refreshes the CSP inline-script hashes for the new notes.
+Chain the gates with `&&` in one check; never record each gate as its own check, because `eval-phase.sh summary` keeps only the latest result per check ID and a later pass would hide an earlier failure.
+Read the counts from the saved `tmp/skill-telemetry/update-yen-gates.out`, because `eval-phase.sh` deletes a passing check's own log.
+
+### 8d. Stage and Commit
+
+Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path; Step 7a already staged the release artifacts. Never `git add .` or `git add -A`.
+
 ```bash
 GIT_AUTHOR_DATE="$release_date" git commit -m "$release_subject"
+bun scripts/gen-release-notes.ts
+git status --porcelain
 ```
+
+The regeneration from the real history must leave the tree clean. A changed `release-notes-data.ts` means the commit's date or subject differs from the draft; amend before pushing. Then trash the draft repository.
 
 Commit message rules:
 - Format: `v<version>: <concise description> [deploy]`
@@ -62,38 +84,17 @@ git push origin HEAD:main
 Claude Code runners must pass `dangerouslyDisableSandbox: true` on this Bash call. Its sandbox heuristic can block default-branch pushes even when broad permissions are enabled.
 Keep the push on its own Bash call: a guard hook refuses any line that carries a ` -f` argument after the push, so a following `cut -f1` on the same line fails the call.
 
+**The release commit is the HEAD of the push.** `vercel.json`'s `ignoreCommand` evaluates only the **HEAD commit of a push**, not every commit in it. If a commit without `[deploy]` lands on top of the release commit in the same push, Vercel cancels the build, and the new `version.json`, appcast and release notes never reach production. This is silent: the release commit shows `[deploy]`, the push succeeds, and only the live site is wrong. If it does happen, the fix is an empty `[deploy]` commit to re-trigger.
+
 Only push after:
 1. Commit is clean (Step 8)
 2. DMG is accessible (Step 9)
 3. All verification passed (Steps 6-7)
 4. The release commit includes `[deploy]` so Vercel rebuilds `yen.chat/stable/*`
 
-## Step 11: Publish Release Notes + Feature Documentation
+## Step 11: Verify Production
 
-**Release notes — REQUIRED on every `/update-yen`, never "if applicable":**
-
-The public release notes voice (blog.yen.chat/releases) comes from the hand-curated `lib/release-notes/release-notes-copy.ts` (`RELEASE_COPY`), merged by `scripts/gen-release-notes.ts` over the terse commit line. The ship date comes from this release's `version.json` bump commit (Step 8), so notes ship as a short follow-up commit right after the release. Builds from before the open-source history come from the frozen `lib/release-notes/release-ledger.ts`, so a regeneration must still report every earlier week; a run that prints far fewer weeks than `/release` shows is the ledger not being read, and `tests/161` fails on it. A maintenance build with no user-facing change goes in `RELEASE_EXCLUDE` instead of `RELEASE_COPY`. See `_docs/10-gtm.md` -> "Release Notes".
-
-1. Check the factual line for `v<version>` in `RELEASE_COPY`, then create or refresh the current Monday-start `RELEASE_WEEK_COPY` story in `lib/release-notes/release-notes-copy.ts`. Write the weekly story for the person considering the updates: establish the meaningful theme or user situation, name the most important concrete improvements, and close on why YEN is better to use or worth downloading. Break the story into blank-line-separated paragraphs (a literal `\n\n` in the string) — the page renders one `<p>` per paragraph, so a missing break ships a wall of text; target 2-3 paragraphs for a substantial week, 1-2 for a thin one. Write it so the reader wants to try it: lead with the change a person would feel, address them in the second person, and prefer one concrete detail over a category. Keep it specific and proportional to the evidence; do not concatenate every build into a feature inventory. No invented benefits, emojis, hype, exclamation-mark marketing, upstream engine name, or retired runtimes. Missing copy in either layer fails generation; do not weaken that gate.
-2. From repo root: `bun scripts/gen-release-notes.ts` then `bun run build` (refreshes CSP inline-script hashes). The generator prints curated/fallback counts and warns on typo'd keys; confirm the new version uses curated copy.
-**Push the release-notes commit ALONE.** `vercel.json`'s `ignoreCommand` evaluates only the **HEAD commit of a push**, not every commit in it. If any commit without `[deploy]` lands on top of the notes commit in the same push, Vercel cancels the build and the regenerated `release-notes-data.ts` never reaches production — `/release` keeps serving the previous version while `version.json` and the appcast already show the new one. This is silent: the notes commit shows `[deploy]`, the push succeeds, and only the live page is wrong. It happened on v1.160, where a `vendor:` commit was pushed alongside the notes. If it does happen, the fix is an empty `[deploy]` commit to re-trigger.
-
-3. Commit + push `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts`, and `lib/csp/generated-inline-script-hashes.ts` as `docs: publish v<version> release notes [deploy]`, with the same push rule as Step 10.
-
-**Feature documentation (if applicable):** if this release also includes new user-facing features or vendor updates:
-- Update `_docs/05-infrastructure.md` (desktop build workflow / overlay rules)
-- Update `_docs/04-security.md` (vendor overlap + bundled inventory)
-- Update `_docs/12-commands.md` and `_docs/13-desktop-features.md` when command surfaces or UX changed
-- Update the field guide at yen.chat/#guide when public behavior changes
-- Update `scripts/04-verify-branding.sh` and matching doc check counts when new release checks are added
-
-Skip only the feature-docs subsection for a bugfix-only release; the release-notes subsection is never skipped.
-
-**Trace every claim.** Each sentence in `RELEASE_COPY` and the week story must trace to a commit message or diff in the release range; for a vendor bump, read the upstream compare range, not the vendor commit subject. Drop any clause that adds a benefit the change does not state (for example a bug the change never mentions fixing). Check the generated `/release` page for the new text after production is READY.
-
-## Step 11b: Verify Production
-
-The notes commit is the HEAD of the last push, so it is the deploy that must reach production. Verify it by exact SHA, never by the latest deployment:
+Verify the pushed release commit by exact SHA, never by the latest deployment:
 
 ```bash
 S=$(git rev-parse HEAD)
@@ -141,15 +142,16 @@ On the `v<version>` GitHub Release of `8bittts/yenchat` (nothing is pruned; olde
 
 ## Eval Checks
 
-RL-01 binds its match to the version in `public/stable/version.json`; a release commit from history cannot satisfy it. RL-03 is a read-only publication assertion after Step 10.
+RL-04 runs at Step 8c, before the commit. RL-01 binds its match to the version in `public/stable/version.json`; a release commit from history cannot satisfy it. RL-03 is a read-only publication assertion after Step 10.
 
 It must not push a second time.
 
 | Check ID | Description | Command |
 |----------|-------------|---------|
-| RL-01 | The release commit for this version carries the deploy suffix | `v="$(jq -r .version public/stable/version.json)"; git log --extended-regexp --grep="^v${v}: .*\\[deploy\\]$" -1 --format=%s \| /usr/bin/grep -qE "^v${v}: .*\\[deploy\\]$"` (binds the match to `version.json`'s version, so an older release commit cannot satisfy it; the newest match is still read after the required notes follow-up, without an early-closing pipe) |
+| RL-01 | The release commit for this version carries the deploy suffix | `v="$(jq -r .version public/stable/version.json)"; git log --extended-regexp --grep="^v${v}: .*\\[deploy\\]$" -1 --format=%s \| /usr/bin/grep -qE "^v${v}: .*\\[deploy\\]$"` (binds the match to `version.json`'s version, so an older release commit cannot satisfy it; the newest match is still read when a commit lands on top, without an early-closing pipe) |
 | RL-02 | DMG served with HTTP 200 | `test "$(curl -sIL -o /dev/null -w '%{http_code}' "$(jq -r .url public/stable/version.json)")" = 200` |
 | RL-03 | Published remote matches local HEAD | `test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main \| awk 'NR == 1 {print $1}')"` |
+| RL-04 | Every required gate passed, in one check | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check:full && bunx react-doctor@latest . --verbose --scope changed --base main ) 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-gates.out` |
 
 ## Local Mode
 

@@ -100,10 +100,9 @@ should_run_component_xcode_regression() {
     sorted_paths=$(mktemp)
 
     # Anchor on the last RELEASE commit ("v1.167: ... [deploy]"), not on any
-    # commit carrying [deploy]. That marker also rides web-only deploys — most
-    # reliably the "docs: publish v<version> release notes [deploy]" commit that
-    # every /update-yen pushes immediately AFTER the release, plus routine package
-    # bumps. Anchoring on [deploy] therefore moved the window past the native
+    # commit carrying [deploy]. That marker also rides web-only deploys, such as
+    # release-notes and docs commits and routine package bumps. Anchoring on
+    # [deploy] therefore moved the window past the native
     # changes the release had just shipped, and the gate reported "no native
     # macOS changes" for work that was never covered by the native slice.
     last_deploy_ref=$(git -C "$REPO_ROOT" log -n 1 --format=%H -E --grep='^v[0-9]+\.[0-9]+: ' 2>/dev/null || true)

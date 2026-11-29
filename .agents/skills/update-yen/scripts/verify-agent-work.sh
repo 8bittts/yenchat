@@ -69,8 +69,8 @@ check_verify() {
 check_release() {
     echo "--- Release Agent Checks ---"
 
-    # Step 11 deliberately places the required release-notes commit after the
-    # version commit, so validate the newest matching release commit in history.
+    # Validate the newest matching release commit in history, not HEAD, so a
+    # commit that lands on top of the release cannot hide a missing one.
     release_msg="$(cd "$REPO_ROOT" && git log --extended-regexp --grep="$RELEASE_COMMIT_REGEX" -1 --format=%s 2>/dev/null || true)"
     if [ -n "$release_msg" ]; then
         note_pass "Commit message format correct: ${release_msg}"

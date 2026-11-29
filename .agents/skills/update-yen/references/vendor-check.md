@@ -18,7 +18,7 @@ Decide from positive fields, never from an absent string:
 
 - `Behind:` and `Unknown:` counts in the Summary say what needs an update.
 - `Errors:` must be `0`.
-- Exit code `0` = all current: record VC-01, skip Steps V2 to V5, and start the release at Step 0. `1` = one or more behind or unknown: continue to Step V2. Anything else, or no `Summary` banner, is a check failure.
+- Exit code `0` = all current: record VC-01, skip Steps V2 to V4, and start the release at Step 0. `1` = one or more behind or unknown: continue to Step V2. Anything else, or no `Summary` banner, is a check failure.
 
 `RECEIPT gate=14-vendor ... result=FAIL` is expected in check mode whenever a vendor is behind; Step V2 turns it green.
 

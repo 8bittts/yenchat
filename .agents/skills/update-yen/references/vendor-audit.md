@@ -6,13 +6,14 @@ The audit decides whether upstream changes break YEN's customizations. Record on
 
 **Question:** did every `apply-overlays.sh` patch apply, and does the script re-apply idempotently?
 
-The update run already applied overlays once. Re-run it to prove idempotency, then run the overlay regression suite:
+The update run already applied overlays once. Re-run it to prove idempotency (VA-01), then run the vendor-output suites (VA-02), the tests that read what a vendor run writes:
 
 ```bash
 bash $HOME/Documents/yenchat/yen-terminal/apply-overlays.sh
-bun test tests/45-overlay-patching.test.ts
+cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts
 ```
 
+`tests/45` covers the overlays and patches, `tests/119` the baselines, manifest and recorded build inputs, and `tests/171` the license notice against the engine's pinned dependencies. They are the vendor commit's only tests, because the release runs the full component gate and the full suite on the tree that contains it.
 `tests/45` proves apply/idempotence/fail-closed behavior. It does not replace semantic review when upstream touches AppKit hit testing, coordinate conversion, responder-chain focus, or local event monitors.
 
 **If a patch failed (anchor drift):** repair with the smallest change that restores the gate, then re-run only Step V2.
@@ -71,17 +72,12 @@ Confirm before continuing: every `NSPoint` is used in the coordinate space it wa
 
 New command-palette actions merge into `TerminalCommandPaletteCatalog.swift`; preserve the overlay's `actionCatalog` / `PaletteActionDescriptor` groupings.
 
-## Layer 5: Compile Gate Selection (HARD GATE)
+## Layer 5: Compile Risk
 
-After a Ghostty refresh, or whenever `YENKit.xcframework` is missing or incomplete, or the Xcode project or a linked package changed, Step V4's local smoke build is the compile gate. Do not run it here and again in Step V4.
+**Question:** what in the range can break the compile?
 
-For non-Ghostty updates with an intact xcframework, a standalone compile check is a valid early gate, judged by its positive result line and exit code — never by the absence of `error:`:
-
-```bash
-xcodebuild -project $HOME/Documents/yenchat/yen-terminal/ghostty/macos/YEN.xcodeproj -scheme YEN -configuration Debug -sdk macosx build 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/yen-vendor-xcodebuild.out | /usr/bin/grep -E '\*\* BUILD (SUCCEEDED|FAILED) \*\*|error:'
-```
-
-`** BUILD SUCCEEDED **` is the pass. Common failures: Swift concurrency isolation, renamed upstream APIs, new `@MainActor` requirements, transient Zig fetch flakes (retry), and coordinate/responder bugs that compile cleanly (caught only in Layer 4).
+Name it from the Layer 4 review: Swift concurrency isolation, renamed upstream APIs, new `@MainActor` requirements, Zig std renames that reach `.old`/`.new` payloads, and bool-to-enum config migrations. Coordinate and responder bugs compile cleanly, so Layer 4 is the only gate for them.
+The vendor phase runs no build. Release Step 5's clean build is the one compile in the run and the compile gate for this bump; a failure there follows the compile repair entry in `vendor-troubleshooting.md`.
 
 ## Layer 6: Decision and Documentation
 
@@ -89,6 +85,7 @@ xcodebuild -project $HOME/Documents/yenchat/yen-terminal/ghostty/macos/YEN.xcode
 2. Skill docs — if upstream-source, forge-adapter, parity-harness, or vendor-gate behavior changed, update the `/update-yen` `SKILL.md` and the affected `references/vendor-*.md` in the same commit.
 3. Memory — a new pattern (anchor shape, API shift, retirement) goes into the `vendor-workflow` memory file, not the `MEMORY.md` index.
 4. Baselines — already written by the vendor scripts.
+5. License notice — when VA-02's `tests/171` reports a stale pin, an engine dependency moved: run `bun scripts/gen-third-party-notices.ts`, then VA-02 again, and stage `yen-terminal/customizations/notices/ThirdPartyComponents.txt` with the vendor commit.
 
 ### Overlay Retirement Checklist
 
@@ -116,6 +113,6 @@ Re-run `bun test tests/45-overlay-patching.test.ts` afterwards, and run `bun run
 | Check ID | Description | Command |
 |----------|-------------|---------|
 | VA-01 | Overlays re-apply idempotently | `bash $HOME/Documents/yenchat/yen-terminal/apply-overlays.sh` |
-| VA-02 | Overlay patch regression gate | `bun test tests/45-overlay-patching.test.ts` |
+| VA-02 | Vendor-output suites pass: overlays, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts` |
 | VA-03 | Branding clean, with a `result=PASS` receipt | `bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh` |
 | VA-04 | Every required layer has a recorded finding | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |

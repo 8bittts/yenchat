@@ -64,7 +64,7 @@ Checks every vendor in `scripts/lib/vendor-manifest.sh` for upstream updates. `-
 Default behavior:
 - Exit 0: every vendor is current. Proceed to build phase.
 - Missing vendor binary: run `bash $HOME/Documents/yenchat/scripts/14-vendor.sh`, then restart `/update-yen` from Step 0.
-- Behind/unknown vendor: run the vendor phase again (Steps V1 to V5, including its audit), then restart from Step 0.
+- Behind/unknown vendor: run the vendor phase again (Steps V1 to V4, including its audit), then restart from Step 0.
 
 Read a non-zero exit from the `Summary` block, because three different states produce it:
 - `Behind: 1` for Ghostty with a `Release Window` block reading `Refused: <reason>` means upstream moved after the vendor phase ran and the baseline did not qualify: the reason names the dirty file, the non-`vendor:` subject, the age past the window, or the unpushed commit. Fix that condition or run the vendor phase again; there is no env override.
