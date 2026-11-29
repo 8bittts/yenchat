@@ -1028,7 +1028,7 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 		const marker = join(root, "gate-invoked");
 		writeFileSync(
 			join(root, "scripts/03-verify-components.sh"),
-			`#!/bin/bash\necho "mode=\${YEN_COMPONENT_XCODE_REGRESSION_MODE:-unset}" > "${marker}"\nexit ${opts.gateExit ?? 0}\n`,
+			`#!/bin/bash\necho "mode=\${YEN_COMPONENT_XCODE_REGRESSION_MODE:-unset} args=$*" > "${marker}"\nexit ${opts.gateExit ?? 0}\n`,
 		);
 		const runId = join(telemetry, `${skill}-eval-run.id`);
 		writeFileSync(runId, "run");
@@ -1085,7 +1085,7 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 			const r = run(sandbox(step4, opts));
 			expect(r.status).toBe(0);
 			expect(r.stdout).toContain("RAN|native-slice-6a|forcing the slice:");
-			expect(r.invoked).toBe("mode=always");
+			expect(r.invoked).toBe("mode=always args=--native-slice-only");
 		});
 	}
 
@@ -1097,7 +1097,42 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 			),
 		);
 		expect(r.status).toBe(1);
-		expect(r.invoked).toBe("mode=always");
+		expect(r.invoked).toBe("mode=always args=--native-slice-only");
+	});
+
+	test("the component gate's slice-only mode declares and runs the native slice alone", () => {
+		// Step 6a forces the slice after Step 4 already ran the other 16 units on
+		// the same sources, so the forced run must not repeat them.
+		const r = spawnSync(
+			"bash",
+			[componentVerificationPath, "--native-slice-only"],
+			{
+				cwd: repoRoot,
+				encoding: "utf8",
+				env: { ...process.env, YEN_COMPONENT_XCODE_REGRESSION_MODE: "off" },
+			},
+		);
+		const out = `${r.stdout}${r.stderr}`;
+		// With the slice switched off its one declared unit cannot run, so the
+		// receipt must fail closed instead of passing an empty run.
+		expect(r.status).not.toBe(0);
+		expect(out).toContain("SKIP|xcode-regression|");
+		expect(out).toContain(
+			"RECEIPT gate=03-verify-components-native-slice ran=0 skipped=1 declared=1 result=FAIL",
+		);
+		for (const unit of [
+			"shell-compat",
+			"regression-tests",
+			"overlay-recurrence",
+		]) {
+			expect(out).not.toContain(`|${unit}|`);
+		}
+
+		const usage = spawnSync("bash", [componentVerificationPath, "--bogus"], {
+			cwd: repoRoot,
+			encoding: "utf8",
+		});
+		expect(usage.status).toBe(2);
 	});
 
 	test("the decider takes no arguments, so no other namespace can borrow its receipt", () => {
