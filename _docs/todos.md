@@ -25,18 +25,11 @@ Routine releases and vendor updates run through `/update-yen`.
 
 Use YEN 1.294 or later on the attaching Mac and a disposable session on the peer.
 
-- [ ] Under a due Tailscale SSH check, leave the pane waiting for at least one minute before approving.
-  Confirm the link appears once, the same pane attaches, and a later link drop returns to the same running session.
-  On a separate due check, deny approval and confirm the attach stops with exit 17.
-- [ ] Through the peer's Tailscale SSH server, induce a partial listing in a disposable fixture.
-  Confirm the valid rows remain visible and the listing reports an error.
-- [ ] Drop the connection to a disposable session, end that session locally on the peer, and reconnect through Tailscale SSH.
-  Keep the link down through the 30-second retry interval and check the tab's reconnecting indicator.
-  Confirm the pane explains that the session ended and waits for Return once the link returns.
-- [ ] Use a temporary known-hosts file with a mismatched key for the test peer.
-  Confirm listing exits 15 and Hosts reports the change without modifying the user's trust settings.
+- [ ] On a due Tailscale SSH check, open the approval page and look for a way to deny the request.
+  If the page offers one, deny it and confirm the attach stops with exit 17.
+  If it offers none, close this item with that finding, because the deadline path already stopped with exit 17 on a real tailnet.
 
-Record the observed outcomes in the commit that closes each item.
+Record the observed outcome in the commit that closes the item.
 
 ---
 ## WATCH
