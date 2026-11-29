@@ -82,7 +82,7 @@ tsconfig.tsbuildinfo
 # Agent session state and local task metadata. Not source, and the web build reads none of it.
 .claude/
 
-# YEN agent skills. The web build reads none of them, and excluding them lets /ship classify a
+# YEN agent skills. The web build reads none of them, and excluding them lets /ship-it classify a
 # skill-only commit as not deploy-relevant instead of spending a production build on it. The
 # operator's global configuration backups live in the 8leeai repo under `_global/`, not here.
 /.agents/
