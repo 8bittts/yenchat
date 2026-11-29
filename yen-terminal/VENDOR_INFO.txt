@@ -2,9 +2,9 @@ Ghostty Source Code (Vendored for YEN)
 =====================================
 
 Vendored from: https://github.com/ghostty-org/ghostty
-Version: c4b980bff796ec248a395241593779c5bfa08a29
-Commit: c4b980bff796ec248a395241593779c5bfa08a29
-Vendored Date: 2026-11-28
+Version: 0d43d591093121b80775a17db5986c411b7308a7
+Commit: 0d43d591093121b80775a17db5986c411b7308a7
+Vendored Date: 2026-11-29
 License: MIT
 
 Structure
@@ -17,4 +17,4 @@ Building
 --------
 cd yen-terminal && ./customizations/build-release.sh
 
-Updated: 2026-11-28 to c4b980bff796ec248a395241593779c5bfa08a29 (c4b980bff796ec248a395241593779c5bfa08a29)
+Updated: 2026-11-29 to 0d43d591093121b80775a17db5986c411b7308a7 (0d43d591093121b80775a17db5986c411b7308a7)
