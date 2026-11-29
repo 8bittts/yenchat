@@ -83,7 +83,7 @@ For local mode, the smoke helper applies the same non-shipping defaults automati
 **Build-phase single source:** the build-step list below is the only copy of it. `~/.claude/commands/update-yen.md` and its backup are pointers to this skill, so a step count, description, or skip-behavior change is made here and nowhere else; `_docs/05-infrastructure.md` owns the xcframework and Zig/Xcode workaround mechanics.
 
 The build script prints 9 numbered steps, `[1/9]` to `[9/9]`:
-1. Validate environment (Xcode, Zig, Go), signing access, and positive notarization credentials for shipping builds.
+1. Validate environment (Xcode, Zig, gettext), signing access, and positive notarization credentials for shipping builds.
 2. Skip the internal vendor gate when `--skip-vendor` is set, but always run vendor-audit doc validation and the configurable pre-build component gate.
 3. Clean artifacts in full mode; local mode preserves caches but removes the prior local `YEN.app`.
 4. Verify prerequisites and auto-sync version mirrors if mismatched.

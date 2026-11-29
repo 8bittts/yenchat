@@ -78,19 +78,6 @@ if [ -f "$ZIG_ZON" ] && [ "${YEN_SKIP_ZIG_VERSION_CHECK:-}" != "1" ]; then
 fi
 
 # ============================================================================
-# CHECK GO
-# ============================================================================
-
-if ! command -v go &> /dev/null; then
-    echo "  ✗ Go not found"
-    echo "    Install Go: brew install go"
-    exit 1
-fi
-
-GO_VERSION=$(go version | awk '{print $3}')
-echo "  ✓ Go installed: $GO_VERSION"
-
-# ============================================================================
 # CHECK GETTEXT TOOLS (locale catalog rebranding)
 # ============================================================================
 
