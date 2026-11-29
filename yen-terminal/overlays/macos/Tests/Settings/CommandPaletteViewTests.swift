@@ -157,6 +157,25 @@ struct CommandPaletteViewTests {
         #expect(ran == ["hosts:session"])
     }
 
+    /// Measured in the app: after "hostss" (no rows) and Backspace, the Hosts
+    /// rows showed with none highlighted, and Return ran nothing.
+    @MainActor
+    @Test func returnRunsTheFirstRowWhenRowsFollowAnEmptyList() throws {
+        var ran: [String] = []
+        let feed = CommandPaletteFeed(ran: { ran.append($0) }) { query in
+            query == "hosts" ? ["hosts:session", "hosts:refresh"] : []
+        }
+        let palette = try PaletteHarness(feed: feed)
+        defer { palette.close() }
+
+        palette.type("hostss")
+        palette.deleteBackward()
+        #expect(feed.displayed.map(\.id) == ["hosts:session", "hosts:refresh"])
+        palette.pressReturn()
+
+        #expect(ran == ["hosts:session"])
+    }
+
     /// The arrow keys move through the rows on screen, including rows that
     /// arrived after the last keystroke.
     @MainActor
@@ -281,6 +300,11 @@ private struct PaletteHarness {
 
     func moveDown() {
         editor?.doCommand(by: #selector(NSResponder.moveDown(_:)))
+        spin()
+    }
+
+    func deleteBackward() {
+        editor?.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
         spin()
     }
 
