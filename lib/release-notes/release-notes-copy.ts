@@ -17,6 +17,8 @@
 
 // version -> curated public summary.
 export const RELEASE_COPY: Record<string, string> = {
+	"1.298":
+		"In the terminal engine, an event meant for a pane that already closed can no longer reach a new pane, so a new pane no longer closes or reports its program as exited because of the old one. Memory held by a closed pane's pending clipboard requests and folder changes is now freed, and an update a pane sends while YEN is busy is no longer lost.",
 	"1.297":
 		"Choose YEN > Check for Updates to bring the check, its progress and the result into a Software Update window. You can reopen the same window during a download. If a check times out, Retry finishes the failed session before checking again.",
 	"1.296":

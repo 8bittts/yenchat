@@ -1,8 +1,8 @@
 {
-  "version": "1.297",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.297/yen-1297.dmg",
-  "sha256": "de9340e791028129f1b5af60b557cd60e8adeb2fe3be5d533b60456e1893db7c",
-  "notes": "Show manual update checks and recover after timeouts",
+  "version": "1.298",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.298/yen-1298.dmg",
+  "sha256": "6690bed42eede52bf721c0bc827e798366ea949208c20dbb2616661bc7b00be1",
+  "notes": "Closed panes no longer affect new ones",
   "minOS": "27.0",
   "releaseDate": ""
 }
