@@ -43,6 +43,46 @@ const versionUtilsPath = join(repoRoot, "scripts/lib/version-utils.sh");
 const vendorAuditPath = join(repoRoot, "_docs/04-security.md");
 
 describe("release script hardening", () => {
+	test("every tool the build preflight requires has a build-time caller", () => {
+		// validate-environment.sh stops a build at [1/9] when a required tool is
+		// missing, so a requirement nothing calls fails a build for no reason.
+		const preflight = readFileSync(
+			join(repoRoot, "yen-terminal/customizations/validate-environment.sh"),
+			"utf8",
+		);
+		const required = [
+			...new Set(
+				[...preflight.matchAll(/command -v ([a-z][a-z0-9_-]*)/g)].map(
+					(match) => match[1] as string,
+				),
+			),
+		];
+		expect(required.length).toBeGreaterThan(0);
+
+		const listed = spawnSync("git", ["ls-files", "--", "*.sh"], {
+			cwd: repoRoot,
+			encoding: "utf8",
+		});
+		expect(listed.status).toBe(0);
+		const buildScripts = listed.stdout
+			.split("\n")
+			.filter((path) => /^(scripts|yen-terminal)\//.test(path))
+			.filter((path) => !path.endsWith("/validate-environment.sh"));
+		expect(buildScripts.length).toBeGreaterThan(0);
+		const code = buildScripts
+			.map((path) => readFileSync(join(repoRoot, path), "utf8"))
+			.join("\n")
+			.split("\n")
+			.filter((line) => !/^\s*#/.test(line))
+			.join("\n");
+
+		const uncalled = required.filter(
+			(tool) =>
+				!new RegExp(`(^|[;&|(!]|\\$\\()\\s*${tool}(\\s|$)`, "m").test(code),
+		);
+		expect(uncalled).toEqual([]);
+	});
+
 	test("in-app docs branding rejects lineage while public plaintext may credit Ghostty", () => {
 		const script = readFileSync(brandingVerifyPath, "utf8");
 		const start = script.indexOf("LINEAGE_PATTERN=");
