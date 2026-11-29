@@ -7,7 +7,8 @@
 # update-yen-components.out, because eval-phase.sh deletes a passing check's
 # own log; this script reads that receipt. A Ghostty vendor bump removes
 # YENKit.xcframework, so Step 4 records SKIP there and the build is the first
-# point at which the slice can run at all.
+# point at which the slice can run at all. The forced run is slice-only: Step 4
+# already ran the other component units on the same sources.
 #
 # Usage: run-native-slice-if-needed.sh   (takes no arguments)
 # Bash 3.2 compatible.
@@ -53,4 +54,4 @@ else
     reason="${reason:-no RAN|xcode-regression line in Step 4 output}"
 fi
 echo "RAN|${LABEL}|forcing the slice: $reason"
-YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash "$REPO_ROOT/scripts/03-verify-components.sh"
+YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash "$REPO_ROOT/scripts/03-verify-components.sh" --native-slice-only

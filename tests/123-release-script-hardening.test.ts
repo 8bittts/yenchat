@@ -154,10 +154,13 @@ exit "$ISSUES"
 			"_docs/todos.md",
 		]);
 		expect(unrelated.status).toBe(1);
-		const gate = readFileSync(
-			join(repoRoot, "scripts/03-verify-components.sh"),
-			"utf8",
-		);
+		// The slice lives in a library the gate sources, so read both.
+		const gate = [
+			"scripts/03-verify-components.sh",
+			"scripts/lib/component-xcode-regression.sh",
+		]
+			.map((rel) => readFileSync(join(repoRoot, rel), "utf8"))
+			.join("\n");
 		expect(gate).toContain(
 			'source "$REPO_ROOT/scripts/lib/native-component-paths.sh"',
 		);
@@ -747,6 +750,15 @@ describe("branding gate upstream-path coverage", () => {
 // ---------------------------------------------------------------------------
 describe("guardrail suites are wired into the release path", () => {
 	const componentsPath = join(repoRoot, "scripts/03-verify-components.sh");
+	// The native slice lives in a library the gate sources for both its full
+	// run and its --native-slice-only run.
+	const readGateAndSlice = () =>
+		[
+			componentsPath,
+			join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
+		]
+			.map((path) => readFileSync(path, "utf8"))
+			.join("\n");
 
 	test("every process/gate suite is in the pre-build regression list", () => {
 		const script = readFileSync(componentsPath, "utf8");
@@ -773,7 +785,7 @@ describe("guardrail suites are wired into the release path", () => {
 	});
 
 	test("the xcodebuild regression slice emits positive evidence, not a missing string", () => {
-		const script = readFileSync(componentsPath, "utf8");
+		const script = readGateAndSlice();
 
 		// This replaces a source-text guardrail that asserted the SKIP marker
 		// existed. That guardrail was green on the very run that produced an
@@ -806,12 +818,10 @@ describe("guardrail suites are wired into the release path", () => {
 	});
 
 	test("auto-mode change detection anchors on the last release, not any [deploy]", () => {
-		const script = readFileSync(componentsPath, "utf8");
+		const script = readGateAndSlice();
 
-		// [deploy] rides web-only deploys too — most reliably the
-		// "docs: publish v<version> release notes [deploy]" commit that every /update-yen
-		// pushes right AFTER the release, plus routine "chore: update packages
-		// [deploy]" bumps. Anchoring on it moved the comparison window past native
+		// [deploy] rides web-only deploys too, such as release-notes and docs
+		// commits and routine "chore: update packages [deploy]" bumps. Anchoring on it moved the comparison window past native
 		// work, so the gate reported "no native macOS changes" for code the native
 		// slice had never covered. Measured on real history: v1.164 shipped with 8
 		// native files shadowed, including command-palette sources AND their tests,

@@ -357,7 +357,14 @@ describe("zip process guardrails", () => {
 	});
 
 	test("component xcode regression gate is explicit and auto-scoped", () => {
-		const script = readFileSync(componentVerificationPath, "utf8");
+		// The slice lives in a library the gate sources, so read both.
+		const script = [
+			readFileSync(componentVerificationPath, "utf8"),
+			readFileSync(
+				join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
+				"utf8",
+			),
+		].join("\n");
 		const buildRef = readFileSync(zipBuildRefPath, "utf8").toLowerCase();
 		const scriptsReadme = readFileSync(scriptsReadmePath, "utf8").toLowerCase();
 

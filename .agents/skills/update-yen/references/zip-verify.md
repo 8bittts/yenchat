@@ -4,7 +4,7 @@
 
 ### 6a. Native Regression Slice, Only If Step 4 Did Not Run It (REQUIRED Decision)
 
-A Ghostty vendor bump cleans `YENKit.xcframework`, so Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step 5 rebuilds it, so this is the only point in such a release where the slice can run at all; skipping it ships the command-palette, browser, keyboard, and utility-window suites unexecuted. When Step 4 did run the slice, the forced invocation re-runs all 17 component units and repeats Step 4 for no added coverage.
+A Ghostty vendor bump cleans `YENKit.xcframework`, so Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step 5 rebuilds it, so this is the only point in such a release where the slice can run at all; skipping it ships the command-palette, browser, keyboard, and utility-window suites unexecuted. When Step 4 did run the slice, forcing it again repeats Step 4 for no added coverage.
 
 Run Step 6a only through VF-04, which makes the decision from Step 4's saved receipt (`tmp/skill-telemetry/update-yen-components.out`, written by BD-02's `tee`):
 
@@ -13,11 +13,13 @@ bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/run-native-slice-
 ```
 
 - `SKIP|native-slice-6a|Step 4 already ran it: RAN|xcode-regression|suites=<n> executed=<N>` — the receipt is from this run, passed, and executed at least one test; quote the line and move on.
-- `RAN|native-slice-6a|forcing the slice: <reason>` — any other state, including a `SKIP|xcode-regression|<reason>` line, no passing `RECEIPT`, no saved file, or a file older than this run's `begin`. The script then runs the forced gate:
+- `RAN|native-slice-6a|forcing the slice: <reason>` — any other state, including a `SKIP|xcode-regression|<reason>` line, no passing `RECEIPT`, no saved file, or a file older than this run's `begin`. The script then runs the slice alone:
 
 ```bash
-YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh
+YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh --native-slice-only
 ```
+
+`--native-slice-only` runs only the `xcode-regression` unit, under its own roster (`scripts/lib/units/03-verify-components-native-slice.units`), and ends in `RECEIPT gate=03-verify-components-native-slice ran=1 skipped=0 declared=1 result=PASS`. Step 4 already ran the other 16 units on the same sources, so they do not run twice.
 
 Never type the forced invocation by hand after Step 4 recorded `RAN|xcode-regression`. Exit 0 required. A green failure-detection run below does NOT cover the native suites.
 

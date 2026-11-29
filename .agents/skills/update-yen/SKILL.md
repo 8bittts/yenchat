@@ -39,7 +39,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 - **One release commit and push.** The weekly story, the generated notes and the CSP hashes ride in the `v<version>` commit, so one push and one production deploy publish the build and its notes.
 - `/update-yen local` skips the deps phase, the vendor phase, signing, notarization, DMG, and upload, and uses `scripts/native/01-macos-smoke.sh --local` as the canonical non-shipping loop
 - `YEN_PREBUILD_COMPONENT_GATE_MODE=off` when Step 4 already ran verification
-- `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` runs Step 4's native `xcodebuild` slice only when native macOS files or the tracked Ghostty baseline changed since the latest `[deploy]` release; set `always` to force it. A cleaned xcframework skips it; Step 6a (VF-04) then forces the slice after Step 5, and only then: when Step 4's saved receipt shows `RAN|xcode-regression|`, 6a skips instead of re-running all 17 component units
+- `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` runs Step 4's native `xcodebuild` slice only when native macOS files or the tracked Ghostty baseline changed since the latest `[deploy]` release; set `always` to force it. A cleaned xcframework skips it; Step 6a (VF-04) then forces the slice after Step 5, and only then: when Step 4's saved receipt shows `RAN|xcode-regression|`, 6a skips; otherwise it runs the slice alone with `--native-slice-only`, never the other 16 units again
 
 ## Mode Routing
 

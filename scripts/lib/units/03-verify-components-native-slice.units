@@ -1,0 +1,3 @@
+# Units for scripts/03-verify-components.sh --native-slice-only.
+# The full run's roster is 03-verify-components.units.
+xcode-regression
