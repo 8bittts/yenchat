@@ -1,8 +1,8 @@
 {
-  "version": "1.300",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.300/yen-1300.dmg",
-  "sha256": "285dd598403e404ce6f5c7cac8d2a84e48a8aee5611209cb33e89d28a7afa5d7",
-  "notes": "Token menu shows Fable, Cursor and Grok Bot",
+  "version": "1.301",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.301/yen-1301.dmg",
+  "sha256": "1d838d3b880e3ed17573200af4fa2eb246e32527a44e6dc2e2d7995b19d573e2",
+  "notes": "Maintenance rebuild with no user-facing changes",
   "minOS": "27.0",
   "releaseDate": ""
 }
