@@ -18,6 +18,19 @@ struct TokenPlanMeter: Codable, Equatable, Sendable, Identifiable {
     }
 
     func isCurrent(at now: Date) -> Bool { reset.map { $0 > now } ?? true }
+
+    /// The pools a connected Cursor key reports (`TokenPlanClient`): Cursor's billing cycle, as one
+    /// pool or two, and the Grok Bot week. Grok's row shows them after its own subscription reading.
+    static let cursorLabels = ["Cursor models", "Cursor other models", "Cursor all models", "Cursor included"]
+    static let grokBotLabel = "Grok Bot weekly"
+
+    /// Grok's row also carries the Cursor and Grok Bot pools of a connected Cursor key.
+    static func merging(cursor: [TokenPlanMeter], into local: [TokenTool: [TokenPlanMeter]]) -> [TokenTool: [TokenPlanMeter]] {
+        guard !cursor.isEmpty else { return local }
+        var plans = local
+        plans[.grok, default: []] += cursor
+        return plans
+    }
 }
 
 extension TokenTool {
@@ -27,7 +40,7 @@ extension TokenTool {
         switch self {
         case .claude: labels = ["Weekly", "Fable weekly"]
         case .codex: labels = ["Weekly"]
-        case .grok: labels = ["Grok weekly", "Grok subscription"]
+        case .grok: labels = ["Grok weekly", "Grok subscription"] + TokenPlanMeter.cursorLabels + [TokenPlanMeter.grokBotLabel]
         case .openCode: labels = []
         }
         return labels.compactMap { label in readings.first { $0.label == label && $0.isCurrent(at: now) } }
@@ -77,13 +90,25 @@ enum TokenLocalPlans {
         return id
     }
 
-    static func claude(home: URL, now: Date) -> [TokenPlanMeter] {
+    /// Claude Code's cache of its last usage answer, only when it belongs to the signed-in account.
+    private static func claudeCache(home: URL) -> TokenRecord.Object? {
         guard let bytes = try? Data(contentsOf: home.appendingPathComponent(".claude.json")),
               let obj = try? JSONSerialization.jsonObject(with: bytes) as? TokenRecord.Object,
               let cache = obj["cachedUsageUtilization"] as? TokenRecord.Object,
               let account = cache["accountUuid"] as? String, !account.isEmpty,
-              (obj["oauthAccount"] as? TokenRecord.Object)?["accountUuid"] as? String == account,
-              let usage = cache["utilization"] as? TokenRecord.Object,
+              (obj["oauthAccount"] as? TokenRecord.Object)?["accountUuid"] as? String == account else { return nil }
+        return cache
+    }
+
+    /// When Claude Code last fetched usage for the signed-in account (`TokenClaudeUsage`).
+    static func claudeFetched(home: URL) -> Date? {
+        guard let stamp = claudeCache(home: home)?["fetchedAtMs"] as? NSNumber, CFGetTypeID(stamp) != CFBooleanGetTypeID(),
+              stamp.doubleValue.isFinite, stamp.doubleValue > 0 else { return nil }
+        return Date(timeIntervalSince1970: stamp.doubleValue / 1000)
+    }
+
+    static func claude(home: URL, now: Date) -> [TokenPlanMeter] {
+        guard let usage = claudeCache(home: home)?["utilization"] as? TokenRecord.Object,
               let rows = usage["limits"] as? [TokenRecord.Object] else { return [] }
         return rows.compactMap { row in
             let label: String

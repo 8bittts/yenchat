@@ -1,9 +1,178 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import YEN
 
 struct TokenPlanUsageTests {
+    /// Cursor's dashboard service as a fixture: the key exchange, the billing cycle and the Grok Bot week.
+    private static func cursorClient(period: String, bot: String = #"{"hasNonZeroIncludedLimit":true,"usagePercent":81,"nextResetTimestampUtc":"2030-03-17T00:00:00Z"}"#) -> TokenPlanClient {
+        TokenPlanClient { request in
+            let body: String
+            switch request.url?.lastPathComponent {
+            case "exchange_user_api_key": body = #"{"accessToken":"fixture-session"}"#
+            case "GetCurrentPeriodUsage": body = period
+            case "GetSandUsageStatus": body = bot
+            default: throw URLError(.unsupportedURL)
+            }
+            let response = try #require(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+    }
+
+    @Test func connectionKeepsThreeIndependentPools() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let client = TokenPlanClient { request in
+            #expect(request.url?.host == "api2.cursor.sh")
+            #expect(request.httpMethod == "POST")
+            #expect(request.httpBody == Data("{}".utf8))
+            let path = try #require(request.url?.lastPathComponent)
+            let expectedHeader = path == "exchange_user_api_key" ? "Bearer fixture-key" : "Bearer fixture-session"
+            #expect(request.value(forHTTPHeaderField: "Authorization") == expectedHeader)
+            let body: String
+            switch path {
+            case "exchange_user_api_key": body = #"{"accessToken":"fixture-session"}"#
+            case "GetCurrentPeriodUsage":
+                body = #"{"billingCycleEnd":"1900000000000","planUsage":{"autoPercentUsed":0,"apiPercentUsed":42}}"#
+            case "GetSandUsageStatus":
+                body = #"{"hasNonZeroIncludedLimit":true,"usagePercent":81,"nextResetTimestampUtc":"2030-03-17T00:00:00Z"}"#
+            default: throw URLError(.unsupportedURL)
+            }
+            let response = try #require(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+        let pools = try await client.read(key: "fixture-key")
+        #expect(!pools.partial)
+        #expect(pools.meters.map(\.label) == ["Cursor models", "Cursor other models", "Grok Bot weekly"])
+        #expect(pools.meters.map(\.percent) == [0, 42, 81])
+        #expect(pools.meters.allSatisfy { $0.isCurrent(at: now) })
+        #expect(pools.meters.allSatisfy { !$0.isCurrent(at: Date(timeIntervalSince1970: 2_000_000_000)) })
+    }
+
+    @Test func independentWeeklyResponseSurvivesMonthlyOutage() async throws {
+        let client = TokenPlanClient { request in
+            let exchange = request.url?.lastPathComponent == "exchange_user_api_key"
+            let monthly = request.url?.lastPathComponent == "GetCurrentPeriodUsage"
+            let body = exchange ? #"{"accessToken":"fixture"}"# : #"{"hasNonZeroIncludedLimit":true,"usagePercent":0}"#
+            let response = try #require(HTTPURLResponse(url: request.url!, statusCode: monthly ? 503 : 200, httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+        let pools = try await client.read(key: "fixture-key")
+        #expect(pools.partial)
+        #expect(pools.meters.map(\.label) == ["Grok Bot weekly"])
+        #expect(pools.meters.map(\.percent) == [0])
+    }
+
+    @MainActor @Test func aDroppedRequestKeepsTheLastReadingAndARejectedKeyClearsIt() async throws {
+        enum Reply { case reading, outage, rejected }
+        let reply = OSAllocatedUnfairLock(initialState: Reply.reading)
+        let client = TokenPlanClient { request in
+            let state = reply.withLock { $0 }
+            if state == .outage { throw URLError(.notConnectedToInternet) }
+            let body: String
+            switch request.url?.lastPathComponent {
+            case "exchange_user_api_key": body = #"{"accessToken":"fixture-session"}"#
+            case "GetSandUsageStatus": body = #"{"hasNonZeroIncludedLimit":true,"usagePercent":81}"#
+            default: body = #"{"planUsage":{"totalPercentUsed":12}}"#
+            }
+            let response = try #require(HTTPURLResponse(url: request.url!, statusCode: state == .rejected ? 401 : 200,
+                                                        httpVersion: nil, headerFields: nil))
+            return (Data(body.utf8), response)
+        }
+        let connection = TokenPlanConnection(client: client, savedKey: { "fixture-key" }, connected: true)
+        func refresh(_ next: Reply) async throws {
+            reply.withLock { $0 = next }
+            connection.refresh(force: true)
+            while connection.loading { try await Task.sleep(for: .milliseconds(5)) }
+        }
+        try await refresh(.reading)
+        #expect(connection.meters.map(\.label) == ["Cursor included", "Grok Bot weekly"])
+        // A laptop waking without a network must not blank the bars until the next poll.
+        try await refresh(.outage)
+        #expect(connection.meters.map(\.label) == ["Cursor included", "Grok Bot weekly"])
+        #expect(connection.message != nil)
+        try await refresh(.rejected)
+        #expect(connection.meters.isEmpty)
+    }
+
+    @Test func cursorPoolsFollowGroksOwnReadingInItsRow() throws {
+        let now = Date()
+        func meter(_ label: String, _ percent: Double) throws -> TokenPlanMeter {
+            try #require(TokenPlanMeter(label, percent: percent as NSNumber, reset: now.addingTimeInterval(3600)))
+        }
+        let cursor = [try meter("Cursor models", 30), try meter("Cursor other models", 12), try meter("Grok Bot weekly", 81)]
+        let plans = TokenPlanMeter.merging(cursor: cursor, into: [.grok: [try meter("Grok weekly", 8)], .claude: [try meter("Weekly", 6)]])
+        // Only Grok's row gains the pools, after its own subscription reading.
+        #expect(plans[.claude]?.map(\.label) == ["Weekly"])
+        #expect(TokenTool.grok.menuMeters(plans[.grok] ?? [], at: now).map(\.menuLabel)
+                == ["SuperGrok weekly", "Cursor models", "Cursor other models", "Grok Bot weekly"])
+        // A key with usage shows Grok's row on a day without Grok Build tokens or a Grok reading.
+        #expect(TokenPlanMeter.merging(cursor: cursor, into: [:])[.grok] == cursor)
+        #expect(TokenTool.grok.hasMenuActivity(tokens: 0, meters: cursor, at: now))
+        #expect(TokenPlanMeter.merging(cursor: [], into: [:]).isEmpty)
+        // The rotating menu bar names each pool by its owner, not by the row it sits in.
+        func pct(_ value: Double) -> String { (value / 100).formatted(.percent.precision(.fractionLength(0))) }
+        let counts: TokenUsageIndex.Counts = [.claude: 0, .codex: 0, .grok: 5, .openCode: 0]
+        let captions = (0..<4).map { TokenMenuDisplay.rotating.caption(counts: counts, plans: [.grok: plans[.grok] ?? []], step: $0, now: now) }
+        #expect(captions.map { $0.components(separatedBy: " · ").last } ==
+                ["Grok " + pct(8), "Cursor models " + pct(30), "Cursor other " + pct(12), "Grok Bot " + pct(81)])
+        #expect(TokenMenuDisplay.limit(.grok, try meter("Cursor all models", 30)) == "Cursor " + pct(30))
+        #expect(TokenMenuDisplay.limit(.grok, try meter("Cursor included", 30)) == "Cursor " + pct(30))
+    }
+
+    @MainActor @Test func aConnectedCursorKeyShowsItsPoolsInTheMenuAndDisconnectRemovesThem() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let connection = TokenPlanConnection(client: Self.cursorClient(period: #"{"planUsage":{"totalPercentUsed":12}}"#),
+                                             savedKey: { "fixture-key" }, connected: true)
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  connection: connection)
+        defer { menu.stop() }
+        func grokRow() -> [String] { TokenTool.grok.menuMeters(menu.plans[.grok] ?? [], at: Date()).map(\.menuLabel) }
+        // The menu asks Cursor when it starts; no panel has to open.
+        for _ in 0..<300 where grokRow().isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(grokRow() == ["Cursor included", "Grok Bot weekly"])
+        // The first read of the local records must not drop the pools Cursor already answered.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(grokRow() == ["Cursor included", "Grok Bot weekly"])
+        connection.disconnect()
+        #expect(!connection.connected)
+        #expect(grokRow().isEmpty)
+    }
+
+    @MainActor @Test func aMenuWithoutACursorKeyAsksNoOne() async throws {
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let client = TokenPlanClient { _ in
+            asked.withLock { $0 += 1 }
+            throw URLError(.notConnectedToInternet)
+        }
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        // The default state in the test host and for every user who never connected a key.
+        let connection = TokenPlanConnection(client: client, savedKey: { "fixture-key" }, connected: false)
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  connection: connection)
+        defer { menu.stop() }
+        connection.refresh(force: true)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(asked.withLock { $0 } == 0)
+        #expect(!TokenPlanConnection.storedConnection)
+    }
+
+    @MainActor @Test func resetDisconnectsCursorAndLeavesTheOtherChoices() throws {
+        let suite = "token-plan-reset-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for key in [TokenPlanConnection.enabledKey, TokenMenuDisplay.key] { defaults.set(true, forKey: key) }
+        // The test supplies the remover; the default one never reaches the Keychain in the test host.
+        var removals = 0
+        #expect(TokenPlanConnection.reset(defaults: defaults, removeKey: { removals += 1; return true }))
+        #expect(removals == 1)
+        #expect(defaults.object(forKey: TokenPlanConnection.enabledKey) == nil)
+        #expect(defaults.object(forKey: TokenMenuDisplay.key) != nil)
+        #expect(!TokenPlanConnection.reset(defaults: defaults, removeKey: { false }))
+    }
+
     @Test func accountQuotaIgnoresAddOnAndRollingZero() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func limit(_ id: String, _ offset: Double) -> TokenRecord.Object {

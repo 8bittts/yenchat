@@ -121,6 +121,7 @@ struct LimitAlertsPreference: View {
 
 /// Claude Code shows its live plan limits only to its statusline command, so this adds or
 /// removes YEN's marked block in that script (`TokenClaudeLimits`). The script is the state.
+/// While the block is there, the token menu also asks Claude Code for usage (`TokenClaudeUsage`).
 struct ClaudePlanLimitsPreference: View {
     private let home = FileManager.default.homeDirectoryForCurrentUser
     @State private var state = TokenClaudeLimits.State.unavailable
@@ -140,7 +141,7 @@ struct ClaudePlanLimitsPreference: View {
         if state == .unavailable {
             return "Needs a Claude Code statusline script that reads its input, such as input=$(cat)."
         }
-        return "Adds a marked block to your Claude Code statusline script that saves Claude’s live limits for this menu."
+        return "Adds a marked block to your Claude Code statusline script that saves Claude’s live limits, and runs Claude Code’s /usage in the background for per-model limits such as Fable."
     }
 
     private func change(_ on: Bool) {

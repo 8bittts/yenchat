@@ -16,12 +16,15 @@ enum TokenBarTone {
 
 struct TokenUsageOverview: View {
     @ObservedObject var snapshot: TokenMenuSnapshot
+    @ObservedObject var connection: TokenPlanConnection
     let mark: NSImage?
     let heightLimit: CGFloat
     let cycle: () -> Void
     let refresh: () -> Void
     let loadHistory: () -> Void
     @State private var showsAnalytics = false
+    @State private var showsConnection = false
+    @State private var apiKey = ""
     @AppStorage(TokenMenuDisplay.columnsKey) private var twoColumns = false
     private var counts: TokenUsageIndex.Counts { snapshot.counts ?? [:] }
     private var total: Int { counts.values.reduce(0, +) }
@@ -66,6 +69,9 @@ struct TokenUsageOverview: View {
                        twoColumns ? "Use one column" : "Use two columns") { twoColumns.toggle() }
                 action("arrow.clockwise", "Refresh usage", perform: refresh)
                 action("chart.bar.xaxis", "Show analytics") { showsAnalytics = true; loadHistory() }
+                action("link", connection.connected ? "Cursor connection: connected" : "Connect Cursor for Cursor and Grok Bot limits") {
+                    showsConnection.toggle(); apiKey = ""
+                }.accessibilityLabel("Cursor connection").accessibilityValue(connection.connected ? "Connected" : "Not connected")
             }
             Divider()
             ViewThatFits(in: .vertical) {
@@ -180,6 +186,7 @@ struct TokenUsageOverview: View {
 
     private var bodyContent: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if showsConnection { connectionForm }
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Today’s tokens").font(YENTypography.secondary)
@@ -273,6 +280,10 @@ struct TokenUsageOverview: View {
         switch tool {
         case .claude: return TokenLinkLabel(title: title, site: "Claude usage", address: "https://claude.ai/settings/usage")
         case .codex: return TokenLinkLabel(title: title, site: "Codex usage", address: "https://chatgpt.com/settings/usage?tab=overview")
+        case .grok where title == TokenPlanMeter.grokBotLabel:
+            return TokenLinkLabel(title: title, site: "the Grok Bot dashboard", address: "https://grok.com/dashboard")
+        case .grok where TokenPlanMeter.cursorLabels.contains(title):
+            return TokenLinkLabel(title: title, site: "Cursor spending", address: "https://cursor.com/dashboard/spending")
         case .grok: return TokenLinkLabel(title: title, site: "Grok usage", address: "https://grok.com/?_s=usage")
         case .openCode:
             return TokenLinkLabel(title: title, site: "the OpenCode console",
@@ -297,6 +308,33 @@ struct TokenUsageOverview: View {
     private func action(_ icon: String, _ title: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) { Image(systemName: icon).frame(width: 22, height: 22) }
             .buttonStyle(.borderless).help(title).accessibilityLabel(title)
+    }
+
+    /// The optional Cursor key: the one credential the menu keeps and the one host it asks
+    /// (`TokenPlanConnection`). Its pools show in Grok's row.
+    private var connectionForm: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Cursor & Grok Bot limits").font(YENTypography.headline)
+            if connection.connected {
+                Text("YEN asks Cursor for these limits with the key in your Keychain.")
+                    .font(YENTypography.caption).foregroundStyle(.secondary)
+                Button("Disconnect", action: connection.disconnect)
+            } else {
+                Text("Connect a personal Cursor API key to read your Cursor and Grok Bot plan usage from Cursor. YEN saves the key in your Keychain.")
+                    .font(YENTypography.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    SecureField("Cursor API key", text: $apiKey).accessibilityLabel("Cursor API key")
+                    Button("Connect") { connection.connect(apiKey); apiKey = "" }
+                        .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || connection.loading)
+                }
+                // The panel's own link style: the system accent is not used here (`TokenBarTone.link`).
+                TokenLinkLabel(title: "Get a Cursor API key ↗", site: "Cursor’s API key page",
+                               address: "https://cursor.com/dashboard/api").font(YENTypography.caption)
+            }
+            if connection.loading { Text("Reading Cursor plan…").font(YENTypography.caption) }
+            if let message = connection.message { Text(message).font(YENTypography.caption) }
+            Divider()
+        }
     }
 }
 

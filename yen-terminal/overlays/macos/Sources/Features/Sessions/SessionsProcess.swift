@@ -1,7 +1,7 @@
 import Foundation
 
-/// Runs a short-lived helper (the Tailscale CLI, the bundled `yen`) off the main
-/// thread with a deadline, for remote session discovery.
+/// Runs a short-lived helper (the Tailscale CLI, the bundled `yen`, Claude Code's
+/// usage fetch) off the main thread with a deadline.
 ///
 /// The blocking work runs on a global dispatch queue, so awaiting `run` never
 /// blocks the caller's actor, even when the caller is the main actor.
@@ -30,11 +30,13 @@ enum SessionsProcess {
         _ path: String,
         _ arguments: [String],
         environment: [String: String],
+        directory: URL? = nil,
         timeout: Duration
     ) async -> Outcome {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: runBlocking(path, arguments, environment: environment, timeout: timeout))
+                continuation.resume(returning: runBlocking(path, arguments, environment: environment,
+                                                           directory: directory, timeout: timeout))
             }
         }
     }
@@ -60,12 +62,15 @@ enum SessionsProcess {
         _ path: String,
         _ arguments: [String],
         environment: [String: String],
+        directory: URL?,
         timeout: Duration
     ) -> Outcome {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.environment = environment
+        // Without one, the helper starts in the app's working folder.
+        if let directory { process.currentDirectoryURL = directory }
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

@@ -6,10 +6,15 @@ final class TokenUsageMenu: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     /// The menu-bar button: the token count, then the YEN mark after it.
     var statusButton: NSStatusBarButton? { item.button }
+    /// The plan readings the panel shows: the local ones and a connected Cursor key's pools.
+    var plans: [TokenTool: [TokenPlanMeter]] { snapshot.plans }
     private var panel: TokenPanel?
     private var localMonitor: Any?
     private var outsideMonitor: Any?
     private let snapshot = TokenMenuSnapshot()
+    private let connection: TokenPlanConnection
+    /// The plan readings of the last read of the local records, before the Cursor pools join Grok's row.
+    private var localPlans: [TokenTool: [TokenPlanMeter]] = [:]
     private let index: TokenUsageIndex
     private var watcher: TokenSourceWatcher?
     private var changes: [TokenTool: Set<URL>] = [:]
@@ -19,6 +24,16 @@ final class TokenUsageMenu: NSObject {
     private var pending = Set<TokenTool>()
     private var delay: Task<Void, Never>?
     private var rotation: Task<Void, Never>?
+    private var poll: Task<Void, Never>?
+    /// Asks Claude Code to fetch usage; the test host passes none, so a suite never starts the CLI.
+    private let fetchUsage: TokenClaudeUsage.Runner?
+    private var usageRun: Task<Void, Never>?
+    private var lastUsageRun: Date?
+    /// When Claude's readings were last taken after a usage fetch. A read of the local records
+    /// that began earlier must not put its older Claude readings back.
+    private var claudePlansDate = Date.distantPast
+    /// Claude Code wrote records since its usage was last fetched, so its plan percentages moved.
+    private var claudeChanged = true
     private var meterIndex = 0
     private var active = true
     private var displayedDay = Calendar.current.startOfDay(for: Date())
@@ -38,10 +53,14 @@ final class TokenUsageMenu: NSObject {
 
     init(index: TokenUsageIndex = TokenUsageMenu.standardIndex,
          alert: (@MainActor ([TokenLimitAlerts.Alert]) -> Void)? = TokenUsageMenu.liveAlert,
-         report: URL? = TokenUsageMenu.liveReport) {
+         report: URL? = TokenUsageMenu.liveReport,
+         connection: TokenPlanConnection? = nil,
+         fetchUsage: TokenClaudeUsage.Runner? = TokenUsageMenu.liveUsage) {
         self.index = index
         self.alert = alert
         self.report = report
+        self.connection = connection ?? TokenPlanConnection()
+        self.fetchUsage = fetchUsage
         super.init()
         item.autosaveName = "YENTokenUsage"
         item.isVisible = true
@@ -62,7 +81,17 @@ final class TokenUsageMenu: NSObject {
             if let paths, !self.pending.contains(tool) || self.changes[tool] != nil {
                 self.changes[tool, default: []].formUnion(paths)
             } else { self.changes[tool] = nil }
+            if tool == .claude { self.claudeChanged = true }
             self.schedule([tool])
+        }
+        self.connection.changed = { [weak self] in self?.applyPlans() }
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(TokenPlanConnection.interval))
+                guard !Task.isCancelled, let self else { return }
+                self.connection.refresh()
+                self.refreshClaudeUsage(manual: false)
+            }
         }
         for name in [Notification.Name.NSCalendarDayChanged, NSNotification.Name.NSSystemTimeZoneDidChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: name, object: nil)
@@ -79,6 +108,10 @@ final class TokenUsageMenu: NSObject {
         worker?.cancel()
         historian?.cancel()
         rotation?.cancel()
+        poll?.cancel()
+        usageRun?.cancel()
+        connection.changed = nil
+        connection.stop()
         delay?.cancel()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -95,6 +128,8 @@ final class TokenUsageMenu: NSObject {
     }
 
     nonisolated static var liveReport: URL? { isRunningUnderXCTest() ? nil : TokenUsageReport.url() }
+
+    nonisolated static var liveUsage: TokenClaudeUsage.Runner? { isRunningUnderXCTest() ? nil : TokenClaudeUsage.run }
 
     /// Posts each alert on the Usage Limits stream, which owns its sound and delivery mode.
     static func deliver(_ alerts: [TokenLimitAlerts.Alert]) {
@@ -143,9 +178,9 @@ final class TokenUsageMenu: NSObject {
         window.appearance = NSApp.keyWindow?.effectiveAppearance ?? NSApp.effectiveAppearance
         window.dismiss = { [weak self] in self?.closePanel() }
         panel = window
-        let host = NSHostingView(rootView: TokenUsageOverview(snapshot: snapshot, mark: button.image,
+        let host = NSHostingView(rootView: TokenUsageOverview(snapshot: snapshot, connection: connection, mark: button.image,
             heightLimit: visible.height - 24,
-            cycle: { [weak self] in self?.cycleDisplay() }, refresh: { [weak self] in self?.refreshAll() },
+            cycle: { [weak self] in self?.cycleDisplay() }, refresh: { [weak self] in self?.refreshNow() },
             loadHistory: { [weak self] in self?.loadHistory() })
             .fixedSize())
         window.contentView = host
@@ -181,7 +216,7 @@ final class TokenUsageMenu: NSObject {
         name.isEnabled = false
         menu.addItem(name)
         menu.addItem(.separator())
-        let refresh = NSMenuItem(title: "Refresh", action: #selector(refreshAll), keyEquivalent: "r")
+        let refresh = NSMenuItem(title: "Refresh", action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
         menu.addItem(NSMenuItem(title: "Check for Updates…", action: NSSelectorFromString("checkForUpdates:"), keyEquivalent: ""))
@@ -203,7 +238,13 @@ final class TokenUsageMenu: NSObject {
         item.button?.highlight(false)
     }
 
-    @objc private func refreshAll() {
+    /// A day change, a wake or an opened panel reads everything again.
+    @objc private func refreshAll() { reload(manual: false) }
+
+    /// Refresh in the panel or the right-click menu also asks the plan sources again at once.
+    @objc private func refreshNow() { reload(manual: true) }
+
+    private func reload(manual: Bool) {
         let day = Calendar.current.startOfDay(for: Date())
         if day != displayedDay {
             displayedDay = day
@@ -218,6 +259,55 @@ final class TokenUsageMenu: NSObject {
         changes.removeAll()
         pending.formUnion(TokenTool.allCases)
         start()
+        connection.refresh(force: manual)
+        refreshClaudeUsage(manual: manual)
+    }
+
+    /// Asks Claude Code to fetch usage when its cache is old (`TokenClaudeUsage`), then reads
+    /// Claude's plan readings again. Without Refresh it runs only after Claude Code wrote records.
+    private func refreshClaudeUsage(manual: Bool) {
+        guard active, usageRun == nil, let fetchUsage, manual || claudeChanged else { return }
+        let home = index.home, last = lastUsageRun
+        let minimum = manual ? TokenClaudeUsage.manualInterval : TokenClaudeUsage.interval
+        let run = Task.detached(priority: .utility) {
+            await TokenClaudeUsage.refresh(home: home, lastRun: last, minimum: minimum, run: fetchUsage)
+        }
+        usageRun = Task { [weak self] in
+            let outcome = await run.value
+            guard let self, self.active else { return }
+            self.usageRun = nil
+            guard outcome != .notDue else { return }
+            self.lastUsageRun = Date()
+            guard outcome == .fetched else { return }
+            self.claudeChanged = false
+            let plans = Task.detached(priority: .utility) { () -> (date: Date, meters: [TokenPlanMeter]) in
+                let now = Date()
+                return (now, Self.claudePlans(home: home, now: now))
+            }
+            let reading = await plans.value
+            guard self.active else { return }
+            self.claudePlansDate = reading.date
+            self.localPlans[.claude] = reading.meters
+            self.applyPlans()
+        }
+    }
+
+    /// The saved statusline limits, then any cached window the saved file does not name.
+    nonisolated private static func claudePlans(home: URL, now: Date) -> [TokenPlanMeter] {
+        TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
+    }
+
+    /// Shows the local readings with the Cursor pools, and checks the limit alerts against them.
+    private func applyPlans() {
+        guard active else { return }
+        let plans = TokenPlanMeter.merging(cursor: connection.meters, into: localPlans)
+        snapshot.plans = plans
+        if let counts = snapshot.counts { publish(counts: counts, plans: plans, projects: snapshot.projects) }
+        if let alert {
+            let due = TokenLimitAlerts.evaluate(plans: plans)
+            if !due.isEmpty { alert(due) }
+        }
+        updateTitle()
     }
 
     private func schedule(_ tools: Set<TokenTool>) {
@@ -242,10 +332,9 @@ final class TokenUsageMenu: NSObject {
         let task = Task.detached(priority: .utility) { [index] in
             let counts = (try? index.read(tools: tools, changes: paths)) ?? [:]
             let now = Date()
-            return TokenMenuReading(counts: counts,
+            return TokenMenuReading(counts: counts, date: now,
                                     workspace: tools.contains(.openCode) ? TokenLocalPlans.openCodeWorkspace(home: index.home) : nil, plans: [
-                .claude: TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: index.home, now: now),
-                                                  cache: TokenLocalPlans.claude(home: index.home, now: now)),
+                .claude: Self.claudePlans(home: index.home, now: now),
                 .codex: (try? index.latestCodexPlan()) ?? [],
                 .grok: TokenLocalPlans.grok(home: index.home, now: now)
             ], projects: (try? index.projects()) ?? [:])
@@ -264,15 +353,12 @@ final class TokenUsageMenu: NSObject {
                 if !lost.isEmpty { self.schedule(lost) }
                 for tool in tools { counts[tool] = result.counts[tool] }
                 if tools.contains(.openCode) { self.snapshot.workspace = result.workspace }
-                self.snapshot.plans = result.plans
+                var plans = result.plans
+                if result.date < self.claudePlansDate { plans[.claude] = self.localPlans[.claude] }
+                self.localPlans = plans
                 self.snapshot.counts = counts
                 self.snapshot.projects = result.projects
-                self.publish(counts: counts, plans: result.plans, projects: result.projects)
-                if let alert = self.alert {
-                    let due = TokenLimitAlerts.evaluate(plans: result.plans)
-                    if !due.isEmpty { alert(due) }
-                }
-                self.updateTitle()
+                self.applyPlans()
             }
             if !self.pending.isEmpty && self.delay == nil { self.schedule([]) }
         }
@@ -376,6 +462,8 @@ private final class TokenPanel: NSPanel {
 
 private struct TokenMenuReading: Sendable {
     let counts: TokenUsageIndex.Counts
+    /// When the plan readings were taken.
+    let date: Date
     let workspace: String?
     let plans: [TokenTool: [TokenPlanMeter]]
     let projects: [String: TokenUsageIndex.Counts]
@@ -415,8 +503,15 @@ enum TokenMenuDisplay: String, CaseIterable {
     }
 
     /// A weekly pool needs no label, since most plans have only that one: "Claude 64%",
-    /// "Claude 5h 12%", "Claude Opus 40%", "Grok 1%".
+    /// "Claude 5h 12%", "Claude Opus 40%", "Grok 1%", "Cursor 30%", "Grok Bot 81%".
     static func limit(_ tool: TokenTool, _ meter: TokenPlanMeter) -> String {
+        let percent = (meter.percent / 100).formatted(.percent.precision(.fractionLength(0)))
+        // A Cursor key's pools sit in Grok's row but belong to Cursor and Grok Bot.
+        if meter.label == TokenPlanMeter.grokBotLabel { return "Grok Bot " + percent }
+        if TokenPlanMeter.cursorLabels.contains(meter.label) {
+            let split = ["Cursor models": "Cursor models", "Cursor other models": "Cursor other"]
+            return (split[meter.label] ?? "Cursor") + " " + percent
+        }
         let pool: String
         switch meter.label {
         case "Weekly": pool = ""
@@ -426,7 +521,6 @@ enum TokenMenuDisplay: String, CaseIterable {
         default: pool = meter.label
         }
         let name = tool == .claude ? "Claude" : tool.rawValue
-        let percent = (meter.percent / 100).formatted(.percent.precision(.fractionLength(0)))
         return [name, pool, percent].filter { !$0.isEmpty }.joined(separator: " ")
     }
 

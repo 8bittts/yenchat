@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import YEN
 
@@ -149,5 +150,176 @@ struct TokenClaudeLimitsTests {
         try TokenClaudeLimits.uninstall(home: home)
         #expect(!FileManager.default.fileExists(atPath: TokenClaudeLimits.capture(home: home).path))
         #expect(TokenClaudeLimits.meters(home: home, now: Date()).isEmpty)
+    }
+
+    // MARK: Per-model limits through Claude Code's own usage fetch
+
+    /// The file the statusline block saves on a plan account: the plan-wide week, no per-model row.
+    private func writeSavedLimits(_ home: URL, reset: Date) throws {
+        let file = TokenClaudeLimits.capture(home: home)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"captured_at":1,"rate_limits":{"seven_day":{"used_percentage":6,"resets_at":\#(Int(reset.timeIntervalSince1970))}}}"#.utf8)
+            .write(to: file)
+    }
+
+    /// Claude Code's usage cache as it writes it: a plan-wide row and a Fable row.
+    private func writeUsageCache(_ home: URL, fetched: Date, reset: Date, fable: Double = 4, cacheAccount: String = "account") throws {
+        func row(_ kind: String, _ percent: Double, _ scope: Any) -> [String: Any] {
+            ["kind": kind, "group": "weekly", "percent": percent, "resets_at": reset.ISO8601Format(), "scope": scope]
+        }
+        let root: [String: Any] = [
+            "oauthAccount": ["accountUuid": "account"],
+            "cachedUsageUtilization": [
+                "fetchedAtMs": fetched.timeIntervalSince1970 * 1000, "accountUuid": cacheAccount,
+                "utilization": ["limits": [row("weekly_all", 7, NSNull()),
+                                           row("weekly_scoped", fable, ["model": ["display_name": "Fable"]])]]
+            ]
+        ]
+        try JSONSerialization.data(withJSONObject: root).write(to: home.appendingPathComponent(".claude.json"))
+    }
+
+    /// A stand-in for the Claude Code CLI at the native installer's path.
+    private func installCLI(_ home: URL, script: String = "#!/bin/sh\nexit 0\n") throws -> String {
+        let url = home.appendingPathComponent(".local/bin/claude")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try script.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url.path
+    }
+
+    @Test func aUsageFetchIsDueOnlyWithPlanLimitsOnSavedLimitsAndAnOldCache() throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let week = now.addingTimeInterval(5 * 86_400)
+        func due(lastRun: Date? = nil, minimum: TimeInterval = TokenClaudeUsage.interval) -> Bool {
+            TokenClaudeUsage.isDue(home: home, now: now, lastRun: lastRun, minimum: minimum)
+        }
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-11 * 86_400), reset: week)
+        try writeSavedLimits(home, reset: week)
+        // Claude Plan Limits is the opt-in: without YEN's block, YEN starts nothing.
+        #expect(!due())
+        try TokenClaudeLimits.install(home: home)
+        #expect(due())
+        // An account without plan limits never saved any, so there is nothing to fetch.
+        try FileManager.default.removeItem(at: TokenClaudeLimits.capture(home: home))
+        #expect(!due())
+        try writeSavedLimits(home, reset: week)
+        // A run YEN started inside the interval is not repeated, whatever it achieved.
+        #expect(!due(lastRun: now.addingTimeInterval(-899)))
+        #expect(due(lastRun: now.addingTimeInterval(-900)))
+        // Claude Code fetched by itself a minute ago; only Refresh asks again that soon.
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-60), reset: week)
+        #expect(!due())
+        #expect(due(minimum: TokenClaudeUsage.manualInterval))
+        #expect(!due(lastRun: now.addingTimeInterval(-30), minimum: TokenClaudeUsage.manualInterval))
+        // A cache stamped for another account says nothing about this one.
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-60), reset: week, cacheAccount: "other")
+        #expect(TokenLocalPlans.claudeFetched(home: home) == nil)
+        #expect(due())
+    }
+
+    @Test func theFetchFindsTheInstalledCLIAndReportsWhatHappened() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let week = now.addingTimeInterval(5 * 86_400)
+        let runs = OSAllocatedUnfairLock(initialState: [String]())
+        func refresh(_ succeeds: Bool, environment: [String: String] = [:]) async -> TokenClaudeUsage.Outcome {
+            await TokenClaudeUsage.refresh(home: home, now: now, lastRun: nil, environment: environment) { executable, _ in
+                runs.withLock { $0.append(executable) }
+                return succeeds
+            }
+        }
+        // Plan Limits is off: nothing is looked up and nothing runs.
+        #expect(await refresh(true) == .notDue)
+        try TokenClaudeLimits.install(home: home)
+        try writeSavedLimits(home, reset: week)
+        #expect(await refresh(true) == .unavailable)
+        #expect(runs.withLock { $0 }.isEmpty)
+        let cli = try installCLI(home)
+        #expect(TokenClaudeUsage.executable(home: home, environment: [:]) == cli)
+        #expect(await refresh(true) == .fetched)
+        #expect(await refresh(false) == .failed)
+        #expect(runs.withLock { $0 } == [cli, cli])
+        // The override names the only CLI to use; a missing one is not replaced by the installed one.
+        let override = [TokenClaudeUsage.binaryEnvironmentKey: home.appendingPathComponent("missing").path]
+        #expect(await refresh(true, environment: override) == .unavailable)
+    }
+
+    @Test func theRunAsksOnlyForUsageFromYENsOwnFolder() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeSavedLimits(home, reset: Date().addingTimeInterval(86_400))
+        let log = home.appendingPathComponent("run.txt")
+        let cli = try installCLI(home, script: """
+            #!/bin/sh
+            { pwd -P; for word in "$@"; do printf '%s\\n' "$word"; done; } > '\(log.path)'
+            [ "$2" = "/usage" ]
+            """)
+        #expect(await TokenClaudeUsage.run(cli, home))
+        let lines = try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init)
+        #expect(lines.first?.hasSuffix(home.lastPathComponent + "/.local/state/yen") == true,
+                "The run starts in YEN's state folder, not in a project")
+        #expect(Array(lines.dropFirst()) == TokenClaudeUsage.arguments)
+        // No prompt for a model, no saved session, none of the user's hooks or MCP servers.
+        #expect(TokenClaudeUsage.arguments.prefix(2) == ["-p", "/usage"])
+        #expect(TokenClaudeUsage.arguments.contains("--no-session-persistence"))
+        #expect(TokenClaudeUsage.arguments.contains(#"{"disableAllHooks":true}"#))
+        #expect(TokenClaudeUsage.arguments.contains("--strict-mcp-config") && TokenClaudeUsage.arguments.contains(#"{"mcpServers":{}}"#))
+        // A CLI that fails, such as a signed-out one, is reported as a failure.
+        let failing = try installCLI(home, script: "#!/bin/sh\nexit 3\n")
+        #expect(await !TokenClaudeUsage.run(failing, home))
+    }
+
+    /// The report this guards: Claude Code's cache was eleven days old, its Fable row had reset,
+    /// and the menu showed the plan-wide week alone until someone ran `/usage` by hand.
+    @MainActor @Test func theMenuShowsTheModelBarAfterItAsksClaudeCodeForUsage() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date()
+        let week = now.addingTimeInterval(5 * 86_400)
+        try TokenClaudeLimits.install(home: home)
+        try writeSavedLimits(home, reset: week)
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-11 * 86_400), reset: now.addingTimeInterval(-8 * 86_400), fable: 100)
+        _ = try installCLI(home)
+        #expect(TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
+            .map(\.label) == ["Weekly"], "The expired cache has no model row to show")
+
+        let runs = OSAllocatedUnfairLock(initialState: 0)
+        let cache: @Sendable () -> Void = { [self] in try? self.writeUsageCache(home, fetched: Date(), reset: week) }
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  fetchUsage: { _, _ in
+            // What Claude Code does on a fetch: it rewrites its cache with the current windows.
+            runs.withLock { $0 += 1 }
+            cache()
+            return true
+        })
+        defer { menu.stop() }
+        func claudeRow() -> [String] { TokenTool.claude.menuMeters(menu.plans[.claude] ?? [], at: Date()).map(\.menuLabel) }
+        for _ in 0..<500 where claudeRow().count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(claudeRow() == ["Weekly", "Fable weekly"])
+        // A read of the local records that began before the fetch must not take the bar away again.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(claudeRow() == ["Weekly", "Fable weekly"])
+        #expect(menu.plans[.claude]?.first { $0.label == "Fable weekly" }?.percent == 4)
+        #expect(runs.withLock { $0 } == 1)
+    }
+
+    @MainActor @Test func theMenuStartsNoFetchWithPlanLimitsOff() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let week = Date().addingTimeInterval(5 * 86_400)
+        try writeSavedLimits(home, reset: week)
+        try writeUsageCache(home, fetched: Date().addingTimeInterval(-11 * 86_400), reset: week)
+        _ = try installCLI(home)
+        let runs = OSAllocatedUnfairLock(initialState: 0)
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  fetchUsage: { _, _ in runs.withLock { $0 += 1 }; return true })
+        defer { menu.stop() }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(runs.withLock { $0 } == 0)
+        // The test host itself has no runner, so a suite that builds a menu never starts the CLI.
+        #expect(TokenUsageMenu.liveUsage == nil)
     }
 }
