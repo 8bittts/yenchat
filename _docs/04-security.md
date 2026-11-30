@@ -379,6 +379,12 @@ Whoever can set the app's environment, write its preferences or saved state, or 
 ## Optional local usage and wallpaper sources
 
 The usage reader takes counts from local provider records without provider credentials or requests.
+Plan readings have two opt-in sources that go further.
+With Claude Plan Limits on, YEN runs the first executable of `~/.local/bin/claude`, `~/.claude/local/claude`, `/opt/homebrew/bin/claude` and `/usr/local/bin/claude` (`TokenClaudeUsage.candidatePaths`) with `-p /usage`; whoever can write those paths chooses what YEN runs.
+The run uses Claude Code’s own sign-in; YEN reads no Claude credential and discards the command’s output.
+A connected Cursor API key is one generic password of YEN’s own (service `<bundle id>.token-usage`, account `cursor-plan`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
+YEN sends it only to `https://api2.cursor.sh`, on an ephemeral session with no cache, no cookies and no redirects, and deletes it on Disconnect and on Reset All Settings.
+Cursor’s answer is untrusted input: a percentage is clamped to 0 through 100 and anything else is dropped.
 Its cache holds record identifiers, source paths, read positions, counts, local hours, working folder paths and session ids.
 While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off; after a quit the file keeps the last reading with its time. Record text never enters it.
 The Photos picker shares the selected video with YEN.

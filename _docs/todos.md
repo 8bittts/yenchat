@@ -31,6 +31,13 @@ Use YEN 1.294 or later on the attaching Mac and a disposable session on the peer
 
 Record the observed outcome in the commit that closes the item.
 
+### Verify the Cursor connection with a real key
+
+Owner doc: `_docs/13-desktop-features.md` → Optional menu and desktop features.
+
+- [ ] Connect a real personal Cursor API key in a signed build and confirm the Cursor pools, the Grok Bot pool and Disconnect.
+  Only mocked responses and a rejected key have run, and the operator holds the key.
+
 ---
 ## WATCH
 

@@ -251,22 +251,34 @@ Only a gap in the saved days starts a new read, from the first missing day.
 That first read runs on one core: of a 12 GB record history, 6.8 GB fell inside the 89 days, and reading it with a warm file cache takes about 10 seconds and peaks near 70 MB; later reads take under 0.1 seconds.
 The scratch index has no secondary index except for Codex, whose corrections look rows up.
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
-Claude Code refreshes `cachedUsageUtilization` in `~/.claude.json` only occasionally, not on every turn, so a cached window can expire while the official one is current.
+Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.
 Claude Code passes its current limits (`rate_limits`) only to the statusline command, so the opt-in Claude Plan Limits switch adds a marked block to the user's statusline script (`TokenClaudeLimits`).
 The block reuses the variable the script already read its input into, because reading standard input again would leave the statusline empty, and it writes only `~/.local/state/yen/claude-limits.json`; a script with no such variable cannot take it.
 Saved windows win over cached ones of the same name, a turn without limits writes nothing, and a turn that omits `model_scoped` keeps the saved per-model rows.
 Turning the switch off removes the block byte for byte and deletes the saved file; the script, not a preference, records whether it is on.
+Since Claude Code 2.1.325 the statusline carries the plan-wide windows only, so a per-model window such as Fable reaches the Mac through that usage cache alone.
+While the switch is on and the block has saved limits at least once, the menu runs the installed Claude Code with `-p /usage` in `~/.local/state/yen` (`TokenClaudeUsage`), then reads the cache again.
+It runs when Claude Code wrote records since the last fetch and neither YEN's last run nor the cache is newer than 15 minutes; Refresh lowers that floor to one minute.
+The run sends no prompt to a model, saves no session, runs none of the user's hooks and starts none of their MCP servers (`TokenClaudeUsage.arguments`).
+Claude Code signs in and makes the request itself; YEN reads no Claude credential, opens no connection and discards the output.
+Two runs took 1.3 and 1.4 seconds with a peak near 355 MB on a Mac busy with other agent sessions; with the user's MCP servers left on, two runs took 3.3 seconds.
+A read of the local records that began before a fetch finished keeps the newer Claude readings (`TokenUsageMenu.claudePlansDate`).
 Codex records its limits only while it runs, so the index also reads the newest rollout from an earlier day.
 A plan reading stays until its own reset time, and a percentage outside 0 to 100 is clamped.
 A Grok weekly reading older than 12 hours remains eligible only when its timestamp falls inside the reported weekly window and the window has not reset.
-The token menu depends on no other app: it reads only the four tools’ own records, holds no credential and opens no network connection, so Cursor and Grok Bot plan pools are not shown.
-The retired connection source is listed in `scripts/lib/overlay-data/retired-paths.tsv`, which removes its copy from an existing build tree.
+Token counts come only from the four tools’ own records.
+Plan readings have one source that holds a credential and opens a connection: the optional Cursor connection (`TokenPlanConnection`), because no local file records the Cursor or Grok Bot pools.
+It exchanges a Cursor API key the user supplies for a temporary access token on api2.cursor.sh, and the same host supplies Cursor’s billing-cycle pools and Grok Bot’s weekly included pool, which join Grok’s row after its own reading (`TokenPlanMeter.merging`).
+YEN saves only the key, in its own Keychain item, and deletes it on Disconnect and on Reset All Settings.
+The menu asks Cursor when it starts, every 5 minutes and on Refresh; a failed request keeps the last reading until its reset, and a rejected key clears it.
+The test host never reaches the Keychain, the network or the Claude Code CLI (`TokenPlanConnection.storedConnection`, `TokenUsageMenu.liveUsage`).
 A source that was readable and fails one read, such as a locked store, gets one more try after the 8-second debounce; a second failure waits for the next file change, so an absent tool costs no wakeups.
 macOS reports a file change when the writer closes the file, so a tool that kept its record file open would be read again only when it closed it or the panel opened; Claude Code appends and closes for each record.
 Disabling the token menu cancels requests.
 Measured on the release build with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
 With no record changing the menu uses no measurable CPU time and no idle wakeups, and a refresh holds the main thread for about 2 ms.
 That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`).
+It was also measured before the plan poll existed: the menu now wakes once every 5 minutes to ask a connected Cursor key and to check whether a Claude usage fetch is due.
 Typing is not measurably slower with the menu on: key-to-frame latency averaged 18.7 ms against 18.4 ms off, and ten identical runs with the menu off ranged from 17.9 to 19.8 ms.
 While the first analytics read runs, the average rises by about 2 ms and the slowest keys are unchanged.
 Terminal panes and the renderer do not subscribe to usage updates; the tab sidebar redraws its rows on `.yenTokenProjectUsageDidChange`, which the menu posts only when today's folders change.

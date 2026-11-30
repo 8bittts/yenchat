@@ -104,6 +104,9 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
 With no visible Settings window every mutation persists synchronously, so a suite touching `SettingsController.shared` would rewrite the operator's config on every release.
 `SettingsConfigPathTests.testHostNeverTargetsRealUserConfig` guards it; suites that need a specific file still call `_testSetConfigPathOverride`.
 
+**Tests never reach the Keychain, Cursor or the Claude Code CLI.** The token menu's saved Cursor key answers nothing in the test host (`TokenPlanKey`), a connection starts disconnected there whatever the preferences say (`TokenPlanConnection.storedConnection`), and the menu gets no usage runner (`TokenUsageMenu.liveUsage`).
+A test passes its own client, saved key, connection state, key remover and runner; `TokenPlanUsageTests.aMenuWithoutACursorKeyAsksNoOne` and `TokenClaudeLimitsTests.theMenuStartsNoFetchWithPlanLimitsOff` guard the defaults.
+
 **Live terminal windows.** Suites that create real `TerminalController` windows spawn login shells.
 Close them through the real AppKit close path so `windowWillClose` runs; `orderOut(nil)` leaves `/usr/bin/login` children alive and later runs look frozen.
 For docked-sidebar coverage inject plain `NSView` stubs through `TerminalViewContainer(terminalContentView:dockedSidebarHostingViewFactory:)` and keep frame math in `DockedSidebarGeometry` assertions.

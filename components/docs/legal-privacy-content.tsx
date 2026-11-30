@@ -59,8 +59,15 @@ function DesktopPrivacy() {
 					uses the workspace ID in OpenCode&apos;s local log. If you also turn
 					on Claude Plan Limits, YEN adds a marked block to your Claude Code
 					statusline script that saves Claude’s plan limits to a file on your
-					Mac; turning it off removes the block and the file. The token menu
-					makes no network request, and YEN’s servers receive no usage data.
+					Mac; turning it off removes the block and the file. While that switch
+					is on, YEN also asks Claude Code on your Mac to fetch its own usage,
+					so per-model limits stay current. Claude Code contacts Anthropic with
+					its own sign-in, and YEN reads no Claude credential. If you connect a
+					personal Cursor API key, YEN sends that key to Cursor’s service at
+					api2.cursor.sh to read your Cursor and Grok Bot plan usage. The key
+					stays in your Mac’s Keychain until you disconnect or reset all
+					settings. Without a Cursor key the token menu makes no network
+					request, and YEN’s servers receive no usage data.
 				</p>
 			</div>
 

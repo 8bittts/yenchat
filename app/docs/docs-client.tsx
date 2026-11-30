@@ -687,7 +687,16 @@ function AgentTokenUsageSection() {
 					Claude, Weekly for Codex, and the subscription pool for Grok Build.
 					Claude Code shares its limits only with its statusline, so turn on
 					Claude Plan Limits to add a marked block to your statusline script.
-					Turning it off removes the block.
+					While it is on, YEN also runs Claude Code&apos;s{" "}
+					<code className="inline-code-brand">/usage</code> in the background to
+					keep the Fable weekly bar current. Turning it off removes the block.
+				</li>
+				<li>
+					<strong>Cursor and Grok Bot:</strong> click the link button in the
+					panel header and paste a personal Cursor API key to add your Cursor
+					and Grok Bot pools to the Grok row. YEN keeps the key in your
+					Mac&apos;s Keychain and sends it only to Cursor. Disconnect there
+					removes it.
 				</li>
 				<li>
 					<strong>Folders:</strong> the panel lists the five folders where

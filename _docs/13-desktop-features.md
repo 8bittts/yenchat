@@ -146,10 +146,12 @@ The panel takes the app appearance, which follows the terminal theme, so a light
 The overview shows a tool when it recorded tokens today or reports usage above zero in a displayed plan window that has not reset.
 The daily token total includes cache reads and writes.
 Each bar shows the last reported percentage for its named plan pool: Claude Weekly and Fable weekly, Codex Weekly, or the Grok subscription reading.
+A connected Cursor key adds the Cursor billing-cycle pools and Grok Bot weekly to Grok’s row, after its own reading.
 OpenCode appears after it records tokens today.
 The analytics table includes tools with recorded tokens during its 90-day range.
 Claude Plan Limits, below Show Token Usage, adds a marked block to the Claude Code statusline script so Claude's bars follow every turn ([01-architecture.md](01-architecture.md) → token menu); it is off by default and disabled when the script does not read its input into a variable.
 Claude Code sends its limits to the statusline only after a reply, so Claude's bars appear after the first reply that ends with the switch on.
+The statusline carries no per-model limit, so while the switch is on the menu also runs Claude Code’s `/usage` in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
 A plan reading stays until its reset time.
 A provider name or a pool label opens the dashboard that owns its numbers, and the pointer tints it; the panel has no separate link row.
 The tint is brand orange, darkened on a light theme so small text keeps 4.5:1 (`TokenBarTone.link`); the system accent is not used, because it changes with the user’s choice and falls below that ratio on a white panel.
@@ -163,7 +165,10 @@ The layout button switches between one and two columns.
 Bars use darker tones on a light theme so each stays at 3:1 contrast against the panel (`TokenBarTone`).
 The menu bar button in the header cycles the menu bar through total tokens, the leading provider, rotating limits and the YEN icon (`TokenMenuDisplay`).
 Rotating limits shows today's total and one current plan reading, the next every 5 seconds, such as `514M · Claude 64%`; the rotating caption uses the same pools as the overview and shows the total alone when none is available.
-Plan readings come only from records the four tools write on the Mac and the file YEN's statusline block saves; the menu reads no other app’s data, stores no credential and makes no network request.
+A Cursor key’s pools take their owner’s name there, such as `Cursor 30%` and `Grok Bot 81%`.
+Plan readings come from records the four tools write on the Mac and the file YEN's statusline block saves; the menu reads no other app’s data.
+The link button in the header opens the Cursor connection: paste a personal Cursor API key, and YEN keeps it in the Keychain and sends it only to api2.cursor.sh to read the Cursor and Grok Bot pools; Disconnect there removes the key (`TokenPlanConnection`).
+Without a key the menu makes no network request.
 An asterisk marks partial coverage.
 A readable source with no usage contributes zero, and an unavailable source is omitted from the total.
 Below the providers, Top folders today lists the five working folders where agents used the most tokens today, all tools together; hovering a row shows its full path.
@@ -193,7 +198,7 @@ The wallpaper engine yields while standalone MovingPaper runs.
 MovingPaper shows its own wallpaper whatever YEN's switch says, so a wallpaper that plays with the switch off belongs to MovingPaper or to another YEN process.
 Open YEN at Login remains the single startup control.
 Both features default to off and a successful Reset All Settings switches both off.
-Reset All Settings also removes the token menu’s layout and display choices (`TokenMenuDisplay.reset`) and turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
+Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`) and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
 
 ### Settings hitch benchmark
 
