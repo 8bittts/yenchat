@@ -21,13 +21,6 @@
 Maintenance scope and approved exceptions are in [AGENTS.md](../AGENTS.md#maintenance-mode).
 Routine releases and vendor updates run through `/update-yen`.
 
-### Verify the Cursor connection with a real key
-
-Owner doc: `_docs/13-desktop-features.md` → Optional menu and desktop features.
-
-- [ ] Connect a real personal Cursor API key in a signed build and confirm the Cursor pools, the Grok Bot pool and Disconnect.
-  Only mocked responses and a rejected key have run, and the operator holds the key.
-
 ---
 ## WATCH
 
