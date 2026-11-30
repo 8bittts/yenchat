@@ -13,10 +13,14 @@ export const RELEASE_WEEKS: readonly ReleaseWeek[] = [
 		"iso": "2026-11-30",
 		"label": "Week of Nov 30–Dec 6, 2026",
 		"month": "Dec 2026",
-		"summary": "If you watch your agents' limits in the menu bar, the Fable bar is back, and it keeps up with you. Claude Code no longer sends per-model limits to its statusline, so with Claude Plan Limits on, YEN now asks Claude Code for your usage in the background and the Fable weekly bar follows along. Click the new link button in the panel header to connect a personal Cursor API key, and your Cursor and Grok Bot pools join the Grok row. The key stays in your Keychain and goes only to Cursor.\n\nThe command palette now does what you see. Type a query and press Return, and YEN runs the highlighted row instead of the top row from one keystroke earlier.",
-		"builds": 1,
-		"latestVersion": "1.300",
+		"summary": "If you watch your agents' limits in the menu bar, the Fable bar is back, and it keeps up with you. Claude Code no longer sends per-model limits to its statusline, so with Claude Plan Limits on, YEN now asks Claude Code for your usage in the background and the Fable weekly bar follows along. Click the new link button in the panel header to connect a personal Cursor API key, and your Cursor and Grok Bot pools join the Grok row. The key stays in your Keychain and goes only to Cursor.\n\nThe command palette now does what you see. Type a query and press Return, and YEN runs the highlighted row instead of the top row from one keystroke earlier.\n\nWhen you download YEN, the installer window now shows one pulsing arrow from YEN to your Applications folder, so it is clear where to drag it.",
+		"builds": 2,
+		"latestVersion": "1.302",
 		"versions": [
+			{
+				"version": "1.302",
+				"shippedOn": "2026-11-30"
+			},
 			{
 				"version": "1.300",
 				"shippedOn": "2026-11-30"
