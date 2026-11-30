@@ -7,7 +7,7 @@
 # 3) Mounted DMG contains required installer structure:
 #    - YEN.app bundle
 #    - Applications symlink -> /Applications
-#    - Hidden .background folder with expected assets
+#    - Hidden .background folder with expected assets (animated RGB background.png)
 #    - No visible .fseventsd metadata folder
 #    - No shipped .metadata_never_index staging marker
 #    - .DS_Store present with background metadata markers
@@ -135,6 +135,32 @@ check_png_dimensions() {
     pass "$label dimensions match ($actual)"
 }
 
+# background.png is an animated PNG (pulsing chevron) that must stay opaque
+# RGB: PNG color type 2 at byte 25, and one acTL animation-control chunk.
+check_apng_background() {
+    local file_path="$1"
+    local label="$2"
+    local color_type
+
+    if [ ! -f "$file_path" ]; then
+        fail "$label missing: $file_path"
+        return
+    fi
+
+    color_type=$(xxd -s 25 -l 1 -p "$file_path" 2>/dev/null || true)
+    if [ "$color_type" = "02" ]; then
+        pass "$label is opaque RGB (PNG color type 02)"
+    else
+        fail "$label PNG color type must be 02 (opaque RGB), got ${color_type:-<unreadable>}"
+    fi
+
+    if grep -q acTL "$file_path"; then
+        pass "$label is animated (acTL chunk present)"
+    else
+        fail "$label is not an animated PNG (no acTL chunk)"
+    fi
+}
+
 cleanup() {
     if [ "$MOUNTED" -eq 1 ] && [ -n "$MOUNT_DIR" ]; then
         hdiutil detach "$MOUNT_DIR" -force >/dev/null 2>&1 || true
@@ -193,6 +219,7 @@ fi
 echo "[1/6] Checking local DMG resource assets..."
 check_png_dimensions "$DMG_RESOURCES_DIR/background.png" "$EXPECTED_BG_1X" "background.png"
 check_png_dimensions "$DMG_RESOURCES_DIR/background@2x.png" "$EXPECTED_BG_2X" "background@2x.png"
+check_apng_background "$DMG_RESOURCES_DIR/background.png" "background.png"
 
 echo ""
 echo "[2/6] Verifying DMG integrity..."
@@ -248,6 +275,7 @@ if [ "$MOUNTED" -eq 1 ]; then
 
     check_png_dimensions "$MOUNT_DIR/.background/background.png" "$EXPECTED_BG_1X" "mounted background.png"
     check_png_dimensions "$MOUNT_DIR/.background/background@2x.png" "$EXPECTED_BG_2X" "mounted background@2x.png"
+    check_apng_background "$MOUNT_DIR/.background/background.png" "mounted background.png"
 
     if [ -e "$MOUNT_DIR/.fseventsd" ]; then
         fail ".fseventsd should not be present in mounted DMG root"
