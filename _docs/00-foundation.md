@@ -46,12 +46,13 @@ Dates are the evidence in this doc; the owner docs carry none.
   A pane waited 18 minutes through repeated keepalive timeouts with the link shown once, then attached when a person approved.
   That pane returned to the same running session after a Tailscale outage.
   An attach given no approval stopped with exit 17 at its deadline.
+  The approval page offered no deny control: signing in to the tailnet approved a due check with no further step.
+  So the only refusal observed was to leave a check unapproved until that deadline.
   A partial listing kept its valid rows, exited 1, and Hosts added a row saying some sessions could not be read.
   A session ended while the link was down: the tab showed the struck-through globe through the 30-second retry interval.
   Once the link returned, that pane said the session had ended and closed on Return.
   A temporary known-hosts file with a wrong key made listing exit 15 and Hosts report the changed key; the user's known-hosts file stayed byte-identical.
 - Real OpenSSH on loopback exercised held sign-in and recovery after a dropped authenticated link.
-  Denying a check on a real tailnet is still open in [the backlog](todos.md).
 
 ## Decisions
 

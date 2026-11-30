@@ -21,16 +21,6 @@
 Maintenance scope and approved exceptions are in [AGENTS.md](../AGENTS.md#maintenance-mode).
 Routine releases and vendor updates run through `/update-yen`.
 
-### Verify remote sessions on two Macs
-
-Use YEN 1.294 or later on the attaching Mac and a disposable session on the peer.
-
-- [ ] On a due Tailscale SSH check, open the approval page and look for a way to deny the request.
-  If the page offers one, deny it and confirm the attach stops with exit 17.
-  If it offers none, close this item with that finding, because the deadline path already stopped with exit 17 on a real tailnet.
-
-Record the observed outcome in the commit that closes the item.
-
 ### Verify the Cursor connection with a real key
 
 Owner doc: `_docs/13-desktop-features.md` → Optional menu and desktop features.
