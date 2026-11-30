@@ -687,9 +687,9 @@ function AgentTokenUsageSection() {
 					Claude, Weekly for Codex, and the subscription pool for Grok Build.
 					Claude Code shares its limits only with its statusline, so turn on
 					Claude Plan Limits to add a marked block to your statusline script.
-					While it is on, YEN also runs Claude Code&apos;s{" "}
-					<code className="inline-code-brand">/usage</code> in the background to
-					keep the Fable weekly bar current. Turning it off removes the block.
+					While it is on, YEN also asks Claude Code for your usage in the
+					background to keep the Fable weekly bar current. Turning it off
+					removes the block.
 				</li>
 				<li>
 					<strong>Cursor and Grok Bot:</strong> click the link button in the
@@ -750,9 +750,9 @@ function AgentTokenUsageSection() {
 				</ul>
 			</details>
 			<p className="text-body">
-				YEN reads these records on your Mac, keeps each finished day&apos;s
-				total there, and makes no network request for these numbers. Turn the
-				switch off to stop and remove the menu item.
+				YEN reads these records on your Mac and keeps each finished day&apos;s
+				total there. Without a Cursor key it makes no network request for these
+				numbers. Turn the switch off to stop and remove the menu item.
 			</p>
 		</DocSection>
 	);

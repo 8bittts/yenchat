@@ -31,12 +31,13 @@ enum SessionsProcess {
         _ arguments: [String],
         environment: [String: String],
         directory: URL? = nil,
+        input: Data? = nil,
         timeout: Duration
     ) async -> Outcome {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 continuation.resume(returning: runBlocking(path, arguments, environment: environment,
-                                                           directory: directory, timeout: timeout))
+                                                           directory: directory, input: input, timeout: timeout))
             }
         }
     }
@@ -63,6 +64,7 @@ enum SessionsProcess {
         _ arguments: [String],
         environment: [String: String],
         directory: URL?,
+        input: Data?,
         timeout: Duration
     ) -> Outcome {
         let process = Process()
@@ -74,7 +76,8 @@ enum SessionsProcess {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
+        let stdin = input.map { _ in Pipe() }
+        process.standardInput = stdin ?? FileHandle.nullDevice
 
         let exited = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in exited.signal() }
@@ -82,6 +85,12 @@ enum SessionsProcess {
             try process.run()
         } catch {
             return Outcome(status: nil, stdout: Data(), timedOut: false)
+        }
+        if let input, let writer = stdin?.fileHandleForWriting {
+            // A helper that exits without reading must cost a failed write, never a SIGPIPE for the app.
+            _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+            try? writer.write(contentsOf: input)
+            try? writer.close()
         }
 
         let buffer = Buffer()

@@ -27,7 +27,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-11-23: the operator retires JP the Cat and MovingPaper, whose repositories are deleted, and approves JP the Cat features for the token menu: per-folder counts in the panel and the tab sidebar, plan limit alerts with JP's meow as a built-in alert sound, `yen usage`, Grok turns counted while they run, and an hour-by-weekday chart.
 - 2026-11-29: the operator restores two plan sources JP the Cat had and the token menu lacked.
   The Cursor key connection, removed on 2026-11-22 so that the menu held no credential and made no request, returns for the Cursor and Grok Bot pools, because no local file records them.
-  The menu also runs Claude Code's `/usage` in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
+  The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
 
 ## Remote session validation
 

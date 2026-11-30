@@ -18,5 +18,6 @@ The separate blog hosts articles and release notes.
 Former documentation, comparison, use-case, Tunes, and library URLs redirect to the homepage.
 
 The optional desktop token menu reads local tool records.
+A Cursor API key the user connects goes to Cursor only, and Claude Code fetches its own usage ([04-security.md](04-security.md) → Optional local usage and wallpaper sources).
 Its readings never enter website analytics.
 Remote sessions connect the user's own Macs with ssh and send nothing to YEN, so they never enter website analytics either.

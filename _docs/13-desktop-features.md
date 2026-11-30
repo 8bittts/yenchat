@@ -151,7 +151,7 @@ OpenCode appears after it records tokens today.
 The analytics table includes tools with recorded tokens during its 90-day range.
 Claude Plan Limits, below Show Token Usage, adds a marked block to the Claude Code statusline script so Claude's bars follow every turn ([01-architecture.md](01-architecture.md) → token menu); it is off by default and disabled when the script does not read its input into a variable.
 Claude Code sends its limits to the statusline only after a reply, so Claude's bars appear after the first reply that ends with the switch on.
-The statusline carries no per-model limit, so while the switch is on the menu also runs Claude Code’s `/usage` in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
+The statusline carries no per-model limit, so while the switch is on the menu also asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
 A plan reading stays until its reset time.
 A provider name or a pool label opens the dashboard that owns its numbers, and the pointer tints it; the panel has no separate link row.
 The tint is brand orange, darkened on a light theme so small text keeps 4.5:1 (`TokenBarTone.link`); the system accent is not used, because it changes with the user’s choice and falls below that ratio on a white panel.

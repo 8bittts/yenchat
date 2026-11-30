@@ -257,11 +257,13 @@ The block reuses the variable the script already read its input into, because re
 Saved windows win over cached ones of the same name, a turn without limits writes nothing, and a turn that omits `model_scoped` keeps the saved per-model rows.
 Turning the switch off removes the block byte for byte and deletes the saved file; the script, not a preference, records whether it is on.
 Since Claude Code 2.1.325 the statusline carries the plan-wide windows only, so a per-model window such as Fable reaches the Mac through that usage cache alone.
-While the switch is on and the block has saved limits at least once, the menu runs the installed Claude Code with `-p /usage` in `~/.local/state/yen` (`TokenClaudeUsage`), then reads the cache again.
+While the switch is on and the block has saved limits at least once, the menu starts the installed Claude Code in `~/.local/state/yen`, sends it one `get_usage` control request on standard input (`TokenClaudeUsage.request`), and reads the cache again.
 It runs when Claude Code wrote records since the last fetch and neither YEN's last run nor the cache is newer than 15 minutes; Refresh lowers that floor to one minute.
-The run sends no prompt to a model, saves no session, runs none of the user's hooks and starts none of their MCP servers (`TokenClaudeUsage.arguments`).
-Claude Code signs in and makes the request itself; YEN reads no Claude credential, opens no connection and discards the output.
-Two runs took 1.3 and 1.4 seconds with a peak near 355 MB on a Mac busy with other agent sessions; with the user's MCP servers left on, two runs took 3.3 seconds.
+The run carries no prompt, as an argument or on standard input, so no Claude Code version can answer it with a model request: a print-mode run of a slash command the installed version did not know cost one model turn, and a version that does not know the control request answers with an error at no cost.
+A run counts as a fetch only when the output holds the success answer to that request (`TokenClaudeUsage.answered`), because both cases exit 0.
+The run saves no session, runs none of the user's hooks, starts none of their MCP servers and skips Claude Code's scan of local transcripts (`TokenClaudeUsage.arguments`).
+Claude Code signs in and makes the request itself; YEN reads no Claude credential and opens no connection.
+Three runs took 0.7 to 1.0 seconds with a peak near 270 MB at a load average of 2; Claude Code answered each from its recent snapshot, so the time excludes its network request.
 A read of the local records that began before a fetch finished keeps the newer Claude readings (`TokenUsageMenu.claudePlansDate`).
 Codex records its limits only while it runs, so the index also reads the newest rollout from an earlier day.
 A plan reading stays until its own reset time, and a percentage outside 0 to 100 is clamped.

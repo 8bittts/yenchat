@@ -141,7 +141,7 @@ struct ClaudePlanLimitsPreference: View {
         if state == .unavailable {
             return "Needs a Claude Code statusline script that reads its input, such as input=$(cat)."
         }
-        return "Adds a marked block to your Claude Code statusline script that saves Claude’s live limits, and runs Claude Code’s /usage in the background for per-model limits such as Fable."
+        return "Adds a marked block to your Claude Code statusline script that saves Claude’s live limits, and asks Claude Code in the background for per-model limits such as Fable."
     }
 
     private func change(_ on: Bool) {

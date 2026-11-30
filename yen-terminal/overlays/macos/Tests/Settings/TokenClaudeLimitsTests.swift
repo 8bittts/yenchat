@@ -247,29 +247,49 @@ struct TokenClaudeLimitsTests {
         #expect(await refresh(true, environment: override) == .unavailable)
     }
 
-    @Test func theRunAsksOnlyForUsageFromYENsOwnFolder() async throws {
+    @Test func theRunSendsOneUsageRequestAndNoPromptFromYENsOwnFolder() async throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         try writeSavedLimits(home, reset: Date().addingTimeInterval(86_400))
-        let log = home.appendingPathComponent("run.txt")
-        let cli = try installCLI(home, script: """
-            #!/bin/sh
-            { pwd -P; for word in "$@"; do printf '%s\\n' "$word"; done; } > '\(log.path)'
-            [ "$2" = "/usage" ]
-            """)
-        #expect(await TokenClaudeUsage.run(cli, home))
+        let log = home.appendingPathComponent("run.txt"), received = home.appendingPathComponent("stdin.txt")
+        // A stand-in that records what it was given, then answers as Claude Code does.
+        func cli(answer: String, status: Int = 0) throws -> String {
+            try installCLI(home, script: """
+                #!/bin/sh
+                { pwd -P; for word in "$@"; do printf '%s\\n' "$word"; done; } > '\(log.path)'
+                cat > '\(received.path)'
+                printf '%s\\n' '\(answer)'
+                exit \(status)
+                """)
+        }
+        let success = #"{"type":"control_response","response":{"subtype":"success","request_id":"yen-usage","response":{"rate_limits":null}}}"#
+        #expect(await TokenClaudeUsage.run(try cli(answer: success), home))
         let lines = try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init)
         #expect(lines.first?.hasSuffix(home.lastPathComponent + "/.local/state/yen") == true,
                 "The run starts in YEN's state folder, not in a project")
         #expect(Array(lines.dropFirst()) == TokenClaudeUsage.arguments)
-        // No prompt for a model, no saved session, none of the user's hooks or MCP servers.
-        #expect(TokenClaudeUsage.arguments.prefix(2) == ["-p", "/usage"])
-        #expect(TokenClaudeUsage.arguments.contains("--no-session-persistence"))
-        #expect(TokenClaudeUsage.arguments.contains(#"{"disableAllHooks":true}"#))
-        #expect(TokenClaudeUsage.arguments.contains("--strict-mcp-config") && TokenClaudeUsage.arguments.contains(#"{"mcpServers":{}}"#))
-        // A CLI that fails, such as a signed-out one, is reported as a failure.
-        let failing = try installCLI(home, script: "#!/bin/sh\nexit 3\n")
-        #expect(await !TokenClaudeUsage.run(failing, home))
+        // The whole input is one control request. No argument and no input line is a prompt, so no
+        // version of Claude Code can answer the run with a model request.
+        #expect(try String(contentsOf: received, encoding: .utf8) == TokenClaudeUsage.request)
+        let request = try #require(try JSONSerialization.jsonObject(with: Data(TokenClaudeUsage.request.utf8)) as? [String: Any])
+        #expect(request["type"] as? String == "control_request")
+        #expect((request["request"] as? [String: Any])?["subtype"] as? String == "get_usage")
+        #expect((request["request"] as? [String: Any])?["skip_behaviors"] as? Bool == true)
+        let flags = TokenClaudeUsage.arguments.filter { $0.hasPrefix("-") }
+        #expect(flags == ["-p", "--input-format", "--output-format", "--verbose", "--no-session-persistence", "--settings",
+                          "--strict-mcp-config", "--mcp-config"])
+        #expect(TokenClaudeUsage.arguments.filter { !$0.hasPrefix("-") }
+                == ["stream-json", "stream-json", #"{"disableAllHooks":true}"#, #"{"mcpServers":{}}"#])
+
+        // A Claude Code that does not know the request answers with an error and still exits 0.
+        let unsupported = #"{"type":"control_response","response":{"subtype":"error","request_id":"yen-usage","error":"Unsupported control request subtype: get_usage"}}"#
+        #expect(await !TokenClaudeUsage.run(try cli(answer: unsupported), home))
+        // So does one that prints nothing, an answer to another request, or a failing CLI.
+        #expect(await !TokenClaudeUsage.run(try cli(answer: ""), home))
+        let other = #"{"type":"control_response","response":{"subtype":"success","request_id":"another"}}"#
+        #expect(await !TokenClaudeUsage.run(try cli(answer: other), home))
+        #expect(await !TokenClaudeUsage.run(try cli(answer: success, status: 3), home))
+        #expect(TokenClaudeUsage.answered(Data(("{\"type\":\"system\"}\n" + success + "\n").utf8)))
     }
 
     /// The report this guards: Claude Code's cache was eleven days old, its Fable row had reset,
