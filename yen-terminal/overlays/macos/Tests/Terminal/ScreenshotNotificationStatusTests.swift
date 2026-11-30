@@ -37,6 +37,9 @@ struct ScreenshotNotificationStatusTests {
             defer: false
         )
         window.isReleasedWhenClosed = false
+        // For about 50 ms a window that animates open is listed smaller than its frame (236 by 190
+        // points for this one), and a capture that lands there has that smaller size.
+        window.animationBehavior = .none
         window.contentView?.wantsLayer = true
         window.contentView?.layer?.backgroundColor = NSColor.red.cgColor
         window.orderFront(nil)
