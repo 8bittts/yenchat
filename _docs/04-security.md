@@ -381,7 +381,7 @@ Whoever can set the app's environment, write its preferences or saved state, or 
 The usage reader takes counts from local provider records without provider credentials or requests.
 Plan readings have two opt-in sources that go further.
 With Claude Plan Limits on, YEN runs the first executable of `~/.local/bin/claude`, `~/.claude/local/claude`, `/opt/homebrew/bin/claude` and `/usr/local/bin/claude` (`TokenClaudeUsage.candidatePaths`) and sends it one usage request on standard input; whoever can write those paths chooses what YEN runs.
-The run carries no prompt, so it cannot become a model request, and it uses Claude Code’s own sign-in; YEN reads no Claude credential and keeps only whether the answer was a success.
+The run uses Claude Code’s own sign-in, and YEN reads no Claude credential; [01-architecture.md](01-architecture.md) → Optional desktop integrations owns why it can never become a model request.
 A connected Cursor API key is one generic password of YEN’s own (service `<bundle id>.token-usage`, account `cursor-plan`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
 YEN sends it only to `https://api2.cursor.sh`, on an ephemeral session with no cache, no cookies and no redirects, and deletes it on Disconnect and on Reset All Settings.
 Cursor’s answer is untrusted input: a percentage is clamped to 0 through 100 and anything else is dropped.

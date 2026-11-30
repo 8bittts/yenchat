@@ -271,9 +271,8 @@ A Grok weekly reading older than 12 hours remains eligible only when its timesta
 Token counts come only from the four tools’ own records.
 Plan readings have one source that holds a credential and opens a connection: the optional Cursor connection (`TokenPlanConnection`), because no local file records the Cursor or Grok Bot pools.
 It exchanges a Cursor API key the user supplies for a temporary access token on api2.cursor.sh, and the same host supplies Cursor’s billing-cycle pools and Grok Bot’s weekly included pool, which join Grok’s row after its own reading (`TokenPlanMeter.merging`).
-YEN saves only the key, in its own Keychain item, and deletes it on Disconnect and on Reset All Settings.
+[04-security.md](04-security.md) → Optional local usage and wallpaper sources owns how the key is stored, sent and removed.
 The menu asks Cursor when it starts, every 5 minutes and on Refresh; a failed request keeps the last reading until its reset, and a rejected key clears it.
-The test host never reaches the Keychain, the network or the Claude Code CLI (`TokenPlanConnection.storedConnection`, `TokenUsageMenu.liveUsage`).
 A source that was readable and fails one read, such as a locked store, gets one more try after the 8-second debounce; a second failure waits for the next file change, so an absent tool costs no wakeups.
 macOS reports a file change when the writer closes the file, so a tool that kept its record file open would be read again only when it closed it or the panel opened; Claude Code appends and closes for each record.
 Disabling the token menu cancels requests.
