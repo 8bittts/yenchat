@@ -1214,6 +1214,35 @@ describe("eval-phase.sh fails closed", () => {
 		}
 	});
 
+	// The freshness checks (DP-02, DP-05, VC-01, VU-01, BD-03, VF-04) run
+	// `test <output> -nt <run id file>` in /bin/bash 3.2, which compares whole
+	// seconds. An output written in the same second as `begin` read as stale:
+	// a current-deps `npm-check-updates` run finished in under a second and
+	// failed DP-02. Every output written after `begin` returns must count as newer.
+	test("an output written right after begin is newer under bash -nt", () => {
+		const { root, script } = sandbox();
+		try {
+			expect(run(script, ["begin", "yen-deps"]).status).toBe(0);
+			const telemetry = join(root, "tmp/skill-telemetry");
+			const output = join(telemetry, "yen-deps-ncu.out");
+			writeFileSync(output, "fresh\n");
+			const r = spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					'test "$1" -nt "$2"',
+					"_",
+					output,
+					join(telemetry, "yen-deps-eval-run.id"),
+				],
+				{ encoding: "utf8" },
+			);
+			expect(r.status).toBe(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("a genuine failing check still reports FAIL", () => {
 		const { root, script } = sandbox();
 		try {
