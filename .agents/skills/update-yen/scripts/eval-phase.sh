@@ -100,6 +100,14 @@ case "$action" in
         # each other's results.
         new_id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
         printf '%s' "$new_id" > "$RUN_ID_FILE"
+        # The freshness checks compare `<output> -nt <run id file>` in bash 3.2,
+        # which resolves whole seconds, so an output written in the same second
+        # reads as stale. Return only once the clock has passed the file's mtime
+        # second; every output written afterwards is then strictly newer.
+        id_mtime="$(stat -f %m "$RUN_ID_FILE" 2>/dev/null || stat -c %Y "$RUN_ID_FILE")"
+        while [ "$(date +%s)" -le "$id_mtime" ]; do
+            sleep 0.1
+        done
         echo "{\"ts\":\"${TIMESTAMP}\",\"skill\":\"${skill}\",\"event\":\"run_start\",\"run_id\":\"${new_id}\"}" >> "$EVAL_FILE"
         echo "[RUN-ID] ${skill} run ${new_id}"
         exit 0
