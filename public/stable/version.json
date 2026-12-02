@@ -1,8 +1,8 @@
 {
-  "version": "1.304",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.304/yen-1304.dmg",
-  "sha256": "e0980b5d9d940330b857c99b21c3a6d2fc25436836be6811eadfab1d06ca7708",
-  "notes": "Maintenance rebuild with no user-facing changes",
+  "version": "1.305",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.305/yen-1305.dmg",
+  "sha256": "b26721e79198e23380aca8a58fe4087d50ea181d68d1be5728529122cf9b0eaa",
+  "notes": "Truer color emoji and Git TUI improvements",
   "minOS": "27.0",
   "releaseDate": ""
 }
