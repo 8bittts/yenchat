@@ -46,6 +46,12 @@ function DesktopPrivacy() {
 						from Photos requests library permission. iCloud Photos can download
 						media. YEN keeps selections and cached media on your Mac.
 					</li>
+					<li>
+						<strong className="text-text-primary">Bundled lazygit</strong> —
+						when you open the Git TUI, lazygit checks GitHub for its own new
+						releases at most once a day. YEN turns off its startup update
+						prompt.
+					</li>
 				</ul>
 				<p className="text-body-sm text-text-muted mb-4">
 					If you enable Show Token Usage, YEN reads local tool records and keeps

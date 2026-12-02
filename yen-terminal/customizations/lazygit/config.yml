@@ -8,3 +8,8 @@
 disableStartupPopups: true
 gui:
   showBottomLine: true
+# lazygit 0.67+ prompts at startup to install updates over its executable,
+# which would break the signature of the lazygit bundled in YEN.app.
+# `never` hides that prompt; lazygit offers no setting that stops the check.
+update:
+  method: never

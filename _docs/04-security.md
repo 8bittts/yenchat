@@ -22,14 +22,14 @@ Hand-edit only the tables and watch items.
 ## Snapshot Metadata (Script-Validated)
 
 ```
-snapshot_date=2026-12-01
-ghostty_commit=7c727a2563c0f343ba6fc9a026b9cd73ba69d9f3
-ghostty_version=7c727a2563c0f343ba6fc9a026b9cd73ba69d9f3
+snapshot_date=2026-12-02
+ghostty_commit=6956bc6a0996d4bc6a42de4ccecc3ea0c7750709
+ghostty_version=6956bc6a0996d4bc6a42de4ccecc3ea0c7750709
 ghostty_upstream_repo=https://github.com/ghostty-org/ghostty.git
 yazi_version=v26.9.1
 fd_version=v10.5.2
 ripgrep_version=16.0.0
-lazygit_version=v0.66.3
+lazygit_version=v0.67.0
 btop_version=v1.4.8
 fastfetch_version=2.72.0
 zmx_version=v1.0.2
@@ -56,7 +56,7 @@ Delete a row once the range has re-landed cleanly.
 
 ## Upstream Ghostty Overlap Assessment
 
-Audit of YEN customizations against upstream Ghostty (commit `7c727a25`). Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
+Audit of YEN customizations against upstream Ghostty (commit `6956bc6a`). Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
 
 Per-bump assessments live in the vendor commit messages, not here.
 
@@ -282,6 +282,7 @@ One row per binary, name unquoted: `12-verify-vendor-audit.sh` matches `| <name>
 Wrapper scripts `browse`, `yen`, `yen-quicklook` and `yen-yazi-edit` also ship here.
 The artifact fingerprint gate force-scans the bundled shell CLI at `Contents/Resources/bin/yen` even though it is not Mach-O.
 `lazygit` ships unmodified; YEN behavior comes from `yen-terminal/customizations/lazygit/config.yml` and the `yengit`, `gitlazy` and `gityen` wrappers, and bundling fails if the retired in-binary patch marker reappears.
+That config sets `update.method: never`, because lazygit 0.67+ otherwise prompts at startup to install a release over its own executable, which would break the signature of the bundled copy; lazygit has no setting that stops its daily GitHub release check, and the privacy page discloses it.
 `lazygit` resolves the bundled binary and falls back to the system copy only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
 
 `Resources/bin` holds about 57 MiB: eight arm64-only vendored binaries and three native helpers.
