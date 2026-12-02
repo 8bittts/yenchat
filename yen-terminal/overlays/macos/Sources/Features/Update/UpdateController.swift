@@ -39,7 +39,7 @@ class UpdateController {
         stateObservation = viewModel.$state.dropFirst().sink { [weak self] state in
             guard let self else { return }
             if state == .idle {
-                if self.sessionObservation == nil { self.updateWindow?.orderOut(nil) }
+                if self.sessionObservation == nil { self.dismissUpdateWindow() }
             } else {
                 self.sessionObservation = nil
             }
@@ -117,30 +117,75 @@ class UpdateController {
         }
     }
 
+    /// Shows the manual check as a sheet on the front terminal window.
+    /// A standalone window is used only when no terminal window can host it.
     private func presentUpdateWindow() {
-        if updateWindow == nil {
-            let controller = NSHostingController(rootView: ManualUpdateView(model: viewModel))
-            let window = NSWindow(contentViewController: controller)
-            window.title = "Software Update"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            updateWindow = window
-        }
+        let window = updateWindow ?? makeUpdateWindow()
+        updateWindow = window
         NSApp.activate()
-        updateWindow?.makeKeyAndOrderFront(nil)
+        if let parent = window.sheetParent {
+            parent.makeKeyAndOrderFront(nil)
+            return
+        }
+        if let parent = Self.sheetHost() {
+            window.orderOut(nil)
+            parent.makeKeyAndOrderFront(nil)
+            parent.beginSheet(window)
+        } else {
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func dismissUpdateWindow() {
+        guard let window = updateWindow else { return }
+        if let parent = window.sheetParent {
+            parent.endSheet(window)
+        } else {
+            window.orderOut(nil)
+        }
+    }
+
+    private func makeUpdateWindow() -> NSWindow {
+        let view = ManualUpdateView(model: viewModel) { [weak self] in
+            self?.dismissUpdateWindow()
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = "Software Update"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
+    /// The visible terminal window that should carry the sheet: the key or main
+    /// window when it is one, otherwise the frontmost visible terminal window.
+    private static func sheetHost() -> NSWindow? {
+        let candidates = [NSApp.keyWindow, NSApp.mainWindow] + NSApp.orderedWindows.map(Optional.some)
+        return candidates.lazy.compactMap { $0 }.first { window in
+            window is TerminalWindow && window.isVisible && window.attachedSheet == nil
+        }
     }
 }
 
 private struct ManualUpdateView: View {
     @ObservedObject var model: UpdateViewModel
+    let close: () -> Void
 
     var body: some View {
         Group {
             switch model.state {
-            case .idle, .installing:
-                Text(model.state == .idle ? "Checking for updates…" : model.text)
-                    .padding().frame(width: 300)
+            case .idle, .installing, .extracting:
+                // These states have no button of their own, and a sheet has no
+                // close button, so give the user a way out.
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(model.state == .idle ? "Checking for updates…" : model.text)
+                    HStack {
+                        Spacer()
+                        Button("Close", action: close)
+                            .keyboardShortcut(.cancelAction)
+                    }
+                }
+                .padding(16).frame(width: 300)
             default:
                 UpdatePopoverView(model: model)
             }

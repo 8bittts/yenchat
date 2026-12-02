@@ -20,12 +20,12 @@ on run argv
             set frontmost to true
             click (first menu item of menu 1 of menu bar item 2 of menu bar 1 whose name starts with "Check for Updates")
             repeat 120 times
-                if (name of window 1) is "Software Update" then
-                    return "Check for Updates presented Software Update in PID " & targetPID
+                if (count sheets of window 1) > 0 then
+                    return "Check for Updates attached a Software Update sheet to the front window in PID " & targetPID
                 end if
                 delay 0.1
             end repeat
-            error "Check for Updates did not present a foreground window."
+            error "Check for Updates did not attach a sheet to the front window."
         end tell
     end tell
 end run

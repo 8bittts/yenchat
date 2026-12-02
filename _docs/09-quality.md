@@ -67,7 +67,7 @@ Never `pkill` YEN to relaunch it.
 
 **A native UI finding is verified in a running local build before it is reported.** An audit, review or fix of a native surface ends with a pass through the `com.yenchat.yenverify` copy that `scripts/manual/18-make-verify-copy.sh` builds (`_docs/05-infrastructure.md` → Validating the local `zig-out` build), and the report labels each finding as observed, code-only or not reproduced.
 With a terminal open in the signed copy, run `bash scripts/manual/38-check-update-menu.sh <pid>` using its recorded PID.
-The probe checks the bundle and installer guard before bringing Software Update forward.
+The probe checks the bundle and installer guard before it waits for the Software Update sheet on the front window.
 Use the [Sparkle verification procedure](05-infrastructure.md#sparkle-updates) for delta application and recovery after an unexpected relaunch.
 Quit a verify copy by the pid recorded when it launched, never by a name pattern: the verify identity is shared between concurrent native lanes, so a pattern can quit another lane's copy.
 A code read, a unit test and an offscreen render have each been wrong about the same panel.
