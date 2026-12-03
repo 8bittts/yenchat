@@ -22,9 +22,9 @@ Hand-edit only the tables and watch items.
 ## Snapshot Metadata (Script-Validated)
 
 ```
-snapshot_date=2026-12-02
-ghostty_commit=6956bc6a0996d4bc6a42de4ccecc3ea0c7750709
-ghostty_version=6956bc6a0996d4bc6a42de4ccecc3ea0c7750709
+snapshot_date=2026-12-03
+ghostty_commit=5207048aea7d069085138ae3c756ea221d2f99cf
+ghostty_version=5207048aea7d069085138ae3c756ea221d2f99cf
 ghostty_upstream_repo=https://github.com/ghostty-org/ghostty.git
 yazi_version=v26.9.1
 fd_version=v10.5.2
@@ -56,7 +56,7 @@ Delete a row once the range has re-landed cleanly.
 
 ## Upstream Ghostty Overlap Assessment
 
-Audit of YEN customizations against upstream Ghostty (commit `6956bc6a`). Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
+Audit of YEN customizations against upstream Ghostty (commit `5207048a`). Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
 
 Per-bump assessments live in the vendor commit messages, not here.
 
