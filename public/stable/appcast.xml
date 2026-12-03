@@ -5,10 +5,10 @@
         <description>YEN Terminal updates via Sparkle.</description>
         <language>en</language>
         <item>
-            <title>YEN 1.306</title>
+            <title>YEN 1.307</title>
             <link>https://yen.chat</link>
-            <sparkle:version>1306</sparkle:version>
-            <sparkle:shortVersionString>1.306</sparkle:shortVersionString>
+            <sparkle:version>1307</sparkle:version>
+            <sparkle:shortVersionString>1.307</sparkle:shortVersionString>
             <description><![CDATA[
                 <style>
                     body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 12px; }
@@ -17,22 +17,22 @@
                     .tech { background: #f5f5f5; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
                     .tech strong { color: #333; }
                 </style>
-                <h2>YEN 1.306</h2>
-                <p class="quip">Update checks now open on your terminal window</p>
+                <h2>YEN 1.307</h2>
+                <p class="quip">Maintenance rebuild with no user-facing changes</p>
                 <p class="tech"><strong>Full release notes:</strong> <a href="https://blog.yen.chat/releases">blog.yen.chat/releases</a></p>
             ]]></description>
-            <pubDate>Wed, 02 Dec 2026 13:08:00 -0800</pubDate>
+            <pubDate>Thu, 03 Dec 2026 08:51:16 -0800</pubDate>
             <enclosure
-                url="https://github.com/8bittts/yenchat/releases/download/v1.306/yen-1306.dmg"
-                length="53042268"
+                url="https://github.com/8bittts/yenchat/releases/download/v1.307/yen-1307.dmg"
+                length="53042365"
                 type="application/x-apple-diskimage"
-                sparkle:edSignature="fWexbT8BaFMUeQFtDTMaVndXI4mwye7Znj6qfqDiEewykdtNvVU3/WQtLs+p1VIHNqm0uY/b0cSZg5rq6AyhBA==" />
+                sparkle:edSignature="ZJRisvRDUNHicX5VPH8hmiQgxEjOGvUk64ZYpN7gAjRByn888LA/lI6zoV3kc5y3b4r5C9LhzTqFzT2hFB8gAg==" />
 <sparkle:deltas xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
-                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.306/YEN1306-1305.delta" sparkle:deltaFrom="1305" length="689170" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Tv/dBuqhIPYqWovSTMVNFJYv7aVsHGZ1seFO/QoCyOX/y2/1AtLzFsTPn0K1CuZrQ1prMjzTnSYuj0TBw4zKAg==" />
-                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.306/YEN1306-1304.delta" sparkle:deltaFrom="1304" length="2081230" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="C2g42RUm6KW1NWSt9zndRUsoMKRpwWXnO3agWQSzWnusQ0aFGjya4j7yY5RA62/2GQHiifbhNDY1W6+i+0ReBg==" />
-                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.306/YEN1306-1303.delta" sparkle:deltaFrom="1303" length="2089986" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="9b538gEhkyDfbuGK5/MdPKDUGe7wyhvfPa22a/MpysSif91BdO5JSH5T8uJqTfg6Lv9ACL7zUYaTY2SykYcYDw==" />
-                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.306/YEN1306-1302.delta" sparkle:deltaFrom="1302" length="2128482" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="I+TcDTRobRsDtX+JlTldb6ochQWmjRQgNoeclC+LPuxbCFhDdYNekfoRuEYHtr+Ax08WxMrrUz6VVWQjONFCBA==" />
-                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.306/YEN1306-1301.delta" sparkle:deltaFrom="1301" length="2124510" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="X1ZWnYzAbkBQYOuZ55XCVGbvM0vmS8aPHnU+njqkFM4Ihd2mCaXXNOblLsUI2wSlIBT/vAKOSpe+ksljTSLaBA==" />
+                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.307/YEN1307-1306.delta" sparkle:deltaFrom="1306" length="37638" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="9+tlGew0lnDLMYbsAK43Cs/zrDBKgp6gQpe9Q/Q9b4VquJn2MmzfFb0pxfx564iakrKO368At0a3MQmZ7praAg==" />
+                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.307/YEN1307-1305.delta" sparkle:deltaFrom="1305" length="690274" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="WDNQlAJlMxUJkVP/Ukdcm4kA/8qZBvjvKvXM96kgIXUiTty0ccCe6mdtDTNBtC6SZpKhRUAkMoXxEy+bJivaDg==" />
+                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.307/YEN1307-1304.delta" sparkle:deltaFrom="1304" length="2082454" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="VOWmgmEqx5EIsXpkRwK03nfS7Bd/rTJEL83Ld7CSTFmDchXaZb2b/GWMkNAaENhxCVSLhpFVrrHwiupjd7YSBA==" />
+                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.307/YEN1307-1303.delta" sparkle:deltaFrom="1303" length="2086730" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="XTep5G2Unzs6ErBy9WOPzKwo3lESmSawvKMhfPlQZ8nkQcX4AgbFNnPMHiymTMkoKgWQObBUaGPNhdTUzyO1Cg==" />
+                <enclosure url="https://github.com/8bittts/yenchat/releases/download/v1.307/YEN1307-1302.delta" sparkle:deltaFrom="1302" length="2128186" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="41fTgxr+fTdHV8vVlHK+3ZltEZ9DKpdBrdWcoW+PjSFyGrSGOz4G4tsHprm68LGgBxvply9hn/Z4bmbh5u/iAw==" />
             </sparkle:deltas>
             <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
         </item>

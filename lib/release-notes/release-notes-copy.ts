@@ -892,6 +892,8 @@ export const RELEASE_WEEK_COPY: Record<string, string> = {
 // login / pure test builds). Kept explicit so the exclusion is never silent and a
 // future editor can see why a build is intentionally absent.
 export const RELEASE_EXCLUDE: Record<string, string> = {
+	"1.307":
+		"maintenance build: terminal engine refresh whose only change is an upstream contributor list, plus a development-only formatter update, no user-facing change",
 	"1.304":
 		"maintenance build: terminal engine refresh whose changes are a Linux-only command palette focus fix and OpenGL error logging, no user-facing change on macOS",
 	"1.303":
