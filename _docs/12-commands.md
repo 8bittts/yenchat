@@ -208,5 +208,5 @@ They probe read-only over `ssh` plus remote `python3`, report `executionLocation
 5. Add the row here with Public set to No.
 6. To publish, add it to the relevant guide in `app/docs/docs-client.tsx` and to `public/llms.txt`, then set Public to Yes.
 
-[CRITICAL] A binary that is not registered in the CLI is invisible: `yen help` is how users find commands.
+A binary that is not registered in the CLI is invisible: `yen help` is how users find commands.
 Helpers that are not user-facing, such as `zmx`, need only the inventory and gate entries in `_docs/04-security.md`.

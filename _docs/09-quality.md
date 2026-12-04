@@ -104,7 +104,7 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
 - A Debug app launched beside the installed one shares its Scratchpad text: `ScratchpadStorage.directoryName` is the fixed `com.yenchat.yen`, not the bundle identifier, so both read and write `~/Library/Application Support/com.yenchat.yen/scratchpad.txt`.
   Copy that file aside before any Debug E2E run and compare it afterward: the instance loads the text at launch and rewrites the file when it quits, even if the Scratchpad never opened.
 
-**Tests never write the real `config.yen`.** [CRITICAL] `SettingsController` resolves its file through `resolveConfigPath`, which honors `YEN_CONFIG_PATH`.
+**Tests never write the real `config.yen`.** `SettingsController` resolves its file through `resolveConfigPath`, which honors `YEN_CONFIG_PATH`.
 With no visible Settings window every mutation persists synchronously, so a suite touching `SettingsController.shared` would rewrite the operator's config on every release.
 `SettingsConfigPathTests.testHostNeverTargetsRealUserConfig` guards it; suites that need a specific file still call `_testSetConfigPathOverride`.
 
@@ -399,7 +399,7 @@ Expected log: idle revocation flips menu to blocked with NO `force_stop_reset` (
 | D | Secure Input / password field | Focus a password field (login window, `sudo` in a terminal, 1Password), dictate | `insert_manual_recovery_required` / `manual-recovery-required`; NO clipboard write; "Blocked by Secure Input" notification; **clipboard unchanged** | | |
 | E | Failure-sensitive | Reuse Case 4 or Case 5 | fallback-eligible stop; clean return to idle | | |
 
-[NOTE] For D, confirm the pre-dictation clipboard is intact afterward (copy a sentinel string first, dictate into the secure field, verify the sentinel still pastes elsewhere).
+For D, confirm the pre-dictation clipboard is intact afterward (copy a sentinel string first, dictate into the secure field, verify the sentinel still pastes elsewhere).
 
 ---
 

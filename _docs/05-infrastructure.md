@@ -130,7 +130,7 @@ The patch phases call named operations in their required order, and `overlay-pat
   The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a.
   The vendor phase runs no build, slice or artifact scan of its own, so each runs once per `/update-yen`.
 
-[CRITICAL] Test `zig-out/YEN.app`, and never quit or kill `/Applications/YEN.app` during a build, test or release.
+Test `zig-out/YEN.app`, and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
 If versions conflict, run `yen-terminal/customizations/clear-app-cache.sh`.
 
@@ -191,7 +191,8 @@ Frozen installer layout, enforced by `scripts/manual/14-verify-dmg-layout.sh`:
 
 Packaging rules:
 
-- Backgrounds must be opaque RGB. With RGBA, Finder's `set background picture` exits 0 but stores a background color instead of the image.
+- Backgrounds must be opaque RGB.
+  With RGBA, Finder's `set background picture` exits 0 but stores a background color instead of the image.
 - Hide `.background`, scrub `.fseventsd`, and remove `.metadata_never_index` from the mounted image before Finder layout, or Finder shifts the icon column.
 - Strip any `Icon\r` custom-icon override from the staged `YEN.app`.
 - Survive `/Volumes/YEN 1` name collisions, and fail visibly when Finder scripting fails instead of shipping the default layout.
@@ -246,7 +247,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Confirm the process before the first observation: its start time, the `txt` mapping from `lsof -p`, and `lsappinfo info -app com.yenchat.yenverify`.
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
-- [CRITICAL] The copy still shares `~/Library/Application Support/com.yenchat.yen/` with the installed app, because `TerminalBackgroundImageStore.appSupportRootURL` and `ScratchpadStorage.directoryName` are fixed strings.
+- The copy still shares `~/Library/Application Support/com.yenchat.yen/` with the installed app, because `TerminalBackgroundImageStore.appSupportRootURL` and `ScratchpadStorage.directoryName` are fixed strings.
   Never use Reset All Settings, the background image buttons or the Scratchpad in the copy; the reset path calls `cleanupManagedImages` on the operator's images.
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
@@ -377,7 +378,8 @@ The rules for changing a value are in [AGENTS.md](../AGENTS.md#infisical).
 
 - Bun and Node are pinned the way the fleet stack table says (`8leeai/_docs/13-starter-kit.md` → Web stack).
 - Functions read the env snapshot of their deployment: a new or rotated variable takes effect only after the next `[deploy]` build.
-- blog.yen.chat is a domain on the same Vercel project; its Cloudflare record is a DNS-only CNAME to the target Vercel assigns, so Vercel terminates TLS. `proxy.ts` routes it ([10-gtm.md](10-gtm.md#blog-blogyenchat)).
+- blog.yen.chat is a domain on the same Vercel project; its Cloudflare record is a DNS-only CNAME to the target Vercel assigns, so Vercel terminates TLS.
+  `proxy.ts` routes it ([10-gtm.md](10-gtm.md#blog-blogyenchat)).
 
 ### Bundle Secret Scan
 

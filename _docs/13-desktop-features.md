@@ -60,7 +60,7 @@ The window is a live terminal preview (`SettingsStudioPreview`) that draws the c
 Two Liquid Glass panels float above it: an inspector on the right with a five-segment pane switcher (Appearance, General, Notifications, Dictation, Shortcuts), and a theme dock bottom-left that shows every catalog theme as a swatch and appears only on Appearance.
 Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`.
 Every spacing and text style in the Settings views comes from `SettingsSpacing` and `SettingsTypography`; the inspector header uses `contentInset`, the grouped form's own section inset, so the header lines up with the sections.
-[CRITICAL] A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
+A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
 On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and the five shortcut groups measured 395 pt, which pushed the Shortcuts pane past the inspector's right edge.
 Every segmented control inside a pane, `Picker` or `SettingsSegmentedControl`, uses the regular control size so neighboring rows stand the same height; only the pane switcher above the panes is large, and only the shortcut key buttons are small (`SettingsPaneTests.everyPaneSegmentedControlHasTheHeightOfASegmentedPicker`).
 The inspector is 380 pt wide so a permission row fits its name, status and button on one line.
@@ -109,7 +109,7 @@ State changed while the window is hidden persists immediately, and reopening or 
 A config reload that arrives while an edit is still debounced writes that edit first and then re-reads the file, so the edit survives.
 That write merges the keys Settings manages into the file: an outside change to any other line is kept, and for a managed key the value in Settings wins.
 `SettingsController.init()` hydrates config-backed state at launch because `ScratchpadView`, `GitDrawerDiffTextView` and `TerminalPresentationSettings` read it.
-[CRITICAL] That launch `loadConfig()` stays inside `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
+That launch `loadConfig()` stays inside `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
 Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
 
 **Reset.** Reset All Settings (General) and Restore Default Shortcuts (Shortcuts) each confirm in a sheet that names what they remove and that they cannot be undone.
@@ -214,7 +214,7 @@ Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset
 
 ### Settings hitch benchmark
 
-[CRITICAL] Only the operator runs the recording, with no agent session active: a live agent session measured `100.6%` CPU, more than a busy browser, so numbers recorded from inside one are indicative only.
+Only the operator runs the recording, with no agent session active: a live agent session measured `100.6%` CPU, more than a busy browser, so numbers recorded from inside one are indicative only.
 An agent may edit the harness, read `summary.csv` and do the re-pin arithmetic.
 
 `scripts/manual/29-run-settings-hitch-benchmark.sh` first rebuilds `zig-out` through `01-macos-smoke.sh --build-only` (skip with `--skip-build`), never touches the installed app, and launches `yen-terminal/ghostty/zig-out/YEN.app` once per scenario under `xcrun xctrace record --template "Animation Hitches" --launch -- "$YEN_TRACE_EXE"`, driving the scenario through `YEN_SETTINGS_HITCH_SCENARIO` and discarding rows before the `YEN_SETTINGS_HITCH_START_FILE` start-file release point.
@@ -260,7 +260,7 @@ The pane's catalog follows `KeyboardSettingsStore` through its publisher, never 
 `KeyboardSettingsStoreTests` drives that path through `SettingsShortcutsPane._TestCatalogProbe`.
 When a config-backed YEN item claims a built-in menu shortcut, the built-in item's displayed key equivalent is cleared so one shortcut never shows two owners.
 
-[CRITICAL] Shift-optional symbols stay dual-indexed.
+Shift-optional symbols stay dual-indexed.
 The engine binds some shifted symbols without Shift (`increase_font_size` is `super++`), while a US keyboard types `+` as `Cmd + Shift + =`.
 `AppMenuShortcutController.MenuShortcutKey` indexes every `shiftOptionalSymbols` entry with and without Shift; without it `Cmd + +` silently does nothing.
 `AppMenuShortcutControllerTests` guards it.

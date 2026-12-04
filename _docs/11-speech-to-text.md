@@ -30,7 +30,7 @@ States: `idle -> starting -> listening -> stopping -> inserting -> idle`, with e
 - A stop watchdog force-resets a wedged finalization.
 - Each session logs `session`, `state`, `stop_cause`, `fallback_used`, the recognizer, and `key_up_to_insert_ms` to stdout through `print()`.
 
-**`SpeechAnalyzer` finalization.** [CRITICAL] `finalizeAndFinishThroughEndOfInput()` guarantees results are published, not that `resultsTask` has drained them.
+**`SpeechAnalyzer` finalization.** `finalizeAndFinishThroughEndOfInput()` guarantees results are published, not that `resultsTask` has drained them.
 Never call `deliverFinalResult()` from the finalization task: its `reset()` cancels `resultsTask` and drops buffered final segments, which is how transcripts were clipped.
 Deliver only from `resultsTask` completion, the short-utterance path (`resultsTaskCompleted`, set when the stream ends before key release), or the 5-second safety timeout.
 Snapshot the active analyzer before launching the finalization task, and finish every analyzer session explicitly, or its result stream stays open.
@@ -115,7 +115,7 @@ YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no 
 A missing or rejected device falls back to the default and records `fallbackReason`, which both recognizers must expose.
 A device change mid-session stops with `RecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
 
-[CRITICAL] `SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
+`SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
 Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 
 ## Design Decisions

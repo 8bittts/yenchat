@@ -73,7 +73,7 @@ Previews of local files go through a loopback server, never `file://`.
 Settings > General > Links has two toggles, both default off: Open Links in YEN (terminal link capture) and Open the Browser in a Split.
 When Open Links in YEN is on, only explicit URL activations route through `TerminalBrowserLinkRouter` and the policy; `mailto:` and `tel:` keep the existing external path.
 
-[CRITICAL] Opening the standalone window from a link makes it key while the terminal's URL-activation stack is still running.
+Opening the standalone window from a link makes it key while the terminal's URL-activation stack is still running.
 `apply-overlays.sh` patches `BaseTerminalController.windowDidResignKey(_:)` to defer `syncFocusToSurfaceTree()` to the next run-loop turn, preventing a re-entrant `Surface.encodeKey` lock.
 Keep that deferral through any change to window activation, link routing, focus sync or split targeting; Open the Browser in a Split is a preference, not the fix.
 Guard: `tests/45-overlay-patching.test.ts`, then `01-macos-smoke.sh --browser` and `--browser-live`, then a manual link click in a local build with Open the Browser in a Split off and on.

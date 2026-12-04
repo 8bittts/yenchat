@@ -52,7 +52,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - A pane with an explicit command (AppleScript, palette actions, file openers) stays ephemeral, and so does a pane whose socket path would pass 103 bytes.
 - zmx stores local diagnostic logs under `<ZMX_DIR>/logs`.
   These can retain working directories and connection environment details after the session ends.
-- The session directory and its `logs/` and `bin/` are private to the user. zmx creates them 0750 unless `ZMX_DIR_MODE` says otherwise, so every YEN path that runs zmx passes `ZMX_DIR_MODE=0700`: pane sessions, the close path and the reaper in the app (`PersistentSessions.zmxEnvironment`), and `yen sessions` and `list-pane-sessions.sh` in the CLI. An existing directory loses group and other access when the app claims a pane or sweeps, and when the CLI starts; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
+- The session directory and its `logs/` and `bin/` are private to the user. zmx creates them 0750 unless `ZMX_DIR_MODE` says otherwise, so every YEN path that runs zmx passes `ZMX_DIR_MODE=0700`: pane sessions, the close path and the reaper in the app (`PersistentSessions.zmxEnvironment`), and `yen sessions` and `list-pane-sessions.sh` in the CLI.
+  An existing directory loses group and other access when the app claims a pane or sweeps, and when the CLI starts; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
   Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
 - Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes with a live session (`quitKillsProcess`).
@@ -96,7 +97,8 @@ The transport lives only in the CLI (`yen-cli/lib/sessions-remote.sh`); the app 
   `tests/182-cli-sessions-status-dropping-transport.test.ts` runs both paths through a fake ssh whose `exec-login` step does what macOS `login` does.
 - The peer's own CLI lists and attaches with the zmx build that created each session, and its `attach` refuses an id with no socket, so a remote attach never creates a session.
 - Input is untrusted on both sides.
-  The target must be `[user@]host` with a DNS name (no trailing dot), an IPv4 or an IPv6 address, and never starts with `-`; the id must be a UUID. The CLI checks both byte-wise under `LC_ALL=C` before ssh runs, and `RemoteSessions.isValidTarget` mirrors the target rule for the app on printable ASCII bytes.
+  The target must be `[user@]host` with a DNS name (no trailing dot), an IPv4 or an IPv6 address, and never starts with `-`; the id must be a UUID.
+  The CLI checks both byte-wise under `LC_ALL=C` before ssh runs, and `RemoteSessions.isValidTarget` mirrors the target rule for the app on printable ASCII bytes.
 - Every connection passes `RemoteCommand=none` (a `RemoteCommand` in the user's config makes ssh refuse a command-line command), `ConnectTimeout=10`, `ServerAliveInterval=10`, `ServerAliveCountMax=3`, `ControlMaster=no`, `ControlPath=none`, `ForwardAgent=no`, `ForwardX11=no` and `ClearAllForwardings=yes`.
   Host key checking stays as the user configured it: YEN never passes `StrictHostKeyChecking` or a known-hosts file.
   A listing adds `BatchMode=yes` and `-T`; an attach adds `-t` and may prompt in its pane.
@@ -208,7 +210,8 @@ A remote pane is a local pane whose command is the bundled `yen sessions attach 
   The engine holds every surface created with a command after it exits (the embedded API forces `wait-after-command`), so each split leaf closes a remote pane when its process ends (`RemotePanes.paneProcessEnded`); the engine's own exit status is not used, because it is unreliable on macOS behind `login`.
 - The identity is forgotten when the pane leaves its tree for good: `PersistentSessions.paneLeftTree` (also used for a closing window) calls `RemotePanes.paneLeftTree`, which waits out the undo time plus the close grace and keeps the identity when undo or a move put the pane back.
 - The identity is checked again wherever it comes from: the target must pass `RemoteSessions.isValidTarget`, and the display name goes through `TailscaleDiscovery.displayLabel` and is cut to 32 characters.
-- Window restore saves `remotePanes` (pane UUID to identity) in `TerminalRestorableState` and `QuickTerminalRestorableState` and registers it before the split tree decodes, so a restored remote pane is created with its attach command, with `--retry-unreachable`, and reattaches through the CLI. A saved entry that fails validation is dropped on its own.
+- Window restore saves `remotePanes` (pane UUID to identity) in `TerminalRestorableState` and `QuickTerminalRestorableState` and registers it before the split tree decodes, so a restored remote pane is created with its attach command, with `--retry-unreachable`, and reattaches through the CLI.
+  A saved entry that fails validation is dropped on its own.
   The window stays restorable, because its base configuration has no command (a window created with a command is not restorable).
   This reattach is the only ssh YEN starts at launch, and only for panes the user opened.
 - Session state is recorded once per pane at creation: `RemotePanes.prepare` records the remote identity and `PersistentSessions.prepare` records whether the pane got a persistent session (`PaneSessionRecords`).

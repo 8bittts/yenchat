@@ -17,7 +17,7 @@ Design, quality, growth, and release procedures belong to their owners in `00-do
 
 ## Public Accuracy and Legal Copy
 
-[CRITICAL] Homepage copy is locked: the hero and every tagline in `app/home-client.tsx` change only when the operator asks.
+Homepage copy is locked: the hero and every tagline in `app/home-client.tsx` change only when the operator asks.
 
 - Privacy and terms match the real service map: Sparkle update checks, Apple Speech, Vercel Analytics and Speed Insights, GitHub source and release downloads, YouTube privacy-enhanced embeds, Cloudflare DNS and email routing, Gmail and Resend for support email ([07-email.md](07-email.md)).
   Never claim "no third parties".
