@@ -1,5 +1,5 @@
 # AppleScript/workspace contract verification stamp.
 # Written by scripts/manual/16-verify-applescript-if-needed.sh after a
 # passing scripts/manual/15-verify-applescript.sh run on a clean tree.
-verified_commit=6223da46be5db47f415c179d0af216f7570cc626
-verified_at=2026-11-30T02:13:39Z
+verified_commit=b77458e34c9cf52926bffcb9e1c93af69baa1fa0
+verified_at=2026-12-04T23:30:22Z
