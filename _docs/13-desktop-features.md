@@ -10,7 +10,8 @@ Overlay-owned utility windows (Settings, About, Onboarding, PR Review, Merge Con
 
 - A standard titled `NSWindow` with `titlebarAppearsTransparent = false` and a visible title; never `.hidden` with the `.preference` toolbar style, which leaves an empty title row.
 - Remove `.fullSizeContentView` explicitly; hosting views can add it silently.
-- Create singleton utility windows programmatically, release them on close, and recreate them on reopen. A controller clears the window's `delegate` and `contentView` before dropping it.
+- Create singleton utility windows programmatically, release them on close, and recreate them on reopen.
+  A controller clears the window's `delegate` and `contentView` before dropping it.
 - No `NSTitlebarAccessoryViewController` and no manual traffic-light placement.
 - `NSPanel` is only for auxiliary non-activating surfaces.
 
@@ -29,7 +30,8 @@ Intentional deltas, not templates for new windows:
 - Quick Terminal is a non-activating `NSPanel` with its own space and fullscreen policy.
 - Tab Sidebar and the dictation overlay are borderless non-activating panels so the terminal keeps focus; Onboarding floats during first run; Configuration Errors uses an elevated level.
 - Native fullscreen is tracked as an in-flight transition, and overlay consumers read effective fullscreen (`styleMask.contains(.fullScreen)` or a transition in flight); the patch is in `_docs/04-security.md`.
-- Settings is a full-size-content window with a transparent, hidden titlebar and a clear, non-opaque background, because its content is a live terminal preview with floating glass panels (see Settings below). The title is still set to the pane name for Mission Control, the Window menu and VoiceOver.
+- Settings is a full-size-content window with a transparent, hidden titlebar and a clear, non-opaque background, because its content is a live terminal preview with floating glass panels (see Settings below).
+  The title is still set to the pane name for Mission Control, the Window menu and VoiceOver.
 
 Shared rules:
 
@@ -45,7 +47,8 @@ Audit with `rg -n "NSTitlebarAccessory|titlebarAppearsTransparent\\s*=\\s*true|f
 
 ## Help Menu and About
 
-**Help menu** (`MainMenu.xib`, `AppDelegate.setupMenuImages`): YEN Help (`lightbulb`, `https://yen.chat/#guide`), Bitcoin Email (`bitcoinsign.circle`, `https://btc.email`). Order is fixed in the XIB; external links use `NSWorkspace.shared.open`.
+**Help menu** (`MainMenu.xib`, `AppDelegate.setupMenuImages`): YEN Help (`lightbulb`, `https://yen.chat/#guide`), Bitcoin Email (`bitcoinsign.circle`, `https://btc.email`).
+Order is fixed in the XIB; external links use `NSWorkspace.shared.open`.
 
 **About** (`AboutView`): bordered small buttons beside the version label open Docs (`https://yen.chat/#guide`) and Bitcoin (`https://btc.email`) through SwiftUI `openURL`.
 The rounded monitor icon pulses while About is active and shows a steady glow with Reduce Motion or when the window is inactive.
@@ -57,7 +60,8 @@ The window is a live terminal preview (`SettingsStudioPreview`) that draws the c
 Two Liquid Glass panels float above it: an inspector on the right with a five-segment pane switcher (Appearance, General, Notifications, Dictation, Shortcuts), and a theme dock bottom-left that shows every catalog theme as a swatch and appears only on Appearance.
 Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`.
 Every spacing and text style in the Settings views comes from `SettingsSpacing` and `SettingsTypography`; the inspector header uses `contentInset`, the grouped form's own section inset, so the header lines up with the sections.
-[CRITICAL] A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`. On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and the five shortcut groups measured 395 pt, which pushed the Shortcuts pane past the inspector's right edge.
+[CRITICAL] A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
+On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and the five shortcut groups measured 395 pt, which pushed the Shortcuts pane past the inspector's right edge.
 Every segmented control inside a pane, `Picker` or `SettingsSegmentedControl`, uses the regular control size so neighboring rows stand the same height; only the pane switcher above the panes is large, and only the shortcut key buttons are small (`SettingsPaneTests.everyPaneSegmentedControlHasTheHeightOfASegmentedPicker`).
 The inspector is 380 pt wide so a permission row fits its name, status and button on one line.
 `settingsGlassPanel()` uses `glassEffect`.
@@ -75,12 +79,16 @@ The default pane is Appearance; every pane has a command palette deep link.
 
 - Padding is one stepper (step 2) that writes both `window-padding-x` and `window-padding-y`.
 - Border shows On, Color (Theme writes Match Theme, Accent writes manual), Outline (Window or Focused Pane, writes the scope) and Weight (Thin 1, Regular 2, Thick 4); a stored width snaps to the nearest weight.
-- Below Weight, Spark and Aura are switches. Spark Speed (Slowww, Slow, Medium, Fast or Fffast) shows only while Spark is on, on its own line under its title because five labels do not fit beside it; the short end labels leave room inside each segment. Aura Color (a color well) and Aura Pulse (Slow, Medium or Fast) show only while Aura is on.
+- Below Weight, Spark and Aura are switches.
+  Spark Speed (Slowww, Slow, Medium, Fast or Fffast) shows only while Spark is on, on its own line under its title because five labels do not fit beside it; the short end labels leave room inside each segment.
+  Aura Color (a color well) and Aura Pulse (Slow, Medium or Fast) show only while Aura is on.
 - The aura color is stored as `#RRGGBB`, and an invalid stored value falls back to the brand orange; an unknown pulse or spark speed value falls back to Medium.
 - `SettingsAppearancePane.borderRows` lists the child rows, and `SettingsPaneTests` fails when one goes missing.
 - Scope and palettes are also reachable from the command palette's Window Border actions; radius has no control and keeps its stored value.
 - Tab Sidebar is one pop-up: Off clears the enabled flag, Floating is transient mode, Docked is persistent mode.
-- Each alert stream is one sound pop-up. It shows None whenever the stream is silent (no sound, a delivery mode without sound, or zero volume). Choosing a sound raises Banner Only or Off to Banner + Sound, raises a zero volume to 100%, and previews it; choosing None changes only the sound.
+- Each alert stream is one sound pop-up.
+  It shows None whenever the stream is silent (no sound, a delivery mode without sound, or zero volume).
+  Choosing a sound raises Banner Only or Off to Banner + Sound, raises a zero volume to 100%, and previews it; choosing None changes only the sound.
 - Background image scope appears only while an image is set.
 
 **Config.** Settings writes `~/Library/Application Support/com.yenchat.yen/config.yen`.
@@ -127,14 +135,16 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
 - Each pane reads one snapshot store (`GeneralSettingsStore`, `WorkspaceSettingsStore`, `SoundsSettingsStore`, `ThemesSettingsStore`, `KeyboardSettingsStore`); never let a pane body observe the whole controller.
 - Runtime status (permissions, notification authorization, speech readiness) lives in its own store; permission polling runs only while Settings is visible on Notifications or Dictation, every 4s with 0.6s `Timer.tolerance`, owned by `SettingsPermissionPollingController`.
 - Conflict-scan results are cached per session and invalidated on app install changes and on close.
-- With Settings hidden, a config reload rescans the theme catalog only for Match Theme. With Settings visible it always rescans and re-resolves the active theme, because the preview shows the theme on every pane.
+- With Settings hidden, a config reload rescans the theme catalog only for Match Theme.
+  With Settings visible it always rescans and re-resolves the active theme, because the preview shows the theme on every pane.
 - A visible retarget reuses an in-flight bootstrap; only first open and hidden reopen bootstrap a full session.
 - Use stable ids for shortcut rows and theme swatches, and keep per-row UI state below the host layer.
 - Cancel every timer and task in `windowWillClose` and in test reset hooks.
 
 Tried and reverted, do not retry without new evidence:
 
-- Deferring the launch theme-catalog build needs a new single-theme resolution path that exactly reproduces name normalization and curated-versus-user precedence, or a Match Theme border flips color after the first frame. Measured cost was about 3.5 ms.
+- Deferring the launch theme-catalog build needs a new single-theme resolution path that exactly reproduces name normalization and curated-versus-user precedence, or a Match Theme border flips color after the first frame.
+  Measured cost was about 3.5 ms.
 
 ### Optional menu and desktop features
 
@@ -233,13 +243,15 @@ Trace contamination rule:
 
 - A valid trace records the exact bundle path, executable, PID, signing identity and scenario.
 - Do not close, quit, or retarget any existing `/Applications/YEN.app` process; if the target cannot be isolated to one `zig-out` PID, stop.
-- Machine load is part of the trace: the run aborts above `--max-load` (default `4.0`) and records `conditions.txt` before and after each scenario. Five back-to-back runs once drove load from `3.23` to `9.94` and `rapid-tabs` max from `8.33` to `1266.67` with no code change, so keep `--cooldown-sec` and use `--prune-traces` for repeated sessions.
+- Machine load is part of the trace: the run aborts above `--max-load` (default `4.0`) and records `conditions.txt` before and after each scenario.
+  Five back-to-back runs once drove load from `3.23` to `9.94` and `rapid-tabs` max from `8.33` to `1266.67` with no code change, so keep `--cooldown-sec` and use `--prune-traces` for repeated sessions.
 - A video call (`avconferenced`, `cameracaptured`, `VTEncoderXPCService`) contends for the same GPU path and invalidates a run.
 
 ## Keyboard Shortcut Settings
 
 Settings > Shortcuts lists every `KeybindRegistry` entry in five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
-Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click. A locked shortcut is the same button, disabled, beside a lock glyph.
+Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click.
+A locked shortcut is the same button, disabled, beside a lock glyph.
 Recorder capture and conflict scans use the current keyboard layout through `UCKeyTranslate`, so non-US layouts match their real logical keys.
 Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + G`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
 The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching group or pane stops it.
@@ -250,7 +262,8 @@ When a config-backed YEN item claims a built-in menu shortcut, the built-in item
 
 [CRITICAL] Shift-optional symbols stay dual-indexed.
 The engine binds some shifted symbols without Shift (`increase_font_size` is `super++`), while a US keyboard types `+` as `Cmd + Shift + =`.
-`AppMenuShortcutController.MenuShortcutKey` indexes every `shiftOptionalSymbols` entry with and without Shift; without it `Cmd + +` silently does nothing. `AppMenuShortcutControllerTests` guards it.
+`AppMenuShortcutController.MenuShortcutKey` indexes every `shiftOptionalSymbols` entry with and without Shift; without it `Cmd + +` silently does nothing.
+`AppMenuShortcutControllerTests` guards it.
 
 ## Sounds and Notifications
 
@@ -305,9 +318,12 @@ The fullscreen rail uses the available window width and does not write the windo
 - The transient panel orders out when a non-terminal window becomes key and resumes when a terminal regains key; on terminal close it rebuilds from the explicit replacement window.
 - Window movement schedules compensation only while a docked sidebar host exists.
 - `TerminalViewContainer` installs the docked host before publishing state, coalesces activation to the next run-loop turn, adjusts the window frame through `DockedSidebarGeometry`, and tears down the model and timer with the host.
-- Rows switch on single click; rename uses the inline editor when docked and the native title editor when floating (the panel stays non-key). A no-op edit must not pin the current title as an override, and Escape yields to an active field first.
+- Rows switch on single click; rename uses the inline editor when docked and the native title editor when floating (the panel stays non-key).
+  A no-op edit must not pin the current title as an override, and Escape yields to an active field first.
 - Metadata shows cwd and git only for trusted paths (symlinks canonicalized) and live status only from real progress, recent build notifications or bell attention; the build-status observer installs lazily on first read.
-- Below the tabs, a **Hosts** section lists the user's other Macs and their sessions with the palette's rows and actions (`TabSidebarHostsSection` builds on `RemoteHostsPaletteRows`, without the `Hosts: ` prefix): select a session to attach or focus it, a state row to check again, and the two sign-in rows to type their command into the sidebar tab's focused local pane. It starts collapsed in every new sidebar and shows one `Hosts` row while collapsed; an open sidebar is not Hosts intent, so discovery and its timer run only while the section is expanded and the sidebar is showing: the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen (a background tab, a minimized window or another Space does not count). Each tab's rail has its own section, so a new tab starts collapsed.
+- Below the tabs, a **Hosts** section lists the user's other Macs and their sessions with the palette's rows and actions (`TabSidebarHostsSection` builds on `RemoteHostsPaletteRows`, without the `Hosts: ` prefix): select a session to attach or focus it, a state row to check again, and the two sign-in rows to type their command into the sidebar tab's focused local pane.
+  It starts collapsed in every new sidebar and shows one `Hosts` row while collapsed; an open sidebar is not Hosts intent, so discovery and its timer run only while the section is expanded and the sidebar is showing: the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen (a background tab, a minimized window or another Space does not count).
+  Each tab's rail has its own section, so a new tab starts collapsed.
 
 **Scratchpad** (`Cmd + Shift + J`).
 One app-global buffer, persisted locally, seeded with helper text on first run.
@@ -364,7 +380,8 @@ Restorable state is versioned and persists the focused surface, split tree, per-
 
 ## Terminal Behavior
 
-**Keep Sessions Running.** Settings > General > Keep Sessions Running stores `com.yenchat.yen.persistentSessions`; it is on by default in the release app and off in every other identity (Debug, test host, verify copy) unless set. New panes read it when they are created, and a pane whose session is still alive keeps attaching after it is turned off.
+**Keep Sessions Running.** Settings > General > Keep Sessions Running stores `com.yenchat.yen.persistentSessions`; it is on by default in the release app and off in every other identity (Debug, test host, verify copy) unless set.
+New panes read it when they are created, and a pane whose session is still alive keeps attaching after it is turned off.
 Reset All Settings removes the stored value, which returns each identity to its default.
 Below the switch, `PersistentSessionsStatusRow` shows how many session sockets exist and End All Sessions, which confirms and then ends every one, open panes included; it is hidden while none run.
 The General pane owns the 3-second refresh on the switch itself, because a `.task` on a row hidden at zero never starts and the count would never appear.
@@ -413,19 +430,26 @@ Focused Pane falls back to the window when the focused pane and its frame are un
 - A single, split or zoomed pane draws its outline on the visible split-tree leaf.
   When the focused surface is outside the visible tree, its AppKit frame supplies the fallback.
   Only that fallback observes frame changes for the surface and its window.
-- Settings apply across the tab group, including new tabs. The command palette, the in-window update status and toasts stay above the border.
+- Settings apply across the tab group, including new tabs.
+  The command palette, the in-window update status and toasts stay above the border.
 - Hidden in fullscreen and Quick Terminal; focused styling requires `NSApp.isActive`.
 - Match Theme normalizes quoted names, separators and extensions, and says so when it falls back to manual colors.
 - Differentiate Without Color dashes the unfocused border, and the palette's Window Border actions link to the system setting.
-- Spark and Aura are optional effects on the focused outline, and they can be on together; an unfocused window draws the plain outline. `WindowBorderRenderingPolicy.effectPlan` owns the choice.
+- Spark and Aura are optional effects on the focused outline, and they can be on together; an unfocused window draws the plain outline.
+  `WindowBorderRenderingPolicy.effectPlan` owns the choice.
 - The spark and its fading tail follow the stroke at the chosen weight.
   At the base rate, it travels at 340 points per second until a lap reaches the 3-second minimum or 12-second maximum.
-- Spark Speed scales the base speed and both lap limits by `WindowBorderSparkSpeed.multiplier`: Slowww is 0.1, Fffast is 2.5, and each step between them is the same factor (about 2.24), so Medium is 0.5. A 2040 point window takes 60 seconds a lap at Slowww and 12 at Medium. Each step changes the lap on a small pane and a large window alike, and the speed changes the timing only.
-- The spark takes the outline's own color, lifted toward white on a dark backdrop and deepened toward black on a light one, where a pale spark reads as a gap in the outline. It switches to the other choice when its contrast with the stroke falls below `WindowBorderOverlay.minimumSparkContrastRatio`.
-- The aura is a glow in the picked color around the stroke. It pulses between two opacities at the chosen speed, and the speed changes the timing only (`WindowBorderAuraPulse.halfPeriod`, `WindowBorderRenderingPolicy.auraModel`).
+- Spark Speed scales the base speed and both lap limits by `WindowBorderSparkSpeed.multiplier`: Slowww is 0.1, Fffast is 2.5, and each step between them is the same factor (about 2.24), so Medium is 0.5.
+  A 2040 point window takes 60 seconds a lap at Slowww and 12 at Medium.
+  Each step changes the lap on a small pane and a large window alike, and the speed changes the timing only.
+- The spark takes the outline's own color, lifted toward white on a dark backdrop and deepened toward black on a light one, where a pale spark reads as a gap in the outline.
+  It switches to the other choice when its contrast with the stroke falls below `WindowBorderOverlay.minimumSparkContrastRatio`.
+- The aura is a glow in the picked color around the stroke.
+  It pulses between two opacities at the chosen speed, and the speed changes the timing only (`WindowBorderAuraPulse.halfPeriod`, `WindowBorderRenderingPolicy.auraModel`).
 - Reduce Motion and Low Power Mode each hide the spark and hold the aura still, because the motion is decoration that would redraw the window all day; `WindowBorderRenderingPolicy.motionLimit` owns the choice and the Settings hints name the setting that is on.
 - The effect layers never take a click: `WindowBorderEffectLayerView.hitTest` returns nil, and `WindowBorderRenderingPolicyTests` proves a click through an outline with both effects reaches the view below.
-- Both effects are Core Animation layers in `WindowBorderEffectsView.swift`, so the render server animates them and the app does no per-frame work. Keep them out of SwiftUI timelines and animatable shapes, which would redraw on the main thread at display rate above a terminal.
+- Both effects are Core Animation layers in `WindowBorderEffectsView.swift`, so the render server animates them and the app does no per-frame work.
+  Keep them out of SwiftUI timelines and animatable shapes, which would redraw on the main thread at display rate above a terminal.
 - The aura stretches one small image between its corners during a resize.
   Spark measures the resized path once and keeps its place on the outline.
   A color change updates the spark and its glow while the current lap continues.
@@ -468,24 +492,38 @@ A key change re-syncs search from the current models, not from the `paletteActio
 Without Hosts intent the palette shows one row, `Hosts: Show Sessions on Your Other Macs`, which reopens the palette on the query `hosts`; nothing is discovered until the query has Hosts intent ([01-architecture.md](01-architecture.md) → Hosts store), and the rows then fill in as answers arrive.
 A query without Hosts intent, such as a Mac's name, still finds the rows of the last discovery in this run of the app, without contacting anything.
 `RemoteHostsPaletteRows` owns the copy and `RemoteHostsPaletteRowsTests` pins it.
-- A session row reads `Hosts: <directory> on <Mac>`, with `Detached`, `Attached elsewhere`, `Open in YEN` or `Unavailable` and the start time below. Selecting it attaches in a new tab, or focuses the pane already attached to it.
+- A session row reads `Hosts: <directory> on <Mac>`, with `Detached`, `Attached elsewhere`, `Open in YEN` or `Unavailable` and the start time below.
+  Selecting it attaches in a new tab, or focuses the pane already attached to it.
 - A state row names the problem and the next step: Tailscale not installed, not running, turned off, signed out or starting; no other Macs, which includes a tailnet whose other nodes are all Tailscale nodes that other apps embed ([01-architecture.md](01-architecture.md) → Remote attach lists which peers count); a Mac offline or unreachable; a host key not trusted yet; a Mac that asks for a password; a Mac whose Tailscale SSH asks for a browser approval (`Approve <Mac> in Tailscale`); a changed host key; YEN missing or too old there; no sessions there; or a listing that failed.
   A Mac whose listing fails before it lists any session, such as one whose YEN has no zmx, shows the failed-listing row, not `No Sessions`.
-- Selecting a state row checks again. `Trust the Host Key of <Mac>` types `ssh <target>`, `Set Up Key Sign-In for <Mac>` types `ssh-copy-id <target>`, `Approve <Mac> in Tailscale` types `ssh <target>`, whose output carries the approval link, and a failed listing types `yen sessions list --host <target>` at the prompt, without running either, and only into a local pane.
+- Selecting a state row checks again.
+  `Trust the Host Key of <Mac>` types `ssh <target>`, `Set Up Key Sign-In for <Mac>` types `ssh-copy-id <target>`, `Approve <Mac> in Tailscale` types `ssh <target>`, whose output carries the approval link, and a failed listing types `yen sessions list --host <target>` at the prompt, without running either, and only into a local pane.
 - A running tailnet adds `Hosts: Refresh Remote Sessions`; a host key change offers no one-click fix.
-- One order, shared with the tab sidebar's Hosts section: every Mac's sessions (newest first, a session with no start time last, the session id breaking ties), then Macs with something to do (trust the host key, set up key sign-in, approve in Tailscale, update or install YEN, no sessions yet, a failed listing, a changed host key), then Macs that are offline or cannot be reached, then Refresh. Macs keep Tailscale's name order within each group.
+- One order, shared with the tab sidebar's Hosts section: every Mac's sessions (newest first, a session with no start time last, the session id breaking ties), then Macs with something to do (trust the host key, set up key sign-in, approve in Tailscale, update or install YEN, no sessions yet, a failed listing, a changed host key), then Macs that are offline or cannot be reached, then Refresh.
+  Macs keep Tailscale's name order within each group.
 - The palette keeps that order among Hosts rows with equal scores: a Hosts row breaks a score tie with its position (`RemoteHostsPaletteRows.orderKey`) in place of its title, and the key starts with the same `Hosts: ` prefix, so no other row's rank changes.
-- Two sessions of one Mac that would read the same (same directory, state and start minute) end their subtitles with the first eight characters of their session ids, for example `Detached · started 35 minutes ago · 77F56127`; rows that already differ stay as they are. The sidebar truncates a Hosts subtitle in the middle, so the id stays visible in a narrow rail.
+- Two sessions of one Mac that would read the same (same directory, state and start minute) end their subtitles with the first eight characters of their session ids, for example `Detached · started 35 minutes ago · 77F56127`; rows that already differ stay as they are.
+  The sidebar truncates a Hosts subtitle in the middle, so the id stays visible in a narrow rail.
 
-**Session state in tabs.** A tab's session state comes from its panes (`TabSessionState`): **remote** when any pane is attached to another Mac, **live** when every pane runs in a persistent session and so keeps running when YEN quits, and nothing otherwise, including a tab that mixes live and ordinary panes. **Detached**, a session no pane shows, belongs to the Hosts session rows, never to a tab.
+**Session state in tabs.** A tab's session state comes from its panes (`TabSessionState`): **remote** when any pane is attached to another Mac, **live** when every pane runs in a persistent session and so keeps running when YEN quits, and nothing otherwise, including a tab that mixes live and ordinary panes.
+**Detached**, a session no pane shows, belongs to the Hosts session rows, never to a tab.
 - The sidebar row shows the state as an icon before the shortcut; the horizontal tab shows only its title and pane count.
   The icons are `network` for remote (the SSH pane icon) and `rectangle.stack` for live (the Persistent Sessions icon), in the secondary color, so the shape alone carries the state under Differentiate Without Color.
 - The tooltip and accessibility label read `Remote session on <Mac>` (`Remote sessions on <Mac> and <Mac>` for several) or `Live session: keeps running when YEN quits`; the sidebar row appends it to its accessibility label.
-- While a remote pane's client waits to reconnect, the marker turns to `network.slash` and reads `Reconnecting to <Mac>` (`Reconnecting to <Mac> and <Mac>` when several panes of the tab wait), in the sidebar row, until the client reattaches or ends; a tab with any reconnecting pane shows only that state and names only the Macs it waits for. The sidebar does not also show the mark as a paused task. Nothing animates. The signal is the CLI's progress report ([01-architecture.md](01-architecture.md) → Reconnecting mark).
+- While a remote pane's client waits to reconnect, the marker turns to `network.slash` and reads `Reconnecting to <Mac>` (`Reconnecting to <Mac> and <Mac>` when several panes of the tab wait), in the sidebar row, until the client reattaches or ends; a tab with any reconnecting pane shows only that state and names only the Macs it waits for.
+  The sidebar does not also show the mark as a paused task.
+  Nothing animates.
+  The signal is the CLI's progress report ([01-architecture.md](01-architecture.md) → Reconnecting mark).
 
-**Closing a remote pane.** Closing a remote pane, its tab, its window, or other tabs around it never asks, because only the local client ends and the session keeps running on the other Mac; it then shows as detached in Hosts. A local pane keeps the engine's confirmation, so a tab that also holds a local pane with a running process still asks. Patch `remote-pane-close-confirm` routes the surface's `needsConfirmQuit`, and `remote-pane-close-confirm-pane` the pane close, through `RemotePanes.closeNeedsConfirmation`. Closing a local live pane still warns, because closing a pane ends its session.
+**Closing a remote pane.** Closing a remote pane, its tab, its window, or other tabs around it never asks, because only the local client ends and the session keeps running on the other Mac; it then shows as detached in Hosts.
+A local pane keeps the engine's confirmation, so a tab that also holds a local pane with a running process still asks.
+Patch `remote-pane-close-confirm` routes the surface's `needsConfirmQuit`, and `remote-pane-close-confirm-pane` the pane close, through `RemotePanes.closeNeedsConfirmation`.
+Closing a local live pane still warns, because closing a pane ends its session.
 
 **Remote pane labels.** A remote pane always shows its host.
-The tab and window title lead with it (`<Mac> · <title>`, or the host alone while the remote shell sets no title) whenever the title comes from a remote pane, which is the last focused pane while no pane has focus. A typed tab title is labeled by the focused pane, else the pane the title last came from. Patch `remote-pane-tab-title` routes both through `RemotePanes.tabTitle`, so the tab bar and the tab sidebar carry it.
-The label is added, never substituted, except for an empty title or the engine's `YEN` placeholder, which show the host alone. The bell mark stays outermost (`🔔 <Mac> · <title>`), because the engine's unchanged `computeTitle` adds it to the labeled title, so a ringing remote tab reads like any ringing tab.
+The tab and window title lead with it (`<Mac> · <title>`, or the host alone while the remote shell sets no title) whenever the title comes from a remote pane, which is the last focused pane while no pane has focus.
+A typed tab title is labeled by the focused pane, else the pane the title last came from.
+Patch `remote-pane-tab-title` routes both through `RemotePanes.tabTitle`, so the tab bar and the tab sidebar carry it.
+The label is added, never substituted, except for an empty title or the engine's `YEN` placeholder, which show the host alone.
+The bell mark stays outermost (`🔔 <Mac> · <title>`), because the engine's unchanged `computeTitle` adds it to the labeled title, so a ringing remote tab reads like any ringing tab.
 The split header shows the SSH activity icon and the host in place of the local working directory, and skips worktree naming; a `Focus:` row leads with the host like the tab and shows no local directory.

@@ -68,7 +68,8 @@ Review the output and add it to the matching startup file; neither init output d
 - Resources resolve from `YEN_RESOURCES_DIR` only.
 - Cursor hooks reset to the terminal default (`CSI 0 q`) so the Settings cursor wins.
 - `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the bundled `version.json`, so tools report the release, not a build hash.
-- `YEN_IDE_AUTO_CONTEXT=1` runs `yen ide detect --format env` at startup and on `cd` to keep `YEN_PROJECT_*` current; keep that path on the minimal export snapshot so new splits stay fast. `YEN_IDE_AUTO_HISTORY` and `YEN_IDE_AUTO_ENV` are opt-in.
+- `YEN_IDE_AUTO_CONTEXT=1` runs `yen ide detect --format env` at startup and on `cd` to keep `YEN_PROJECT_*` current; keep that path on the minimal export snapshot so new splits stay fast.
+  `YEN_IDE_AUTO_HISTORY` and `YEN_IDE_AUTO_ENV` are opt-in.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
 ## Keyboard Shortcuts
@@ -100,7 +101,8 @@ Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed ha
 
 Inside panels:
 
-- Tab sidebar: click switches; context menu Change Title, color swatch, pin (transient or docked), gear (Settings > General), `Esc` dismisses the transient panel unless a title field has focus. Rows show `Cmd + 1-9` labels when macOS ordering makes them addressable.
+- Tab sidebar: click switches; context menu Change Title, color swatch, pin (transient or docked), gear (Settings > General), `Esc` dismisses the transient panel unless a title field has focus.
+  Rows show `Cmd + 1-9` labels when macOS ordering makes them addressable.
 - Scratchpad: `Cmd + C`, `Cmd + V`, and highlight-to-copy.
 - File browser keys are in `_docs/14-file-browser.md`.
 
@@ -186,18 +188,21 @@ They probe read-only over `ssh` plus remote `python3`, report `executionLocation
 
 **State and trust.** Everything lives under `~/.config/yen/ide/`.
 
-- Trust registries are per project root: `trusted-lsp-projects`, `trusted-share-projects`, `trusted-devcontainer-projects`, plus env, debug and workflow registries. Read-only commands never widen trust.
+- Trust registries are per project root: `trusted-lsp-projects`, `trusted-share-projects`, `trusted-devcontainer-projects`, plus env, debug and workflow registries.
+  Read-only commands never widen trust.
 - LSP state is `lsp/<project-hash>/` (`state.env`, `diagnostics.json`, `lsp.pid`, `daemon.log`) with locks in `lsp/locks/`; the socket is `/tmp/yen-lsp-<uid>/<project-id>.sock` to stay under the macOS socket-path limit.
 - Share state is `share/<project-hash>/` (`state.env`, PID files, transport sockets) with locks in `share/locks/`.
 - `state.env` and `diagnostics.json` are rewritten through a temp file and atomic rename.
 - `<project-hash>` hashes the local root, or the workspace identity for `ssh://` targets, so remote and local state never collide.
 - Timeline events include `lsp-trust`, `lsp-start`, `lsp-stop`, `lsp-crash`, `lsp-diagnostics`, `search`, `share-trust`, `share-host`, `share-join`, `share-revoke` and `share-expire`.
-- Runtime needs a local `python3` (LSP supervision, AST) and `openssl` (share tokens); neither is bundled. Vendor posture: `_docs/04-security.md` → IDE Lifecycle Vendor Posture.
+- Runtime needs a local `python3` (LSP supervision, AST) and `openssl` (share tokens); neither is bundled.
+  Vendor posture: `_docs/04-security.md` → IDE Lifecycle Vendor Posture.
 
 ## Adding New Commands
 
 1. Implement the command.
-2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and `route_command()` only for a bin-only command with no `commands/core/` script (today only `browse`). Add it to `yen-cli/commands/core/help`.
+2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and `route_command()` only for a bin-only command with no `commands/core/` script (today only `browse`).
+   Add it to `yen-cli/commands/core/help`.
 3. Copy the new `suggest_command()` list into the `cli-builtins:` line of `scripts/lib/privileged-action-surface-baseline.txt`; `03-verify-components.sh` fails the release on drift, and `bun test` does not check it.
 4. Add a palette descriptor in `TerminalCommandPaletteCatalog.swift` with an SF Symbol, shortcut symbols and search tags; appearance features get quick actions.
 5. Add the row here with Public set to No.

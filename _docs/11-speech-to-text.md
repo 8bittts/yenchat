@@ -20,8 +20,10 @@ Never claim an accuracy figure, a private model architecture, a daemon topology,
 
 States: `idle -> starting -> listening -> stopping -> inserting -> idle`, with explicit `failed -> idle` branches.
 
-- `onReady` is the only entry to `listening`: locale and model work, `prepareToAnalyze(in:)`, tap installation and `AVAudioEngine.start()` all finish first. Releasing the key during startup cancels the pending start, and the overlay never appears.
-- Normal stops (key release, legacy timeout, pause) insert only the recognizer's final result. Partial text is used only for failure stops (recognizer error, watchdog, forced reset) or a `SpeechAnalyzer` stop that finalized with an error.
+- `onReady` is the only entry to `listening`: locale and model work, `prepareToAnalyze(in:)`, tap installation and `AVAudioEngine.start()` all finish first.
+  Releasing the key during startup cancels the pending start, and the overlay never appears.
+- Normal stops (key release, legacy timeout, pause) insert only the recognizer's final result.
+  Partial text is used only for failure stops (recognizer error, watchdog, forced reset) or a `SpeechAnalyzer` stop that finalized with an error.
 - Recognizers return an explicit stop payload with separate `finalText` and `fallbackText`; the controller never infers "final" from the last preview string.
 - Insertions are serialized in completion order so a stop-and-restart cannot cancel a finished transcript; a hard reset bumps the queue epoch and drops stale work.
 - A completed task clears the queue only if it still owns the tail, restoring immediate insertion when translation is disabled.
@@ -48,9 +50,11 @@ The macOS 27 SDK includes `AnalyzerInputConverter` and `CaptureInputSequenceProv
 
 ## Insertion
 
-1. If macOS Secure Input is active, write nothing to the pasteboard, insert nothing, and post a recovery notification. This check stays above the pasteboard write.
+1. If macOS Secure Input is active, write nothing to the pasteboard, insert nothing, and post a recovery notification.
+   This check stays above the pasteboard write.
 2. After translation, snapshot the pasteboard only for a valid local target, then put the final text on the clipboard.
-3. YEN focused with a terminal surface: `SurfaceView.paste(_:)`, so palette or file-browser fields never receive dictation. YEN focused otherwise: `paste:` through the responder chain.
+3. YEN focused with a terminal surface: `SurfaceView.paste(_:)`, so palette or file-browser fields never receive dictation.
+   YEN focused otherwise: `paste:` through the responder chain.
 4. Another app focused: `DictationPasteExecutor` posts one Cmd + V pair from a reusable `CGEventSource(.privateState)`; `.combinedSessionState` would leak the held Option key into Option + Cmd + V.
 
 Cross-app delivery is validated against the target captured at stop time:
@@ -116,10 +120,12 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 
 ## Design Decisions
 
-- **`DictationTranscriber`, not `SpeechTranscriber`.** It shares the keyboard-dictation model, formats punctuation and capitalization for field insertion, covers the broader legacy locale set, and keeps one recognizer path whose fixes are already proven. `SpeechTranscriber`'s advantage was measured on far-field long-form audio; switch only for real meeting transcription, and only after a hardware A/B on short hold-to-talk utterances.
+- **`DictationTranscriber`, not `SpeechTranscriber`.** It shares the keyboard-dictation model, formats punctuation and capitalization for field insertion, covers the broader legacy locale set, and keeps one recognizer path whose fixes are already proven.
+  `SpeechTranscriber`'s advantage was measured on far-field long-form audio; switch only for real meeting transcription, and only after a hardware A/B on short hold-to-talk utterances.
 - **Assets.** Resolve the locale with `DictationTranscriber.supportedLocale(equivalentTo:)`, request assets through `AssetInventory`, and start capture only when they are ready; setup state goes to status surfaces, never transcript text.
 - **No voice activity detection.** Hold-to-talk stays the default for an explicit privacy boundary; `SpeechDetector` would need an opt-in setting, debounce, and false-trigger measurement first.
-- **Audio tap API.** `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27. The macOS 27 SDK includes `installAudioTap`, but `DictationAudioEngineTap` still uses the legacy API for both recognizers.
+- **Audio tap API.** `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
+  The macOS 27 SDK includes `installAudioTap`, but `DictationAudioEngineTap` still uses the legacy API for both recognizers.
   Any migration must retain the runtime recognizer fallback, single-tap ownership, and live-matrix verification; active work belongs in `_docs/todos.md`.
 
 ## Verification

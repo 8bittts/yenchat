@@ -56,7 +56,8 @@ The archive plugin intentionally omits upstream's compressed-tar re-entry and si
 
 ## Known Limitations
 
-- Encrypted archive extraction is blocked: `bsdtar` takes passphrases only as arguments, visible in `ps`. `YEN_ALLOW_INSECURE_ARCHIVE_PASSPHRASE=1` opts in.
+- Encrypted archive extraction is blocked: `bsdtar` takes passphrases only as arguments, visible in `ps`.
+  `YEN_ALLOW_INSECURE_ARCHIVE_PASSPHRASE=1` opts in.
 - `qlmanage` can abort on audio and video, so `yen-quicklook` sends `public.movie`, `public.video` and `public.audio` to `open`.
 
 ## Verification
@@ -76,5 +77,6 @@ The `/update-yen` vendor phase carries the Yazi checks in `.agents/skills/update
 - Flavor fields still validate.
 - `init.lua` still receives `ind-app-title`.
 - Enter on an archive still extracts it in a running copy: one file, one folder, several entries, and a name that already exists.
-- Every preview type still renders in a running copy: text, JSON, SVG, `.svgz`, PDF, video, `.zip` and `.tar.gz`. A Lua stub cannot show a changed Yazi API; `tests/35-yazi-config.test.ts` rejects only the argument types already known to fail.
+- Every preview type still renders in a running copy: text, JSON, SVG, `.svgz`, PDF, video, `.zip` and `.tar.gz`.
+  A Lua stub cannot show a changed Yazi API; `tests/35-yazi-config.test.ts` rejects only the argument types already known to fail.
 - A native `<S-Enter>` binding does not collide with YEN's Shift + Enter mapping (`\r`).

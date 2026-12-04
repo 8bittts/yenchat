@@ -23,7 +23,8 @@ It is on by default.
 Settings > General shows how many sessions are running and stops them all with one button, and `yen sessions` lists, attaches and ends them from any shell.
 Closing a local pane ends its session.
 You can also attach from another Mac over SSH on your tailnet.
-Closing that remote pane detaches and leaves the shell running on its original Mac. [Remote sessions guide](https://yen.chat/#remote-sessions)
+Closing that remote pane detaches and leaves the shell running on its original Mac.
+[Remote sessions guide](https://yen.chat/#remote-sessions)
 
 ### Speech-to-text in any app
 

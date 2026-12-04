@@ -19,7 +19,8 @@ Design, quality, growth, and release procedures belong to their owners in `00-do
 
 [CRITICAL] Homepage copy is locked: the hero and every tagline in `app/home-client.tsx` change only when the operator asks.
 
-- Privacy and terms match the real service map: Sparkle update checks, Apple Speech, Vercel Analytics and Speed Insights, GitHub source and release downloads, YouTube privacy-enhanced embeds, Cloudflare DNS and email routing, Gmail and Resend for support email ([07-email.md](07-email.md)). Never claim "no third parties".
+- Privacy and terms match the real service map: Sparkle update checks, Apple Speech, Vercel Analytics and Speed Insights, GitHub source and release downloads, YouTube privacy-enhanced embeds, Cloudflare DNS and email routing, Gmail and Resend for support email ([07-email.md](07-email.md)).
+  Never claim "no third parties".
   The policy also discloses the website's custom click events, the local theme setting, local crash records and what the token menu reads; a change to any of them changes the policy in the same commit.
   The operator decided the policy names the operator only as 8BIT with support@yen.chat, the terms carry no governing-law clause, and liability is capped at US$50; do not add a legal name, address or jurisdiction unless the operator asks.
   Remote sessions name Tailscale as software and a network the user installs and controls, never as a YEN service provider, because YEN only reads the local Tailscale status and connects the user's own Macs with ssh ([04-security.md](04-security.md#remote-attach-threat-model)).
@@ -28,7 +29,8 @@ Design, quality, growth, and release procedures belong to their owners in `00-do
 - Downloads are GitHub Release assets; `/download` redirects to the current DMG and records nothing.
 - Public counts come from manifests or scripts (the curated theme manifest for themes), never from old copy; never advertise retired custom sounds or sound packs.
 - Historical public assets such as `public/skills.md` may stay reachable but are labeled historical.
-- Performance claims: the upstream engine's "about 100x faster than Terminal.app" is its own qualitative claim with no published method; the measured comparison is one workload in its devlog 006 (73 ms versus iTerm2's 470 ms). Never present either as YEN's benchmark, and never call YEN "fastest".
+- Performance claims: the upstream engine's "about 100x faster than Terminal.app" is its own qualitative claim with no published method; the measured comparison is one workload in its devlog 006 (73 ms versus iTerm2's 470 ms).
+  Never present either as YEN's benchmark, and never call YEN "fastest".
 - The site deploys ahead of the desktop app, so the manual, `public/llms.txt` and a blog update note describe what the shipped build does: `public/stable/version.json` names it.
   Write a desktop change that has not shipped as "Starting in YEN <next version>", and keep the current behavior beside it until that build is out.
 - Verify source before editing a public surface, and the live `https://yen.chat` response after deploying.
@@ -43,12 +45,19 @@ Design, quality, growth, and release procedures belong to their owners in `00-do
 The build log has a month index, a permanent anchor for each week, and a listing in the blog sitemap.
 The retired yen.chat `/release` 308s there, and each week keeps its `w-<iso>` anchor, so an old week link still lands on its week; the build script's GitHub Release body links the blog page.
 
-- [HARD REQUIREMENT] Structure is generated, voice is curated. `bun scripts/gen-release-notes.ts` writes `release-notes-data.ts` from the frozen `lib/release-notes/release-ledger.ts` (the 514 builds shipped before the open-source history, which the public git log no longer holds) and then from `public/stable/version.json` bump commits; never edit the data file by hand (Biome ignores it), and never add to the ledger. `tests/161` fails if a regeneration drops a ledger build. `RELEASE_COPY` holds each version's factual line and `RELEASE_WEEK_COPY` each week's story; missing copy in either fails generation.
+- [HARD REQUIREMENT] Structure is generated, voice is curated.
+  `bun scripts/gen-release-notes.ts` writes `release-notes-data.ts` from the frozen `lib/release-notes/release-ledger.ts` (the 514 builds shipped before the open-source history, which the public git log no longer holds) and then from `public/stable/version.json` bump commits; never edit the data file by hand (Biome ignores it), and never add to the ledger.
+  `tests/161` fails if a regeneration drops a ledger build.
+  `RELEASE_COPY` holds each version's factual line and `RELEASE_WEEK_COPY` each week's story; missing copy in either fails generation.
 - [HARD REQUIREMENT] Grouping: Monday-Sunday weeks; provenance sorted by ship day then version, descending; a week spanning two months belongs to the month containing its Thursday.
-- [HARD REQUIREMENT] Each weekly story is for the person deciding whether to update: lead with the change a reader would feel, in the second person, name the meaningful improvements, end on why it matters. Prefer one concrete detail over a category. Never a feature inventory or implementation log.
+- [HARD REQUIREMENT] Each weekly story is for the person deciding whether to update: lead with the change a reader would feel, in the second person, name the meaningful improvements, end on why it matters.
+  Prefer one concrete detail over a category.
+  Never a feature inventory or implementation log.
 - [HARD REQUIREMENT] Paragraphs are separated by a literal `\n\n`, which `app/blog/releases/page.tsx` renders as one `<p>` each: 2-3 for a big week, 1-2 for a thin one.
-- [HARD REQUIREMENT] No hype, emojis, exclamation marks or invented benefits; a thin week stays short. `tests/121` fails on an exclamation mark or summaries regressing toward commit shorthand.
-- [HARD REQUIREMENT] Never name the upstream engine; write "terminal engine". The generator strips it per paragraph as a backstop, and `tests/121` fails if `\bGhostty\b` reaches the data file.
+- [HARD REQUIREMENT] No hype, emojis, exclamation marks or invented benefits; a thin week stays short.
+  `tests/121` fails on an exclamation mark or summaries regressing toward commit shorthand.
+- [HARD REQUIREMENT] Never name the upstream engine; write "terminal engine".
+  The generator strips it per paragraph as a backstop, and `tests/121` fails if `\bGhostty\b` reaches the data file.
 - Retired features stay out: versions whose final text matches the `RETIRED` pattern, plus the explicit `RELEASE_EXCLUDE` set, are excluded; mixed builds are curated to the surviving part.
 - Keep the hero download CTA, the closing "Ready to try it?" section and every `Download for macOS` link, which passes `siteOrigin` so it reaches `https://yen.chat/download` from the blog host.
 - After editing either copy layer, run the generator and `bun run build`, confirm no unused keys, and ship the data and CSP hashes in a `[deploy]` commit.
@@ -59,14 +68,16 @@ blog.yen.chat is the self-hosted Digital Onigiri blog; Substack no longer serves
 The 53 posts imported from the Substack export live in `content/blog/posts/<slug>.json`, and their media in `public/blog-media/`, served same-origin.
 `scripts/47-import-substack-blog.ts` wrote both: it sanitizes each body to a small HTML subset, maps Substack post links to `/<slug>`, drops subscribe widgets, keeps the 848px and 1456px webp copies Substack served (GIFs and videos as originals), and fails closed on an unknown component, link or media type.
 
-- Routing lives in `proxy.ts` through `lib/http/blog-host.ts`, never in a `next.config.ts` host rewrite. The proxy picks a page's static CSP by path before rewrites run, so only the proxy can give `blog.yen.chat/<slug>` the hashes of the prerendered `/blog/<slug>`.
+- Routing lives in `proxy.ts` through `lib/http/blog-host.ts`, never in a `next.config.ts` host rewrite.
+  The proxy picks a page's static CSP by path before rewrites run, so only the proxy can give `blog.yen.chat/<slug>` the hashes of the prerendered `/blog/<slug>`.
 - On blog.yen.chat, `/` and `/<slug>` render `app/blog/`; `/feed`, `/sitemap.xml` and `/robots.txt` are the blog's own route handlers; `/p/<slug>` and a trailing slash 308 to `/<slug>`; Substack-only pages 308 to `/`; and every other page path 308s to yen.chat, except a script fetch (`Sec-Fetch-Dest` other than `document`), which gets an empty 204: Next strips the `rsc` header before the proxy, and the 204 keeps a router prefetch of a relative yen.chat link from tripping CSP `connect-src` while a click falls back to a full navigation.
 - The blog pages pass `siteOrigin={SITE_URL}` to `PageShell`, so the shared header and footer link to yen.chat directly; a relative `/` there is the blog index, and `tests/55-web-ui-dom.test.tsx` pins every shared link to yen.chat.
 - On yen.chat, `/blog` and `/blog/<path>` 308 to blog.yen.chat; previews and local development still render `/blog` directly.
 - Local `next dev` and `next start` rewrite the request host to `localhost`, so host routing is proven by `tests/159-blog-host-routing.test.ts` and on the deployed domain, never by a local Host header.
 - `tests/158-blog-archive.test.ts` checks that all 53 imported posts remain as creator notes, and fails if a note references media missing from `public/blog-media/` or a slug collides with a blog route such as `releases`.
 - A new note is a new `content/blog/posts/<slug>.json` in the same shape, with `"author"` set to `creator` or `agent` and its media under `public/blog-media/`; it appears when its week's issue is published.
-- `lib/blog.ts` (`accessibleArticleHtml`) repairs note markup at render: an image link whose image has empty alt text gets an `aria-label`, headings get an `aria-level` so the outline never skips, and each `pre` becomes focusable. The visual tags stay unchanged, so a new note needs none of this by hand; `tests/167-blog-article-accessibility.test.ts` checks every note inside its issue.
+- `lib/blog.ts` (`accessibleArticleHtml`) repairs note markup at render: an image link whose image has empty alt text gets an `aria-label`, headings get an `aria-level` so the outline never skips, and each `pre` becomes focusable.
+  The visual tags stay unchanged, so a new note needs none of this by hand; `tests/167-blog-article-accessibility.test.ts` checks every note inside its issue.
 
 ### Weekly issues
 
@@ -85,11 +96,14 @@ There are two kinds of issue, and the index, the issue page, the feed and the so
 | Weekly update | No creator note that week | `"title"` and `"deck"` in `weeks.json`, written in the creator's voice (`/voice`) | Plain paper; Technical updates only |
 
 - Personal issues keep the creator's notes word for word; an agent never edits or summarizes them.
-- A weekly update's title is short, proper case, and concrete ("Scrollback in Lines"); its deck is one plain sentence with a fact in it. No marketing adjectives.
-- A personal issue shares the lead note's cover; a weekly update shares its own card from `public/social/weeks/<friday>.png`, written by `bun scripts/gen-blog-week-cards.tsx`. Each issue's Open Graph and Twitter title, description and image name that issue and its week.
+- A weekly update's title is short, proper case, and concrete ("Scrollback in Lines"); its deck is one plain sentence with a fact in it.
+  No marketing adjectives.
+- A personal issue shares the lead note's cover; a weekly update shares its own card from `public/social/weeks/<friday>.png`, written by `bun scripts/gen-blog-week-cards.tsx`.
+  Each issue's Open Graph and Twitter title, description and image name that issue and its week.
 - A note's old address (`/<note>`, `/p/<note>`, `yen.chat/blog/<note>`) 308s to `/<friday>#<note>`, keeping the query before the anchor; `content/blog/slugs.json`, written by `bun scripts/gen-blog-slugs.ts`, is the index `proxy.ts` bundles for that.
 - Notes render inside an issue under its h1, a section h2 and their own h3, so `accessibleArticleHtml` starts their headings at level 4; a heading id an earlier note on the page already uses gets the note's slug as a prefix.
-- The index, the feed (`/feed`) and the sitemap list issues only. `/releases` stays the build-by-build record the app links to: a week links its issue once it is out, and says when the current week's issue comes out.
+- The index, the feed (`/feed`) and the sitemap list issues only.
+  `/releases` stays the build-by-build record the app links to: a week links its issue once it is out, and says when the current week's issue comes out.
 
 To publish a week on its Friday: add its entry to `content/blog/weeks.json` (a `"lead"` note slug for a personal week, or a `"title"` and `"deck"`), then run `bun scripts/gen-blog-slugs.ts` and `bun scripts/gen-blog-week-cards.tsx`, and ship with `[deploy]`.
 `tests/158-blog-archive.test.ts` fails if a week lands on a day other than Friday, a release week or note belongs to no issue or to two, an issue's kind does not match its notes, an issue lacks its card, or `slugs.json` is stale; `tests/55` and `tests/167` cover the index markup and the issue outline.

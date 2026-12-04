@@ -94,7 +94,8 @@ The patch phases call named operations in their required order, and `overlay-pat
 - New overlay `.swift` files compile without a pbxproj edit, because `macos/Sources` is a synchronized root group.
 - Never delete an overlay file mid-refactor: `cp -Rp` only adds and overwrites, so the deletion never reaches the build tree.
 - Code behind `#if DEBUG` also needs a `--build-only` Release compile.
-- The four bulk `sed` passes in the overlay phases run through `rewrite_files_containing`, because an unconditional `sed -i ''` bumps every mtime and turns each `--fast` run into a full recompile. Its filter must stay the exact union of that pass's `sed` left-hand sides, the list must stay NUL-delimited with `--null` (BSD `grep` ignores `-Z`), and an empty candidate list fails.
+- The four bulk `sed` passes in the overlay phases run through `rewrite_files_containing`, because an unconditional `sed -i ''` bumps every mtime and turns each `--fast` run into a full recompile.
+  Its filter must stay the exact union of that pass's `sed` left-hand sides, the list must stay NUL-delimited with `--null` (BSD `grep` ignores `-Z`), and an empty candidate list fails.
 - Branding and URL scans exclude `.zig-cache/` and `zig-pkg/` so incremental builds cannot rewrite cached or fetched dependencies.
 - Branding never touches `build.zig.zon` (its `.name = .ghostty` builds dependency paths) or `build.zig.zon.json` (pinned upstream URLs); branding them fails the build with `yen/pkg/zlib: FileNotFound`.
 - A cross-file parity guard fails overlay apply when a non-`AppDelegate` file calls an `appDelegate` method the `AppDelegate*.swift` overlays no longer define.
@@ -102,18 +103,32 @@ The patch phases call named operations in their required order, and `overlay-pat
 
 ## Build Ownership and Toolchain Guardrails
 
-- `build-release.sh` owns `YENKit.xcframework` recreation and every Zig/Xcode workaround. Never substitute raw `zig build`, and never read a missing xcframework as a test regression.
-- The build passes `-Dxcframework-target=native`, so `YENKit.xcframework` holds one arm64 engine library. The universal target compiles a second, x86_64 copy that the arm64-only app never links; `tests/123-release-script-hardening.test.ts` fails if it returns.
+- `build-release.sh` owns `YENKit.xcframework` recreation and every Zig/Xcode workaround.
+  Never substitute raw `zig build`, and never read a missing xcframework as a test regression.
+- The build passes `-Dxcframework-target=native`, so `YENKit.xcframework` holds one arm64 engine library.
+  The universal target compiles a second, x86_64 copy that the arm64-only app never links; `tests/123-release-script-hardening.test.ts` fails if it returns.
 - `03-verify-components.sh` skips its `xcodebuild` slice when the xcframework is incomplete, or when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` finds no native macOS change since the latest `[deploy]` release; `always` forces it and `off` skips it.
-- The component gate declares 17 pre-build units in `scripts/lib/units/03-verify-components.units` and ends in `RECEIPT gate=03-verify-components ... result=PASS`, after one `RAN|` or `SKIP|` line per unit. The native slice reports `RAN|xcode-regression|suites=<n> executed=<N>` from `xcodebuild`'s own output.
-- `03-verify-components.sh --native-slice-only` runs just that slice under its own one-unit roster, `scripts/lib/units/03-verify-components-native-slice.units`, and `scripts/lib/component-xcode-regression.sh` holds the slice for both runs. `/update-yen` Step 6a uses it after the build, so the other 16 units never run twice in a release.
-- Before every `zig build`, a three-valued SDK link probe (`pass`, `fail`, `inconclusive`) decides the synthetic-sysroot workaround; `pass` overrides the SDK `targets:` heuristic, and only `undefined symbol` output is `fail`. The probe imports no `std`, so it cannot fail at compile time and be misread as a linker failure (`tests/138-zig-sdk-probe.test.ts`). Bypass: `YEN_SKIP_ZIG_SDK_WORKAROUND=1`.
+- The component gate declares 17 pre-build units in `scripts/lib/units/03-verify-components.units` and ends in `RECEIPT gate=03-verify-components ... result=PASS`, after one `RAN|` or `SKIP|` line per unit.
+  The native slice reports `RAN|xcode-regression|suites=<n> executed=<N>` from `xcodebuild`'s own output.
+- `03-verify-components.sh --native-slice-only` runs just that slice under its own one-unit roster, `scripts/lib/units/03-verify-components-native-slice.units`, and `scripts/lib/component-xcode-regression.sh` holds the slice for both runs.
+  `/update-yen` Step 6a uses it after the build, so the other 16 units never run twice in a release.
+- Before every `zig build`, a three-valued SDK link probe (`pass`, `fail`, `inconclusive`) decides the synthetic-sysroot workaround; `pass` overrides the SDK `targets:` heuristic, and only `undefined symbol` output is `fail`.
+  The probe imports no `std`, so it cannot fail at compile time and be misread as a linker failure (`tests/138-zig-sdk-probe.test.ts`).
+  Bypass: `YEN_SKIP_ZIG_SDK_WORKAROUND=1`.
 - `overlays/src/build/LibtoolStep.zig` extracts `.o` members from input archives before `libtool -static`; passing archives directly drops `vt.o`, `zig_macos.o` and `spirv_cross_c.o`.
-- `WebPreviewCommandTests` runs as its own single `xcodebuild` invocation after the combined suites. Re-merging it causes an order-dependent host crash; never add a retry, because the past launch crash was a deterministic over-release fixed in `BrowserTestSupport`.
-- `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock. Remove a lock only when it is stale and no workflow PID is alive.
+- `WebPreviewCommandTests` runs as its own single `xcodebuild` invocation after the combined suites.
+  Re-merging it causes an order-dependent host crash; never add a retry, because the past launch crash was a deterministic over-release fixed in `BrowserTestSupport`.
+- `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock.
+  Remove a lock only when it is stale and no workflow PID is alive.
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.
-- `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports and the bundled reporter's `~/.local/state/yen/crash/*.yencrash` files whose main executable is `/Applications/YEN.app`. A framework abort, such as an AttributeGraph precondition, writes only the `.yencrash`, so the `.ips` scan alone misses it. It also counts `zmx*.ips` reports whose `slice_uuid` is a UUID of the installed `Contents/Resources/bin/zmx` (`dwarfdump --uuid`), which covers the per-session `zmx-<digest>` copies; the report path is redacted, and local zmx builds have other UUIDs. Installing a new release changes that UUID, so the previous build's reports stop counting (guard: `tests/151-recent-crash-gate.test.ts`). Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.
-- Release cost model: the clean compile and notarization are irreducible. The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a. The vendor phase runs no build, slice or artifact scan of its own, so each runs once per `/update-yen`.
+- `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports and the bundled reporter's `~/.local/state/yen/crash/*.yencrash` files whose main executable is `/Applications/YEN.app`.
+  A framework abort, such as an AttributeGraph precondition, writes only the `.yencrash`, so the `.ips` scan alone misses it.
+  It also counts `zmx*.ips` reports whose `slice_uuid` is a UUID of the installed `Contents/Resources/bin/zmx` (`dwarfdump --uuid`), which covers the per-session `zmx-<digest>` copies; the report path is redacted, and local zmx builds have other UUIDs.
+  Installing a new release changes that UUID, so the previous build's reports stop counting (guard: `tests/151-recent-crash-gate.test.ts`).
+  Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.
+- Release cost model: the clean compile and notarization are irreducible.
+  The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a.
+  The vendor phase runs no build, slice or artifact scan of its own, so each runs once per `/update-yen`.
 
 [CRITICAL] Test `zig-out/YEN.app`, and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
@@ -168,8 +183,10 @@ Frozen installer layout, enforced by `scripts/manual/14-verify-dmg-layout.sh`:
 - Icon view with toolbar and status bar hidden, arrangement `not arranged`, window `600x660`.
 - Icon size `108`, label size `12`.
 - `YEN.app {300,241}`, `Applications {300,420}`; `.background {300,760}` and `.fseventsd {300,800}` parked below the frame.
-- `background.png` (600x600, an animated PNG with one pulsing chevron) and `background@2x.png` (1200x1200 still) from `public/dmg-frame.png`, with no baked labels. The recipe lives in `yen-terminal/customizations/dmg-resources/README.md`.
-- Finder draws icon labels in the system text color (black in Light Mode, white in Dark Mode), and a DMG cannot change it. The art puts a mid-gray pill under each label so both stay readable; without a backing, Light Mode labels vanish on the dark art.
+- `background.png` (600x600, an animated PNG with one pulsing chevron) and `background@2x.png` (1200x1200 still) from `public/dmg-frame.png`, with no baked labels.
+  The recipe lives in `yen-terminal/customizations/dmg-resources/README.md`.
+- Finder draws icon labels in the system text color (black in Light Mode, white in Dark Mode), and a DMG cannot change it.
+  The art puts a mid-gray pill under each label so both stay readable; without a backing, Light Mode labels vanish on the dark art.
 - An `/Applications` symlink for drag install.
 
 Packaging rules:
@@ -227,30 +244,53 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 ```
 
 - Confirm the process before the first observation: its start time, the `txt` mapping from `lsof -p`, and `lsappinfo info -app com.yenchat.yenverify`.
-- Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain. Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
-- [CRITICAL] The copy still shares `~/Library/Application Support/com.yenchat.yen/` with the installed app, because `TerminalBackgroundImageStore.appSupportRootURL` and `ScratchpadStorage.directoryName` are fixed strings. Never use Reset All Settings, the background image buttons or the Scratchpad in the copy; the reset path calls `cleanupManagedImages` on the operator's images. Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
+- Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
+  Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
+- [CRITICAL] The copy still shares `~/Library/Application Support/com.yenchat.yen/` with the installed app, because `TerminalBackgroundImageStore.appSupportRootURL` and `ScratchpadStorage.directoryName` are fixed strings.
+  Never use Reset All Settings, the background image buttons or the Scratchpad in the copy; the reset path calls `cleanupManagedImages` on the operator's images.
+  Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
-- Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains. A copy with the switch on covers the operator's desktop while their own Settings show it off. Leave the copy's switch off when the pass ends, delete the `com.yenchat.yen.movingWallpaper.*` keys you wrote, and never write `enabled` again for a copy the operator may have switched off.
-- Launching the copy or activating it with `open -a` takes keyboard focus, and the operator's keystrokes then land in its terminal. Tell the operator before the pass and keep activations few.
-- A launch can put a `UserNotificationCenter` alert and then System Settings in front of the copy. Neither shows in an app-filtered screenshot, so read `lsappinfo front` when input stops landing.
-- `18-make-verify-copy.sh` takes a Release `zig-out` app. A Debug build from `--fast` keeps `Contents/MacOS/yen.debug.dylib` under its old signature, and dyld aborts the copy at launch with "different Team IDs". To check a Debug build, launch that build itself: its identifier is already `com.yenchat.yen.debug`.
-- Address every System Events element through `first process whose unix id is <pid>` in the same expression. A reference saved in a variable resolves again by the process name `yen` and reaches the installed app.
-- System Events reads only `AXDescription`. SwiftUI buttons inside a grid expose their name as `AXAttributedDescription`, so read names with `AXUIElementCopyAttributeValue` before reporting a button unnamed. Grid cells outside the visible part of the scroll area are not in the tree until they are scrolled into view.
-- Synthetic Escape does not reach the copy: neither a computer-use key press nor `System Events` `key code 53` cancelled the shortcut recorder, whose Esc handling ships and is unit-tested. Judge Esc behavior only from a real key press.
+- Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.
+  A copy with the switch on covers the operator's desktop while their own Settings show it off.
+  Leave the copy's switch off when the pass ends, delete the `com.yenchat.yen.movingWallpaper.*` keys you wrote, and never write `enabled` again for a copy the operator may have switched off.
+- Launching the copy or activating it with `open -a` takes keyboard focus, and the operator's keystrokes then land in its terminal.
+  Tell the operator before the pass and keep activations few.
+- A launch can put a `UserNotificationCenter` alert and then System Settings in front of the copy.
+  Neither shows in an app-filtered screenshot, so read `lsappinfo front` when input stops landing.
+- `18-make-verify-copy.sh` takes a Release `zig-out` app.
+  A Debug build from `--fast` keeps `Contents/MacOS/yen.debug.dylib` under its old signature, and dyld aborts the copy at launch with "different Team IDs".
+  To check a Debug build, launch that build itself: its identifier is already `com.yenchat.yen.debug`.
+- Address every System Events element through `first process whose unix id is <pid>` in the same expression.
+  A reference saved in a variable resolves again by the process name `yen` and reaches the installed app.
+- System Events reads only `AXDescription`.
+  SwiftUI buttons inside a grid expose their name as `AXAttributedDescription`, so read names with `AXUIElementCopyAttributeValue` before reporting a button unnamed.
+  Grid cells outside the visible part of the scroll area are not in the tree until they are scrolled into view.
+- Synthetic Escape does not reach the copy: neither a computer-use key press nor `System Events` `key code 53` canceled the shortcut recorder, whose Esc handling ships and is unit-tested.
+  Judge Esc behavior only from a real key press.
 - Leave 2 seconds between synthetic clicks; a click within about 1.5 seconds of the previous one was dropped repeatedly.
-- For a pass isolated from the operator's files, add `--env CFFIXED_USER_HOME="$SCRATCH/home"`. The engine then reads `$SCRATCH/home/Library/Application Support/com.yenchat.yen/config.yen`, sessions go to `$SCRATCH/home/.local/state/yen/zmx`, and the token readers see only that home's tool records. A `theme` line in that config changes the terminal and the app appearance, where the same line in a `YEN_CONFIG_PATH` file does not.
-  The preferences domain and the window restore state do not move. `UserDefaults.standard` still reads and writes the real `com.yenchat.yenverify` domain, and macOS restores the windows saved for the bundle identifier.
+- For a pass isolated from the operator's files, add `--env CFFIXED_USER_HOME="$SCRATCH/home"`.
+  The engine then reads `$SCRATCH/home/Library/Application Support/com.yenchat.yen/config.yen`, sessions go to `$SCRATCH/home/.local/state/yen/zmx`, and the token readers see only that home's tool records.
+  A `theme` line in that config changes the terminal and the app appearance, where the same line in a `YEN_CONFIG_PATH` file does not.
+  The preferences domain and the window restore state do not move.
+  `UserDefaults.standard` still reads and writes the real `com.yenchat.yenverify` domain, and macOS restores the windows saved for the bundle identifier.
   Export the domain before the pass and restore it afterwards, and set `window-save-state = never` in the scratch config when the pass must start with no restored window.
-- A pass that starts a persistent pane always uses `CFFIXED_USER_HOME`, with a short home such as `/tmp/<name>`, because a socket path over 103 bytes keeps the pane ephemeral. Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`. Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.
+- A pass that starts a persistent pane always uses `CFFIXED_USER_HOME`, with a short home such as `/tmp/<name>`, because a socket path over 103 bytes keeps the pane ephemeral.
+  Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`.
+  Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.
   Write it with `defaults write … -bool YES`: `PersistentSessions.isEnabled` accepts only a stored Boolean, so the launch argument `-com.yenchat.yen.persistentSessions YES` leaves sessions off in a copy.
-- When another session may run a copy with the same identifier, address the instance by process identifier, for example `osascript -l JavaScript -e 'Application(<pid>).quit()'`. `tell application id` can reach the other session's instance.
+- When another session may run a copy with the same identifier, address the instance by process identifier, for example `osascript -l JavaScript -e 'Application(<pid>).quit()'`.
+  `tell application id` can reach the other session's instance.
 - A status-item panel can be checked without taking focus: launch with `open -g`, press the menu bar item through the Accessibility API (`AXExtrasMenuBar`, `AXPress`), and capture the panel by window id with `screencapture -x -o -l <id>`.
-- Prove the engine applied the scratch config with a visible canary before judging a config-driven behavior. `working-directory`, `window-theme` and `window-padding-x` from a scratch file have shown no effect in the copy's terminals while Settings read and wrote the same file.
+- Prove the engine applied the scratch config with a visible canary before judging a config-driven behavior.
+  `working-directory`, `window-theme` and `window-padding-x` from a scratch file have shown no effect in the copy's terminals while Settings read and wrote the same file.
 - The Settings preview always draws the focused outline, so a border effect can be checked in a background copy; a terminal window shows Spark and Aura only while the app is active and its window is key.
-- `tell application "<path>" to new window` sometimes activates the copy and sometimes does not. Put `command = /bin/sleep 3600` in the scratch config so stray keystrokes run nothing, send an explicit `activate` when a check needs focus, capture at once, and return focus to the app that had it.
+- `tell application "<path>" to new window` sometimes activates the copy and sometimes does not.
+  Put `command = /bin/sleep 3600` in the scratch config so stray keystrokes run nothing, send an explicit `activate` when a check needs focus, capture at once, and return focus to the app that had it.
 - `System Events` can resize the Settings window in the background (`set size of window 1`), which shows the rows below the fold without a scroll.
-- The Settings accessibility tree is empty to `System Events`, so drive it from screenshots. Claude Code's computer-use tools accept the copy by bundle identifier and refuse a click that would land on another app's window.
-- Quit the copy through AppleScript by its path (`tell application "$APP" to quit`), never with a signal sent by name. Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running; a copy here received a quit its own session never sent.
+- The Settings accessibility tree is empty to `System Events`, so drive it from screenshots.
+  Claude Code's computer-use tools accept the copy by bundle identifier and refuse a click that would land on another app's window.
+- Quit the copy through AppleScript by its path (`tell application "$APP" to quit`), never with a signal sent by name.
+  Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running; a copy here received a quit its own session never sent.
 
 ## Release Hosting
 
@@ -318,7 +358,8 @@ The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VE
 | `covariant 'Self' type cannot be referenced from a stored property initializer` | Use the explicit type name, or set the value in `init` |
 | SourceKit "Cannot find type" in an overlay file | IDE noise; overlays sit outside the Xcode project until applied |
 
-The Release build compiles arm64 only. Patterns it has rejected:
+The Release build compiles arm64 only.
+Patterns it has rejected:
 
 - Call `private static` methods with an explicit `Self.` from instance context.
 - `deinit` is nonisolated, so cleanup it calls must be `nonisolated`, even as a no-op.

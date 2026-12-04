@@ -85,11 +85,14 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
 - Onboarding and the upstream window preferences read `UserDefaults.yen`, which honors `YEN_USER_DEFAULTS_SUITE` in Debug builds only, so a suite keeps onboarding off in the test host.
   The session, tab sidebar, token, wallpaper and notification preferences read `UserDefaults.standard`; no suite isolates them, in any build.
   Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values, and a test can read back the other host's write (`SettingsWindowLifecycleTests` once read another run's `tabSidebarPresentationMode`); rerun the lane alone before debugging such a read.
-- A `quit` that another session sends by bundle identifier ends the `--fast` test host, which shares `com.yenchat.yen.debug`. The run then prints `Restarting after unexpected exit` and fails the tests that were running. The unified log of the host shows `RECEIVED:(aevt,quit)`; rerun the gate instead of debugging those tests.
+- A `quit` that another session sends by bundle identifier ends the `--fast` test host, which shares `com.yenchat.yen.debug`.
+  The run then prints `Restarting after unexpected exit` and fails the tests that were running.
+  The unified log of the host shows `RECEIVED:(aevt,quit)`; rerun the gate instead of debugging those tests.
 - `AppDelegate` installs the `yen web`, `yen pane` and build-notification observers only outside XCTest; tests drive those receivers directly.
 - Source-scanning suites use the prepared fixture snapshot rather than opening the Documents checkout.
   A host blocked on a checkout read indicates a missing fixture conversion; inspect its stack and source path before requesting access.
-- The test host is the Debug bundle `com.yenchat.yen.debug` and shares TCC state with a Debug app launched for E2E work. Answer its prompts before a native run, and `sample` a silent host before calling it a code hang.
+- The test host is the Debug bundle `com.yenchat.yen.debug` and shares TCC state with a Debug app launched for E2E work.
+  Answer its prompts before a native run, and `sample` a silent host before calling it a code hang.
 - A standalone Xcode build needs the packaged theme catalog to exercise Match Theme.
   Run `yen-terminal/customizations/bundle-yen-resources.sh` on the local release bundle before making the verification copy.
   Confirm the picker lists the selected theme and the terminal renders its background.
@@ -98,7 +101,8 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
   The engine reads terminal options, while AppKit gets the original arguments for its defaults.
   Run `python3 scripts/manual/33-check-native-launch-defaults.py "$YEN_VERIFY_APP"` to check startup, configuration reload, and arguments passed to a child command.
 - To see what the engine resolves without launching the app, run `<YEN.app>/Contents/MacOS/yen +show-config --no-pager` with `YEN_CLI_SUPPORT_ACTIONS=1` and with `CFFIXED_USER_HOME`, `HOME` and `XDG_CONFIG_HOME` pointed at scratch directories, so the real `config.yen` is never read.
-- A Debug app launched beside the installed one shares its Scratchpad text: `ScratchpadStorage.directoryName` is the fixed `com.yenchat.yen`, not the bundle identifier, so both read and write `~/Library/Application Support/com.yenchat.yen/scratchpad.txt`. Copy that file aside before any Debug E2E run and compare it afterward: the instance loads the text at launch and rewrites the file when it quits, even if the Scratchpad never opened.
+- A Debug app launched beside the installed one shares its Scratchpad text: `ScratchpadStorage.directoryName` is the fixed `com.yenchat.yen`, not the bundle identifier, so both read and write `~/Library/Application Support/com.yenchat.yen/scratchpad.txt`.
+  Copy that file aside before any Debug E2E run and compare it afterward: the instance loads the text at launch and rewrites the file when it quits, even if the Scratchpad never opened.
 
 **Tests never write the real `config.yen`.** [CRITICAL] `SettingsController` resolves its file through `resolveConfigPath`, which honors `YEN_CONFIG_PATH`.
 With no visible Settings window every mutation persists synchronously, so a suite touching `SettingsController.shared` would rewrite the operator's config on every release.
@@ -138,12 +142,16 @@ The last line is a `SUMMARY` with the counts; `tests/181-zmx-daemon-shutdown.tes
 
 `scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <yen>]` stands in for a second Mac when testing remote attach (`01-architecture.md` → Remote attach).
 It needs no Tailscale, no `sudo` and no change to `~/.ssh` or the system sshd.
-- An unprivileged `/usr/sbin/sshd -f <config>` listens on 127.0.0.1 at a random high port with a temporary host key, `UsePAM no`, `StrictModes no` and a temporary `authorized_keys`. Its `environment="HOME=..."` option, allowed by `PermitUserEnvironment yes`, gives the login a throwaway home, because sshd otherwise uses the real one.
-- The throwaway home holds `Applications/YEN.app/Contents/Resources/bin/yen`, a wrapper that execs this checkout's CLI; a symlink would make the CLI look for its resources beside the link. `YEN_REMOTE_APP` points the remote command at it, because `/Applications/YEN.app` on the test Mac is the real install.
+- An unprivileged `/usr/sbin/sshd -f <config>` listens on 127.0.0.1 at a random high port with a temporary host key, `UsePAM no`, `StrictModes no` and a temporary `authorized_keys`.
+  Its `environment="HOME=..."` option, allowed by `PermitUserEnvironment yes`, gives the login a throwaway home, because sshd otherwise uses the real one.
+- The throwaway home holds `Applications/YEN.app/Contents/Resources/bin/yen`, a wrapper that execs this checkout's CLI; a symlink would make the CLI look for its resources beside the link.
+  `YEN_REMOTE_APP` points the remote command at it, because `/Applications/YEN.app` on the test Mac is the real install.
 - `YEN_SSH_BIN` is a wrapper that adds `-F <config>`, one config per failure class: empty known hosts, a changed host key, an unauthorized key, and a closed port.
-  Four more configs carry settings a user may have: `RemoteCommand`, `RequestTTY force`, a `LocalForward` that cannot bind with `ExitOnForwardFailure yes`, and a `ProxyJump` through the same sshd. Two controls prove the last two matter: plain ssh fails with that forward, and a jump host that refuses the key breaks the listing.
+  Four more configs carry settings a user may have: `RemoteCommand`, `RequestTTY force`, a `LocalForward` that cannot bind with `ExitOnForwardFailure yes`, and a `ProxyJump` through the same sshd.
+  Two controls prove the last two matter: plain ssh fails with that forward, and a jump host that refuses the key breaks the listing.
 - The session is created with the vendored zmx under `/tmp/yrl.*`, so socket paths stay under 103 bytes, and every `ZMX_*` variable is dropped first.
-- `35-remote-attach-probe.py` attaches in a pty, then cuts the link twice: it kills the sshd connection child, and it stops the grandchild that carries the traffic so only the 30-second keepalive notices. Each pass requires the ticks the session prints to keep counting after the reattach.
+- `35-remote-attach-probe.py` attaches in a pty, then cuts the link twice: it kills the sshd connection child, and it stops the grandchild that carries the traffic so only the 30-second keepalive notices.
+  Each pass requires the ticks the session prints to keep counting after the reattach.
 - The script kills only the sshd it started and the session it created, and removes its directory on exit.
 
 The script exercises real OpenSSH and zmx on one Mac.
@@ -165,7 +173,8 @@ These apply to the homepage, Terms, and the separate blog.
 - Every control has an accessible name, and inputs have visible or `sr-only` labels.
   Toggle buttons expose `aria-pressed`, switches expose `aria-checked`, and `aria-controls` targets an ID in the current DOM.
 - The Terms link, which includes privacy and cookie policy, stays visible at every breakpoint, never behind `hidden md:flex`.
-- [HARD REQUIREMENT] Reduced motion: CSS sets `animation: none` under `prefers-reduced-motion: reduce` for pings, pulses and custom keyframes; JS checks `matchMedia` before typing, recording or looping animations and jumps to the final state. An animation that persists anyway carries an `/* Animation exception: ... */` comment.
+- [HARD REQUIREMENT] Reduced motion: CSS sets `animation: none` under `prefers-reduced-motion: reduce` for pings, pulses and custom keyframes; JS checks `matchMedia` before typing, recording or looping animations and jumps to the final state.
+  An animation that persists anyway carries an `/* Animation exception: ... */` comment.
 
 **Responsive.** Dense tables scroll horizontally inside wrappers with minimum widths, and header and footer controls keep touch-size targets.
 Product-manual tables align text left and body cells to the top; use the existing `min-w-[36rem]` table pattern for dense references.
@@ -177,12 +186,14 @@ Check every changed public page at about 390x844 for the last-section-to-footer 
 **SEO and indexing.**
 
 - `https://yen.chat` is canonical; `www` redirects permanently, and every canonical, sitemap, OpenGraph and Twitter URL uses the apex host.
-- The main site indexes the homepage and Terms. Both carry canonical, Open Graph, Twitter, and robots metadata.
+- The main site indexes the homepage and Terms.
+  Both carry canonical, Open Graph, Twitter, and robots metadata.
 - Noindex: `/api/*`, `/download`, `/stable/*`, `/cookies`, and 404, with route-level `X-Robots-Tag` where it applies.
 - `robots.txt` comes only from `app/robots.ts`: it disallows `/api` and `/stable`, leaves `/download` and `/cookies` crawlable so crawlers see the header or redirect, and allows the major search and AI crawlers.
 - `app/manifest.ts` is the only manifest; a static `public/manifest.webmanifest` collides with the route and returns 500 in development.
 - `app/sitemap.ts` is deterministic: exact membership, apex host, unique URLs, no `lastModified`, and no deploy-time `new Date()`; `tests/121-seo-guardrails.test.ts` guards it.
-- Each HTML page has one stable server-rendered `h1`; animated text never replaces it. Titles and descriptions stay unique and within the lengths `tests/121` enforces.
+- Each HTML page has one stable server-rendered `h1`; animated text never replaces it.
+  Titles and descriptions stay unique and within the lengths `tests/121` enforces.
 - `og-image.png` is opaque RGB (`magick og-image.png -alpha off og-image.png`), and its declared size matches the file.
 - No `SoftwareApplication` JSON-LD without real review data.
 - `public/llms.txt` keeps high-value resources as Markdown links; run the Lighthouse Agentic Browsing audit after editing it.
@@ -230,24 +241,30 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
 
 - **Logs are `print()` to STDOUT, not `os_log`.** `DictationController`,
   `DictationHotKey`, `DictationRecognizer`, and `SpeechAnalyzerRecognizer` all
-  log via `print(...)`. `log stream` / Console.app will NOT show them. The only
+  log via `print(...)`.
+  `log stream` / Console.app will NOT show them.
+  The only
   capture path is launching the built binary from a terminal and tee-ing stdout.
   The harness does this for you.
 - **The test build must be the SOLE running YEN instance.** Dictation installs a
   session-level Option+Space `CGEventTap` unconditionally at launch and only
   releases it on Accessibility-trust loss. "Pause Dictation" does NOT release the
-  tap — the resolver consumes Option+Space before the pause check. Two instances
+  tap — the resolver consumes Option+Space before the pause check.
+  Two instances
   therefore fight for the global hotkey (`.headInsertEventTap`, newest-at-head
   wins, and either can re-steal head on a tap-disable rebuild) — non-deterministic
   and unfit for a rigorous run.
 - **Both builds share one TCC record.** `/Applications/YEN.app` and
   `zig-out/YEN.app` are the same bundle id (`com.yenchat.yen`) + Developer ID
   identity, so the test build inherits the same Accessibility / Microphone /
-  Speech Recognition grants. You cannot permission or deny them independently;
+  Speech Recognition grants.
+  You cannot permission or deny them independently;
   macOS shows one "YEN" entry.
 - **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session**
-  (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`). Quitting it to clear the tap
-  conflict kills that session. Run this matrix from a plain **Terminal.app /
+  (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`).
+  Quitting it to clear the tap
+  conflict kills that session.
+  Run this matrix from a plain **Terminal.app /
   iTerm2** window instead — a shell NOT hosted by YEN — so quitting the installed
   app is safe.
 
@@ -260,14 +277,17 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
    -> produces `yen-terminal/ghostty/zig-out/YEN.app`.
 2. Open **Terminal.app** or **iTerm2** (NOT a YEN split/window).
 3. Quit every other YEN instance so the test build is the sole tap owner:
-   - Quit `/Applications/YEN.app` (menu bar / Cmd+Q). If a Claude/Codex session
+   - Quit `/Applications/YEN.app` (menu bar / Cmd+Q).
+     If a Claude/Codex session
      lives inside it, save/close that first — it will terminate.
    - Confirm none remain: `pgrep -fl 'YEN.app/Contents/MacOS/yen'` prints nothing.
 4. Confirm platform: `sw_vers -productVersion` -> `27.x` or later uses `SpeechAnalyzer`
-   when available (no YEN timer; Translate-on-Dictate available). Runtime fallback uses
+   when available (no YEN timer; Translate-on-Dictate available).
+   Runtime fallback uses
    `SFSpeechRecognizer` (60s cap; Case 2 expectations differ — see below).
 5. Permissions must already be granted (Accessibility, Microphone, Speech
-   Recognition). If prompted on first capture, that is itself a valid onboarding
+   Recognition).
+   If prompted on first capture, that is itself a valid onboarding
    observation.
 
 ---
@@ -335,32 +355,37 @@ Steps: dictate continuously past 60 seconds, then release.
 Expected (SpeechAnalyzer active): no forced timeout, no mid-session auto-paste, menu-bar indicator stays visible, final insert only on release.
 NO event with `stop_cause=legacyTimeout`.
 Expected (legacy recognizer): auto-stops at ~60s with `stop_cause=legacyTimeout` and auto-paste; release+re-press to continue.
-- Observed: `________`  saw legacyTimeout? `____`  Verdict: `____`
+- Observed: `________`  saw legacyTimeout?
+  `____`  Verdict: `____`
 
 #### Case 3 — Stop/re-press during finalization
 Steps: release, then immediately press+hold again while the first session is still finalizing.
 Expected: first session completes once; second session starts cleanly (new session UUID); no stale transcript bleed; no stuck `Processing...`.
 Expected log: two distinct `session=` UUIDs; first reaches `insert_completed`; second shows `start_requested` / `listening_started`; may show `stop_completion_ignored` or `start_cancelled_on_stop_request` on the race.
-- Observed session UUIDs: `________`  bleed? `____`  Verdict: `____`
+- Observed session UUIDs: `________`  bleed?
+  `____`  Verdict: `____`
 
 #### Case 4 — Forced stop failure / watchdog (failure-sensitive)
 Steps: instrument or provoke a wedged stop path so the controller watchdog or a recognizer stop-time failure runs.
 Expected: UI exits listening; app returns to idle without relaunch; fallback insert allowed only from the last composed transcript when the stop is marked failed.
 Expected log: `stop_cause` in `watchdog` / `forcedReset` / `recognizerError`; `fallback_used=true` permissible; `transcript_source=fallback`; `event=force_stop_reset` or `recognizer_error`.
-- Observed: `________`  returned to idle w/o relaunch? `____`  Verdict: `____`
+- Observed: `________`  returned to idle w/o relaunch?
+  `____`  Verdict: `____`
 
 #### Case 5 — Permission revocation while capture/finalization active
 Steps: start dictation, revoke Microphone OR Speech Recognition while capture or finalization is active, wait for the permission-monitor tick (~4s interval, 0.6s tolerance).
 Expected: active session tears down; menu state -> blocked; recovery guidance + alert (frontmost) or notification (background).
 Expected log: `event=force_stop_reset` with `stop_cause=forcedReset` (reason `permission-revoked`).
 Record **teardown timing** = wall-clock from the revocation to the `force_stop_reset` line.
-- Observed teardown delay: `____ s`  menu blocked? `____`  Verdict: `____`
+- Observed teardown delay: `____ s`  menu blocked?
+  `____`  Verdict: `____`
 
 #### Case 6 — Permission change while idle / during insertion drain
 Steps: revoke permissions while no capture is active; then repeat while translation or delayed insertion is still completing after capture ended.
 Expected: blocked state updates WITHOUT an unnecessary force reset; a post-capture insertion tail is NOT silently dropped by the unrelated permission change.
 Expected log: idle revocation flips menu to blocked with NO `force_stop_reset` (no active session); the in-flight insertion still reaches `insert_completed`.
-- Observed: `________`  tail dropped? `____`  Verdict: `____`
+- Observed: `________`  tail dropped?
+  `____`  Verdict: `____`
 
 ---
 

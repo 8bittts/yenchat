@@ -56,7 +56,8 @@ Delete a row once the range has re-landed cleanly.
 
 ## Upstream Ghostty Overlap Assessment
 
-Audit of YEN customizations against upstream Ghostty (commit `8f4c3b61`). Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
+Audit of YEN customizations against upstream Ghostty (commit `8f4c3b61`).
+Classification: [SAFE] no conflict, [WATCH] monitor upstream changes, [ACTION] needs work.
 
 Per-bump assessments live in the vendor commit messages, not here.
 
@@ -198,21 +199,29 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 
 ### High-Priority Watch Items
 
-- **Targets.** YEN is macOS-only; upstream deleted the iOS target. DockTilePlugin is the only embedded target; a new upstream target needs signing in `finalize-build.sh`.
+- **Targets.** YEN is macOS-only; upstream deleted the iOS target.
+  DockTilePlugin is the only embedded target; a new upstream target needs signing in `finalize-build.sh`.
 - **Anchor discipline.** Keep `apply-overlays.sh` on canonical upstream anchor shapes; never add compatibility branches for older shapes.
-- **Whole-file overlays.** They are the most fragile overlays. The pairs tripwire catches upstream edits; port drift from the forge compare range, never from a local diff.
-- **Build path.** `build-release.sh` owns `YENKit.xcframework` recreation and the Zig/Xcode workarounds. `yen-terminal/overlays/build.zig`, `yen-terminal/overlays/src/build/main.zig` and `yen-terminal/overlays/src/build/LibtoolStep.zig` are whole-file build-system overlays; `LibtoolStep.zig` must flatten `.a` inputs before `libtool -static`. A missing xcframework is not a Settings regression.
-- **Provenance.** Binary assets must match GitHub release-asset SHA-256 metadata, source tags resolve to immutable archives, and Ghostty commits need verified forge status; the vendor gate targets the newest signed commit on `main`, since a rebase merge leaves the head unsigned. A local first-download digest is not provenance.
+- **Whole-file overlays.** They are the most fragile overlays.
+  The pairs tripwire catches upstream edits; port drift from the forge compare range, never from a local diff.
+- **Build path.** `build-release.sh` owns `YENKit.xcframework` recreation and the Zig/Xcode workarounds.
+  `yen-terminal/overlays/build.zig`, `yen-terminal/overlays/src/build/main.zig` and `yen-terminal/overlays/src/build/LibtoolStep.zig` are whole-file build-system overlays; `LibtoolStep.zig` must flatten `.a` inputs before `libtool -static`.
+  A missing xcframework is not a Settings regression.
+- **Provenance.** Binary assets must match GitHub release-asset SHA-256 metadata, source tags resolve to immutable archives, and Ghostty commits need verified forge status; the vendor gate targets the newest signed commit on `main`, since a rebase merge leaves the head unsigned.
+  A local first-download digest is not provenance.
 - **pbxproj exception sets.** Branding renames `Ghostty*` paths in exception sets while files keep the `Ghostty` prefix; `apply-overlays.sh` restores them and needs new patterns when upstream adds files.
-- **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it; never restore `GHOSTTY_RESOURCES_DIR`. Judge branding from the built `Contents/Resources/yen/shell-integration/`, not the gitignored source.
+- **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it; never restore `GHOSTTY_RESOURCES_DIR`.
+  Judge branding from the built `Contents/Resources/yen/shell-integration/`, not the gitignored source.
 - **Ghostty updates.** The vendor check compares the pinned commit with upstream `main`.
   The [YEN deployment target](05-infrastructure.md#requirements-and-toolchain) applies independently of Ghostty’s minimum.
-- **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions. Command palette border actions do not switch scope.
+- **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions.
+  Command palette border actions do not switch scope.
 - **Theme discovery.** Runtime themes come from `~/.config/yen/themes` and bundled `Resources/yen/themes`; never restore migration from `~/.yen/themes`.
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
 - **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape engine Zig sources (Zig overlays, engine-source patch blocks, the branding phases) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
-  zmx v1.0.1 freed the caller-owned socket path with the daemon's post-fork C allocator, so every session daemon aborted with SIGABRT at shutdown; upstream f5d604e (#316) fixed it in v1.0.2. `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
+  zmx v1.0.1 freed the caller-owned socket path with the daemon's post-fork C allocator, so every session daemon aborted with SIGABRT at shutdown; upstream f5d604e (#316) fixed it in v1.0.2.
+  `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
   `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current across an engine bump; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
   An edit to one of those inputs outside a vendor run lands with its own rebuild: `VENDOR_LATEST_TAG=<pinned tag> ./scripts/48-vendor-zmx.sh` keeps the zmx version and rewrites only `build_input_id` and `output_sha256` in `.zmx-baseline`.
   After a pull that changes the zmx pin, the integrity gate refuses the old local binary until `./scripts/48-vendor-zmx.sh --force` rebuilds it; the build reproduces the pinned digest.
@@ -300,34 +309,53 @@ The mechanics live in [01-architecture.md](01-architecture.md) → Persistent se
 
 ### Who can attach
 
-- SSH on the peer authenticates every connection, and YEN adds no authentication of its own. The peer's ssh server is macOS Remote Login, or Tailscale SSH where the peer runs the open-source `tailscaled`; the Mac App Store and standalone Tailscale apps cannot be a Tailscale SSH server ([Tailscale macOS variants](https://tailscale.com/kb/1065/macos-variants)).
-- YEN opens no listener and runs no relay. The only network client is `/usr/bin/ssh` (`REMOTE_SSH_BIN` in `yen-cli/lib/sessions-remote.sh`), started by the bundled CLI on the Mac that attaches.
-- On the peer, the ssh user's login shell runs fixed text (`remote_command`), which runs that user's own `Contents/Resources/bin/yen sessions list|attach`. A person who can already sign in to the peer as that user gains nothing: the same command, and the sessions' sockets, were already theirs.
-- An attached client is a full zmx client: it sees the screen and scrollback and types into the shell. Attach access is shell access as the peer user.
+- SSH on the peer authenticates every connection, and YEN adds no authentication of its own.
+  The peer's ssh server is macOS Remote Login, or Tailscale SSH where the peer runs the open-source `tailscaled`; the Mac App Store and standalone Tailscale apps cannot be a Tailscale SSH server ([Tailscale macOS variants](https://tailscale.com/kb/1065/macos-variants)).
+- YEN opens no listener and runs no relay.
+  The only network client is `/usr/bin/ssh` (`REMOTE_SSH_BIN` in `yen-cli/lib/sessions-remote.sh`), started by the bundled CLI on the Mac that attaches.
+- On the peer, the ssh user's login shell runs fixed text (`remote_command`), which runs that user's own `Contents/Resources/bin/yen sessions list|attach`.
+  A person who can already sign in to the peer as that user gains nothing: the same command, and the sessions' sockets, were already theirs.
+- An attached client is a full zmx client: it sees the screen and scrollback and types into the shell.
+  Attach access is shell access as the peer user.
 - Nothing ends a peer's session remotely: `yen sessions kill` refuses `--host` (`tests/172`, "kill takes no --host"), so a session ends from a shell inside it.
 
 ### What the session directory exposes
 
-- Sessions live in `~/.local/state/yen/zmx` (`PersistentSessions.socketDirectory`). Each has a Unix socket named by its pane UUID and three records: `<UUID>.tty` (the inner pty path), `<UUID>.zmx` (the zmx build that started it) and `<UUID>.owner` (bundle identifier, bundle path and process id of the copy that shows it).
-- `<ZMX_DIR>/logs` holds zmx's diagnostic logs. They keep working directories and environment payloads after the session ends, and YEN never deletes them.
-- A local process running as the same user can connect to any socket and attach, list, or end sessions, and can rewrite the records. The `.zmx` record names a binary that `yen sessions attach` and `kill` run (`session_zmx`), while the listing helper runs only a digest-named copy whose SHA-256 matches its name (`yen-cli/lib/list-pane-sessions.sh`). This is not a boundary: that process can already run anything as the user.
+- Sessions live in `~/.local/state/yen/zmx` (`PersistentSessions.socketDirectory`).
+  Each has a Unix socket named by its pane UUID and three records: `<UUID>.tty` (the inner pty path), `<UUID>.zmx` (the zmx build that started it) and `<UUID>.owner` (bundle identifier, bundle path and process id of the copy that shows it).
+- `<ZMX_DIR>/logs` holds zmx's diagnostic logs.
+  They keep working directories and environment payloads after the session ends, and YEN never deletes them.
+- A local process running as the same user can connect to any socket and attach, list, or end sessions, and can rewrite the records.
+  The `.zmx` record names a binary that `yen sessions attach` and `kill` run (`session_zmx`), while the listing helper runs only a digest-named copy whose SHA-256 matches its name (`yen-cli/lib/list-pane-sessions.sh`).
+  This is not a boundary: that process can already run anything as the user.
 - Another local account cannot attach: the sockets have no group or other write bit, and macOS `connect(2)` needs write access to the socket.
-- The directory, `logs/` and `bin/` are private to the user. Every path that runs zmx passes `ZMX_DIR_MODE=0700`: the engine's pane (`PersistentSessions.prepare`), the app's own zmx calls (`PersistentSessions.zmxEnvironment`), and the CLI and its listing helper (`export ZMX_DIR_MODE=0700` in `yen-cli/commands/core/sessions` and `yen-cli/lib/list-pane-sessions.sh`). zmx's own default would be 0750.
-- An existing directory is repaired: `PersistentSessions.secureSocketDirectory` (run from `PersistentSessions.claim` and the reaper's sweep) and the CLI's `secure_sessions_dir` take group and other access off the directory, `logs/` and `bin/`. Both skip a symlink and anything the user does not own, never add a permission, and never stop a session when the repair fails.
+- The directory, `logs/` and `bin/` are private to the user.
+  Every path that runs zmx passes `ZMX_DIR_MODE=0700`: the engine's pane (`PersistentSessions.prepare`), the app's own zmx calls (`PersistentSessions.zmxEnvironment`), and the CLI and its listing helper (`export ZMX_DIR_MODE=0700` in `yen-cli/commands/core/sessions` and `yen-cli/lib/list-pane-sessions.sh`). zmx's own default would be 0750.
+- An existing directory is repaired: `PersistentSessions.secureSocketDirectory` (run from `PersistentSessions.claim` and the reaper's sweep) and the CLI's `secure_sessions_dir` take group and other access off the directory, `logs/` and `bin/`.
+  Both skip a symlink and anything the user does not own, never add a permission, and never stop a session when the repair fails.
 - Log files are 0640 and the `.zmx` and `.owner` records 0644, so the directory mode is the only thing that keeps other accounts out of them.
 
 ### How Tailscale gates it
 
-- The tailnet's access policy decides whether this Mac can reach the peer's port 22 at all. ACLs are deny-by-default rules about which devices reach which ports ([Tailscale ACLs](https://tailscale.com/kb/1018/acls)), and the default policy allows everything. A blocked connection fails ssh's `ConnectTimeout=10` and shows as unreachable (exit 10).
-- With Tailscale SSH on the peer, the policy's `ssh` rules (`accept`, or `check` with periodic reauthentication) decide who signs in as which user ([Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh)). Tailscale SSH on a macOS peer runs each command under macOS `login`, which exits 0 whatever the command's status was (Tailscale issue 18256), so the peer reports its status in-band ([01-architecture.md](01-architecture.md) → Remote attach).
-- Under a `check` rule whose approval is due, Tailscale SSH holds sign-in for up to 30 minutes and sends an approval link in an auth banner; `yen sessions list --host` stops at that banner with exit 17 (`REMOTE_EXIT_CHECK_REQUIRED`, `lib/sessions-remote-watch.sh`) and never prints the link, and an attach shows it only in the user's own pane. YEN never opens the link and never answers the server: the user approves in a browser after running `ssh <target>`, and a denied or expired check fails sign-in like any refusal.
+- The tailnet's access policy decides whether this Mac can reach the peer's port 22 at all.
+  ACLs are deny-by-default rules about which devices reach which ports ([Tailscale ACLs](https://tailscale.com/kb/1018/acls)), and the default policy allows everything.
+  A blocked connection fails ssh's `ConnectTimeout=10` and shows as unreachable (exit 10).
+- With Tailscale SSH on the peer, the policy's `ssh` rules (`accept`, or `check` with periodic reauthentication) decide who signs in as which user ([Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh)).
+  Tailscale SSH on a macOS peer runs each command under macOS `login`, which exits 0 whatever the command's status was (Tailscale issue 18256), so the peer reports its status in-band ([01-architecture.md](01-architecture.md) → Remote attach).
+- Under a `check` rule whose approval is due, Tailscale SSH holds sign-in for up to 30 minutes and sends an approval link in an auth banner; `yen sessions list --host` stops at that banner with exit 17 (`REMOTE_EXIT_CHECK_REQUIRED`, `lib/sessions-remote-watch.sh`) and never prints the link, and an attach shows it only in the user's own pane.
+  YEN never opens the link and never answers the server: the user approves in a browser after running `ssh <target>`, and a denied or expired check fails sign-in like any refusal.
 - The Tailscale app can open its own approval page in the connecting Mac's default browser.
 - SSH checks the host key before authentication, but the authenticated server still controls the banner text and link destination.
   YEN displays that text in the attach pane and leaves the decision to open a link to the user.
 - While a check holds sign-in during a reconnect, the CLI's watcher renews the pane's reconnecting mark every 10 seconds until sign-in; like the CLI's own mark, it writes only to that pane.
-- A peer can print its own `yen-remote-status` lines, but the CLI reads only the last one, which the fixed snippet prints after the peer's CLI exits, and only after it has classified ssh's own failures (`take_remote_status` in `remote_list`); so a peer can misreport only the outcome of its own listing (0, 1, 12 or 13), as it already could with its exit status, and cannot fake an unreachable host or a host key state. An attach under `login` holds its failure message on the peer; a peer can show any text in its own pane, as before.
-- YEN lists only peers that `TailscaleDiscovery.parseStatus` keeps: `OS` is `macOS`, `UserID` equals `Self.UserID`, the node is neither `ShareeNode` nor `Expired`, and it runs Tailscale's peer API (a non-empty `PeerAPIURL`), which a node another app embeds (tsnet) does not. A real client whose peer API failed to start is hidden the same way. A device shared in from another tailnet has another owner and is not listed ([Tailscale sharing](https://tailscale.com/kb/1084/sharing)); an expired node cannot connect until it reauthenticates ([Tailscale key expiry](https://tailscale.com/kb/1028/key-expiry)). Offline peers are never contacted (`RemoteHostsStore.performRefresh`).
-- The filter shapes the list, not the transport. `yen sessions list|attach --host` accepts any target that passes `valid_remote_target`, on or off the tailnet, and then relies on ssh and the peer as above.
+- A peer can print its own `yen-remote-status` lines, but the CLI reads only the last one, which the fixed snippet prints after the peer's CLI exits, and only after it has classified ssh's own failures (`take_remote_status` in `remote_list`); so a peer can misreport only the outcome of its own listing (0, 1, 12 or 13), as it already could with its exit status, and cannot fake an unreachable host or a host key state.
+  An attach under `login` holds its failure message on the peer; a peer can show any text in its own pane, as before.
+- YEN lists only peers that `TailscaleDiscovery.parseStatus` keeps: `OS` is `macOS`, `UserID` equals `Self.UserID`, the node is neither `ShareeNode` nor `Expired`, and it runs Tailscale's peer API (a non-empty `PeerAPIURL`), which a node another app embeds (tsnet) does not.
+  A real client whose peer API failed to start is hidden the same way.
+  A device shared in from another tailnet has another owner and is not listed ([Tailscale sharing](https://tailscale.com/kb/1084/sharing)); an expired node cannot connect until it reauthenticates ([Tailscale key expiry](https://tailscale.com/kb/1028/key-expiry)).
+  Offline peers are never contacted (`RemoteHostsStore.performRefresh`).
+- The filter shapes the list, not the transport.
+  `yen sessions list|attach --host` accepts any target that passes `valid_remote_target`, on or off the tailnet, and then relies on ssh and the peer as above.
 
 ### Untrusted input
 
@@ -348,17 +376,23 @@ Whoever can set the app's environment, write its preferences or saved state, or 
 ### What YEN never does
 
 - It never relaxes host key checking: no `StrictHostKeyChecking` and no known-hosts file are passed (`remote_ssh_options`), and a changed key stops the listing and the reconnect loop (exit 15).
-- It never forwards the agent, X11 or ports (`ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes`), and never shares a connection (`ControlMaster=no`, `ControlPath=none`). Command-line `-o` options win over the user's `~/.ssh/config`.
-- It never stores, reads or prompts for a password. A listing runs with `BatchMode=yes` and stdin from `/dev/null`; an attach lets ssh prompt in the pane, and the user answers ssh directly.
+- It never forwards the agent, X11 or ports (`ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes`), and never shares a connection (`ControlMaster=no`, `ControlPath=none`).
+  Command-line `-o` options win over the user's `~/.ssh/config`.
+- It never stores, reads or prompts for a password.
+  A listing runs with `BatchMode=yes` and stdin from `/dev/null`; an attach lets ssh prompt in the pane, and the user answers ssh directly.
 - It never relays traffic or sends terminal content, host names or session data to YEN; the bytes travel only between the two Macs over ssh.
 
 ### When YEN starts a process
 
-- Discovery runs `tailscale status --json` and, for each online peer, one `yen sessions list --host` only while a Hosts surface is visible: in the command palette, that means while the query has Hosts intent (`RemoteHostsIntent`), refreshed when it appears and every 30 seconds while it stays (`RemoteHostsStore.surfaceDidAppear`). Opening the palette for anything else starts nothing.
-- The tab sidebar's Hosts section is the second Hosts surface. It starts collapsed in every new sidebar, and counts as visible only while it is expanded and its sidebar is on screen (`TabSidebarHostsSection.wantsDiscovery`, `TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.railShowsHosts`): the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen. An open sidebar alone starts nothing.
+- Discovery runs `tailscale status --json` and, for each online peer, one `yen sessions list --host` only while a Hosts surface is visible: in the command palette, that means while the query has Hosts intent (`RemoteHostsIntent`), refreshed when it appears and every 30 seconds while it stays (`RemoteHostsStore.surfaceDidAppear`).
+  Opening the palette for anything else starts nothing.
+- The tab sidebar's Hosts section is the second Hosts surface.
+  It starts collapsed in every new sidebar, and counts as visible only while it is expanded and its sidebar is on screen (`TabSidebarHostsSection.wantsDiscovery`, `TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.railShowsHosts`): the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen.
+  An open sidebar alone starts nothing.
 - An explicit refresh (`Hosts: Refresh Remote Sessions`, or `Refresh Remote Sessions` in the sidebar) runs once at once.
 - Selecting a session row in either surface opens a pane that runs `yen sessions attach --host` (`RemotePanes.open`).
-- At launch, a remote pane restored from saved window state runs its attach with `--retry-unreachable` (`RemotePanes.prepare`). This is the only ssh YEN starts at launch, and only for panes the user opened.
+- At launch, a remote pane restored from saved window state runs its attach with `--retry-unreachable` (`RemotePanes.prepare`).
+  This is the only ssh YEN starts at launch, and only for panes the user opened.
 - `Hosts: Trust the Host Key of <Mac>` types `ssh <target>` and `Hosts: Set Up Key Sign-In for <Mac>` types `ssh-copy-id <target>` at a local prompt; neither runs anything, and neither types into a remote pane.
 
 ### Residual risks and non-goals
@@ -367,14 +401,21 @@ Whoever can set the app's environment, write its preferences or saved state, or 
   If the CLI cannot see the banner, Hosts can report the Mac as unreachable.
 - Through Tailscale SSH on a Mac, a failed remote attach exits 0 after the user presses Return on the peer's message, so the app shows no local exit code for it and the pane closes.
 - With Tailscale DNS off on this Mac ("Use Tailscale DNS settings" off in the Tailscale app, or `--accept-dns=false`), discovery's lookup of each online peer's MagicDNS name goes to the system resolver, so that resolver sees the tailnet's device names (`<mac>.<tailnet>.ts.net`) on every refresh while a Hosts surface is open, as it already did whenever ssh was given the name; with Tailscale DNS on, the lookup stays with Tailscale's resolver.
-- A Mac re-joined to the tailnet appears as a second device with the same host name, one online and one offline, and Hosts lists both under that one name. YEN does not yet tell them apart by device name.
+- A Mac re-joined to the tailnet appears as a second device with the same host name, one online and one offline, and Hosts lists both under that one name.
+  YEN does not yet tell them apart by device name.
 - A listing runs under `BatchMode=yes`, so a peer that accepts only passwords never lists: the CLI reports it as needing key sign-in (exit 16, `REMOTE_EXIT_KEY_REQUIRED`), and remote sessions need an SSH key that signs in without a prompt, or Tailscale SSH.
-- First connection is trust on first use: the user confirms the peer's host key in `ssh <target>`. If name resolution is redirected at that moment, the user can trust the wrong key; YEN never sees or pins the key.
-- Remote Login turns on the macOS ssh server for every network the Mac uses, not only the tailnet, because macOS's `sshd_config` sets no `ListenAddress`. Its Allow access for setting (All users or Only these users) decides which accounts may sign in ([Apple: allow a remote computer to access your Mac](https://support.apple.com/guide/mac-help/allow-a-remote-computer-to-access-your-mac-mchlp1066/mac)). YEN does not narrow either.
+- First connection is trust on first use: the user confirms the peer's host key in `ssh <target>`.
+  If name resolution is redirected at that moment, the user can trust the wrong key; YEN never sees or pins the key.
+- Remote Login turns on the macOS ssh server for every network the Mac uses, not only the tailnet, because macOS's `sshd_config` sets no `ListenAddress`.
+  Its Allow access for setting (All users or Only these users) decides which accounts may sign in ([Apple: allow a remote computer to access your Mac](https://support.apple.com/guide/mac-help/allow-a-remote-computer-to-access-your-mac-mchlp1066/mac)).
+  YEN does not narrow either.
 - The user's `~/.ssh/config` still applies (`ProxyJump`, `ProxyCommand`, `Match exec`, identity files), and so do the peer user's shell startup files.
-- A host label is display text, not identity: the ssh target and its host key are what authenticate. A caller with Automation permission for YEN can still open a pane that runs any command, including `ssh`, though not a labeled remote pane. Saved window state is validated but not authenticated, so whoever can write it as the user chooses what a restored remote pane connects to.
+- A host label is display text, not identity: the ssh target and its host key are what authenticate.
+  A caller with Automation permission for YEN can still open a pane that runs any command, including `ssh`, though not a labeled remote pane.
+  Saved window state is validated but not authenticated, so whoever can write it as the user chooses what a restored remote pane connects to.
 - A session directory written by an older YEN stays group-readable until a YEN with the repair runs on that Mac: a persistent pane, the reaper's sweep, or any `yen sessions` command.
-- Discovery runs the first executable of `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, `/usr/local/bin/tailscale` and `/opt/homebrew/bin/tailscale` (`TailscaleDiscovery.candidatePaths`), and may point it at `/var/run/tailscaled.socket`, a root-owned socket. Whoever can write those paths chooses what YEN runs or reads on Hosts intent.
+- Discovery runs the first executable of `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, `/usr/local/bin/tailscale` and `/opt/homebrew/bin/tailscale` (`TailscaleDiscovery.candidatePaths`), and may point it at `/var/run/tailscaled.socket`, a root-owned socket.
+  Whoever can write those paths chooses what YEN runs or reads on Hosts intent.
 - `tailscale status --json` is a format Tailscale marks as subject to change ([Tailscale CLI](https://tailscale.com/kb/1080/cli)); a change shows as `.unavailable` or an empty list, never as a crash.
 
 ## Optional local usage and wallpaper sources
@@ -387,7 +428,8 @@ A connected Cursor API key is one generic password of YEN’s own (service `<bun
 YEN sends it only to `https://api2.cursor.sh`, on an ephemeral session with no cache, no cookies and no redirects, and deletes it on Disconnect and on Reset All Settings.
 Cursor’s answer is untrusted input: a percentage is clamped to 0 through 100 and anything else is dropped.
 Its cache holds record identifiers, source paths, read positions, counts, local hours, working folder paths and session ids.
-While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off; after a quit the file keeps the last reading with its time. Record text never enters it.
+While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off; after a quit the file keeps the last reading with its time.
+Record text never enters it.
 The Photos picker shares the selected video with YEN.
 Shuffle Photos requests library access, and Photos can fetch the selected media from iCloud.
 Demo fetches an uncached sample from `https://yen.chat/videos/` and reuses the local file on later selections.

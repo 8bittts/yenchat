@@ -59,13 +59,15 @@ Runtime discovery never migrates from `~/.yen/themes`.
 
 - It loads the theme first and then replays every loaded config file over it, so an explicit color key outside the theme wins.
 - Settings strips color keys only from the managed `~/Library/Application Support/com.yenchat.yen/config.yen`; the engine also loads `$XDG_CONFIG_HOME/yen/config` and `config.yen`, a legacy Application Support `config`, and every `config-file` include.
-- Names resolve by file name. The catalog matches case, spaces, dashes and underscores loosely, and the engine does not, so a name the picker shows as selected can still fail to load.
+- Names resolve by file name.
+  The catalog matches case, spaces, dashes and underscores loosely, and the engine does not, so a name the picker shows as selected can still fail to load.
 - A config with no `theme` line draws the engine's built-in colors, not the `YEN` theme, and no tile shows as selected.
   `ThemeConfigRepair` runs in `AppDelegate.init` before the engine reads config and writes `theme = YEN` when the key is missing or names a theme file that no longer exists; a user theme named without its `.yen` suffix is pointed at the file instead.
   It leaves the file alone when it holds explicit color keys, when another default config file exists, when the theme is a path or a `light:,dark:` pair, and when the build does not ship the `YEN` theme.
 - Reset All Settings selects `YEN` rather than removing the key.
 - Removing a theme from the manifest is safe for configs that name it only because of that repair; keep both in the same release.
-- Chrome beside the terminal reads `TerminalChromeAppearance`, which republishes the app-level config background. Never re-derive a chrome color from the catalog by theme name.
+- Chrome beside the terminal reads `TerminalChromeAppearance`, which republishes the app-level config background.
+  Never re-derive a chrome color from the catalog by theme name.
 
 The `YEN` theme keeps `cursor-color` and `selection-background` at `#ff5100` with `cursor-text` and `selection-foreground` at `#1e2029`, which keeps the brand accent readable at WCAG AA in full-screen TUIs.
 The clean-checkout contrast test covers every tracked custom theme, and the bundler validates the whole generated catalog.

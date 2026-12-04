@@ -26,7 +26,8 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 
 ## Public Repository
 
-- This repository is public. Never commit personal identity, home-directory paths, customer data, company records, or credentials; use `$HOME` or a repo-relative path in docs and scripts, and `/Users/dev/...` in test fixtures.
+- This repository is public.
+  Never commit personal identity, home-directory paths, customer data, company records, or credentials; use `$HOME` or a repo-relative path in docs and scripts, and `/Users/dev/...` in test fixtures.
 - The pre-open-source history is private and never pushed here; the local `pre-push` hook (`scripts/setup-hooks.ts`) rejects a push containing its root commit.
 - Run `gitleaks git --no-banner` before pushing a change that touches scripts, config, or fixtures.
 
@@ -35,7 +36,8 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - `_docs/00-docs-map.md` indexes the owner docs under the fleet documentation standard and their audit rules; read the owner doc before non-trivial work in its domain.
 - `_docs/todos.md` is the only backlog; no TODOs live anywhere else.
 - State each constraint once, in its owner doc, and cite it elsewhere.
-- Reference docs carry no history: no changelogs, dated receipts or review notes. Git history and commit messages hold them, and blog.yen.chat/releases is the customer-facing history.
+- Reference docs carry no history: no changelogs, dated receipts or review notes.
+  Git history and commit messages hold them, and blog.yen.chat/releases is the customer-facing history.
 - Update the public manual at `/#guide`, `public/llms.txt`, and the owning internal document when a public feature contract changes.
 - Update privacy and terms when a service, data flow, license, or provider changes.
 
