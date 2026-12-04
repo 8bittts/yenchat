@@ -1689,6 +1689,76 @@ struct SettingsConfigMergeTests {
         #expect(controller.windowPaddingY == 2)
     }
 
+    @Test func theKeysKeptInTheFilesOwnSpellingAreTheParsedScalarKeys() {
+        #expect(SettingsController.rawPreservableConfigKeys == [
+            "font-size",
+            "cursor-style",
+            "cursor-style-blink",
+            "copy-on-select",
+            "scrollbar",
+            "notify-on-command-finish",
+            "notify-on-command-finish-action",
+            "background-opacity",
+            "window-padding-x",
+            "window-padding-y",
+        ])
+    }
+
+    @Test func theWriterEmitsEachManagedKeyOnceInAFixedOrderAndClampsFileValues() {
+        let controller = SettingsController.shared
+        defer { controller.loadConfigForTesting() }
+
+        // Every numeric value is outside its range.
+        controller.applyConfigContentsForTesting(
+            """
+            font-size = 99
+            background-opacity = 5
+            window-padding-x = 900
+            window-padding-y = -4
+            notify-on-command-finish-after = 9999999s
+            """
+        )
+
+        #expect(controller.fontSize == 32)
+        #expect(controller.backgroundOpacity == 1.0)
+        #expect(controller.windowPaddingX == 50)
+        #expect(controller.windowPaddingY == 0)
+        #expect(controller.notifyOnCommandFinishAfterSeconds == 999_999)
+        #expect(controller.managedSettingsListForTesting().map(\.0) == [
+            "font-family",
+            "font-size",
+            "cursor-style",
+            "cursor-style-blink",
+            "copy-on-select",
+            "scrollbar",
+            "notify-on-command-finish",
+            "notify-on-command-finish-action",
+            "notify-on-command-finish-after",
+            "shell-integration-features",
+            "background-opacity",
+            "window-padding-x",
+            "window-padding-y",
+            "window-save-state",
+        ])
+
+        // An image and a theme add their keys after the fixed ones.
+        controller.applyConfigContentsForTesting(
+            """
+            theme = Custom Theme
+            background-image = /Users/test/Pictures/bg.png
+            """
+        )
+
+        #expect(Array(controller.managedSettingsListForTesting().map(\.0).suffix(6)) == [
+            "window-save-state",
+            "background-image",
+            "background-image-fit",
+            "background-image-opacity",
+            "background-image-repeat",
+            "theme",
+        ])
+    }
+
     @Test func previewRollbackRespectsExternalThemeEdits() {
         let baseline = [
             "theme = nord",

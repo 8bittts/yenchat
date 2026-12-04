@@ -28,22 +28,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         "Hack",
         "Inconsolata"
     ]
-    private static let defaultFontFamily = "JetBrains Mono"
-    private static let defaultFontSize = 14.0
-    private static let defaultCursorStyle = TerminalCursorStyle.fallback
-    private static let defaultCursorBlink = true
-    private static let defaultCopyOnSelect = true
-    private static let defaultScrollbarVisibility = TerminalScrollbarVisibility.fallback
-    private static let defaultNotifyOnCommandFinish = CommandFinishNotificationMode.fallback
-    private static let defaultNotifyOnCommandFinishActionBell = true
-    private static let defaultNotifyOnCommandFinishActionNotify = false
-    private static let defaultNotifyOnCommandFinishAfterSeconds = 5
-    private static let defaultWindowPaddingX = 2
-    private static let defaultWindowPaddingY = 2
-    private static let defaultShellIntegrationFeatures = "no-cursor"
-    private static let defaultBackgroundOpacity = 1.0
-    private static let minBackgroundOpacity = 0.1
-    private static let maxBackgroundOpacity = 1.0
     private static let themeReloadMinimumIntervalSeconds: CFAbsoluteTime = 12.0
     nonisolated(unsafe) private static var testConfigPathOverride: String?
     nonisolated private static let wholeWindowBackgroundRuntimeConfigFilename =
@@ -153,30 +137,30 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     // MARK: - Observed Settings (read and bound by the panes)
 
-    var fontFamily: String = SettingsController.defaultFontFamily {
+    var fontFamily: String = ManagedConfigCodec.defaultFontFamily {
         didSet {
             guard fontFamily != oldValue else { return }
             refreshAvailableFontsForCurrentSelectionIfNeeded()
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontFamily)
         }
     }
-    var fontSize: Double = SettingsController.defaultFontSize {
+    var fontSize: Double = ManagedConfigCodec.defaultFontSize {
         didSet {
-            if canonicalizeIfNeeded(\.fontSize, normalize: Self.normalizedFontSize) { return }
+            if canonicalizeIfNeeded(\.fontSize, normalize: ManagedConfigCodec.normalizedFontSize) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontSize)
         }
     }
-    var cursorStyle: TerminalCursorStyle = SettingsController.defaultCursorStyle {
+    var cursorStyle: TerminalCursorStyle = ManagedConfigCodec.defaultCursorStyle {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorStyle)
         }
     }
-    var cursorBlink: Bool = SettingsController.defaultCursorBlink {
+    var cursorBlink: Bool = ManagedConfigCodec.defaultCursorBlink {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorBlink)
         }
     }
-    var copyOnSelect: Bool = SettingsController.defaultCopyOnSelect {
+    var copyOnSelect: Bool = ManagedConfigCodec.defaultCopyOnSelect {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: copyOnSelect)
         }
@@ -198,17 +182,17 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             SettingsConfigurationReset.storePersistentSessionsPreference(value)
         }
     }
-    var scrollbarVisibility: TerminalScrollbarVisibility = SettingsController.defaultScrollbarVisibility {
+    var scrollbarVisibility: TerminalScrollbarVisibility = ManagedConfigCodec.defaultScrollbarVisibility {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: scrollbarVisibility)
         }
     }
-    var notifyOnCommandFinish: CommandFinishNotificationMode = SettingsController.defaultNotifyOnCommandFinish {
+    var notifyOnCommandFinish: CommandFinishNotificationMode = ManagedConfigCodec.defaultNotifyOnCommandFinish {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: notifyOnCommandFinish)
         }
     }
-    var notifyOnCommandFinishActionBell: Bool = SettingsController.defaultNotifyOnCommandFinishActionBell {
+    var notifyOnCommandFinishActionBell: Bool = ManagedConfigCodec.defaultNotifyOnCommandFinishActionBell {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(
                 oldValue: oldValue,
@@ -216,7 +200,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             )
         }
     }
-    var notifyOnCommandFinishActionNotify: Bool = SettingsController.defaultNotifyOnCommandFinishActionNotify {
+    var notifyOnCommandFinishActionNotify: Bool = ManagedConfigCodec.defaultNotifyOnCommandFinishActionNotify {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(
                 oldValue: oldValue,
@@ -224,14 +208,14 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             )
         }
     }
-    var notifyOnCommandFinishAfterSeconds: Int = SettingsController.defaultNotifyOnCommandFinishAfterSeconds {
+    var notifyOnCommandFinishAfterSeconds: Int = ManagedConfigCodec.defaultNotifyOnCommandFinishAfterSeconds {
         didSet {
             if canonicalizeIfNeeded(
                 \.notifyOnCommandFinishAfterSeconds,
-                normalize: Self.clampedNotifyOnCommandFinishAfterSeconds
+                normalize: ManagedConfigCodec.clampedNotifyOnCommandFinishAfterSeconds
             ) { return }
             if !preserveNotifyOnCommandFinishAfterConfigValue {
-                notifyOnCommandFinishAfterConfigValue = Self.notifyOnCommandFinishAfterValue(
+                notifyOnCommandFinishAfterConfigValue = ManagedConfigCodec.notifyOnCommandFinishAfterValue(
                     notifyOnCommandFinishAfterSeconds
                 )
             }
@@ -244,11 +228,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     // Preserve imported Ghostty duration syntax until the user rewrites it
     // through the whole-second Settings control.
     @ObservationIgnored private var notifyOnCommandFinishAfterConfigValue =
-        "\(SettingsController.defaultNotifyOnCommandFinishAfterSeconds)s"
+        "\(ManagedConfigCodec.defaultNotifyOnCommandFinishAfterSeconds)s"
     @ObservationIgnored private var preserveNotifyOnCommandFinishAfterConfigValue = false
-    var backgroundOpacity: Double = SettingsController.defaultBackgroundOpacity {
+    var backgroundOpacity: Double = ManagedConfigCodec.defaultBackgroundOpacity {
         didSet {
-            if canonicalizeIfNeeded(\.backgroundOpacity, normalize: Self.normalizedBackgroundOpacity) { return }
+            if canonicalizeIfNeeded(\.backgroundOpacity, normalize: ManagedConfigCodec.normalizedBackgroundOpacity) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: backgroundOpacity)
             notifyTerminalPresentationObservers()
         }
@@ -302,15 +286,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         }
     }
     private(set) var isThemeCatalogLoading = false
-    var windowPaddingX: Int = SettingsController.defaultWindowPaddingX {
+    var windowPaddingX: Int = ManagedConfigCodec.defaultWindowPaddingX {
         didSet {
-            if canonicalizeIfNeeded(\.windowPaddingX, normalize: Self.clampedWindowPadding) { return }
+            if canonicalizeIfNeeded(\.windowPaddingX, normalize: ManagedConfigCodec.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingX)
         }
     }
-    var windowPaddingY: Int = SettingsController.defaultWindowPaddingY {
+    var windowPaddingY: Int = ManagedConfigCodec.defaultWindowPaddingY {
         didSet {
-            if canonicalizeIfNeeded(\.windowPaddingY, normalize: Self.clampedWindowPadding) { return }
+            if canonicalizeIfNeeded(\.windowPaddingY, normalize: ManagedConfigCodec.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingY)
         }
     }
@@ -700,7 +684,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     /// Raw shell-integration-features value from config. We preserve user tokens
     /// (sudo, ssh-env, etc.) and ensure `no-cursor` is always present on save.
-    @ObservationIgnored private var shellIntegrationFeatures: String = SettingsController.defaultShellIntegrationFeatures
+    @ObservationIgnored private var shellIntegrationFeatures: String = ManagedConfigCodec.defaultShellIntegrationFeatures
 
     @ObservationIgnored private var themeCatalogSnapshot: ThemeCatalogSnapshot = .empty
 
@@ -1822,7 +1806,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         }
     }
 
-
     /// Show a layout status where the user can actually see it.
     ///
     /// `showStatus` only renders in the Settings footer. Layouts are applied from the
@@ -1910,12 +1893,8 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 }
             ) {
                 suppressRealTimeConfigSync = true
-                resetTypographyConfigDefaults()
-                resetCommandFinishConfigDefaults()
-                resetBackgroundConfigDefaults()
+                resetManagedConfigSettings()
                 backgroundImageScope = BackgroundImageScopePreferences.defaultScope
-                resetPaddingConfigDefaults()
-                shellIntegrationFeatures = Self.defaultShellIntegrationFeatures
                 selectedTheme = defaultThemeSelection
                 keyboardRecordingActive = false
                 setKeybindReloadPending(false)
@@ -2044,35 +2023,159 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         let managed: String
     }
 
+    /// Every `config.yen` key Settings manages, declared once, in the order the
+    /// writer emits them. The reset, the reader, the writer and the list of
+    /// keys kept in the file's own spelling all come from this list.
+    ///
+    /// `theme` is not in it: a reset picks a default theme by appearance, so
+    /// the reader, the writer and both resets name it themselves.
+    private static let managedConfigSettings: [ManagedConfigSetting] = [
+        // FIRST occurrence wins, matching the writer. `font-family` is repeatable
+        // (a fallback chain) and `ManagedConfigDocument.merged` replaces only the
+        // FIRST occurrence with the managed value. A last-wins reader would load
+        // the final fallback, typically a symbol or emoji font, and the next
+        // Settings write would then stamp that over the user's primary family.
+        .value(
+            "font-family", \.fontFamily, default: ManagedConfigCodec.defaultFontFamily,
+            preservesFileSpelling: false, firstOccurrenceWins: true,
+            parse: { $0 }, format: { $0 }
+        ),
+        .value(
+            "font-size", \.fontSize, default: ManagedConfigCodec.defaultFontSize,
+            parse: { Double($0) ?? ManagedConfigCodec.defaultFontSize },
+            format: { String(Int(ManagedConfigCodec.normalizedFontSize($0))) }
+        ),
+        .value(
+            "cursor-style", \.cursorStyle, default: ManagedConfigCodec.defaultCursorStyle,
+            parse: { TerminalCursorStyle(configValue: $0) }, format: { $0.rawValue }
+        ),
+        .value(
+            "cursor-style-blink", \.cursorBlink, default: ManagedConfigCodec.defaultCursorBlink,
+            parse: { ManagedConfigCodec.parsedBoolean($0) ?? ManagedConfigCodec.defaultCursorBlink },
+            format: { $0 ? "true" : "false" }
+        ),
+        .value(
+            "copy-on-select", \.copyOnSelect, default: ManagedConfigCodec.defaultCopyOnSelect,
+            parse: { ManagedConfigCodec.parsedCopyOnSelect($0) ?? false },
+            format: { $0 ? "both" : "false" }
+        ),
+        .value(
+            "scrollbar", \.scrollbarVisibility, default: ManagedConfigCodec.defaultScrollbarVisibility,
+            parse: { TerminalScrollbarVisibility(configValue: $0) }, format: { $0.rawValue }
+        ),
+        .value(
+            "notify-on-command-finish", \.notifyOnCommandFinish,
+            default: ManagedConfigCodec.defaultNotifyOnCommandFinish,
+            parse: { CommandFinishNotificationMode(configValue: $0) }, format: { $0.rawValue }
+        ),
+        // One key, two switches.
+        ManagedConfigSetting(
+            key: "notify-on-command-finish-action",
+            preservesFileSpelling: true,
+            reset: {
+                $0.notifyOnCommandFinishActionBell = ManagedConfigCodec.defaultNotifyOnCommandFinishActionBell
+                $0.notifyOnCommandFinishActionNotify = ManagedConfigCodec.defaultNotifyOnCommandFinishActionNotify
+            },
+            read: { controller, value in
+                let parsed = ManagedConfigCodec.parsedNotifyOnCommandFinishAction(value)
+                controller.notifyOnCommandFinishActionBell =
+                    parsed?.bell ?? ManagedConfigCodec.defaultNotifyOnCommandFinishActionBell
+                controller.notifyOnCommandFinishActionNotify =
+                    parsed?.notify ?? ManagedConfigCodec.defaultNotifyOnCommandFinishActionNotify
+            },
+            write: { controller in
+                [(
+                    "notify-on-command-finish-action",
+                    ManagedConfigCodec.notifyOnCommandFinishActionValue(
+                        bell: controller.notifyOnCommandFinishActionBell,
+                        notify: controller.notifyOnCommandFinishActionNotify
+                    )
+                )]
+            }
+        ),
+        // Keeps an imported duration such as `1m30s` through its own path.
+        ManagedConfigSetting(
+            key: "notify-on-command-finish-after",
+            reset: { $0.resetNotifyOnCommandFinishAfterToDefault() },
+            read: { controller, value in
+                if let parsed = ManagedConfigCodec.parsedNotifyOnCommandFinishAfter(value) {
+                    controller.applyNotifyOnCommandFinishAfter(
+                        configValue: parsed.configValue,
+                        displaySeconds: parsed.displaySeconds
+                    )
+                } else {
+                    controller.resetNotifyOnCommandFinishAfterToDefault()
+                }
+            },
+            write: { [("notify-on-command-finish-after", $0.notifyOnCommandFinishAfterConfigValue)] }
+        ),
+        ManagedConfigSetting(
+            key: "shell-integration-features",
+            reset: { $0.shellIntegrationFeatures = ManagedConfigCodec.defaultShellIntegrationFeatures },
+            read: { $0.shellIntegrationFeatures = $1 },
+            write: { [("shell-integration-features", $0.shellIntegrationFeaturesWithNoCursor())] }
+        ),
+        .value(
+            "background-opacity", \.backgroundOpacity, default: ManagedConfigCodec.defaultBackgroundOpacity,
+            parse: { value in
+                guard let parsed = Double(value), parsed.isFinite else {
+                    return ManagedConfigCodec.defaultBackgroundOpacity
+                }
+                return parsed
+            },
+            format: { String(format: "%.2f", ManagedConfigCodec.normalizedBackgroundOpacity($0)) }
+        ),
+        .value(
+            "window-padding-x", \.windowPaddingX, default: ManagedConfigCodec.defaultWindowPaddingX,
+            parse: { Int($0) ?? ManagedConfigCodec.defaultWindowPaddingX }, format: { String($0) }
+        ),
+        .value(
+            "window-padding-y", \.windowPaddingY, default: ManagedConfigCodec.defaultWindowPaddingY,
+            parse: { Int($0) ?? ManagedConfigCodec.defaultWindowPaddingY }, format: { String($0) }
+        ),
+        // Always written and never read: sessions restore whatever the file says.
+        ManagedConfigSetting(
+            key: "window-save-state",
+            reset: { _ in },
+            read: { _, _ in },
+            write: { _ in [("window-save-state", "always")] }
+        ),
+        // Written with its three fixed companions, and only while an image is set.
+        ManagedConfigSetting(
+            key: "background-image",
+            reset: { $0.backgroundImagePath = "" },
+            read: { $0.backgroundImagePath = TerminalBackgroundImageStore.normalizedConfigPath($1) },
+            write: { controller in
+                guard !controller.backgroundImagePath.isEmpty else { return [] }
+                return [
+                    (
+                        "background-image",
+                        TerminalBackgroundImageStore.quotedConfigPath(controller.backgroundImagePath)
+                    ),
+                    ("background-image-fit", "cover"),
+                    ("background-image-opacity", "1.0"),
+                    ("background-image-repeat", "false"),
+                ]
+            }
+        ),
+    ]
+
+    private static let managedConfigSettingsByKey = Dictionary(
+        uniqueKeysWithValues: managedConfigSettings.map { ($0.key, $0) }
+    )
+
     /// Keys whose file value is kept verbatim while the panel has not changed them.
     ///
     /// Every write emits the whole managed list, so an unrelated edit used to
     /// rewrite each of these with its normalized form: `font-size = 13.5` became
     /// `14`, `window-padding-x = 2,4` became `2`, `cursor-style = block_hollow`
-    /// became `block`. Only keys that `applyConfigContents` parses from the file
-    /// belong here; `window-save-state` is a forced constant and
-    /// `notify-on-command-finish-after` keeps its raw syntax through its own path.
-    static let rawPreservableConfigKeys: Set<String> = [
-        "font-size",
-        "cursor-style",
-        "cursor-style-blink",
-        "copy-on-select",
-        "scrollbar",
-        "notify-on-command-finish",
-        "notify-on-command-finish-action",
-        "background-opacity",
-        "window-padding-x",
-        "window-padding-y",
-    ]
+    /// became `block`.
+    static let rawPreservableConfigKeys = Set(
+        managedConfigSettings.filter(\.preservesFileSpelling).map(\.key)
+    )
 
     @ObservationIgnored private var loadedRawManagedValues: [String: LoadedRawManagedValue] = [:]
 
-    private func discardLoadedRawManagedValues(for keys: [String]) {
-        guard !loadedRawManagedValues.isEmpty else { return }
-        for key in keys {
-            loadedRawManagedValues.removeValue(forKey: key)
-        }
-    }
 
     /// Record the file values that differ from what Settings would write for them.
     /// A key that appears more than once is skipped: the reader takes the last
@@ -2141,155 +2244,30 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             resetManagedConfigState()
         }
 
-        var sawFontFamily = false
-
+        var seenKeys: Set<String> = []
         for line in contents.components(separatedBy: .newlines) {
             guard let entry = Self.configEntry(from: line) else { continue }
-
-            switch entry.key {
-            case "font-family":
-                // FIRST occurrence wins, matching the writer. `font-family` is repeatable
-                // (a fallback chain) and `ManagedConfigDocument.merged` replaces only the
-                // FIRST occurrence with the managed value. A last-wins reader would load
-                // the final fallback — typically a symbol or emoji font — and the next
-                // Settings write would then stamp that over the user's primary family.
-                if !sawFontFamily {
-                    fontFamily = entry.value
-                    sawFontFamily = true
-                }
-            case "font-size":
-                fontSize = Double(entry.value) ?? 14
-            case "cursor-style":
-                cursorStyle = TerminalCursorStyle(configValue: entry.value)
-            case "cursor-style-blink":
-                cursorBlink = Self.parsedBoolean(entry.value) ?? Self.defaultCursorBlink
-            case "copy-on-select":
-                copyOnSelect = Self.parsedCopyOnSelect(entry.value) ?? false
-            case "scrollbar":
-                scrollbarVisibility = TerminalScrollbarVisibility(configValue: entry.value)
-            case "notify-on-command-finish":
-                notifyOnCommandFinish = CommandFinishNotificationMode(configValue: entry.value)
-            case "notify-on-command-finish-action":
-                let parsed = Self.parsedNotifyOnCommandFinishAction(entry.value)
-                notifyOnCommandFinishActionBell = parsed?.bell ?? Self.defaultNotifyOnCommandFinishActionBell
-                notifyOnCommandFinishActionNotify = parsed?.notify ?? Self.defaultNotifyOnCommandFinishActionNotify
-            case "notify-on-command-finish-after":
-                if let parsed = Self.parsedNotifyOnCommandFinishAfter(entry.value) {
-                    applyNotifyOnCommandFinishAfter(
-                        configValue: parsed.configValue,
-                        displaySeconds: parsed.displaySeconds
-                    )
-                } else {
-                    resetNotifyOnCommandFinishAfterToDefault()
-                }
-            case "background-opacity":
-                if let parsed = Double(entry.value), parsed.isFinite {
-                    backgroundOpacity = parsed
-                } else {
-                    backgroundOpacity = Self.defaultBackgroundOpacity
-                }
-            case "background-image":
-                backgroundImagePath = TerminalBackgroundImageStore.normalizedConfigPath(entry.value)
-            case "window-padding-x":
-                windowPaddingX = Int(entry.value) ?? Self.defaultWindowPaddingX
-            case "window-padding-y":
-                windowPaddingY = Int(entry.value) ?? Self.defaultWindowPaddingY
-            case "shell-integration-features":
-                shellIntegrationFeatures = entry.value
-            case "theme":
+            if entry.key == "theme" {
                 selectedTheme = Self.normalizedThemeName(entry.value)
-            default:
-                break
+                continue
             }
+            guard let setting = Self.managedConfigSettingsByKey[entry.key] else { continue }
+            if setting.firstOccurrenceWins, !seenKeys.insert(entry.key).inserted { continue }
+            setting.read(self, entry.value)
         }
-
-        clampManagedConfigValues()
     }
 
-    private func resetTypographyConfigDefaults() {
-        discardLoadedRawManagedValues(
-            for: ["font-size", "cursor-style", "cursor-style-blink", "copy-on-select", "scrollbar"]
-        )
-        fontFamily = Self.defaultFontFamily
-        fontSize = Self.defaultFontSize
-        cursorStyle = Self.defaultCursorStyle
-        cursorBlink = Self.defaultCursorBlink
-        copyOnSelect = Self.defaultCopyOnSelect
-        scrollbarVisibility = Self.defaultScrollbarVisibility
-    }
-
-    private func resetCommandFinishConfigDefaults() {
-        discardLoadedRawManagedValues(
-            for: ["notify-on-command-finish", "notify-on-command-finish-action"]
-        )
-        notifyOnCommandFinish = Self.defaultNotifyOnCommandFinish
-        notifyOnCommandFinishActionBell = Self.defaultNotifyOnCommandFinishActionBell
-        notifyOnCommandFinishActionNotify = Self.defaultNotifyOnCommandFinishActionNotify
-        resetNotifyOnCommandFinishAfterToDefault()
-    }
-
-    private func resetBackgroundConfigDefaults() {
-        discardLoadedRawManagedValues(for: ["background-opacity"])
-        backgroundOpacity = Self.defaultBackgroundOpacity
-        backgroundImagePath = ""
-    }
-
-    private func resetPaddingConfigDefaults() {
-        discardLoadedRawManagedValues(for: ["window-padding-x", "window-padding-y"])
-        windowPaddingX = Self.defaultWindowPaddingX
-        windowPaddingY = Self.defaultWindowPaddingY
+    /// Returns every managed key except `theme` to its default.
+    private func resetManagedConfigSettings() {
+        loadedRawManagedValues.removeAll()
+        for setting in Self.managedConfigSettings {
+            setting.reset(self)
+        }
     }
 
     private func resetManagedConfigState() {
-        resetTypographyConfigDefaults()
-        resetCommandFinishConfigDefaults()
-        resetBackgroundConfigDefaults()
-        resetPaddingConfigDefaults()
-        shellIntegrationFeatures = Self.defaultShellIntegrationFeatures
+        resetManagedConfigSettings()
         selectedTheme = ""
-    }
-
-    private func clampManagedConfigValues() {
-        let normalizedFontSize = Self.normalizedFontSize(fontSize)
-        if normalizedFontSize != fontSize {
-            fontSize = normalizedFontSize
-        }
-
-        let clampedNotifyDelay = Self.clampedNotifyOnCommandFinishAfterSeconds(
-            notifyOnCommandFinishAfterSeconds
-        )
-        if clampedNotifyDelay != notifyOnCommandFinishAfterSeconds {
-            notifyOnCommandFinishAfterSeconds = clampedNotifyDelay
-        }
-
-        let normalizedBackgroundOpacity = Self.normalizedBackgroundOpacity(backgroundOpacity)
-        if normalizedBackgroundOpacity != backgroundOpacity {
-            backgroundOpacity = normalizedBackgroundOpacity
-        }
-
-        let clampedWindowPaddingX = Self.clampedWindowPadding(windowPaddingX)
-        if clampedWindowPaddingX != windowPaddingX {
-            windowPaddingX = clampedWindowPaddingX
-        }
-
-        let clampedWindowPaddingY = Self.clampedWindowPadding(windowPaddingY)
-        if clampedWindowPaddingY != windowPaddingY {
-            windowPaddingY = clampedWindowPaddingY
-        }
-    }
-
-    private nonisolated static func clampedWindowPadding(_ value: Int) -> Int {
-        min(max(value, 0), 50)
-    }
-
-    private static func clampedBackgroundOpacity(_ backgroundOpacity: Double) -> Double {
-        guard backgroundOpacity.isFinite else { return defaultBackgroundOpacity }
-        return min(max(backgroundOpacity, minBackgroundOpacity), maxBackgroundOpacity)
-    }
-
-    private static func normalizedBackgroundOpacity(_ backgroundOpacity: Double) -> Double {
-        let clamped = clampedBackgroundOpacity(backgroundOpacity)
-        return (clamped * 20).rounded(.toNearestOrAwayFromZero) / 20
     }
 
     private func refreshBackgroundImagePresentationState() {
@@ -2332,77 +2310,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 : "Unsupported format; use PNG or JPEG."
     }
 
-    private nonisolated static func notifyOnCommandFinishActionValue(
-        bell: Bool,
-        notify: Bool
-    ) -> String {
-        [
-            bell ? "bell" : "no-bell",
-            notify ? "notify" : "no-notify",
-        ].joined(separator: ",")
-    }
-
-    private nonisolated static func parsedNotifyOnCommandFinishAction(
-        _ rawValue: String
-    ) -> (bell: Bool, notify: Bool)? {
-        let tokens = rawValue
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            .filter { !$0.isEmpty }
-
-        guard !tokens.isEmpty else { return nil }
-
-        var bell = true
-        var notify = false
-
-        for token in tokens {
-            switch token {
-            case "bell":
-                bell = true
-            case "no-bell":
-                bell = false
-            case "notify":
-                notify = true
-            case "no-notify":
-                notify = false
-            default:
-                return nil
-            }
-        }
-
-        return (bell: bell, notify: notify)
-    }
-
-    private nonisolated static func parsedBoolean(_ rawValue: String) -> Bool? {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "true":
-            return true
-        case "false":
-            return false
-        default:
-            return nil
-        }
-    }
-
-    private nonisolated static func parsedCopyOnSelect(_ rawValue: String) -> Bool? {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "true", "clipboard", "both":
-            return true
-        case "false":
-            return false
-        default:
-            return nil
-        }
-    }
-
-    private nonisolated static func clampedNotifyOnCommandFinishAfterSeconds(_ value: Int) -> Int {
-        min(max(value, 0), 999_999)
-    }
-
-    private nonisolated static func notifyOnCommandFinishAfterValue(_ seconds: Int) -> String {
-        "\(clampedNotifyOnCommandFinishAfterSeconds(seconds))s"
-    }
-
     private func applyNotifyOnCommandFinishAfter(
         configValue: String,
         displaySeconds: Int
@@ -2415,86 +2322,10 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     private func resetNotifyOnCommandFinishAfterToDefault() {
         applyNotifyOnCommandFinishAfter(
-            configValue: Self.notifyOnCommandFinishAfterValue(
-                Self.defaultNotifyOnCommandFinishAfterSeconds
+            configValue: ManagedConfigCodec.notifyOnCommandFinishAfterValue(
+                ManagedConfigCodec.defaultNotifyOnCommandFinishAfterSeconds
             ),
-            displaySeconds: Self.defaultNotifyOnCommandFinishAfterSeconds
-        )
-    }
-
-    private nonisolated static func parsedNotifyOnCommandFinishAfter(
-        _ rawValue: String
-    ) -> (configValue: String, displaySeconds: Int)? {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return nil }
-
-        if trimmed == "0" {
-            return (configValue: "0", displaySeconds: 0)
-        }
-
-        let units: [(String, Double)] = [
-            ("ms", 0.001),
-            ("us", 0.000_001),
-            ("µs", 0.000_001),
-            ("ns", 0.000_000_001),
-            ("y", 31_536_000),
-            ("w", 604_800),
-            ("d", 86_400),
-            ("h", 3_600),
-            ("m", 60),
-            ("s", 1),
-        ]
-
-        var index = trimmed.startIndex
-        var totalSeconds = 0.0
-        var matched = false
-        var normalizedParts: [String] = []
-
-        func skipWhitespace() {
-            while index < trimmed.endIndex, trimmed[index].isWhitespace {
-                index = trimmed.index(after: index)
-            }
-        }
-
-        while index < trimmed.endIndex {
-            skipWhitespace()
-            guard index < trimmed.endIndex else { break }
-
-            let digitsStart = index
-            while index < trimmed.endIndex, trimmed[index].isNumber {
-                index = trimmed.index(after: index)
-            }
-
-            guard digitsStart != index,
-                  let amount = Double(trimmed[digitsStart..<index]) else {
-                return nil
-            }
-            let amountToken = String(trimmed[digitsStart..<index])
-
-            skipWhitespace()
-            guard index < trimmed.endIndex else { return nil }
-
-            guard let (unit, multiplier) = units.first(where: {
-                trimmed[index...].hasPrefix($0.0)
-            }) else {
-                return nil
-            }
-
-            index = trimmed.index(index, offsetBy: unit.count)
-            totalSeconds += amount * multiplier
-            matched = true
-            normalizedParts.append("\(amountToken)\(unit)")
-        }
-
-        guard matched, totalSeconds.isFinite, totalSeconds >= 0 else {
-            return nil
-        }
-
-        return (
-            configValue: normalizedParts.joined(),
-            displaySeconds: clampedNotifyOnCommandFinishAfterSeconds(
-                Int(totalSeconds.rounded(.up))
-            )
+            displaySeconds: ManagedConfigCodec.defaultNotifyOnCommandFinishAfterSeconds
         )
     }
 
@@ -2988,40 +2819,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     /// Build the list of managed settings key-value pairs from current state.
     private func buildSettingsList() -> [(String, String)] {
-        let normalizedBackgroundOpacity = Self.normalizedBackgroundOpacity(backgroundOpacity)
-        var settings: [(String, String)] = [
-            ("font-family", fontFamily),
-            ("font-size", String(Int(Self.normalizedFontSize(fontSize)))),
-            ("cursor-style", cursorStyle.rawValue),
-            ("cursor-style-blink", cursorBlink ? "true" : "false"),
-            ("copy-on-select", copyOnSelect ? "both" : "false"),
-            ("scrollbar", scrollbarVisibility.rawValue),
-            ("notify-on-command-finish", notifyOnCommandFinish.rawValue),
-            (
-                "notify-on-command-finish-action",
-                Self.notifyOnCommandFinishActionValue(
-                    bell: notifyOnCommandFinishActionBell,
-                    notify: notifyOnCommandFinishActionNotify
-                )
-            ),
-            (
-                "notify-on-command-finish-after",
-                notifyOnCommandFinishAfterConfigValue
-            ),
-            ("shell-integration-features", shellIntegrationFeaturesWithNoCursor()),
-            ("background-opacity", String(format: "%.2f", normalizedBackgroundOpacity)),
-            ("window-padding-x", String(windowPaddingX)),
-            ("window-padding-y", String(windowPaddingY)),
-            ("window-save-state", "always"),
-        ]
-        if !backgroundImagePath.isEmpty {
-            settings.append(
-                ("background-image", TerminalBackgroundImageStore.quotedConfigPath(backgroundImagePath))
-            )
-            settings.append(("background-image-fit", "cover"))
-            settings.append(("background-image-opacity", "1.0"))
-            settings.append(("background-image-repeat", "false"))
-        }
+        var settings = Self.managedConfigSettings.flatMap { $0.write(self) }
         if !selectedTheme.isEmpty {
             settings.append(("theme", selectedTheme))
         }
@@ -3563,10 +3361,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         }
 
         return fonts.sorted()
-    }
-
-    private nonisolated static func normalizedFontSize(_ value: Double) -> Double {
-        min(max(value.rounded(.toNearestOrAwayFromZero), 8), 32)
     }
 
     private nonisolated static func fontCatalogIncludingCurrentFont(
