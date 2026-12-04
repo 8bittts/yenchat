@@ -258,6 +258,25 @@ struct SettingsWindowLifecycleTests {
         }
     }
 
+    /// Escape reaches the window as `cancelOperation`, which sends `cancel:` to
+    /// the window's delegate. The window controller must answer it.
+    @Test func escapeClosesTheWindowAndReleasesItsViews() throws {
+        let controller = SettingsController.shared
+        reset(controller)
+        defer { reset(controller) }
+
+        controller.show()
+        let window = try #require(controller.window)
+        #expect(window.isVisible)
+
+        window.cancelOperation(nil)
+        drainMainRunLoop()
+
+        #expect(!window.isVisible)
+        #expect(!controller._testHasWindow)
+        #expect(window.contentView == nil)
+    }
+
     @Test func closeAndReopenPreservesWindowFrame() {
         let controller = SettingsController.shared
         reset(controller)

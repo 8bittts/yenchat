@@ -336,8 +336,12 @@ final class FakeLoginItemService: LoginItemService {
         statusReadCount = 0
     }
 
+    /// When set, `register` throws it and the status stays as it was.
+    var registerError: Error?
+
     func register() throws {
         registerCount += 1
+        if let registerError { throw registerError }
         storedStatus = .enabled
     }
 

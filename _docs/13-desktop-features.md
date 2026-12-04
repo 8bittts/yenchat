@@ -144,9 +144,12 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
 - Show the window first, then hydrate through cancelable deferred tasks (`SettingsPresentationCoordinator`, `GenerationalMainActorTask` for theme, font and keybind reloads).
 - `SettingsController` is `@Observable`, and each pane reads and binds it directly (`@Bindable`), so a view redraws only for the settings its body read.
   There are no per-pane stores and no settings notifications for views; the two that remain (`yenTerminalPresentationSettingsDidChange`, `yenSplitPaneLabelSettingsDidChange`) feed AppKit consumers.
-- A setting stored outside the model has no storage for Observation to watch, so its getter calls `access(keyPath:)` and every write goes through `withMutation(keyPath:)`: Open YEN at Login (`SMAppService`) and Keep Sessions Running (`UserDefaults`).
-  `SMAppService` posts no change, so the model says "read it again" when the General pane comes on screen and when the app becomes active.
+- A setting stored outside the model has no storage for Observation to watch, so its getter calls `access(keyPath:)` and every write goes through `withMutation(keyPath:)`: Keep Sessions Running (`UserDefaults`).
   A new setting of this kind needs a `SettingsObservationProbe` test that proves its reader is told.
+- A getter a control binds to never calls the system: SwiftUI reads a toggle's value several times for one render.
+  Open YEN at Login read `SMAppService` in its getter, each read took about 160 ms, and opening General took one second.
+  The model keeps `loginItemStatus` and `refreshLoginItemStatus` is the only system read: when General comes on screen, when the app becomes active with it showing, and after a write.
+  `SettingsGeneralStateTests` counts the reads.
 - A view outside Settings reads only the settings it uses through one `Equatable` value, as the command palette does with `SettingsInputs`.
 - Permission state (accessibility, microphone, speech, notification authorization, speech readiness) is stored on the model; polling runs only while Settings is visible on Notifications or Dictation, every 4s with 0.6s `Timer.tolerance`, owned by `SettingsPermissionPollingController`, and an unchanged value redraws nothing.
 - Conflict-scan results are cached per session and invalidated on app install changes and on close.

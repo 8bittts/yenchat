@@ -113,9 +113,53 @@ struct SettingsGeneralStateTests {
         drainMainRunLoop(for: 0.3)
         #expect(loginItem.statusReadCount == 0)
 
+        // One read for the pane, however often its views read the value.
         controller.selectedSettingsPane = .general
         drainMainRunLoop(for: 0.3)
-        #expect(loginItem.statusReadCount > 0)
+        for _ in 0..<5 {
+            _ = controller.launchAtLogin
+            _ = controller.launchAtLoginNeedsApproval
+        }
+        #expect(loginItem.statusReadCount == 1)
+    }
+
+    @Test func aWindowThatOpensOnGeneralReadsTheLoginItemOnce() {
+        let controller = SettingsController.shared
+        let originalLoginItem = controller.loginItemService
+        let loginItem = FakeLoginItemService(status: .notRegistered)
+        reset(controller)
+        defer {
+            controller.loginItemService = originalLoginItem
+            reset(controller)
+        }
+        controller.loginItemService = loginItem
+        controller.selectedSettingsPane = .general
+        // Turned on in System Settings while the window was closed.
+        loginItem.status = .enabled
+        loginItem.resetStatusReadCount()
+
+        controller.show(pane: nil)
+        drainMainRunLoop(for: 0.3)
+
+        #expect(controller.launchAtLogin)
+        #expect(loginItem.statusReadCount == 1)
+    }
+
+    /// The system can refuse a change. The toggle already moved, so its readers
+    /// are told to read the unchanged value again.
+    @Test func aRefusedLoginItemChangeTellsTheToggleToGoBack() {
+        let controller = SettingsController.shared
+        let originalLoginItem = controller.loginItemService
+        let loginItem = FakeLoginItemService(status: .notRegistered)
+        loginItem.registerError = CocoaError(.featureUnsupported)
+        defer { controller.loginItemService = originalLoginItem }
+        controller.loginItemService = loginItem
+
+        let toggle = SettingsObservationProbe { _ = controller.launchAtLogin }
+        controller.launchAtLogin = true
+
+        #expect(toggle.wasTold)
+        #expect(!controller.launchAtLogin)
     }
 
     @Test func keepSessionsRunningTellsItsReadersWhenThePreferenceChanges() {

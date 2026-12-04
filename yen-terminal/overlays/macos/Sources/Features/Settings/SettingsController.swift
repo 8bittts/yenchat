@@ -203,6 +203,7 @@ final class SettingsController: PermissionRefreshing {
             SettingsConfigurationReset.storePersistentSessionsPreference(value)
         }
     }
+
     var scrollbarVisibility: TerminalScrollbarVisibility = ManagedConfigCodec.defaultScrollbarVisibility {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: scrollbarVisibility)
@@ -872,12 +873,35 @@ final class SettingsController: PermissionRefreshing {
 
     /// Open YEN at Login is the app's login item, not a config key. A test
     /// replaces the service so it never registers the test host.
-    @ObservationIgnored var loginItemService: LoginItemService = SystemLoginItemService()
+    @ObservationIgnored var loginItemService: LoginItemService = SystemLoginItemService() {
+        didSet { refreshLoginItemStatus() }
+    }
+
+    /// The login item status as the system last reported it.
+    ///
+    /// The read is a synchronous system call, measured at about 160 ms, and
+    /// SwiftUI reads a toggle's value several times for one render. The panes
+    /// read this copy, and `refreshLoginItemStatus` is the only reader of the
+    /// system: when the General pane comes on screen, when the app becomes
+    /// active with it showing, and after a write.
+    private(set) var loginItemStatus: SMAppService.Status = .notRegistered
+
+    /// Reads the login item status from the system.
+    ///
+    /// After a write the readers are told even when the status did not change,
+    /// so a toggle the system refused goes back to the real state.
+    func refreshLoginItemStatus(afterWrite: Bool = false) {
+        let status = loginItemService.status
+        if status != loginItemStatus {
+            loginItemStatus = status
+        } else if afterWrite {
+            withMutation(keyPath: \.loginItemStatus) {}
+        }
+    }
 
     /// Getter duplicated in DictationController.backgroundModeActive for AppDelegate use.
     var launchAtLoginNeedsApproval: Bool {
-        access(keyPath: \.launchAtLogin)
-        return loginItemService.status == .requiresApproval
+        loginItemStatus == .requiresApproval
     }
 
     var dictationLocalSpeechServiceReady: Bool {
@@ -913,8 +937,7 @@ final class SettingsController: PermissionRefreshing {
 
     var launchAtLogin: Bool {
         get {
-            access(keyPath: \.launchAtLogin)
-            switch loginItemService.status {
+            switch loginItemStatus {
             case .enabled, .requiresApproval:
                 return true
             case .notRegistered, .notFound:
@@ -926,19 +949,18 @@ final class SettingsController: PermissionRefreshing {
         set {
             defer { DictationController.shared.updateIdlePresence() }
             do {
-                // The value is the system's, so the write tells observers to read it again.
-                try withMutation(keyPath: \.launchAtLogin) {
-                    if newValue {
-                        try loginItemService.register()
-                    } else {
-                        try loginItemService.unregister()
-                    }
+                if newValue {
+                    try loginItemService.register()
+                } else {
+                    try loginItemService.unregister()
                 }
             } catch {
+                refreshLoginItemStatus(afterWrite: true)
                 YEN.logger.error("SettingsController: Launch at login failed: \(error)")
                 showStatus("Launch at Login failed: \(error.localizedDescription)", severity: .error, duration: 4)
                 return
             }
+            refreshLoginItemStatus(afterWrite: true)
 
             if newValue && launchAtLoginNeedsApproval {
                 showStatus("Approve Launch at Login in System Settings", severity: .warning, duration: 4)
@@ -1121,12 +1143,12 @@ final class SettingsController: PermissionRefreshing {
         enforceDictationTranslationAvailability()
     }
 
-    /// `SMAppService` status has no change notification, so the General pane
-    /// is told to read Open YEN at Login again when it comes on screen and
-    /// when the app becomes active.
+    /// `SMAppService` status has no change notification, so Open YEN at Login
+    /// is read again when the General pane comes on screen and when the app
+    /// becomes active with it showing.
     private func refreshSystemOwnedStateAfterActivation() {
         guard window?.isVisible == true, selectedSettingsPane == .general else { return }
-        withMutation(keyPath: \.launchAtLogin) {}
+        refreshLoginItemStatus()
     }
 
     /// Opens System Settings at Login Items, where a pending approval is granted.
@@ -1200,6 +1222,10 @@ final class SettingsController: PermissionRefreshing {
         let windowWasVisible = window?.isVisible == true
         if let pane {
             selectedSettingsPane = pane
+        }
+        if !windowWasVisible, selectedSettingsPane == .general {
+            // A pane change in a visible window reads it in `handleSelectedSettingsPaneChange`.
+            refreshLoginItemStatus()
         }
         let createdWindow = windowController.ensureWindow()
 
@@ -1818,6 +1844,7 @@ final class SettingsController: PermissionRefreshing {
                     try? TerminalBackgroundImageStore.cleanupManagedImages()
                     // The login item is system state, so it changes only after
                     // the save succeeded and is not part of the rollback.
+                    self.refreshLoginItemStatus()
                     if self.launchAtLogin {
                         self.launchAtLogin = false
                     }
