@@ -18,7 +18,7 @@ enum SettingsMemoryBenchmark {
         case release = "release"
         case retain = "retain"
 
-        var windowCloseModeOverride: SettingsController.TestWindowCloseMemoryMode {
+        var windowCloseModeOverride: SettingsWindowController.CloseMemoryMode {
             switch self {
             case .release:
                 .releaseWindowGraph
@@ -108,14 +108,14 @@ enum SettingsMemoryBenchmark {
         defer {
             settings.hide()
             settings._testResetWindowState()
-            SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+            SettingsWindowController._testSetCloseMemoryModeOverride(nil)
             snapshot.restore(on: settings)
             about.hide()
             about._testResetState()
             onboarding._testResetState()
         }
 
-        SettingsController._testSetWindowCloseMemoryModeOverride(mode.windowCloseModeOverride)
+        SettingsWindowController._testSetCloseMemoryModeOverride(mode.windowCloseModeOverride)
         settings._testResetWindowState()
         about._testResetState()
         onboarding._testResetState()

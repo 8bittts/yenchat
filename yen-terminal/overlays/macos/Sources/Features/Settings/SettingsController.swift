@@ -12,7 +12,7 @@ import Translation
 /// Replaces the Go TUI with a SwiftUI panel triggered by Cmd+,.
 @MainActor
 @Observable
-final class SettingsController: NSWindowController, NSWindowDelegate, PermissionRefreshing {
+final class SettingsController: PermissionRefreshing {
     static let shared = SettingsController()
     private static var cachedMonospaceFonts: [String]?
     nonisolated private static let commonTerminalFonts = [
@@ -89,6 +89,27 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         self?.showLayoutStatus(message, severity: severity, duration: duration, targetWindow: window)
     })
     private let presentationCoordinator = SettingsPresentationCoordinator()
+
+    /// Owns the window. The model starts a visible session when the window
+    /// comes forward and ends it when the window closes.
+    @ObservationIgnored private lazy var windowController: SettingsWindowController = {
+        let controller = SettingsWindowController()
+        controller.makeContentView = { [weak self] in
+            guard let self else { return NSView() }
+            return NSHostingView(rootView: SettingsPanel(controller: self))
+        }
+        controller.title = { [weak self] in
+            guard let self else { return SettingsWindowFactory.defaultTitle }
+            return SettingsWindowFactory.title(for: self.selectedSettingsPane)
+        }
+        controller.windowSessionWillEnd = { [weak self] in
+            self?.endVisibleSession()
+        }
+        return controller
+    }()
+
+    /// The Settings window, when one exists.
+    var window: NSWindow? { windowController.window }
 
     private enum SettingsNotificationTopic: Hashable {
         case terminalPresentation
@@ -952,7 +973,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     @ObservationIgnored private var themeCatalogLoadTaskGeneration: UInt64 = 0
     @ObservationIgnored private var dictationTranslationPreparationTaskGeneration: UInt64 = 0
     @ObservationIgnored private var hasLoadedNotificationSoundStateForVisibleSession = false
-    @ObservationIgnored private var lastSettingsWindowFrame: NSRect?
     @ObservationIgnored private var lastThemeCatalogReloadAt: CFAbsoluteTime = 0
     private var resolvedActiveThemeInfo: ThemeInfo?
     @ObservationIgnored private var suppressWorkspacePreferencePersistence = false
@@ -996,13 +1016,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     /// Single in-flight asset preparation task for the selected translation pair.
     @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
 #if DEBUG
-    enum TestWindowCloseMemoryMode {
-        case releaseWindowGraph
-        case retainWindowGraph
-    }
-
     @ObservationIgnored private var testThemeCatalogPathsOverride: ThemeCatalogPaths?
-    private static var testWindowCloseMemoryModeOverride: TestWindowCloseMemoryMode?
 #endif
 
     /// Canonical home is `ManagedConfigDocument`; aliased here so the many
@@ -1051,7 +1065,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     // MARK: - Initialization
 
     private init() {
-        super.init(window: nil)
         TabSidebarPreferences.registerDefaults()
         SplitPaneLabelsPreferences.registerDefaults()
         NativeBrowserPreferences.registerDefaults()
@@ -1131,11 +1144,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         layoutApplier.recordFocusedTerminalController(controller)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
     deinit {
         if let configReloadObserver {
             NotificationCenter.default.removeObserver(configReloadObserver)
@@ -1193,13 +1201,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         if let pane {
             selectedSettingsPane = pane
         }
-        let createdWindow = ensurePresentationWindow()
+        let createdWindow = windowController.ensureWindow()
 
         prepareForPresentation()
 
-        window?.makeKeyAndOrderFront(nil)
-        restoreStoredWindowFrameIfNeeded(afterCreatingWindow: createdWindow)
-        NSApp.yenActivateCompat()
+        windowController.bringToFront(restoringStoredFrame: createdWindow)
 
         let reason = presentationCoordinator.presentationReason(
             createdWindow: createdWindow,
@@ -1219,35 +1225,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     func hide() {
         window?.close()
-    }
-
-    private func ensurePresentationWindow() -> Bool {
-        guard let existingWindow = window else {
-            createWindow()
-            return true
-        }
-
-        guard existingWindow.contentView != nil else {
-            lastSettingsWindowFrame = existingWindow.frame
-            existingWindow.orderOut(nil)
-            SettingsWindowFactory.releaseWindowGraph(existingWindow)
-            window = nil
-            createWindow()
-            return true
-        }
-
-        return false
-    }
-
-    private func restoreStoredWindowFrameIfNeeded(afterCreatingWindow createdWindow: Bool) {
-        guard createdWindow,
-              let lastSettingsWindowFrame,
-              let window else { return }
-        // NavigationSplitView-backed settings content can momentarily refit the
-        // recreated window to its intrinsic height during attachment. Reapply
-        // the stored frame after the window is ordered front so reopen cycles
-        // preserve the user's last size.
-        window.setFrame(lastSettingsWindowFrame, display: false)
     }
 
     /// Panes that show system permission state, which has no change notification.
@@ -1434,46 +1411,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         }
     }
 
-    private func createWindow() {
-        let contentView = SettingsPanel(controller: self)
-        let hostingView = NSHostingView(rootView: contentView)
-        let window = SettingsWindowFactory.makeWindow(
-            contentView: hostingView,
-            lastFrame: lastSettingsWindowFrame
-        )
-        // Manual delegate — NSHostingView does not forward NSWindowDelegate to SwiftUI,
-        // so we set self as delegate to handle windowWillClose (cleanup, preview revert).
-        window.delegate = self
-        window.title = SettingsWindowFactory.title(for: selectedSettingsPane)
-        self.window = window
-    }
+    // MARK: - Visible Session
 
-    private static func shouldReleaseWindowGraphOnClose() -> Bool {
-#if DEBUG
-        switch testWindowCloseMemoryModeOverride {
-        case .retainWindowGraph:
-            return false
-        case .releaseWindowGraph, .none:
-            return true
-        }
-#else
-        return true
-#endif
-    }
-
-    // MARK: - NSWindowDelegate
-
-    func windowDidBecomeKey(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        SettingsWindowFactory.dimZoomButton(window)
-    }
-
-    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
-        false
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        let closingWindow = notification.object as? NSWindow ?? window
+    /// Ends the work that only a visible window needs, and saves what the user
+    /// left pending. Runs while the window closes, before its views are released.
+    private func endVisibleSession() {
         stopPermissionPolling()
         presentationCoordinator.cancelRefresh()
         deferredThemeLoadTask.cancel()
@@ -1505,17 +1447,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         // flushes, so a failure those flushes report is preserved.
         statusClearWorkItem?.cancel()
         statusClearWorkItem = nil
-        guard let closingWindow else { return }
-        lastSettingsWindowFrame = closingWindow.frame
-        guard Self.shouldReleaseWindowGraphOnClose() else { return }
-        SettingsWindowFactory.releaseWindowGraph(closingWindow)
-        if let currentWindow = window, currentWindow === closingWindow {
-            window = nil
-        }
-    }
-
-    @objc func cancel(_ sender: Any?) {
-        hide()
     }
 
     func refreshDictationLocalSpeechServiceStatus() {
@@ -2175,7 +2106,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     )
 
     @ObservationIgnored private var loadedRawManagedValues: [String: LoadedRawManagedValue] = [:]
-
 
     /// Record the file values that differ from what Settings would write for them.
     /// A key that appears more than once is skipped: the reader takes the last
@@ -3101,128 +3031,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         )
     }
 
-    // MARK: - Test Hooks
-
 #if DEBUG
     /// Receives every footer status that would be announced to VoiceOver.
     @ObservationIgnored var testStatusAnnouncementHandler: ((String) -> Void)?
-
-    /// Test hook for status notice behavior.
-    func _testShowStatus(
-        _ message: String,
-        severity: SettingsStatusSeverity = .success,
-        duration: TimeInterval
-    ) {
-        showStatus(message, severity: severity, duration: duration)
-    }
-
-    /// Test hook to reset footer status state and cancel auto-clear.
-    func _testResetStatusState() {
-        statusClearWorkItem?.cancel()
-        statusClearWorkItem = nil
-        statusClearActiveGeneration = nil
-        presentationCoordinator.cancelRefresh()
-        deferredThemeLoadTask.cancel()
-        deferredFontLoadTask.cancel()
-        deferredKeybindReloadTask.cancel()
-        permissionPolling.stop()
-        statusMessage = ""
-        statusSeverity = .success
-    }
-
-    /// Test hook for checking whether showStatus replaced the clear timer.
-    var _testStatusClearWorkItemIdentifier: UInt64? {
-        statusClearActiveGeneration
-    }
-
-    var _testPermissionPollingActive: Bool {
-        permissionPolling.isActive
-    }
-
-    var _testHasWindow: Bool {
-        window != nil
-    }
-
-    var _testSettingsPaneScrollView: NSScrollView? {
-        settingsPaneScrollViewForTesting()
-    }
-
-    var _testStoredWindowFrame: NSRect? {
-        lastSettingsWindowFrame
-    }
-
-    var _testHasShowRefreshTask: Bool {
-        presentationCoordinator.hasRefreshTask
-    }
-
-    var _testShowRefreshScheduleCount: Int {
-        presentationCoordinator.scheduledRefreshCount
-    }
-
-    var _testHasDeferredThemeLoadTask: Bool {
-        deferredThemeLoadTask.isScheduled
-    }
-
-    var _testHasThemeCatalogLoadTask: Bool {
-        themeCatalogLoadTask != nil
-    }
-
-    var _testHasDeferredFontLoadTask: Bool {
-        deferredFontLoadTask.isScheduled
-    }
-
-    var _testHasDeferredKeybindReloadTask: Bool {
-        deferredKeybindReloadTask.isScheduled
-    }
-
-    var _testHasPendingRealTimeConfigSync: Bool {
-        realTimeConfigSyncWork != nil
-    }
-
-    var _testHasPendingThemeSelectionCommit: Bool {
-        themePreview.hasPendingCommit
-    }
-
-    var _testHasPendingNotificationPreview: Bool {
-        soundPreview.hasPendingPreview
-    }
-
-    var _testResolvedActiveThemePath: String? {
-        activeThemeInfo?.path
-    }
-
-    func _testSetThemeCatalogPaths(
-        userThemesDirectory: String,
-        themesDirectory: String,
-        bundledThemeManifestPath: String = "",
-        bundledThemeTagsPath: String = ""
-    ) {
-        testThemeCatalogPathsOverride = ThemeCatalogPaths(
-            userThemesDirectory: userThemesDirectory,
-            themesDirectory: themesDirectory,
-            bundledThemeManifestPath: bundledThemeManifestPath,
-            bundledThemeTagsPath: bundledThemeTagsPath
-        )
-        themeCatalogSnapshot = .empty
-        resolvedActiveThemeInfo = nil
-        availableThemes = []
-    }
-
-    func _testClearThemeCatalogPaths() {
-        testThemeCatalogPathsOverride = nil
-        themeCatalogSnapshot = .empty
-        resolvedActiveThemeInfo = nil
-        availableThemes = []
-        lastThemeCatalogReloadAt = 0
-    }
-
-    static func _testSetCachedMonospaceFonts(_ fonts: [String]?) {
-        cachedMonospaceFonts = fonts
-    }
-
-    func commitPendingThemeSelectionForTesting() {
-        commitPendingThemeSelectionIfNeeded()
-    }
 #endif
 
     func loadThemes() {
@@ -3721,154 +3532,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     /// Reused within the active Settings session and invalidated on close/install-state change.
     @ObservationIgnored private var cachedConflictShortcuts: ConflictDetector.CachedShortcuts?
 
-#if DEBUG
-    func applyConfigContentsForTesting(_ contents: String) {
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
-        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
-        applyConfigContents(contents)
-    }
-
-    func loadConfigForTesting() {
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
-        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
-        loadConfig()
-    }
-
-    func managedSettingsListForTesting() -> [(String, String)] {
-        buildSettingsList()
-    }
-
-    func wholeWindowBackgroundRuntimeConfigContentsForTesting() -> String {
-        wholeWindowBackgroundRuntimeConfigContents()
-    }
-
-    func currentManagedSurfaceConfigContentsForTesting() -> String {
-        currentManagedSurfaceConfigContents()
-    }
-
-    @discardableResult
-    func _testImportBackgroundImage(
-        from sourceURL: URL,
-        appSupportRootOverride: URL? = nil
-    ) -> Bool {
-        importBackgroundImage(from: sourceURL, appSupportRootOverride: appSupportRootOverride)
-    }
-
-    @discardableResult
-    func _testRemoveBackgroundImage(appSupportRootOverride: URL? = nil) -> Bool {
-        removeBackgroundImage(appSupportRootOverride: appSupportRootOverride)
-    }
-
-    func restoreDefaultShortcutsForTesting() {
-        restoreDefaultShortcuts()
-    }
-
-    /// Captures everything a reset can change, so a test can put it back.
-    func captureSettingsStateForTesting() -> SettingsConfigurationRollbackState {
-        captureConfigurationRollbackState()
-    }
-
-    func restoreSettingsStateForTesting(_ state: SettingsConfigurationRollbackState) {
-        restoreConfigurationRollbackState(state)
-    }
-
-    func resetAllSettingsToDefaultsForTesting() {
-        resetAllSettingsToDefaults()
-    }
-
-    static func configEntryForTesting(_ line: String) -> (key: String, value: String)? {
-        guard let entry = Self.configEntry(from: line) else { return nil }
-        return (key: entry.key, value: entry.value)
-    }
-
-    static func configKeyForTesting(_ line: String) -> String? {
-        Self.configKey(from: line)
-    }
-
-    func refreshResolvedActiveThemeInfoForTesting() {
-        refreshResolvedActiveThemeInfo()
-    }
-
-    func mergedManagedConfigForTesting(existingContents: String) -> String {
-        let existingLines = existingContents.components(separatedBy: .newlines)
-        return managedConfigDocument().merged(intoExistingLines: existingLines)
-            .joined(separator: "\n")
-    }
-
-    func resetKeybindReloadStateForTesting() {
-        setKeybindReloadPending(false)
-        keyboardRecordingActive = false
-        cachedConflictShortcuts = nil
-        deferredKeybindReloadTask.cancel()
-    }
-
-    func _testResetWindowState() {
-        presentationCoordinator.cancelRefresh()
-#if DEBUG
-        presentationCoordinator._testResetMetrics()
-#endif
-        if let window {
-            SettingsWindowFactory.releaseWindowGraph(window)
-        }
-        self.window = nil
-        lastSettingsWindowFrame = nil
-    }
-
-    func _testSetConflictShortcutCache(_ cache: ConflictDetector.CachedShortcuts?) {
-        cachedConflictShortcuts = cache
-    }
-
-    func _testInvalidateConflictShortcutCache() {
-        cachedConflictShortcuts = nil
-    }
-
-    @discardableResult
-    func _testLoadCurrentConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
-        currentConflictShortcutCache()
-    }
-#endif
-
-    private func settingsPaneScrollViewForTesting() -> NSScrollView? {
-        window?.contentView?.layoutSubtreeIfNeeded()
-        guard let rootView = window?.contentView else { return nil }
-        let scrollViews = Self.descendantScrollViews(in: rootView)
-        return scrollViews.max { lhs, rhs in
-            lhs.frame.width < rhs.frame.width
-        }
-    }
-
-    private static func descendantScrollViews(in rootView: NSView) -> [NSScrollView] {
-        var found: [NSScrollView] = []
-
-        func walk(_ view: NSView) {
-            if let scrollView = view as? NSScrollView {
-                found.append(scrollView)
-            }
-            for subview in view.subviews {
-                walk(subview)
-            }
-        }
-
-        walk(rootView)
-        return found
-    }
-
-#if DEBUG
-    static func _testSetWindowCloseMemoryModeOverride(_ mode: TestWindowCloseMemoryMode?) {
-        testWindowCloseMemoryModeOverride = mode
-    }
-
-    static func _testSetConfigPathOverride(_ path: String?) {
-        testConfigPathOverride = path
-    }
-#endif
-
     private func refreshConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
         let scanned = ConflictDetector.scanShortcuts()
         cachedConflictShortcuts = scanned
@@ -4111,3 +3774,260 @@ private struct ThemeCatalogPaths: Sendable {
     let bundledThemeManifestPath: String
     let bundledThemeTagsPath: String
 }
+
+// MARK: - Test Hooks
+
+#if DEBUG
+extension SettingsController {
+    /// Test hook for status notice behavior.
+    func _testShowStatus(
+        _ message: String,
+        severity: SettingsStatusSeverity = .success,
+        duration: TimeInterval
+    ) {
+        showStatus(message, severity: severity, duration: duration)
+    }
+
+    /// Test hook to reset footer status state and cancel auto-clear.
+    func _testResetStatusState() {
+        statusClearWorkItem?.cancel()
+        statusClearWorkItem = nil
+        statusClearActiveGeneration = nil
+        presentationCoordinator.cancelRefresh()
+        deferredThemeLoadTask.cancel()
+        deferredFontLoadTask.cancel()
+        deferredKeybindReloadTask.cancel()
+        permissionPolling.stop()
+        statusMessage = ""
+        statusSeverity = .success
+    }
+
+    /// Test hook for checking whether showStatus replaced the clear timer.
+    var _testStatusClearWorkItemIdentifier: UInt64? {
+        statusClearActiveGeneration
+    }
+
+    var _testPermissionPollingActive: Bool {
+        permissionPolling.isActive
+    }
+
+    var _testHasWindow: Bool {
+        window != nil
+    }
+
+    var _testSettingsPaneScrollView: NSScrollView? {
+        settingsPaneScrollViewForTesting()
+    }
+
+    var _testStoredWindowFrame: NSRect? {
+        windowController.storedFrame
+    }
+
+    var _testHasShowRefreshTask: Bool {
+        presentationCoordinator.hasRefreshTask
+    }
+
+    var _testShowRefreshScheduleCount: Int {
+        presentationCoordinator.scheduledRefreshCount
+    }
+
+    var _testHasDeferredThemeLoadTask: Bool {
+        deferredThemeLoadTask.isScheduled
+    }
+
+    var _testHasThemeCatalogLoadTask: Bool {
+        themeCatalogLoadTask != nil
+    }
+
+    var _testHasDeferredFontLoadTask: Bool {
+        deferredFontLoadTask.isScheduled
+    }
+
+    var _testHasDeferredKeybindReloadTask: Bool {
+        deferredKeybindReloadTask.isScheduled
+    }
+
+    var _testHasPendingRealTimeConfigSync: Bool {
+        realTimeConfigSyncWork != nil
+    }
+
+    var _testHasPendingThemeSelectionCommit: Bool {
+        themePreview.hasPendingCommit
+    }
+
+    var _testHasPendingNotificationPreview: Bool {
+        soundPreview.hasPendingPreview
+    }
+
+    var _testResolvedActiveThemePath: String? {
+        activeThemeInfo?.path
+    }
+
+    func _testSetThemeCatalogPaths(
+        userThemesDirectory: String,
+        themesDirectory: String,
+        bundledThemeManifestPath: String = "",
+        bundledThemeTagsPath: String = ""
+    ) {
+        testThemeCatalogPathsOverride = ThemeCatalogPaths(
+            userThemesDirectory: userThemesDirectory,
+            themesDirectory: themesDirectory,
+            bundledThemeManifestPath: bundledThemeManifestPath,
+            bundledThemeTagsPath: bundledThemeTagsPath
+        )
+        themeCatalogSnapshot = .empty
+        resolvedActiveThemeInfo = nil
+        availableThemes = []
+    }
+
+    func _testClearThemeCatalogPaths() {
+        testThemeCatalogPathsOverride = nil
+        themeCatalogSnapshot = .empty
+        resolvedActiveThemeInfo = nil
+        availableThemes = []
+        lastThemeCatalogReloadAt = 0
+    }
+
+    static func _testSetCachedMonospaceFonts(_ fonts: [String]?) {
+        cachedMonospaceFonts = fonts
+    }
+
+    func commitPendingThemeSelectionForTesting() {
+        commitPendingThemeSelectionIfNeeded()
+    }
+
+    func applyConfigContentsForTesting(_ contents: String) {
+        realTimeConfigSyncWork?.cancel()
+        realTimeConfigSyncWork = nil
+        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
+        suppressRealTimeConfigSync = true
+        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
+        applyConfigContents(contents)
+    }
+
+    func loadConfigForTesting() {
+        realTimeConfigSyncWork?.cancel()
+        realTimeConfigSyncWork = nil
+        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
+        suppressRealTimeConfigSync = true
+        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
+        loadConfig()
+    }
+
+    func managedSettingsListForTesting() -> [(String, String)] {
+        buildSettingsList()
+    }
+
+    func wholeWindowBackgroundRuntimeConfigContentsForTesting() -> String {
+        wholeWindowBackgroundRuntimeConfigContents()
+    }
+
+    func currentManagedSurfaceConfigContentsForTesting() -> String {
+        currentManagedSurfaceConfigContents()
+    }
+
+    @discardableResult
+    func _testImportBackgroundImage(
+        from sourceURL: URL,
+        appSupportRootOverride: URL? = nil
+    ) -> Bool {
+        importBackgroundImage(from: sourceURL, appSupportRootOverride: appSupportRootOverride)
+    }
+
+    @discardableResult
+    func _testRemoveBackgroundImage(appSupportRootOverride: URL? = nil) -> Bool {
+        removeBackgroundImage(appSupportRootOverride: appSupportRootOverride)
+    }
+
+    func restoreDefaultShortcutsForTesting() {
+        restoreDefaultShortcuts()
+    }
+
+    /// Captures everything a reset can change, so a test can put it back.
+    func captureSettingsStateForTesting() -> SettingsConfigurationRollbackState {
+        captureConfigurationRollbackState()
+    }
+
+    func restoreSettingsStateForTesting(_ state: SettingsConfigurationRollbackState) {
+        restoreConfigurationRollbackState(state)
+    }
+
+    func resetAllSettingsToDefaultsForTesting() {
+        resetAllSettingsToDefaults()
+    }
+
+    static func configEntryForTesting(_ line: String) -> (key: String, value: String)? {
+        guard let entry = Self.configEntry(from: line) else { return nil }
+        return (key: entry.key, value: entry.value)
+    }
+
+    static func configKeyForTesting(_ line: String) -> String? {
+        Self.configKey(from: line)
+    }
+
+    func refreshResolvedActiveThemeInfoForTesting() {
+        refreshResolvedActiveThemeInfo()
+    }
+
+    func mergedManagedConfigForTesting(existingContents: String) -> String {
+        let existingLines = existingContents.components(separatedBy: .newlines)
+        return managedConfigDocument().merged(intoExistingLines: existingLines)
+            .joined(separator: "\n")
+    }
+
+    func resetKeybindReloadStateForTesting() {
+        setKeybindReloadPending(false)
+        keyboardRecordingActive = false
+        cachedConflictShortcuts = nil
+        deferredKeybindReloadTask.cancel()
+    }
+
+    func _testResetWindowState() {
+        presentationCoordinator.cancelRefresh()
+        presentationCoordinator._testResetMetrics()
+        windowController._testReset()
+    }
+
+    func _testSetConflictShortcutCache(_ cache: ConflictDetector.CachedShortcuts?) {
+        cachedConflictShortcuts = cache
+    }
+
+    func _testInvalidateConflictShortcutCache() {
+        cachedConflictShortcuts = nil
+    }
+
+    @discardableResult
+    func _testLoadCurrentConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
+        currentConflictShortcutCache()
+    }
+
+    static func _testSetConfigPathOverride(_ path: String?) {
+        testConfigPathOverride = path
+    }
+
+    private func settingsPaneScrollViewForTesting() -> NSScrollView? {
+        window?.contentView?.layoutSubtreeIfNeeded()
+        guard let rootView = window?.contentView else { return nil }
+        let scrollViews = Self.descendantScrollViews(in: rootView)
+        return scrollViews.max { lhs, rhs in
+            lhs.frame.width < rhs.frame.width
+        }
+    }
+
+    private static func descendantScrollViews(in rootView: NSView) -> [NSScrollView] {
+        var found: [NSScrollView] = []
+
+        func walk(_ view: NSView) {
+            if let scrollView = view as? NSScrollView {
+                found.append(scrollView)
+            }
+            for subview in view.subviews {
+                walk(subview)
+            }
+        }
+
+        walk(rootView)
+        return found
+    }
+}
+#endif

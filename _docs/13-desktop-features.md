@@ -100,7 +100,10 @@ The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults`
 The runtime reads only `~/.config/yen/config(.yen)` and that Application Support path, never a Ghostty path.
 `ManagedConfigDocument.merged(intoExistingLines:)` deduplicates non-repeatable keys; for keys in `repeatableKeys` a managed value replaces only the first occurrence, so a `font-family` fallback chain survives.
 `shell-integration-features` always gains `no-cursor` so shell integration cannot override the chosen cursor; other features are preserved.
-Every write emits the whole managed list, so a key in `SettingsController.rawPreservableConfigKeys` keeps its hand-written value (`font-size = 13.5`, `window-padding-x = 2,4`, `cursor-style = block_hollow`) until the panel changes or resets that setting.
+`SettingsController.managedConfigSettings` declares each managed key once, in write order: its default, reader, writer and reset (`ManagedConfigSetting`); `ManagedConfigCodec` holds the defaults, ranges and text forms as pure functions.
+A new config-backed setting is one stored property and one row there.
+`theme` is the one key outside the table, because a reset picks a default theme by appearance.
+Every write emits the whole managed list, so a key in `SettingsController.rawPreservableConfigKeys` (the rows marked `preservesFileSpelling`) keeps its hand-written value (`font-size = 13.5`, `window-padding-x = 2,4`, `cursor-style = block_hollow`) until the panel changes or resets that setting.
 The value is recorded on load only when the key appears once and differs from what Settings would write; a reset discards the keys it resets.
 `window-save-state` is a forced constant, not a preserved value.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
@@ -128,9 +131,10 @@ Restore Default Shortcuts changes only keybinds.
 It posts each message to VoiceOver as an announcement, and an error stays until it is dismissed or replaced while other severities clear on their timer.
 Status text uses a label color and the symbol carries the severity color, because colored text on its own tint measured about 2:1 in a light appearance.
 Anything reachable from the File menu, a hotkey or the palette reports through `showLayoutStatus`, which mirrors to the terminal toast stack.
-`windowWillClose` resets `statusMessage`, `statusSeverity` and `statusClearActiveGeneration` along with cancelling the clear timer, or a frozen notice survives into the next open.
+`endVisibleSession` resets `statusMessage`, `statusSeverity` and `statusClearActiveGeneration` along with cancelling the clear timer, or a frozen notice survives into the next open.
 
-**Lifetime and memory.** `SettingsController.shared` is app-wide live state; closing never clears it.
+**Lifetime and memory.** `SettingsController.shared` is the settings model and app-wide live state; closing never clears it.
+`SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
 Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph; a window that lost its `contentView` is recreated, never reused.
 `scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache and merge-conflict release scenarios.
 Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
@@ -150,7 +154,7 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
   With Settings visible it always rescans and re-resolves the active theme, because the preview shows the theme on every pane.
 - A visible retarget reuses an in-flight bootstrap; only first open and hidden reopen bootstrap a full session.
 - Use stable ids for shortcut rows and theme swatches, and keep per-row UI state below the host layer.
-- Cancel every timer and task in `windowWillClose` and in test reset hooks.
+- Cancel every timer and task in `endVisibleSession` and in test reset hooks.
 
 Tried and reverted, do not retry without new evidence:
 

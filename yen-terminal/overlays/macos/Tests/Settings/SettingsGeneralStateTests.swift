@@ -91,6 +91,33 @@ struct SettingsGeneralStateTests {
         #expect(controller.launchAtLoginNeedsApproval)
     }
 
+    /// The login item status is a system call. Only the General pane shows it,
+    /// so a switch between other panes must not ask for it.
+    @Test func onlyTheGeneralPaneAsksTheSystemForTheLoginItem() {
+        let controller = SettingsController.shared
+        let originalLoginItem = controller.loginItemService
+        let loginItem = FakeLoginItemService(status: .enabled)
+        reset(controller)
+        defer {
+            controller.loginItemService = originalLoginItem
+            reset(controller)
+        }
+        controller.loginItemService = loginItem
+        controller.show(pane: .shortcuts)
+        drainMainRunLoop(for: 0.3)
+
+        loginItem.resetStatusReadCount()
+        controller.selectedSettingsPane = .notifications
+        drainMainRunLoop(for: 0.3)
+        controller.selectedSettingsPane = .appearance
+        drainMainRunLoop(for: 0.3)
+        #expect(loginItem.statusReadCount == 0)
+
+        controller.selectedSettingsPane = .general
+        drainMainRunLoop(for: 0.3)
+        #expect(loginItem.statusReadCount > 0)
+    }
+
     @Test func keepSessionsRunningTellsItsReadersWhenThePreferenceChanges() {
         let controller = SettingsController.shared
         let defaults = UserDefaults.standard
@@ -112,10 +139,14 @@ struct SettingsGeneralStateTests {
         #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) as? Bool == false)
     }
 
+    private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
+        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+    }
+
     private func reset(_ controller: SettingsController) {
-        SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
         controller.hide()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        drainMainRunLoop()
         controller._testResetWindowState()
         controller.selectedSettingsPane = .general
         controller.resetKeybindReloadStateForTesting()

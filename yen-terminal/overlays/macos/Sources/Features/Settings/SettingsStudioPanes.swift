@@ -467,10 +467,7 @@ struct SettingsAppearancePane: View {
             .accessibilityLabel("Border Weight")
         case .spark:
             Toggle(
-                isOn: Binding(
-                    get: { controller.windowBorderEffects.sparkEnabled },
-                    set: { controller.windowBorderSparkEnabled = $0 }
-                )
+                isOn: $controller.windowBorderSparkEnabled
             ) {
                 SettingsStudioLabel(
                     title: "Spark",
@@ -488,19 +485,13 @@ struct SettingsAppearancePane: View {
                     segments: WindowBorderSparkSpeed.allCases.map {
                         SettingsSegment(value: $0, title: $0.displayName)
                     },
-                    selection: Binding(
-                        get: { controller.windowBorderEffects.sparkSpeed },
-                        set: { controller.windowBorderSparkSpeed = $0 }
-                    )
+                    selection: $controller.windowBorderSparkSpeed
                 )
                 .padding(.leading, SettingsSpacing.childIndent)
             }
         case .aura:
             Toggle(
-                isOn: Binding(
-                    get: { controller.windowBorderEffects.auraEnabled },
-                    set: { controller.windowBorderAuraEnabled = $0 }
-                )
+                isOn: $controller.windowBorderAuraEnabled
             ) {
                 SettingsStudioLabel(
                     title: "Aura",
@@ -522,10 +513,7 @@ struct SettingsAppearancePane: View {
             .accessibilityLabel("Border Aura Color")
         case .auraPulse:
             Picker(
-                selection: Binding(
-                    get: { controller.windowBorderEffects.auraPulse },
-                    set: { controller.windowBorderAuraPulse = $0 }
-                )
+                selection: $controller.windowBorderAuraPulse
             ) {
                 ForEach(WindowBorderAuraPulse.allCases) { pulse in
                     Text(pulse.displayName).tag(pulse)

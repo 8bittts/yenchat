@@ -325,11 +325,11 @@ struct SettingsWindowLifecycleTests {
         let controller = SettingsController.shared
         reset(controller)
         defer {
-            SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+            SettingsWindowController._testSetCloseMemoryModeOverride(nil)
             reset(controller)
         }
 
-        SettingsController._testSetWindowCloseMemoryModeOverride(.retainWindowGraph)
+        SettingsWindowController._testSetCloseMemoryModeOverride(.retainWindowGraph)
         controller.show(pane: .general)
         controller.hide()
         drainMainRunLoop()
@@ -343,11 +343,11 @@ struct SettingsWindowLifecycleTests {
         let controller = SettingsController.shared
         reset(controller)
         defer {
-            SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+            SettingsWindowController._testSetCloseMemoryModeOverride(nil)
             reset(controller)
         }
 
-        SettingsController._testSetWindowCloseMemoryModeOverride(.releaseWindowGraph)
+        SettingsWindowController._testSetCloseMemoryModeOverride(.releaseWindowGraph)
         controller.show(pane: .dictation)
         waitForSettingsPaneScrollView(controller)
 
@@ -1153,7 +1153,7 @@ struct SettingsWindowLifecycleTests {
     }
 
     private func reset(_ controller: SettingsController) {
-        SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
         controller.hide()
         drainMainRunLoop()
         controller._testResetWindowState()

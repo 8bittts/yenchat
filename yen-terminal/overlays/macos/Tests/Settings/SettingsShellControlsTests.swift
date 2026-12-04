@@ -314,21 +314,35 @@ struct SettingsShellControlsTests {
 /// System Settings.
 @MainActor
 final class FakeLoginItemService: LoginItemService {
-    var status: SMAppService.Status
+    private var storedStatus: SMAppService.Status
+    /// How often the status was asked for. The real one is a system call.
+    private(set) var statusReadCount = 0
     private(set) var registerCount = 0
     private(set) var unregisterCount = 0
 
     init(status: SMAppService.Status) {
-        self.status = status
+        storedStatus = status
+    }
+
+    var status: SMAppService.Status {
+        get {
+            statusReadCount += 1
+            return storedStatus
+        }
+        set { storedStatus = newValue }
+    }
+
+    func resetStatusReadCount() {
+        statusReadCount = 0
     }
 
     func register() throws {
         registerCount += 1
-        status = .enabled
+        storedStatus = .enabled
     }
 
     func unregister() throws {
         unregisterCount += 1
-        status = .notRegistered
+        storedStatus = .notRegistered
     }
 }

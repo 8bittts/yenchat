@@ -271,7 +271,7 @@ struct TerminalPresentationSettingsTests {
     }
 
     private func reset(_ controller: SettingsController) {
-        SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
         controller.splitPaneLabelsEnabled = SplitPaneLabelsPreferences.defaultEnabled
         controller.splitPaneWorktreeNamingEnabled = SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled
         controller.hide()

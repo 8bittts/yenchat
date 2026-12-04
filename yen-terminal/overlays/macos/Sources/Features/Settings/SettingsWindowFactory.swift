@@ -1,10 +1,9 @@
 import AppKit
 
-/// Builds and chrome-configures the Settings host window, extracted from
-/// `SettingsController.createWindow`. Owns only construction: geometry, title,
-/// minimum size, initial frame placement, and the full-size-content chrome. The
-/// controller still owns delegate wiring (`window.delegate = self`) and the
-/// `window` reference itself, because `windowWillClose` cleanup lives there.
+/// Builds and chrome-configures the Settings host window. Owns only
+/// construction: geometry, title, minimum size, initial frame placement, and
+/// the full-size-content chrome. `SettingsWindowController` owns the window
+/// reference and is its delegate.
 ///
 /// The `SettingsWindow` subclass separately enforces the no-toolbar invariant
 /// on every write; `applyChrome` performs the initial one-shot setup.
@@ -22,7 +21,7 @@ enum SettingsWindowFactory {
     }
 
     /// Dim the zoom button. AppKit can re-enable it when the window changes key
-    /// state, so the controller calls this again from its delegate callbacks.
+    /// state, so the window controller calls this again from its delegate callbacks.
     static func dimZoomButton(_ window: NSWindow) {
         window.standardWindowButton(.zoomButton)?.isEnabled = false
     }
@@ -73,7 +72,7 @@ enum SettingsWindowFactory {
 
     /// Break the window's retain graph so the SwiftUI `NSHostingView` tree and
     /// its reachable scroll/detail state can deallocate: drop the delegate (so a
-    /// closing window stops calling back into `SettingsController`) and the
+    /// closing window stops calling back into its controller) and the
     /// content view. Idempotent — clearing an already-nil content view is a no-op.
     static func releaseWindowGraph(_ window: NSWindow) {
         window.delegate = nil

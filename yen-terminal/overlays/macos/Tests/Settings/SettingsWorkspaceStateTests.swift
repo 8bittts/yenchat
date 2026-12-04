@@ -82,7 +82,7 @@ struct SettingsWorkspaceStateTests {
     }
 
     private func reset(_ controller: SettingsController) {
-        SettingsController._testSetWindowCloseMemoryModeOverride(nil)
+        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
         controller.hide()
         drainMainRunLoop()
         controller._testResetWindowState()
