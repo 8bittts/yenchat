@@ -105,7 +105,9 @@ That write merges the keys Settings manages into the file: an outside change to 
 Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
 
 **Reset.** Reset All Settings (General) and Restore Default Shortcuts (Shortcuts) each confirm in a sheet that names what they remove and that they cannot be undone.
-`SettingsConfigurationReset` runs both as one transaction: capture a rollback snapshot (config file, workspace and window border preferences, dictation state, notification choices), change, save, and restore the snapshot when the save fails.
+`SettingsConfigurationReset` runs both as one transaction: capture a rollback snapshot (config file, workspace and window border preferences, the Keep Sessions Running choice, dictation state with the microphone, notification choices), change, save, and restore the snapshot when the save fails.
+Reset All Settings covers every control in the panel, including the three kept outside `config.yen`: it removes the stored Keep Sessions Running choice so the build default applies, returns the dictation microphone to System Default, and switches Open YEN at Login off.
+The login item is system state, so it changes only after the save succeeds and is not part of the rollback; `LoginItemService` is the seam a test replaces so it never registers the test host.
 Restore Default Shortcuts changes only keybinds.
 
 **Status.** `showStatus` renders a notice at the bottom of the inspector only while there is a message; there is no permanent status bar.
@@ -363,6 +365,7 @@ Restorable state is versioned and persists the focused surface, split tree, per-
 ## Terminal Behavior
 
 **Keep Sessions Running.** Settings > General > Keep Sessions Running stores `com.yenchat.yen.persistentSessions`; it is on by default in the release app and off in every other identity (Debug, test host, verify copy) unless set. New panes read it when they are created, and a pane whose session is still alive keeps attaching after it is turned off.
+Reset All Settings removes the stored value, which returns each identity to its default.
 Below the switch, `PersistentSessionsStatusRow` shows how many session sockets exist and End All Sessions, which confirms and then ends every one, open panes included; it is hidden while none run.
 The General pane owns the 3-second refresh on the switch itself, because a `.task` on a row hidden at zero never starts and the count would never appear.
 `yen sessions` lists, attaches and ends sessions (`_docs/12-commands.md`); the contract is `_docs/01-architecture.md` → Persistent sessions.

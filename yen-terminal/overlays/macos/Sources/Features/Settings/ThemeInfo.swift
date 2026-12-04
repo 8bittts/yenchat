@@ -2,13 +2,19 @@
 import Foundation
 import SwiftUI
 
-struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
+/// One theme file in the catalog, with the colors Settings draws for it.
+///
+/// Two values are equal when they name the same file and draw the same colors,
+/// so a theme recolored in place compares unequal to its earlier scan and every
+/// observer that gates on equality republishes.
+struct ThemeInfo: Identifiable, Hashable, Sendable {
     private struct CachedPreviewColors {
         let modificationDate: Date?
         let fileSize: UInt64?
         let backgroundColor: Color
         let foregroundColor: Color
         let cursorColor: Color
+        let paletteColors: [Color]
     }
 
     private static let previewCacheLock = NSLock()
@@ -18,7 +24,8 @@ struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
     private static var previewParseCounts: [String: Int] = [:]
 #endif
 
-    let id = UUID()
+    /// The file path: the same across catalog scans and unique within one.
+    var id: String { path }
     let name: String
     let path: String
     let bundled: Bool
@@ -34,6 +41,8 @@ struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
     let backgroundColor: Color
     let foregroundColor: Color
     let cursorColor: Color
+    /// ANSI colors 1 through 6: red, green, yellow, blue, magenta, cyan.
+    let paletteColors: [Color]
 
     init(
         name: String,
@@ -52,21 +61,13 @@ struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
         self.backgroundColor = cachedPreviewColors.backgroundColor
         self.foregroundColor = cachedPreviewColors.foregroundColor
         self.cursorColor = cachedPreviewColors.cursorColor
+        self.paletteColors = cachedPreviewColors.paletteColors
     }
 
     var displayName: String {
         name
             .replacingOccurrences(of: "-", with: " ")
             .replacingOccurrences(of: "_", with: " ")
-    }
-
-    // Hashable conformance (exclude colors, just use name)
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(name)
-    }
-
-    static func == (lhs: ThemeInfo, rhs: ThemeInfo) -> Bool {
-        lhs.name == rhs.name
     }
 
     private static func cachedPreviewColors(for path: String) -> CachedPreviewColors {
@@ -107,8 +108,10 @@ struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
         var backgroundColor = Color(red: 0.15, green: 0.17, blue: 0.21)
         var foregroundColor = Color.white
         var cursorColor = Color.yenBrand
+        var paletteColors = SettingsStudioPalette.fallback
 
         if let contents = try? String(contentsOfFile: path, encoding: .utf8) {
+            paletteColors = SettingsStudioPalette.parse(contents: contents)
             for line in contents.components(separatedBy: .newlines) {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
@@ -137,7 +140,8 @@ struct ThemeInfo: Identifiable, Hashable, @unchecked Sendable {
             fileSize: fileSize,
             backgroundColor: backgroundColor,
             foregroundColor: foregroundColor,
-            cursorColor: cursorColor
+            cursorColor: cursorColor,
+            paletteColors: paletteColors
         )
     }
 

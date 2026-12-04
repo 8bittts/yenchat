@@ -15,12 +15,16 @@ struct SettingsConfigurationRollbackState {
         let liveTranscriptPreviewEnabled: Bool
         let translateOnDictateEnabled: Bool
         let targetLanguageIdentifier: String
+        /// The microphone picker identifier; empty for System Default.
+        let inputDeviceIdentifier: String
     }
 
     let configExisted: Bool
     let configContents: String?
     let workspaceState: WorkspacePreferenceState
     let windowBorderState: WindowBorderPreferenceState
+    /// The stored Keep Sessions Running choice; nil when the build default applies.
+    let persistentSessionsPreference: Bool?
     let dictation: DictationState
     let soundWhenFocused: Bool
     let bannerWhenFocused: Bool
@@ -70,6 +74,7 @@ enum SettingsConfigurationReset {
             configContents: contents,
             workspaceState: workspace,
             windowBorderState: WindowBorderPreferences.state(),
+            persistentSessionsPreference: persistentSessionsPreference(),
             dictation: dictation,
             soundWhenFocused: manager.soundWhenFocused,
             bannerWhenFocused: manager.bannerWhenFocused,
@@ -94,6 +99,7 @@ enum SettingsConfigurationReset {
 
         restoreWorkspacePreferenceState(rollback.workspaceState)
         storeWindowBorderState(rollback.windowBorderState)
+        storePersistentSessionsPreference(rollback.persistentSessionsPreference)
 
         restoreDictation(rollback.dictation)
 
@@ -104,6 +110,21 @@ enum SettingsConfigurationReset {
             manager.setSoundName(serviceState.soundSelectionID, for: serviceState.service)
             manager.setDeliveryMode(serviceState.deliveryMode, for: serviceState.service)
             manager.setVolume(serviceState.volume, for: serviceState.service)
+        }
+    }
+
+    /// The stored Keep Sessions Running choice, or nil when none is stored and
+    /// the build default applies (`PersistentSessions.isEnabled`).
+    static func persistentSessionsPreference(defaults: UserDefaults = .standard) -> Bool? {
+        defaults.object(forKey: PersistentSessions.enabledDefaultsKey) as? Bool
+    }
+
+    /// Stores a Keep Sessions Running choice; nil removes it, which is the reset.
+    static func storePersistentSessionsPreference(_ value: Bool?, defaults: UserDefaults = .standard) {
+        if let value {
+            defaults.set(value, forKey: PersistentSessions.enabledDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
         }
     }
 

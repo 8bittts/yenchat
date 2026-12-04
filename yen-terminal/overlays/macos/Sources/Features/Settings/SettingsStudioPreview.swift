@@ -67,7 +67,7 @@ struct SettingsStudioTheme: Equatable {
             background: theme.backgroundColor,
             foreground: theme.foregroundColor,
             cursor: theme.cursorColor,
-            palette: SettingsStudioPalette.colors(forThemeAt: theme.path)
+            palette: theme.paletteColors
         )
     }
 
@@ -83,7 +83,8 @@ struct SettingsStudioTheme: Equatable {
     }
 }
 
-/// Reads the six ANSI accent colors from a theme file, cached per path.
+/// Parses the six ANSI accent colors of a theme file. `ThemeInfo` reads the
+/// file and caches the result with its other preview colors.
 enum SettingsStudioPalette {
     static let fallback: [Color] = [
         Color(red: 0.878, green: 0.424, blue: 0.459),
@@ -93,24 +94,6 @@ enum SettingsStudioPalette {
         Color(red: 0.776, green: 0.471, blue: 0.867),
         Color(red: 0.337, green: 0.714, blue: 0.761),
     ]
-
-    private static let lock = NSLock()
-    private static var cache: [String: [Color]] = [:]
-
-    static func colors(forThemeAt path: String) -> [Color] {
-        lock.lock()
-        if let cached = cache[path] {
-            lock.unlock()
-            return cached
-        }
-        lock.unlock()
-
-        let parsed = parse(contents: (try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
-        lock.lock()
-        cache[path] = parsed
-        lock.unlock()
-        return parsed
-    }
 
     /// Parses `palette = N=#rrggbb` lines for N in 1...6. A missing or malformed
     /// entry keeps the fallback color at that position.
@@ -337,7 +320,7 @@ private struct SettingsStudioThemeSwatch: View {
     private static let selectionWidth: CGFloat = 2.5
 
     var body: some View {
-        let palette = SettingsStudioPalette.colors(forThemeAt: theme.path)
+        let palette = theme.paletteColors
         let shape = RoundedRectangle(cornerRadius: SettingsCornerRadius.prominent, style: .continuous)
 
         Button(action: action) {

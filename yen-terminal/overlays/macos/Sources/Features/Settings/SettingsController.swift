@@ -212,11 +212,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// read it when they are created (PersistentSessions.prepare).
     var persistentSessionsEnabled: Bool {
         get { PersistentSessions.isEnabled }
-        set {
-            UserDefaults.standard.set(newValue, forKey: PersistentSessions.enabledDefaultsKey)
-            objectWillChange.send()
-            notifyGeneralSettingsObservers()
-        }
+        set { setPersistentSessionsPreference(newValue) }
+    }
+
+    /// Stores the Keep Sessions Running choice. `nil` removes it, so the build
+    /// default applies again; that is what a reset does.
+    private func setPersistentSessionsPreference(_ value: Bool?) {
+        SettingsConfigurationReset.storePersistentSessionsPreference(value)
+        objectWillChange.send()
+        notifyGeneralSettingsObservers()
     }
     @Published var scrollbarVisibility: String = SettingsController.defaultScrollbarVisibility {
         didSet {
@@ -2010,6 +2014,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
                     TokenLimitAlerts.reset()
                     DesktopExtras.shared.setWallpaper(false)
                     try? TerminalBackgroundImageStore.cleanupManagedImages()
+                    // The login item is system state, so it changes only after
+                    // the save succeeded and is not part of the rollback.
+                    if self.launchAtLogin {
+                        self.launchAtLogin = false
+                    }
                 }
             ) {
                 suppressRealTimeConfigSync = true
@@ -2030,11 +2039,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
                 applyWindowBorderDefaults()
                 applyWorkspacePreferenceState(Self.defaultWorkspacePreferenceState, persist: true)
+                setPersistentSessionsPreference(nil)
                 dictationLiveTranscriptPreviewEnabled = false
                 translateOnDictateEnabled = false
                 dictationTranslateTargetLanguageIdentifier = Self.normalizeDictationTranslationIdentifier(
                     DictationTranslationPreferences.preferredTargetLanguageIdentifier
                 )
+                dictationSelectedInputDeviceIdentifier = ""
                 resetNotificationPreferencesToDefaults()
                 loadNotificationSoundState()
             }
@@ -2089,7 +2100,8 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         .init(
             liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
             translateOnDictateEnabled: translateOnDictateEnabled,
-            targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier
+            targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier,
+            inputDeviceIdentifier: dictationSelectedInputDeviceIdentifier
         )
     }
 
@@ -2111,11 +2123,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
                 dictationLiveTranscriptPreviewEnabled = dictation.liveTranscriptPreviewEnabled
                 translateOnDictateEnabled = dictation.translateOnDictateEnabled
                 dictationTranslateTargetLanguageIdentifier = dictation.targetLanguageIdentifier
+                dictationSelectedInputDeviceIdentifier = dictation.inputDeviceIdentifier
             }
         )
         suppressRealTimeConfigSync = true
         reloadSettingsAfterRollback()
         suppressRealTimeConfigSync = false
+        // Keep Sessions Running is read from the preference, so say it changed.
+        objectWillChange.send()
+        notifyGeneralSettingsObservers()
         reloadTerminalConfigSilently()
     }
 

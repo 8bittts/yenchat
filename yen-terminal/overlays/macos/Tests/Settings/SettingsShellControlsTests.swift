@@ -227,6 +227,37 @@ struct SettingsShellControlsTests {
         }
     }
 
+    @Test func capturedSettingsStateRestoresTheSessionAndMicrophoneChoices() throws {
+        try withIsolatedShellControlsContext { controller, _ in
+            let defaults = UserDefaults.standard
+            let originalSessions = defaults.object(forKey: PersistentSessions.enabledDefaultsKey)
+            let originalMicrophone = controller.dictationSelectedInputDeviceIdentifier
+            defer {
+                controller.dictationSelectedInputDeviceIdentifier = originalMicrophone
+                if let originalSessions {
+                    defaults.set(originalSessions, forKey: PersistentSessions.enabledDefaultsKey)
+                } else {
+                    defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
+                }
+            }
+
+            controller.persistentSessionsEnabled = false
+            controller.dictationSelectedInputDeviceIdentifier = "unit-test-microphone-uid"
+            let captured = controller.captureSettingsStateForTesting()
+
+            controller.resetAllSettingsToDefaultsForTesting()
+            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) == nil)
+            #expect(controller.dictationSelectedInputDeviceIdentifier.isEmpty)
+
+            // A reset whose save fails puts both choices back.
+            controller.restoreSettingsStateForTesting(captured)
+
+            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) as? Bool == false)
+            #expect(controller.dictationSelectedInputDeviceIdentifier == "unit-test-microphone-uid")
+            #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
+        }
+    }
+
     private func withIsolatedShellControlsContext(
         _ operation: (SettingsController, URL) throws -> Void
     ) throws {

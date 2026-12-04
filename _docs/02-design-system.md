@@ -13,7 +13,7 @@ Themes and the generated catalog, the public web design system, and Phosphor typ
 | `YEN.app/Contents/Resources/yen/themes/` | The shipped runtime directory |
 | `~/.config/yen/themes/` | User themes, loaded first |
 | `SettingsThemeCatalog.swift` | Precedence, de-duplication, manifest filter, tags and pinned order |
-| `ThemeInfo.swift` | Theme identity, the config reference, preview colors, and the file-metadata preview cache |
+| `ThemeInfo.swift` | Theme identity (the file path), the config reference, preview and ANSI accent colors, and the file-metadata preview cache; equality includes the colors, so a theme recolored in place republishes |
 | `ThemeConfigRepair.swift` | The `theme` key repair that runs before the engine loads config |
 | `TerminalChromeAppearance.swift` | The engine's resolved background, republished for chrome beside the terminal |
 | `SettingsStudioPanes.swift` | The Settings Appearance pane (`SettingsAppearancePane`): font, opacity and window-border controls |
