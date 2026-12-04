@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import YEN
 
@@ -89,6 +91,71 @@ struct ThemePreviewCacheTests {
                 #expect(ThemeInfo._testPreviewParseCount(for: path) == 1)
             }
         }
+    }
+
+    @Test func themeInfoEqualityAndIdentityFollowTheFile() throws {
+        try withCleanPreviewCache {
+            let path = try makeTempThemeFile(contents: """
+            background = #101820
+            foreground = #F8F9FA
+            cursor-color = #FFB703
+            """)
+            defer { try? FileManager.default.removeItem(atPath: path) }
+
+            let first = ThemeInfo(name: "unit-identity", path: path, bundled: false)
+            let rescanned = ThemeInfo(name: "unit-identity", path: path, bundled: false)
+            // A second scan of an unchanged file is the same theme.
+            #expect(first == rescanned)
+            #expect(first.id == rescanned.id)
+
+            try rewriteThemeFile(
+                at: path,
+                contents: """
+                background = #F5E0DC
+                foreground = #F8F9FA
+                cursor-color = #FFB703
+                """,
+                modificationDate: Date(timeIntervalSinceNow: 5)
+            )
+
+            // A recolor keeps the identity, so a list row is updated in place,
+            // and breaks equality, so observers are told.
+            let recolored = ThemeInfo(name: "unit-identity", path: path, bundled: false)
+            #expect(recolored != first)
+            #expect(recolored.id == first.id)
+        }
+    }
+
+    @Test func studioPaletteFollowsAnInPlaceRecolor() throws {
+        try withCleanPreviewCache {
+            let path = try makeTempThemeFile(contents: """
+            background = #101820
+            palette = 1=#ff0000
+            """)
+            defer { try? FileManager.default.removeItem(atPath: path) }
+
+            let first = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path, bundled: false))
+            #expect(rgb(first.palette[0]) == [255, 0, 0])
+
+            try rewriteThemeFile(
+                at: path,
+                contents: """
+                background = #101820
+                palette = 1=#00ff00
+                """,
+                modificationDate: Date(timeIntervalSinceNow: 5)
+            )
+
+            let second = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path, bundled: false))
+            #expect(rgb(second.palette[0]) == [0, 255, 0])
+            #expect(second != first)
+        }
+    }
+
+    private func rgb(_ color: Color) -> [Int] {
+        guard let resolved = NSColor(color).usingColorSpace(.sRGB) else { return [] }
+        return [resolved.redComponent, resolved.greenComponent, resolved.blueComponent]
+            .map { Int(($0 * 255).rounded()) }
     }
 
     private func withCleanPreviewCache(_ operation: () throws -> Void) rethrows {

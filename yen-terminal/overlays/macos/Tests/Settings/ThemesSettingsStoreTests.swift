@@ -1,5 +1,7 @@
+import AppKit
 import Combine
 import Foundation
+import SwiftUI
 import Testing
 @testable import YEN
 
@@ -164,6 +166,80 @@ struct ThemesSettingsStoreTests {
         #expect(store.snapshot.themes.map(\.name) == ["Baseline Theme", "Fresh Theme"])
     }
 
+    @Test func storeRepublishesWhenAThemeFileIsRecoloredInPlace() throws {
+        let controller = SettingsController.shared
+        let originalSelectedTheme = controller.selectedTheme
+        let fixture = try makeThemeCatalogFixture()
+        defer {
+            controller.selectedTheme = originalSelectedTheme
+            controller._testClearThemeCatalogPaths()
+            controller.loadThemes()
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let path = try writeTheme(named: "Curated Theme", to: fixture.userDirectory)
+        controller._testSetThemeCatalogPaths(
+            userThemesDirectory: fixture.userDirectory.path,
+            themesDirectory: fixture.bundledDirectory.path,
+            bundledThemeManifestPath: fixture.manifestPath.path,
+            bundledThemeTagsPath: fixture.tagsPath.path
+        )
+        controller.selectedTheme = "Curated Theme"
+        controller.loadThemes()
+
+        let store = ThemesSettingsStore(controller: controller)
+        let before = try #require(store.snapshot.themes.first)
+        #expect(rgb(before.backgroundColor) == [16, 24, 32])
+        var emissionCount = 0
+        let cancellable = store.objectWillChange.sink {
+            emissionCount += 1
+        }
+        defer { cancellable.cancel() }
+
+        // Same name, same path, same byte count: only the colors change.
+        try recolorTheme(at: path, background: "#F5E0DC")
+        controller.loadThemes()
+
+        let after = try #require(store.snapshot.themes.first)
+        #expect(emissionCount >= 1)
+        #expect(rgb(after.backgroundColor) == [245, 224, 220])
+        #expect(after.id == before.id)
+    }
+
+    @Test func matchThemeBorderFollowsAnInPlaceRecolorOfTheActiveTheme() throws {
+        let controller = SettingsController.shared
+        let originalSelectedTheme = controller.selectedTheme
+        let originalColorMode = controller.windowBorderColorMode
+        let fixture = try makeThemeCatalogFixture()
+        defer {
+            controller.windowBorderColorMode = originalColorMode
+            controller.selectedTheme = originalSelectedTheme
+            controller._testClearThemeCatalogPaths()
+            controller.loadThemes()
+            try? FileManager.default.removeItem(at: fixture.root)
+        }
+
+        let path = try writeTheme(named: "Curated Theme", to: fixture.userDirectory)
+        controller._testSetThemeCatalogPaths(
+            userThemesDirectory: fixture.userDirectory.path,
+            themesDirectory: fixture.bundledDirectory.path,
+            bundledThemeManifestPath: fixture.manifestPath.path,
+            bundledThemeTagsPath: fixture.tagsPath.path
+        )
+        controller.selectedTheme = "Curated Theme"
+        controller.windowBorderColorMode = .matchTheme
+        controller.loadThemes()
+
+        // The focused border starts at the theme's cursor color.
+        let store = GeneralSettingsStore(controller: controller)
+        #expect(rgb(store.snapshot.appearance.windowBorderFocusedGradient.startColor) == [255, 183, 3])
+
+        try recolorTheme(at: path, cursor: "#22CC88")
+        controller.loadThemes()
+
+        #expect(rgb(store.snapshot.appearance.windowBorderFocusedGradient.startColor) == [34, 204, 136])
+    }
+
     private func makeThemeCatalogFixture(
         manifest: [String] = [],
         tags: [String: [String]] = [:]
@@ -202,12 +278,36 @@ struct ThemesSettingsStoreTests {
         return path
     }
 
-    private func defaultThemeContents() -> String {
+    private func defaultThemeContents(
+        background: String = "#101820",
+        cursor: String = "#FFB703"
+    ) -> String {
         [
-            "background = #101820",
+            "background = \(background)",
             "foreground = #F8F9FA",
-            "cursor-color = #FFB703",
+            "cursor-color = \(cursor)",
         ].joined(separator: "\n")
+    }
+
+    /// Rewrites a theme file in place, the way an editor saves it: the name,
+    /// the path and the byte count stay the same.
+    private func recolorTheme(
+        at path: String,
+        background: String = "#101820",
+        cursor: String = "#FFB703"
+    ) throws {
+        try defaultThemeContents(background: background, cursor: cursor)
+            .write(toFile: path, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: 5)],
+            ofItemAtPath: path
+        )
+    }
+
+    private func rgb(_ color: Color) -> [Int] {
+        guard let resolved = NSColor(color).usingColorSpace(.sRGB) else { return [] }
+        return [resolved.redComponent, resolved.greenComponent, resolved.blueComponent]
+            .map { Int(($0 * 255).rounded()) }
     }
 }
 

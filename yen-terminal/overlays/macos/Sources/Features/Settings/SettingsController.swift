@@ -971,10 +971,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     private var statusClearGeneration: UInt64 = 0
     private var statusClearActiveGeneration: UInt64?
 
-    /// Launch at Login — reads/writes SMAppService directly (not config.yen).
+    /// Open YEN at Login is the app's login item, not a config key. A test
+    /// replaces the service so it never registers the test host.
+    var loginItemService: LoginItemService = SystemLoginItemService()
+
     /// Getter duplicated in DictationController.backgroundModeActive for AppDelegate use.
     var launchAtLoginNeedsApproval: Bool {
-        SMAppService.mainApp.status == .requiresApproval
+        loginItemService.status == .requiresApproval
     }
 
     var dictationLocalSpeechServiceReady: Bool {
@@ -1010,7 +1013,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     var launchAtLogin: Bool {
         get {
-            switch SMAppService.mainApp.status {
+            switch loginItemService.status {
             case .enabled, .requiresApproval:
                 return true
             case .notRegistered, .notFound:
@@ -1027,9 +1030,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             }
             do {
                 if newValue {
-                    try SMAppService.mainApp.register()
+                    try loginItemService.register()
                 } else {
-                    try SMAppService.mainApp.unregister()
+                    try loginItemService.unregister()
                 }
             } catch {
                 YEN.logger.error("SettingsController: Launch at login failed: \(error)")

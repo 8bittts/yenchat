@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 import Testing
 @testable import YEN
 
@@ -42,6 +43,60 @@ struct SettingsShellControlsTests {
             #expect(!NotificationSoundManager.shared.bannerWhenFocused)
             #expect(!controller.keyboardRecordingActive)
             #expect(controller.keybindEntries.count == KeybindRegistry.defaults.count)
+        }
+    }
+
+    @Test func resetAllSettingsRestoresTheSettingsKeptOutsideTheConfigFile() throws {
+        try withIsolatedShellControlsContext { controller, _ in
+            let defaults = UserDefaults.standard
+            let originalSessions = defaults.object(forKey: PersistentSessions.enabledDefaultsKey)
+            let originalMicrophone = controller.dictationSelectedInputDeviceIdentifier
+            let originalLoginItem = controller.loginItemService
+            let loginItem = FakeLoginItemService(status: .enabled)
+            defer {
+                controller.loginItemService = originalLoginItem
+                controller.dictationSelectedInputDeviceIdentifier = originalMicrophone
+                if let originalSessions {
+                    defaults.set(originalSessions, forKey: PersistentSessions.enabledDefaultsKey)
+                } else {
+                    defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
+                }
+            }
+
+            // An explicit choice for each of the three, none of them the default.
+            // Sessions stay off, so the test host never starts one.
+            controller.persistentSessionsEnabled = false
+            controller.dictationSelectedInputDeviceIdentifier = "unit-test-microphone-uid"
+            controller.loginItemService = loginItem
+            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) != nil)
+            #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
+            #expect(controller.launchAtLogin)
+
+            controller.resetAllSettingsToDefaultsForTesting()
+
+            // Keep Sessions Running returns to the default of this build.
+            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) == nil)
+            // The microphone returns to System Default.
+            #expect(controller.dictationSelectedInputDeviceIdentifier.isEmpty)
+            #expect(DictationAudioDeviceStore.selectedUID() == nil)
+            // Open YEN at Login is off.
+            #expect(!controller.launchAtLogin)
+            #expect(loginItem.unregisterCount == 1)
+            #expect(loginItem.registerCount == 0)
+        }
+    }
+
+    @Test func resetAllSettingsLeavesAnUnregisteredLoginItemAlone() throws {
+        try withIsolatedShellControlsContext { controller, _ in
+            let originalLoginItem = controller.loginItemService
+            let loginItem = FakeLoginItemService(status: .notRegistered)
+            defer { controller.loginItemService = originalLoginItem }
+            controller.loginItemService = loginItem
+
+            controller.resetAllSettingsToDefaultsForTesting()
+
+            #expect(loginItem.unregisterCount == 0)
+            #expect(loginItem.registerCount == 0)
         }
     }
 
@@ -215,5 +270,26 @@ struct SettingsShellControlsTests {
 
     private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
         RunLoop.main.run(until: Date().addingTimeInterval(duration))
+    }
+}
+
+@MainActor
+private final class FakeLoginItemService: LoginItemService {
+    private(set) var status: SMAppService.Status
+    private(set) var registerCount = 0
+    private(set) var unregisterCount = 0
+
+    init(status: SMAppService.Status) {
+        self.status = status
+    }
+
+    func register() throws {
+        registerCount += 1
+        status = .enabled
+    }
+
+    func unregister() throws {
+        unregisterCount += 1
+        status = .notRegistered
     }
 }
