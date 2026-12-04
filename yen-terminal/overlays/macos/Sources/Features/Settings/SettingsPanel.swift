@@ -94,13 +94,13 @@ enum SettingsPane: String, CaseIterable {
     static let lastPaneDefaultsKey = "com.yenchat.yen.settings.lastPane"
 
     /// The pane the window last showed, or Appearance when none is stored.
-    static func lastShown(defaults: UserDefaults = .standard) -> SettingsPane {
-        defaults.string(forKey: lastPaneDefaultsKey).flatMap(SettingsPane.init(rawValue:)) ?? .appearance
+    static func lastShown(defaults: UserDefaults?) -> SettingsPane {
+        defaults?.string(forKey: lastPaneDefaultsKey).flatMap(SettingsPane.init(rawValue:)) ?? .appearance
     }
 
     /// Remembers the pane, so the window reopens on it after a relaunch.
-    func rememberAsLastShown(defaults: UserDefaults = .standard) {
-        defaults.set(rawValue, forKey: Self.lastPaneDefaultsKey)
+    func rememberAsLastShown(defaults: UserDefaults?) {
+        defaults?.set(rawValue, forKey: Self.lastPaneDefaultsKey)
     }
 
     var title: String {

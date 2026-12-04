@@ -98,6 +98,7 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
   Confirm the picker lists the selected theme and the terminal renders its background.
   For a Debug chrome check without the catalog, set an explicit `background` in the scratch config.
 - Native UI launch checks can pass app preferences as single-dash pairs such as `-com.yenchat.yen.persistentSessions NO`.
+  `-com.yenchat.yen.settings.lastPane general` (or `appearance`, `notifications`, `dictation`, `shortcuts`) opens Settings on that pane, so each pane can be captured in a background copy without a click.
   The engine reads terminal options, while AppKit gets the original arguments for its defaults.
   Run `python3 scripts/manual/33-check-native-launch-defaults.py "$YEN_VERIFY_APP"` to check startup, configuration reload, and arguments passed to a child command.
 - To see what the engine resolves without launching the app, run `<YEN.app>/Contents/MacOS/yen +show-config --no-pager` with `YEN_CLI_SUPPORT_ACTIONS=1` and with `CFFIXED_USER_HOME`, `HOME` and `XDG_CONFIG_HOME` pointed at scratch directories, so the real `config.yen` is never read.

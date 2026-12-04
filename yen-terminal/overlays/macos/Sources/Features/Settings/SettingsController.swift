@@ -368,11 +368,21 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     var wholeWindowBackgroundImageEnabled: Bool {
         backgroundImageScope == .wholeWindow && hasBackgroundImage
     }
+    /// Where the last shown pane is kept. The test host keeps it nowhere, so a
+    /// test run never changes the pane a Debug copy opens on; a test that
+    /// covers the preference sets its own store.
+    var lastPaneDefaults: UserDefaults? = SettingsController.initialLastPaneDefaults
+    private static var initialLastPaneDefaults: UserDefaults? {
+        isRunningUnderXCTest() ? nil : .standard
+    }
+
     /// Starts on the pane the window last showed, in this launch or an earlier one.
-    @Published var selectedSettingsPane: SettingsPane = SettingsPane.lastShown() {
+    @Published var selectedSettingsPane: SettingsPane =
+        SettingsPane.lastShown(defaults: SettingsController.initialLastPaneDefaults)
+    {
         didSet {
             if selectedSettingsPane != oldValue {
-                selectedSettingsPane.rememberAsLastShown()
+                selectedSettingsPane.rememberAsLastShown(defaults: lastPaneDefaults)
             }
             window?.title = SettingsWindowFactory.title(for: selectedSettingsPane)
             handleSelectedSettingsPaneChange(from: oldValue, to: selectedSettingsPane)

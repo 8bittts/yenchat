@@ -75,6 +75,7 @@ The window title is the visible pane (`SettingsWindowFactory.title(for:)`), and 
 The window stays an AppKit-managed singleton rather than a SwiftUI `Settings {}` scene, for its lifecycle, deep links and benchmark hooks.
 The window opens on the pane it last showed, in this launch or an earlier one (`SettingsPane.lastPaneDefaultsKey`, as the HIG asks), and on Appearance when none is stored; every pane has a command palette deep link.
 `SettingsPane`'s raw value is that stored name and `title` is the displayed one.
+The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults` is `nil` under XCTest), because it shares its preferences with every Debug copy.
 
 **Controls that map onto stored settings.** The panes expose fewer controls than the stored model, and these mappings are the contract:
 

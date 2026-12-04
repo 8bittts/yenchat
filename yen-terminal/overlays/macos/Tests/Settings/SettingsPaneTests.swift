@@ -32,24 +32,37 @@ struct SettingsPaneTests {
         }
     }
 
-    @Test func choosingAPaneRemembersIt() {
+    @Test func choosingAPaneRemembersIt() throws {
+        let suiteName = "yen-settings-pane-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
         let controller = SettingsController.shared
-        let defaults = UserDefaults.standard
         let originalPane = controller.selectedSettingsPane
-        let originalStored = defaults.string(forKey: SettingsPane.lastPaneDefaultsKey)
+        let originalStore = controller.lastPaneDefaults
         defer {
+            controller.lastPaneDefaults = originalStore
             controller.selectedSettingsPane = originalPane
-            if let originalStored {
-                defaults.set(originalStored, forKey: SettingsPane.lastPaneDefaultsKey)
-            } else {
-                defaults.removeObject(forKey: SettingsPane.lastPaneDefaultsKey)
-            }
+            defaults.removePersistentDomain(forName: suiteName)
         }
 
+        controller.lastPaneDefaults = defaults
         let target: SettingsPane = originalPane == .notifications ? .general : .notifications
         controller.selectedSettingsPane = target
 
-        #expect(SettingsPane.lastShown() == target)
+        #expect(SettingsPane.lastShown(defaults: defaults) == target)
+    }
+
+    @Test func aTestRunLeavesTheSharedLastPaneAlone() {
+        let controller = SettingsController.shared
+        let standard = UserDefaults.standard
+        let stored = standard.string(forKey: SettingsPane.lastPaneDefaultsKey)
+        let originalPane = controller.selectedSettingsPane
+        defer { controller.selectedSettingsPane = originalPane }
+
+        // The test host shares its preferences with every Debug copy, so a
+        // pane a test selects must not become the pane those copies open on.
+        controller.selectedSettingsPane = originalPane == .dictation ? .general : .dictation
+
+        #expect(standard.string(forKey: SettingsPane.lastPaneDefaultsKey) == stored)
     }
 
     @Test func everyPaneHasItsOwnSymbol() {
