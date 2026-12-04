@@ -17,7 +17,7 @@ describe("Settings pane navigation guardrails", () => {
 			/private var paneSelection: Binding<SettingsPane> \{[\s\S]*?\n {4}\}/,
 		)?.[0];
 		const controllerSync = source.match(
-			/\.onReceive\(controller\.\$selectedSettingsPane\.removeDuplicates\(\)\) \{ pane in[\s\S]*?\}/,
+			/\.onChange\(of: controller\.selectedSettingsPane\) \{ _, pane in[\s\S]*?\}/,
 		)?.[0];
 
 		expect(paneSelection).toBeDefined();

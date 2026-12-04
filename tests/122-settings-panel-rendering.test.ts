@@ -32,10 +32,7 @@ describe("Settings panel rendering guardrails", () => {
 	});
 
 	test("theme settings no longer expose legacy full-catalog controls", () => {
-		for (const name of [
-			"SettingsPanel.swift",
-			"SettingsStudioPreview.swift",
-		]) {
+		for (const name of ["SettingsPanel.swift", "SettingsStudioPreview.swift"]) {
 			const source = read(name);
 			expect(source).not.toContain("Legacy Catalog");
 			expect(source).not.toContain("Full Theme Catalog");
