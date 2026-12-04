@@ -11,7 +11,8 @@ import Translation
 /// Native settings panel controller for YEN Terminal.
 /// Replaces the Go TUI with a SwiftUI panel triggered by Cmd+,.
 @MainActor
-final class SettingsController: NSWindowController, NSWindowDelegate, ObservableObject, PermissionRefreshing {
+@Observable
+final class SettingsController: NSWindowController, NSWindowDelegate, PermissionRefreshing {
     static let shared = SettingsController()
     private static var cachedMonospaceFonts: [String]?
     nonisolated private static let commonTerminalFonts = [
@@ -100,7 +101,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         ManagedConfigDocument.key(from: line)
     }
     private let dictationTranslationAssetPreparer = DictationTranslationAssetPreparer()
-    private lazy var layoutApplier = SettingsLayoutApplier(showStatus: { [weak self] message, severity, duration, window in
+    @ObservationIgnored private lazy var layoutApplier = SettingsLayoutApplier(showStatus: { [weak self] message, severity, duration, window in
         self?.showLayoutStatus(message, severity: severity, duration: duration, targetWindow: window)
     })
     private let presentationCoordinator = SettingsPresentationCoordinator()
@@ -144,9 +145,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
     }
 
-    private var settingsNotificationCoalescingDepth = 0
-    private var pendingSettingsNotificationTopics: [SettingsNotificationTopic] = []
-    private var pendingSettingsNotificationTopicSet: Set<SettingsNotificationTopic> = []
+    @ObservationIgnored private var settingsNotificationCoalescingDepth = 0
+    @ObservationIgnored private var pendingSettingsNotificationTopics: [SettingsNotificationTopic] = []
+    @ObservationIgnored private var pendingSettingsNotificationTopicSet: Set<SettingsNotificationTopic> = []
 
     // MARK: - Property Canonicalization
 
@@ -171,7 +172,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     // MARK: - Published Properties (for SwiftUI binding)
 
-    @Published var fontFamily: String = SettingsController.defaultFontFamily {
+    var fontFamily: String = SettingsController.defaultFontFamily {
         didSet {
             guard fontFamily != oldValue else { return }
             refreshAvailableFontsForCurrentSelectionIfNeeded()
@@ -179,26 +180,26 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var fontSize: Double = SettingsController.defaultFontSize {
+    var fontSize: Double = SettingsController.defaultFontSize {
         didSet {
             if canonicalizeIfNeeded(\.fontSize, normalize: Self.normalizedFontSize) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontSize)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var cursorStyle: TerminalCursorStyle = SettingsController.defaultCursorStyle {
+    var cursorStyle: TerminalCursorStyle = SettingsController.defaultCursorStyle {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorStyle)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var cursorBlink: Bool = SettingsController.defaultCursorBlink {
+    var cursorBlink: Bool = SettingsController.defaultCursorBlink {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorBlink)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var copyOnSelect: Bool = SettingsController.defaultCopyOnSelect {
+    var copyOnSelect: Bool = SettingsController.defaultCopyOnSelect {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: copyOnSelect)
             notifyGeneralSettingsObservers()
@@ -207,30 +208,34 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// Persistent sessions are an app preference, not a config key; new panes
     /// read it when they are created (PersistentSessions.prepare).
     var persistentSessionsEnabled: Bool {
-        get { PersistentSessions.isEnabled }
+        get {
+            access(keyPath: \.persistentSessionsEnabled)
+            return PersistentSessions.isEnabled
+        }
         set { setPersistentSessionsPreference(newValue) }
     }
 
     /// Stores the Keep Sessions Running choice. `nil` removes it, so the build
     /// default applies again; that is what a reset does.
     private func setPersistentSessionsPreference(_ value: Bool?) {
-        SettingsConfigurationReset.storePersistentSessionsPreference(value)
-        objectWillChange.send()
+        withMutation(keyPath: \.persistentSessionsEnabled) {
+            SettingsConfigurationReset.storePersistentSessionsPreference(value)
+        }
         notifyGeneralSettingsObservers()
     }
-    @Published var scrollbarVisibility: TerminalScrollbarVisibility = SettingsController.defaultScrollbarVisibility {
+    var scrollbarVisibility: TerminalScrollbarVisibility = SettingsController.defaultScrollbarVisibility {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: scrollbarVisibility)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var notifyOnCommandFinish: CommandFinishNotificationMode = SettingsController.defaultNotifyOnCommandFinish {
+    var notifyOnCommandFinish: CommandFinishNotificationMode = SettingsController.defaultNotifyOnCommandFinish {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: notifyOnCommandFinish)
             notifySoundsSettingsObservers()
         }
     }
-    @Published var notifyOnCommandFinishActionBell: Bool = SettingsController.defaultNotifyOnCommandFinishActionBell {
+    var notifyOnCommandFinishActionBell: Bool = SettingsController.defaultNotifyOnCommandFinishActionBell {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(
                 oldValue: oldValue,
@@ -239,7 +244,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifySoundsSettingsObservers()
         }
     }
-    @Published var notifyOnCommandFinishActionNotify: Bool = SettingsController.defaultNotifyOnCommandFinishActionNotify {
+    var notifyOnCommandFinishActionNotify: Bool = SettingsController.defaultNotifyOnCommandFinishActionNotify {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(
                 oldValue: oldValue,
@@ -248,7 +253,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifySoundsSettingsObservers()
         }
     }
-    @Published var notifyOnCommandFinishAfterSeconds: Int = SettingsController.defaultNotifyOnCommandFinishAfterSeconds {
+    var notifyOnCommandFinishAfterSeconds: Int = SettingsController.defaultNotifyOnCommandFinishAfterSeconds {
         didSet {
             if canonicalizeIfNeeded(
                 \.notifyOnCommandFinishAfterSeconds,
@@ -268,10 +273,10 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     }
     // Preserve imported Ghostty duration syntax until the user rewrites it
     // through the whole-second Settings control.
-    private var notifyOnCommandFinishAfterConfigValue =
+    @ObservationIgnored private var notifyOnCommandFinishAfterConfigValue =
         "\(SettingsController.defaultNotifyOnCommandFinishAfterSeconds)s"
-    private var preserveNotifyOnCommandFinishAfterConfigValue = false
-    @Published var backgroundOpacity: Double = SettingsController.defaultBackgroundOpacity {
+    @ObservationIgnored private var preserveNotifyOnCommandFinishAfterConfigValue = false
+    var backgroundOpacity: Double = SettingsController.defaultBackgroundOpacity {
         didSet {
             if canonicalizeIfNeeded(\.backgroundOpacity, normalize: Self.normalizedBackgroundOpacity) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: backgroundOpacity)
@@ -279,7 +284,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var backgroundImagePath: String = "" {
+    var backgroundImagePath: String = "" {
         didSet {
             if canonicalizeIfNeeded(\.backgroundImagePath, normalize: TerminalBackgroundImageStore.normalizedConfigPath) { return }
             refreshBackgroundImagePresentationState()
@@ -292,7 +297,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     // an initial value, so nothing is re-persisted here. Matches the sibling workspace
     // prefs (`TabSidebarPreferences.enabled()` and friends), which all hydrate at
     // declaration.
-    @Published var backgroundImageScope: BackgroundImageScope = BackgroundImageScopePreferences.scope() {
+    var backgroundImageScope: BackgroundImageScope = BackgroundImageScopePreferences.scope() {
         didSet {
             if canonicalizeIfNeeded(\.backgroundImageScope, normalize: {
                 BackgroundImageScope.normalized(
@@ -315,43 +320,43 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published private(set) var backgroundImagePreview: NSImage?
-    @Published private(set) var backgroundImageIssueDescription: String = ""
-    @Published private(set) var backgroundImagePreviewVersion: Int = 0
-    @Published var selectedTheme: String = "" {
+    private(set) var backgroundImagePreview: NSImage?
+    private(set) var backgroundImageIssueDescription: String = ""
+    private(set) var backgroundImagePreviewVersion: Int = 0
+    var selectedTheme: String = "" {
         didSet {
             guard selectedTheme != oldValue else { return }
             refreshResolvedActiveThemeInfo()
             notifyThemesSettingsObservers()
         }
     }
-    @Published var availableThemes: [ThemeInfo] = [] {
+    var availableThemes: [ThemeInfo] = [] {
         didSet {
             notifyTerminalPresentationObservers()
             notifyThemesSettingsObservers()
         }
     }
-    @Published private(set) var isThemeCatalogLoading = false {
+    private(set) var isThemeCatalogLoading = false {
         didSet {
             guard isThemeCatalogLoading != oldValue else { return }
             notifyThemesSettingsObservers()
         }
     }
-    @Published var windowPaddingX: Int = SettingsController.defaultWindowPaddingX {
+    var windowPaddingX: Int = SettingsController.defaultWindowPaddingX {
         didSet {
             if canonicalizeIfNeeded(\.windowPaddingX, normalize: Self.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingX)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowPaddingY: Int = SettingsController.defaultWindowPaddingY {
+    var windowPaddingY: Int = SettingsController.defaultWindowPaddingY {
         didSet {
             if canonicalizeIfNeeded(\.windowPaddingY, normalize: Self.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingY)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var availableFonts: [String] = [] {
+    var availableFonts: [String] = [] {
         didSet { notifyGeneralSettingsObservers() }
     }
     var hasBackgroundImage: Bool {
@@ -371,13 +376,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// Where the last shown pane is kept. The test host keeps it nowhere, so a
     /// test run never changes the pane a Debug copy opens on; a test that
     /// covers the preference sets its own store.
-    var lastPaneDefaults: UserDefaults? = SettingsController.initialLastPaneDefaults
+    @ObservationIgnored var lastPaneDefaults: UserDefaults? = SettingsController.initialLastPaneDefaults
     private static var initialLastPaneDefaults: UserDefaults? {
         isRunningUnderXCTest() ? nil : .standard
     }
 
     /// Starts on the pane the window last showed, in this launch or an earlier one.
-    @Published var selectedSettingsPane: SettingsPane =
+    var selectedSettingsPane: SettingsPane =
         SettingsPane.lastShown(defaults: SettingsController.initialLastPaneDefaults)
     {
         didSet {
@@ -391,7 +396,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             }
         }
     }
-    @Published var windowBorderEnabled: Bool = WindowBorderPreferences.defaultState.enabled {
+    var windowBorderEnabled: Bool = WindowBorderPreferences.defaultState.enabled {
         didSet {
             guard windowBorderEnabled != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -404,7 +409,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderScope: WindowBorderScope = WindowBorderPreferences.defaultState.scope {
+    var windowBorderScope: WindowBorderScope = WindowBorderPreferences.defaultState.scope {
         didSet {
             guard windowBorderScope != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -417,7 +422,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderWidth: Double = WindowBorderPreferences.defaultState.width {
+    var windowBorderWidth: Double = WindowBorderPreferences.defaultState.width {
         didSet {
             if canonicalizeIfNeeded(\.windowBorderWidth, normalize: WindowBorderPreferences.normalizedWidth) { return }
             guard windowBorderWidth != oldValue else { return }
@@ -431,7 +436,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderRadius: Double = WindowBorderPreferences.defaultState.radius {
+    var windowBorderRadius: Double = WindowBorderPreferences.defaultState.radius {
         didSet {
             if canonicalizeIfNeeded(\.windowBorderRadius, normalize: WindowBorderPreferences.normalizedRadius) { return }
             guard windowBorderRadius != oldValue else { return }
@@ -445,7 +450,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderColorMode: WindowBorderColorMode = WindowBorderPreferences.defaultState.colorMode {
+    var windowBorderColorMode: WindowBorderColorMode = WindowBorderPreferences.defaultState.colorMode {
         didSet {
             guard windowBorderColorMode != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -461,7 +466,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderFocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.focusedPalette {
+    var windowBorderFocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.focusedPalette {
         didSet {
             guard windowBorderFocusedPalette != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -474,7 +479,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderUnfocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.unfocusedPalette {
+    var windowBorderUnfocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.unfocusedPalette {
         didSet {
             guard windowBorderUnfocusedPalette != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -487,7 +492,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderSparkEnabled: Bool = WindowBorderPreferences.defaultState.effects.sparkEnabled {
+    var windowBorderSparkEnabled: Bool = WindowBorderPreferences.defaultState.effects.sparkEnabled {
         didSet {
             guard windowBorderSparkEnabled != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -500,7 +505,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderAuraEnabled: Bool = WindowBorderPreferences.defaultState.effects.auraEnabled {
+    var windowBorderAuraEnabled: Bool = WindowBorderPreferences.defaultState.effects.auraEnabled {
         didSet {
             guard windowBorderAuraEnabled != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -513,7 +518,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderAuraColorHex: String = WindowBorderPreferences.defaultState.effects.auraColorHex {
+    var windowBorderAuraColorHex: String = WindowBorderPreferences.defaultState.effects.auraColorHex {
         didSet {
             if canonicalizeIfNeeded(
                 \.windowBorderAuraColorHex,
@@ -530,7 +535,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderAuraPulse: WindowBorderAuraPulse = WindowBorderPreferences.defaultState.effects.auraPulse {
+    var windowBorderAuraPulse: WindowBorderAuraPulse = WindowBorderPreferences.defaultState.effects.auraPulse {
         didSet {
             guard windowBorderAuraPulse != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -543,7 +548,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var windowBorderSparkSpeed: WindowBorderSparkSpeed = WindowBorderPreferences.defaultState.effects.sparkSpeed {
+    var windowBorderSparkSpeed: WindowBorderSparkSpeed = WindowBorderPreferences.defaultState.effects.sparkSpeed {
         didSet {
             guard windowBorderSparkSpeed != oldValue else { return }
             if !suppressWindowBorderPersistence {
@@ -595,7 +600,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether the tab sidebar can be toggled (Cmd + Shift + B).
     /// Stored in UserDefaults to avoid unknown-key diagnostics from config.yen.
-    @Published var tabSidebarEnabled: Bool = TabSidebarPreferences.enabled() {
+    var tabSidebarEnabled: Bool = TabSidebarPreferences.enabled() {
         didSet {
             guard tabSidebarEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -626,7 +631,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether the tab sidebar is transient or persistently docked in terminal windows.
     /// Stored in UserDefaults to avoid unknown-key diagnostics from config.yen.
-    @Published var tabSidebarPresentationMode: TabSidebarPresentationMode = TabSidebarPreferences.presentationMode() {
+    var tabSidebarPresentationMode: TabSidebarPresentationMode = TabSidebarPreferences.presentationMode() {
         didSet {
             guard tabSidebarPresentationMode != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -636,7 +641,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
     }
 
-    @Published var paneStyle: PaneStyle = .stored() {
+    var paneStyle: PaneStyle = .stored() {
         didSet {
             guard paneStyle != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -649,7 +654,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether split panes show a header with an optional custom title.
     /// Stored in UserDefaults to avoid unknown-key diagnostics from config.yen.
-    @Published var splitPaneLabelsEnabled: Bool = SplitPaneLabelsPreferences.enabled() {
+    var splitPaneLabelsEnabled: Bool = SplitPaneLabelsPreferences.enabled() {
         didSet {
             guard splitPaneLabelsEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -666,7 +671,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// Whether a split pane with no hand-typed label names itself after the git worktree its
     /// working directory sits in. Only takes effect while `splitPaneLabelsEnabled` is on.
     /// Stored in UserDefaults to avoid unknown-key diagnostics from config.yen.
-    @Published var splitPaneWorktreeNamingEnabled: Bool = SplitPaneLabelsPreferences.worktreeNamingEnabled() {
+    var splitPaneWorktreeNamingEnabled: Bool = SplitPaneLabelsPreferences.worktreeNamingEnabled() {
         didSet {
             guard splitPaneWorktreeNamingEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -682,7 +687,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether explicit terminal URL activations open in the native browser.
     /// Stored in UserDefaults and defaults off so existing link behavior is preserved.
-    @Published var browserTerminalLinkCaptureEnabled: Bool = NativeBrowserPreferences.terminalLinkCaptureEnabled() {
+    var browserTerminalLinkCaptureEnabled: Bool = NativeBrowserPreferences.terminalLinkCaptureEnabled() {
         didSet {
             guard browserTerminalLinkCaptureEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -697,7 +702,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether browser launches that use automatic targeting prefer a terminal split.
     /// Stored in UserDefaults and defaults off so the utility browser window remains the default.
-    @Published var browserSplitEnabled: Bool = NativeBrowserPreferences.browserSplitEnabled() {
+    var browserSplitEnabled: Bool = NativeBrowserPreferences.browserSplitEnabled() {
         didSet {
             guard browserSplitEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -712,7 +717,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Whether the scratchpad can be toggled (Cmd + Shift + J).
     /// Stored in UserDefaults to avoid unknown-key diagnostics from config.yen.
-    @Published var scratchpadEnabled: Bool = ScratchpadController.scratchpadEnabled {
+    var scratchpadEnabled: Bool = ScratchpadController.scratchpadEnabled {
         didSet {
             guard scratchpadEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
@@ -730,9 +735,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     // MARK: - Notification Sounds (stored in UserDefaults, not config.yen)
 
-    @Published private var notificationServiceSettings = NotificationServiceSettings.captureAll()
+    private var notificationServiceSettings = NotificationServiceSettings.captureAll()
 
-    @Published var soundWhenFocused: Bool = NotificationSoundManager.shared.soundWhenFocused {
+    var soundWhenFocused: Bool = NotificationSoundManager.shared.soundWhenFocused {
         didSet {
             soundStore.syncSoundFocusBehaviorPreference(
                 soundWhenFocused,
@@ -743,7 +748,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
     }
 
-    @Published var bannerWhenFocused: Bool = NotificationSoundManager.shared.bannerWhenFocused {
+    var bannerWhenFocused: Bool = NotificationSoundManager.shared.bannerWhenFocused {
         didSet {
             soundStore.syncSoundFocusBehaviorPreference(
                 bannerWhenFocused,
@@ -754,19 +759,19 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
     }
 
-    @Published var availableSystemSounds: [NotificationSoundOption] = [] {
+    var availableSystemSounds: [NotificationSoundOption] = [] {
         didSet { notifySoundsSettingsObservers() }
     }
 
     /// Mirrors service edits and focus-toggle changes into `NotificationSoundManager`.
     /// Lazy so it captures `self` only after initialization.
-    private lazy var soundStore = NotificationSoundStore(controller: self)
+    @ObservationIgnored private lazy var soundStore = NotificationSoundStore(controller: self)
 
     /// Raw shell-integration-features value from config. We preserve user tokens
     /// (sudo, ssh-env, etc.) and ensure `no-cursor` is always present on save.
-    private var shellIntegrationFeatures: String = SettingsController.defaultShellIntegrationFeatures
+    @ObservationIgnored private var shellIntegrationFeatures: String = SettingsController.defaultShellIntegrationFeatures
 
-    private var themeCatalogSnapshot: ThemeCatalogSnapshot = .empty
+    @ObservationIgnored private var themeCatalogSnapshot: ThemeCatalogSnapshot = .empty
 
     private func windowBorderGradient(isFocused: Bool) -> WindowBorderGradient {
         WindowBorderGradientResolver.gradient(
@@ -838,7 +843,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifySoundsSettingsObservers()
         }
     }
-    @Published var dictationLiveTranscriptPreviewEnabled: Bool = DictationPreviewPreferences.liveTranscriptEnabled {
+    var dictationLiveTranscriptPreviewEnabled: Bool = DictationPreviewPreferences.liveTranscriptEnabled {
         didSet {
             DictationPreviewPreferences.liveTranscriptEnabled = dictationLiveTranscriptPreviewEnabled
             notifySoundsSettingsObservers()
@@ -848,7 +853,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// Selected microphone, as a picker identifier. Empty string means System Default.
     /// Writes straight through to `DictationAudioDeviceStore`, so the binder picks it
     /// up on the next session; a change never disturbs a session already running.
-    @Published var dictationSelectedInputDeviceIdentifier: String =
+    var dictationSelectedInputDeviceIdentifier: String =
         DictationInputDeviceOptionsBuilder.selectedIdentifier(for: DictationAudioDeviceStore.selectedUID())
     {
         didSet {
@@ -864,7 +869,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// It used to start `[]` and fill only from the row's own `.onAppear`, which
     /// made the row's content depend on the row having already been laid out. Build
     /// the list up front so the picker always has rows to draw on its first render.
-    @Published private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] =
+    private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] =
         SettingsController.makeDictationInputDeviceOptions()
 
     /// Reads the HAL and builds the picker rows. Static so it can seed the stored
@@ -883,12 +888,12 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     /// Why the last dictation session did not use the selected microphone, if it
     /// did not. Phase 2 records this on the recognizer; showing it is the only
     /// thing that makes a fallback visible to the user rather than silent.
-    @Published private(set) var dictationInputDeviceFallbackReason: String?
+    private(set) var dictationInputDeviceFallbackReason: String?
 
     /// Watches for hot-plug and default-device changes while Settings is open.
     /// Held here so it is torn down with the controller; the monitor unregisters
     /// its HAL listeners on deinit.
-    private var dictationAudioDeviceMonitor: DictationAudioDeviceMonitor?
+    @ObservationIgnored private var dictationAudioDeviceMonitor: DictationAudioDeviceMonitor?
 
     func startDictationInputDeviceMonitoring() {
         refreshDictationInputDeviceOptions()
@@ -918,7 +923,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         dictationInputDeviceOptions = options
         notifySoundsSettingsObservers()
     }
-    @Published var translateOnDictateEnabled: Bool = DictationTranslationPreferences.translateOnDictateEnabled {
+    var translateOnDictateEnabled: Bool = DictationTranslationPreferences.translateOnDictateEnabled {
         didSet {
             if !dictationTranslationSupportedOnThisMac && translateOnDictateEnabled {
                 translateOnDictateEnabled = false
@@ -933,7 +938,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifySoundsSettingsObservers()
         }
     }
-    @Published var dictationTranslateTargetLanguageIdentifier: String = DictationTranslationPreferences.targetLanguageIdentifier {
+    var dictationTranslateTargetLanguageIdentifier: String = DictationTranslationPreferences.targetLanguageIdentifier {
         didSet {
             if canonicalizeIfNeeded(
                 \.dictationTranslateTargetLanguageIdentifier,
@@ -944,12 +949,12 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifySoundsSettingsObservers()
         }
     }
-    @Published private(set) var dictationTranslationPreparationRequest: DictationTranslationPreparationRequest? {
+    private(set) var dictationTranslationPreparationRequest: DictationTranslationPreparationRequest? {
         didSet {
             notifySoundsSettingsObservers()
         }
     }
-    @Published var availableDictationTargetLanguages: [DictationTranslationLanguageOption] = [
+    var availableDictationTargetLanguages: [DictationTranslationLanguageOption] = [
         DictationTranslationLanguageCatalog.option(
             for: DictationTranslationPreferences.targetLanguageIdentifier
         )
@@ -961,13 +966,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     }
 
     // Keyboard shortcuts
-    @Published var keybindEntries: [KeybindEntry] = [] {
+    var keybindEntries: [KeybindEntry] = [] {
         didSet {
             notifyKeyboardSettingsObservers()
         }
     }
     /// True while the inline key recorder is capturing a shortcut.
-    @Published var keyboardRecordingActive: Bool = false {
+    var keyboardRecordingActive: Bool = false {
         didSet {
             if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
                 scheduleKeybindReload()
@@ -977,15 +982,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     }
 
     // Status
-    @Published var statusMessage: String = ""
-    @Published var statusSeverity: SettingsStatusSeverity = .success
-    private var statusClearWorkItem: DispatchWorkItem?
-    private var statusClearGeneration: UInt64 = 0
-    private var statusClearActiveGeneration: UInt64?
+    var statusMessage: String = ""
+    var statusSeverity: SettingsStatusSeverity = .success
+    @ObservationIgnored private var statusClearWorkItem: DispatchWorkItem?
+    @ObservationIgnored private var statusClearGeneration: UInt64 = 0
+    @ObservationIgnored private var statusClearActiveGeneration: UInt64?
 
     /// Open YEN at Login is the app's login item, not a config key. A test
     /// replaces the service so it never registers the test host.
-    var loginItemService: LoginItemService = SystemLoginItemService()
+    @ObservationIgnored var loginItemService: LoginItemService = SystemLoginItemService()
 
     /// Getter duplicated in DictationController.backgroundModeActive for AppDelegate use.
     var launchAtLoginNeedsApproval: Bool {
@@ -1025,6 +1030,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     var launchAtLogin: Bool {
         get {
+            access(keyPath: \.launchAtLogin)
             switch loginItemService.status {
             case .enabled, .requiresApproval:
                 return true
@@ -1036,15 +1042,17 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
         set {
             defer {
-                objectWillChange.send()
                 notifyGeneralSettingsObservers()
                 DictationController.shared.updateIdlePresence()
             }
             do {
-                if newValue {
-                    try loginItemService.register()
-                } else {
-                    try loginItemService.unregister()
+                // The value is the system's, so the write tells observers to read it again.
+                try withMutation(keyPath: \.launchAtLogin) {
+                    if newValue {
+                        try loginItemService.register()
+                    } else {
+                        try loginItemService.unregister()
+                    }
                 }
             } catch {
                 YEN.logger.error("SettingsController: Launch at login failed: \(error)")
@@ -1081,59 +1089,59 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     private let deferredThemeLoadTask = GenerationalMainActorTask()
     private let deferredFontLoadTask = GenerationalMainActorTask()
     private let deferredKeybindReloadTask = GenerationalMainActorTask()
-    private var themeCatalogLoadTask: Task<Void, Never>?
-    private var themeCatalogLoadTaskGeneration: UInt64 = 0
-    private var dictationTranslationPreparationTaskGeneration: UInt64 = 0
-    private var hasLoadedNotificationSoundStateForVisibleSession = false
-    private var lastSettingsWindowFrame: NSRect?
-    private var lastThemeCatalogReloadAt: CFAbsoluteTime = 0
+    @ObservationIgnored private var themeCatalogLoadTask: Task<Void, Never>?
+    @ObservationIgnored private var themeCatalogLoadTaskGeneration: UInt64 = 0
+    @ObservationIgnored private var dictationTranslationPreparationTaskGeneration: UInt64 = 0
+    @ObservationIgnored private var hasLoadedNotificationSoundStateForVisibleSession = false
+    @ObservationIgnored private var lastSettingsWindowFrame: NSRect?
+    @ObservationIgnored private var lastThemeCatalogReloadAt: CFAbsoluteTime = 0
     private var resolvedActiveThemeInfo: ThemeInfo?
-    private var suppressWorkspacePreferencePersistence = false
+    @ObservationIgnored private var suppressWorkspacePreferencePersistence = false
 
     /// Owns the theme live-preview lifecycle (debounce, snapshot/revert,
     /// auto-commit). See `ThemePreviewCoordinator`.
-    private lazy var themePreview = ThemePreviewCoordinator(host: self)
+    @ObservationIgnored private lazy var themePreview = ThemePreviewCoordinator(host: self)
 
     /// Theme name loaded from disk when settings opened — baseline for revert.
-    private var originalThemeName: String = ""
+    @ObservationIgnored private var originalThemeName: String = ""
 
     /// Debounce work item for sound previews so popover teardown can't stack plays.
     /// Owns the debounced notification-sound live preview. See
     /// `NotificationSoundPreviewCoordinator`.
     private let soundPreview = NotificationSoundPreviewCoordinator()
     /// Debounce work item for real-time config sync from General/Keyboard controls.
-    private var realTimeConfigSyncWork: DispatchWorkItem?
+    @ObservationIgnored private var realTimeConfigSyncWork: DispatchWorkItem?
     /// Suppresses auto-sync while controller is hydrating state from disk.
-    private var suppressRealTimeConfigSync = false
+    @ObservationIgnored private var suppressRealTimeConfigSync = false
     /// True only while `init()` hydrates config-backed state. Gates Settings-only derived
     /// state (currently the background-image preview decode) off the launch path.
-    private var isHydratingConfigAtLaunch = false
+    @ObservationIgnored private var isHydratingConfigAtLaunch = false
     /// Suppresses UserDefaults writes while hydrating border settings.
-    private var suppressWindowBorderPersistence = false
+    @ObservationIgnored private var suppressWindowBorderPersistence = false
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
-    private var pendingSelfInitiatedConfigReloadNotifications = 0
+    @ObservationIgnored private var pendingSelfInitiatedConfigReloadNotifications = 0
     /// Tracks deferred keybind refresh requests received during config reload notifications.
     private var keybindReloadPending = false
-    private var configReloadObserver: NSObjectProtocol?
+    @ObservationIgnored private var configReloadObserver: NSObjectProtocol?
     /// Observes key-window changes so layout actions target the terminal that was
     /// focused before the Settings panel stole key, not an arbitrary tab.
-    private var keyWindowObserver: NSObjectProtocol?
+    @ObservationIgnored private var keyWindowObserver: NSObjectProtocol?
     /// Re-reads system-owned state when YEN becomes active again, so a Login Items
     /// approval made in System Settings shows without another edit in the panel.
-    private var appActivationObserver: NSObjectProtocol?
+    @ObservationIgnored private var appActivationObserver: NSObjectProtocol?
     /// Test hook used by unit tests to simulate external theme reloads without touching disk.
-    var testThemeNameOnConfigReload: (() -> String?)?
+    @ObservationIgnored var testThemeNameOnConfigReload: (() -> String?)?
     /// Single in-flight refresh task for translation language options.
-    private var dictationLanguageRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
-    private var dictationTranslationPreparationTask: Task<Void, Never>?
+    @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
 #if DEBUG
     enum TestWindowCloseMemoryMode {
         case releaseWindowGraph
         case retainWindowGraph
     }
 
-    private var testThemeCatalogPathsOverride: ThemeCatalogPaths?
+    @ObservationIgnored private var testThemeCatalogPathsOverride: ThemeCatalogPaths?
     private static var testWindowCloseMemoryModeOverride: TestWindowCloseMemoryMode?
 #endif
 
@@ -2135,7 +2143,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         reloadSettingsAfterRollback()
         suppressRealTimeConfigSync = false
         // Keep Sessions Running is read from the preference, so say it changed.
-        objectWillChange.send()
+        withMutation(keyPath: \.persistentSessionsEnabled) {}
         notifyGeneralSettingsObservers()
         reloadTerminalConfigSilently()
     }
@@ -2183,7 +2191,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         "window-padding-y",
     ]
 
-    private var loadedRawManagedValues: [String: LoadedRawManagedValue] = [:]
+    @ObservationIgnored private var loadedRawManagedValues: [String: LoadedRawManagedValue] = [:]
 
     private func discardLoadedRawManagedValues(for keys: [String]) {
         guard !loadedRawManagedValues.isEmpty else { return }
@@ -3425,7 +3433,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
 #if DEBUG
     /// Receives every footer status that would be announced to VoiceOver.
-    var testStatusAnnouncementHandler: ((String) -> Void)?
+    @ObservationIgnored var testStatusAnnouncementHandler: ((String) -> Void)?
 
     /// Test hook for status notice behavior.
     func _testShowStatus(
@@ -4058,7 +4066,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
 
     /// Cached conflict detection results for keybind conflict checks.
     /// Reused within the active Settings session and invalidated on close/install-state change.
-    private var cachedConflictShortcuts: ConflictDetector.CachedShortcuts?
+    @ObservationIgnored private var cachedConflictShortcuts: ConflictDetector.CachedShortcuts?
 
     var keybindReloadPendingForUI: Bool {
         keybindReloadPending

@@ -133,9 +133,9 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 	}
 }
 
-/// Scoped view that observes SettingsController only for sidebar header actions.
+/// Scoped view that reads SettingsController only for sidebar header actions.
 private struct SidebarHeaderView: View {
-	@ObservedObject private var settings = SettingsController.shared
+	private let settings = SettingsController.shared
 	let tabCount: Int
 	let style: TabSidebarStyle
 	let bodyPadding: CGFloat

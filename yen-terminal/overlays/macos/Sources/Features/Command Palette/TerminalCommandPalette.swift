@@ -50,7 +50,8 @@ struct TerminalCommandPaletteView: View {
     @ObservedObject var yenConfig: YEN.Config
 
     /// Shared settings controller for app-level actions surfaced in the palette.
-    @ObservedObject var settingsController: SettingsController
+    /// It is observable, so the palette redraws only for the settings it reads.
+    var settingsController: SettingsController
 
     /// The update view model for showing update commands.
     var updateViewModel: UpdateViewModel?
@@ -254,26 +255,57 @@ struct TerminalCommandPaletteView: View {
         BaseTerminalController.controller(owning: surfaceView)
     }
 
+    /// The settings the action catalog depends on. The palette body reads the
+    /// controller only through this value, so a change to any other setting
+    /// does not redraw the palette.
+    struct SettingsInputs: Equatable {
+        let tabSidebarEnabled: Bool
+        let splitPaneLabelsEnabled: Bool
+        let scratchpadEnabled: Bool
+        let windowBorderEnabled: Bool
+        let windowBorderScope: WindowBorderScope
+        let windowBorderColorMode: WindowBorderColorMode
+        let windowBorderFocusedPalette: WindowBorderPalette
+        let windowBorderUnfocusedPalette: WindowBorderPalette
+        let windowBorderMatchThemeUsesManualFallback: Bool
+        let windowBorderResolvedThemeName: String?
+
+        @MainActor
+        init(_ controller: SettingsController) {
+            tabSidebarEnabled = controller.tabSidebarEnabled
+            splitPaneLabelsEnabled = controller.splitPaneLabelsEnabled
+            scratchpadEnabled = controller.scratchpadEnabled
+            windowBorderEnabled = controller.windowBorderEnabled
+            windowBorderScope = controller.windowBorderScope
+            windowBorderColorMode = controller.windowBorderColorMode
+            windowBorderFocusedPalette = controller.windowBorderFocusedPalette
+            windowBorderUnfocusedPalette = controller.windowBorderUnfocusedPalette
+            windowBorderMatchThemeUsesManualFallback = controller.windowBorderMatchThemeUsesManualFallback
+            windowBorderResolvedThemeName = controller.windowBorderResolvedThemeName
+        }
+    }
+
     private var actionCatalogInvalidationKey: ActionCatalogInvalidationKey {
         let activeTerminalController = activeTerminalController
+        let settings = SettingsInputs(settingsController)
         return Self.actionCatalogInvalidationKey(
             isPresented: isPresented,
             workingDirectory: surfaceView.pwd,
             isRepositoryWorkspace: repositoryWorkspaceModel.isRepositoryWorkspace,
             jumpTargets: jumpTargetsModel.snapshots.map(ActionCatalogJumpTargetKey.init(snapshot:)),
             updateAction: Self.updateActionInvalidationKey(from: updateViewModel),
-            tabSidebarEnabled: settingsController.tabSidebarEnabled,
-            splitPaneLabelsEnabled: settingsController.splitPaneLabelsEnabled,
+            tabSidebarEnabled: settings.tabSidebarEnabled,
+            splitPaneLabelsEnabled: settings.splitPaneLabelsEnabled,
             hasActiveTerminalController: activeTerminalController != nil,
             hasMultiplePanes: activeTerminalController?.surfaceTree.isSplit ?? false,
-            scratchpadEnabled: settingsController.scratchpadEnabled,
-            windowBorderEnabled: settingsController.windowBorderEnabled,
-            windowBorderScope: settingsController.windowBorderScope,
-            windowBorderColorMode: settingsController.windowBorderColorMode,
-            windowBorderFocusedPalette: settingsController.windowBorderFocusedPalette,
-            windowBorderUnfocusedPalette: settingsController.windowBorderUnfocusedPalette,
-            windowBorderMatchThemeUsesManualFallback: settingsController.windowBorderMatchThemeUsesManualFallback,
-            windowBorderResolvedThemeName: settingsController.windowBorderResolvedThemeName,
+            scratchpadEnabled: settings.scratchpadEnabled,
+            windowBorderEnabled: settings.windowBorderEnabled,
+            windowBorderScope: settings.windowBorderScope,
+            windowBorderColorMode: settings.windowBorderColorMode,
+            windowBorderFocusedPalette: settings.windowBorderFocusedPalette,
+            windowBorderUnfocusedPalette: settings.windowBorderUnfocusedPalette,
+            windowBorderMatchThemeUsesManualFallback: settings.windowBorderMatchThemeUsesManualFallback,
+            windowBorderResolvedThemeName: settings.windowBorderResolvedThemeName,
             reduceMotion: reduceMotion,
             differentiateWithoutColor: differentiateWithoutColor,
             customCommands: customCommandInvalidationKeys,

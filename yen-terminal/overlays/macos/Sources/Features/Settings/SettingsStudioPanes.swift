@@ -95,8 +95,9 @@ private struct SettingsStudioCaution: View {
 /// while there is one. An error stays until it is dismissed or replaced.
 struct SettingsStudioStatusNotice: View {
     let controller: SettingsController
-    @State private var message = ""
-    @State private var severity: SettingsStatusSeverity = .success
+
+    private var message: String { controller.statusMessage }
+    private var severity: SettingsStatusSeverity { controller.statusSeverity }
 
     static func symbolName(for severity: SettingsStatusSeverity) -> String {
         switch severity {
@@ -147,8 +148,6 @@ struct SettingsStudioStatusNotice: View {
                 }
             }
         }
-        .onReceive(controller.$statusMessage) { message = $0 }
-        .onReceive(controller.$statusSeverity) { severity = $0 }
     }
 }
 

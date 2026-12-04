@@ -1,3 +1,4 @@
+import Observation
 import Testing
 @testable import YEN
 
@@ -19,6 +20,38 @@ struct SettingsCommandPaletteDeepLinkTests {
         #expect(Set(deepLinks.map(\.id)).count == deepLinks.count)
         // Every pane can be opened from the command palette.
         #expect(Set(deepLinks.map(\.pane)) == Set(SettingsPane.allCases))
+    }
+
+    @Test func paletteIsToldOnlyAboutTheSettingsItsActionsUse() {
+        let controller = SettingsController.shared
+        let originalScope = controller.windowBorderScope
+        let originalRecording = controller.keyboardRecordingActive
+        let originalMessage = controller.statusMessage
+        defer {
+            controller.windowBorderScope = originalScope
+            controller.keyboardRecordingActive = originalRecording
+            controller.statusMessage = originalMessage
+        }
+
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let changes = Counter()
+        func watchPaletteInputs() {
+            withObservationTracking {
+                _ = TerminalCommandPaletteView.SettingsInputs(controller)
+            } onChange: {
+                changes.value += 1
+            }
+        }
+
+        // Settings no palette action reads: a status message and the recorder state.
+        watchPaletteInputs()
+        controller.statusMessage = "Saved"
+        controller.keyboardRecordingActive.toggle()
+        #expect(changes.value == 0)
+
+        // A setting the Window Border actions read.
+        controller.windowBorderScope = originalScope == .window ? .focusedSplit : .window
+        #expect(changes.value == 1)
     }
 
     @Test func settingsDeepLinkActionsRouteToExpectedTabs() {

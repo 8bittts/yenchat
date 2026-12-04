@@ -232,7 +232,7 @@ struct SettingsPanel: View {
             idealWidth: SettingsSpacing.panelIdealWidth,
             minHeight: SettingsWindowFactory.minimumContentHeight
         )
-        .onReceive(controller.$selectedSettingsPane.removeDuplicates()) { pane in
+        .onChange(of: controller.selectedSettingsPane) { _, pane in
             guard selectedPane != pane else { return }
             selectedPane = pane
         }
