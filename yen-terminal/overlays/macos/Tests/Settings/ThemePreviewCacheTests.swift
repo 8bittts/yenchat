@@ -126,6 +126,29 @@ struct ThemePreviewCacheTests {
         }
     }
 
+    @Test func themeInfoStaysEqualWhenTheFileIsSavedWithoutAColorChange() throws {
+        try withCleanPreviewCache {
+            let contents = """
+            background = #101820
+            foreground = #F8F9FA
+            cursor-color = #FFB703
+            palette = 1=#ff0000
+            """
+            let path = try makeTempThemeFile(contents: contents)
+            defer { try? FileManager.default.removeItem(atPath: path) }
+
+            let first = ThemeInfo(name: "unit-touched", path: path, bundled: false)
+            try rewriteThemeFile(at: path, contents: contents, modificationDate: Date(timeIntervalSinceNow: 5))
+            let resaved = ThemeInfo(name: "unit-touched", path: path, bundled: false)
+
+            // The file was parsed again, and the result draws the same, so no
+            // observer republishes.
+            #expect(ThemeInfo._testPreviewParseCount(for: path) == 2)
+            #expect(resaved == first)
+            #expect(resaved.hashValue == first.hashValue)
+        }
+    }
+
     @Test func studioPaletteFollowsAnInPlaceRecolor() throws {
         try withCleanPreviewCache {
             let path = try makeTempThemeFile(contents: """
