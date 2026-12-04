@@ -58,10 +58,12 @@ The rounded monitor icon pulses while About is active and shows a steady glow wi
 **Shell.** `Cmd + ,` toggles the window and is reserved: config-synced shortcuts never claim it, and `AppDelegate` keeps it in the direct key-equivalent index because local event monitors do not see menu-tracking loops.
 The window is a live terminal preview (`SettingsStudioPreview`) that draws the current theme, font, cursor, padding, opacity, background image and border.
 Two Liquid Glass panels float above it: an inspector on the right with a five-segment pane switcher (Appearance, General, Notifications, Dictation, Shortcuts), and a theme dock bottom-left that shows every catalog theme as a swatch and appears only on Appearance.
+Both panels sit in one `GlassEffectContainer`, as Apple asks when several views carry glass; its spacing (`SettingsSpacing.glassBlendDistance`) stays below `floatingGap`, or the two panels blend into one shape at rest.
+The dock and the status notice appear and go without an animation.
 Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`.
 Every spacing and text style in the Settings views comes from `SettingsSpacing` and `SettingsTypography`; the inspector header uses `contentInset`, the grouped form's own section inset, so the header lines up with the sections.
 A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
-On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and the five shortcut groups measured 395 pt, which pushed the Shortcuts pane past the inspector's right edge.
+On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and a five-segment one measured 395 pt, which pushed its pane past the inspector's right edge.
 Every segmented control inside a pane, `Picker` or `SettingsSegmentedControl`, uses the regular control size so neighboring rows stand the same height; only the pane switcher above the panes is large, and only the shortcut key buttons are small (`SettingsPaneTests.everyPaneSegmentedControlHasTheHeightOfASegmentedPicker`).
 The inspector is 380 pt wide so a permission row fits its name, status and button on one line.
 `settingsGlassPanel()` uses `glassEffect`.
@@ -80,7 +82,8 @@ The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults`
 **Controls that map onto stored settings.** The panes expose fewer controls than the stored model, and these mappings are the contract:
 
 - Padding is one stepper (step 2) that writes both `window-padding-x` and `window-padding-y`.
-- Border shows On, Color (Theme writes Match Theme, Accent writes manual), Outline (Window or Focused Pane, writes the scope) and Weight (Thin 1, Regular 2, Thick 4); a stored width snaps to the nearest weight.
+- Border has its own group below Window, with no heading because its switch names it, and its rows open under the switch.
+  It shows On, Color (Theme writes Match Theme, Accent writes manual), Outline (Window or Focused Pane, writes the scope) and Weight (Thin 1, Regular 2, Thick 4); a stored width snaps to the nearest weight.
 - Below Weight, Spark and Aura are switches.
   Spark Speed (Slowww, Slow, Medium, Fast or Fffast) shows only while Spark is on, on its own line under its title because five labels do not fit beside it; the short end labels leave room inside each segment.
   Aura Color (a color well) and Aura Pulse (Slow, Medium or Fast) show only while Aura is on.
@@ -252,12 +255,12 @@ Trace contamination rule:
 
 ## Keyboard Shortcut Settings
 
-Settings > Shortcuts lists every `KeybindRegistry` entry in five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
+Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a section for each of five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries; `SettingsShortcutsCatalog.sections`), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
 Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click.
 A locked shortcut is the same button, disabled, beside a lock glyph.
 Recorder capture and conflict scans use the current keyboard layout through `UCKeyTranslate`, so non-US layouts match their real logical keys.
 Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + G`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
-The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching group or pane stops it.
+The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching pane stops it.
 A duplicate trigger stays allowed, because swapping two shortcuts passes through one; it raises a status warning when it is recorded, and each affected row says so on a second line with a symbol.
 The pane's catalog follows `KeyboardSettingsStore` through its publisher, never through a view closure: a single-parameter `onChange` closure captures the values from before the change, which once left the list empty on first visit and one edit behind after it.
 `KeyboardSettingsStoreTests` drives that path through `SettingsShortcutsPane._TestCatalogProbe`.

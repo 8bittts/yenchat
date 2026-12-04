@@ -85,6 +85,23 @@ struct SettingsShortcutsCatalog {
         )
     }
 
+    /// One group and its rows, as the pane draws one section.
+    struct GroupSection: Identifiable {
+        let group: SettingsShortcutGroup
+        let entries: [KeybindEntry]
+
+        var id: SettingsShortcutGroup { group }
+    }
+
+    /// The groups that have shortcuts, in display order. Empty while the
+    /// shortcuts load.
+    var sections: [GroupSection] {
+        SettingsShortcutGroup.allCases.compactMap { group in
+            guard let entries = entriesByGroup[group], !entries.isEmpty else { return nil }
+            return GroupSection(group: group, entries: entries)
+        }
+    }
+
     /// One line that counts conflicts and duplicates, or nil when there are none.
     var attentionSummary: String? {
         var parts: [String] = []
@@ -134,13 +151,12 @@ final class SettingsShortcutsCatalogModel: ObservableObject {
 
 // MARK: - Pane
 
-/// The Shortcuts pane: a group switcher and the shortcuts in that group.
+/// The Shortcuts pane: every shortcut in one list, one section per group.
 /// Click a shortcut to record a new one.
 struct SettingsShortcutsPane: View {
     private let controller: SettingsController
     @StateObject private var store: KeyboardSettingsStore
     @StateObject private var model: SettingsShortcutsCatalogModel
-    @State private var group: SettingsShortcutGroup = .terminal
     @State private var recordingStableId: String?
 
     static let footer =
@@ -183,71 +199,70 @@ struct SettingsShortcutsPane: View {
 
     var body: some View {
         let catalog = model.catalog
-        let rows = catalog.entriesByGroup[group] ?? []
+        let sections = catalog.sections
 
-        VStack(spacing: 0) {
-            SettingsSegmentedControl(
-                accessibilityLabel: "Shortcut Group",
-                segments: SettingsShortcutGroup.allCases.map { SettingsSegment(value: $0, title: $0.rawValue) },
-                selection: $group
-            )
-            .padding(.horizontal, SettingsSpacing.contentInset)
-            .padding(.top, SettingsSpacing.headerBottom)
-
-            SettingsStudioForm {
-                if store.snapshot.keybindReloadPending {
-                    Section {
-                        LabeledContent {
-                            Button(
-                                store.snapshot.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
-                                action: stopRecording
-                            )
-                        } label: {
-                            SettingsStudioLabel(
-                                title: "Shortcuts Changed",
-                                hint: "The config file changed. Refresh to show its shortcuts."
-                            )
-                        }
-                    }
-                }
-
-                if let summary = catalog.attentionSummary {
-                    Section {
-                        Label {
-                            Text(summary)
-                                .font(SettingsTypography.note)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(Color(NSColor.systemOrange))
-                        }
-                    }
-                }
-
+        SettingsStudioForm {
+            if store.snapshot.keybindReloadPending {
                 Section {
-                    if rows.isEmpty {
-                        Text(catalog.entries.isEmpty ? "Loading shortcuts…" : "No shortcuts in this group.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(rows, id: \.stableId) { entry in
-                            SettingsShortcutRow(
-                                entry: entry,
-                                controller: controller,
-                                isDuplicate: catalog.duplicateStableIDs.contains(entry.stableId),
-                                recordingStableId: $recordingStableId
-                            )
-                        }
+                    LabeledContent {
+                        Button(
+                            store.snapshot.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
+                            action: stopRecording
+                        )
+                    } label: {
+                        SettingsStudioLabel(
+                            title: "Shortcuts Changed",
+                            hint: "The config file changed. Refresh to show its shortcuts."
+                        )
                     }
+                }
+            }
+
+            if let summary = catalog.attentionSummary {
+                Section {
+                    Label {
+                        Text(summary)
+                            .font(SettingsTypography.note)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color(NSColor.systemOrange))
+                    }
+                }
+            }
+
+            if sections.isEmpty {
+                Section {
+                    Text("Loading shortcuts…")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.entries, id: \.stableId) { entry in
+                        SettingsShortcutRow(
+                            entry: entry,
+                            controller: controller,
+                            isDuplicate: catalog.duplicateStableIDs.contains(entry.stableId),
+                            recordingStableId: $recordingStableId
+                        )
+                    }
+                } header: {
+                    Text(section.group.rawValue)
                 } footer: {
-                    Text(Self.footer)
+                    // Once, under the last group.
+                    if section.group == sections.last?.group {
+                        Text(Self.footer)
+                    }
                 }
+            }
 
-                Section {
-                    LabeledContent("Restore Default Shortcuts") {
-                        Button("Restore…") {
-                            stopRecording()
-                            controller.confirmRestoreDefaultShortcuts()
-                        }
+            Section {
+                LabeledContent("Restore Default Shortcuts") {
+                    Button("Restore…") {
+                        stopRecording()
+                        controller.confirmRestoreDefaultShortcuts()
                     }
                 }
             }
@@ -258,11 +273,6 @@ struct SettingsShortcutsPane: View {
         }
         .onChange(of: recordingStableId) { _, newValue in
             store.setKeyboardRecordingActive(newValue != nil)
-        }
-        .onChange(of: group) {
-            // A recorder in a group that is no longer on screen must not keep
-            // capturing keys.
-            recordingStableId = nil
         }
         .onDisappear {
             let stoppedByPaneSwitch = recordingStableId != nil && controller.selectedSettingsPane != .shortcuts

@@ -145,7 +145,6 @@ struct SettingsStudioStatusNotice: View {
                     .padding(.horizontal, SettingsSpacing.contentInset)
                     .padding(.vertical, SettingsSpacing.noticeVertical)
                 }
-                .transition(.opacity)
             }
         }
         .onReceive(controller.$statusMessage) { message = $0 }
@@ -395,7 +394,15 @@ struct SettingsAppearancePane: View {
                     }
                     .accessibilityLabel("Background Image Fills")
                 }
+            } header: {
+                Text("Window")
+            } footer: {
+                Text(Self.opacityFooter)
+            }
 
+            // The border has its own group: its toggle names it, and up to
+            // eight rows open under it.
+            Section {
                 Toggle(
                     isOn: Binding(
                         get: { appearance.windowBorderEnabled },
@@ -417,10 +424,6 @@ struct SettingsAppearancePane: View {
                 ) { row in
                     borderRow(row, appearance: appearance)
                 }
-            } header: {
-                Text("Window")
-            } footer: {
-                Text(Self.opacityFooter)
             }
         }
     }

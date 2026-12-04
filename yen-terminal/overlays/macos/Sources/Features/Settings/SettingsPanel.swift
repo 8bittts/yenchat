@@ -16,6 +16,10 @@ enum SettingsSpacing {
     static let floatingInset = YENDesignTokens.contentInset
     /// Gap between the theme dock and the inspector.
     static let floatingGap: CGFloat = 12
+    /// The distance at which two glass panels start to blend into one shape.
+    /// Zero keeps the inspector and the theme dock apart: it must stay below
+    /// `floatingGap`, or the two panels merge at rest.
+    static let glassBlendDistance: CGFloat = 0
     /// Padding inside the theme dock.
     static let dockPadding: CGFloat = 14
 
@@ -196,25 +200,31 @@ struct SettingsPanel: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
-            if selectedPane == .appearance {
-                SettingsStudioThemeDock(store: themes)
-                    .padding(.leading, SettingsSpacing.floatingInset)
-                    .padding(.bottom, SettingsSpacing.floatingInset)
-                    .padding(
-                        .trailing,
-                        SettingsSpacing.inspectorWidth + SettingsSpacing.floatingInset + SettingsSpacing.floatingGap
-                    )
-                    .transition(.opacity)
-            }
+            // One container for both glass panels, so the system renders them
+            // in one pass, as Apple asks when several views carry glass.
+            GlassEffectContainer(spacing: SettingsSpacing.glassBlendDistance) {
+                ZStack(alignment: .bottomLeading) {
+                    if selectedPane == .appearance {
+                        SettingsStudioThemeDock(store: themes)
+                            .padding(.leading, SettingsSpacing.floatingInset)
+                            .padding(.bottom, SettingsSpacing.floatingInset)
+                            .padding(
+                                .trailing,
+                                SettingsSpacing.inspectorWidth + SettingsSpacing.floatingInset
+                                    + SettingsSpacing.floatingGap
+                            )
+                    }
 
-            SettingsStudioInspector(
-                controller: controller,
-                general: general,
-                selection: paneSelection
-            )
-            .frame(width: SettingsSpacing.inspectorWidth)
-            .padding(SettingsSpacing.floatingInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    SettingsStudioInspector(
+                        controller: controller,
+                        general: general,
+                        selection: paneSelection
+                    )
+                    .frame(width: SettingsSpacing.inspectorWidth)
+                    .padding(SettingsSpacing.floatingInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                }
+            }
             .ignoresSafeArea()
         }
         .frame(
