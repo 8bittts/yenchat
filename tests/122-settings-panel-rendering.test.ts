@@ -35,7 +35,6 @@ describe("Settings panel rendering guardrails", () => {
 		for (const name of [
 			"SettingsPanel.swift",
 			"SettingsStudioPreview.swift",
-			"ThemesSettingsStore.swift",
 		]) {
 			const source = read(name);
 			expect(source).not.toContain("Legacy Catalog");

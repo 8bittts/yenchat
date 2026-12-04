@@ -21,19 +21,22 @@ struct NotificationServiceSettings: Equatable {
     }
 }
 
+/// One alert sound row of the Notifications pane.
+struct NotificationServicePreference: Identifiable, Equatable {
+    let service: NotificationService
+    let selection: String
+    let deliveryMode: NotificationDeliveryMode
+    let volume: Double
+
+    var id: NotificationService { service }
+}
+
 /// Persists edits from the controller's service accessors and focus toggles.
-/// Observer posts use the controller's coalescing path.
 /// Hydration suppresses persistence while the controller loads manager snapshots.
 @MainActor
 final class NotificationSoundStore {
-    private unowned let controller: SettingsController
-
     /// Prevents hydration from writing preferences back to the manager.
     var suppressSoundManagerSync = false
-
-    init(controller: SettingsController) {
-        self.controller = controller
-    }
 
     func syncSoundNamePreference(
         _ selectionID: String,
@@ -42,7 +45,6 @@ final class NotificationSoundStore {
     ) {
         guard !suppressSoundManagerSync, selectionID != oldValue else { return }
         NotificationSoundManager.shared.setSoundName(selectionID, for: service)
-        controller.notifySoundsSettingsObservers()
     }
 
     func syncSoundDeliveryModePreference(
@@ -52,7 +54,6 @@ final class NotificationSoundStore {
     ) {
         guard !suppressSoundManagerSync, mode != oldValue else { return }
         NotificationSoundManager.shared.setDeliveryMode(mode, for: service)
-        controller.notifySoundsSettingsObservers()
     }
 
     func syncSoundVolumePreference(
@@ -62,7 +63,6 @@ final class NotificationSoundStore {
     ) {
         guard !suppressSoundManagerSync, volume != oldValue else { return }
         NotificationSoundManager.shared.setVolume(volume, for: service)
-        controller.notifySoundsSettingsObservers()
     }
 
     func syncSoundFocusBehaviorPreference(

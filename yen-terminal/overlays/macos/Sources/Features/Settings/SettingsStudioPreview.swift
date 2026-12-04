@@ -112,15 +112,12 @@ enum SettingsStudioPalette {
 /// The content layer of the Settings window: a terminal that shows the current
 /// theme, font, cursor, padding, opacity, background image and border.
 struct SettingsStudioPreview: View {
-    let appearance: GeneralSettingsStore.Snapshot.Appearance
-    let font: GeneralSettingsStore.Snapshot.Font
-    let cursor: GeneralSettingsStore.Snapshot.Cursor
+    let controller: SettingsController
     let theme: SettingsStudioTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-
     private var textFont: Font {
-        .custom(font.fontFamily, size: font.fontSize)
+        .custom(controller.fontFamily, size: controller.fontSize)
     }
 
     /// One preview line: colored runs in a single attributed string.
@@ -153,9 +150,9 @@ struct SettingsStudioPreview: View {
 
     @ViewBuilder
     private var cursorShape: some View {
-        let width = max(font.fontSize * 0.6, 4)
-        let height = font.fontSize * 1.2
-        switch cursor.cursorStyle {
+        let width = max(controller.fontSize * 0.6, 4)
+        let height = controller.fontSize * 1.2
+        switch controller.cursorStyle {
         case .bar:
             Rectangle().fill(theme.cursor).frame(width: 2, height: height)
         case .underline:
@@ -168,7 +165,7 @@ struct SettingsStudioPreview: View {
 
     @ViewBuilder
     private var cursorView: some View {
-        if cursor.cursorBlink && !reduceMotion {
+        if controller.cursorBlink && !reduceMotion {
             TimelineView(.periodic(from: .now, by: 0.6)) { context in
                 cursorShape.opacity(Int(context.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 0 ? 1 : 0)
             }
@@ -178,11 +175,11 @@ struct SettingsStudioPreview: View {
     }
 
     var body: some View {
-        let padding = CGFloat(appearance.windowPaddingX)
+        let padding = CGFloat(controller.windowPaddingX)
         ZStack(alignment: .topLeading) {
-            theme.background.opacity(appearance.backgroundOpacity)
+            theme.background.opacity(controller.backgroundOpacity)
 
-            if let image = appearance.backgroundImagePreview.image {
+            if let image = controller.backgroundImagePreview {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -190,7 +187,7 @@ struct SettingsStudioPreview: View {
                     .clipped()
             }
 
-            VStack(alignment: .leading, spacing: font.fontSize * 0.28) {
+            VStack(alignment: .leading, spacing: controller.fontSize * 0.28) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, text in
                     text
                 }
@@ -202,14 +199,14 @@ struct SettingsStudioPreview: View {
             .font(textFont)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.top, SettingsSpacing.previewTopInset + CGFloat(appearance.windowPaddingY))
+            .padding(.top, SettingsSpacing.previewTopInset + CGFloat(controller.windowPaddingY))
             .padding(.leading, SettingsSpacing.previewLeadingInset + padding)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Terminal preview")
-        .accessibilityValue("\(theme.name) theme, \(font.fontFamily) \(Int(font.fontSize)) point")
+        .accessibilityValue("\(theme.name) theme, \(controller.fontFamily) \(Int(controller.fontSize)) point")
     }
 }
 
@@ -222,24 +219,24 @@ struct SettingsStudioPreview: View {
 /// from the window edge; edge-to-edge panes carry it on the window edge with
 /// the native corner.
 struct SettingsStudioPreviewOutline: View {
-    let appearance: GeneralSettingsStore.Snapshot.Appearance
+    let controller: SettingsController
     @ObservedObject private var paneSettings = SplitPaneLabelSettings.shared
 
     var body: some View {
-        if appearance.windowBorderEnabled {
+        if controller.windowBorderEnabled {
             let placement = WindowBorderRenderingPolicy.windowOutlinePlacement(
                 panesAreFramed: paneSettings.paneStyle == .comfortable,
                 browserSplitVisible: false
             )
             let framed = placement == .paneGrid
             WindowBorderOverlay(
-                gradient: appearance.windowBorderFocusedGradient,
-                width: appearance.windowBorderWidth,
-                radius: appearance.windowBorderRadius,
+                gradient: controller.windowBorderFocusedGradient,
+                width: controller.windowBorderWidth,
+                radius: controller.windowBorderRadius,
                 chromeMode: .native,
                 isFocused: true,
                 useDashedUnfocusedStyle: false,
-                effects: appearance.windowBorderEffects
+                effects: controller.windowBorderEffects
             )
             .paneBorder(framed: framed)
             .padding(framed ? YENDesignTokens.paneInset : 0)
@@ -254,7 +251,7 @@ struct SettingsStudioPreviewOutline: View {
 
 /// The floating glass dock: every theme in the catalog as a swatch.
 struct SettingsStudioThemeDock: View {
-    @ObservedObject var store: ThemesSettingsStore
+    let controller: SettingsController
 
     /// Ten swatches a row: the 20-theme catalog fills two rows.
     private let columns = Array(
@@ -264,14 +261,14 @@ struct SettingsStudioThemeDock: View {
 
     private func isSelected(_ theme: ThemeInfo) -> Bool {
         SettingsController.themeSelectionMatches(
-            selectedTheme: store.snapshot.selectedTheme,
+            selectedTheme: controller.selectedTheme,
             catalogThemeName: theme.name
         )
     }
 
     var body: some View {
-        let themes = store.snapshot.themes
-        let current = SettingsStudioTheme.resolve(selectedTheme: store.snapshot.selectedTheme, in: themes)
+        let themes = controller.availableThemes
+        let current = SettingsStudioTheme.resolve(selectedTheme: controller.selectedTheme, in: themes)
 
         VStack(alignment: .leading, spacing: SettingsSpacing.dockHeaderSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: SettingsSpacing.controlSpacing) {
@@ -282,14 +279,14 @@ struct SettingsStudioThemeDock: View {
                 Text("· \(themes.count) themes")
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                if store.snapshot.isThemeCatalogLoading {
+                if controller.isThemeCatalogLoading {
                     ProgressView().controlSize(.small)
                 }
             }
             .font(SettingsTypography.dockTitle)
 
             if themes.isEmpty {
-                Text(store.snapshot.isThemeCatalogLoading ? "Loading themes…" : "No themes found.")
+                Text(controller.isThemeCatalogLoading ? "Loading themes…" : "No themes found.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -298,7 +295,7 @@ struct SettingsStudioThemeDock: View {
                         SettingsStudioThemeSwatch(
                             theme: theme,
                             isSelected: isSelected(theme),
-                            action: { store.applyTheme(theme) }
+                            action: { controller.applyTheme(theme) }
                         )
                     }
                 }

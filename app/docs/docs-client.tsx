@@ -894,7 +894,7 @@ function SettingsSection() {
 	);
 }
 
-// Source: yen-terminal/overlays/macos/Sources/Features/TabSidebar/; Settings/WorkspaceSettingsStore.swift.
+// Source: yen-terminal/overlays/macos/Sources/Features/TabSidebar/; Settings/SettingsController.swift.
 function TabSidebarSection() {
 	return (
 		<DocSection id="tab-sidebar" title="Tab Sidebar">
@@ -946,7 +946,7 @@ function TabSidebarSection() {
 	);
 }
 
-// Source: Splits/{TerminalSplitTreeView,SplitPaneLabelState}.swift; Settings/WorkspaceSettingsStore.swift.
+// Source: Splits/{TerminalSplitTreeView,SplitPaneLabelState}.swift; Settings/SettingsController.swift.
 function SplitPaneLabelsSection() {
 	return (
 		<DocSection id="split-pane-labels" title="Split Pane Labels">

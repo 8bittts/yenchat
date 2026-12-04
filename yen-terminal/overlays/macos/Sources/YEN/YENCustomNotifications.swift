@@ -22,21 +22,6 @@ extension Notification.Name {
     /// Configuration was reloaded (via signal, menu action, or Settings panel). Shows toast notification.
     static let yenConfigDidReload = Notification.Name("com.yenchat.yen.configDidReload")
 
-    /// Theme-tab state changed inside SettingsController.
-    static let yenThemesSettingsDidChange = Notification.Name("com.yenchat.yen.themesSettingsDidChange")
-
-    /// Keyboard-tab state changed inside SettingsController.
-    static let yenKeyboardSettingsDidChange = Notification.Name("com.yenchat.yen.keyboardSettingsDidChange")
-
-    /// Sounds-tab state changed inside SettingsController.
-    static let yenSoundsSettingsDidChange = Notification.Name("com.yenchat.yen.soundsSettingsDidChange")
-
-    /// General-tab state changed inside SettingsController.
-    static let yenGeneralSettingsDidChange = Notification.Name("com.yenchat.yen.generalSettingsDidChange")
-
-    /// Workspace-tab state changed inside SettingsController.
-    static let yenWorkspaceSettingsDidChange = Notification.Name("com.yenchat.yen.workspaceSettingsDidChange")
-
     /// Screenshot status changed. Shows toast notification with best-available outcome detail.
     static let yenScreenshotCopied = Notification.Name("com.yenchat.yen.screenshotCopied")
 

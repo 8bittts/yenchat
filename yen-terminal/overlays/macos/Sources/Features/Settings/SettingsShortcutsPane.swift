@@ -1,5 +1,4 @@
 import SwiftUI
-import Combine
 
 // MARK: - Groups
 
@@ -98,91 +97,27 @@ struct SettingsShortcutsCatalog {
     }
 }
 
-/// Follows `KeyboardSettingsStore` through its publisher and never through a
-/// view closure.
-///
-/// A single-parameter `onChange` closure captures values from BEFORE the
-/// change, so a catalog rebuilt there stayed one update behind: empty on the
-/// first visit, and unchanged after a record or a reset.
-@MainActor
-final class SettingsShortcutsCatalogModel: ObservableObject {
-    @Published private(set) var catalog: SettingsShortcutsCatalog
-    private var entryIdentities: [KeyboardSettingsStore.Snapshot.EntryIdentity]
-    private var storeSubscription: AnyCancellable?
-
-    init(entries: [KeybindEntry]) {
-        catalog = SettingsShortcutsCatalog.build(from: entries)
-        entryIdentities = entries.map(KeyboardSettingsStore.Snapshot.EntryIdentity.init)
-    }
-
-    /// Idempotent. Applies the store's current snapshot at once, so entries
-    /// that loaded between `init` and the first appearance are not missed.
-    func follow(_ store: KeyboardSettingsStore) {
-        guard storeSubscription == nil else { return }
-        apply(store.snapshot)
-        storeSubscription = store.$snapshot.sink { [weak self] snapshot in
-            self?.apply(snapshot)
-        }
-    }
-
-    private func apply(_ snapshot: KeyboardSettingsStore.Snapshot) {
-        guard snapshot.entryIdentities != entryIdentities else { return }
-        entryIdentities = snapshot.entryIdentities
-        catalog = SettingsShortcutsCatalog.build(from: snapshot.keybindEntries)
-    }
-}
-
 // MARK: - Pane
 
 /// The Shortcuts pane: a group switcher and the shortcuts in that group.
 /// Click a shortcut to record a new one.
 struct SettingsShortcutsPane: View {
-    private let controller: SettingsController
-    @StateObject private var store: KeyboardSettingsStore
-    @StateObject private var model: SettingsShortcutsCatalogModel
+    let controller: SettingsController
     @State private var group: SettingsShortcutGroup = .terminal
     @State private var recordingStableId: String?
 
     static let footer =
         "Click a shortcut, then press the new keys. A shortcut needs ⌘, ⌃, or ⌥. Locked shortcuts belong to YEN."
 
-    init(controller: SettingsController) {
-        self.controller = controller
-        _store = StateObject(wrappedValue: KeyboardSettingsStore(controller: controller))
-        _model = StateObject(wrappedValue: SettingsShortcutsCatalogModel(entries: controller.keybindEntries))
-    }
-
-#if DEBUG
-    /// Drives the same store-following path the pane uses, so a test can change
-    /// the controller and read the rows the pane would draw.
-    @MainActor
-    final class _TestCatalogProbe {
-        private let store: KeyboardSettingsStore
-        private let model: SettingsShortcutsCatalogModel
-
-        init(controller: SettingsController) {
-            store = KeyboardSettingsStore(controller: controller)
-            model = SettingsShortcutsCatalogModel(entries: controller.keybindEntries)
-            model.follow(store)
-        }
-
-        var stableIDs: [String] { model.catalog.entries.map(\.stableId) }
-
-        func currentTriggerDisplay(stableId: String) -> String? {
-            model.catalog.entries.first(where: { $0.stableId == stableId })?.currentTrigger.displayString
-        }
-
-        var duplicateStableIDs: Set<String> { model.catalog.duplicateStableIDs }
-    }
-#endif
-
     private func stopRecording() {
         recordingStableId = nil
-        store.setKeyboardRecordingActive(false)
+        controller.keyboardRecordingActive = false
     }
 
     var body: some View {
-        let catalog = model.catalog
+        // Built from the controller's list on every pass, so the rows can never
+        // be one update behind it.
+        let catalog = SettingsShortcutsCatalog.build(from: controller.keybindEntries)
         let rows = catalog.entriesByGroup[group] ?? []
 
         VStack(spacing: 0) {
@@ -195,11 +130,11 @@ struct SettingsShortcutsPane: View {
             .padding(.top, SettingsSpacing.headerBottom)
 
             SettingsStudioForm {
-                if store.snapshot.keybindReloadPending {
+                if controller.keybindReloadPending {
                     Section {
                         LabeledContent {
                             Button(
-                                store.snapshot.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
+                                controller.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
                                 action: stopRecording
                             )
                         } label: {
@@ -253,11 +188,10 @@ struct SettingsShortcutsPane: View {
             }
         }
         .onAppear {
-            model.follow(store)
-            store.setKeyboardRecordingActive(recordingStableId != nil)
+            controller.keyboardRecordingActive = recordingStableId != nil
         }
         .onChange(of: recordingStableId) { _, newValue in
-            store.setKeyboardRecordingActive(newValue != nil)
+            controller.keyboardRecordingActive = newValue != nil
         }
         .onChange(of: group) {
             // A recorder in a group that is no longer on screen must not keep

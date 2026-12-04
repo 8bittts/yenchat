@@ -735,7 +735,7 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = false
 
         #expect(controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(!controller.pendingKeybindReloadForTesting)
+        #expect(!controller.keybindReloadPending)
     }
 
     @Test func configReloadDefersKeybindRefreshWhileRecorderIsActive() {
@@ -747,12 +747,12 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = true
 
         #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.pendingKeybindReloadForTesting)
+        #expect(controller.keybindReloadPending)
         #expect(!controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
 
         controller.keyboardRecordingActive = false
         #expect(controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
-        #expect(!controller.pendingKeybindReloadForTesting)
+        #expect(!controller.keybindReloadPending)
     }
 
     @Test func endingKeyboardRecordingSchedulesDeferredReloadWhenRefreshIsPending() {
@@ -767,12 +767,12 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = true
 
         #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.pendingKeybindReloadForTesting)
+        #expect(controller.keybindReloadPending)
         #expect(!controller._testHasDeferredKeybindReloadTask)
 
         controller.keyboardRecordingActive = false
 
-        #expect(!controller.pendingKeybindReloadForTesting)
+        #expect(!controller.keybindReloadPending)
         #expect(controller._testHasDeferredKeybindReloadTask)
     }
 
@@ -786,7 +786,7 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = true
 
         #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPendingForUI)
+        #expect(controller.keybindReloadPending)
         #expect(controller.statusMessage == "Config changed; list refreshes after recording.")
         #expect(controller.statusSeverity == .info)
     }
@@ -800,11 +800,11 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = false
 
         #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.pendingKeybindReloadForTesting)
+        #expect(controller.keybindReloadPending)
 
         controller.selectedSettingsPane = .shortcuts
         #expect(controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
-        #expect(!controller.pendingKeybindReloadForTesting)
+        #expect(!controller.keybindReloadPending)
     }
 
     @Test func selectingShortcutsPaneSchedulesDeferredReloadForPendingKeybindRefresh() {
@@ -819,12 +819,12 @@ struct SettingsWindowLifecycleTests {
         controller.keyboardRecordingActive = false
 
         #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.pendingKeybindReloadForTesting)
+        #expect(controller.keybindReloadPending)
         #expect(!controller._testHasDeferredKeybindReloadTask)
 
         controller.selectedSettingsPane = .shortcuts
 
-        #expect(!controller.pendingKeybindReloadForTesting)
+        #expect(!controller.keybindReloadPending)
         #expect(controller._testHasDeferredKeybindReloadTask)
     }
 

@@ -6,7 +6,7 @@ import AppKit
 /// stored state stays private while the coordinator owns all preview
 /// bookkeeping (in-flight debounce, snapshot-of-original config, pending
 /// selection). Every member is `@MainActor`-isolated because preview writes
-/// config.yen and mutates `@Published` UI state.
+/// config.yen and mutates observed UI state.
 @MainActor
 protocol ThemePreviewHost: AnyObject {
     var themePreviewConfigPath: String { get }

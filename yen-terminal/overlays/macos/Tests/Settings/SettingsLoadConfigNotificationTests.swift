@@ -5,7 +5,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsLoadConfigNotificationTests {
-    @Test func loadConfigPublishesCoalescedSectionNotificationsInFirstMutationOrder() throws {
+    @Test func loadConfigTellsTheTerminalOnceWithTheLoadedValues() throws {
         try withIsolatedSettingsNotificationContext { controller, configURL in
             controller.applyConfigContentsForTesting(
                 """
@@ -29,16 +29,13 @@ struct SettingsLoadConfigNotificationTests {
 
             let keybindEntryCount = controller.keybindEntries.count
             let expectedEvents: [SettingsNotificationEvent] = [
-                event(.general, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
-                event(.sounds, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
                 event(.terminalPresentation, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
-                event(.themes, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
             ]
             #expect(recorder.events == expectedEvents)
         }
     }
 
-    @Test func resetAllSettingsPublishesCoalescedSectionNotificationsInFirstMutationOrder() throws {
+    @Test func resetAllSettingsTellsTheTerminalOnceWithTheDefaults() throws {
         try withIsolatedSettingsNotificationContext { controller, _ in
             controller.applyConfigContentsForTesting(
                 """
@@ -57,11 +54,7 @@ struct SettingsLoadConfigNotificationTests {
             controller.resetAllSettingsToDefaultsForTesting()
 
             let expectedEvents: [SettingsNotificationEvent] = [
-                event(.general, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.sounds, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
                 event(.terminalPresentation, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.themes, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.keyboard, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
             ]
             #expect(recorder.events == expectedEvents)
         }
@@ -159,11 +152,6 @@ struct SettingsLoadConfigNotificationTests {
 private enum SettingsNotificationKind: String, Equatable, CustomStringConvertible {
     case terminalPresentation
     case splitPaneLabel
-    case workspace
-    case general
-    case sounds
-    case themes
-    case keyboard
 
     var description: String { rawValue }
 }
@@ -229,11 +217,6 @@ private final class SettingsNotificationRecorder {
         let notifications: [(Notification.Name, SettingsNotificationKind)] = [
             (.yenTerminalPresentationSettingsDidChange, .terminalPresentation),
             (.yenSplitPaneLabelSettingsDidChange, .splitPaneLabel),
-            (.yenWorkspaceSettingsDidChange, .workspace),
-            (.yenGeneralSettingsDidChange, .general),
-            (.yenSoundsSettingsDidChange, .sounds),
-            (.yenThemesSettingsDidChange, .themes),
-            (.yenKeyboardSettingsDidChange, .keyboard),
         ]
 
         observers = notifications.map { name, kind in

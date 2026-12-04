@@ -143,14 +143,10 @@ enum SettingsPane: String, CaseIterable {
 /// of the inspector only while the controller has something to report.
 struct SettingsPanel: View {
     let controller: SettingsController
-    @StateObject private var general: GeneralSettingsStore
-    @StateObject private var themes: ThemesSettingsStore
     @State private var selectedPane: SettingsPane
 
     init(controller: SettingsController) {
         self.controller = controller
-        _general = StateObject(wrappedValue: GeneralSettingsStore(controller: controller))
-        _themes = StateObject(wrappedValue: ThemesSettingsStore(controller: controller))
         _selectedPane = State(initialValue: controller.selectedSettingsPane)
     }
 
@@ -169,21 +165,16 @@ struct SettingsPanel: View {
 
     var body: some View {
         let previewTheme = SettingsStudioTheme.resolve(
-            selectedTheme: themes.snapshot.selectedTheme,
-            in: themes.snapshot.themes
+            selectedTheme: controller.selectedTheme,
+            in: controller.availableThemes
         )
         ZStack(alignment: .bottomLeading) {
-            SettingsStudioPreview(
-                appearance: general.snapshot.appearance,
-                font: general.snapshot.font,
-                cursor: general.snapshot.cursor,
-                theme: previewTheme
-            )
+            SettingsStudioPreview(controller: controller, theme: previewTheme)
             .ignoresSafeArea()
 
             // Inside the safe area, so the outline starts below the titlebar band
             // as it does over a terminal window's content.
-            SettingsStudioPreviewOutline(appearance: general.snapshot.appearance)
+            SettingsStudioPreviewOutline(controller: controller)
 
             // A quiet label beside the traffic lights, in the preview's own dim
             // text color so it reads on light and dark themes. The top safe-area
@@ -205,7 +196,7 @@ struct SettingsPanel: View {
             GlassEffectContainer(spacing: SettingsSpacing.glassBlendDistance) {
                 ZStack(alignment: .bottomLeading) {
                     if selectedPane == .appearance {
-                        SettingsStudioThemeDock(store: themes)
+                        SettingsStudioThemeDock(controller: controller)
                             .padding(.leading, SettingsSpacing.floatingInset)
                             .padding(.bottom, SettingsSpacing.floatingInset)
                             .padding(
@@ -215,11 +206,7 @@ struct SettingsPanel: View {
                             )
                     }
 
-                    SettingsStudioInspector(
-                        controller: controller,
-                        general: general,
-                        selection: paneSelection
-                    )
+                    SettingsStudioInspector(controller: controller, selection: paneSelection)
                     .frame(width: SettingsSpacing.inspectorWidth)
                     .padding(SettingsSpacing.floatingInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -244,7 +231,6 @@ struct SettingsPanel: View {
 /// The floating glass inspector: a pane switcher, the pane title, and the form.
 struct SettingsStudioInspector: View {
     let controller: SettingsController
-    @ObservedObject var general: GeneralSettingsStore
     @Binding var selection: SettingsPane
 
     var body: some View {
@@ -272,9 +258,9 @@ struct SettingsStudioInspector: View {
             Group {
                 switch selection {
                 case .appearance:
-                    SettingsAppearancePane(store: general)
+                    SettingsAppearancePane(controller: controller)
                 case .general:
-                    SettingsGeneralPane(controller: controller, general: general)
+                    SettingsGeneralPane(controller: controller)
                 case .notifications:
                     SettingsNotificationsPane(controller: controller)
                 case .dictation:

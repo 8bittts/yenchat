@@ -71,8 +71,14 @@ struct SettingsShellControlsTests {
             #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) != nil)
             #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
             #expect(controller.launchAtLogin)
+            // Neither value is stored in the model, so each row must be told.
+            let sessionsRow = SettingsObservationProbe { _ = controller.persistentSessionsEnabled }
+            let loginRow = SettingsObservationProbe { _ = controller.launchAtLogin }
 
             controller.resetAllSettingsToDefaultsForTesting()
+
+            #expect(sessionsRow.wasTold)
+            #expect(loginRow.wasTold)
 
             // Keep Sessions Running returns to the default of this build.
             #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) == nil)
@@ -304,9 +310,11 @@ struct SettingsShellControlsTests {
     }
 }
 
+/// A login item that never touches the system. A test sets `status` to act as
+/// System Settings.
 @MainActor
-private final class FakeLoginItemService: LoginItemService {
-    private(set) var status: SMAppService.Status
+final class FakeLoginItemService: LoginItemService {
+    var status: SMAppService.Status
     private(set) var registerCount = 0
     private(set) var unregisterCount = 0
 

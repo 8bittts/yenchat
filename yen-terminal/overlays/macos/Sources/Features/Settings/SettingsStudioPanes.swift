@@ -220,7 +220,7 @@ enum SettingsBorderRow: CaseIterable, Identifiable {
 }
 
 struct SettingsAppearancePane: View {
-    @ObservedObject var store: GeneralSettingsStore
+    @Bindable var controller: SettingsController
 
     static let opacityFooter = "Opacity applies the next time you open YEN."
     static let fontSizeRange: ClosedRange<Double> = 8...32
@@ -268,13 +268,9 @@ struct SettingsAppearancePane: View {
     }
 
     var body: some View {
-        let font = store.snapshot.font
-        let cursor = store.snapshot.cursor
-        let appearance = store.snapshot.appearance
-
         SettingsStudioForm {
             Section("Text") {
-                if font.fonts.isEmpty {
+                if controller.availableFonts.isEmpty {
                     // The font catalog is scanned off the main thread.
                     LabeledContent("Font") {
                         Text("Loading…").foregroundStyle(.secondary)
@@ -282,9 +278,9 @@ struct SettingsAppearancePane: View {
                 } else {
                     Picker(
                         "Font",
-                        selection: Binding(get: { font.fontFamily }, set: { store.setFontFamily($0) })
+                        selection: $controller.fontFamily
                     ) {
-                        ForEach(font.fonts, id: \.self) { family in
+                        ForEach(controller.availableFonts, id: \.self) { family in
                             Text(family).tag(family)
                         }
                     }
@@ -293,14 +289,14 @@ struct SettingsAppearancePane: View {
                 LabeledContent("Size") {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
                         Slider(
-                            value: Binding(get: { font.fontSize }, set: { store.setFontSize($0) }),
+                            value: $controller.fontSize,
                             in: Self.fontSizeRange,
                             step: 1
                         )
                         .frame(width: SettingsSpacing.inlineSliderWidth)
                         .accessibilityLabel("Font Size")
-                        .accessibilityValue("\(Int(font.fontSize)) points")
-                        SettingsStudioValueText(text: "\(Int(font.fontSize)) pt")
+                        .accessibilityValue("\(Int(controller.fontSize)) points")
+                        SettingsStudioValueText(text: "\(Int(controller.fontSize)) pt")
                     }
                 }
             }
@@ -308,7 +304,7 @@ struct SettingsAppearancePane: View {
             Section("Cursor") {
                 Picker(
                     "Style",
-                    selection: Binding(get: { cursor.cursorStyle }, set: { store.setCursorStyle($0) })
+                    selection: $controller.cursorStyle
                 ) {
                     ForEach(TerminalCursorStyle.allCases, id: \.self) { style in
                         Text(style.title).tag(style)
@@ -317,7 +313,7 @@ struct SettingsAppearancePane: View {
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Cursor Style")
 
-                Toggle("Blink", isOn: Binding(get: { cursor.cursorBlink }, set: { store.setCursorBlink($0) }))
+                Toggle("Blink", isOn: $controller.cursorBlink)
                     .accessibilityLabel("Cursor Blink")
             }
 
@@ -325,66 +321,60 @@ struct SettingsAppearancePane: View {
                 LabeledContent("Opacity") {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
                         Slider(
-                            value: Binding(
-                                get: { appearance.backgroundOpacity },
-                                set: { store.setBackgroundOpacity($0) }
-                            ),
+                            value: $controller.backgroundOpacity,
                             in: Self.opacityRange,
                             step: 0.05
                         )
                         .frame(width: SettingsSpacing.inlineSliderWidth)
                         .accessibilityLabel("Background Opacity")
-                        SettingsStudioValueText(text: "\(Int((appearance.backgroundOpacity * 100).rounded()))%")
+                        SettingsStudioValueText(text: "\(Int((controller.backgroundOpacity * 100).rounded()))%")
                     }
                 }
 
                 LabeledContent("Padding") {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
-                        SettingsStudioValueText(text: "\(appearance.windowPaddingX) pt")
+                        SettingsStudioValueText(text: "\(controller.windowPaddingX) pt")
                         Stepper(
                             "Padding",
                             value: Binding(
-                                get: { appearance.windowPaddingX },
+                                get: { controller.windowPaddingX },
                                 set: { value in
                                     // One control sets both axes.
-                                    store.setWindowPaddingX(value)
-                                    store.setWindowPaddingY(value)
+                                    controller.windowPaddingX = value
+                                    controller.windowPaddingY = value
                                 }
                             ),
                             in: Self.paddingRange,
                             step: Self.paddingStep
                         )
                         .labelsHidden()
-                        .accessibilityValue("\(appearance.windowPaddingX) points")
+                        .accessibilityValue("\(controller.windowPaddingX) points")
                     }
                 }
 
                 LabeledContent {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
-                        if appearance.hasBackgroundImage {
-                            Button("Remove") { store.removeBackgroundImage() }
+                        if controller.hasBackgroundImage {
+                            Button("Remove") { controller.removeBackgroundImage() }
                         }
-                        Button(appearance.hasBackgroundImage ? "Replace…" : "Choose…") {
-                            store.importBackgroundImage()
+                        Button(controller.hasBackgroundImage ? "Replace…" : "Choose…") {
+                            controller.importBackgroundImage()
                         }
                     }
                 } label: {
                     SettingsStudioLabel(
                         title: "Background Image",
-                        hint: appearance.hasBackgroundImage ? appearance.backgroundImageDisplayTitle : ""
+                        hint: controller.hasBackgroundImage ? controller.backgroundImageDisplayTitle : ""
                     )
                 }
 
-                if !appearance.backgroundImageIssueDescription.isEmpty {
-                    SettingsStudioCaution(text: appearance.backgroundImageIssueDescription)
+                if !controller.backgroundImageIssueDescription.isEmpty {
+                    SettingsStudioCaution(text: controller.backgroundImageIssueDescription)
                 }
 
-                if appearance.hasBackgroundImage {
+                if controller.hasBackgroundImage {
                     Picker(
-                        selection: Binding(
-                            get: { appearance.backgroundImageScope },
-                            set: { store.setBackgroundImageScope($0) }
-                        )
+                        selection: $controller.backgroundImageScope
                     ) {
                         Text("Each Pane").tag(BackgroundImageScope.eachSplit)
                         Text("Whole Window").tag(BackgroundImageScope.wholeWindow)
@@ -403,42 +393,33 @@ struct SettingsAppearancePane: View {
             // eight rows open under it.
             Section {
                 Toggle(
-                    isOn: Binding(
-                        get: { appearance.windowBorderEnabled },
-                        set: { store.setWindowBorderEnabled($0) }
-                    )
+                    isOn: $controller.windowBorderEnabled
                 ) {
                     SettingsStudioLabel(
                         title: "Border",
-                        hint: Self.borderHint(scope: appearance.windowBorderScope)
+                        hint: Self.borderHint(scope: controller.windowBorderScope)
                     )
                 }
 
                 ForEach(
                     Self.borderRows(
-                        enabled: appearance.windowBorderEnabled,
-                        sparkEnabled: appearance.windowBorderEffects.sparkEnabled,
-                        auraEnabled: appearance.windowBorderEffects.auraEnabled
+                        enabled: controller.windowBorderEnabled,
+                        sparkEnabled: controller.windowBorderEffects.sparkEnabled,
+                        auraEnabled: controller.windowBorderEffects.auraEnabled
                     )
                 ) { row in
-                    borderRow(row, appearance: appearance)
+                    borderRow(row)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func borderRow(
-        _ row: SettingsBorderRow,
-        appearance: GeneralSettingsStore.Snapshot.Appearance
-    ) -> some View {
+    private func borderRow(_ row: SettingsBorderRow) -> some View {
         switch row {
         case .color:
             Picker(
-                selection: Binding(
-                    get: { appearance.windowBorderColorMode },
-                    set: { store.setWindowBorderColorMode($0) }
-                )
+                selection: $controller.windowBorderColorMode
             ) {
                 Text("Theme").tag(WindowBorderColorMode.matchTheme)
                 Text("Accent").tag(WindowBorderColorMode.manual)
@@ -450,15 +431,15 @@ struct SettingsAppearancePane: View {
 
             // The theme has no usable accent colors, so the border draws
             // the accent palette instead.
-            if appearance.windowBorderColorMode == .matchTheme,
-               appearance.windowBorderMatchThemeUsesManualFallback {
-                SettingsStudioCaution(text: appearance.windowBorderMatchThemeStatusMessage)
+            if controller.windowBorderColorMode == .matchTheme,
+               controller.windowBorderMatchThemeUsesManualFallback {
+                SettingsStudioCaution(text: controller.windowBorderMatchThemeStatusMessage)
             }
         case .scope:
             Picker(
                 selection: Binding(
-                    get: { SettingsBorderScopeChoice(scope: appearance.windowBorderScope) },
-                    set: { store.setWindowBorderScope($0.scope) }
+                    get: { SettingsBorderScopeChoice(scope: controller.windowBorderScope) },
+                    set: { controller.windowBorderScope = $0.scope }
                 )
             ) {
                 ForEach(SettingsBorderScopeChoice.allCases) { choice in
@@ -472,8 +453,8 @@ struct SettingsAppearancePane: View {
         case .weight:
             Picker(
                 selection: Binding(
-                    get: { SettingsBorderWeight.nearest(to: appearance.windowBorderWidth) },
-                    set: { store.setWindowBorderWidth($0.rawValue) }
+                    get: { SettingsBorderWeight.nearest(to: controller.windowBorderWidth) },
+                    set: { controller.windowBorderWidth = $0.rawValue }
                 )
             ) {
                 ForEach(SettingsBorderWeight.allCases) { weight in
@@ -487,8 +468,8 @@ struct SettingsAppearancePane: View {
         case .spark:
             Toggle(
                 isOn: Binding(
-                    get: { appearance.windowBorderEffects.sparkEnabled },
-                    set: { store.setWindowBorderSparkEnabled($0) }
+                    get: { controller.windowBorderEffects.sparkEnabled },
+                    set: { controller.windowBorderSparkEnabled = $0 }
                 )
             ) {
                 SettingsStudioLabel(
@@ -508,8 +489,8 @@ struct SettingsAppearancePane: View {
                         SettingsSegment(value: $0, title: $0.displayName)
                     },
                     selection: Binding(
-                        get: { appearance.windowBorderEffects.sparkSpeed },
-                        set: { store.setWindowBorderSparkSpeed($0) }
+                        get: { controller.windowBorderEffects.sparkSpeed },
+                        set: { controller.windowBorderSparkSpeed = $0 }
                     )
                 )
                 .padding(.leading, SettingsSpacing.childIndent)
@@ -517,8 +498,8 @@ struct SettingsAppearancePane: View {
         case .aura:
             Toggle(
                 isOn: Binding(
-                    get: { appearance.windowBorderEffects.auraEnabled },
-                    set: { store.setWindowBorderAuraEnabled($0) }
+                    get: { controller.windowBorderEffects.auraEnabled },
+                    set: { controller.windowBorderAuraEnabled = $0 }
                 )
             ) {
                 SettingsStudioLabel(
@@ -531,8 +512,8 @@ struct SettingsAppearancePane: View {
         case .auraColor:
             ColorPicker(
                 selection: Binding(
-                    get: { appearance.windowBorderEffects.auraColor },
-                    set: { store.setWindowBorderAuraColor($0) }
+                    get: { controller.windowBorderEffects.auraColor },
+                    set: { controller.windowBorderAuraColorHex = WindowBorderPreferences.auraColorHex(from: $0) }
                 ),
                 supportsOpacity: false
             ) {
@@ -542,8 +523,8 @@ struct SettingsAppearancePane: View {
         case .auraPulse:
             Picker(
                 selection: Binding(
-                    get: { appearance.windowBorderEffects.auraPulse },
-                    set: { store.setWindowBorderAuraPulse($0) }
+                    get: { controller.windowBorderEffects.auraPulse },
+                    set: { controller.windowBorderAuraPulse = $0 }
                 )
             ) {
                 ForEach(WindowBorderAuraPulse.allCases) { pulse in
@@ -578,9 +559,7 @@ enum SettingsTabSidebarChoice: String, CaseIterable, Identifiable {
 }
 
 struct SettingsGeneralPane: View {
-    let controller: SettingsController
-    @ObservedObject var general: GeneralSettingsStore
-    @StateObject private var workspace: WorkspaceSettingsStore
+    @Bindable var controller: SettingsController
     @State private var sessionCount = 0
 
     static let loginApprovalText =
@@ -590,12 +569,6 @@ struct SettingsGeneralPane: View {
     static let tabSidebarHint = "Lists tabs with their folder and Git branch."
     static let linksHint = "Web links from the terminal open in the built-in browser."
     static let scratchpadAction = "yen_toggle_scratchpad"
-
-    init(controller: SettingsController, general: GeneralSettingsStore) {
-        self.controller = controller
-        self.general = general
-        _workspace = StateObject(wrappedValue: WorkspaceSettingsStore(controller: controller))
-    }
 
     /// The Scratchpad shortcut as it is bound now, or its default before the
     /// shortcut list has loaded.
@@ -607,13 +580,13 @@ struct SettingsGeneralPane: View {
     private func setTabSidebar(_ choice: SettingsTabSidebarChoice) {
         switch choice {
         case .off:
-            workspace.setTabSidebarEnabled(false)
+            controller.tabSidebarEnabled = false
         case .floating:
-            workspace.setTabSidebarPresentationMode(.transient)
-            workspace.setTabSidebarEnabled(true)
+            controller.tabSidebarPresentationMode = .transient
+            controller.tabSidebarEnabled = true
         case .docked:
-            workspace.setTabSidebarPresentationMode(.persistent)
-            workspace.setTabSidebarEnabled(true)
+            controller.tabSidebarPresentationMode = .persistent
+            controller.tabSidebarEnabled = true
         }
     }
 
@@ -625,33 +598,29 @@ struct SettingsGeneralPane: View {
     }
 
     var body: some View {
-        let startup = general.snapshot.startup
-        let behavior = general.snapshot.behavior
-        let space = workspace.snapshot
-
         SettingsStudioForm {
             Section {
                 Toggle(
                     "Open YEN at Login",
-                    isOn: Binding(get: { startup.launchAtLogin }, set: { general.setLaunchAtLogin($0) })
+                    isOn: $controller.launchAtLogin
                 )
 
                 // macOS can hold a login item for approval while the switch reads on.
-                if startup.launchAtLoginNeedsApproval {
+                if controller.launchAtLoginNeedsApproval {
                     VStack(alignment: .leading, spacing: SettingsSpacing.controlSpacing) {
                         SettingsStudioCaution(text: Self.loginApprovalText)
-                        Button("Open Login Items…") { general.openLoginItemsSettings() }
+                        Button("Open Login Items…") { controller.openLoginItemsSettings() }
                     }
                 }
 
                 Toggle(
-                    isOn: Binding(get: { behavior.copyOnSelect }, set: { general.setCopyOnSelect($0) })
+                    isOn: $controller.copyOnSelect
                 ) {
                     SettingsStudioLabel(title: "Copy on Select", hint: Self.copyOnSelectHint)
                 }
 
                 Toggle(
-                    isOn: Binding(get: { behavior.persistentSessions }, set: { general.setPersistentSessions($0) })
+                    isOn: $controller.persistentSessionsEnabled
                 ) {
                     SettingsStudioLabel(title: "Keep Sessions Running", hint: Self.persistentSessionsHint)
                 }
@@ -672,10 +641,7 @@ struct SettingsGeneralPane: View {
 
                 Picker(
                     "Scroll Bar",
-                    selection: Binding(
-                        get: { behavior.scrollbarVisibility },
-                        set: { general.setScrollbarVisibility($0) }
-                    )
+                    selection: $controller.scrollbarVisibility
                 ) {
                     ForEach(TerminalScrollbarVisibility.allCases, id: \.self) { visibility in
                         Text(visibility.title).tag(visibility)
@@ -688,8 +654,8 @@ struct SettingsGeneralPane: View {
                     selection: Binding(
                         get: {
                             SettingsTabSidebarChoice(
-                                enabled: space.tabSidebarEnabled,
-                                mode: space.tabSidebarPresentationMode
+                                enabled: controller.tabSidebarEnabled,
+                                mode: controller.tabSidebarPresentationMode
                             )
                         },
                         set: { setTabSidebar($0) }
@@ -704,10 +670,7 @@ struct SettingsGeneralPane: View {
                 .accessibilityLabel("Tab Sidebar")
 
                 Toggle(
-                    isOn: Binding(
-                        get: { space.scratchpadEnabled },
-                        set: { workspace.setScratchpadEnabled($0) }
-                    )
+                    isOn: $controller.scratchpadEnabled
                 ) {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
                         Text("Scratchpad")
@@ -722,10 +685,7 @@ struct SettingsGeneralPane: View {
             }
 
             Section("Panes") {
-                Picker("Pane Style", selection: Binding(
-                    get: { space.paneStyle },
-                    set: { workspace.setPaneStyle($0) }
-                )) {
+                Picker("Pane Style", selection: $controller.paneStyle) {
                     Text("Comfortable").tag(PaneStyle.comfortable)
                     Text("Compact").tag(PaneStyle.compact)
                 }
@@ -733,18 +693,12 @@ struct SettingsGeneralPane: View {
 
                 Toggle(
                     "Pane Labels",
-                    isOn: Binding(
-                        get: { space.splitPaneLabelsEnabled },
-                        set: { workspace.setSplitPaneLabelsEnabled($0) }
-                    )
+                    isOn: $controller.splitPaneLabelsEnabled
                 )
 
-                if space.splitPaneLabelsEnabled {
+                if controller.splitPaneLabelsEnabled {
                     Toggle(
-                        isOn: Binding(
-                            get: { space.splitPaneWorktreeNamingEnabled },
-                            set: { workspace.setSplitPaneWorktreeNamingEnabled($0) }
-                        )
+                        isOn: $controller.splitPaneWorktreeNamingEnabled
                     ) {
                         SettingsStudioLabel(title: "Name Panes After Their Worktree", isChild: true)
                     }
@@ -753,20 +707,14 @@ struct SettingsGeneralPane: View {
 
             Section("Links") {
                 Toggle(
-                    isOn: Binding(
-                        get: { space.browserTerminalLinkCaptureEnabled },
-                        set: { workspace.setBrowserTerminalLinkCaptureEnabled($0) }
-                    )
+                    isOn: $controller.browserTerminalLinkCaptureEnabled
                 ) {
                     SettingsStudioLabel(title: "Open Links in YEN", hint: Self.linksHint)
                 }
 
                 Toggle(
                     "Open the Browser in a Split",
-                    isOn: Binding(
-                        get: { space.browserSplitEnabled },
-                        set: { workspace.setBrowserSplitEnabled($0) }
-                    )
+                    isOn: $controller.browserSplitEnabled
                 )
             }
 
@@ -817,17 +765,13 @@ struct PersistentSessionsStatusRow: View {
 // MARK: - Notifications
 
 struct SettingsNotificationsPane: View {
-    @StateObject private var store: SoundsSettingsStore
+    @Bindable var controller: SettingsController
 
     static let permissionWarning =
         "Notifications are not allowed for YEN, so banners and alert sounds stay silent."
     static let noDeliveryWarning = "The bell and the notification are both off, so nothing happens."
     static let delayRange: ClosedRange<Int> = 0...999_999
     static let delayStep = 5
-
-    init(controller: SettingsController) {
-        _store = StateObject(wrappedValue: SoundsSettingsStore(controller: controller))
-    }
 
     static func serviceTitle(_ service: NotificationService) -> String {
         switch service {
@@ -860,25 +804,25 @@ struct SettingsNotificationsPane: View {
         return current.allowsSound ? current : .bannerAndSound
     }
 
-    private func chooseSound(_ selection: String, for preference: SoundsSettingsStore.Snapshot.NotificationServicePreference) {
+    private func chooseSound(_ selection: String, for preference: NotificationServicePreference) {
         let service = preference.service
-        store.setNotificationSoundSelection(selection, for: service)
+        controller.setNotificationSoundSelection(selection, for: service)
         guard selection != NotificationSoundManager.silentSelectionID else { return }
 
         let mode = Self.deliveryMode(afterChoosing: selection, current: preference.deliveryMode)
         if mode != preference.deliveryMode {
-            store.setNotificationSoundDeliveryMode(mode, for: service)
+            controller.setNotificationSoundDeliveryMode(mode, for: service)
         }
         let volume = preference.volume > 0 ? preference.volume : 1.0
         if volume != preference.volume {
-            store.setNotificationSoundVolume(volume, for: service)
+            controller.setNotificationSoundVolume(volume, for: service)
         }
-        store.previewSound(selection, volume: volume)
+        controller.previewSound(selection, volume: volume)
     }
 
     @ViewBuilder
     private func soundPicker(
-        for preference: SoundsSettingsStore.Snapshot.NotificationServicePreference,
+        for preference: NotificationServicePreference,
         sounds: [NotificationSoundOption]
     ) -> some View {
         let silent = NotificationSoundManager.silentSelectionID
@@ -903,45 +847,39 @@ struct SettingsNotificationsPane: View {
             // A stored sound this Mac no longer lists stays visible.
             if displayed != silent, !sounds.contains(where: { $0.id == displayed }),
                !NotificationSoundManager.builtInSounds.contains(where: { $0.id == displayed }) {
-                Text(store.displaySoundSelection(displayed)).tag(displayed)
+                Text(controller.displaySoundSelection(displayed)).tag(displayed)
             }
         }
         .accessibilityLabel("\(Self.serviceTitle(preference.service)) Alert Sound")
     }
 
     var body: some View {
-        let access = store.snapshot.notificationAccess
-        let command = store.snapshot.commandNotifications
-        let focus = store.snapshot.focusBehavior
-        let sounds = store.snapshot.notificationSoundLibrary.systemSounds
-        let notifies = command.notifyOnCommandFinish != .never
+        let sounds = controller.availableSystemSounds
+        let notifies = controller.notifyOnCommandFinish != .never
 
         SettingsStudioForm {
             Section {
                 LabeledContent("Notifications") {
                     HStack(spacing: SettingsSpacing.controlSpacing) {
                         SettingsStudioStatusLabel(
-                            isOK: access.authorizationAllowsDelivery,
-                            text: access.authorizationStatusLabel
+                            isOK: controller.notificationAuthorizationAllowsDelivery,
+                            text: controller.notificationAuthorizationStatusLabel
                         )
-                        if !access.authorizationAllowsDelivery {
-                            Button(access.authorizationActionTitle) {
-                                store.handleNotificationAuthorizationAction()
+                        if !controller.notificationAuthorizationAllowsDelivery {
+                            Button(controller.notificationAuthorizationActionTitle) {
+                                controller.handleNotificationAuthorizationAction()
                             }
-                            .accessibilityHint(access.authorizationActionHint)
+                            .accessibilityHint(controller.notificationAuthorizationActionHint)
                         }
                     }
                 }
-                .help(access.authorizationDetailLine)
+                .help(controller.notificationAuthorizationDetailLine)
             }
 
             Section("When a Command Finishes") {
                 Picker(
                     "Notify",
-                    selection: Binding(
-                        get: { command.notifyOnCommandFinish },
-                        set: { store.setNotifyOnCommandFinish($0) }
-                    )
+                    selection: $controller.notifyOnCommandFinish
                 ) {
                     ForEach(CommandFinishNotificationMode.allCases, id: \.self) { mode in
                         Text(mode.title).tag(mode)
@@ -951,52 +889,43 @@ struct SettingsNotificationsPane: View {
                 if notifies {
                     LabeledContent {
                         HStack(spacing: SettingsSpacing.controlSpacing) {
-                            SettingsStudioValueText(text: "\(command.notifyOnCommandFinishAfterSeconds) s")
+                            SettingsStudioValueText(text: "\(controller.notifyOnCommandFinishAfterSeconds) s")
                             Stepper(
                                 "Only After",
-                                value: Binding(
-                                    get: { command.notifyOnCommandFinishAfterSeconds },
-                                    set: { store.setNotifyOnCommandFinishAfterSeconds($0) }
-                                ),
+                                value: $controller.notifyOnCommandFinishAfterSeconds,
                                 in: Self.delayRange,
                                 step: Self.delayStep
                             )
                             .labelsHidden()
-                            .accessibilityValue("\(command.notifyOnCommandFinishAfterSeconds) seconds")
+                            .accessibilityValue("\(controller.notifyOnCommandFinishAfterSeconds) seconds")
                         }
                     } label: {
                         SettingsStudioLabel(title: "Only After", isChild: true)
                     }
 
                     Toggle(
-                        isOn: Binding(
-                            get: { command.notifyOnCommandFinishActionBell },
-                            set: { store.setNotifyOnCommandFinishActionBell($0) }
-                        )
+                        isOn: $controller.notifyOnCommandFinishActionBell
                     ) {
                         SettingsStudioLabel(title: "Ring the Terminal Bell", isChild: true)
                     }
 
                     Toggle(
-                        isOn: Binding(
-                            get: { command.notifyOnCommandFinishActionNotify },
-                            set: { store.setNotifyOnCommandFinishActionNotify($0) }
-                        )
+                        isOn: $controller.notifyOnCommandFinishActionNotify
                     ) {
                         SettingsStudioLabel(title: "Show a Notification", isChild: true)
                     }
 
-                    if command.notifyOnCommandFinish.needsPermissionWarning(
-                        notifyDeliveryEnabled: command.notifyOnCommandFinishActionNotify,
-                        bellDeliveryEnabled: command.notifyOnCommandFinishActionBell,
-                        notificationAuthorizationAllowsDelivery: command.notificationAuthorizationAllowsDelivery
+                    if controller.notifyOnCommandFinish.needsPermissionWarning(
+                        notifyDeliveryEnabled: controller.notifyOnCommandFinishActionNotify,
+                        bellDeliveryEnabled: controller.notifyOnCommandFinishActionBell,
+                        notificationAuthorizationAllowsDelivery: controller.notificationAuthorizationAllowsDelivery
                     ) {
                         SettingsStudioCaution(text: Self.permissionWarning)
                     }
 
-                    if command.notifyOnCommandFinish.needsDeliveryWarning(
-                        bellDeliveryEnabled: command.notifyOnCommandFinishActionBell,
-                        notificationDeliveryEnabled: command.notifyOnCommandFinishActionNotify
+                    if controller.notifyOnCommandFinish.needsDeliveryWarning(
+                        bellDeliveryEnabled: controller.notifyOnCommandFinishActionBell,
+                        notificationDeliveryEnabled: controller.notifyOnCommandFinishActionNotify
                     ) {
                         SettingsStudioCaution(text: Self.noDeliveryWarning)
                     }
@@ -1004,7 +933,7 @@ struct SettingsNotificationsPane: View {
             }
 
             Section("Alert Sounds") {
-                ForEach(store.snapshot.notificationServicePreferences) { preference in
+                ForEach(controller.notificationServicePreferences) { preference in
                     soundPicker(for: preference, sounds: sounds)
                 }
             }
@@ -1012,11 +941,11 @@ struct SettingsNotificationsPane: View {
             Section("While YEN Is Active") {
                 Toggle(
                     "Play Sounds",
-                    isOn: Binding(get: { focus.soundWhenFocused }, set: { store.setSoundWhenFocused($0) })
+                    isOn: $controller.soundWhenFocused
                 )
                 Toggle(
                     "Show Banners",
-                    isOn: Binding(get: { focus.bannerWhenFocused }, set: { store.setBannerWhenFocused($0) })
+                    isOn: $controller.bannerWhenFocused
                 )
             }
         }
@@ -1026,15 +955,11 @@ struct SettingsNotificationsPane: View {
 // MARK: - Dictation
 
 struct SettingsDictationPane: View {
-    @StateObject private var store: SoundsSettingsStore
+    @Bindable var controller: SettingsController
 
     static let translateHint = "Translates what you say before it is typed."
     static let permissionsFooter =
         "Hold ⌥Space to dictate. Speech is recognized on this Mac when on-device recognition is available."
-
-    init(controller: SettingsController) {
-        _store = StateObject(wrappedValue: SoundsSettingsStore(controller: controller))
-    }
 
     static func translationTargetFallbackLabel(
         translationSupportedOnThisMac: Bool,
@@ -1084,38 +1009,35 @@ struct SettingsDictationPane: View {
     }
 
     var body: some View {
-        let permissions = store.snapshot.permissions
-        let dictation = store.snapshot.dictation
-        let translation = store.snapshot.translation
         let details = Self.translationDetailTexts(
-            translationSupportedOnThisMac: translation.translationSupportedOnThisMac,
-            translateOnDictateEnabled: translation.translateOnDictateEnabled,
-            availableTargetLanguages: translation.availableTargetLanguages
+            translationSupportedOnThisMac: controller.dictationTranslationSupportedOnThisMac,
+            translateOnDictateEnabled: controller.translateOnDictateEnabled,
+            availableTargetLanguages: controller.availableDictationTargetLanguages
         )
 
         SettingsStudioForm {
             Section {
                 permissionRow(
                     "Accessibility",
-                    granted: permissions.accessibilityGranted,
+                    granted: controller.accessibilityGranted,
                     actionTitle: "Grant",
                     destination: .accessibility
                 )
                 permissionRow(
                     "Microphone",
-                    granted: permissions.microphoneGranted,
-                    actionTitle: permissions.microphoneFixTitle,
+                    granted: controller.microphoneGranted,
+                    actionTitle: DictationController.permissionActionTitle(for: .microphone),
                     destination: .microphone
                 )
                 permissionRow(
                     "Speech Recognition",
-                    granted: permissions.speechRecognitionGranted,
-                    actionTitle: permissions.speechFixTitle,
+                    granted: controller.speechRecognitionGranted,
+                    actionTitle: DictationController.permissionActionTitle(for: .speechRecognition),
                     destination: .speechRecognition
                 )
 
-                if !permissions.dictationLocalSpeechServiceReady {
-                    SettingsStudioCaution(text: permissions.dictationLocalServiceIssueDetail)
+                if !controller.dictationLocalSpeechServiceReady {
+                    SettingsStudioCaution(text: controller.dictationLocalServiceIssueDetail)
                 }
             } header: {
                 Text("Permissions")
@@ -1126,47 +1048,38 @@ struct SettingsDictationPane: View {
             Section {
                 Picker(
                     "Microphone",
-                    selection: Binding(
-                        get: { dictation.selectedInputDeviceIdentifier },
-                        set: { store.setSelectedInputDeviceIdentifier($0) }
-                    )
+                    selection: $controller.dictationSelectedInputDeviceIdentifier
                 ) {
-                    ForEach(dictation.inputDeviceOptions) { option in
+                    ForEach(controller.dictationInputDeviceOptions) { option in
                         Text(option.displayName).tag(option.identifier)
                     }
                 }
                 .accessibilityLabel("Dictation Microphone")
                 .help(DictationCopy.settingsMicrophoneLine)
 
-                if let reason = dictation.inputDeviceFallbackReason {
+                if let reason = controller.dictationInputDeviceFallbackReason {
                     SettingsStudioCaution(text: reason)
                 }
 
                 Toggle(
                     "Show Live Transcript",
-                    isOn: Binding(
-                        get: { dictation.liveTranscriptPreviewEnabled },
-                        set: { store.setLiveTranscriptPreviewEnabled($0) }
-                    )
+                    isOn: $controller.dictationLiveTranscriptPreviewEnabled
                 )
                 .help(DictationCopy.settingsLiveTranscriptPreviewLine)
             }
 
             Section {
                 Toggle(
-                    isOn: Binding(
-                        get: { translation.translateOnDictateEnabled },
-                        set: { store.setTranslateOnDictateEnabled($0) }
-                    )
+                    isOn: $controller.translateOnDictateEnabled
                 ) {
                     SettingsStudioLabel(title: "Translate Dictation", hint: Self.translateHint)
                 }
-                .disabled(!translation.translationSupportedOnThisMac)
+                .disabled(!controller.dictationTranslationSupportedOnThisMac)
 
-                if translation.translationSupportedOnThisMac, translation.translateOnDictateEnabled {
+                if controller.dictationTranslationSupportedOnThisMac, controller.translateOnDictateEnabled {
                     if let fallback = Self.translationTargetFallbackLabel(
-                        translationSupportedOnThisMac: translation.translationSupportedOnThisMac,
-                        availableTargetLanguages: translation.availableTargetLanguages
+                        translationSupportedOnThisMac: controller.dictationTranslationSupportedOnThisMac,
+                        availableTargetLanguages: controller.availableDictationTargetLanguages
                     ) {
                         LabeledContent {
                             Text(fallback).foregroundStyle(.secondary)
@@ -1175,12 +1088,9 @@ struct SettingsDictationPane: View {
                         }
                     } else {
                         Picker(
-                            selection: Binding(
-                                get: { translation.targetLanguageIdentifier },
-                                set: { store.setTargetLanguageIdentifier($0) }
-                            )
+                            selection: $controller.dictationTranslateTargetLanguageIdentifier
                         ) {
-                            ForEach(translation.availableTargetLanguages) { option in
+                            ForEach(controller.availableDictationTargetLanguages) { option in
                                 Text(option.displayName).tag(option.identifier)
                             }
                         } label: {
@@ -1197,14 +1107,14 @@ struct SettingsDictationPane: View {
                 }
             }
         }
-        .onAppear { store.startInputDeviceMonitoring() }
-        .onDisappear { store.stopInputDeviceMonitoring() }
+        .onAppear { controller.startDictationInputDeviceMonitoring() }
+        .onDisappear { controller.stopDictationInputDeviceMonitoring() }
         .background {
-            if let request = translation.preparationRequest {
+            if let request = controller.dictationTranslationPreparationRequest {
                 SettingsDictationTranslationPreparationTask(
                     request: request,
                     onPrepare: { session, requestID in
-                        await store.prepareDictationTranslationAssets(with: session, requestID: requestID)
+                        await controller.prepareDictationTranslationAssets(with: session, requestID: requestID)
                     }
                 )
             }

@@ -135,7 +135,7 @@ case "$MODE" in
                 -sdk macosx
                 -parallel-testing-enabled NO
                 -only-testing:YENTests/TabSidebarPreferencesTests
-                -only-testing:YENTests/WorkspaceSettingsStoreTests
+                -only-testing:YENTests/SettingsWorkspaceStateTests
             )
 
             echo "YEN macOS browser smoke"
@@ -180,7 +180,7 @@ case "$MODE" in
                 -only-testing:YENTests/MergeConflictParserTests
                 -only-testing:YENTests/MergeConflictResolutionModelTests
                 -only-testing:YENTests/IDEBlockingProcessRunnerTests
-                -only-testing:YENTests/GeneralSettingsStoreTests
+                -only-testing:YENTests/SettingsGeneralStateTests
                 -only-testing:YENTests/TokenPlanUsageTests
                 -only-testing:YENTests/TokenClaudeLimitsTests
                 -only-testing:YENTests/TokenUsageIndexTests
@@ -192,10 +192,10 @@ case "$MODE" in
                 -only-testing:YENTests/WallpaperDisplayReplugTests
                 -only-testing:YENTests/WallpaperControlsTests
                 -only-testing:YENTests/YouTubeDownloaderTests
-                -only-testing:YENTests/KeyboardSettingsStoreTests
-                -only-testing:YENTests/SoundsSettingsStoreTests
-                -only-testing:YENTests/ThemesSettingsStoreTests
-                -only-testing:YENTests/WorkspaceSettingsStoreTests
+                -only-testing:YENTests/SettingsKeyboardStateTests
+                -only-testing:YENTests/SettingsSoundsStateTests
+                -only-testing:YENTests/SettingsThemeStateTests
+                -only-testing:YENTests/SettingsWorkspaceStateTests
                 -only-testing:YENTests/SplitFocusClickHitTestingTests
                 -only-testing:YENTests/AppMenuShortcutControllerTests
                 -only-testing:YENTests/DirectionalSplitShortcutTests

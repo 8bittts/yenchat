@@ -708,15 +708,6 @@ enum SettingsStatusSeverity: Equatable {
     case error
 }
 
-@MainActor
-final class SettingsRuntimeStatusStore: ObservableObject {
-    @Published var accessibilityGranted: Bool = false
-    @Published var microphoneGranted: Bool = false
-    @Published var speechRecognitionGranted: Bool = false
-    @Published var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
-    @Published var dictationLocalServiceIssueDetail: String = ""
-}
-
 enum DictationTranslationLanguageCatalog {
     static func supportedLanguageOptions(
         sourceLocaleIdentifier: String = Locale.current.identifier

@@ -105,16 +105,10 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         self?.showLayoutStatus(message, severity: severity, duration: duration, targetWindow: window)
     })
     private let presentationCoordinator = SettingsPresentationCoordinator()
-    let runtimeStatus = SettingsRuntimeStatusStore()
 
     private enum SettingsNotificationTopic: Hashable {
         case terminalPresentation
         case splitPaneLabel
-        case workspace
-        case themes
-        case general
-        case keyboard
-        case sounds
 
         func post(from controller: SettingsController) {
             switch self {
@@ -128,19 +122,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                     name: .yenSplitPaneLabelSettingsDidChange,
                     object: controller
                 )
-            case .workspace:
-                NotificationCenter.default.post(
-                    name: .yenWorkspaceSettingsDidChange,
-                    object: controller
-                )
-            case .themes:
-                NotificationCenter.default.post(name: .yenThemesSettingsDidChange, object: controller)
-            case .general:
-                NotificationCenter.default.post(name: .yenGeneralSettingsDidChange, object: controller)
-            case .keyboard:
-                NotificationCenter.default.post(name: .yenKeyboardSettingsDidChange, object: controller)
-            case .sounds:
-                NotificationCenter.default.post(name: .yenSoundsSettingsDidChange, object: controller)
             }
         }
     }
@@ -151,7 +132,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     // MARK: - Property Canonicalization
 
-    /// Re-normalizes a `@Published` setting in place from its own `didSet`. Returns `true` when
+    /// Re-normalizes a stored setting in place from its own `didSet`. Returns `true` when
     /// the value was off-canonical and has been rewritten — the caller must then `return` so the
     /// re-entrant `didSet` (fired by the keyPath write below) runs the sync/notify tail exactly
     /// once after the value reaches a fixed point. This preserves the hand-written
@@ -170,39 +151,34 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         return true
     }
 
-    // MARK: - Published Properties (for SwiftUI binding)
+    // MARK: - Observed Settings (read and bound by the panes)
 
     var fontFamily: String = SettingsController.defaultFontFamily {
         didSet {
             guard fontFamily != oldValue else { return }
             refreshAvailableFontsForCurrentSelectionIfNeeded()
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontFamily)
-            notifyGeneralSettingsObservers()
         }
     }
     var fontSize: Double = SettingsController.defaultFontSize {
         didSet {
             if canonicalizeIfNeeded(\.fontSize, normalize: Self.normalizedFontSize) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontSize)
-            notifyGeneralSettingsObservers()
         }
     }
     var cursorStyle: TerminalCursorStyle = SettingsController.defaultCursorStyle {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorStyle)
-            notifyGeneralSettingsObservers()
         }
     }
     var cursorBlink: Bool = SettingsController.defaultCursorBlink {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorBlink)
-            notifyGeneralSettingsObservers()
         }
     }
     var copyOnSelect: Bool = SettingsController.defaultCopyOnSelect {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: copyOnSelect)
-            notifyGeneralSettingsObservers()
         }
     }
     /// Persistent sessions are an app preference, not a config key; new panes
@@ -221,18 +197,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         withMutation(keyPath: \.persistentSessionsEnabled) {
             SettingsConfigurationReset.storePersistentSessionsPreference(value)
         }
-        notifyGeneralSettingsObservers()
     }
     var scrollbarVisibility: TerminalScrollbarVisibility = SettingsController.defaultScrollbarVisibility {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: scrollbarVisibility)
-            notifyGeneralSettingsObservers()
         }
     }
     var notifyOnCommandFinish: CommandFinishNotificationMode = SettingsController.defaultNotifyOnCommandFinish {
         didSet {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: notifyOnCommandFinish)
-            notifySoundsSettingsObservers()
         }
     }
     var notifyOnCommandFinishActionBell: Bool = SettingsController.defaultNotifyOnCommandFinishActionBell {
@@ -241,7 +214,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 oldValue: oldValue,
                 newValue: notifyOnCommandFinishActionBell
             )
-            notifySoundsSettingsObservers()
         }
     }
     var notifyOnCommandFinishActionNotify: Bool = SettingsController.defaultNotifyOnCommandFinishActionNotify {
@@ -250,7 +222,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 oldValue: oldValue,
                 newValue: notifyOnCommandFinishActionNotify
             )
-            notifySoundsSettingsObservers()
         }
     }
     var notifyOnCommandFinishAfterSeconds: Int = SettingsController.defaultNotifyOnCommandFinishAfterSeconds {
@@ -268,7 +239,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 oldValue: oldValue,
                 newValue: notifyOnCommandFinishAfterSeconds
             )
-            notifySoundsSettingsObservers()
         }
     }
     // Preserve imported Ghostty duration syntax until the user rewrites it
@@ -281,7 +251,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             if canonicalizeIfNeeded(\.backgroundOpacity, normalize: Self.normalizedBackgroundOpacity) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: backgroundOpacity)
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var backgroundImagePath: String = "" {
@@ -290,7 +259,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             refreshBackgroundImagePresentationState()
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: backgroundImagePath)
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     // Reads the PERSISTED value, not the hardcoded default. `didSet` does not fire for
@@ -317,7 +285,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     private(set) var backgroundImagePreview: NSImage?
@@ -327,38 +294,27 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         didSet {
             guard selectedTheme != oldValue else { return }
             refreshResolvedActiveThemeInfo()
-            notifyThemesSettingsObservers()
         }
     }
     var availableThemes: [ThemeInfo] = [] {
         didSet {
             notifyTerminalPresentationObservers()
-            notifyThemesSettingsObservers()
         }
     }
-    private(set) var isThemeCatalogLoading = false {
-        didSet {
-            guard isThemeCatalogLoading != oldValue else { return }
-            notifyThemesSettingsObservers()
-        }
-    }
+    private(set) var isThemeCatalogLoading = false
     var windowPaddingX: Int = SettingsController.defaultWindowPaddingX {
         didSet {
             if canonicalizeIfNeeded(\.windowPaddingX, normalize: Self.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingX)
-            notifyGeneralSettingsObservers()
         }
     }
     var windowPaddingY: Int = SettingsController.defaultWindowPaddingY {
         didSet {
             if canonicalizeIfNeeded(\.windowPaddingY, normalize: Self.clampedWindowPadding) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingY)
-            notifyGeneralSettingsObservers()
         }
     }
-    var availableFonts: [String] = [] {
-        didSet { notifyGeneralSettingsObservers() }
-    }
+    var availableFonts: [String] = []
     var hasBackgroundImage: Bool {
         !backgroundImagePath.isEmpty
     }
@@ -406,7 +362,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderScope: WindowBorderScope = WindowBorderPreferences.defaultState.scope {
@@ -419,7 +374,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderWidth: Double = WindowBorderPreferences.defaultState.width {
@@ -433,7 +387,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderRadius: Double = WindowBorderPreferences.defaultState.radius {
@@ -447,7 +400,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderColorMode: WindowBorderColorMode = WindowBorderPreferences.defaultState.colorMode {
@@ -463,7 +415,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 refreshResolvedActiveThemeInfo()
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderFocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.focusedPalette {
@@ -476,7 +427,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderUnfocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.unfocusedPalette {
@@ -489,7 +439,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderSparkEnabled: Bool = WindowBorderPreferences.defaultState.effects.sparkEnabled {
@@ -502,7 +451,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderAuraEnabled: Bool = WindowBorderPreferences.defaultState.effects.auraEnabled {
@@ -515,7 +463,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderAuraColorHex: String = WindowBorderPreferences.defaultState.effects.auraColorHex {
@@ -532,7 +479,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderAuraPulse: WindowBorderAuraPulse = WindowBorderPreferences.defaultState.effects.auraPulse {
@@ -545,7 +491,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderSparkSpeed: WindowBorderSparkSpeed = WindowBorderPreferences.defaultState.effects.sparkSpeed {
@@ -558,7 +503,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
     }
     var windowBorderEffects: WindowBorderEffects {
@@ -625,7 +569,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                     to: captureWorkspacePreferenceState()
                 )
             }
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -637,7 +580,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             if !suppressWorkspacePreferencePersistence {
                 TabSidebarController.shared.setPresentationMode(tabSidebarPresentationMode)
             }
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -648,7 +590,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 UserDefaults.standard.set(paneStyle.rawValue, forKey: PaneStyle.preferenceKey)
             }
             notifySplitPaneLabelObservers()
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -664,7 +605,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifySplitPaneLabelObservers()
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -681,7 +621,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 )
             }
             notifySplitPaneLabelObservers()
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -696,7 +635,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                     forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey
                 )
             }
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -711,7 +649,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                     forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey
                 )
             }
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -729,7 +666,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                     ScratchpadController.shared.toggle()
                 }
             }
-            notifyWorkspaceSettingsObservers()
         }
     }
 
@@ -744,7 +680,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 oldValue: oldValue,
                 keyPath: \.soundWhenFocused
             )
-            notifySoundsSettingsObservers()
         }
     }
 
@@ -755,17 +690,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
                 oldValue: oldValue,
                 keyPath: \.bannerWhenFocused
             )
-            notifySoundsSettingsObservers()
         }
     }
 
-    var availableSystemSounds: [NotificationSoundOption] = [] {
-        didSet { notifySoundsSettingsObservers() }
-    }
+    var availableSystemSounds: [NotificationSoundOption] = []
 
     /// Mirrors service edits and focus-toggle changes into `NotificationSoundManager`.
-    /// Lazy so it captures `self` only after initialization.
-    @ObservationIgnored private lazy var soundStore = NotificationSoundStore(controller: self)
+    private let soundStore = NotificationSoundStore()
 
     /// Raw shell-integration-features value from config. We preserve user tokens
     /// (sudo, ssh-env, etc.) and ensure `no-cursor` is always present on save.
@@ -798,55 +729,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             : nil
     }
 
-    // Permissions
-    var accessibilityGranted: Bool {
-        get { runtimeStatus.accessibilityGranted }
-        set {
-            guard runtimeStatus.accessibilityGranted != newValue else { return }
-            runtimeStatus.accessibilityGranted = newValue
-            notifySoundsSettingsObservers()
-        }
-    }
-
-    var microphoneGranted: Bool {
-        get { runtimeStatus.microphoneGranted }
-        set {
-            guard runtimeStatus.microphoneGranted != newValue else { return }
-            runtimeStatus.microphoneGranted = newValue
-            notifySoundsSettingsObservers()
-        }
-    }
-
-    var speechRecognitionGranted: Bool {
-        get { runtimeStatus.speechRecognitionGranted }
-        set {
-            guard runtimeStatus.speechRecognitionGranted != newValue else { return }
-            runtimeStatus.speechRecognitionGranted = newValue
-            notifySoundsSettingsObservers()
-        }
-    }
-
-    var notificationAuthorizationStatus: UNAuthorizationStatus {
-        get { runtimeStatus.notificationAuthorizationStatus }
-        set {
-            guard runtimeStatus.notificationAuthorizationStatus != newValue else { return }
-            runtimeStatus.notificationAuthorizationStatus = newValue
-            notifySoundsSettingsObservers()
-        }
-    }
-
-    var dictationLocalServiceIssueDetail: String {
-        get { runtimeStatus.dictationLocalServiceIssueDetail }
-        set {
-            guard runtimeStatus.dictationLocalServiceIssueDetail != newValue else { return }
-            runtimeStatus.dictationLocalServiceIssueDetail = newValue
-            notifySoundsSettingsObservers()
-        }
-    }
+    // Permissions and system status, refreshed while a pane that shows them is visible.
+    var accessibilityGranted = false
+    var microphoneGranted = false
+    var speechRecognitionGranted = false
+    var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
+    var dictationLocalServiceIssueDetail = ""
     var dictationLiveTranscriptPreviewEnabled: Bool = DictationPreviewPreferences.liveTranscriptEnabled {
         didSet {
             DictationPreviewPreferences.liveTranscriptEnabled = dictationLiveTranscriptPreviewEnabled
-            notifySoundsSettingsObservers()
         }
     }
 
@@ -860,7 +751,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             guard oldValue != dictationSelectedInputDeviceIdentifier else { return }
             DictationAudioDeviceStore.setSelectedUID(dictationSelectedInputDeviceIdentifier)
             refreshDictationInputDeviceOptions()
-            notifySoundsSettingsObservers()
         }
     }
 
@@ -921,7 +811,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         let options = Self.makeDictationInputDeviceOptions()
         guard options != dictationInputDeviceOptions else { return }
         dictationInputDeviceOptions = options
-        notifySoundsSettingsObservers()
     }
     var translateOnDictateEnabled: Bool = DictationTranslationPreferences.translateOnDictateEnabled {
         didSet {
@@ -935,7 +824,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             } else {
                 cancelDictationTranslationAssetPreparation()
             }
-            notifySoundsSettingsObservers()
         }
     }
     var dictationTranslateTargetLanguageIdentifier: String = DictationTranslationPreferences.targetLanguageIdentifier {
@@ -946,14 +834,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             ) { return }
             DictationTranslationPreferences.targetLanguageIdentifier = dictationTranslateTargetLanguageIdentifier
             scheduleDictationTranslationAssetPreparationIfNeeded()
-            notifySoundsSettingsObservers()
         }
     }
-    private(set) var dictationTranslationPreparationRequest: DictationTranslationPreparationRequest? {
-        didSet {
-            notifySoundsSettingsObservers()
-        }
-    }
+    private(set) var dictationTranslationPreparationRequest: DictationTranslationPreparationRequest?
     var availableDictationTargetLanguages: [DictationTranslationLanguageOption] = [
         DictationTranslationLanguageCatalog.option(
             for: DictationTranslationPreferences.targetLanguageIdentifier
@@ -961,23 +844,17 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     ] {
         didSet {
             handleAvailableDictationTargetLanguagesChange()
-            notifySoundsSettingsObservers()
         }
     }
 
     // Keyboard shortcuts
-    var keybindEntries: [KeybindEntry] = [] {
-        didSet {
-            notifyKeyboardSettingsObservers()
-        }
-    }
+    var keybindEntries: [KeybindEntry] = []
     /// True while the inline key recorder is capturing a shortcut.
     var keyboardRecordingActive: Bool = false {
         didSet {
             if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
                 scheduleKeybindReload()
             }
-            notifyKeyboardSettingsObservers()
         }
     }
 
@@ -994,7 +871,8 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
 
     /// Getter duplicated in DictationController.backgroundModeActive for AppDelegate use.
     var launchAtLoginNeedsApproval: Bool {
-        loginItemService.status == .requiresApproval
+        access(keyPath: \.launchAtLogin)
+        return loginItemService.status == .requiresApproval
     }
 
     var dictationLocalSpeechServiceReady: Bool {
@@ -1041,10 +919,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             }
         }
         set {
-            defer {
-                notifyGeneralSettingsObservers()
-                DictationController.shared.updateIdlePresence()
-            }
+            defer { DictationController.shared.updateIdlePresence() }
             do {
                 // The value is the system's, so the write tells observers to read it again.
                 try withMutation(keyPath: \.launchAtLogin) {
@@ -1120,8 +995,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     @ObservationIgnored private var suppressWindowBorderPersistence = false
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
     @ObservationIgnored private var pendingSelfInitiatedConfigReloadNotifications = 0
-    /// Tracks deferred keybind refresh requests received during config reload notifications.
-    private var keybindReloadPending = false
+    /// True when the config file changed while the shortcut list could not reload,
+    /// for example during a recording. The Shortcuts pane offers a refresh.
+    private(set) var keybindReloadPending = false
     @ObservationIgnored private var configReloadObserver: NSObjectProtocol?
     /// Observes key-window changes so layout actions target the terminal that was
     /// focused before the Settings panel stole key, not an arbitrary tab.
@@ -1248,12 +1124,12 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         enforceDictationTranslationAvailability()
     }
 
-    /// `SMAppService` status has no change notification. The General snapshot
-    /// captures it, so posting the General notification re-reads it; the store
-    /// republishes only when the status actually changed.
+    /// `SMAppService` status has no change notification, so the General pane
+    /// is told to read Open YEN at Login again when it comes on screen and
+    /// when the app becomes active.
     private func refreshSystemOwnedStateAfterActivation() {
         guard window?.isVisible == true, selectedSettingsPane == .general else { return }
-        notifyGeneralSettingsObservers()
+        withMutation(keyPath: \.launchAtLogin) {}
     }
 
     /// Opens System Settings at Login Items, where a pending approval is granted.
@@ -1421,8 +1297,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
             refreshThemeDependentPresentationState()
             scheduleFontCatalogLoadIfNeeded()
         case .general:
-            // Launch at Login reads `SMAppService`, which posts no change.
-            notifyGeneralSettingsObservers()
+            refreshSystemOwnedStateAfterActivation()
         case .notifications, .dictation:
             ensureNotificationSoundStateLoadedForVisibleSession()
             refreshVisibleSoundsState()
@@ -2144,7 +2019,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         suppressRealTimeConfigSync = false
         // Keep Sessions Running is read from the preference, so say it changed.
         withMutation(keyPath: \.persistentSessionsEnabled) {}
-        notifyGeneralSettingsObservers()
         reloadTerminalConfigSilently()
     }
 
@@ -3619,13 +3493,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         _ snapshot: ThemeCatalogSnapshot,
         markReloadAt: Bool = true
     ) {
-        let previousResolvedThemeInfo = resolvedActiveThemeInfo
         themeCatalogSnapshot = snapshot
         resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(named: selectedTheme, in: snapshot)
         availableThemes = snapshot.visibleThemes
-        if resolvedActiveThemeInfo != previousResolvedThemeInfo {
-            notifyGeneralSettingsObservers()
-        }
         if markReloadAt {
             lastThemeCatalogReloadAt = CFAbsoluteTimeGetCurrent()
         }
@@ -3750,10 +3620,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         enqueueOrPostSettingsNotification(.splitPaneLabel)
     }
 
-    private func notifyWorkspaceSettingsObservers() {
-        enqueueOrPostSettingsNotification(.workspace)
-    }
-
     private func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
         let previousResolvedThemeInfo = resolvedActiveThemeInfo
         let selectedThemeName = Self.normalizedThemeName(selectedTheme)
@@ -3772,32 +3638,13 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         )
         if forceRefreshSnapshot || resolvedActiveThemeInfo != previousResolvedThemeInfo {
             notifyTerminalPresentationObservers()
-            notifyGeneralSettingsObservers()
         }
-    }
-
-    private func notifyThemesSettingsObservers() {
-        enqueueOrPostSettingsNotification(.themes)
-    }
-
-    private func notifyGeneralSettingsObservers() {
-        enqueueOrPostSettingsNotification(.general)
-    }
-
-    private func notifyKeyboardSettingsObservers() {
-        enqueueOrPostSettingsNotification(.keyboard)
-    }
-
-    func notifySoundsSettingsObservers() {
-        enqueueOrPostSettingsNotification(.sounds)
     }
 
     private func setKeybindReloadPending(_ isPending: Bool) {
         guard keybindReloadPending != isPending else { return }
         keybindReloadPending = isPending
-        notifyKeyboardSettingsObservers()
     }
-
 
     func applyTheme(_ theme: ThemeInfo) {
         themePreview.applyTheme(theme)
@@ -4008,11 +3855,23 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
         soundWhenFocused = manager.soundWhenFocused
         bannerWhenFocused = manager.bannerWhenFocused
         hasLoadedNotificationSoundStateForVisibleSession = window?.isVisible == true
-        notifySoundsSettingsObservers()
     }
 
     private func notificationSettings(for service: NotificationService) -> NotificationServiceSettings {
         notificationServiceSettings[service] ?? NotificationServiceSettings.capture(for: service)
+    }
+
+    /// The alert sound rows, in the order the Notifications pane lists them.
+    var notificationServicePreferences: [NotificationServicePreference] {
+        NotificationService.configurableCases.map { service in
+            let settings = notificationSettings(for: service)
+            return NotificationServicePreference(
+                service: service,
+                selection: settings.selectionID,
+                deliveryMode: settings.deliveryMode,
+                volume: settings.volume
+            )
+        }
     }
 
     func notificationSoundSelection(for service: NotificationService) -> String {
@@ -4068,15 +3927,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Permission
     /// Reused within the active Settings session and invalidated on close/install-state change.
     @ObservationIgnored private var cachedConflictShortcuts: ConflictDetector.CachedShortcuts?
 
-    var keybindReloadPendingForUI: Bool {
-        keybindReloadPending
-    }
-
 #if DEBUG
-    var pendingKeybindReloadForTesting: Bool {
-        keybindReloadPending
-    }
-
     func applyConfigContentsForTesting(_ contents: String) {
         realTimeConfigSyncWork?.cancel()
         realTimeConfigSyncWork = nil

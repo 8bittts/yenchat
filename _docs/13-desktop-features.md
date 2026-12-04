@@ -138,8 +138,13 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
 **Performance guardrails.** Settings is already render-optimized; keep it that way:
 
 - Show the window first, then hydrate through cancelable deferred tasks (`SettingsPresentationCoordinator`, `GenerationalMainActorTask` for theme, font and keybind reloads).
-- Each pane reads one snapshot store (`GeneralSettingsStore`, `WorkspaceSettingsStore`, `SoundsSettingsStore`, `ThemesSettingsStore`, `KeyboardSettingsStore`); never let a pane body observe the whole controller.
-- Runtime status (permissions, notification authorization, speech readiness) lives in its own store; permission polling runs only while Settings is visible on Notifications or Dictation, every 4s with 0.6s `Timer.tolerance`, owned by `SettingsPermissionPollingController`.
+- `SettingsController` is `@Observable`, and each pane reads and binds it directly (`@Bindable`), so a view redraws only for the settings its body read.
+  There are no per-pane stores and no settings notifications for views; the two that remain (`yenTerminalPresentationSettingsDidChange`, `yenSplitPaneLabelSettingsDidChange`) feed AppKit consumers.
+- A setting stored outside the model has no storage for Observation to watch, so its getter calls `access(keyPath:)` and every write goes through `withMutation(keyPath:)`: Open YEN at Login (`SMAppService`) and Keep Sessions Running (`UserDefaults`).
+  `SMAppService` posts no change, so the model says "read it again" when the General pane comes on screen and when the app becomes active.
+  A new setting of this kind needs a `SettingsObservationProbe` test that proves its reader is told.
+- A view outside Settings reads only the settings it uses through one `Equatable` value, as the command palette does with `SettingsInputs`.
+- Permission state (accessibility, microphone, speech, notification authorization, speech readiness) is stored on the model; polling runs only while Settings is visible on Notifications or Dictation, every 4s with 0.6s `Timer.tolerance`, owned by `SettingsPermissionPollingController`, and an unchanged value redraws nothing.
 - Conflict-scan results are cached per session and invalidated on app install changes and on close.
 - With Settings hidden, a config reload rescans the theme catalog only for Match Theme.
   With Settings visible it always rescans and re-resolves the active theme, because the preview shows the theme on every pane.
@@ -263,8 +268,8 @@ Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Spac
 The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching group or pane stops it.
 The group switcher stays: a grouped `Form` is not lazy on macOS, so one list of every shortcut builds about 100 rows at once, and each pane switch into or out of Shortcuts measured slower in a running copy than with one group on screen.
 A duplicate trigger stays allowed, because swapping two shortcuts passes through one; it raises a status warning when it is recorded, and each affected row says so on a second line with a symbol.
-The pane's catalog follows `KeyboardSettingsStore` through its publisher, never through a view closure: a single-parameter `onChange` closure captures the values from before the change, which once left the list empty on first visit and one edit behind after it.
-`KeyboardSettingsStoreTests` drives that path through `SettingsShortcutsPane._TestCatalogProbe`.
+The pane builds its catalog from the controller's entries in the view body, never in a view closure: a single-parameter `onChange` closure captures the values from before the change, which once left the list empty on first visit and one edit behind after it.
+`SettingsKeyboardStateTests` proves a recorded and a reset shortcut reach the rows at once.
 When a config-backed YEN item claims a built-in menu shortcut, the built-in item's displayed key equivalent is cleared so one shortcut never shows two owners.
 
 Shift-optional symbols stay dual-indexed.
@@ -284,7 +289,7 @@ Notification sounds come from macOS and one built-in sound, for three streams (`
 
 `NotificationSoundManager` is the only owner of persistence, normalization, discovery and playback.
 `Helpers/NotificationPolicies.swift` owns authorization, presentation, recovery, and response-routing decisions; `AppDelegate+NotificationSound.swift` owns delivery and AppKit integration.
-Settings reads snapshots through `SoundsSettingsStore`; the controller stores one `NotificationServiceSettings` value per configurable service.
+The controller stores one `NotificationServiceSettings` value per configurable service and gives the Notifications pane its rows as `notificationServicePreferences`.
 `NotificationSoundStore` forwards edits to the manager; bulk hydration reads every service without forwarding snapshots back through preference setters.
 `NotificationSoundPreviewCoordinator` debounces one preview and stops it on close.
 Stored ids are `none`, `system:<encodedName>` or `yen:jp-the-cat`; any other `yen:` id is `none`.
