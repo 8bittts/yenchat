@@ -93,6 +93,7 @@ The patch phases call named operations in their required order, and `overlay-pat
 - Edit only `yen-terminal/overlays/` and `yen-terminal/customizations/`; `yen-terminal/ghostty/` is regenerated.
 - New overlay `.swift` files compile without a pbxproj edit, because `macos/Sources` is a synchronized root group.
 - Never delete an overlay file mid-refactor: `cp -Rp` only adds and overwrites, so the deletion never reaches the build tree.
+  When the deletion is the change, remove the copy under `yen-terminal/ghostty/macos/` in the same pass, and again in every other checkout once it has the commit: each checkout's build tree is separate and untracked, and a stale copy keeps compiling.
 - Code behind `#if DEBUG` also needs a `--build-only` Release compile.
 - The four bulk `sed` passes in the overlay phases run through `rewrite_files_containing`, because an unconditional `sed -i ''` bumps every mtime and turns each `--fast` run into a full recompile.
   Its filter must stay the exact union of that pass's `sed` left-hand sides, the list must stay NUL-delimited with `--null` (BSD `grep` ignores `-Z`), and an empty candidate list fails.

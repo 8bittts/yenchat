@@ -147,7 +147,7 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
 - A setting stored outside the model has no storage for Observation to watch, so its getter calls `access(keyPath:)` and every write goes through `withMutation(keyPath:)`: Keep Sessions Running (`UserDefaults`).
   A new setting of this kind needs a `SettingsObservationProbe` test that proves its reader is told.
 - A getter a control binds to never calls the system: SwiftUI reads a toggle's value several times for one render.
-  Open YEN at Login read `SMAppService` in its getter, each read took about 160 ms, and opening General took one second.
+  One `SMAppService` status read measures about 160 ms, and a toggle bound to a getter that makes it stalls the General pane for about one second.
   The model keeps `loginItemStatus` and `refreshLoginItemStatus` is the only system read: when General comes on screen, when the app becomes active with it showing, and after a write.
   `SettingsGeneralStateTests` counts the reads.
 - A view outside Settings reads only the settings it uses through one `Equatable` value, as the command palette does with `SettingsInputs`.
