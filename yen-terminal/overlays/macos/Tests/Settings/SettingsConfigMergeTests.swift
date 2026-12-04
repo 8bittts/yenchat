@@ -1697,6 +1697,21 @@ struct SettingsConfigMergeTests {
         #expect(ManagedConfigCodec.normalizedFontSize(-.infinity) == 8)
     }
 
+    @Test func aConfigFileWithAFontSizeOfNanLoadsTheDefaultSize() {
+        let controller = SettingsController.shared
+        defer { controller.loadConfigForTesting() }
+
+        controller.applyConfigContentsForTesting(
+            """
+            font-size = nan
+            """
+        )
+
+        #expect(controller.fontSize == 14)
+        let written = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
+        #expect(written["font-size"] == "14")
+    }
+
     @Test func theKeysKeptInTheFilesOwnSpellingAreTheParsedScalarKeys() {
         #expect(SettingsController.rawPreservableConfigKeys == [
             "font-size",

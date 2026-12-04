@@ -181,8 +181,11 @@ enum ManagedConfigCodec {
         return (clamped * 20).rounded(.toNearestOrAwayFromZero) / 20
     }
 
+    /// `Double("nan")` parses, and `min` and `max` pass nan through. A result
+    /// that is not stable makes the size setter assign again without end.
     static func normalizedFontSize(_ value: Double) -> Double {
-        min(max(value.rounded(.toNearestOrAwayFromZero), 8), 32)
+        guard !value.isNaN else { return defaultFontSize }
+        return min(max(value.rounded(.toNearestOrAwayFromZero), 8), 32)
     }
 }
 

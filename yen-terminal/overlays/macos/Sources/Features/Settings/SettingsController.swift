@@ -143,7 +143,8 @@ final class SettingsController: PermissionRefreshing {
     /// once after the value reaches a fixed point. This preserves the hand-written
     /// `let n = normalize(x); if n != x { x = n; return }` shape (same stored-property write,
     /// same re-entry, same equality gate). `normalize` must converge; some path cleanup inputs
-    /// intentionally require more than one pass.
+    /// intentionally require more than one pass. A floating-point `normalize` must map nan to
+    /// a number: nan never equals itself, so the write would repeat until the stack ran out.
     @discardableResult
     private func canonicalizeIfNeeded<T: Equatable>(
         _ keyPath: ReferenceWritableKeyPath<SettingsController, T>,
