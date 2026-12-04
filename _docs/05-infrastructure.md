@@ -371,6 +371,7 @@ Patterns it has rejected:
 
 The web app reads no environment variable beyond `NODE_ENV`; contributors need no secrets to run `bun run dev`.
 `next dev` appends a `nextjs-agent-rules` block to `AGENTS.md` on every start (`node_modules/next/dist/server/lib/generate-agent-files.js`); restore the file before committing.
+`next.config.ts` sets `experimental.agentUpgrade` to `false`, so `next dev` appends no upgrade-reminder block and no reminder stops a build.
 The Vercel project holds no environment variable, and the project's Infisical `dev` and `prod` hold no web key; a stale gitignored `.env.local` is harmless because nothing reads it.
 Add a variable only with the code that reads it, through Infisical, which auto-syncs to Vercel Production as a Sensitive variable; this file then lists its name and reason, never a value.
 The rules for changing a value are in [AGENTS.md](../AGENTS.md#infisical).
