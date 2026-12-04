@@ -1,7 +1,7 @@
 {
-  "version": "1.307",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.307/yen-1307.dmg",
-  "sha256": "294fab340c1f717d89ca6fe479b83c3109746d8f79eb9126417bf87f1d63a3bb",
+  "version": "1.308",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.308/yen-1308.dmg",
+  "sha256": "324775294e1b5a8a645f30953811f7afe7fb41ce134eb7c3fc71fa39bf84dbde",
   "notes": "Maintenance rebuild with no user-facing changes",
   "minOS": "27.0",
   "releaseDate": ""
