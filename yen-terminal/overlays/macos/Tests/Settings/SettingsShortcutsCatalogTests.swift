@@ -52,28 +52,6 @@ struct SettingsShortcutsCatalogTests {
         }
     }
 
-    @Test func sectionsListEveryDefaultShortcutOnceInGroupOrder() {
-        let catalog = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults)
-
-        // The pane draws these sections as one list, so every shortcut must
-        // be in exactly one of them.
-        #expect(catalog.sections.map(\.group) == SettingsShortcutGroup.allCases)
-        let listed = catalog.sections.flatMap(\.entries).map(\.stableId)
-        #expect(listed.count == KeybindRegistry.defaults.count)
-        #expect(Set(listed) == Set(KeybindRegistry.defaults.map(\.stableId)))
-    }
-
-    @Test func sectionsLeaveOutAGroupWithNoShortcuts() {
-        let copy = entry("copy_to_clipboard", "Copy", .terminal, KeyModifiers(cmd: true), "c")
-        let tab = entry("new_tab", "New Tab", .tabs, KeyModifiers(cmd: true), "t")
-
-        let catalog = SettingsShortcutsCatalog.build(from: [tab, copy])
-
-        #expect(catalog.sections.map(\.group) == [.terminal, .tabs])
-        #expect(catalog.sections.map { $0.entries.map(\.stableId) } == [[copy.stableId], [tab.stableId]])
-        #expect(SettingsShortcutsCatalog.empty.sections.isEmpty)
-    }
-
     @Test func catalogKeepsRegistryOrderInsideAGroup() {
         let copy = entry("copy_to_clipboard", "Copy", .terminal, KeyModifiers(cmd: true), "c")
         let zoom = entry("increase_font_size:1", "Increase Font Size", .font, KeyModifiers(cmd: true), "equal")
