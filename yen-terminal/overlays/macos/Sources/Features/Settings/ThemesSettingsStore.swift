@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import SwiftUI
 
@@ -35,4 +34,3 @@ final class ThemesSettingsStore: SettingsSnapshotStore<ThemesSettingsStore.Snaps
         controller.applyTheme(theme)
     }
 }
-#endif

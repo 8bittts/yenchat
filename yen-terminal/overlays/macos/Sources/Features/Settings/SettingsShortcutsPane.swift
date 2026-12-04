@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import Combine
 
@@ -257,10 +256,10 @@ struct SettingsShortcutsPane: View {
             model.follow(store)
             store.setKeyboardRecordingActive(recordingStableId != nil)
         }
-        .onChange(of: recordingStableId) { newValue in
+        .onChange(of: recordingStableId) { _, newValue in
             store.setKeyboardRecordingActive(newValue != nil)
         }
-        .onChange(of: group) { _ in
+        .onChange(of: group) {
             // A recorder in a group that is no longer on screen must not keep
             // capturing keys.
             recordingStableId = nil
@@ -381,5 +380,3 @@ private struct SettingsShortcutNote: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-#endif // os(macOS)

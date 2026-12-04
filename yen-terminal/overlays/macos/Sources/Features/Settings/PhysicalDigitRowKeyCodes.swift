@@ -1,4 +1,3 @@
-#if os(macOS)
 
 /// Physical top-row digit key codes in layout order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 0.
 ///
@@ -48,5 +47,3 @@ enum PhysicalDigitRowKeyCodes {
         return "\((index + 1) % 10)"
     }
 }
-
-#endif

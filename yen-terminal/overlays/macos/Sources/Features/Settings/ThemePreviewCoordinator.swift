@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Controller-side surface the theme-preview coordinator drives.
@@ -260,4 +259,3 @@ final class ThemePreviewCoordinator {
         return (nil, fileExists)
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 @MainActor
@@ -131,4 +130,3 @@ enum KeybindConfigMerger {
         return (trigger: String(trigger), action: String(action))
     }
 }
-#endif

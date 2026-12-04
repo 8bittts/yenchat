@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 struct ThemeCatalogDirectoryState: Sendable, Equatable {
@@ -351,4 +350,3 @@ enum SettingsThemeCatalog {
             .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
     }
 }
-#endif

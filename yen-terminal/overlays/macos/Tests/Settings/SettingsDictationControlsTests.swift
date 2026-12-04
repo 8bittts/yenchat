@@ -12,13 +12,13 @@ struct SettingsDictationControlsTests {
 
     @Test func translationFallbackStateUsesExplicitUnavailableCopy() {
         #expect(
-            SettingsPanel.translationTargetFallbackLabelForTesting(
+            SettingsDictationPane.translationTargetFallbackLabel(
                 translationSupportedOnThisMac: true,
                 availableTargetLanguages: []
             ) == "No compatible languages"
         )
         #expect(
-            SettingsPanel.translationTargetFallbackLabelForTesting(
+            SettingsDictationPane.translationTargetFallbackLabel(
                 translationSupportedOnThisMac: true,
                 availableTargetLanguages: [
                     DictationTranslationLanguageOption(identifier: "fr", displayName: "French")
@@ -27,14 +27,14 @@ struct SettingsDictationControlsTests {
         )
         // The row is hidden while translation is off, so there is nothing to explain.
         #expect(
-            SettingsPanel.translationDetailTextsForTesting(
+            SettingsDictationPane.translationDetailTexts(
                 translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: false,
                 availableTargetLanguages: []
             ).isEmpty
         )
         #expect(
-            SettingsPanel.translationDetailTextsForTesting(
+            SettingsDictationPane.translationDetailTexts(
                 translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: true,
                 availableTargetLanguages: []
@@ -44,7 +44,7 @@ struct SettingsDictationControlsTests {
             ]
         )
         #expect(
-            SettingsPanel.translationDetailTextsForTesting(
+            SettingsDictationPane.translationDetailTexts(
                 translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: true,
                 availableTargetLanguages: [
@@ -55,7 +55,7 @@ struct SettingsDictationControlsTests {
             ]
         )
         #expect(
-            SettingsPanel.translationDetailTextsForTesting(
+            SettingsDictationPane.translationDetailTexts(
                 translationSupportedOnThisMac: false,
                 translateOnDictateEnabled: true,
                 availableTargetLanguages: []

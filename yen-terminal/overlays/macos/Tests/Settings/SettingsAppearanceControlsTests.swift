@@ -4,7 +4,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsAppearanceControlsTests {
-    @Test func scrollbarNormalizesProgrammaticAndRawConfigValuesToSupportedTokens() {
+    @Test func scrollbarReadsConfigValuesAsSupportedChoices() {
         TestExclusiveLock.withLock(named: "settings-appearance-controls") {
             let controller = SettingsController.shared
             let originalScrollbarVisibility = controller.scrollbarVisibility
@@ -13,25 +13,24 @@ struct SettingsAppearanceControlsTests {
                 controller.scrollbarVisibility = originalScrollbarVisibility
             }
 
-            controller.scrollbarVisibility = " NEVER "
-            #expect(controller.scrollbarVisibility == "never")
-
-            controller.scrollbarVisibility = "overlay"
-            #expect(controller.scrollbarVisibility == "system")
+            // Case and outer spaces do not matter; an unknown value is the default.
+            #expect(TerminalScrollbarVisibility(configValue: " NEVER ") == .never)
+            #expect(TerminalScrollbarVisibility(configValue: "overlay") == .system)
+            #expect(TerminalScrollbarVisibility(configValue: "") == .system)
 
             controller.applyConfigContentsForTesting(
                 """
                 scrollbar = LEGACY
                 """
             )
-            #expect(controller.scrollbarVisibility == "system")
+            #expect(controller.scrollbarVisibility == .system)
 
             controller.applyConfigContentsForTesting(
                 """
                 scrollbar = NEVER
                 """
             )
-            #expect(controller.scrollbarVisibility == "never")
+            #expect(controller.scrollbarVisibility == .never)
             #expect(
                 controller.managedSettingsListForTesting().contains { key, value in
                     key == "scrollbar" && value == "never"

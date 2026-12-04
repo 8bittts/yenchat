@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import Cocoa
 
@@ -354,5 +353,3 @@ struct KeyRecorderButton: View {
         )
     }
 }
-
-#endif // os(macOS)

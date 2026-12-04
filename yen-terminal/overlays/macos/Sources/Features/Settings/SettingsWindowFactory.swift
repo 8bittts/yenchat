@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Builds and chrome-configures the Settings host window, extracted from
@@ -19,7 +18,7 @@ enum SettingsWindowFactory {
 
     /// The HIG asks a settings window to show the visible pane in its title.
     static func title(for pane: SettingsPane) -> String {
-        pane.rawValue
+        pane.title
     }
 
     /// Dim the zoom button. AppKit can re-enable it when the window changes key
@@ -81,4 +80,3 @@ enum SettingsWindowFactory {
         window.contentView = nil
     }
 }
-#endif

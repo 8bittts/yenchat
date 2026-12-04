@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 @MainActor
@@ -86,4 +85,3 @@ final class SettingsPresentationCoordinator {
     }
 #endif
 }
-#endif

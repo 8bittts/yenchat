@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 // MARK: - Layout Templates
@@ -259,5 +258,3 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
         }
     }
 }
-
-#endif // os(macOS)

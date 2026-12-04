@@ -16,14 +16,14 @@ final class GeneralSettingsStore: SettingsSnapshotStore<GeneralSettingsStore.Sna
         }
 
         struct Cursor: Equatable {
-            let cursorStyle: String
+            let cursorStyle: TerminalCursorStyle
             let cursorBlink: Bool
         }
 
         struct Behavior: Equatable {
             let copyOnSelect: Bool
             let persistentSessions: Bool
-            let scrollbarVisibility: String
+            let scrollbarVisibility: TerminalScrollbarVisibility
         }
 
         struct Appearance: Equatable {
@@ -137,7 +137,7 @@ final class GeneralSettingsStore: SettingsSnapshotStore<GeneralSettingsStore.Sna
         controller.fontSize = value
     }
 
-    func setCursorStyle(_ value: String) {
+    func setCursorStyle(_ value: TerminalCursorStyle) {
         controller.cursorStyle = value
     }
 
@@ -153,7 +153,7 @@ final class GeneralSettingsStore: SettingsSnapshotStore<GeneralSettingsStore.Sna
         controller.persistentSessionsEnabled = value
     }
 
-    func setScrollbarVisibility(_ value: String) {
+    func setScrollbarVisibility(_ value: TerminalScrollbarVisibility) {
         controller.scrollbarVisibility = value
     }
 

@@ -1,11 +1,8 @@
-#if os(macOS)
 import Foundation
 import Cocoa
 import SwiftUI
 import UserNotifications
-#if canImport(Translation)
 import Translation
-#endif
 
 enum DictationTranslationPreferences {
     static let enabledPreferenceKey = "com.yenchat.yen.translateOnDictateEnabled"
@@ -724,30 +721,24 @@ enum DictationTranslationLanguageCatalog {
     static func supportedLanguageOptions(
         sourceLocaleIdentifier: String = Locale.current.identifier
     ) async -> [DictationTranslationLanguageOption] {
-        #if canImport(Translation)
-        if #available(macOS 26.0, *) {
-            let availability = LanguageAvailability()
-            let supportedLanguages = await availability.supportedLanguages
-            return await compatibleLanguageOptions(
-                sourceLocaleIdentifier: sourceLocaleIdentifier,
-                supportedLanguageIdentifiers: supportedLanguages.map(\.minimalIdentifier)
-            ) { source, target in
-                let status = await availability.status(from: source, to: target)
-                switch status {
-                case .installed:
-                    return .installed
-                case .supported:
-                    return .supported
-                case .unsupported:
-                    return .unsupported
-                @unknown default:
-                    return .unsupported
-                }
+        let availability = LanguageAvailability()
+        let supportedLanguages = await availability.supportedLanguages
+        return await compatibleLanguageOptions(
+            sourceLocaleIdentifier: sourceLocaleIdentifier,
+            supportedLanguageIdentifiers: supportedLanguages.map(\.minimalIdentifier)
+        ) { source, target in
+            let status = await availability.status(from: source, to: target)
+            switch status {
+            case .installed:
+                return .installed
+            case .supported:
+                return .supported
+            case .unsupported:
+                return .unsupported
+            @unknown default:
+                return .unsupported
             }
         }
-        #endif
-
-        return []
     }
 
     static func compatibleLanguageOptions(
@@ -805,5 +796,3 @@ enum DictationTranslationLanguageCatalog {
         return normalized
     }
 }
-
-#endif

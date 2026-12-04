@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 /// Registers Cmd+Option+1-0 keyboard shortcuts for split layout presets.
@@ -222,4 +221,3 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
         return nil
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Pure, `@MainActor`-free model of the managed portion of a `config.yen`
@@ -168,4 +167,3 @@ struct ManagedConfigDocument: Equatable {
         return newLines
     }
 }
-#endif

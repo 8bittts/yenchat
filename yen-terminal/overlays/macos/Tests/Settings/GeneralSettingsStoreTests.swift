@@ -35,10 +35,10 @@ struct GeneralSettingsStoreTests {
         controller.availableFonts = ["Audit Mono", "Menlo"]
         controller.fontFamily = "Audit Mono"
         controller.fontSize = 17
-        controller.cursorStyle = "bar"
+        controller.cursorStyle = .bar
         controller.cursorBlink = false
         controller.copyOnSelect = true
-        controller.scrollbarVisibility = "never"
+        controller.scrollbarVisibility = .never
         controller.backgroundOpacity = 0.72
         controller.windowPaddingX = 9
         controller.windowPaddingY = 11
@@ -95,15 +95,15 @@ struct GeneralSettingsStoreTests {
             controller.cursorBlink = originalCursorBlink
         }
 
-        controller.cursorStyle = "block"
+        controller.cursorStyle = .block
         controller.cursorBlink = true
 
         let store = GeneralSettingsStore(controller: controller)
 
-        controller.cursorStyle = "bar"
+        controller.cursorStyle = .bar
         controller.cursorBlink = false
 
-        #expect(store.snapshot.cursor.cursorStyle == "bar")
+        #expect(store.snapshot.cursor.cursorStyle == .bar)
         #expect(!store.snapshot.cursor.cursorBlink)
     }
 
@@ -118,15 +118,15 @@ struct GeneralSettingsStoreTests {
         }
 
         controller.copyOnSelect = true
-        controller.scrollbarVisibility = "system"
+        controller.scrollbarVisibility = .system
 
         let store = GeneralSettingsStore(controller: controller)
 
         controller.copyOnSelect = false
-        controller.scrollbarVisibility = "never"
+        controller.scrollbarVisibility = .never
 
         #expect(!store.snapshot.behavior.copyOnSelect)
-        #expect(store.snapshot.behavior.scrollbarVisibility == "never")
+        #expect(store.snapshot.behavior.scrollbarVisibility == .never)
     }
 
     @Test func storeTracksAppearanceStateAndBackgroundImageRefreshes() throws {

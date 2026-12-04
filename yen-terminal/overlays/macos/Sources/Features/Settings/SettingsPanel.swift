@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
 
@@ -82,13 +81,37 @@ enum SettingsCornerRadius {
 
 // MARK: - Panes
 
-/// The five Settings panes, in display order.
+/// The five Settings panes, in display order. The raw value is the stored
+/// name of the pane, so it must not change; `title` is what the window shows.
 enum SettingsPane: String, CaseIterable {
-    case appearance = "Appearance"
-    case general = "General"
-    case notifications = "Notifications"
-    case dictation = "Dictation"
-    case shortcuts = "Shortcuts"
+    case appearance
+    case general
+    case notifications
+    case dictation
+    case shortcuts
+
+    /// The preference that holds the pane the window last showed.
+    static let lastPaneDefaultsKey = "com.yenchat.yen.settings.lastPane"
+
+    /// The pane the window last showed, or Appearance when none is stored.
+    static func lastShown(defaults: UserDefaults = .standard) -> SettingsPane {
+        defaults.string(forKey: lastPaneDefaultsKey).flatMap(SettingsPane.init(rawValue:)) ?? .appearance
+    }
+
+    /// Remembers the pane, so the window reopens on it after a relaunch.
+    func rememberAsLastShown(defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.lastPaneDefaultsKey)
+    }
+
+    var title: String {
+        switch self {
+        case .appearance: return "Appearance"
+        case .general: return "General"
+        case .notifications: return "Notifications"
+        case .dictation: return "Dictation"
+        case .shortcuts: return "Shortcuts"
+        }
+    }
 
     var symbolName: String {
         switch self {
@@ -125,30 +148,6 @@ struct SettingsPanel: View {
         _general = StateObject(wrappedValue: GeneralSettingsStore(controller: controller))
         _themes = StateObject(wrappedValue: ThemesSettingsStore(controller: controller))
         _selectedPane = State(initialValue: controller.selectedSettingsPane)
-    }
-
-    /// Whether a command-finish alert is enabled while notification permission
-    /// is off, which silences its banner and its sound.
-    static func shouldShowCommandFinishPermissionWarning(
-        notifyMode: String,
-        notifyDeliveryEnabled: Bool,
-        bellDeliveryEnabled: Bool = false,
-        notificationAuthorizationAllowsDelivery: Bool
-    ) -> Bool {
-        notifyMode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "never" &&
-            (notifyDeliveryEnabled || bellDeliveryEnabled) &&
-            !notificationAuthorizationAllowsDelivery
-    }
-
-    /// Whether command-finish alerts are on with neither delivery method chosen.
-    static func shouldShowCommandFinishNoDeliveryWarning(
-        notifyMode: String,
-        bellDeliveryEnabled: Bool,
-        notificationDeliveryEnabled: Bool
-    ) -> Bool {
-        notifyMode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "never" &&
-            !bellDeliveryEnabled &&
-            !notificationDeliveryEnabled
     }
 
     private var paneSelection: Binding<SettingsPane> {
@@ -245,13 +244,13 @@ struct SettingsStudioInspector: View {
                 SettingsSegmentedControl(
                     accessibilityLabel: "Settings Pane",
                     segments: SettingsPane.allCases.map {
-                        SettingsSegment(value: $0, title: $0.rawValue, symbolName: $0.symbolName)
+                        SettingsSegment(value: $0, title: $0.title, symbolName: $0.symbolName)
                     },
                     selection: $selection,
                     controlSize: .large
                 )
 
-                Text(selection.rawValue)
+                Text(selection.title)
                     .font(SettingsTypography.paneTitle)
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -281,5 +280,3 @@ struct SettingsStudioInspector: View {
         .settingsGlassPanel()
     }
 }
-
-#endif // os(macOS)

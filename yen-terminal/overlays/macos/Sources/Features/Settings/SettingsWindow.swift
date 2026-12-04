@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Dedicated host window for the YEN Settings panel.
@@ -17,4 +16,3 @@ final class SettingsWindow: NSWindow {
         set { super.toolbar = nil }
     }
 }
-#endif

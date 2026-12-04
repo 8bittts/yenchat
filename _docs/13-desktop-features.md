@@ -68,12 +68,13 @@ The inspector is 380 pt wide so a permission row fits its name, status and butto
 The preview cursor blinks through a `TimelineView` that stops under Reduce Motion.
 The preview outline (`SettingsStudioPreviewOutline`) draws the runtime `WindowBorderOverlay` with `WindowBorderRenderingPolicy.windowOutlinePlacement`, so weight, corner and frame match a terminal window in the current pane style.
 It sits inside the safe area, below the titlebar band, as it does over terminal content; drawn over the full preview it crowded the window controls.
-The preview's ANSI accents come from `palette = 1` through `6` in the theme file, parsed once per path by `SettingsStudioPalette`.
+The preview's ANSI accents come from `palette = 1` through `6` in the theme file; `ThemeInfo` parses them with the other preview colors and caches all of them by path, modification date and size, so no view reads a theme file.
 There is no search, no import or export, no per-pane reset and no footer: the whole settings set fits in five short panes, so nothing needs to be hunted for.
 `SettingsWindow.toolbar` forces `nil`, because a toolbar would add a strip above the preview.
 The window title is the visible pane (`SettingsWindowFactory.title(for:)`), and the minimize and zoom buttons are dimmed as the HIG asks: the style mask has no `.miniaturizable`, and `dimZoomButton` runs at creation and again when the window becomes key.
 The window stays an AppKit-managed singleton rather than a SwiftUI `Settings {}` scene, for its lifecycle, deep links and benchmark hooks.
-The default pane is Appearance; every pane has a command palette deep link.
+The window opens on the pane it last showed, in this launch or an earlier one (`SettingsPane.lastPaneDefaultsKey`, as the HIG asks), and on Appearance when none is stored; every pane has a command palette deep link.
+`SettingsPane`'s raw value is that stored name and `title` is the displayed one.
 
 **Controls that map onto stored settings.** The panes expose fewer controls than the stored model, and these mappings are the contract:
 
@@ -98,6 +99,7 @@ The runtime reads only `~/.config/yen/config(.yen)` and that Application Support
 Every write emits the whole managed list, so a key in `SettingsController.rawPreservableConfigKeys` keeps its hand-written value (`font-size = 13.5`, `window-padding-x = 2,4`, `cursor-style = block_hollow`) until the panel changes or resets that setting.
 The value is recorded on load only when the key appears once and differs from what Settings would write; a reset discards the keys it resets.
 `window-save-state` is a forced constant, not a preserved value.
+A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
 Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings rewrites `global:` only for registry entries with `isGlobal`.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
 

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Owns the Settings window-session permission-polling timer, extracted from
@@ -35,4 +34,3 @@ final class SettingsPermissionPollingController {
         timer = nil
     }
 }
-#endif

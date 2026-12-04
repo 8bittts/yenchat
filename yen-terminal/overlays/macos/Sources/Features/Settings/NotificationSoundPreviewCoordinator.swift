@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Owns the debounced live-preview playback for notification-sound pickers,
@@ -45,4 +44,3 @@ final class NotificationSoundPreviewCoordinator {
         NotificationSoundManager.shared.stopPreview()
     }
 }
-#endif

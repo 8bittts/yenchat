@@ -1,8 +1,6 @@
 import Foundation
 import SwiftUI
-#if canImport(Translation)
 import Translation
-#endif
 
 @MainActor
 final class SoundsSettingsStore: SettingsSnapshotStore<SoundsSettingsStore.Snapshot> {
@@ -41,7 +39,7 @@ final class SoundsSettingsStore: SettingsSnapshotStore<SoundsSettingsStore.Snaps
         }
 
         struct CommandNotifications: Equatable {
-            let notifyOnCommandFinish: String
+            let notifyOnCommandFinish: CommandFinishNotificationMode
             let notifyOnCommandFinishActionBell: Bool
             let notifyOnCommandFinishActionNotify: Bool
             let notifyOnCommandFinishAfterSeconds: Int
@@ -168,8 +166,6 @@ final class SoundsSettingsStore: SettingsSnapshotStore<SoundsSettingsStore.Snaps
         controller.dictationTranslateTargetLanguageIdentifier = value
     }
 
-#if canImport(Translation)
-    @available(macOS 26.0, *)
     func prepareDictationTranslationAssets(
         with session: TranslationSession,
         requestID: UUID
@@ -179,13 +175,12 @@ final class SoundsSettingsStore: SettingsSnapshotStore<SoundsSettingsStore.Snaps
             requestID: requestID
         )
     }
-#endif
 
     func handleNotificationAuthorizationAction() {
         controller.handleNotificationAuthorizationAction()
     }
 
-    func setNotifyOnCommandFinish(_ value: String) {
+    func setNotifyOnCommandFinish(_ value: CommandFinishNotificationMode) {
         controller.notifyOnCommandFinish = value
     }
 

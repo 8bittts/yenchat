@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import Cocoa
 import SwiftUI
@@ -7,9 +6,7 @@ import ServiceManagement
 import UniformTypeIdentifiers
 import UserNotifications
 import YENKit
-#if canImport(Translation)
 import Translation
-#endif
 
 /// Native settings panel controller for YEN Terminal.
 /// Replaces the Go TUI with a SwiftUI panel triggered by Cmd+,.
@@ -32,11 +29,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     ]
     private static let defaultFontFamily = "JetBrains Mono"
     private static let defaultFontSize = 14.0
-    private static let defaultCursorStyle = "block"
+    private static let defaultCursorStyle = TerminalCursorStyle.fallback
     private static let defaultCursorBlink = true
     private static let defaultCopyOnSelect = true
-    private static let defaultScrollbarVisibility = "system"
-    private static let defaultNotifyOnCommandFinish = "never"
+    private static let defaultScrollbarVisibility = TerminalScrollbarVisibility.fallback
+    private static let defaultNotifyOnCommandFinish = CommandFinishNotificationMode.fallback
     private static let defaultNotifyOnCommandFinishActionBell = true
     private static let defaultNotifyOnCommandFinishActionNotify = false
     private static let defaultNotifyOnCommandFinishAfterSeconds = 5
@@ -189,9 +186,8 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var cursorStyle: String = SettingsController.defaultCursorStyle {
+    @Published var cursorStyle: TerminalCursorStyle = SettingsController.defaultCursorStyle {
         didSet {
-            if canonicalizeIfNeeded(\.cursorStyle, normalize: Self.normalizedCursorStyle) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: cursorStyle)
             notifyGeneralSettingsObservers()
         }
@@ -222,16 +218,14 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         objectWillChange.send()
         notifyGeneralSettingsObservers()
     }
-    @Published var scrollbarVisibility: String = SettingsController.defaultScrollbarVisibility {
+    @Published var scrollbarVisibility: TerminalScrollbarVisibility = SettingsController.defaultScrollbarVisibility {
         didSet {
-            if canonicalizeIfNeeded(\.scrollbarVisibility, normalize: Self.normalizedScrollbarVisibility) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: scrollbarVisibility)
             notifyGeneralSettingsObservers()
         }
     }
-    @Published var notifyOnCommandFinish: String = SettingsController.defaultNotifyOnCommandFinish {
+    @Published var notifyOnCommandFinish: CommandFinishNotificationMode = SettingsController.defaultNotifyOnCommandFinish {
         didSet {
-            if canonicalizeIfNeeded(\.notifyOnCommandFinish, normalize: Self.normalizedNotifyOnCommandFinish) { return }
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: notifyOnCommandFinish)
             notifySoundsSettingsObservers()
         }
@@ -374,8 +368,12 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
     var wholeWindowBackgroundImageEnabled: Bool {
         backgroundImageScope == .wholeWindow && hasBackgroundImage
     }
-    @Published var selectedSettingsPane: SettingsPane = .appearance {
+    /// Starts on the pane the window last showed, in this launch or an earlier one.
+    @Published var selectedSettingsPane: SettingsPane = SettingsPane.lastShown() {
         didSet {
+            if selectedSettingsPane != oldValue {
+                selectedSettingsPane.rememberAsLastShown()
+            }
             window?.title = SettingsWindowFactory.title(for: selectedSettingsPane)
             handleSelectedSettingsPaneChange(from: oldValue, to: selectedSettingsPane)
             if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
@@ -1826,8 +1824,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         }
     }
 
-#if canImport(Translation)
-    @available(macOS 26.0, *)
     func prepareDictationTranslationAssets(
         with session: TranslationSession,
         requestID: UUID
@@ -1863,7 +1859,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             )
         }
     }
-#endif
 
     // MARK: - Config Management
 
@@ -2273,15 +2268,15 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             case "font-size":
                 fontSize = Double(entry.value) ?? 14
             case "cursor-style":
-                cursorStyle = Self.normalizedCursorStyle(entry.value)
+                cursorStyle = TerminalCursorStyle(configValue: entry.value)
             case "cursor-style-blink":
                 cursorBlink = Self.parsedBoolean(entry.value) ?? Self.defaultCursorBlink
             case "copy-on-select":
                 copyOnSelect = Self.parsedCopyOnSelect(entry.value) ?? false
             case "scrollbar":
-                scrollbarVisibility = Self.normalizedScrollbarVisibility(entry.value)
+                scrollbarVisibility = TerminalScrollbarVisibility(configValue: entry.value)
             case "notify-on-command-finish":
-                notifyOnCommandFinish = Self.normalizedNotifyOnCommandFinish(entry.value)
+                notifyOnCommandFinish = CommandFinishNotificationMode(configValue: entry.value)
             case "notify-on-command-finish-action":
                 let parsed = Self.parsedNotifyOnCommandFinishAction(entry.value)
                 notifyOnCommandFinishActionBell = parsed?.bell ?? Self.defaultNotifyOnCommandFinishActionBell
@@ -2443,43 +2438,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
             TerminalBackgroundImageStore.isSupportedRenderableImage(at: normalizedPath)
                 ? ""
                 : "Unsupported format; use PNG or JPEG."
-    }
-
-    private nonisolated static func normalizedScrollbarVisibility(_ rawValue: String) -> String {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "never":
-            return "never"
-        default:
-            return "system"
-        }
-    }
-
-    private nonisolated static func parsedNotifyOnCommandFinish(_ rawValue: String) -> String? {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "never":
-            return "never"
-        case "unfocused":
-            return "unfocused"
-        case "always":
-            return "always"
-        default:
-            return nil
-        }
-    }
-
-    private nonisolated static func normalizedCursorStyle(_ rawValue: String) -> String {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "bar":
-            return "bar"
-        case "underline":
-            return "underline"
-        default:
-            return "block"
-        }
-    }
-
-    private nonisolated static func normalizedNotifyOnCommandFinish(_ rawValue: String) -> String {
-        parsedNotifyOnCommandFinish(rawValue) ?? "never"
     }
 
     private nonisolated static func notifyOnCommandFinishActionValue(
@@ -3142,11 +3100,11 @@ final class SettingsController: NSWindowController, NSWindowDelegate, Observable
         var settings: [(String, String)] = [
             ("font-family", fontFamily),
             ("font-size", String(Int(Self.normalizedFontSize(fontSize)))),
-            ("cursor-style", cursorStyle),
+            ("cursor-style", cursorStyle.rawValue),
             ("cursor-style-blink", cursorBlink ? "true" : "false"),
             ("copy-on-select", copyOnSelect ? "both" : "false"),
-            ("scrollbar", Self.normalizedScrollbarVisibility(scrollbarVisibility)),
-            ("notify-on-command-finish", Self.normalizedNotifyOnCommandFinish(notifyOnCommandFinish)),
+            ("scrollbar", scrollbarVisibility.rawValue),
+            ("notify-on-command-finish", notifyOnCommandFinish.rawValue),
             (
                 "notify-on-command-finish-action",
                 Self.notifyOnCommandFinishActionValue(
@@ -4490,5 +4448,3 @@ private struct ThemeCatalogPaths: Sendable {
     let bundledThemeManifestPath: String
     let bundledThemeTagsPath: String
 }
-
-#endif // os(macOS)

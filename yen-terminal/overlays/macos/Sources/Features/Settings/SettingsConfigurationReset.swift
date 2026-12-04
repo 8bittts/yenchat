@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Everything a reset changes, captured before the reset so a failed save can
@@ -156,4 +155,3 @@ enum SettingsConfigurationReset {
         manager.bannerWhenFocused = false
     }
 }
-#endif

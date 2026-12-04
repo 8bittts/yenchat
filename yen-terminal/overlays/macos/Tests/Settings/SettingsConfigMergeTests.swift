@@ -948,9 +948,9 @@ struct SettingsConfigMergeTests {
             )
 
             #expect(controller.fontSize == 14)
-            #expect(controller.cursorStyle == "block")
+            #expect(controller.cursorStyle == .block)
             #expect(controller.copyOnSelect)
-            #expect(controller.notifyOnCommandFinish == "never")
+            #expect(controller.notifyOnCommandFinish == .never)
             #expect(controller.selectedTheme.isEmpty)
 
             controller.applyConfigContentsForTesting(
@@ -967,11 +967,11 @@ struct SettingsConfigMergeTests {
             )
 
             #expect(controller.fontSize == 20)
-            #expect(controller.cursorStyle == "bar")
+            #expect(controller.cursorStyle == .bar)
             #expect(!controller.cursorBlink)
             #expect(controller.copyOnSelect)
-            #expect(controller.scrollbarVisibility == "never")
-            #expect(controller.notifyOnCommandFinish == "unfocused")
+            #expect(controller.scrollbarVisibility == .never)
+            #expect(controller.notifyOnCommandFinish == .unfocused)
             #expect(!controller.notifyOnCommandFinishActionBell)
             #expect(controller.notifyOnCommandFinishActionNotify)
             #expect(controller.selectedTheme == "Mixed Case Theme")
@@ -1344,35 +1344,35 @@ struct SettingsConfigMergeTests {
             scrollbar = never
             """
         )
-        #expect(controller.scrollbarVisibility == "never")
+        #expect(controller.scrollbarVisibility == .never)
 
         controller.applyConfigContentsForTesting(
             """
             scrollbar = system
             """
         )
-        #expect(controller.scrollbarVisibility == "system")
+        #expect(controller.scrollbarVisibility == .system)
 
         controller.applyConfigContentsForTesting(
             """
             scrollbar = legacy
             """
         )
-        #expect(controller.scrollbarVisibility == "system")
+        #expect(controller.scrollbarVisibility == .system)
     }
 
-    @Test func scrollbarManagedSettingsListWritesNormalizedValue() {
+    @Test func scrollbarManagedSettingsListWritesTheChoice() {
         let controller = SettingsController.shared
         let originalScrollbarVisibility = controller.scrollbarVisibility
         defer {
             controller.scrollbarVisibility = originalScrollbarVisibility
         }
 
-        controller.scrollbarVisibility = "never"
+        controller.scrollbarVisibility = .never
         var settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
         #expect(settings["scrollbar"] == "never")
 
-        controller.scrollbarVisibility = "invalid"
+        controller.scrollbarVisibility = .system
         settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
         #expect(settings["scrollbar"] == "system")
     }
@@ -1392,8 +1392,8 @@ struct SettingsConfigMergeTests {
             controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
         }
 
-        controller.scrollbarVisibility = "system"
-        controller.notifyOnCommandFinish = "always"
+        controller.scrollbarVisibility = .system
+        controller.notifyOnCommandFinish = .always
         controller.notifyOnCommandFinishActionBell = false
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 42
@@ -1439,7 +1439,7 @@ struct SettingsConfigMergeTests {
             """
         )
 
-        #expect(controller.notifyOnCommandFinish == "unfocused")
+        #expect(controller.notifyOnCommandFinish == .unfocused)
         #expect(!controller.notifyOnCommandFinishActionBell)
         #expect(controller.notifyOnCommandFinishActionNotify)
         #expect(controller.notifyOnCommandFinishAfterSeconds == 90)
@@ -1458,7 +1458,7 @@ struct SettingsConfigMergeTests {
             """
         )
 
-        #expect(controller.notifyOnCommandFinish == "unfocused")
+        #expect(controller.notifyOnCommandFinish == .unfocused)
     }
 
     @Test func commandFinishManagedSettingsListWritesNormalizedValues() {
@@ -1474,7 +1474,7 @@ struct SettingsConfigMergeTests {
             controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
         }
 
-        controller.notifyOnCommandFinish = "always"
+        controller.notifyOnCommandFinish = .always
         controller.notifyOnCommandFinishActionBell = false
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 12
@@ -1654,11 +1654,11 @@ struct SettingsConfigMergeTests {
         }
 
         controller.fontFamily = "Menlo"
-        controller.cursorStyle = "underline"
+        controller.cursorStyle = .underline
         controller.cursorBlink = false
         controller.copyOnSelect = false
-        controller.scrollbarVisibility = "never"
-        controller.notifyOnCommandFinish = "always"
+        controller.scrollbarVisibility = .never
+        controller.notifyOnCommandFinish = .always
         controller.notifyOnCommandFinishActionBell = false
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 42
@@ -1675,11 +1675,11 @@ struct SettingsConfigMergeTests {
 
         #expect(controller.fontFamily == "JetBrains Mono")
         #expect(controller.fontSize == 18)
-        #expect(controller.cursorStyle == "block")
+        #expect(controller.cursorStyle == .block)
         #expect(controller.cursorBlink)
         #expect(controller.copyOnSelect)
-        #expect(controller.scrollbarVisibility == "system")
-        #expect(controller.notifyOnCommandFinish == "never")
+        #expect(controller.scrollbarVisibility == .system)
+        #expect(controller.notifyOnCommandFinish == .never)
         #expect(controller.notifyOnCommandFinishActionBell)
         #expect(!controller.notifyOnCommandFinishActionNotify)
         #expect(controller.notifyOnCommandFinishAfterSeconds == 5)
@@ -1884,7 +1884,7 @@ struct SettingsConfigMergeTests {
 
         #expect(controller.fontSize == 14)
         #expect(controller.windowPaddingX == 2)
-        #expect(controller.cursorStyle == "block")
+        #expect(controller.cursorStyle == .block)
 
         controller.cursorBlink.toggle()
         let written = controller.currentManagedSurfaceConfigContentsForTesting()

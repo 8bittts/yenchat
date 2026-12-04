@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import YENKit
 
@@ -251,4 +250,3 @@ final class SettingsLayoutApplier {
         return newRoot.node(at: zoomedPath)
     }
 }
-#endif

@@ -29,10 +29,10 @@ struct SettingsLoadConfigNotificationTests {
 
             let keybindEntryCount = controller.keybindEntries.count
             let expectedEvents: [SettingsNotificationEvent] = [
-                event(.general, fontSize: 17, notify: "unfocused", opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
-                event(.sounds, fontSize: 17, notify: "unfocused", opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
-                event(.terminalPresentation, fontSize: 17, notify: "unfocused", opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
-                event(.themes, fontSize: 17, notify: "unfocused", opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
+                event(.general, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
+                event(.sounds, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
+                event(.terminalPresentation, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
+                event(.themes, fontSize: 17, notify: .unfocused, opacity: 0.65, theme: "Config Theme", keybinds: keybindEntryCount),
             ]
             #expect(recorder.events == expectedEvents)
         }
@@ -57,11 +57,11 @@ struct SettingsLoadConfigNotificationTests {
             controller.resetAllSettingsToDefaultsForTesting()
 
             let expectedEvents: [SettingsNotificationEvent] = [
-                event(.general, fontSize: 14, notify: "never", opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.sounds, fontSize: 14, notify: "never", opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.terminalPresentation, fontSize: 14, notify: "never", opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.themes, fontSize: 14, notify: "never", opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
-                event(.keyboard, fontSize: 14, notify: "never", opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.general, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.sounds, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.terminalPresentation, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.themes, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.keyboard, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
             ]
             #expect(recorder.events == expectedEvents)
         }
@@ -138,7 +138,7 @@ struct SettingsLoadConfigNotificationTests {
     private func event(
         _ kind: SettingsNotificationKind,
         fontSize: Double,
-        notify: String,
+        notify: CommandFinishNotificationMode,
         opacity: Double,
         theme: String,
         keybinds: Int
@@ -170,7 +170,7 @@ private enum SettingsNotificationKind: String, Equatable, CustomStringConvertibl
 
 private struct SettingsNotificationSnapshot: Equatable, CustomStringConvertible {
     let fontSize: Double
-    let notifyOnCommandFinish: String
+    let notifyOnCommandFinish: CommandFinishNotificationMode
     let backgroundOpacity: Double
     let selectedTheme: String
     let keybindEntryCount: Int
@@ -178,7 +178,7 @@ private struct SettingsNotificationSnapshot: Equatable, CustomStringConvertible 
     @MainActor
     init(
         fontSize: Double,
-        notifyOnCommandFinish: String,
+        notifyOnCommandFinish: CommandFinishNotificationMode,
         backgroundOpacity: Double,
         selectedTheme: String,
         keybindEntryCount: Int

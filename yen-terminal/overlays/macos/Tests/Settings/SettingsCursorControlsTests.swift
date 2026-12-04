@@ -4,7 +4,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsCursorControlsTests {
-    @Test func cursorStyleNormalizesProgrammaticAndImportedValuesToSupportedTokens() {
+    @Test func cursorStyleReadsConfigValuesAsSupportedChoices() {
         TestExclusiveLock.withLock(named: "settings-cursor-controls") {
             let controller = SettingsController.shared
             let originalCursorStyle = controller.cursorStyle
@@ -15,11 +15,12 @@ struct SettingsCursorControlsTests {
                 controller.cursorBlink = originalCursorBlink
             }
 
-            controller.cursorStyle = " UnderLine "
-            #expect(controller.cursorStyle == "underline")
+            // Case and outer spaces do not matter; an unknown value is the default.
+            #expect(TerminalCursorStyle(configValue: " UnderLine ") == .underline)
+            #expect(TerminalCursorStyle(configValue: "beam") == .block)
 
-            controller.cursorStyle = "beam"
-            #expect(controller.cursorStyle == "block")
+            controller.applyConfigContentsForTesting("cursor-style = beam")
+            #expect(controller.cursorStyle == .block)
 
             controller.applyConfigContentsForTesting(
                 """
@@ -28,7 +29,7 @@ struct SettingsCursorControlsTests {
                 """
             )
 
-            #expect(controller.cursorStyle == "bar")
+            #expect(controller.cursorStyle == .bar)
             #expect(
                 controller.managedSettingsListForTesting().contains { key, value in
                     key == "cursor-style" && value == "bar"

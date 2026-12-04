@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
 
@@ -94,5 +93,3 @@ struct SettingsSegmentedControl<Value: Hashable>: NSViewRepresentable {
         }
     }
 }
-
-#endif // os(macOS)

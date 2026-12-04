@@ -7,9 +7,49 @@ import Testing
 struct SettingsPaneTests {
     @Test func panesRemainStableAndOrdered() {
         #expect(SettingsPane.allCases == [.appearance, .general, .notifications, .dictation, .shortcuts])
-        #expect(SettingsPane.allCases.map(\.rawValue) == [
+        #expect(SettingsPane.allCases.map(\.title) == [
             "Appearance", "General", "Notifications", "Dictation", "Shortcuts",
         ])
+        // The stored names; changing one forgets every user's last pane.
+        #expect(SettingsPane.allCases.map(\.rawValue) == [
+            "appearance", "general", "notifications", "dictation", "shortcuts",
+        ])
+    }
+
+    @Test func lastShownPaneIsRememberedAcrossLaunches() throws {
+        let suiteName = "yen-settings-pane-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // Nothing stored, or a name this build does not know: Appearance.
+        #expect(SettingsPane.lastShown(defaults: defaults) == .appearance)
+        defaults.set("advanced", forKey: SettingsPane.lastPaneDefaultsKey)
+        #expect(SettingsPane.lastShown(defaults: defaults) == .appearance)
+
+        for pane in SettingsPane.allCases {
+            pane.rememberAsLastShown(defaults: defaults)
+            #expect(SettingsPane.lastShown(defaults: defaults) == pane)
+        }
+    }
+
+    @Test func choosingAPaneRemembersIt() {
+        let controller = SettingsController.shared
+        let defaults = UserDefaults.standard
+        let originalPane = controller.selectedSettingsPane
+        let originalStored = defaults.string(forKey: SettingsPane.lastPaneDefaultsKey)
+        defer {
+            controller.selectedSettingsPane = originalPane
+            if let originalStored {
+                defaults.set(originalStored, forKey: SettingsPane.lastPaneDefaultsKey)
+            } else {
+                defaults.removeObject(forKey: SettingsPane.lastPaneDefaultsKey)
+            }
+        }
+
+        let target: SettingsPane = originalPane == .notifications ? .general : .notifications
+        controller.selectedSettingsPane = target
+
+        #expect(SettingsPane.lastShown() == target)
     }
 
     @Test func everyPaneHasItsOwnSymbol() {
@@ -22,7 +62,7 @@ struct SettingsPaneTests {
 
     @Test func windowTitleNamesThePane() {
         for pane in SettingsPane.allCases {
-            #expect(SettingsWindowFactory.title(for: pane) == pane.rawValue)
+            #expect(SettingsWindowFactory.title(for: pane) == pane.title)
         }
     }
 
@@ -198,6 +238,62 @@ struct SettingsPaneTests {
     @Test func previewThemeFallsBackWhenTheSelectionIsNotInTheCatalog() {
         #expect(SettingsStudioTheme.resolve(selectedTheme: "No Such Theme", in: []) == .fallback)
         #expect(SettingsStudioTheme.resolve(selectedTheme: "", in: []) == .fallback)
+    }
+
+    @Test func settingChoicesReadTheValuesTheyWrite() {
+        for style in TerminalCursorStyle.allCases {
+            #expect(TerminalCursorStyle(configValue: style.rawValue) == style)
+        }
+        for visibility in TerminalScrollbarVisibility.allCases {
+            #expect(TerminalScrollbarVisibility(configValue: visibility.rawValue) == visibility)
+        }
+        for mode in CommandFinishNotificationMode.allCases {
+            #expect(CommandFinishNotificationMode(configValue: mode.rawValue) == mode)
+        }
+        // The engine's names for the three settings.
+        #expect(TerminalCursorStyle.allCases.map(\.rawValue) == ["block", "bar", "underline"])
+        #expect(TerminalScrollbarVisibility.allCases.map(\.rawValue) == ["system", "never"])
+        #expect(CommandFinishNotificationMode.allCases.map(\.rawValue) == ["never", "unfocused", "always"])
+        #expect(CommandFinishNotificationMode(configValue: " Always ") == .always)
+        #expect(CommandFinishNotificationMode(configValue: "sometimes") == .never)
+    }
+
+    @Test func commandFinishWarningsShowOnlyWhenAnAlertCannotArrive() {
+        // Permission is off and a delivery method is chosen: the alert is silent.
+        #expect(CommandFinishNotificationMode.always.needsPermissionWarning(
+            notifyDeliveryEnabled: true,
+            bellDeliveryEnabled: false,
+            notificationAuthorizationAllowsDelivery: false
+        ))
+        #expect(CommandFinishNotificationMode.unfocused.needsPermissionWarning(
+            notifyDeliveryEnabled: false,
+            bellDeliveryEnabled: true,
+            notificationAuthorizationAllowsDelivery: false
+        ))
+        #expect(!CommandFinishNotificationMode.always.needsPermissionWarning(
+            notifyDeliveryEnabled: true,
+            bellDeliveryEnabled: true,
+            notificationAuthorizationAllowsDelivery: true
+        ))
+        #expect(!CommandFinishNotificationMode.never.needsPermissionWarning(
+            notifyDeliveryEnabled: true,
+            bellDeliveryEnabled: true,
+            notificationAuthorizationAllowsDelivery: false
+        ))
+
+        // Alerts are on with no delivery method chosen.
+        #expect(CommandFinishNotificationMode.always.needsDeliveryWarning(
+            bellDeliveryEnabled: false,
+            notificationDeliveryEnabled: false
+        ))
+        #expect(!CommandFinishNotificationMode.always.needsDeliveryWarning(
+            bellDeliveryEnabled: true,
+            notificationDeliveryEnabled: false
+        ))
+        #expect(!CommandFinishNotificationMode.never.needsDeliveryWarning(
+            bellDeliveryEnabled: false,
+            notificationDeliveryEnabled: false
+        ))
     }
 
     @Test func overlayAccentSelectionOutlinesWhenContrastOrDifferentiateWithoutColor() {

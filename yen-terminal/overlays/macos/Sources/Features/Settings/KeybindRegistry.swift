@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Carbon
 
@@ -936,5 +935,3 @@ enum KeybindRegistry {
         entry.isReservedFixed
     }
 }
-
-#endif // os(macOS)

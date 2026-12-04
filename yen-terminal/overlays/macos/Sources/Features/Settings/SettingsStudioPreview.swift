@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
 
@@ -7,7 +6,6 @@ import AppKit
 /// Liquid Glass for a floating Settings panel.
 ///
 /// The system material is used as it ships: no tint, no custom background.
-/// Before macOS 26 the panel falls back to a standard material with a hairline.
 private struct SettingsGlassModifier<GlassShape: InsettableShape>: ViewModifier {
     let shape: GlassShape
 
@@ -125,10 +123,15 @@ struct SettingsStudioPreview: View {
         .custom(font.fontFamily, size: font.fontSize)
     }
 
+    /// One preview line: colored runs in a single attributed string.
     private func line(_ segments: [(String, Color)]) -> Text {
-        segments.reduce(Text("")) { partial, segment in
-            partial + Text(segment.0).foregroundColor(segment.1)
+        var text = AttributedString()
+        for (run, color) in segments {
+            var part = AttributedString(run)
+            part.foregroundColor = color
+            text.append(part)
         }
+        return Text(text)
     }
 
     private var prompt: [(String, Color)] {
@@ -153,12 +156,12 @@ struct SettingsStudioPreview: View {
         let width = max(font.fontSize * 0.6, 4)
         let height = font.fontSize * 1.2
         switch cursor.cursorStyle {
-        case "bar":
+        case .bar:
             Rectangle().fill(theme.cursor).frame(width: 2, height: height)
-        case "underline":
+        case .underline:
             Rectangle().fill(theme.cursor).frame(width: width, height: 2)
                 .frame(height: height, alignment: .bottom)
-        default:
+        case .block:
             Rectangle().fill(theme.cursor).frame(width: width, height: height)
         }
     }
@@ -349,5 +352,3 @@ private struct SettingsStudioThemeSwatch: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
-
-#endif // os(macOS)

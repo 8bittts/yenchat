@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 /// Detects conflicts between YEN keybinds and macOS system shortcuts / popular apps.
@@ -391,5 +390,3 @@ enum ConflictDetector {
         ),
     ]
 }
-
-#endif // os(macOS)

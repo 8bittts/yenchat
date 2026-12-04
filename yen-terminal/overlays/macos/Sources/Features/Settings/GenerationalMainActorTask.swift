@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// A single-slot, generation-guarded `@MainActor` task, extracted from the
@@ -56,4 +55,3 @@ final class GenerationalMainActorTask {
         }
     }
 }
-#endif

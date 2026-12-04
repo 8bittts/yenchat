@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 struct NotificationServiceSettings: Equatable {
@@ -75,4 +74,3 @@ final class NotificationSoundStore {
         NotificationSoundManager.shared[keyPath: keyPath] = enabled
     }
 }
-#endif

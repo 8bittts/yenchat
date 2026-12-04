@@ -1,9 +1,6 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
-#if canImport(Translation)
 import Translation
-#endif
 
 // MARK: - Form Building Blocks
 
@@ -16,19 +13,8 @@ struct SettingsStudioForm<Content: View>: View {
         Form { content }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
-            .modifier(SettingsFormTopMargin())
-    }
-}
-
-/// Trims the grouped form's default top margin so the first section sits
-/// close to the pane title. `contentMargins` needs macOS 14.
-private struct SettingsFormTopMargin: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 14.0, *) {
-            content.contentMargins(.top, SettingsSpacing.formTopMargin, for: .scrollContent)
-        } else {
-            content
-        }
+            // The first section sits close to the pane title.
+            .contentMargins(.top, SettingsSpacing.formTopMargin, for: .scrollContent)
     }
 }
 
@@ -326,9 +312,9 @@ struct SettingsAppearancePane: View {
                     "Style",
                     selection: Binding(get: { cursor.cursorStyle }, set: { store.setCursorStyle($0) })
                 ) {
-                    Text("Block").tag("block")
-                    Text("Bar").tag("bar")
-                    Text("Underline").tag("underline")
+                    ForEach(TerminalCursorStyle.allCases, id: \.self) { style in
+                        Text(style.title).tag(style)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Cursor Style")
@@ -685,12 +671,13 @@ struct SettingsGeneralPane: View {
                 Picker(
                     "Scroll Bar",
                     selection: Binding(
-                        get: { behavior.scrollbarVisibility == "never" ? "never" : "system" },
+                        get: { behavior.scrollbarVisibility },
                         set: { general.setScrollbarVisibility($0) }
                     )
                 ) {
-                    Text("Automatic").tag("system")
-                    Text("Never").tag("never")
+                    ForEach(TerminalScrollbarVisibility.allCases, id: \.self) { visibility in
+                        Text(visibility.title).tag(visibility)
+                    }
                 }
             }
 
@@ -925,7 +912,7 @@ struct SettingsNotificationsPane: View {
         let command = store.snapshot.commandNotifications
         let focus = store.snapshot.focusBehavior
         let sounds = store.snapshot.notificationSoundLibrary.systemSounds
-        let notifies = command.notifyOnCommandFinish != "never"
+        let notifies = command.notifyOnCommandFinish != .never
 
         SettingsStudioForm {
             Section {
@@ -954,9 +941,9 @@ struct SettingsNotificationsPane: View {
                         set: { store.setNotifyOnCommandFinish($0) }
                     )
                 ) {
-                    Text("Never").tag("never")
-                    Text("When Pane Is Unfocused").tag("unfocused")
-                    Text("Always").tag("always")
+                    ForEach(CommandFinishNotificationMode.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
                 }
 
                 if notifies {
@@ -997,8 +984,7 @@ struct SettingsNotificationsPane: View {
                         SettingsStudioLabel(title: "Show a Notification", isChild: true)
                     }
 
-                    if SettingsPanel.shouldShowCommandFinishPermissionWarning(
-                        notifyMode: command.notifyOnCommandFinish,
+                    if command.notifyOnCommandFinish.needsPermissionWarning(
                         notifyDeliveryEnabled: command.notifyOnCommandFinishActionNotify,
                         bellDeliveryEnabled: command.notifyOnCommandFinishActionBell,
                         notificationAuthorizationAllowsDelivery: command.notificationAuthorizationAllowsDelivery
@@ -1006,8 +992,7 @@ struct SettingsNotificationsPane: View {
                         SettingsStudioCaution(text: Self.permissionWarning)
                     }
 
-                    if SettingsPanel.shouldShowCommandFinishNoDeliveryWarning(
-                        notifyMode: command.notifyOnCommandFinish,
+                    if command.notifyOnCommandFinish.needsDeliveryWarning(
                         bellDeliveryEnabled: command.notifyOnCommandFinishActionBell,
                         notificationDeliveryEnabled: command.notifyOnCommandFinishActionNotify
                     ) {
@@ -1213,8 +1198,7 @@ struct SettingsDictationPane: View {
         .onAppear { store.startInputDeviceMonitoring() }
         .onDisappear { store.stopInputDeviceMonitoring() }
         .background {
-#if canImport(Translation)
-            if #available(macOS 26.0, *), let request = translation.preparationRequest {
+            if let request = translation.preparationRequest {
                 SettingsDictationTranslationPreparationTask(
                     request: request,
                     onPrepare: { session, requestID in
@@ -1222,14 +1206,11 @@ struct SettingsDictationPane: View {
                     }
                 )
             }
-#endif
         }
     }
 }
 
-#if canImport(Translation)
 /// Hosts the system translation session that downloads a language pair.
-@available(macOS 26.0, *)
 private struct SettingsDictationTranslationPreparationTask: View {
     let request: DictationTranslationPreparationRequest
     let onPrepare: @MainActor (TranslationSession, UUID) async -> Void
@@ -1246,30 +1227,3 @@ private struct SettingsDictationTranslationPreparationTask: View {
             .id(request.id)
     }
 }
-#endif
-
-extension SettingsPanel {
-    static func translationTargetFallbackLabelForTesting(
-        translationSupportedOnThisMac: Bool,
-        availableTargetLanguages: [DictationTranslationLanguageOption]
-    ) -> String? {
-        SettingsDictationPane.translationTargetFallbackLabel(
-            translationSupportedOnThisMac: translationSupportedOnThisMac,
-            availableTargetLanguages: availableTargetLanguages
-        )
-    }
-
-    static func translationDetailTextsForTesting(
-        translationSupportedOnThisMac: Bool,
-        translateOnDictateEnabled: Bool,
-        availableTargetLanguages: [DictationTranslationLanguageOption]
-    ) -> [String] {
-        SettingsDictationPane.translationDetailTexts(
-            translationSupportedOnThisMac: translationSupportedOnThisMac,
-            translateOnDictateEnabled: translateOnDictateEnabled,
-            availableTargetLanguages: availableTargetLanguages
-        )
-    }
-}
-
-#endif // os(macOS)

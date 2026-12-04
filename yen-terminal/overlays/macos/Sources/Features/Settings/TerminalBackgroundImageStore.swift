@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import Foundation
 import ImageIO
@@ -265,4 +264,3 @@ enum TerminalBackgroundImageStore {
         return ""
     }
 }
-#endif

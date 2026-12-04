@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import SwiftUI
 
@@ -183,4 +182,3 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     }
 #endif
 }
-#endif

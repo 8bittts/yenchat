@@ -42,7 +42,7 @@ struct SoundsSettingsStoreTests {
         controller.accessibilityGranted = true
         controller.microphoneGranted = true
         controller.speechRecognitionGranted = true
-        controller.notifyOnCommandFinish = "always"
+        controller.notifyOnCommandFinish = .always
         controller.notifyOnCommandFinishActionBell = true
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 7
@@ -212,7 +212,7 @@ struct SoundsSettingsStoreTests {
             controller.bannerWhenFocused = originalBannerWhenFocused
         }
 
-        controller.notifyOnCommandFinish = "unfocused"
+        controller.notifyOnCommandFinish = .unfocused
         controller.notifyOnCommandFinishActionBell = true
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 5
@@ -221,14 +221,14 @@ struct SoundsSettingsStoreTests {
 
         let store = SoundsSettingsStore(controller: controller)
 
-        controller.notifyOnCommandFinish = "always"
+        controller.notifyOnCommandFinish = .always
         controller.notifyOnCommandFinishActionBell = false
         controller.notifyOnCommandFinishActionNotify = true
         controller.notifyOnCommandFinishAfterSeconds = 42
         controller.soundWhenFocused = false
         controller.bannerWhenFocused = false
 
-        #expect(store.snapshot.commandNotifications.notifyOnCommandFinish == "always")
+        #expect(store.snapshot.commandNotifications.notifyOnCommandFinish == .always)
         #expect(!store.snapshot.commandNotifications.notifyOnCommandFinishActionBell)
         #expect(store.snapshot.commandNotifications.notifyOnCommandFinishActionNotify)
         #expect(store.snapshot.commandNotifications.notifyOnCommandFinishAfterSeconds == 42)

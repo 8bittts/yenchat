@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import SwiftUI
 
@@ -198,5 +197,3 @@ enum WindowBorderGradientResolver {
         )
     }
 }
-
-#endif
