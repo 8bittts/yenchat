@@ -1689,6 +1689,14 @@ struct SettingsConfigMergeTests {
         #expect(controller.windowPaddingY == 2)
     }
 
+    /// `Double("nan")` parses. A size that never normalizes to itself made the
+    /// setter assign again without end, and the app aborted at launch.
+    @Test func aFontSizeThatIsNotANumberNormalizesToTheDefault() {
+        #expect(ManagedConfigCodec.normalizedFontSize(.nan) == 14)
+        #expect(ManagedConfigCodec.normalizedFontSize(.infinity) == 32)
+        #expect(ManagedConfigCodec.normalizedFontSize(-.infinity) == 8)
+    }
+
     @Test func theKeysKeptInTheFilesOwnSpellingAreTheParsedScalarKeys() {
         #expect(SettingsController.rawPreservableConfigKeys == [
             "font-size",
