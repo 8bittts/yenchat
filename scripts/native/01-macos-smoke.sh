@@ -154,6 +154,7 @@ case "$MODE" in
                 -only-testing:YENTests/SettingsConfigPathTests
                 -only-testing:YENTests/SettingsThemeCatalogTests
                 -only-testing:YENTests/WindowBorderPreferencesTests
+                -only-testing:YENTests/StoredPreferenceTableTests
                 -only-testing:YENTests/WindowBorderRenderingPolicyTests
                 -only-testing:YENTests/WebPreviewURLPolicyTests
                 -only-testing:YENTests/WebPreviewModelTests
