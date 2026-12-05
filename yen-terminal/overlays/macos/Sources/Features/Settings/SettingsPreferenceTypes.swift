@@ -432,50 +432,113 @@ enum WindowBorderPreferences {
         unfocusedPalette: .defaultUnfocused
     )
 
+    /// Every window border preference, declared once: the reader, both writers
+    /// and the registered defaults come from this list.
+    static let table = StoredPreferenceTable<WindowBorderPreferenceState>([
+        StoredPreference(
+            enabledPreferenceKey, \.enabled, registeredDefault: defaultState.enabled,
+            read: { $0.bool(forKey: enabledPreferenceKey) }, stored: { $0 }
+        ),
+        StoredPreference(
+            scopePreferenceKey, \.scope, registeredDefault: defaultState.scope.rawValue,
+            read: {
+                WindowBorderScope.normalized(
+                    rawValue: $0.string(forKey: scopePreferenceKey) ?? defaultState.scope.rawValue,
+                    fallback: defaultState.scope
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            widthPreferenceKey, \.width, registeredDefault: defaultState.width,
+            read: { normalizedWidth($0.double(forKey: widthPreferenceKey)) }, stored: { $0 }
+        ),
+        StoredPreference(
+            radiusPreferenceKey, \.radius, registeredDefault: defaultState.radius,
+            read: { normalizedRadius($0.double(forKey: radiusPreferenceKey)) }, stored: { $0 }
+        ),
+        StoredPreference(
+            colorModePreferenceKey, \.colorMode, registeredDefault: defaultState.colorMode.rawValue,
+            read: {
+                WindowBorderColorMode.normalized(
+                    rawValue: $0.string(forKey: colorModePreferenceKey) ?? defaultState.colorMode.rawValue,
+                    fallback: defaultState.colorMode
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            focusedPalettePreferenceKey, \.focusedPalette,
+            registeredDefault: defaultState.focusedPalette.rawValue,
+            read: {
+                WindowBorderPalette.normalized(
+                    rawValue: $0.string(forKey: focusedPalettePreferenceKey)
+                        ?? defaultState.focusedPalette.rawValue,
+                    fallback: defaultState.focusedPalette
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            unfocusedPalettePreferenceKey, \.unfocusedPalette,
+            registeredDefault: defaultState.unfocusedPalette.rawValue,
+            read: {
+                WindowBorderPalette.normalized(
+                    rawValue: $0.string(forKey: unfocusedPalettePreferenceKey)
+                        ?? defaultState.unfocusedPalette.rawValue,
+                    fallback: defaultState.unfocusedPalette
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            sparkPreferenceKey, \.effects.sparkEnabled, registeredDefault: defaultState.effects.sparkEnabled,
+            read: { $0.bool(forKey: sparkPreferenceKey) }, stored: { $0 }
+        ),
+        StoredPreference(
+            auraPreferenceKey, \.effects.auraEnabled, registeredDefault: defaultState.effects.auraEnabled,
+            read: { $0.bool(forKey: auraPreferenceKey) }, stored: { $0 }
+        ),
+        StoredPreference(
+            auraColorPreferenceKey, \.effects.auraColorHex,
+            registeredDefault: defaultState.effects.auraColorHex,
+            read: { normalizedAuraColorHex($0.string(forKey: auraColorPreferenceKey) ?? "") }, stored: { $0 }
+        ),
+        StoredPreference(
+            auraPulsePreferenceKey, \.effects.auraPulse,
+            registeredDefault: defaultState.effects.auraPulse.rawValue,
+            read: {
+                WindowBorderAuraPulse.normalized(
+                    rawValue: $0.string(forKey: auraPulsePreferenceKey) ?? "",
+                    fallback: defaultState.effects.auraPulse
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            sparkSpeedPreferenceKey, \.effects.sparkSpeed,
+            registeredDefault: defaultState.effects.sparkSpeed.rawValue,
+            read: {
+                WindowBorderSparkSpeed.normalized(
+                    rawValue: $0.string(forKey: sparkSpeedPreferenceKey) ?? "",
+                    fallback: defaultState.effects.sparkSpeed
+                )
+            },
+            stored: { $0.rawValue }
+        ),
+    ])
+
     static func registerDefaults(in defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [
-            enabledPreferenceKey: defaultState.enabled,
-            scopePreferenceKey: defaultState.scope.rawValue,
-            widthPreferenceKey: defaultState.width,
-            radiusPreferenceKey: defaultState.radius,
-            colorModePreferenceKey: defaultState.colorMode.rawValue,
-            focusedPalettePreferenceKey: defaultState.focusedPalette.rawValue,
-            unfocusedPalettePreferenceKey: defaultState.unfocusedPalette.rawValue,
-            sparkPreferenceKey: defaultState.effects.sparkEnabled,
-            auraPreferenceKey: defaultState.effects.auraEnabled,
-            auraColorPreferenceKey: defaultState.effects.auraColorHex,
-            auraPulsePreferenceKey: defaultState.effects.auraPulse.rawValue,
-            sparkSpeedPreferenceKey: defaultState.effects.sparkSpeed.rawValue,
-        ])
+        defaults.register(defaults: table.registeredDefaults)
     }
 
     static func state(from defaults: UserDefaults = .standard) -> WindowBorderPreferenceState {
-        let scopeRaw = defaults.string(forKey: scopePreferenceKey) ?? defaultState.scope.rawValue
-        let colorModeRaw = defaults.string(forKey: colorModePreferenceKey) ?? defaultState.colorMode.rawValue
-        let focusedRaw = defaults.string(forKey: focusedPalettePreferenceKey) ?? defaultState.focusedPalette.rawValue
-        let unfocusedRaw = defaults.string(forKey: unfocusedPalettePreferenceKey) ?? defaultState.unfocusedPalette.rawValue
-        return WindowBorderPreferenceState(
-            enabled: defaults.bool(forKey: enabledPreferenceKey),
-            scope: WindowBorderScope.normalized(rawValue: scopeRaw, fallback: defaultState.scope),
-            width: normalizedWidth(defaults.double(forKey: widthPreferenceKey)),
-            radius: normalizedRadius(defaults.double(forKey: radiusPreferenceKey)),
-            colorMode: WindowBorderColorMode.normalized(rawValue: colorModeRaw, fallback: defaultState.colorMode),
-            focusedPalette: WindowBorderPalette.normalized(rawValue: focusedRaw, fallback: defaultState.focusedPalette),
-            unfocusedPalette: WindowBorderPalette.normalized(rawValue: unfocusedRaw, fallback: defaultState.unfocusedPalette),
-            effects: WindowBorderEffects(
-                sparkEnabled: defaults.bool(forKey: sparkPreferenceKey),
-                auraEnabled: defaults.bool(forKey: auraPreferenceKey),
-                auraColorHex: normalizedAuraColorHex(defaults.string(forKey: auraColorPreferenceKey) ?? ""),
-                auraPulse: WindowBorderAuraPulse.normalized(
-                    rawValue: defaults.string(forKey: auraPulsePreferenceKey) ?? "",
-                    fallback: defaultState.effects.auraPulse
-                ),
-                sparkSpeed: WindowBorderSparkSpeed.normalized(
-                    rawValue: defaults.string(forKey: sparkSpeedPreferenceKey) ?? "",
-                    fallback: defaultState.effects.sparkSpeed
-                )
-            )
-        )
+        table.state(from: defaults, startingFrom: defaultState)
+    }
+
+    /// Writes every field of `state`, normalized.
+    static func store(_ state: WindowBorderPreferenceState, in defaults: UserDefaults = .standard) {
+        table.store(normalizedState(state), in: defaults)
     }
 
     /// `#RRGGBB` in capitals, or the default when the value is not a color.
@@ -572,6 +635,79 @@ struct WorkspacePreferenceState: Equatable {
     var browserSplitEnabled: Bool
     var scratchpadEnabled: Bool
     var backgroundImageScope: BackgroundImageScope
+}
+
+/// The workspace preferences Settings shows, declared once. Each feature owns
+/// its key and its reader; this list ties them to `WorkspacePreferenceState`.
+enum WorkspacePreferences {
+    static let defaultState = WorkspacePreferenceState(
+        tabSidebarEnabled: TabSidebarPreferences.defaultEnabled,
+        tabSidebarPresentationMode: TabSidebarPreferences.defaultPresentationMode,
+        tabSidebarPersistentVisible: TabSidebarPreferences.defaultPersistentVisible,
+        splitPaneLabelsEnabled: SplitPaneLabelsPreferences.defaultEnabled,
+        splitPaneWorktreeNamingEnabled: SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled,
+        browserTerminalLinkCaptureEnabled: NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled,
+        browserSplitEnabled: NativeBrowserPreferences.defaultBrowserSplitEnabled,
+        scratchpadEnabled: true,
+        backgroundImageScope: BackgroundImageScopePreferences.defaultScope
+    )
+
+    static let table = StoredPreferenceTable<WorkspacePreferenceState>([
+        StoredPreference(
+            PaneStyle.preferenceKey, \.paneStyle,
+            read: { PaneStyle.stored(in: $0) }, stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            TabSidebarPreferences.enabledPreferenceKey, \.tabSidebarEnabled,
+            read: { TabSidebarPreferences.enabled(from: $0) }, stored: { $0 }
+        ),
+        // Reading repairs a missing or unknown stored mode.
+        StoredPreference(
+            TabSidebarPreferences.presentationModePreferenceKey, \.tabSidebarPresentationMode,
+            read: { TabSidebarPreferences.repairedPresentationMode(in: $0) }, stored: { $0.rawValue }
+        ),
+        StoredPreference(
+            TabSidebarPreferences.persistentVisiblePreferenceKey, \.tabSidebarPersistentVisible,
+            read: { TabSidebarPreferences.persistentVisible(from: $0) }, stored: { $0 }
+        ),
+        StoredPreference(
+            SplitPaneLabelsPreferences.enabledPreferenceKey, \.splitPaneLabelsEnabled,
+            read: { SplitPaneLabelsPreferences.enabled(from: $0) }, stored: { $0 }
+        ),
+        StoredPreference(
+            SplitPaneLabelsPreferences.worktreeNamingEnabledPreferenceKey, \.splitPaneWorktreeNamingEnabled,
+            read: { SplitPaneLabelsPreferences.worktreeNamingEnabled(from: $0) }, stored: { $0 }
+        ),
+        StoredPreference(
+            NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey,
+            \.browserTerminalLinkCaptureEnabled,
+            read: { NativeBrowserPreferences.terminalLinkCaptureEnabled(from: $0) }, stored: { $0 }
+        ),
+        StoredPreference(
+            NativeBrowserPreferences.browserSplitEnabledPreferenceKey, \.browserSplitEnabled,
+            read: { NativeBrowserPreferences.browserSplitEnabled(from: $0) }, stored: { $0 }
+        ),
+        StoredPreference(
+            ScratchpadController.scratchpadEnabledPreferenceKey, \.scratchpadEnabled,
+            read: {
+                $0.object(forKey: ScratchpadController.scratchpadEnabledPreferenceKey) as? Bool
+                    ?? defaultState.scratchpadEnabled
+            },
+            stored: { $0 }
+        ),
+        StoredPreference(
+            BackgroundImageScopePreferences.preferenceKey, \.backgroundImageScope,
+            read: { BackgroundImageScopePreferences.scope(from: $0) }, stored: { $0.rawValue }
+        ),
+    ])
+
+    static func state(from defaults: UserDefaults = .standard) -> WorkspacePreferenceState {
+        table.state(from: defaults, startingFrom: defaultState)
+    }
+
+    static func store(_ state: WorkspacePreferenceState, in defaults: UserDefaults = .standard) {
+        table.store(state, in: defaults)
+    }
 }
 
 enum TabSidebarPreferences {

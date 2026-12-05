@@ -282,10 +282,7 @@ final class SettingsController: PermissionRefreshing {
             }) { return }
             guard backgroundImageScope != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    backgroundImageScope.rawValue,
-                    forKey: BackgroundImageScopePreferences.preferenceKey
-                )
+                storeWorkspacePreference(\.backgroundImageScope)
                 scheduleRealTimeConfigSyncIfNeeded(
                     oldValue: oldValue.rawValue,
                     newValue: backgroundImageScope.rawValue
@@ -362,24 +359,14 @@ final class SettingsController: PermissionRefreshing {
     var windowBorderEnabled: Bool = WindowBorderPreferences.defaultState.enabled {
         didSet {
             guard windowBorderEnabled != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderEnabled,
-                    forKey: WindowBorderPreferences.enabledPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.enabled)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderScope: WindowBorderScope = WindowBorderPreferences.defaultState.scope {
         didSet {
             guard windowBorderScope != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderScope.rawValue,
-                    forKey: WindowBorderPreferences.scopePreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.scope)
             notifyTerminalPresentationObservers()
         }
     }
@@ -387,12 +374,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             if canonicalizeIfNeeded(\.windowBorderWidth, normalize: WindowBorderPreferences.normalizedWidth) { return }
             guard windowBorderWidth != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderWidth,
-                    forKey: WindowBorderPreferences.widthPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.width)
             notifyTerminalPresentationObservers()
         }
     }
@@ -400,24 +382,14 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             if canonicalizeIfNeeded(\.windowBorderRadius, normalize: WindowBorderPreferences.normalizedRadius) { return }
             guard windowBorderRadius != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderRadius,
-                    forKey: WindowBorderPreferences.radiusPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.radius)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderColorMode: WindowBorderColorMode = WindowBorderPreferences.defaultState.colorMode {
         didSet {
             guard windowBorderColorMode != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderColorMode.rawValue,
-                    forKey: WindowBorderPreferences.colorModePreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.colorMode)
             if windowBorderColorMode == .matchTheme {
                 refreshResolvedActiveThemeInfo()
             }
@@ -427,48 +399,28 @@ final class SettingsController: PermissionRefreshing {
     var windowBorderFocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.focusedPalette {
         didSet {
             guard windowBorderFocusedPalette != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderFocusedPalette.rawValue,
-                    forKey: WindowBorderPreferences.focusedPalettePreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.focusedPalette)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderUnfocusedPalette: WindowBorderPalette = WindowBorderPreferences.defaultState.unfocusedPalette {
         didSet {
             guard windowBorderUnfocusedPalette != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderUnfocusedPalette.rawValue,
-                    forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.unfocusedPalette)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderSparkEnabled: Bool = WindowBorderPreferences.defaultState.effects.sparkEnabled {
         didSet {
             guard windowBorderSparkEnabled != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderSparkEnabled,
-                    forKey: WindowBorderPreferences.sparkPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.effects.sparkEnabled)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderAuraEnabled: Bool = WindowBorderPreferences.defaultState.effects.auraEnabled {
         didSet {
             guard windowBorderAuraEnabled != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderAuraEnabled,
-                    forKey: WindowBorderPreferences.auraPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.effects.auraEnabled)
             notifyTerminalPresentationObservers()
         }
     }
@@ -479,36 +431,21 @@ final class SettingsController: PermissionRefreshing {
                 normalize: WindowBorderPreferences.normalizedAuraColorHex
             ) { return }
             guard windowBorderAuraColorHex != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderAuraColorHex,
-                    forKey: WindowBorderPreferences.auraColorPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.effects.auraColorHex)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderAuraPulse: WindowBorderAuraPulse = WindowBorderPreferences.defaultState.effects.auraPulse {
         didSet {
             guard windowBorderAuraPulse != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderAuraPulse.rawValue,
-                    forKey: WindowBorderPreferences.auraPulsePreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.effects.auraPulse)
             notifyTerminalPresentationObservers()
         }
     }
     var windowBorderSparkSpeed: WindowBorderSparkSpeed = WindowBorderPreferences.defaultState.effects.sparkSpeed {
         didSet {
             guard windowBorderSparkSpeed != oldValue else { return }
-            if !suppressWindowBorderPersistence {
-                UserDefaults.standard.set(
-                    windowBorderSparkSpeed.rawValue,
-                    forKey: WindowBorderPreferences.sparkSpeedPreferenceKey
-                )
-            }
+            storeWindowBorderPreference(\.effects.sparkSpeed)
             notifyTerminalPresentationObservers()
         }
     }
@@ -567,10 +504,7 @@ final class SettingsController: PermissionRefreshing {
                     scratchpadEnabled: scratchpadEnabled,
                     backgroundImageScope: backgroundImageScope
                 )
-                UserDefaults.standard.set(
-                    tabSidebarEnabled,
-                    forKey: TabSidebarPreferences.enabledPreferenceKey
-                )
+                storeWorkspacePreference(\.tabSidebarEnabled)
                 TabSidebarController.shared.applyWorkspacePreferenceStateTransition(
                     from: previousState,
                     to: captureWorkspacePreferenceState()
@@ -594,7 +528,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard paneStyle != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(paneStyle.rawValue, forKey: PaneStyle.preferenceKey)
+                storeWorkspacePreference(\.paneStyle)
             }
             notifySplitPaneLabelObservers()
         }
@@ -606,10 +540,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard splitPaneLabelsEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    splitPaneLabelsEnabled,
-                    forKey: SplitPaneLabelsPreferences.enabledPreferenceKey
-                )
+                storeWorkspacePreference(\.splitPaneLabelsEnabled)
             }
             notifySplitPaneLabelObservers()
         }
@@ -622,10 +553,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard splitPaneWorktreeNamingEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    splitPaneWorktreeNamingEnabled,
-                    forKey: SplitPaneLabelsPreferences.worktreeNamingEnabledPreferenceKey
-                )
+                storeWorkspacePreference(\.splitPaneWorktreeNamingEnabled)
             }
             notifySplitPaneLabelObservers()
         }
@@ -637,10 +565,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard browserTerminalLinkCaptureEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    browserTerminalLinkCaptureEnabled,
-                    forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey
-                )
+                storeWorkspacePreference(\.browserTerminalLinkCaptureEnabled)
             }
         }
     }
@@ -651,10 +576,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard browserSplitEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    browserSplitEnabled,
-                    forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey
-                )
+                storeWorkspacePreference(\.browserSplitEnabled)
             }
         }
     }
@@ -665,10 +587,7 @@ final class SettingsController: PermissionRefreshing {
         didSet {
             guard scratchpadEnabled != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
-                UserDefaults.standard.set(
-                    scratchpadEnabled,
-                    forKey: ScratchpadController.scratchpadEnabledPreferenceKey
-                )
+                storeWorkspacePreference(\.scratchpadEnabled)
                 if !scratchpadEnabled && ScratchpadController.shared.visible {
                     ScratchpadController.shared.toggle()
                 }
@@ -1864,7 +1783,7 @@ final class SettingsController: PermissionRefreshing {
                 suppressRealTimeConfigSync = false
 
                 applyWindowBorderDefaults()
-                applyWorkspacePreferenceState(Self.defaultWorkspacePreferenceState, persist: true)
+                applyWorkspacePreferenceState(WorkspacePreferences.defaultState, persist: true)
                 setPersistentSessionsPreference(nil)
                 dictationLiveTranscriptPreviewEnabled = false
                 translateOnDictateEnabled = false
@@ -1914,7 +1833,7 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func applyWindowBorderDefaults() {
-        storeWindowBorderState(WindowBorderPreferences.defaultState)
+        WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
         loadWindowBorderPreferences()
     }
 
@@ -1968,10 +1887,6 @@ final class SettingsController: PermissionRefreshing {
         loadKeybinds()
         setKeybindReloadPending(false)
         keyboardRecordingActive = false
-    }
-
-    private func storeWindowBorderState(_ state: WindowBorderPreferenceState) {
-        SettingsConfigurationReset.storeWindowBorderState(state)
     }
 
     /// A managed key whose hand-written value Settings normalized on load.
@@ -2414,7 +2329,7 @@ final class SettingsController: PermissionRefreshing {
 
     func loadWorkspacePreferences() {
         applyWorkspacePreferenceState(
-            workspacePreferenceState(from: .standard),
+            WorkspacePreferences.state(),
             persist: false,
             preserveTransientSidebar: true
         )
@@ -2439,65 +2354,9 @@ final class SettingsController: PermissionRefreshing {
         applyWorkspacePreferenceState(state, persist: true)
     }
 
-    private static let defaultWorkspacePreferenceState = WorkspacePreferenceState(
-        tabSidebarEnabled: TabSidebarPreferences.defaultEnabled,
-        tabSidebarPresentationMode: TabSidebarPreferences.defaultPresentationMode,
-        tabSidebarPersistentVisible: TabSidebarPreferences.defaultPersistentVisible,
-        splitPaneLabelsEnabled: SplitPaneLabelsPreferences.defaultEnabled,
-        splitPaneWorktreeNamingEnabled: SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled,
-        browserTerminalLinkCaptureEnabled: NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled,
-        browserSplitEnabled: NativeBrowserPreferences.defaultBrowserSplitEnabled,
-        scratchpadEnabled: true,
-        backgroundImageScope: BackgroundImageScopePreferences.defaultScope
-    )
-
-    private func workspacePreferenceState(from defaults: UserDefaults) -> WorkspacePreferenceState {
-        WorkspacePreferenceState(
-            tabSidebarEnabled: TabSidebarPreferences.enabled(from: defaults),
-            tabSidebarPresentationMode: TabSidebarPreferences.repairedPresentationMode(in: defaults),
-            tabSidebarPersistentVisible: TabSidebarPreferences.persistentVisible(from: defaults),
-            paneStyle: PaneStyle.stored(in: defaults),
-            splitPaneLabelsEnabled: SplitPaneLabelsPreferences.enabled(from: defaults),
-            splitPaneWorktreeNamingEnabled:
-                SplitPaneLabelsPreferences.worktreeNamingEnabled(from: defaults),
-            browserTerminalLinkCaptureEnabled: NativeBrowserPreferences.terminalLinkCaptureEnabled(from: defaults),
-            browserSplitEnabled: NativeBrowserPreferences.browserSplitEnabled(from: defaults),
-            scratchpadEnabled:
-                defaults.object(forKey: ScratchpadController.scratchpadEnabledPreferenceKey) as? Bool ?? true,
-            backgroundImageScope: BackgroundImageScopePreferences.scope(from: defaults)
-        )
-    }
-
-    private func storeWorkspacePreferenceState(_ state: WorkspacePreferenceState) {
-        let defaults = UserDefaults.standard
-        defaults.set(state.paneStyle.rawValue, forKey: PaneStyle.preferenceKey)
-        defaults.set(state.tabSidebarEnabled, forKey: TabSidebarPreferences.enabledPreferenceKey)
-        defaults.set(
-            state.tabSidebarPresentationMode.rawValue,
-            forKey: TabSidebarPreferences.presentationModePreferenceKey
-        )
-        defaults.set(
-            state.tabSidebarPersistentVisible,
-            forKey: TabSidebarPreferences.persistentVisiblePreferenceKey
-        )
-        defaults.set(
-            state.splitPaneLabelsEnabled,
-            forKey: SplitPaneLabelsPreferences.enabledPreferenceKey
-        )
-        defaults.set(
-            state.splitPaneWorktreeNamingEnabled,
-            forKey: SplitPaneLabelsPreferences.worktreeNamingEnabledPreferenceKey
-        )
-        defaults.set(
-            state.browserTerminalLinkCaptureEnabled,
-            forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey
-        )
-        defaults.set(
-            state.browserSplitEnabled,
-            forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey
-        )
-        defaults.set(state.scratchpadEnabled, forKey: ScratchpadController.scratchpadEnabledPreferenceKey)
-        defaults.set(state.backgroundImageScope.rawValue, forKey: BackgroundImageScopePreferences.preferenceKey)
+    /// Stores one workspace preference under the key `WorkspacePreferences.table` names for it.
+    private func storeWorkspacePreference<Value>(_ field: KeyPath<WorkspacePreferenceState, Value>) {
+        WorkspacePreferences.table.store(field, of: captureWorkspacePreferenceState(), in: .standard)
     }
 
     private func applyWorkspacePreferenceState(
@@ -2507,7 +2366,7 @@ final class SettingsController: PermissionRefreshing {
     ) {
         let previousState = captureWorkspacePreferenceState()
         if persist {
-            storeWorkspacePreferenceState(state)
+            WorkspacePreferences.store(state)
         }
 
         let previousSuppression = suppressWorkspacePreferencePersistence
@@ -2531,6 +2390,27 @@ final class SettingsController: PermissionRefreshing {
         if !state.scratchpadEnabled && ScratchpadController.shared.visible {
             ScratchpadController.shared.toggle()
         }
+    }
+
+    /// The border settings as one value, in the shape `WindowBorderPreferences` stores.
+    var windowBorderState: WindowBorderPreferenceState {
+        WindowBorderPreferenceState(
+            enabled: windowBorderEnabled,
+            scope: windowBorderScope,
+            width: windowBorderWidth,
+            radius: windowBorderRadius,
+            colorMode: windowBorderColorMode,
+            focusedPalette: windowBorderFocusedPalette,
+            unfocusedPalette: windowBorderUnfocusedPalette,
+            effects: windowBorderEffects
+        )
+    }
+
+    /// Stores one border setting under the key `WindowBorderPreferences.table`
+    /// names for it, unless the settings are being loaded.
+    private func storeWindowBorderPreference<Value>(_ field: KeyPath<WindowBorderPreferenceState, Value>) {
+        guard !suppressWindowBorderPersistence else { return }
+        WindowBorderPreferences.table.store(field, of: windowBorderState, in: .standard)
     }
 
     func loadWindowBorderPreferences() {

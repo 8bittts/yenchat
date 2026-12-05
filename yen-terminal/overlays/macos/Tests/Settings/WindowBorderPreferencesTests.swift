@@ -162,7 +162,7 @@ struct WindowBorderPreferencesTests {
                 sparkSpeed: .fast
             )
 
-            SettingsConfigurationReset.storeWindowBorderState(state)
+            WindowBorderPreferences.store(state)
 
             #expect(WindowBorderPreferences.state().effects == WindowBorderEffects(
                 sparkEnabled: true,

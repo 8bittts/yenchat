@@ -97,7 +97,7 @@ enum SettingsConfigurationReset {
         }
 
         restoreWorkspacePreferenceState(rollback.workspaceState)
-        storeWindowBorderState(rollback.windowBorderState)
+        WindowBorderPreferences.store(rollback.windowBorderState)
         storePersistentSessionsPreference(rollback.persistentSessionsPreference)
 
         restoreDictation(rollback.dictation)
@@ -125,23 +125,6 @@ enum SettingsConfigurationReset {
         } else {
             defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
         }
-    }
-
-    static func storeWindowBorderState(_ state: WindowBorderPreferenceState) {
-        let normalizedState = WindowBorderPreferences.normalizedState(state)
-        let defaults = UserDefaults.standard
-        defaults.set(normalizedState.enabled, forKey: WindowBorderPreferences.enabledPreferenceKey)
-        defaults.set(normalizedState.scope.rawValue, forKey: WindowBorderPreferences.scopePreferenceKey)
-        defaults.set(normalizedState.width, forKey: WindowBorderPreferences.widthPreferenceKey)
-        defaults.set(normalizedState.radius, forKey: WindowBorderPreferences.radiusPreferenceKey)
-        defaults.set(normalizedState.colorMode.rawValue, forKey: WindowBorderPreferences.colorModePreferenceKey)
-        defaults.set(normalizedState.focusedPalette.rawValue, forKey: WindowBorderPreferences.focusedPalettePreferenceKey)
-        defaults.set(normalizedState.unfocusedPalette.rawValue, forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey)
-        defaults.set(normalizedState.effects.sparkEnabled, forKey: WindowBorderPreferences.sparkPreferenceKey)
-        defaults.set(normalizedState.effects.auraEnabled, forKey: WindowBorderPreferences.auraPreferenceKey)
-        defaults.set(normalizedState.effects.auraColorHex, forKey: WindowBorderPreferences.auraColorPreferenceKey)
-        defaults.set(normalizedState.effects.auraPulse.rawValue, forKey: WindowBorderPreferences.auraPulsePreferenceKey)
-        defaults.set(normalizedState.effects.sparkSpeed.rawValue, forKey: WindowBorderPreferences.sparkSpeedPreferenceKey)
     }
 
     static func resetNotificationPreferencesToDefaults() {
