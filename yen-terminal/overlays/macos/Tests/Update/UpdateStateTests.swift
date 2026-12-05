@@ -194,6 +194,14 @@ struct UpdateSheetInstallTests {
         #expect(retries == 1, "The quit Sparkle asked for while the sheet was up must be asked again")
     }
 
+    @Test func manualInstallWithoutTheSheetLeavesTheQuitToSparkle() async throws {
+        let controller = UpdateController()
+        var retries = 0
+        controller.viewModel.state = .installing(.init(appcastItem: nil, retryTerminatingApplication: { retries += 1 }))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(retries == 0, "No sheet held up the quit, so Sparkle's own request stands")
+    }
+
     @Test func silentInstallOnQuitDoesNotQuitTheApp() async throws {
         let controller = UpdateController()
         var retries = 0

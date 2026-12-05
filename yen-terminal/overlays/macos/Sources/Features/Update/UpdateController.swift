@@ -149,9 +149,12 @@ class UpdateController {
     /// `NSApp.terminate` while a sheet is attached ("App termination blocked by modal sheet"),
     /// so the update sheet stayed on "Installing…" and the installer waited. End the sheet,
     /// then ask Sparkle to quit again; if its first request went through, the app is already gone.
-    /// A silent install waits for the user's own quit, so it never gets here.
+    /// Sparkle's retry is only for a quit that was held up, so it runs only when this sheet held
+    /// it up. A silent install waits for the user's own quit, so it never gets here.
     private func quitForManualInstall(_ installing: UpdateState.Installing) {
+        let sheetBlockedQuit = updateWindow?.sheetParent != nil
         dismissUpdateWindow()
+        guard sheetBlockedQuit else { return }
         DispatchQueue.main.async { installing.retryTerminatingApplication() }
     }
 
