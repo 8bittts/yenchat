@@ -22,6 +22,7 @@ Maintenance scope and approved exceptions are in [AGENTS.md](../AGENTS.md#mainte
 Routine releases and vendor updates run through `/update-yen`.
 
 - [ ] Run the Dictation live matrix ([09-quality.md](09-quality.md)) before the next desktop release: `DictationAudioEngineTap` moved to `installAudioTap` and `DictationInputDeviceBinder` to `withAUAudioUnit`, and the test host cannot open a microphone.
+- [ ] Whole Window background image: the titlebar of the window is transparent and shows what is behind the window, in a running copy of 1.306 and of the current tree (titlebar tabs; a window capture reads alpha 0 across the titlebar). [13-desktop-features.md](13-desktop-features.md) requires the image to extend behind the titlebar.
 
 ---
 ## WATCH
