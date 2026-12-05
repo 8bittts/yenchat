@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Groups
 
-/// The five shortcut groups the pane shows. Each engine category maps to one.
+/// The five shortcut groups the pane lists. Each engine category maps to one.
 enum SettingsShortcutGroup: String, CaseIterable, Identifiable {
     case terminal = "Terminal"
     case windows = "Windows"
@@ -84,6 +84,23 @@ struct SettingsShortcutsCatalog {
         )
     }
 
+    /// One group and its rows, as the pane draws one section.
+    struct GroupSection: Identifiable {
+        let group: SettingsShortcutGroup
+        let entries: [KeybindEntry]
+
+        var id: SettingsShortcutGroup { group }
+    }
+
+    /// The groups that have shortcuts, in display order. Empty while the
+    /// shortcuts load.
+    var sections: [GroupSection] {
+        SettingsShortcutGroup.allCases.compactMap { group in
+            guard let entries = entriesByGroup[group], !entries.isEmpty else { return nil }
+            return GroupSection(group: group, entries: entries)
+        }
+    }
+
     /// One line that counts conflicts and duplicates, or nil when there are none.
     var attentionSummary: String? {
         var parts: [String] = []
@@ -99,11 +116,10 @@ struct SettingsShortcutsCatalog {
 
 // MARK: - Pane
 
-/// The Shortcuts pane: a group switcher and the shortcuts in that group.
+/// The Shortcuts pane: every shortcut in one list, one section per group.
 /// Click a shortcut to record a new one.
 struct SettingsShortcutsPane: View {
     let controller: SettingsController
-    @State private var group: SettingsShortcutGroup = .terminal
     @State private var recordingStableId: String?
 
     static let footer =
@@ -118,71 +134,68 @@ struct SettingsShortcutsPane: View {
         // Built from the controller's list on every pass, so the rows can never
         // be one update behind it.
         let catalog = SettingsShortcutsCatalog.build(from: controller.keybindEntries)
-        let rows = catalog.entriesByGroup[group] ?? []
+        let sections = catalog.sections
 
-        VStack(spacing: 0) {
-            SettingsSegmentedControl(
-                accessibilityLabel: "Shortcut Group",
-                segments: SettingsShortcutGroup.allCases.map { SettingsSegment(value: $0, title: $0.rawValue) },
-                selection: $group
-            )
-            .padding(.horizontal, SettingsSpacing.contentInset)
-            .padding(.top, SettingsSpacing.headerBottom)
-
-            SettingsStudioForm {
-                if controller.keybindReloadPending {
-                    Section {
-                        LabeledContent {
-                            Button(
-                                controller.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
-                                action: stopRecording
-                            )
-                        } label: {
-                            SettingsStudioLabel(
-                                title: "Shortcuts Changed",
-                                hint: "The config file changed. Refresh to show its shortcuts."
-                            )
-                        }
-                    }
-                }
-
-                if let summary = catalog.attentionSummary {
-                    Section {
-                        Label {
-                            Text(summary)
-                                .font(SettingsTypography.note)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(Color(NSColor.systemOrange))
-                        }
-                    }
-                }
-
+        SettingsStudioForm {
+            if controller.keybindReloadPending {
                 Section {
-                    if rows.isEmpty {
-                        Text(catalog.entries.isEmpty ? "Loading shortcuts…" : "No shortcuts in this group.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(rows, id: \.stableId) { entry in
-                            SettingsShortcutRow(
-                                entry: entry,
-                                controller: controller,
-                                isDuplicate: catalog.duplicateStableIDs.contains(entry.stableId),
-                                recordingStableId: $recordingStableId
-                            )
-                        }
+                    LabeledContent {
+                        Button(
+                            controller.keyboardRecordingActive ? "Stop and Refresh" : "Refresh",
+                            action: stopRecording
+                        )
+                    } label: {
+                        SettingsStudioLabel(
+                            title: "Shortcuts Changed",
+                            hint: "The config file changed. Refresh to show its shortcuts."
+                        )
                     }
+                }
+            }
+
+            if let summary = catalog.attentionSummary {
+                Section {
+                    Label {
+                        Text(summary)
+                            .font(SettingsTypography.note)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color(NSColor.systemOrange))
+                    }
+                }
+            }
+
+            if sections.isEmpty {
+                Section {
+                    Text("Loading shortcuts…")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            ForEach(sections) { section in
+                Section {
+                    SettingsShortcutRows(
+                        entries: section.entries,
+                        controller: controller,
+                        duplicateStableIDs: catalog.duplicateStableIDs,
+                        recordingStableId: $recordingStableId
+                    )
+                } header: {
+                    Text(section.group.rawValue)
                 } footer: {
-                    Text(Self.footer)
+                    // Once, under the last group.
+                    if section.group == sections.last?.group {
+                        Text(Self.footer)
+                    }
                 }
+            }
 
-                Section {
-                    LabeledContent("Restore Default Shortcuts") {
-                        Button("Restore…") {
-                            stopRecording()
-                            controller.confirmRestoreDefaultShortcuts()
-                        }
+            Section {
+                LabeledContent("Restore Default Shortcuts") {
+                    Button("Restore…") {
+                        stopRecording()
+                        controller.confirmRestoreDefaultShortcuts()
                     }
                 }
             }
@@ -193,16 +206,45 @@ struct SettingsShortcutsPane: View {
         .onChange(of: recordingStableId) { _, newValue in
             controller.keyboardRecordingActive = newValue != nil
         }
-        .onChange(of: group) {
-            // A recorder in a group that is no longer on screen must not keep
-            // capturing keys.
-            recordingStableId = nil
-        }
         .onDisappear {
             let stoppedByPaneSwitch = recordingStableId != nil && controller.selectedSettingsPane != .shortcuts
             stopRecording()
             if stoppedByPaneSwitch {
                 controller.showKeyboardRecorderStoppedForPaneSwitchStatus()
+            }
+        }
+    }
+}
+
+// MARK: - Rows
+
+/// The rows of one group, as one row of the form.
+///
+/// A grouped `Form` is not lazy on macOS: it builds every row it holds, and
+/// about 100 shortcut rows made each switch into and out of the pane slower.
+/// A lazy stack builds only the rows on screen, so the form holds one row per
+/// group and this view draws the separators the form draws between its rows.
+private struct SettingsShortcutRows: View {
+    let entries: [KeybindEntry]
+    let controller: SettingsController
+    let duplicateStableIDs: Set<String>
+    @Binding var recordingStableId: String?
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(entries, id: \.stableId) { entry in
+                VStack(alignment: .leading, spacing: 0) {
+                    if entry.stableId != entries.first?.stableId {
+                        Divider()
+                            .padding(.vertical, SettingsSpacing.formRowPadding)
+                    }
+                    SettingsShortcutRow(
+                        entry: entry,
+                        controller: controller,
+                        isDuplicate: duplicateStableIDs.contains(entry.stableId),
+                        recordingStableId: $recordingStableId
+                    )
+                }
             }
         }
     }

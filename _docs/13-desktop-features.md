@@ -63,7 +63,7 @@ The dock and the status notice appear and go without an animation.
 Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`.
 Every spacing and text style in the Settings views comes from `SettingsSpacing` and `SettingsTypography`; the inspector header uses `contentInset`, the grouped form's own section inset, so the header lines up with the sections.
 A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
-On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and the five shortcut groups measured 395 pt, which pushed the Shortcuts pane past the inspector's right edge.
+On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and a five-segment one measured 395 pt, which pushed its pane past the inspector's right edge.
 Every segmented control inside a pane, `Picker` or `SettingsSegmentedControl`, uses the regular control size so neighboring rows stand the same height; only the pane switcher above the panes is large, and only the shortcut key buttons are small (`SettingsPaneTests.everyPaneSegmentedControlHasTheHeightOfASegmentedPicker`).
 The inspector is 380 pt wide so a permission row fits its name, status and button on one line.
 `settingsGlassPanel()` uses `glassEffect`.
@@ -109,6 +109,8 @@ The value is recorded on load only when the key appears once and differs from wh
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
 Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings rewrites `global:` only for registry entries with `isGlobal`.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
+`WindowBorderPreferences.table` and `WorkspacePreferences.table` (`StoredPreferenceTable`) declare each border and workspace key once: its field, reader, stored form and registered default.
+The reader of the whole state, the reset writer and the one-field write in a property's `didSet` all come from the table, so a new key of either kind is one stored property and one row (`StoredPreferenceTableTests`).
 
 `KeybindConfigMerger` owns keybind reconciliation and value parsing for config writes.
 
@@ -144,6 +146,7 @@ Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecy
 - Show the window first, then hydrate through cancelable deferred tasks (`SettingsPresentationCoordinator`, `GenerationalMainActorTask` for theme, font and keybind reloads).
 - `SettingsController` is `@Observable`, and each pane reads and binds it directly (`@Bindable`), so a view redraws only for the settings its body read.
   There are no per-pane stores and no settings notifications for views; the two that remain (`yenTerminalPresentationSettingsDidChange`, `yenSplitPaneLabelSettingsDidChange`) feed AppKit consumers.
+  `SettingsKeybindStore` (shortcut list, recording state, conflict scan) and `SettingsThemeCatalogStore` (theme catalog, its loads, the resolved active theme) are `@Observable` parts of the model; each reaches it through a host protocol, and the model forwards to them (`keybindEntries`, `availableThemes`), so a view still binds the model only.
 - A setting stored outside the model has no storage for Observation to watch, so its getter calls `access(keyPath:)` and every write goes through `withMutation(keyPath:)`: Keep Sessions Running (`UserDefaults`).
   A new setting of this kind needs a `SettingsObservationProbe` test that proves its reader is told.
 - A getter a control binds to never calls the system: SwiftUI reads a toggle's value several times for one render.
@@ -267,13 +270,15 @@ Trace contamination rule:
 
 ## Keyboard Shortcut Settings
 
-Settings > Shortcuts lists every `KeybindRegistry` entry in five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
+Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a section for each of five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries; `SettingsShortcutsCatalog.sections`), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
 Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click.
 A locked shortcut is the same button, disabled, beside a lock glyph.
 Recorder capture and conflict scans use the current keyboard layout through `UCKeyTranslate`, so non-US layouts match their real logical keys.
 Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + G`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
-The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching group or pane stops it.
-The group switcher stays: a grouped `Form` is not lazy on macOS, so one list of every shortcut builds about 100 rows at once, and each pane switch into or out of Shortcuts measured slower in a running copy than with one group on screen.
+The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching pane stops it.
+The rows of a group are one row of the form: `SettingsShortcutRows` holds them in a `LazyVStack` and draws the separators the form draws, spaced by `SettingsSpacing.formRowPadding`.
+A grouped `Form` is not lazy on macOS, so shortcut rows placed straight in it are all built at once, about 100 of them, and each pane switch into or out of Shortcuts measures slower in a running copy.
+Check any change to those rows against a form's own rows in a running copy, pixel for pixel, and time the pane switch.
 A duplicate trigger stays allowed, because swapping two shortcuts passes through one; it raises a status warning when it is recorded, and each affected row says so on a second line with a symbol.
 The pane builds its catalog from the controller's entries in the view body, never in a view closure: a closure can hold the values from an earlier render, which once left the list empty on first visit and one edit behind after it.
 `SettingsKeyboardStateTests` proves a recorded and a reset shortcut reach the rows at once.

@@ -792,7 +792,7 @@ function SettingsSection() {
 				/>
 				<Shot
 					src="/doc-images/settings-shortcuts.png"
-					alt="The Shortcuts pane: shortcut groups across the top and each shortcut as a button you click to record new keys."
+					alt="The Shortcuts pane: one list with a heading for each group, and each shortcut as a button you click to record new keys."
 					width={2200}
 					height={1380}
 					sizes="(min-width: 768px) 360px, 100vw"

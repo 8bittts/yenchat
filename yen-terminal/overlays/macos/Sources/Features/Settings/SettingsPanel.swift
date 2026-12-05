@@ -37,6 +37,9 @@ enum SettingsSpacing {
     static let formTopMargin: CGFloat = 8
 
     // Rows.
+    /// The space a grouped form keeps above and below a row's content. Rows a
+    /// pane stacks itself inside one form row use it to stand like form rows.
+    static let formRowPadding: CGFloat = 10
     /// Between controls that share a row.
     static let controlSpacing: CGFloat = 8
     /// Between a symbol and its text.
