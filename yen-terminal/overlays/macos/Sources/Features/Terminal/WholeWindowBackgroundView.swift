@@ -13,6 +13,7 @@ struct WholeWindowBackgroundLayer: View {
 
     @State private var window: NSWindow?
     @State private var frameInWindow: CGRect = .zero
+    @State private var titlebarGap: CGFloat = 0
 
     var body: some View {
         WholeWindowBackgroundView(
@@ -20,9 +21,45 @@ struct WholeWindowBackgroundLayer: View {
             backgroundColor: backgroundColor,
             backgroundOpacity: backgroundOpacity
         )
+        // The reader sits inside the padding so that it has the frame of the wallpaper itself.
         .background(WindowReferenceReader(window: $window, frameInWindow: $frameInWindow))
+        // Only the hidden titlebar style has a full-size content view. In every other
+        // style the content view ends below the titlebar and reports no safe area, so
+        // grow past its top edge by the measured gap. AppKit does not clip the overflow,
+        // and the titlebar above it is transparent in this mode.
+        .padding(.top, -titlebarGap)
         // A window with a full-size content view reaches the titlebar through the safe area.
         .ignoresSafeArea(.container, edges: .top)
+        // The reader reports a new frame whenever the content view is laid out again,
+        // which is the only time the gap can change.
+        .onChange(of: window) { updateTitlebarGap() }
+        .onChange(of: frameInWindow) { updateTitlebarGap() }
+    }
+
+    private func updateTitlebarGap() {
+        let gap = WholeWindowBackgroundLayout.titlebarGap(in: window)
+        if gap != titlebarGap {
+            titlebarGap = gap
+        }
+    }
+}
+
+@MainActor
+enum WholeWindowBackgroundLayout {
+    /// Height of the window frame above its content view: the titlebar, with the tab bar
+    /// when it sits there. Zero for a full-size content view and for a missing window.
+    static func titlebarGap(in window: NSWindow?) -> CGFloat {
+        guard let window, let contentView = window.contentView else { return 0 }
+        return titlebarGap(
+            windowFrameHeight: window.frame.height,
+            contentTopInWindow: contentView.convert(contentView.bounds, to: nil).maxY
+        )
+    }
+
+    nonisolated static func titlebarGap(windowFrameHeight: CGFloat, contentTopInWindow: CGFloat) -> CGFloat {
+        let gap = windowFrameHeight - contentTopInWindow
+        guard gap.isFinite else { return 0 }
+        return max(0, gap)
     }
 }
 
