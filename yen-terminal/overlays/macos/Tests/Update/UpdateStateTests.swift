@@ -171,7 +171,8 @@ struct UpdateStateTests {
 /// AppKit refuses `NSApp.terminate` while a window has a sheet attached ("App termination
 /// blocked by modal sheet"), so Sparkle's quit for a manual install never happened and the
 /// update sheet stayed on "Installing…" with the installer waiting.
-@MainActor struct UpdateSheetInstallTests {
+@MainActor
+struct UpdateSheetInstallTests {
     private func hostWindow() -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 320),
                               styleMask: [.titled], backing: .buffered, defer: false)
