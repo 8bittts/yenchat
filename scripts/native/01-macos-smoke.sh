@@ -283,6 +283,7 @@ case "$MODE" in
                 -only-testing:YENTests/TerminalSplitDropZoneTests
                 -only-testing:YENTests/TerminalSurfaceCommandLauncherTests
                 -only-testing:YENTests/TerminalViewContainerTests
+                -only-testing:YENTests/WholeWindowBackgroundLayerTests
                 -only-testing:YENTests/ThemeConfigRepairTests
                 -only-testing:YENTests/ThemePreviewCacheTests
                 -only-testing:YENTests/TransferablePasteboardTests

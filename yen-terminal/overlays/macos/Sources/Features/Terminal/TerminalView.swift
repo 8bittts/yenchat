@@ -238,14 +238,11 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         case .ready:
             ZStack {
                 if shouldRenderWholeWindowBackgroundImage {
-                    WholeWindowBackgroundView(
+                    WholeWindowBackgroundLayer(
                         imagePath: settingsSnapshot.backgroundImagePath,
                         backgroundColor: wholeWindowBackgroundColor,
                         backgroundOpacity: settingsSnapshot.backgroundOpacity
                     )
-                    // Always extend behind the titlebar so the wallpaper backs
-                    // the chrome when surfaces are at background-opacity 0.
-                    .ignoresSafeArea(.container, edges: .top)
                 }
 
                 terminalWithOptionalBrowserSplit
