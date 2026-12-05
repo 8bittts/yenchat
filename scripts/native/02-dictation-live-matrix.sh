@@ -74,7 +74,9 @@ run_report() {
             echo "ERROR: no log dir $LOG_DIR; run a capture first." >&2
             exit 1
         fi
-        # Newest capture log (BSD ls -t; Bash 3.2 safe).
+        # Newest capture log (BSD ls -t; Bash 3.2 safe). The harness names
+        # these files itself, so they hold no characters that ls would mangle.
+        # shellcheck disable=SC2012
         logfile="$(cd "$LOG_DIR" && ls -t session-*.log 2>/dev/null | head -1 || true)"
         if [ -z "$logfile" ]; then
             echo "ERROR: no session-*.log in $LOG_DIR; run a capture first." >&2
@@ -218,16 +220,22 @@ run_report() {
 
 # ---- capture --------------------------------------------------------------
 
-detect_hosted_in_yen() {
-    # Walk the process ancestry from this shell; return 0 if an ancestor is the
-    # installed /Applications/YEN.app binary (this shell would die if it quits).
+yen_host_kind() {
+    # Walk the process ancestry from this shell and print how YEN hosts it:
+    #   app  an ancestor is the installed /Applications/YEN.app binary, so this
+    #        shell dies when the app quits.
+    #   zmx  an ancestor is YEN's own zmx, which holds a persistent-session
+    #        pane. Its parent is launchd, so the walk never reaches the app; the
+    #        session survives a quit, but its window closes.
+    # Prints nothing, and returns 1, for a shell that YEN does not host.
     local pid parent args
     pid="$PPID"
     local hops=0
     while [ "$hops" -lt 12 ]; do
         args="$(ps -o args= -p "$pid" 2>/dev/null || true)"
         case "$args" in
-            *"/Applications/YEN.app/Contents/MacOS/yen"*) return 0 ;;
+            *"/Applications/YEN.app/Contents/MacOS/yen"*) echo app; return 0 ;;
+            *"/yen/zmx/bin/zmx-"*) echo zmx; return 0 ;;
         esac
         parent="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
         [ -z "$parent" ] && break
@@ -249,6 +257,7 @@ run_capture() {
     local local_bin_canonical
     local_bin_canonical="$(cd "$(dirname "$LOCAL_APP_BIN")" && pwd -P)/$(basename "$LOCAL_APP_BIN")"
 
+    # shellcheck source=../../yen-cli/lib/macos-version.sh
     source "$REPO_ROOT/yen-cli/lib/macos-version.sh"
     require_yen_macos || exit 1
     echo "macOS $(sw_vers -productVersion)"
@@ -269,12 +278,21 @@ run_capture() {
 $(ps -axo args= 2>/dev/null)
 EOF
 
-    if detect_hosted_in_yen; then
-        echo
-        echo "[WARNING] This shell is hosted INSIDE /Applications/YEN.app."
-        echo "          Quitting that app to clear the hotkey conflict will kill this session."
-        echo "          Run the live matrix from a plain Terminal.app / iTerm2 window instead."
-    fi
+    case "$(yen_host_kind || true)" in
+        app)
+            echo
+            echo "[WARNING] This shell is hosted INSIDE /Applications/YEN.app."
+            echo "          Quitting that app to clear the hotkey conflict will kill this session."
+            echo "          Run the live matrix from a plain Terminal.app / iTerm2 window instead."
+            ;;
+        zmx)
+            echo
+            echo "[WARNING] This shell is a YEN persistent-session pane."
+            echo "          The session survives when YEN quits, but its window closes,"
+            echo "          so you lose sight of this capture."
+            echo "          Run the live matrix from a plain Terminal.app / iTerm2 window instead."
+            ;;
+    esac
 
     if [ "$nonlocal_running" = true ]; then
         echo
