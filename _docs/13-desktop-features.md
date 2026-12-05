@@ -439,7 +439,10 @@ Encoding runs off the main thread, files are allocated exclusively so concurrent
 One parsed runtime config is shared across windows, keyed by settings snapshot, source config generation, runtime path, and override mode.
 Use the incoming `.yenConfigDidChange` config as the generation token; Ghostty posts it before replacing `yen.config`.
 Failed loads remain retryable, and each window still applies the parsed config to its own surfaces.
-- The view extends behind the titlebar (`.ignoresSafeArea(.container, edges: .top)`), or a transparent surface exposes the desktop.
+- `WholeWindowBackgroundLayer` extends the view behind the titlebar, or the transparent titlebar exposes the desktop.
+  Only the `hidden` titlebar style has a full-size content view, so the safe-area extension covers that style alone; in the `tabs`, `transparent` and `native` styles the layer grows past the top of the content view by `WholeWindowBackgroundLayout.titlebarGap`.
+- The core reloads one surface from the app config when its color scheme changes, which happens to every restored window at launch and replaces the runtime config on that surface.
+  `WholeWindowBackgroundConfigChange` applies the override to that surface again, and ignores a surface that already carries it because that change is the answer to its own update.
 - Images load through `NSImage(data:)` to bypass the path cache, and reload only on `imagePath` change, never on `.yenConfigDidReload`, which caused reload storms.
 - Failed loads retry existing files and ubiquitous items after 1s, 2s, 4s, and 8s; a missing local file fails at once.
 - Leaving `Whole Window`, replacing the image or clearing it rewrites the runtime config to a visible state before removing it.
