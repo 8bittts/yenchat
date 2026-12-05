@@ -33,8 +33,14 @@ enum WholeWindowBackgroundConfigChange: Equatable {
         switch scope {
         case .app:
             return .syncWindow
-        case .surface:
-            return .ignore
+        case .surface(let inWindow):
+            // The core reloads one surface from the app config when its color scheme
+            // changes, and that replaces the override. A surface that still carries the
+            // override is the answer to our own update.
+            guard inWindow, overrideActive, let applied, !applied.carriesOverride else {
+                return .ignore
+            }
+            return .reapplyOverride
         }
     }
 }
