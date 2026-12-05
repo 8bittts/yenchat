@@ -92,6 +92,7 @@ function capture(name: string, rows: string[]) {
 		{
 			encoding: "utf8",
 			env: {
+				NODE_ENV: "test",
 				PATH: `${join(root, "bin")}:/usr/bin:/bin`,
 				HOME: root,
 				PS_TABLE: table,
