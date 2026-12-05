@@ -124,7 +124,6 @@ describe("overlay recurrence gates", () => {
 			".onChange(of: settingsSnapshot.backgroundImagePath)",
 			".onChange(of: settingsSnapshot.backgroundImageScope)",
 			".onChange(of: settingsSnapshot.backgroundOpacity)",
-			".yenConfigDidChange",
 		]) {
 			const triggerIndex = terminalView.indexOf(trigger);
 			expect(triggerIndex).toBeGreaterThanOrEqual(0);
@@ -134,12 +133,23 @@ describe("overlay recurrence gates", () => {
 			);
 			expect(syncIndex).toBeGreaterThan(triggerIndex);
 		}
+		// The config-change handler lives beside the runtime sync. It passes the
+		// config Ghostty posted for an app change, and gives the override back to
+		// one surface that the core reloaded from the app config.
 		const configEvent = terminalView.indexOf(".yenConfigDidChange");
-		const nextHandler = terminalView.indexOf(".onReceive(", configEvent);
-		expect(nextHandler).toBeGreaterThan(configEvent);
-		expect(terminalView.slice(configEvent, nextHandler)).toContain(
-			"sourceConfig: notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config",
+		expect(configEvent).toBeGreaterThanOrEqual(0);
+		const handlerEnd = terminalView.indexOf("\n            }", configEvent);
+		expect(handlerEnd).toBeGreaterThan(configEvent);
+		expect(terminalView.slice(configEvent, handlerEnd)).toContain(
+			"handleWholeWindowBackgroundConfigChange(notification)",
 		);
+		expect(source).toContain(
+			"notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config",
+		);
+		expect(source).toContain(
+			"syncWholeWindowBackgroundRuntime(sourceConfig: config)",
+		);
+		expect(source).toContain("only: changedSurface");
 	});
 
 	test("overlay views use the current onChange forms", () => {
