@@ -45,6 +45,7 @@ describe("Settings panel rendering guardrails", () => {
 		for (const name of [
 			"SettingsController.swift",
 			"SettingsThemeCatalog.swift",
+			"SettingsThemeCatalogStore.swift",
 		]) {
 			const source = read(name);
 			expect(source).not.toContain("themes-full");

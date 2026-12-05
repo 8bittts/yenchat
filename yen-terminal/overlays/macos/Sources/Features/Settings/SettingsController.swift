@@ -28,7 +28,6 @@ final class SettingsController: PermissionRefreshing {
         "Hack",
         "Inconsolata"
     ]
-    private static let themeReloadMinimumIntervalSeconds: CFAbsoluteTime = 12.0
     nonisolated(unsafe) private static var testConfigPathOverride: String?
     nonisolated private static let wholeWindowBackgroundRuntimeConfigFilename =
         ".yen-whole-window-background-runtime.yen"
@@ -77,11 +76,11 @@ final class SettingsController: PermissionRefreshing {
         ManagedConfigDocument.activeConfigLine(line)
     }
 
-    private static func configEntry(from line: String) -> ManagedConfigDocument.Entry? {
+    static func configEntry(from line: String) -> ManagedConfigDocument.Entry? {
         ManagedConfigDocument.entry(from: line)
     }
 
-    private static func configKey(from line: String) -> String? {
+    static func configKey(from line: String) -> String? {
         ManagedConfigDocument.key(from: line)
     }
     private let dictationTranslationAssetPreparer = DictationTranslationAssetPreparer()
@@ -300,12 +299,14 @@ final class SettingsController: PermissionRefreshing {
             refreshResolvedActiveThemeInfo()
         }
     }
-    var availableThemes: [ThemeInfo] = [] {
-        didSet {
-            notifyTerminalPresentationObservers()
-        }
+    /// Owns the theme catalog, its loads and the resolved active theme. See
+    /// `SettingsThemeCatalogStore`.
+    let themeCatalog = SettingsThemeCatalogStore()
+    var availableThemes: [ThemeInfo] {
+        get { themeCatalog.availableThemes }
+        set { themeCatalog.availableThemes = newValue }
     }
-    private(set) var isThemeCatalogLoading = false
+    var isThemeCatalogLoading: Bool { themeCatalog.isLoading }
     var windowPaddingX: Int = ManagedConfigCodec.defaultWindowPaddingX {
         didSet {
             if canonicalizeIfNeeded(\.windowPaddingX, normalize: ManagedConfigCodec.clampedWindowPadding) { return }
@@ -628,8 +629,6 @@ final class SettingsController: PermissionRefreshing {
     /// (sudo, ssh-env, etc.) and ensure `no-cursor` is always present on save.
     @ObservationIgnored private var shellIntegrationFeatures: String = ManagedConfigCodec.defaultShellIntegrationFeatures
 
-    @ObservationIgnored private var themeCatalogSnapshot: ThemeCatalogSnapshot = .empty
-
     private func windowBorderGradient(isFocused: Bool) -> WindowBorderGradient {
         WindowBorderGradientResolver.gradient(
             isFocused: isFocused,
@@ -640,20 +639,7 @@ final class SettingsController: PermissionRefreshing {
         )
     }
 
-    private var activeThemeInfo: ThemeInfo? {
-        let effectiveThemeName = selectedTheme
-        let selectedThemeKey = Self.normalizedThemeLookupKey(effectiveThemeName)
-        guard !selectedThemeKey.isEmpty else { return nil }
-        if let catalogTheme = availableThemes.first(where: {
-            Self.normalizedThemeLookupKey($0.name) == selectedThemeKey
-        }) {
-            return catalogTheme
-        }
-        guard let resolvedActiveThemeInfo else { return nil }
-        return Self.normalizedThemeLookupKey(resolvedActiveThemeInfo.name) == selectedThemeKey
-            ? resolvedActiveThemeInfo
-            : nil
-    }
+    private var activeThemeInfo: ThemeInfo? { themeCatalog.activeThemeInfo }
 
     // Permissions and system status, refreshed while a pane that shows them is visible.
     var accessibilityGranted = false
@@ -774,15 +760,21 @@ final class SettingsController: PermissionRefreshing {
     }
 
     // Keyboard shortcuts
-    var keybindEntries: [KeybindEntry] = []
-    /// True while the inline key recorder is capturing a shortcut.
-    var keyboardRecordingActive: Bool = false {
-        didSet {
-            if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
-                scheduleKeybindReload()
-            }
-        }
+    /// Owns the shortcut list, the recording state and the conflict scan. See
+    /// `SettingsKeybindStore`.
+    let keybinds = SettingsKeybindStore()
+    var keybindEntries: [KeybindEntry] {
+        get { keybinds.entries }
+        set { keybinds.entries = newValue }
     }
+    /// True while the inline key recorder is capturing a shortcut.
+    var keyboardRecordingActive: Bool {
+        get { keybinds.isRecording }
+        set { keybinds.isRecording = newValue }
+    }
+    /// True when the config file changed while the shortcut list could not reload,
+    /// for example during a recording. The Shortcuts pane offers a refresh.
+    var keybindReloadPending: Bool { keybinds.reloadPending }
 
     // Status
     var statusMessage: String = ""
@@ -906,17 +898,11 @@ final class SettingsController: PermissionRefreshing {
     /// Owns the window-session permission-polling timer. See
     /// `SettingsPermissionPollingController`.
     private let permissionPolling = SettingsPermissionPollingController()
-    // Deferred window-session reload tasks. Each owns its own generation-guarded
-    // single-slot task lifecycle (cancel/yield/re-check). See `GenerationalMainActorTask`.
-    private let deferredThemeLoadTask = GenerationalMainActorTask()
+    // The deferred font catalog load of a window session: a generation-guarded
+    // single-slot task (cancel/yield/re-check). See `GenerationalMainActorTask`.
     private let deferredFontLoadTask = GenerationalMainActorTask()
-    private let deferredKeybindReloadTask = GenerationalMainActorTask()
-    @ObservationIgnored private var themeCatalogLoadTask: Task<Void, Never>?
-    @ObservationIgnored private var themeCatalogLoadTaskGeneration: UInt64 = 0
     @ObservationIgnored private var dictationTranslationPreparationTaskGeneration: UInt64 = 0
     @ObservationIgnored private var hasLoadedNotificationSoundStateForVisibleSession = false
-    @ObservationIgnored private var lastThemeCatalogReloadAt: CFAbsoluteTime = 0
-    private var resolvedActiveThemeInfo: ThemeInfo?
     @ObservationIgnored private var suppressWorkspacePreferencePersistence = false
 
     /// Owns the theme live-preview lifecycle (debounce, snapshot/revert,
@@ -941,9 +927,6 @@ final class SettingsController: PermissionRefreshing {
     @ObservationIgnored private var suppressWindowBorderPersistence = false
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
     @ObservationIgnored private var pendingSelfInitiatedConfigReloadNotifications = 0
-    /// True when the config file changed while the shortcut list could not reload,
-    /// for example during a recording. The Shortcuts pane offers a refresh.
-    private(set) var keybindReloadPending = false
     @ObservationIgnored private var configReloadObserver: NSObjectProtocol?
     /// Observes key-window changes so layout actions target the terminal that was
     /// focused before the Settings panel stole key, not an arbitrary tab.
@@ -957,13 +940,10 @@ final class SettingsController: PermissionRefreshing {
     @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
     @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
-#if DEBUG
-    @ObservationIgnored private var testThemeCatalogPathsOverride: ThemeCatalogPaths?
-#endif
 
     /// Canonical home is `ManagedConfigDocument`; aliased here so the many
     /// `Self.themeColorKeys` / `backgroundImageManagedKeys` refs keep compiling.
-    private static let themeColorKeys = ManagedConfigDocument.themeColorKeys
+    static let themeColorKeys = ManagedConfigDocument.themeColorKeys
     private static let backgroundImageManagedKeys = ManagedConfigDocument.backgroundImageManagedKeys
 
     static func normalizeDictationTranslationIdentifier(_ identifier: String) -> String {
@@ -988,25 +968,11 @@ final class SettingsController: PermissionRefreshing {
         Self.defaultConfigPath()
     }
 
-    private var themeCatalogPaths: ThemeCatalogPaths {
-#if DEBUG
-        if let testThemeCatalogPathsOverride {
-            return testThemeCatalogPathsOverride
-        }
-#endif
-        let resourcePath = Bundle.main.resourcePath ?? ""
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ThemeCatalogPaths(
-            userThemesDirectory: "\(home)/.config/yen/themes",
-            themesDirectory: "\(resourcePath)/yen/themes",
-            bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt",
-            bundledThemeTagsPath: "\(resourcePath)/yen/theme-curated-tags.txt"
-        )
-    }
-
     // MARK: - Initialization
 
     private init() {
+        keybinds.host = self
+        themeCatalog.host = self
         TabSidebarPreferences.registerDefaults()
         SplitPaneLabelsPreferences.registerDefaults()
         NativeBrowserPreferences.registerDefaults()
@@ -1103,16 +1069,15 @@ final class SettingsController: PermissionRefreshing {
         // GenerationalMainActorTask.cancel() is @MainActor-isolated; hop through a
         // MainActor Task (the helpers are reference types, so capturing them keeps
         // them alive past self's teardown). Raw Task.cancel() below is nonisolated.
-        let deferredThemeLoadTask = deferredThemeLoadTask
+        let themeCatalog = themeCatalog
         let deferredFontLoadTask = deferredFontLoadTask
-        let deferredKeybindReloadTask = deferredKeybindReloadTask
+        let keybinds = keybinds
         Task { @MainActor in
             presentationCoordinator.cancelRefresh()
-            deferredThemeLoadTask.cancel()
+            themeCatalog.cancelLoads()
             deferredFontLoadTask.cancel()
-            deferredKeybindReloadTask.cancel()
+            keybinds.cancelScheduledReload()
         }
-        themeCatalogLoadTask?.cancel()
         dictationLanguageRefreshTask?.cancel()
         dictationTranslationPreparationTask?.cancel()
         dictationTranslationPreparationTask = nil
@@ -1260,12 +1225,7 @@ final class SettingsController: PermissionRefreshing {
             ensureNotificationSoundStateLoadedForVisibleSession()
         }
 
-        cachedConflictShortcuts = nil
-        setKeybindReloadPending(true)
-        keyboardRecordingActive = false
-        if consumePendingKeybindReloadIfReady(isSettingsVisible: true) {
-            scheduleKeybindReload()
-        }
+        keybinds.beginVisibleSession()
 
         // Capture baseline theme for preview revert.
         originalThemeName = selectedTheme
@@ -1297,23 +1257,8 @@ final class SettingsController: PermissionRefreshing {
         hasLoadedNotificationSoundStateForVisibleSession = true
     }
 
-    private func scheduleThemeReload() {
-        deferredThemeLoadTask.run(
-            shouldProceed: { [weak self] in self?.window?.isVisible == true }
-        ) { [weak self] _ in
-            self?.loadThemesAsync()
-        }
-    }
-
     private func scheduleThemeReloadIfNeeded(force: Bool = false) {
-        if force || availableThemes.isEmpty {
-            scheduleThemeReload()
-            return
-        }
-        let now = CFAbsoluteTimeGetCurrent()
-        if (now - lastThemeCatalogReloadAt) >= Self.themeReloadMinimumIntervalSeconds {
-            scheduleThemeReload()
-        }
+        themeCatalog.scheduleReloadIfNeeded(force: force)
     }
 
     private func scheduleFontCatalogLoadIfNeeded() {
@@ -1350,11 +1295,7 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func scheduleKeybindReload() {
-        deferredKeybindReloadTask.run(
-            shouldProceed: { [weak self] in self?.window?.isVisible == true }
-        ) { [weak self] _ in
-            self?.loadKeybinds()
-        }
+        keybinds.scheduleReload()
     }
 
     // MARK: - Visible Session
@@ -1364,11 +1305,9 @@ final class SettingsController: PermissionRefreshing {
     private func endVisibleSession() {
         stopPermissionPolling()
         presentationCoordinator.cancelRefresh()
-        deferredThemeLoadTask.cancel()
-        themeCatalogLoadTask?.cancel()
-        themeCatalogLoadTask = nil
+        themeCatalog.cancelLoads()
         deferredFontLoadTask.cancel()
-        deferredKeybindReloadTask.cancel()
+        keybinds.cancelScheduledReload()
         dictationLanguageRefreshTask?.cancel()
         dictationLanguageRefreshTask = nil
         cancelDictationTranslationAssetPreparation()
@@ -1383,9 +1322,7 @@ final class SettingsController: PermissionRefreshing {
         flushPendingRealTimeConfigSyncIfNeeded()
         revertThemePreview()
         hasLoadedNotificationSoundStateForVisibleSession = false
-        setKeybindReloadPending(false)
-        keyboardRecordingActive = false
-        cachedConflictShortcuts = nil
+        keybinds.endVisibleSession()
         soundPreview.cancelAndStop()
         // The work item scheduled by `showStatus` is the ONLY production clearer of
         // `statusMessage`, so cancelling it without clearing the message froze the footer
@@ -1730,7 +1667,7 @@ final class SettingsController: PermissionRefreshing {
     private var defaultThemeSelection: String {
         SettingsThemeCatalog.resolveThemeInfo(
             named: ThemeConfigRepair.defaultThemeName,
-            in: currentThemeCatalogSnapshot()
+            in: themeCatalog.currentSnapshot()
         )?.configReference ?? ""
     }
 
@@ -1742,12 +1679,7 @@ final class SettingsController: PermissionRefreshing {
 
     private func restoreDefaultShortcutsTransaction() {
         performManagedConfigResetTransaction(successMessage: "Default shortcuts restored") {
-            keyboardRecordingActive = false
-            setKeybindReloadPending(false)
-            var defaults = KeybindRegistry.defaults
-            let cache = refreshConflictShortcutCache()
-            ConflictDetector.applyConflicts(to: &defaults, using: cache)
-            keybindEntries = defaults
+            keybinds.restoreDefaults()
         }
     }
 
@@ -1774,12 +1706,7 @@ final class SettingsController: PermissionRefreshing {
                 resetManagedConfigSettings()
                 backgroundImageScope = BackgroundImageScopePreferences.defaultScope
                 selectedTheme = defaultThemeSelection
-                keyboardRecordingActive = false
-                setKeybindReloadPending(false)
-                var defaults = KeybindRegistry.defaults
-                let cache = refreshConflictShortcutCache()
-                ConflictDetector.applyConflicts(to: &defaults, using: cache)
-                keybindEntries = defaults
+                keybinds.restoreDefaults()
                 suppressRealTimeConfigSync = false
 
                 applyWindowBorderDefaults()
@@ -1884,9 +1811,8 @@ final class SettingsController: PermissionRefreshing {
         loadThemes()
         loadWindowBorderPreferences()
         loadNotificationSoundState()
-        loadKeybinds()
-        setKeybindReloadPending(false)
-        keyboardRecordingActive = false
+        keybinds.load()
+        keybinds.isRecording = false
     }
 
     /// A managed key whose hand-written value Settings normalized on load.
@@ -2277,56 +2203,6 @@ final class SettingsController: PermissionRefreshing {
         selectedTheme = Self.extractThemeName(from: contents)
     }
 
-    static func extractThemeName(from contents: String) -> String {
-        for line in contents.components(separatedBy: .newlines) {
-            guard let entry = Self.configEntry(from: line),
-                  entry.key.lowercased() == "theme" else {
-                continue
-            }
-            return normalizedThemeName(entry.value)
-        }
-
-        return ""
-    }
-
-    nonisolated static func themeSelectionMatches(
-        selectedTheme: String,
-        catalogThemeName: String
-    ) -> Bool {
-        let selectedKey = normalizedThemeLookupKey(selectedTheme)
-        let catalogKey = normalizedThemeLookupKey(catalogThemeName)
-        guard !selectedKey.isEmpty, !catalogKey.isEmpty else { return false }
-        return selectedKey == catalogKey
-    }
-
-    private nonisolated static func normalizedThemeName(_ rawValue: String) -> String {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else { return trimmed }
-        if (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
-            || (trimmed.hasPrefix("'") && trimmed.hasSuffix("'")) {
-            return String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return trimmed
-    }
-
-    private nonisolated static func normalizedThemeLookupKey(_ rawValue: String) -> String {
-        let normalizedName = normalizedThemeName(rawValue)
-        guard !normalizedName.isEmpty else { return "" }
-
-        var baseName = normalizedName
-        let lowercasedName = normalizedName.lowercased()
-        if lowercasedName.hasSuffix(".yentheme") {
-            baseName = String(normalizedName.dropLast(9))
-        } else if lowercasedName.hasSuffix(".yen") {
-            baseName = String(normalizedName.dropLast(4))
-        }
-
-        let folded = baseName.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        return folded
-            .lowercased()
-            .replacingOccurrences(of: "[\\s\\-_]+", with: "", options: .regularExpression)
-    }
-
     func loadWorkspacePreferences() {
         applyWorkspacePreferenceState(
             WorkspacePreferences.state(),
@@ -2680,188 +2556,6 @@ final class SettingsController: PermissionRefreshing {
         )
     }
 
-    private static func extractKeyValues(for keys: Set<String>, from contents: String) -> [String: String] {
-        guard !keys.isEmpty else { return [:] }
-        var values: [String: String] = [:]
-
-        for line in contents.components(separatedBy: .newlines) {
-            guard let entry = Self.configEntry(from: line),
-                  keys.contains(entry.key),
-                  values[entry.key] == nil else {
-                continue
-            }
-            values[entry.key] = entry.value
-        }
-
-        return values
-    }
-
-    /// Merge-safe rollback of preview-modified keys. Returns nil when rollback should
-    /// remove the config file entirely (baseline was missing and no keys remain).
-    static func configByRollingBackThemePreview(
-        currentContents: String,
-        baselineContents: String?,
-        baselineWasMissing: Bool,
-        previewThemeName: String
-    ) -> String? {
-        let rollbackKeys = themeColorKeys.union(["theme"])
-        let baselineValues = extractKeyValues(for: rollbackKeys, from: baselineContents ?? "")
-        let currentValues = extractKeyValues(for: rollbackKeys, from: currentContents)
-
-        var overrides: [(String, String?)] = []
-        let previewThemeStillActive = currentValues["theme"] == previewThemeName
-        if previewThemeStillActive {
-            overrides.append(("theme", baselineValues["theme"]))
-            for key in themeColorKeys.sorted() where currentValues[key] == nil {
-                overrides.append((key, baselineValues[key]))
-            }
-        }
-
-        guard !overrides.isEmpty else {
-            return currentContents
-        }
-
-        var merged = configByApplyingKeyOverrides(overrides, to: currentContents)
-
-        // `configByApplyingKeyOverrides` writes ONE line per key, and the baseline
-        // extraction above keeps only the first occurrence — so a hand-authored 16-line
-        // `palette` block came back as a single line and fifteen were lost on revert.
-        // `palette` is the only repeatable key in `themeColorKeys`, but this is written
-        // against the shared set so a future addition is covered automatically.
-        if previewThemeStillActive {
-            let repeatableRollbackKeys = rollbackKeys
-                .intersection(ManagedConfigDocument.repeatableKeys)
-                .sorted()
-            var restoredTail: [String] = []
-            for key in repeatableRollbackKeys where currentValues[key] == nil {
-                let baselineOccurrences = extractAllKeyValues(for: key, from: baselineContents ?? "")
-                // The first occurrence is already restored by the override above.
-                for value in baselineOccurrences.dropFirst() {
-                    restoredTail.append("\(key) = \(value)")
-                }
-            }
-            if !restoredTail.isEmpty {
-                merged += (merged.hasSuffix("\n") ? "" : "\n") + restoredTail.joined(separator: "\n")
-            }
-        }
-
-        if baselineWasMissing
-            && merged.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return nil
-        }
-
-        return merged
-    }
-
-    /// Every occurrence of `key` in `contents`, in file order.
-    ///
-    /// `extractKeyValues` keeps only the FIRST occurrence, which silently truncates a
-    /// repeatable key. Used by theme-preview rollback to put a multi-line `palette` block
-    /// back intact.
-    private static func extractAllKeyValues(for key: String, from contents: String) -> [String] {
-        contents
-            .components(separatedBy: .newlines)
-            .compactMap { line in
-                guard let entry = Self.configEntry(from: line), entry.key == key else { return nil }
-                return entry.value
-            }
-    }
-
-    /// Apply theme selection to raw config text:
-    /// - replace/add `theme = ...`
-    /// - remove explicit color keys so theme colors take effect
-    static func configByApplyingTheme(_ themeName: String, to contents: String) -> String {
-        if contents.isEmpty {
-            return "theme = \(themeName)"
-        }
-
-        var newLines: [String] = []
-        var wroteTheme = false
-
-        for line in contents.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-
-            if trimmed.isEmpty || trimmed.hasPrefix("#") {
-                newLines.append(line)
-                continue
-            }
-
-            guard let key = Self.configKey(from: line) else {
-                newLines.append(line)
-                continue
-            }
-
-            if key == "theme" {
-                if !wroteTheme {
-                    newLines.append("theme = \(themeName)")
-                    wroteTheme = true
-                }
-                continue
-            }
-
-            if Self.themeColorKeys.contains(key) {
-                continue
-            }
-
-            newLines.append(line)
-        }
-
-        if !wroteTheme {
-            newLines.append("theme = \(themeName)")
-        }
-
-        return newLines.joined(separator: "\n")
-    }
-
-    /// Apply/remove specific key overrides while preserving comments and unknown keys.
-    /// If a value is nil, that key is removed from the resulting config.
-    static func configByApplyingKeyOverrides(_ overrides: [(String, String?)], to contents: String) -> String {
-        if contents.isEmpty {
-            return overrides.compactMap { key, value in
-                guard let value else { return nil }
-                return "\(key) = \(value)"
-            }.joined(separator: "\n")
-        }
-
-        let overrideMap = Dictionary(overrides.map { ($0.0, $0.1) }, uniquingKeysWith: { _, last in last })
-        var newLines: [String] = []
-        var writtenKeys: Set<String> = []
-
-        for line in contents.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else {
-                newLines.append(line)
-                continue
-            }
-
-            guard let key = Self.configKey(from: line) else {
-                newLines.append(line)
-                continue
-            }
-            guard let overrideValue = overrideMap[key] else {
-                newLines.append(line)
-                continue
-            }
-
-            if writtenKeys.contains(key) {
-                continue
-            }
-
-            writtenKeys.insert(key)
-            if let overrideValue {
-                newLines.append("\(key) = \(overrideValue)")
-            }
-            // nil override removes existing line
-        }
-
-        for (key, value) in overrides where !writtenKeys.contains(key) {
-            guard let value else { continue }
-            newLines.append("\(key) = \(value)")
-        }
-
-        return newLines.joined(separator: "\n")
-    }
-
     /// Write content to config.yen with secure permissions (0600).
     private func writeConfigFile(_ content: String, to path: String? = nil) throws {
         let targetPath = path ?? configPath
@@ -2943,105 +2637,6 @@ final class SettingsController: PermissionRefreshing {
     /// Receives every footer status that would be announced to VoiceOver.
     @ObservationIgnored var testStatusAnnouncementHandler: ((String) -> Void)?
 #endif
-
-    func loadThemes() {
-        themeCatalogLoadTask?.cancel()
-        themeCatalogLoadTask = nil
-        themeCatalogLoadTaskGeneration &+= 1
-        isThemeCatalogLoading = false
-        let paths = themeCatalogPaths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
-        applyThemeCatalogSnapshot(
-            SettingsThemeCatalog.buildSnapshot(
-                userThemesDirectory: paths.userThemesDirectory,
-                themesDirectory: paths.themesDirectory,
-                bundledThemeManifestPath: paths.bundledThemeManifestPath,
-                bundledThemeTagsPath: paths.bundledThemeTagsPath,
-                directoryState: directoryState
-            )
-        )
-    }
-
-    func loadThemesAsync() {
-        themeCatalogLoadTask?.cancel()
-        themeCatalogLoadTaskGeneration &+= 1
-        let generation = themeCatalogLoadTaskGeneration
-        let paths = themeCatalogPaths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
-
-        isThemeCatalogLoading = true
-        themeCatalogLoadTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer {
-                if self.themeCatalogLoadTaskGeneration == generation {
-                    self.themeCatalogLoadTask = nil
-                    self.isThemeCatalogLoading = false
-                }
-            }
-
-            let snapshotTask = Task.detached(priority: .userInitiated) {
-                SettingsThemeCatalog.buildSnapshot(
-                    userThemesDirectory: paths.userThemesDirectory,
-                    themesDirectory: paths.themesDirectory,
-                    bundledThemeManifestPath: paths.bundledThemeManifestPath,
-                    bundledThemeTagsPath: paths.bundledThemeTagsPath,
-                    directoryState: directoryState
-                )
-            }
-            let snapshot = await withTaskCancellationHandler(operation: {
-                await snapshotTask.value
-            }, onCancel: {
-                snapshotTask.cancel()
-            })
-
-            guard !Task.isCancelled,
-                  self.themeCatalogLoadTaskGeneration == generation else { return }
-            self.applyThemeCatalogSnapshot(snapshot)
-        }
-    }
-
-    private func applyThemeCatalogSnapshot(
-        _ snapshot: ThemeCatalogSnapshot,
-        markReloadAt: Bool = true
-    ) {
-        themeCatalogSnapshot = snapshot
-        resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(named: selectedTheme, in: snapshot)
-        availableThemes = snapshot.visibleThemes
-        if markReloadAt {
-            lastThemeCatalogReloadAt = CFAbsoluteTimeGetCurrent()
-        }
-    }
-
-    private func currentThemeCatalogSnapshot(forceRefresh: Bool = false) -> ThemeCatalogSnapshot {
-        let paths = themeCatalogPaths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
-        if !forceRefresh,
-           SettingsThemeCatalog.isSnapshot(
-            themeCatalogSnapshot,
-            validFor: directoryState
-           ) {
-            return themeCatalogSnapshot
-        }
-
-        let snapshot = SettingsThemeCatalog.buildSnapshot(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory,
-            bundledThemeManifestPath: paths.bundledThemeManifestPath,
-            bundledThemeTagsPath: paths.bundledThemeTagsPath,
-            directoryState: directoryState
-        )
-        applyThemeCatalogSnapshot(snapshot, markReloadAt: false)
-        return snapshot
-    }
 
     private nonisolated static func buildMonospaceFontCatalog() -> [String] {
         guard let familyNames = CTFontManagerCopyAvailableFontFamilyNames() as? [String] else {
@@ -3133,30 +2728,16 @@ final class SettingsController: PermissionRefreshing {
         enqueueOrPostSettingsNotification(.splitPaneLabel)
     }
 
-    private func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
-        let previousResolvedThemeInfo = resolvedActiveThemeInfo
-        let selectedThemeName = Self.normalizedThemeName(selectedTheme)
-        guard !selectedThemeName.isEmpty else {
-            resolvedActiveThemeInfo = nil
-            if forceRefreshSnapshot || previousResolvedThemeInfo != nil {
-                notifyTerminalPresentationObservers()
-            }
-            return
-        }
-
-        let snapshot = currentThemeCatalogSnapshot(forceRefresh: forceRefreshSnapshot)
-        resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(
-            named: selectedThemeName,
-            in: snapshot
-        )
-        if forceRefreshSnapshot || resolvedActiveThemeInfo != previousResolvedThemeInfo {
-            notifyTerminalPresentationObservers()
-        }
+    func loadThemes() {
+        themeCatalog.load()
     }
 
-    private func setKeybindReloadPending(_ isPending: Bool) {
-        guard keybindReloadPending != isPending else { return }
-        keybindReloadPending = isPending
+    func loadThemesAsync() {
+        themeCatalog.loadAsync()
+    }
+
+    private func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
+        themeCatalog.refreshResolvedActiveThemeInfo(forceRefreshSnapshot: forceRefreshSnapshot)
     }
 
     func applyTheme(_ theme: ThemeInfo) {
@@ -3164,36 +2745,6 @@ final class SettingsController: PermissionRefreshing {
     }
 
     // MARK: - Theme Preview
-
-    struct ThemePreviewConfigSnapshot: Equatable {
-        let contents: String
-        let wasMissing: Bool
-    }
-
-    enum ThemePreviewConfigReadError: Error, Equatable, LocalizedError {
-        case unreadableExistingConfig(String)
-
-        var errorDescription: String? {
-            switch self {
-            case .unreadableExistingConfig(let reason):
-                return "Could not read config.yen: \(reason)"
-            }
-        }
-    }
-
-    static func themePreviewConfigSnapshot(
-        fileExists: () -> Bool,
-        readContents: () throws -> String
-    ) throws -> ThemePreviewConfigSnapshot {
-        do {
-            return ThemePreviewConfigSnapshot(contents: try readContents(), wasMissing: false)
-        } catch {
-            guard fileExists() else {
-                return ThemePreviewConfigSnapshot(contents: "", wasMissing: true)
-            }
-            throw ThemePreviewConfigReadError.unreadableExistingConfig(error.localizedDescription)
-        }
-    }
 
     /// Flush a debounced-but-unwritten theme selection (deep-link reopen,
     /// window close). Delegates to `ThemePreviewCoordinator`.
@@ -3436,27 +2987,6 @@ final class SettingsController: PermissionRefreshing {
 
     // MARK: - Keybind Management
 
-    /// Cached conflict detection results for keybind conflict checks.
-    /// Reused within the active Settings session and invalidated on close/install-state change.
-    @ObservationIgnored private var cachedConflictShortcuts: ConflictDetector.CachedShortcuts?
-
-    private func refreshConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
-        let scanned = ConflictDetector.scanShortcuts()
-        cachedConflictShortcuts = scanned
-        return scanned
-    }
-
-    private func currentConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
-        if let cached = cachedConflictShortcuts {
-            guard ConflictDetector.cacheMatchesCurrentInstallState(cached) else {
-                return refreshConflictShortcutCache()
-            }
-            return cached
-        }
-
-        return refreshConflictShortcutCache()
-    }
-
     func showKeyboardRecorderRejectedStatus(_ rejection: KeyRecorderRejection) {
         showStatus(rejection.visibleMessage, severity: .warning, duration: 3)
     }
@@ -3469,163 +2999,30 @@ final class SettingsController: PermissionRefreshing {
     /// Returns true when the caller should invoke `loadKeybinds()` now.
     @discardableResult
     func consumeConfigReloadForKeybinds(isSettingsVisible: Bool) -> Bool {
-        guard isSettingsVisible else { return false }
-        if selectedSettingsPane == .shortcuts && !keyboardRecordingActive {
-            setKeybindReloadPending(false)
-            return true
-        }
-        let wasPending = keybindReloadPending
-        setKeybindReloadPending(true)
-        if selectedSettingsPane == .shortcuts && keyboardRecordingActive && !wasPending {
-            showStatus(
-                "Config changed; list refreshes after recording.",
-                severity: .info,
-                duration: 3
-            )
-        }
-        return false
+        keybinds.consumeConfigReload(isSettingsVisible: isSettingsVisible)
     }
 
     /// Consume a deferred keybind reload when the Shortcuts pane is visible and recorder is idle.
     /// Returns true when the caller should invoke `loadKeybinds()` now.
     @discardableResult
     func consumePendingKeybindReloadIfReady(isSettingsVisible: Bool) -> Bool {
-        guard keybindReloadPending else { return false }
-        guard isSettingsVisible, selectedSettingsPane == .shortcuts, !keyboardRecordingActive else {
-            return false
-        }
-        setKeybindReloadPending(false)
-        return true
+        keybinds.consumePendingReloadIfReady(isSettingsVisible: isSettingsVisible)
     }
 
     /// Load keybind entries from static catalog, applying any user overrides from config.yen.
     func loadKeybinds() {
-        setKeybindReloadPending(false)
-        var entries = KeybindRegistry.defaults
-
-        // Parse user overrides from config.yen
-        let contents = (try? String(contentsOfFile: configPath, encoding: .utf8)) ?? ""
-
-        // Collect all keybind = ... lines
-        var userOverrides: [(trigger: KeyTrigger, action: String, isGlobal: Bool)] = []
-        for line in contents.components(separatedBy: .newlines) {
-            guard let entry = Self.configEntry(from: line), entry.key == "keybind" else { continue }
-            // Accept the `global:` prefix here. `parseConfigLine` stays strict so the
-            // MERGE still treats an unparsed global line as "preserve verbatim"; without
-            // this the read path never saw a remapped global binding and the shortcut list
-            // showed the default as current while config bound something else.
-            if let parsed = KeybindRegistry.parseConfigLineAllowingGlobal(entry.value) {
-                userOverrides.append((trigger: parsed.trigger, action: parsed.action, isGlobal: parsed.isGlobal))
-            }
-        }
-
-        // Apply overrides: for duplicate actions, prefer matching by action + default trigger.
-        // This ensures "keybind = super+shift+y=undo" maps to the right "undo" entry.
-        for override in userOverrides {
-            let candidates = entries.indices.filter { entries[$0].action == override.action && entries[$0].isEditable }
-
-            // Prefer the entry whose default trigger matches the override trigger
-            // `isGlobal` is OR-ed in, never cleared: upstream documents `global:` as valid
-            // on any binding, so a hand-written global bind for a Settings-managed action
-            // must keep its prefix when Settings next rewrites the file. Without this, an
-            // unrelated slider drag silently demoted it to app-local.
-            if let exactIndex = candidates.first(where: { entries[$0].defaultTrigger == override.trigger }) {
-                entries[exactIndex].currentTrigger = override.trigger
-                entries[exactIndex].isUserOverride = false  // trigger == default
-                entries[exactIndex].isGlobal = entries[exactIndex].isGlobal || override.isGlobal
-            } else if let firstIndex = candidates.first {
-                entries[firstIndex].currentTrigger = override.trigger
-                entries[firstIndex].isUserOverride = (override.trigger != entries[firstIndex].defaultTrigger)
-                entries[firstIndex].isGlobal = entries[firstIndex].isGlobal || override.isGlobal
-            }
-            // If no editable candidate, the line is preserved in config but not applied to any entry
-        }
-
-        YEN.logger.info("SettingsController: loaded \(userOverrides.count) keybind override(s) from config.yen")
-
-        // Detect conflicts with system and app shortcuts
-        let cache = currentConflictShortcutCache()
-        ConflictDetector.applyConflicts(to: &entries, using: cache)
-
-        keybindEntries = entries
+        keybinds.load()
     }
 
     /// Update a keybind to a new trigger, identified by stableId. Re-runs conflict detection.
     @discardableResult
     func updateKeybind(stableId: String, trigger: KeyTrigger) -> KeyRecorderRecordResult {
-        guard let index = keybindEntries.firstIndex(where: { $0.stableId == stableId }) else {
-            return .rejected(.unavailableKeybind)
-        }
-        guard keybindEntries[index].isEditable else {
-            return .rejected(.unavailableKeybind)
-        }
-
-        if let validationError = KeybindRegistry.validationError(for: trigger) {
-            switch validationError {
-            case .missingRequiredModifier:
-                showStatus(KeybindRegistry.missingRequiredModifierValidationMessage, severity: .warning, duration: 3)
-                return .rejected(.missingRequiredModifier)
-            case .reservedFixedShortcut:
-                showStatus(
-                    KeybindRegistry.reservedFixedShortcutValidationMessage,
-                    severity: .warning,
-                    duration: 3
-                )
-                return .rejected(.reservedFixedShortcut)
-            }
-        }
-
-        var entry = keybindEntries[index]
-        entry.currentTrigger = trigger
-        entry.isUserOverride = (trigger != entry.defaultTrigger)
-
-        // Re-run conflict detection for the edited row using cached shortcuts.
-        let cache = currentConflictShortcutCache()
-        ConflictDetector.applyConflicts(to: &entry, using: cache)
-        keybindEntries[index] = entry
-
-        scheduleRealTimeConfigSync()
-        // A duplicate stays allowed, because swapping two shortcuts passes through
-        // one, but it is reported the moment it is recorded.
-        if let duplicate = Self.duplicateKeybindEntry(of: entry, in: keybindEntries) {
-            showStatus(
-                "\(trigger.displayString) is also assigned to \(duplicate.displayName).",
-                severity: .warning,
-                duration: 5
-            )
-        }
-        return .recorded
-    }
-
-    /// The first other entry bound to the same trigger, by key text or key code.
-    static func duplicateKeybindEntry(of entry: KeybindEntry, in entries: [KeybindEntry]) -> KeybindEntry? {
-        let trigger = entry.currentTrigger
-        return entries.first { other in
-            guard other.stableId != entry.stableId else { return false }
-            let otherTrigger = other.currentTrigger
-            guard otherTrigger.modifiers == trigger.modifiers else { return false }
-            if otherTrigger.key.lowercased() == trigger.key.lowercased() { return true }
-            if let keyCode = trigger.keyCode, let otherKeyCode = otherTrigger.keyCode {
-                return keyCode == otherKeyCode
-            }
-            return false
-        }
+        keybinds.update(stableId: stableId, trigger: trigger)
     }
 
     /// Reset a keybind to its default trigger, identified by stableId. Re-runs conflict detection.
     func resetKeybind(stableId: String) {
-        guard let index = keybindEntries.firstIndex(where: { $0.stableId == stableId }) else { return }
-        guard keybindEntries[index].isEditable else { return }
-        var entry = keybindEntries[index]
-        entry.currentTrigger = entry.defaultTrigger
-        entry.isUserOverride = false
-
-        // Re-run conflict detection for the edited row using cached shortcuts.
-        let cache = currentConflictShortcutCache()
-        ConflictDetector.applyConflicts(to: &entry, using: cache)
-        keybindEntries[index] = entry
-
-        scheduleRealTimeConfigSync()
+        keybinds.reset(stableId: stableId)
     }
 
     // MARK: - Layout Application
@@ -3674,13 +3071,34 @@ extension SettingsController: ThemePreviewHost {
     }
 }
 
-// MARK: - Theme Catalog Paths
+// MARK: - SettingsThemeCatalogHost
 
-private struct ThemeCatalogPaths: Sendable {
-    let userThemesDirectory: String
-    let themesDirectory: String
-    let bundledThemeManifestPath: String
-    let bundledThemeTagsPath: String
+extension SettingsController: SettingsThemeCatalogHost {
+    var themeCatalogSelectedTheme: String { selectedTheme }
+
+    var themeCatalogSettingsWindowIsVisible: Bool { window?.isVisible == true }
+
+    func themeCatalogDidChangePresentation() {
+        notifyTerminalPresentationObservers()
+    }
+}
+
+// MARK: - SettingsKeybindHost
+
+extension SettingsController: SettingsKeybindHost {
+    var keybindConfigPath: String { configPath }
+
+    var keybindShortcutsPaneIsSelected: Bool { selectedSettingsPane == .shortcuts }
+
+    var keybindSettingsWindowIsVisible: Bool { window?.isVisible == true }
+
+    func keybindShowStatus(_ message: String, severity: SettingsStatusSeverity, duration: TimeInterval) {
+        showStatus(message, severity: severity, duration: duration)
+    }
+
+    func keybindEntriesDidChange() {
+        scheduleRealTimeConfigSync()
+    }
 }
 
 // MARK: - Test Hooks
@@ -3702,9 +3120,9 @@ extension SettingsController {
         statusClearWorkItem = nil
         statusClearActiveGeneration = nil
         presentationCoordinator.cancelRefresh()
-        deferredThemeLoadTask.cancel()
+        themeCatalog.cancelScheduledReload()
         deferredFontLoadTask.cancel()
-        deferredKeybindReloadTask.cancel()
+        keybinds.cancelScheduledReload()
         permissionPolling.stop()
         statusMessage = ""
         statusSeverity = .success
@@ -3740,11 +3158,11 @@ extension SettingsController {
     }
 
     var _testHasDeferredThemeLoadTask: Bool {
-        deferredThemeLoadTask.isScheduled
+        themeCatalog.hasScheduledReload
     }
 
     var _testHasThemeCatalogLoadTask: Bool {
-        themeCatalogLoadTask != nil
+        themeCatalog.hasLoadTask
     }
 
     var _testHasDeferredFontLoadTask: Bool {
@@ -3752,7 +3170,7 @@ extension SettingsController {
     }
 
     var _testHasDeferredKeybindReloadTask: Bool {
-        deferredKeybindReloadTask.isScheduled
+        keybinds.hasScheduledReload
     }
 
     var _testHasPendingRealTimeConfigSync: Bool {
@@ -3777,23 +3195,18 @@ extension SettingsController {
         bundledThemeManifestPath: String = "",
         bundledThemeTagsPath: String = ""
     ) {
-        testThemeCatalogPathsOverride = ThemeCatalogPaths(
-            userThemesDirectory: userThemesDirectory,
-            themesDirectory: themesDirectory,
-            bundledThemeManifestPath: bundledThemeManifestPath,
-            bundledThemeTagsPath: bundledThemeTagsPath
+        themeCatalog._testSetPaths(
+            ThemeCatalogPaths(
+                userThemesDirectory: userThemesDirectory,
+                themesDirectory: themesDirectory,
+                bundledThemeManifestPath: bundledThemeManifestPath,
+                bundledThemeTagsPath: bundledThemeTagsPath
+            )
         )
-        themeCatalogSnapshot = .empty
-        resolvedActiveThemeInfo = nil
-        availableThemes = []
     }
 
     func _testClearThemeCatalogPaths() {
-        testThemeCatalogPathsOverride = nil
-        themeCatalogSnapshot = .empty
-        resolvedActiveThemeInfo = nil
-        availableThemes = []
-        lastThemeCatalogReloadAt = 0
+        themeCatalog._testSetPaths(nil)
     }
 
     static func _testSetCachedMonospaceFonts(_ fonts: [String]?) {
@@ -3884,10 +3297,8 @@ extension SettingsController {
     }
 
     func resetKeybindReloadStateForTesting() {
-        setKeybindReloadPending(false)
-        keyboardRecordingActive = false
-        cachedConflictShortcuts = nil
-        deferredKeybindReloadTask.cancel()
+        keybinds.endVisibleSession()
+        keybinds.cancelScheduledReload()
     }
 
     func _testResetWindowState() {
@@ -3897,16 +3308,16 @@ extension SettingsController {
     }
 
     func _testSetConflictShortcutCache(_ cache: ConflictDetector.CachedShortcuts?) {
-        cachedConflictShortcuts = cache
+        keybinds._testSetConflictShortcutCache(cache)
     }
 
     func _testInvalidateConflictShortcutCache() {
-        cachedConflictShortcuts = nil
+        keybinds._testSetConflictShortcutCache(nil)
     }
 
     @discardableResult
     func _testLoadCurrentConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
-        currentConflictShortcutCache()
+        keybinds._testLoadCurrentConflictShortcutCache()
     }
 
     static func _testSetConfigPathOverride(_ path: String?) {
