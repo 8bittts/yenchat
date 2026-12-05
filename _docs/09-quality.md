@@ -264,10 +264,13 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   Speech Recognition grants.
   Record each prompt on first capture, and whether macOS names YEN or the
   terminal app that launched the binary.
-- **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session**
-  (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`).
-  Quitting it to clear the tap
-  conflict kills that session.
+- **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session.**
+  A pane that YEN started directly (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`)
+  dies when the app quits.
+  A persistent-session pane hangs off YEN's `zmx` (`.../yen/zmx/bin/zmx-<hash>` ->
+  `zsh` -> `claude`), whose parent is launchd: the session survives the quit, but
+  its window closes.
+  The harness warns in both cases.
   Run this matrix from a plain **Terminal.app /
   iTerm2** window instead — a shell NOT hosted by YEN — so quitting the installed
   app is safe.
