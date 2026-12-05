@@ -275,7 +275,7 @@ Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Spac
 The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching group or pane stops it.
 The group switcher stays: a grouped `Form` is not lazy on macOS, so one list of every shortcut builds about 100 rows at once, and each pane switch into or out of Shortcuts measured slower in a running copy than with one group on screen.
 A duplicate trigger stays allowed, because swapping two shortcuts passes through one; it raises a status warning when it is recorded, and each affected row says so on a second line with a symbol.
-The pane builds its catalog from the controller's entries in the view body, never in a view closure: a single-parameter `onChange` closure captures the values from before the change, which once left the list empty on first visit and one edit behind after it.
+The pane builds its catalog from the controller's entries in the view body, never in a view closure: a closure can hold the values from an earlier render, which once left the list empty on first visit and one edit behind after it.
 `SettingsKeyboardStateTests` proves a recorded and a reset shortcut reach the rows at once.
 When a config-backed YEN item claims a built-in menu shortcut, the built-in item's displayed key equivalent is cleared so one shortcut never shows two owners.
 
@@ -505,7 +505,7 @@ The shell client dispatches inline, evidence, and decision submissions separatel
 Failed submissions retain completed inline IDs so retrying does not repost those drafts.
 Build executable catalog actions from the current view state.
 The invalidation key tracks search descriptions, not execution callback or update-model identity, so it must not cache executable closures.
-A key change re-syncs search from the current models, not from the `paletteActions` the single-parameter `onChange` closure captured, which lags one update.
+A key change re-syncs search from the current models, not from the `paletteActions` a closure captured, which can lag one update.
 
 **Hosts.** The palette lists the user's other Macs on Tailscale and their sessions as `Hosts: ...` rows among the other actions, searchable by host name, `hosts`, `remote`, `ssh` and `tailscale`.
 Without Hosts intent the palette shows one row, `Hosts: Show Sessions on Your Other Macs`, which reopens the palette on the query `hosts`; nothing is discovered until the query has Hosts intent ([01-architecture.md](01-architecture.md) → Hosts store), and the rows then fill in as answers arrive.

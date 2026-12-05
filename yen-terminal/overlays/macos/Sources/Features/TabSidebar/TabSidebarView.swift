@@ -486,7 +486,7 @@ private struct TabSidebarRow: View {
 						titleFieldFocused = true
 					}
 				}
-				.onChange(of: titleFieldFocused) { focused in
+				.onChange(of: titleFieldFocused) { _, focused in
 					guard isEditingTitle, !focused else { return }
 					commitInlineRename()
 				}

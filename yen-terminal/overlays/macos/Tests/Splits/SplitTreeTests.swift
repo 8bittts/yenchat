@@ -272,7 +272,7 @@ struct SplitTreeTests {
     }
 
     @Test func removingZoomedNodeClearsZoom() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
+        let (tree, _, view2) = try makeHorizontalSplit()
         let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: view2))
         let remaining = treeWithZoomed.removing(.leaf(view: view2))
         #expect(remaining.zoomed == nil)

@@ -115,7 +115,7 @@ struct DictationTwoDeviceSwitchTests {
         let toAggregate = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
         #expect(!toAggregate.didFallBack)
         #expect(toAggregate.deviceName == aggregate.name)
-        #expect(engine.inputNode.auAudioUnit.deviceID == aggregate.objectID)
+        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == aggregate.objectID)
 
         // Now move BACK to the built-in on the same engine. A binder that only ever
         // set the device once, or that silently kept the first selection, passes
@@ -124,8 +124,8 @@ struct DictationTwoDeviceSwitchTests {
         let toBuiltIn = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
         #expect(!toBuiltIn.didFallBack)
         #expect(toBuiltIn.deviceName == builtIn.name)
-        #expect(engine.inputNode.auAudioUnit.deviceID == builtIn.objectID)
-        #expect(engine.inputNode.auAudioUnit.deviceID != aggregate.objectID)
+        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == builtIn.objectID)
+        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) != aggregate.objectID)
     }
 
     /// The format must be readable after switching, because both recognizers reject

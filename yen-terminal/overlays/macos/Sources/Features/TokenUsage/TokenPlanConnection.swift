@@ -121,7 +121,7 @@ private enum TokenPlanKey {
 
 @MainActor
 final class TokenPlanConnection: ObservableObject {
-    static let enabledKey = "com.yenchat.yen.tokenUsage.cursorPlan"
+    nonisolated static let enabledKey = "com.yenchat.yen.tokenUsage.cursorPlan"
     /// The shortest time between two reads the menu starts by itself.
     static let interval: TimeInterval = 300
     @Published private(set) var connected: Bool

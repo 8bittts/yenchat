@@ -64,7 +64,7 @@ struct DictationAudioEngineTapConfigurationTests {
         let format = engine.inputNode.outputFormat(forBus: 0)
         try #require(format.sampleRate > 0, "No usable input device on this machine")
 
-        tap.install(engine: engine, bufferSize: 1024, format: format) { _, _ in }
+        try tap.install(engine: engine, bufferSize: 1024, format: format) { _, _ in }
 
         var fired = 0
         tap.observeConfigurationChanges { fired += 1 }
@@ -78,6 +78,42 @@ struct DictationAudioEngineTapConfigurationTests {
             object: engine
         )
         #expect(fired == 0)
+    }
+
+    /// The tap is the only audio source for both recognizers, so prove buffers
+    /// arrive, in the format the tap was installed with.
+    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; a running tap needs it and prompting would block the run"))
+    func installedTapDeliversBuffersInTheInstalledFormat() async throws {
+        let tap = DictationAudioEngineTap()
+        let engine = AVAudioEngine()
+        let format = engine.inputNode.outputFormat(forBus: 0)
+        try #require(format.sampleRate > 0, "No usable input device on this machine")
+
+        let (buffers, continuation) = AsyncStream<(sampleRate: Double, frames: AVAudioFrameCount)>.makeStream()
+        try tap.install(engine: engine, bufferSize: 1024, format: format) { buffer, _ in
+            continuation.yield((buffer.format.sampleRate, buffer.frameLength))
+        }
+        defer {
+            tap.teardown()
+            tap.clear()
+        }
+        engine.prepare()
+        try engine.start()
+
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(5))
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        var first: (sampleRate: Double, frames: AVAudioFrameCount)?
+        for await buffer in buffers {
+            first = buffer
+            break
+        }
+
+        let delivered = try #require(first, "The tap delivered no buffer within 5 seconds")
+        #expect(delivered.sampleRate == format.sampleRate)
+        #expect(delivered.frames > 0)
     }
 
     @Test func observingWithoutAnInstalledEngineIsANoOp() {

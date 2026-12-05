@@ -357,7 +357,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         // Install audio tap — converts mic format to analyzer format, wraps in AnalyzerInput.
         // Capture converter as a local constant to avoid accessing self from the realtime audio thread.
         let tapConverter = converter
-        audioTap.install(
+        try audioTap.install(
             engine: audioEngine,
             bufferSize: 4096,
             format: micFormat,

@@ -202,7 +202,7 @@ struct CommandPaletteView: View {
                     break
                 }
             }
-            .onChange(of: currentQuery) { newValue in
+            .onChange(of: currentQuery) { _, newValue in
                 onQueryChange?(newValue)
                 if !newValue.isEmpty {
                     if selectedIndex == nil {
@@ -251,9 +251,7 @@ struct CommandPaletteView: View {
         .shadow(radius: 32, x: 0, y: 12)
         .padding()
         .environment(\.colorScheme, scheme)
-        .onChange(of: filteredOptionIDs) { ids in
-            // Read `ids`: this closure's `filteredOptions` is the list from
-            // before the change.
+        .onChange(of: filteredOptionIDs) { _, ids in
             if ids.isEmpty {
                 selectedIndex = nil
             } else if let selectedIndex {
@@ -267,7 +265,7 @@ struct CommandPaletteView: View {
                 selectedIndex = 0
             }
         }
-        .onChange(of: isPresented) { newValue in
+        .onChange(of: isPresented) { _, newValue in
             isTextFieldFocused = newValue
             if !isPresented {
                 queryBinding.wrappedValue = ""
@@ -443,7 +441,7 @@ private struct CommandPaletteQuery: View {
                 .frame(height: 48)
                 .textFieldStyle(.plain)
                 .focused($isTextFieldFocused)
-                .onChange(of: isTextFieldFocused) { focused in
+                .onChange(of: isTextFieldFocused) { _, focused in
                     if !focused {
                         onEvent?(.exit)
                     }
@@ -492,7 +490,7 @@ private struct CommandTable: View {
                     .padding(10)
                 }
                 .frame(maxHeight: 200)
-                .onChange(of: selectedIndex) { _ in
+                .onChange(of: selectedIndex) {
                     guard let selectedIndex,
                           selectedIndex < options.count else { return }
                     let option = options[Int(selectedIndex)]

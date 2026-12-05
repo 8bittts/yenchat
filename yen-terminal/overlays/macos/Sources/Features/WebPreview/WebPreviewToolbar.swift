@@ -137,7 +137,7 @@ private struct WebPreviewNavigationControls: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: addressMinWidth, idealWidth: addressIdealWidth)
                 .focused($addressFieldFocused)
-                .onChange(of: addressFieldFocused) { focused in
+                .onChange(of: addressFieldFocused) { _, focused in
                     model.setAddressFieldEditing(focused)
                 }
                 .onSubmit {

@@ -96,7 +96,7 @@ enum NotificationService: String, CaseIterable, Identifiable {
 @MainActor
 final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     static let shared = NotificationSoundManager()
-    static let silentSelectionID = "none"
+    nonisolated static let silentSelectionID = "none"
     nonisolated static let jpTheCatSelectionID = "yen:jp-the-cat"
     nonisolated static let jpTheCatAssetName = "JPTheCat"
     /// Sounds YEN ships, listed before the system sounds in every pop-up.

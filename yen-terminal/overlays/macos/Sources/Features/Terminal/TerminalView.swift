@@ -337,7 +337,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             .onDisappear {
                 BrowserSplitController.shared.unregisterTerminalWindow(borderWindow)
             }
-            .onChange(of: hostingWindow) { window in
+            .onChange(of: hostingWindow) { _, window in
                 BrowserSplitController.shared.registerTerminalWindow(window)
                 trackWindowAndSyncState(window)
                 // The tick exists only to recompute the focused-split border frame, so
@@ -349,18 +349,18 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 // re-evaluates the body and recomputes the frame.
                 if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
             }
-            .onChange(of: viewModel.surfaceTree.structuralIdentity) { _ in
+            .onChange(of: viewModel.surfaceTree.structuralIdentity) {
                 // Blend the old layout into the new one instead of cutting in one frame.
                 SplitTreeTransition.crossfade(hostingWindow, reduceMotion: reduceMotion)
                 syncWholeWindowBackgroundRuntime()
             }
-            .onChange(of: settingsSnapshot.backgroundImagePath) { _ in
+            .onChange(of: settingsSnapshot.backgroundImagePath) {
                 syncWholeWindowBackgroundRuntime()
             }
-            .onChange(of: settingsSnapshot.backgroundImageScope) { _ in
+            .onChange(of: settingsSnapshot.backgroundImageScope) {
                 syncWholeWindowBackgroundRuntime()
             }
-            .onChange(of: settingsSnapshot.backgroundOpacity) { _ in
+            .onChange(of: settingsSnapshot.backgroundOpacity) {
                 syncWholeWindowBackgroundRuntime()
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenConfigDidReload)) { _ in
@@ -475,7 +475,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     self.focused = true
                     activeOrLastFocusedSurface?.postsFrameChangedNotifications = true
                 }
-                .onChange(of: focusedSurface) { newValue in
+                .onChange(of: focusedSurface) { _, newValue in
                     // We want to keep track of our last focused surface so even if
                     // we lose focus we keep this set to the last non-nil value.
                     if newValue != nil {
@@ -486,10 +486,10 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     trackWindowAndSyncState(newValue?.window)
                     if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
                 }
-                .onChange(of: pwdURL) { newValue in
+                .onChange(of: pwdURL) { _, newValue in
                     self.delegate?.pwdDidChange(to: newValue)
                 }
-                .onChange(of: cellSize) { newValue in
+                .onChange(of: cellSize) { _, newValue in
                     guard let size = newValue else { return }
                     self.delegate?.cellSizeDidChange(to: size)
                 }

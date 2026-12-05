@@ -205,7 +205,7 @@ final class DictationRecognizer: NSObject, DictationRecognizerProtocol {
             throw RecognizerError.noAudioInput
         }
 
-        audioTap.install(
+        try audioTap.install(
             engine: audioEngine,
             bufferSize: 1024,
             format: recordingFormat,

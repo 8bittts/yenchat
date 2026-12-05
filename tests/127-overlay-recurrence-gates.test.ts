@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -139,6 +140,41 @@ describe("overlay recurrence gates", () => {
 		expect(terminalView.slice(configEvent, nextHandler)).toContain(
 			"sourceConfig: notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config",
 		);
+	});
+
+	test("overlay views use the current onChange forms", () => {
+		// The deprecated one-parameter closure runs with the view state from
+		// before the change; the two- and zero-parameter forms run with the new state.
+		const deprecatedOnChange =
+			/\.onChange\(of:[^\n]*?(?:,\s*perform:|\)\s*\{\s*[A-Za-z_][A-Za-z0-9_]*\s+in\b)/;
+		expect(".onChange(of: query) { newValue in").toMatch(deprecatedOnChange);
+		expect(".onChange(of: query) { _ in").toMatch(deprecatedOnChange);
+		expect(".onChange(of: query, perform: sync)").toMatch(deprecatedOnChange);
+		expect(".onChange(of: query) { _, newValue in").not.toMatch(
+			deprecatedOnChange,
+		);
+		expect(".onChange(of: query) {").not.toMatch(deprecatedOnChange);
+
+		const sourcesRoot = join(repoRoot, "yen-terminal/overlays/macos/Sources");
+		const swiftFiles = readdirSync(sourcesRoot, { recursive: true })
+			.map(String)
+			.filter((path) => path.endsWith(".swift"));
+		expect(swiftFiles.length).toBeGreaterThan(100);
+
+		let onChangeCalls = 0;
+		const offenders: string[] = [];
+		for (const path of swiftFiles) {
+			const lines = readFileSync(join(sourcesRoot, path), "utf8").split("\n");
+			lines.forEach((line, index) => {
+				if (!line.includes(".onChange(of:")) return;
+				onChangeCalls += 1;
+				if (deprecatedOnChange.test(line)) {
+					offenders.push(`${path}:${index + 1}`);
+				}
+			});
+		}
+		expect(onChangeCalls).toBeGreaterThan(0);
+		expect(offenders).toEqual([]);
 	});
 
 	test("current overlay sources pass failing gates while god-file warnings stay non-blocking", () => {

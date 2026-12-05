@@ -146,14 +146,17 @@
             _ device: DictationAudioDevice,
             on engine: AVAudioEngine
         ) -> DictationInputDeviceBinding {
-            let unit = engine.inputNode.auAudioUnit
             let fallback = DictationInputDeviceBinding(
                 deviceName: nil,
                 fallbackReason: "Could not switch to \(device.name). Using the system default microphone."
             )
 
+            let boundDeviceID: AudioObjectID
             do {
-                try unit.setDeviceID(device.objectID)
+                boundDeviceID = try engine.inputNode.withAUAudioUnit { unit in
+                    try unit.setDeviceID(device.objectID)
+                    return unit.deviceID
+                }
             } catch {
                 return fallback
             }
@@ -161,9 +164,14 @@
             // Confirm with a positive read. A non-throwing `setDeviceID` is not proof
             // the unit actually moved, and recording from the wrong microphone while
             // reporting success is the exact failure this feature exists to fix.
-            guard unit.deviceID == device.objectID else { return fallback }
+            guard boundDeviceID == device.objectID else { return fallback }
 
             return DictationInputDeviceBinding(deviceName: device.name, fallbackReason: nil)
+        }
+
+        /// The HAL device the engine's input unit is bound to now.
+        static func boundDeviceID(of engine: AVAudioEngine) -> AudioObjectID {
+            engine.inputNode.withAUAudioUnit { $0.deviceID }
         }
     }
 

@@ -29,20 +29,24 @@ struct YouTubeDownloaderTests {
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 48,
         ])
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 48,
-        ])
-        writer.add(input)
-        try #require(writer.startWriting())
+        let receiver = writer.inputPixelBufferReceiver(
+            for: input,
+            pixelBufferAttributes: CVPixelBufferCreationAttributes(
+                pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA),
+                size: CVImageSize(width: 64, height: 48)
+            )
+        )
+        try writer.start()
         writer.startSession(atSourceTime: .zero)
+        let pool = try #require(receiver.pixelBufferPool)
         for frame in 0..<6 {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
-            var buffer: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &buffer)
-            try #require(adaptor.append(try #require(buffer), withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30)))
+            let buffer = try pool.makeMutablePixelBuffer()
+            try await receiver.append(
+                CVReadOnlyPixelBuffer(buffer),
+                with: CMTime(value: CMTimeValue(frame), timescale: 30)
+            )
         }
-        input.markAsFinished()
+        receiver.finish()
         await writer.finishWriting()
         try #require(writer.status == .completed)
         return url

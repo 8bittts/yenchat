@@ -121,7 +121,7 @@ struct DictationAudioDeviceTests {
     func bindingWithNoPreferenceLeavesTheEngineOnTheSystemDefault() throws {
         let defaults = try isolatedDefaults("bindDefault")
         let engine = AVAudioEngine()
-        let before = engine.inputNode.auAudioUnit.deviceID
+        let before = DictationInputDeviceBinder.boundDeviceID(of: engine)
 
         let binding = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
 
@@ -130,7 +130,7 @@ struct DictationAudioDeviceTests {
         #expect(binding.deviceName == nil)
         // "System Default" must not pin the unit to a device ID, otherwise it would
         // stop tracking the system default as the user changes it.
-        #expect(engine.inputNode.auAudioUnit.deviceID == before)
+        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == before)
     }
 
     @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
@@ -159,7 +159,7 @@ struct DictationAudioDeviceTests {
         #expect(!binding.didFallBack)
         #expect(binding.deviceName == target.name)
         // Positive confirmation the unit actually moved, which is the whole contract.
-        #expect(engine.inputNode.auAudioUnit.deviceID == target.objectID)
+        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == target.objectID)
     }
 
     @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))

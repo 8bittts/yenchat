@@ -33,7 +33,7 @@ struct WholeWindowBackgroundView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { loadImage() }
-        .onChange(of: imagePath) { _ in
+        .onChange(of: imagePath) {
             // Path changed — always load the new image.
             loadImage()
         }

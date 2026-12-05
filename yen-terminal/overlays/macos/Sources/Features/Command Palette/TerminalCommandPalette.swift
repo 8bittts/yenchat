@@ -147,21 +147,20 @@ struct TerminalCommandPaletteView: View {
                     jumpTargetsModel.stop()
                     hostsStore.surfaceDidDisappear(surfaceView)
                 }
-                .onChange(of: hostsIntent) { _ in
+                .onChange(of: hostsIntent) {
                     syncHostsDiscovery()
                 }
-                .onChange(of: surfaceView.pwd) { _ in
+                .onChange(of: surfaceView.pwd) {
                     refreshRepositoryWorkspaceActions()
                 }
-                .onChange(of: actionCatalogInvalidationKey) { _ in
-                    // Rebuild from the models: this single-parameter closure
-                    // carries the previous body's `paletteActions`, which left
-                    // search one update behind (Hosts rows arrive after open).
+                .onChange(of: actionCatalogInvalidationKey) {
+                    // Rebuild from the models, so search never depends on which
+                    // render this closure came from (Hosts rows arrive after open).
                     syncSearchCatalog(with: actionCatalog)
                 }
             }
         }
-        .onChange(of: isPresented) { newValue in
+        .onChange(of: isPresented) { _, newValue in
             if !newValue {
                 handleDismissal()
             } else {

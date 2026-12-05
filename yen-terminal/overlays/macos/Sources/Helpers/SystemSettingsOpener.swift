@@ -49,7 +49,10 @@ enum SystemSettingsOpener {
         if let settingsApp = NSRunningApplication.runningApplications(
             withBundleIdentifier: settingsBundleIdentifier
         ).first {
-            settingsApp.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            // Activation is cooperative: YEN hands its active status to System
+            // Settings, then asks System Settings to take it.
+            NSApp.yieldActivation(to: settingsApp)
+            settingsApp.activate(from: .current, options: [.activateAllWindows])
         }
     }
 }

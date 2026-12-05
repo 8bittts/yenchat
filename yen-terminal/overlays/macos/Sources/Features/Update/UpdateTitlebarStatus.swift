@@ -107,7 +107,7 @@ struct UpdateTab: View {
                 .popover(isPresented: $showPopover, arrowEdge: .bottom) {
                     UpdatePopoverView(model: model)
                 }
-                .onChange(of: model.state) { newState in
+                .onChange(of: model.state) { _, newState in
                     resetTask?.cancel()
                     guard case .notFound(let notFound) = newState else {
                         resetTask = nil

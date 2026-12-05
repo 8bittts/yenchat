@@ -211,6 +211,7 @@ extension AppDelegate {
         let failureReason: String?
     }
 
+    @MainActor
     static func captureCurrentProcessImage(of target: NSWindow) async -> CGImage? {
         do {
             let content = try await SCShareableContent.currentProcess

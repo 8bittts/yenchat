@@ -1,6 +1,7 @@
 #if os(macOS)
     import Accelerate
     import AVFoundation
+    import os
 
     /// Owns the dictation `AVAudioEngine` and its input-node tap lifecycle. The
     /// `stopEngine()` teardown (remove-tap-if-installed + stop-if-running) was
@@ -12,7 +13,7 @@
         private static let levelUpdateInterval: CFTimeInterval = 1.0 / 15.0
         private(set) var engine: AVAudioEngine?
         private var hasInstalledTap = false
-        private var lastLevelUpdateTime: CFTimeInterval = 0
+        private let levelClock = OSAllocatedUnfairLock<CFTimeInterval>(initialState: 0)
         private var configurationObserver: NSObjectProtocol?
 
         /// True once an engine is installed and not yet cleared — the recognizers
@@ -22,23 +23,29 @@
         /// Install `block` as an input tap on `engine`'s input node and take
         /// ownership of the engine. Callers prepare/start the engine themselves
         /// (the analyzer path interleaves other async setup around this).
+        ///
+        /// Throws when the node rejects the tap, for example a format that does
+        /// not match the bound device. The engine is not taken in that case.
+        /// The tap hands over a read-only buffer; `block` gets its own copy,
+        /// because the converter and the legacy request both take an
+        /// `AVAudioPCMBuffer`.
         func install(
             engine: AVAudioEngine,
             bufferSize: AVAudioFrameCount,
             format: AVAudioFormat,
             onAudioLevel: (@Sendable (Float) -> Void)? = nil,
-            block: @escaping AVAudioNodeTapBlock
-        ) {
-            lastLevelUpdateTime = 0
-            engine.inputNode.installTap(
+            block: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
+        ) throws {
+            let levelClock = levelClock
+            levelClock.withLock { $0 = 0 }
+            try engine.inputNode.installAudioTap(
                 onBus: 0,
                 bufferSize: bufferSize,
                 format: format
-            ) { [weak self] buffer, time in
-                if let self,
-                   let onAudioLevel,
-                   let level = self.audioLevelIfDue(buffer: buffer) {
-                    onAudioLevel(level)
+            ) { readOnlyBuffer, time in
+                let buffer = AVAudioPCMBuffer(copying: readOnlyBuffer)
+                if let onAudioLevel, Self.isLevelUpdateDue(levelClock) {
+                    onAudioLevel(Self.normalizedAudioLevel(buffer: buffer))
                 }
                 block(buffer, time)
             }
@@ -46,11 +53,15 @@
             self.engine = engine
         }
 
-        private func audioLevelIfDue(buffer: AVAudioPCMBuffer) -> Float? {
+        /// True at most once per `levelUpdateInterval`. The tap calls this off
+        /// the main thread, so the clock sits behind a lock.
+        private static func isLevelUpdateDue(_ clock: OSAllocatedUnfairLock<CFTimeInterval>) -> Bool {
             let now = CACurrentMediaTime()
-            guard now - lastLevelUpdateTime >= Self.levelUpdateInterval else { return nil }
-            lastLevelUpdateTime = now
-            return Self.normalizedAudioLevel(buffer: buffer)
+            return clock.withLock { last in
+                guard now - last >= levelUpdateInterval else { return false }
+                last = now
+                return true
+            }
         }
 
         static func normalizedAudioLevel(buffer: AVAudioPCMBuffer) -> Float {
@@ -109,7 +120,7 @@
         /// Release the engine reference. Call from `reset()` after `teardown()`.
         func clear() {
             engine = nil
-            lastLevelUpdateTime = 0
+            levelClock.withLock { $0 = 0 }
         }
     }
 #endif

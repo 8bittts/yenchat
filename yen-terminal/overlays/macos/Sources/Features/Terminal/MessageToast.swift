@@ -68,7 +68,7 @@ struct MessageToast: View {
                 )
             }
         }
-        .onChange(of: trigger) { newTrigger in
+        .onChange(of: trigger) { _, newTrigger in
             guard newTrigger != nil else { return }
             generation += 1
             let expected = generation
