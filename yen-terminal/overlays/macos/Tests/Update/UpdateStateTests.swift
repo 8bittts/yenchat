@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Sparkle
 import Testing
@@ -164,5 +165,39 @@ struct UpdateStateTests {
         #expect(!UpdateState.idle.isCancellable)
         #expect(UpdateState.checking(.init(cancel: {})).isCancellable)
         #expect(!UpdateState.extracting(.init(progress: 0.5)).isCancellable)
+    }
+}
+
+/// AppKit refuses `NSApp.terminate` while a window has a sheet attached ("App termination
+/// blocked by modal sheet"), so Sparkle's quit for a manual install never happened and the
+/// update sheet stayed on "Installing…" with the installer waiting.
+@MainActor struct UpdateSheetInstallTests {
+    private func hostWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 320),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.orderFront(nil)
+        return window
+    }
+
+    @Test func manualInstallEndsTheSheetAndQuitsAgain() async throws {
+        let controller = UpdateController()
+        let host = hostWindow()
+        defer { host.orderOut(nil) }
+        controller.presentUpdateWindow(on: host)
+        #expect(host.attachedSheet != nil)
+        var retries = 0
+        controller.viewModel.state = .installing(.init(appcastItem: nil, retryTerminatingApplication: { retries += 1 }))
+        #expect(host.attachedSheet == nil, "A sheet left on the window blocks the quit the install needs")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(retries == 1, "The quit Sparkle asked for while the sheet was up must be asked again")
+    }
+
+    @Test func silentInstallOnQuitDoesNotQuitTheApp() async throws {
+        let controller = UpdateController()
+        var retries = 0
+        controller.viewModel.state = .installing(.init(appcastItem: .empty(), retryTerminatingApplication: { retries += 1 }))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(retries == 0)
     }
 }

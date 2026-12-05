@@ -120,6 +120,11 @@ class UpdateController {
     /// Shows the manual check as a sheet on the front terminal window.
     /// A standalone window is used only when no terminal window can host it.
     private func presentUpdateWindow() {
+        presentUpdateWindow(on: Self.sheetHost())
+    }
+
+    /// Shows the update window as a sheet on `host`, or alone when there is no host.
+    func presentUpdateWindow(on host: NSWindow?) {
         let window = updateWindow ?? makeUpdateWindow()
         updateWindow = window
         NSApp.activate()
@@ -127,7 +132,7 @@ class UpdateController {
             parent.makeKeyAndOrderFront(nil)
             return
         }
-        if let parent = Self.sheetHost() {
+        if let parent = host {
             window.orderOut(nil)
             parent.makeKeyAndOrderFront(nil)
             parent.beginSheet(window)

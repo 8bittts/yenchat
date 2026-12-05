@@ -289,6 +289,7 @@ case "$MODE" in
                 -only-testing:YENTests/ThemePreviewCacheTests
                 -only-testing:YENTests/TransferablePasteboardTests
                 -only-testing:YENTests/UpdateStateTests
+                -only-testing:YENTests/UpdateSheetInstallTests
                 -only-testing:YENTests/UpdateViewModelTests
             )
 
