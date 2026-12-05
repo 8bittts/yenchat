@@ -1,8 +1,8 @@
 {
-  "version": "1.309",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.309/yen-1309.dmg",
-  "sha256": "c6bed272ce94b1b9d3d61d3386c1b86d30d1209180b4140bfc441978305bcda3",
-  "notes": "Settings fixes and a launch crash fix",
+  "version": "1.310",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.310/yen-1310.dmg",
+  "sha256": "e9c692b5ae8d41a23fff4c0c594e5c8d6f032555d82d6f2fe393a76b9af998d3",
+  "notes": "Background image, shortcuts list and menu fixes",
   "minOS": "27.0",
   "releaseDate": ""
 }
