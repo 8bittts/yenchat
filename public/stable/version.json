@@ -1,8 +1,8 @@
 {
-  "version": "1.310",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.310/yen-1310.dmg",
-  "sha256": "e9c692b5ae8d41a23fff4c0c594e5c8d6f032555d82d6f2fe393a76b9af998d3",
-  "notes": "Background image, shortcuts list and menu fixes",
+  "version": "1.311",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.311/yen-1311.dmg",
+  "sha256": "0db8b29527b8d2d9720dbe5791f432657a9c53129c98acc74b8dad03013965e7",
+  "notes": "Updates no longer hang while installing",
   "minOS": "27.0",
   "releaseDate": ""
 }
