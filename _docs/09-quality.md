@@ -128,7 +128,8 @@ Run it by hand only with `TEST_RUNNER_IDE_DISABLED_OS_ACTIVITY_DT_MODE=1`; witho
 
 **Known-warning baseline: 0.** A clean native run records no test warning, so any warning is a signal.
 Build warnings outside `appintentsmetadataprocessor` extraction, the `YENKit` umbrella header, the arm64 `ext.o` ImGui symbols, and upstream's `@Test` macro warning on the non-Sendable `Any?` parameter in `ScriptKeyEventCommandTests` require investigation.
-At the macOS 27 deployment target, Xcode also reports deprecations in SwiftUI views and audio capture APIs.
+The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`UpdatePill.swift`, `InspectorView.swift`, `SurfaceView.swift`), which only the patch pipeline may change.
+`tests/127-overlay-recurrence-gates.test.ts` fails when an overlay view uses the one-parameter `onChange` closure, which runs with the view's values from before the change.
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 
 ## zmx Daemon Shutdown

@@ -124,9 +124,11 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
   `SpeechTranscriber`'s advantage was measured on far-field long-form audio; switch only for real meeting transcription, and only after a hardware A/B on short hold-to-talk utterances.
 - **Assets.** Resolve the locale with `DictationTranscriber.supportedLocale(equivalentTo:)`, request assets through `AssetInventory`, and start capture only when they are ready; setup state goes to status surfaces, never transcript text.
 - **No voice activity detection.** Hold-to-talk stays the default for an explicit privacy boundary; `SpeechDetector` would need an opt-in setting, debounce, and false-trigger measurement first.
-- **Audio tap API.** `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
-  The macOS 27 SDK includes `installAudioTap`, but `DictationAudioEngineTap` still uses the legacy API for both recognizers.
-  Any migration must retain the runtime recognizer fallback, single-tap ownership, and live-matrix verification; active work belongs in `_docs/todos.md`.
+- **Audio tap API.** `DictationAudioEngineTap` installs the tap for both recognizers with `installAudioTap(onBus:bufferSize:format:tapProvider:)`; `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
+  The tap provider is `@Sendable` and receives a read-only buffer, so the tap hands each recognizer its own copy (`AVAudioPCMBuffer(copying:)`) and keeps its level throttle behind a lock.
+  `install` throws when the node rejects the format, and both recognizers treat that as a failed start.
+  `DictationInputDeviceBinder` reaches the input unit through `withAUAudioUnit`, never the deprecated `auAudioUnit` property.
+  The test host has no microphone permission, so the tests that need a live tap are skipped there; a change to the tap needs the live matrix in [09-quality.md](09-quality.md) before it ships.
 
 ## Verification
 

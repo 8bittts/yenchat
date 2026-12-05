@@ -51,7 +51,7 @@ Previews need `background`, `foreground` and `cursor-color`; common extras are `
 User themes load before bundled ones, bundled themes are filtered by the shipped manifest, and the first name wins, so a user theme overrides a bundled one.
 Pinned themes (`pinnedThemeOrder`) come first, then manifest order; search matches names and tags.
 A click applies the theme after a 150ms debounce, strips explicit color keys from `config.yen` so the theme's colors take effect, and reloads silently.
-`ThemePreviewCoordinator` owns preview, snapshot, revert and commit through the `ThemePreviewHost` protocol; the pure config transforms stay as `SettingsController` statics for tests.
+`ThemePreviewCoordinator` owns preview, snapshot, revert and commit through the `ThemePreviewHost` protocol; the pure config transforms stay as `SettingsController` statics for tests (`SettingsThemeConfigText.swift`).
 Theme files never travel in a settings export; an unresolvable theme name is rewritten to `YEN`.
 Runtime discovery never migrates from `~/.yen/themes`.
 

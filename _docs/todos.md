@@ -21,6 +21,8 @@
 Maintenance scope and approved exceptions are in [AGENTS.md](../AGENTS.md#maintenance-mode).
 Routine releases and vendor updates run through `/update-yen`.
 
+- [ ] Run the Dictation live matrix ([09-quality.md](09-quality.md)) before the next desktop release: `DictationAudioEngineTap` moved to `installAudioTap` and `DictationInputDeviceBinder` to `withAUAudioUnit`, and the test host cannot open a microphone.
+
 ---
 ## WATCH
 
