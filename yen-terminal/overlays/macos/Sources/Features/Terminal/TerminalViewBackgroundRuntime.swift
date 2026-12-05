@@ -2,7 +2,97 @@ import AppKit
 import SwiftUI
 import YENKit
 
+/// What one `.yenConfigDidChange` notification means for the whole-window wallpaper of a window.
+enum WholeWindowBackgroundConfigChange: Equatable {
+    case ignore
+    /// The app config changed: build the runtime config again and apply it to every surface.
+    case syncWindow
+    /// One surface lost the override: apply the runtime config to that surface again.
+    case reapplyOverride
+
+    enum Scope: Equatable {
+        case app
+        case surface(inWindow: Bool)
+    }
+
+    /// The two values the override sets to zero, as a surface now has them.
+    struct SurfaceBackground: Equatable {
+        let backgroundOpacity: Double
+        let backgroundImageOpacity: Double
+
+        var carriesOverride: Bool {
+            backgroundOpacity == 0 && backgroundImageOpacity == 0
+        }
+    }
+
+    static func action(
+        scope: Scope,
+        overrideActive: Bool,
+        applied: SurfaceBackground?
+    ) -> WholeWindowBackgroundConfigChange {
+        switch scope {
+        case .app:
+            return .syncWindow
+        case .surface:
+            return .ignore
+        }
+    }
+}
+
+extension YEN.Config {
+    var backgroundImageOpacity: Double {
+        guard let config = self.config else { return 1 }
+        var v: Float = 1
+        let key = "background-image-opacity"
+        _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
+        return Double(v)
+    }
+}
+
 extension TerminalView {
+    func handleWholeWindowBackgroundConfigChange(_ notification: Notification) {
+        let config = notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
+        let scope: WholeWindowBackgroundConfigChange.Scope
+        var changedSurface: YEN.SurfaceView?
+        if notification.object == nil {
+            scope = .app
+        } else {
+            changedSurface = notification.object as? YEN.SurfaceView
+            var inWindow = false
+            if let changedSurface {
+                for surfaceView in viewModel.surfaceTree where surfaceView === changedSurface {
+                    inWindow = true
+                }
+            }
+            scope = .surface(inWindow: inWindow)
+        }
+
+        let applied = config.map {
+            WholeWindowBackgroundConfigChange.SurfaceBackground(
+                backgroundOpacity: $0.backgroundOpacity,
+                backgroundImageOpacity: $0.backgroundImageOpacity
+            )
+        }
+        switch WholeWindowBackgroundConfigChange.action(
+            scope: scope,
+            overrideActive: wholeWindowBackgroundRuntimeActive && shouldRenderWholeWindowBackgroundImage,
+            applied: applied
+        ) {
+        case .ignore:
+            return
+        case .syncWindow:
+            // Ghostty posts this config before replacing yen.config.
+            syncWholeWindowBackgroundRuntime(sourceConfig: config)
+        case .reapplyOverride:
+            guard let changedSurface else { return }
+            applySurfaceBackgroundRuntime(
+                useWholeWindowOverride: true,
+                sourceConfig: yen.config,
+                only: changedSurface
+            )
+        }
+    }
+
     func syncWholeWindowBackgroundRuntime(sourceConfig: YEN.Config? = nil) {
         guard !viewModel.surfaceTree.isEmpty else {
             if wholeWindowBackgroundRuntimeActive {
@@ -26,7 +116,12 @@ extension TerminalView {
         applySurfaceBackgroundRuntime(useWholeWindowOverride: true, sourceConfig: sourceConfig)
     }
 
-    private func applySurfaceBackgroundRuntime(useWholeWindowOverride: Bool, sourceConfig: YEN.Config) {
+    /// `only` limits the update to one surface of this window; every surface gets it otherwise.
+    private func applySurfaceBackgroundRuntime(
+        useWholeWindowOverride: Bool,
+        sourceConfig: YEN.Config,
+        only target: YEN.SurfaceView? = nil
+    ) {
         do {
             let runtimeConfigPath = settingsController.wholeWindowBackgroundRuntimeConfigPath
             let runtimeConfig = try TerminalBackgroundRuntimeConfigCache.shared.resolve(
@@ -53,7 +148,19 @@ extension TerminalView {
                 return
             }
 
+            if target != nil {
+                // The surface answers this update with another change notification. Unless the
+                // runtime config really zeroes both values, that answer would ask for the
+                // override again without end.
+                let runtimeBackground = WholeWindowBackgroundConfigChange.SurfaceBackground(
+                    backgroundOpacity: runtimeConfig.backgroundOpacity,
+                    backgroundImageOpacity: runtimeConfig.backgroundImageOpacity
+                )
+                guard runtimeBackground.carriesOverride else { return }
+            }
+
             for surfaceView in viewModel.surfaceTree {
+                if let target, surfaceView !== target { continue }
                 guard let surface = surfaceView.surface else { continue }
                 yen_surface_update_config(surface, config)
             }

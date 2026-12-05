@@ -364,11 +364,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 configReloadTrigger = UUID()
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenConfigDidChange)) { notification in
-                guard notification.object == nil else { return }
-                // Ghostty posts this config before replacing yen.config.
-                syncWholeWindowBackgroundRuntime(
-                    sourceConfig: notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
-                )
+                handleWholeWindowBackgroundConfigChange(notification)
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenScreenshotCopied)) { notification in
                 guard let event = ScreenshotToastEvent.from(
