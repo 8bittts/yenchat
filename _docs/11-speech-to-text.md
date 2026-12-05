@@ -134,7 +134,7 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 
 Automated coverage drives the coordinator and controller headlessly: short utterances, sessions past 60 seconds, re-press during finalization, insertion ordering, final-only versus fallback insertion, the watchdog, and revocation at each phase.
 Real TCC timing and live target apps need the manual matrix: `scripts/native/02-dictation-live-matrix.sh capture`, the runbook `_docs/09-quality.md`, then `... report`.
-Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because the always-on hotkey tap and the TCC record are shared.
+Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because two instances fight for the always-on hotkey tap.
 
 ## Troubleshooting
 

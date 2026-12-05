@@ -256,12 +256,14 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   therefore fight for the global hotkey (`.headInsertEventTap`, newest-at-head
   wins, and either can re-steal head on a tap-disable rebuild) — non-deterministic
   and unfit for a rigorous run.
-- **Both builds share one TCC record.** `/Applications/YEN.app` and
-  `zig-out/YEN.app` are the same bundle id (`com.yenchat.yen`) + Developer ID
-  identity, so the test build inherits the same Accessibility / Microphone /
+- **The test build is ad-hoc signed.** `--build-only` skips Developer ID signing,
+  so `zig-out/YEN.app` carries the bundle id of `/Applications/YEN.app`
+  (`com.yenchat.yen`) under a different code requirement; confirm with
+  `codesign -dvv yen-terminal/ghostty/zig-out/YEN.app` (`Signature=adhoc`).
+  Do not assume it inherits the installed app's Accessibility, Microphone or
   Speech Recognition grants.
-  You cannot permission or deny them independently;
-  macOS shows one "YEN" entry.
+  Record each prompt on first capture, and whether macOS names YEN or the
+  terminal app that launched the binary.
 - **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session**
   (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`).
   Quitting it to clear the tap
