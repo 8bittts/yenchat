@@ -209,6 +209,7 @@ if [ "$PAUSE_MS" -lt 1 ]; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
+OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 
 EXECUTABLE="$(resolve_app_executable "$APP_PATH")"
 if [ -z "$EXECUTABLE" ]; then
@@ -253,7 +254,16 @@ for current_mode in "${MODES[@]}"; do
 
     rm -rf "$trace_path" "$stdout_path"
 
+    # The scenario changes config-backed settings. Give the app its own config
+    # file, or the run rewrites the config.yen of the person running it.
+    config_path="$OUTPUT_DIR/settings-${current_mode}-config.yen"
+    printf '# Settings memory benchmark\n' > "$config_path"
+
     echo "[run] mode=$current_mode"
+    # The app inherits this working directory and resolves it at launch. Inside
+    # ~/Documents that read waits on a macOS folder-access prompt, so the run
+    # starts from the output directory.
+    cd "$OUTPUT_DIR"
     xcrun xctrace record \
         --quiet \
         --template "Allocations" \
@@ -262,6 +272,7 @@ for current_mode in "${MODES[@]}"; do
         --env "YEN_SETTINGS_MEMORY_BENCHMARK_MODE=$current_mode" \
         --env "YEN_SETTINGS_MEMORY_BENCHMARK_ITERATIONS=$ITERATIONS" \
         --env "YEN_SETTINGS_MEMORY_BENCHMARK_PAUSE_MS=$PAUSE_MS" \
+        --env "YEN_CONFIG_PATH=$config_path" \
         --launch -- "$EXECUTABLE"
 
     result_line="$(extract_result_line "$stdout_path")"
