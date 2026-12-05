@@ -297,6 +297,20 @@ struct TokenPlanUsageTests {
         #expect(title.hasSuffix(" ") && !title.hasSuffix("  "), "Title \"\(title)\" needs one space before the mark")
     }
 
+    /// A second click on the menu bar item closes the panel. Only `toggle` may act on that
+    /// click: an outside-click close on mouse-down let the mouse-up open the panel again.
+    @MainActor @Test func clickOnTheMenuBarItemIsLeftToTheToggle() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
+        defer { menu.stop() }
+        let button = try #require(menu.statusButton)
+        let window = try #require(button.window)
+        let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+        #expect(!menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: frame.midY)))
+        #expect(menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: frame.minY - 200)))
+        #expect(menu.clickClosesPanel(at: NSPoint(x: frame.maxX + 50, y: frame.midY)))
+    }
+
     @MainActor @Test func resetForgetsTheDisplayChoices() throws {
         let suite = "token-display-reset-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
