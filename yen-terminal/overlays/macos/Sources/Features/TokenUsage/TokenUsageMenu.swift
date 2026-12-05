@@ -194,17 +194,28 @@ final class TokenUsageMenu: NSObject {
                 self.closePanel()
                 return nil
             }
-            guard event.window !== self.panel else { return event }
-            if let itemWindow = self.item.button?.window, event.window === itemWindow { return event }
+            guard event.window !== self.panel, self.clickClosesPanel(at: NSEvent.mouseLocation) else { return event }
             self.closePanel()
             return event
         }
-        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in self?.closePanel() }
+        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            guard let self, self.clickClosesPanel(at: NSEvent.mouseLocation) else { return }
+            self.closePanel()
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(closePanel),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(closePanel),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         refreshAll()
+    }
+
+    /// Whether a click at a screen point closes the open panel: any click but one on the menu bar item.
+    /// `toggle` closes the panel on that click's mouse-up; closing it on mouse-down as well let the
+    /// mouse-up open it again. Both click monitors ask, so the item's screen frame decides, not the
+    /// window the event names.
+    func clickClosesPanel(at point: NSPoint) -> Bool {
+        guard let button = item.button, let itemWindow = button.window else { return true }
+        return !itemWindow.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
     }
 
     /// The right-click menu: the app and its version, Refresh, Check for Updates and Quit.
