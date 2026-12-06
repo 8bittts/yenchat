@@ -57,7 +57,9 @@ describe("zig sdk link probe", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
-	});
+		// A real compile and link: about one second alone, and past the default
+		// five seconds when eight test workers share a busy machine.
+	}, 60_000);
 
 	test("a passing probe is authoritative and short-circuits the tbd heuristic", () => {
 		// Without this early return, a machine whose SDK lists only
