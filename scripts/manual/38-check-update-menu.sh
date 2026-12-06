@@ -12,6 +12,17 @@ esac
 bash "$(dirname "$0")/../lib/verify-check-only-copy.sh" "${exe%/Contents/MacOS/yenverify}"
 
 osascript - "$pid" <<'APPLESCRIPT'
+on noticeIn(targetWindow)
+    tell application "System Events"
+        repeat with elementRef in (entire contents of targetWindow as list)
+            try
+                if role of elementRef is "AXStaticText" and value of elementRef is "YEN is up to date" then return contents of elementRef
+            end try
+        end repeat
+    end tell
+    return missing value
+end noticeIn
+
 on run argv
     set targetPID to item 1 of argv as integer
     tell application "System Events"
@@ -19,25 +30,30 @@ on run argv
             if (count windows) is 0 then error "Open a verification terminal first."
             set frontmost to true
             set terminalName to name of (value of attribute "AXFocusedWindow")
-            set {tx, ty} to position of window terminalName
+            set zoomButton to first button of window terminalName whose subrole is "AXFullScreenButton" or subrole is "AXZoomButton"
+            set {zx, zy} to position of zoomButton
+            set {zw, zh} to size of zoomButton
             repeat 2 times
                 click (first menu item of menu 1 of menu bar item 2 of menu bar 1 whose name starts with "Check for Updates")
                 repeat 120 times
                     if (count sheets of window terminalName) > 0 then error "An up-to-date check opened a sheet."
-                    if exists (window "YEN is up to date") then exit repeat
+                    if exists (window "YEN is up to date") then error "The notice opened over the terminal in a separate window."
+                    set noticeText to my noticeIn(window terminalName)
+                    if noticeText is not missing value then exit repeat
                     delay 0.1
                 end repeat
-                if not (exists (window "YEN is up to date")) then error "Missing up-to-date notice. Verify that the build matches the feed."
-                set {nx, ny} to position of window "YEN is up to date"
-                if nx < tx or nx > tx + 40 or ny < ty or ny > ty + 100 then error "Notice is outside the terminal’s upper-left corner."
+                if noticeText is missing value then error "Missing title bar notice. Verify that the build matches the feed."
+                set {nx, ny} to position of noticeText
+                set {nw, nh} to size of noticeText
+                if nx < zx + zw or nx > zx + zw + 70 or ny > zy + zh / 2 or ny + nh < zy + zh / 2 then error "Notice is outside the row of window buttons."
                 if (name of (value of attribute "AXFocusedWindow")) is not terminalName then error "Notice took keyboard focus."
                 repeat 60 times
-                    if not (exists (window "YEN is up to date")) then exit repeat
+                    if my noticeIn(window terminalName) is missing value then exit repeat
                     delay 0.1
                 end repeat
-                if exists (window "YEN is up to date") then error "Notice did not dismiss itself."
+                if my noticeIn(window terminalName) is not missing value then error "Notice did not dismiss itself."
             end repeat
-            return "Two manual checks showed a temporary upper-left notice and kept the terminal focused."
+            return "Two manual checks showed a temporary title bar notice and kept the terminal focused."
         end tell
     end tell
 end run
