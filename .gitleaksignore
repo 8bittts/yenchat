@@ -27,3 +27,11 @@ df5403584e2056bb13ddebf8aa3a903dd30a4df7:yen-terminal/.github/workflows/release-
 a1f9d22f321fe8fb13bc108e1bf70fde840d05bf:yen-terminal/.ripgrep-baseline:generic-api-key:8
 b8ddb96a14682ce177c762c4d6ce4ceaf2d6510f:yen-terminal/.fastfetch-baseline:generic-api-key:8
 8937508159848b8e056046bf6029c2af24b4d80d:yen-terminal/.lazygit-baseline:generic-api-key:8
+
+# Rebuild reference data: the Sparkle public update key every release Info.plist ships, and vendor digests copied from the baselines
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/captures/reference-artifact.json:generic-api-key:121
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:953
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:969
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:996
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:1012
+81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:1028
