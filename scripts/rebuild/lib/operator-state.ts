@@ -39,6 +39,22 @@ export const OPERATOR_ROOTS = [
 	"Library/Saved Application State/com.yenchat.yen.savedState",
 ];
 
+/**
+ * The native lane's test host is the Debug bundle (`com.yenchat.yen.debug`), so
+ * a lane run writes this domain itself: for a lane it is the run's own identity,
+ * not foreign state. A capture (`04`) still hashes it, because nothing there may
+ * touch it. The operator's own Debug runs share the domain; the `ISO` row
+ * `prefs-debug-domain` records that no override isolates it.
+ */
+export const NATIVE_LANE_OWN_ROOTS: readonly string[] = [
+	"Library/Preferences/com.yenchat.yen.debug.plist",
+];
+
+/** The roots a native lane must leave unchanged: every root but its own domain. */
+export const NATIVE_LANE_ROOTS: readonly string[] = OPERATOR_ROOTS.filter(
+	(root) => !NATIVE_LANE_OWN_ROOTS.includes(root),
+);
+
 export type Snapshot = Map<string, string>;
 
 function entry(path: string): string {
@@ -65,9 +81,12 @@ function walk(root: string, rel: string, out: Snapshot): void {
 		walk(root, `${rel}/${name}`, out);
 }
 
-export function snapshotOperatorState(home: string = homedir()): Snapshot {
+export function snapshotOperatorState(
+	home: string = homedir(),
+	roots: readonly string[] = OPERATOR_ROOTS,
+): Snapshot {
 	const out: Snapshot = new Map();
-	for (const root of OPERATOR_ROOTS) {
+	for (const root of roots) {
 		if (existsSync(join(home, root)) || isLink(join(home, root)))
 			walk(home, root, out);
 		else out.set(root, "absent");
@@ -96,4 +115,17 @@ export function snapshotDigest(snapshot: Snapshot): string {
 	return sha256(
 		[...snapshot.entries()].map(([k, v]) => `${k}\t${v}`).join("\n"),
 	);
+}
+
+export interface LaneSnapshot {
+	foreign: Snapshot;
+	own: Snapshot;
+}
+
+/** A native lane's two snapshots: the roots it must not change, and its own domain. */
+export function snapshotLaneState(home: string = homedir()): LaneSnapshot {
+	return {
+		foreign: snapshotOperatorState(home, NATIVE_LANE_ROOTS),
+		own: snapshotOperatorState(home, NATIVE_LANE_OWN_ROOTS),
+	};
 }

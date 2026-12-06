@@ -40,8 +40,9 @@ import {
 } from "./lib/native-lanes";
 import {
 	diffSnapshots,
+	NATIVE_LANE_OWN_ROOTS,
 	snapshotDigest,
-	snapshotOperatorState,
+	snapshotLaneState,
 } from "./lib/operator-state";
 
 const MIRROR_PROJECT = "yen-terminal/ghostty/macos/YEN.xcodeproj";
@@ -293,7 +294,7 @@ function runLane(name: string, work: string, derived: string): void {
 		readFileSync(join(REPO_ROOT, p), "utf8"),
 	);
 	const sampler = startWindowSampler(work, name, derived);
-	const before = snapshotOperatorState();
+	const before = snapshotLaneState();
 	const started = Date.now();
 	const receipts: InvocationReceipt[] = [];
 	const tests: Executed[] = [];
@@ -306,18 +307,21 @@ function runLane(name: string, work: string, derived: string): void {
 	} finally {
 		sampler();
 	}
-	const after = snapshotOperatorState();
-	const changed = diffSnapshots(before, after);
+	const after = snapshotLaneState();
+	const changed = diffSnapshots(before.foreign, after.foreign);
+	const ownChanged = diffSnapshots(before.own, after.own);
 	const receipt = {
 		lane: name,
 		seconds: Math.round((Date.now() - started) / 1000),
 		invocations: receipts,
 		operator_state: {
-			entries: before.size,
-			digest_before: snapshotDigest(before),
-			digest_after: snapshotDigest(after),
+			entries: before.foreign.size,
+			digest_before: snapshotDigest(before.foreign),
+			digest_after: snapshotDigest(after.foreign),
 			changed,
 		},
+		// The lane's own Debug domain: recorded, never a failure.
+		own_state: { roots: NATIVE_LANE_OWN_ROOTS, changed: ownChanged },
 	};
 	writeFileSync(join(dir, "receipt.json"), canonicalJson(receipt));
 	writeFileSync(
@@ -328,7 +332,7 @@ function runLane(name: string, work: string, derived: string): void {
 	);
 	const tally = (r: LaneResult) => tests.filter((t) => t.result === r).length;
 	console.log(
-		`RAN|native-lane|lane=${name} executed=${tests.length} passed=${tally("passed")} failed=${tally("failed")} skipped=${tally("skipped")} expected_failure=${tally("expected-failure")} seconds=${receipt.seconds} operator_state_changed=${changed.length}`,
+		`RAN|native-lane|lane=${name} executed=${tests.length} passed=${tally("passed")} failed=${tally("failed")} skipped=${tally("skipped")} expected_failure=${tally("expected-failure")} seconds=${receipt.seconds} operator_state_changed=${changed.length} own_state_changed=${ownChanged.length}`,
 	);
 	if (changed.length > 0) {
 		console.error(`operator state changed: ${changed.join(", ")}`);
