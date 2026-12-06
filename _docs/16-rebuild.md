@@ -427,6 +427,8 @@ The floor: an upgrade accepts the state, config and live sessions of 1.313 and e
 `60` reads the tracked files at `app.commit` (`git show`, so main moving on does not change the inventory) and the generated mirror's Swift and Zig files the reference build compiled, each checked against its `source-files` digest.
 The extraction (`scripts/rebuild/lib/upgrade-extract.ts`) turns each preference key, preference domain, keychain service, AppKit autosave name, namespaced literal and path fragment into a token such as `pref:<key>` or `path:<fragment>`; a Swift interpolation becomes `*`.
 A key argument that resolves to no literal becomes `pref-dynamic:<file>#<expression>`, so it needs a decision instead of vanishing.
+Paths have no such guard: a path component that resolves to no literal gives no token, so the path side is a reading of the sources, not a proof.
+The proof is the Phase 2 run on a disposable user, which reconciles every file, preference key and keychain item the reference app writes with a `UPS` row.
 `scripts/rebuild/lib/upgrade-inventory.ts` holds the reviewed classification: one entry per location, one decision per preference key, and one reason per excluded token.
 The generator fails when a token has no row or exclusion, when two entries claim one token, when an entry claims a token the sources no longer name, and when an `entry-preferences` defaults key has no row.
 A preference row that an `entry-preferences` row names cites that `EPR` ID and leaves `key` null instead of repeating it.
@@ -443,7 +445,9 @@ A preference row that an `entry-preferences` row names cites that `EPR` ID and l
 ### Below the floor
 
 `UPF` rows are authored in `61`; each names the files and one anchor string per file that must still hold at `app.commit` or in the mirror.
-`reach: below-floor` means the code acts only on state no release from v1.271 (the oldest public tag) to 1.313 writes; `reaches-floor` means a 1.313 install can still hold the state it reads, so the rebuild keeps the behavior.
+`reach: below-floor` needs two facts: no release from v1.271 (the oldest public tag) to 1.313 writes the state, and 1.313 rewrites or removes an older copy when the owning code runs.
+`reaches-floor` means a 1.313 install can still hold the state the code reads, because 1.313 writes it or leaves an older form in place; the rebuild keeps the behavior, and `63` gives it an acceptance row.
+The notification sound migrations run when the sound manager first loads, which is the first bell, notification or Settings window of a run, not every launch.
 Nothing listed here is removed by the inventory.
 
 ### Synthetic home
@@ -461,7 +465,9 @@ Each guarded `UPS` row has a coverage status: `written`, `partial` (files plus P
 ### Acceptance rows
 
 `63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update) and `UPG-downgrade` (1.313 reinstalled over the candidate).
-`check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants, `hardware` for the remote terminfo, and `signed-app` otherwise.
+It also writes one `UPG-floor.<key>` row per `reaches-floor` `UPF` row, so a later phase cannot drop a compatibility path without a failing row.
+That row compares the candidate with 1.313 on the same fixture; where 1.313 itself looks wrong, the row says so and waits for the operator to rule.
+`check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants and a saved shortcut, `hardware` for the remote terminfo, and `signed-app` otherwise.
 
 ### Shipping branch
 
@@ -485,6 +491,7 @@ Two rules keep such a commit from being lost:
 - a key and a path added to a copy of a source file each fail as a token without a row;
 - the fixture builds twice to the committed manifest;
 - no upgrade file or fixture file holds a home path, user or host name, email address or credential shape;
+- each `reaches-floor` row has one `UPG-floor` row and a `below-floor` row has none;
 - in a temporary repository, a product commit without a decision fails the phase-exit form, and a decision that skips an earlier product commit fails the every-run form.
 
 After a source change, run `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.
@@ -509,7 +516,9 @@ Every measurement is provisional, because it was taken on a machine loaded by ot
 
 What the pane does not answer: a GPU renderer, the IO and render threads, the input method, windows and splits, configuration, keybindings, images and selection gestures are missing or not attempted, and their rows say so.
 In 1.0.2, after a full reset (`ESC c`) followed by OSC 133, growing the terminal loses a scrollback search match that the same output without the reset keeps; `measurements.finding_reset_osc133_resize` in the report reproduces it on a terminal with no PTY.
-The reference host Ghostling pins an engine commit after 1.0.2 and uses mouse-encoder, render-state color and key-text function names that 1.0.2 does not declare, so it is not a 1.0.2 example.
+The reference host Ghostling, at its commit `63842bf`, pins engine commit `f64f4ac`, an ancestor of the 1.0.2 release commit and 1,879 commits behind it.
+It calls `ghostty_mouse_encoder_setopt`, `ghostty_mouse_encoder_setopt_from_terminal`, `ghostty_key_encoder_setopt_from_terminal` and `ghostty_render_state_colors_get`, which the 1.0.2 headers do not declare, and it passes key text as a pointer and a length where 1.0.2 takes a `GhosttyString`.
+So it is not a 1.0.2 example.
 
 ```bash
 W=<scratch directory outside the repository>

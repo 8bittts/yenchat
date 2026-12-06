@@ -1083,7 +1083,7 @@ export const PREFERENCES: Record<string, PrefDecision> = {
 		format: "double: the retired global volume",
 		owner: DESK,
 		notes:
-			"1.313 copies it to each stream and deletes it at launch, so no 1.313 state keeps it; see UPF-pref.global-volume.",
+			"1.313 copies it to each stream and deletes it when the sound manager first loads, so 1.313 state keeps it only until the first bell, notification or Settings window; see UPF-pref.global-volume.",
 	},
 	"YENNotificationVolume*": {
 		carry: "must-carry",

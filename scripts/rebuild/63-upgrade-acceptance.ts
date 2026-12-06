@@ -1,7 +1,8 @@
 // Upgrade acceptance rows (`_docs/16-rebuild.md` → Upgrade from 1.313): one
 // `upgrade-acceptance` row (UPG) per must-carry and per must-not-touch UPS
-// row, one for a live session started under 1.313, and one for a downgrade
-// back to 1.313. Each row names its fixture from
+// row, one per compatibility path that still acts on 1.313 state (a
+// `reaches-floor` UPF row), one for a live session started under 1.313, and
+// one for a downgrade back to 1.313. Each row names its fixture from
 // `rebuild/upgrade/fixture-manifest.json`, the expected result, the check
 // kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
 //
@@ -16,6 +17,7 @@ import {
 	sha256,
 } from "../lib/rebuild-data";
 import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
+import { floorRows } from "./61-below-floor";
 import { FIXTURE_RECORD } from "./62-fixture-home";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
@@ -135,6 +137,43 @@ function untouchedRow(row: Row, entry: CoverageEntry): Row {
 	};
 }
 
+/** A saved shortcut lives in the Shortcuts library, which only a person can inspect. */
+const FLOOR_CHECK: Record<string, string> = {
+	"UPF-intents.action-key-fallback": "human",
+};
+
+/**
+ * A compatibility path that still acts on 1.313 state is a behavior the
+ * candidate must keep, so it needs its own row: without one, a later phase
+ * could drop the path and no check would fail.
+ */
+const FLOOR_EXPECTED =
+	"Start two disposable macOS users from the same fixture. On one, run 1.313 and use the owning feature once. On the other, run the candidate instead, before 1.313 has changed the fixture, and do the same. Both end in the same state: the same effective setting or record, and no value lost.";
+const FLOOR_DISPUTED =
+	" 1.313 may be wrong here: if the operator rules its behavior a defect, record the decision in this row and expect the corrected result.";
+
+function floorRow(row: Row): Row {
+	const id = String(row.id);
+	const sources = (row.sources as string[]).join(", ");
+	const notes = String(row.notes);
+	const disputed = notes.startsWith("Reported as a disagreement");
+	return {
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: FLOOR_CHECK[id] ?? "signed-app",
+		cites: [id, ...(row.cites as string[])],
+		evidence: row.evidence,
+		expected: disputed ? FLOOR_EXPECTED + FLOOR_DISPUTED : FLOOR_EXPECTED,
+		fixture: `Phase 2 capture: on a disposable user, put in place ${row.handles}, in the form ${sources} reads at app.commit, and record the state 1.313 leaves as the reference.`,
+		id: `UPG-floor.${id.slice("UPF-".length)}`,
+		owner: row.owner,
+		reference_evidence: [`${id} (${row.evidence}): ${row.proof}`, notes]
+			.filter(Boolean)
+			.join(" "),
+		status: "pending",
+	};
+}
+
 const SESSION_ROWS = [
 	"UPS-session.binaries",
 	"UPS-session.records",
@@ -185,6 +224,7 @@ const EXTRA_ROWS: Row[] = [
 export function acceptanceRows(
 	stateRows: Row[],
 	coverage: Record<string, CoverageEntry>,
+	floor: Row[] = floorRows(),
 ): Row[] {
 	const rows: Row[] = [];
 	for (const row of stateRows) {
@@ -197,6 +237,9 @@ export function acceptanceRows(
 				: untouchedRow(row, entry),
 		);
 	}
+	for (const row of floor) {
+		if (row.reach === "reaches-floor") rows.push(floorRow(row));
+	}
 	rows.push(...EXTRA_ROWS);
 	return rows;
 }
@@ -205,8 +248,9 @@ export function acceptanceOutput(
 	commit: string,
 	stateRows: Row[],
 	coverage: Record<string, CoverageEntry>,
+	floor: Row[] = floorRows(),
 ): { rowsText: string; recordText: string } {
-	const rows = acceptanceRows(stateRows, coverage);
+	const rows = acceptanceRows(stateRows, coverage, floor);
 	const rowsText = canonicalJsonl(rows);
 	const count = (field: string) => {
 		const out: Record<string, number> = {};

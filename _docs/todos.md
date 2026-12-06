@@ -87,7 +87,9 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Add terminal identity rows: `TERM`, the terminfo path, `TERM_PROGRAM`, the XTVERSION and device-attribute replies, and each `YEN_*` variable a shell receives.
   Track new fixes that land on the shipping branch until cutover.
   Build synthetic fixtures from supported historical formats.
-  Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly.
+  The synthetic home holds the forms 1.313 writes; still to add are the older forms a 1.313 install can keep, which the `UPG-floor` rows name, where a file or a preference value can hold them.
+  State that only a running 1.313 can produce, such as saved windows, a live session, the keychain item and system grants, has capture steps instead and waits for the Phase 2 disposable user.
+  Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly. [Entry points](16-rebuild.md#entry-points) · [Native test record](16-rebuild.md#native-test-record) · [Upgrade data](16-rebuild.md#upgrade-from-1313)
 - [ ] Set acceptance budgets and the rollback observation window before changing the engine.
   Record cold and warm builds, a one-file UI edit, an upstream bump, patch interventions, app and DMG sizes, launch, key latency, scrolling, memory and idle CPU.
   Add owned lines of non-product code and upstream commits triaged per bump.
@@ -101,6 +103,7 @@ The counter is an inventory that starts from the built bundle and from a pristin
   The reference host draws with a 2D library and does no text shaping, so it answers the wiring question only.
   Record the pane’s owned code, missing capabilities and budget results.
   Stop at the extracted host when a threshold fails, and record the decision here.
+  The pane is built and recorded: it passes its 42 headless checks on `libghostty-vt` 1.0.2 with 1,101 owned lines, and 30 of its 47 capability rows work; its measurements are provisional until the budgets exist. [Pane record](16-rebuild.md#throwaway-pane)
   Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
 
 #### Phase 2 — Isolate the build, dependencies and user state
@@ -127,6 +130,8 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Target the intended bundle and PID for automation.
   Never attach both backends as writers to one PTY or read real provider logs during a comparison.
   Compare the untouched control fixture and inspect running processes and sockets after each run.
+  Run the 1.313 reference there on the synthetic home, and capture the state that home cannot hold: the `phase2` and `partial` entries of the fixture coverage.
+  Reconcile every file, preference key and keychain item the reference writes with an `upgrade-state` row, because the source inventory cannot see a computed path. [Upgrade data](16-rebuild.md#upgrade-from-1313)
 - [ ] Prove the isolation checks catch mistakes.
   Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
   Aim automation at a decoy bundle and PID.

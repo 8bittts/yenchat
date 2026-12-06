@@ -3,7 +3,10 @@
 // reader or legacy path in the 1.313 sources. Nothing here is removed; each row
 // says whether the code acts only on state older than 1.313 (`below-floor`) or
 // still acts on state a 1.313 install can hold (`reaches-floor`), so the
-// rebuild knows which it may leave out.
+// rebuild knows which it may leave out. `below-floor` needs both halves: no
+// release from v1.271 to 1.313 writes the state, and 1.313 rewrites or removes
+// an older copy when the owning code runs. A reader of a form that 1.313
+// leaves in place reaches the floor.
 //
 // The rows are authored. The generator fails when a cited file no longer holds
 // its anchor at `app.commit` (tracked files) or in the digest-checked mirror,
@@ -125,7 +128,7 @@ export const FLOOR: FloorEntry[] = [
 		handles: "the retired global `YENNotificationVolume` key",
 		reach: "below-floor",
 		proof:
-			"At v1.271, the oldest public tag, only this migration names the key; no release from v1.271 to 1.313 writes it, and the migration deletes it at launch.",
+			"At v1.271, the oldest public tag, only this migration names the key; no release from v1.271 to 1.313 writes it, and the migration deletes it when the sound manager first loads (the first bell, notification or Settings window of a run).",
 		cites: ["UPS-pref.YENNotificationVolume"],
 		owner: DESK,
 		evidence: "source-inspected",
@@ -141,7 +144,7 @@ export const FLOOR: FloorEntry[] = [
 			"notification preferences saved before the Build stream existed, seeded from General",
 		reach: "reaches-floor",
 		proof:
-			"It runs at every launch and copies the General sound, volume and delivery into each Build key that is unset, so 1.313 state with Build unset changes on the next launch.",
+			"It runs each time the sound manager first loads in a run (the first bell, notification or Settings window) and copies the General sound, volume and delivery into each Build key that is unset, so 1.313 state with Build unset changes then.",
 		cites: [
 			"UPS-pref.YENNotificationDelivery.any",
 			"UPS-pref.YENNotificationSound.any",
@@ -162,7 +165,7 @@ export const FLOOR: FloorEntry[] = [
 			"a sound selection stored as a bare system sound name instead of `system:<name>`",
 		reach: "below-floor",
 		proof:
-			"v1.271 already stores every selection with a prefix, and 1.313 stores only prefixed IDs, which the migration leaves unchanged.",
+			"v1.271 already stores every selection with a prefix, and 1.313 stores only prefixed IDs, which the migration leaves unchanged. It rewrites a stored bare name when the sound manager first loads.",
 		cites: ["UPS-pref.YENNotificationSound.any"],
 		owner: DESK,
 		evidence: "source-inspected",
@@ -179,7 +182,7 @@ export const FLOOR: FloorEntry[] = [
 			"sound selections with the retired `custom:` and `bundled:` prefixes",
 		reach: "below-floor",
 		proof:
-			"The migration is present at v1.271; in 1.313 only a DEBUG test helper builds a `bundled:` ID.",
+			"The migration is present at v1.271; in 1.313 only a DEBUG test helper builds a `bundled:` ID. It replaces a stored retired ID when the sound manager first loads.",
 		cites: ["UPS-pref.YENNotificationSound.any"],
 		owner: DESK,
 		evidence: "source-inspected",
@@ -213,7 +216,7 @@ export const FLOOR: FloorEntry[] = [
 		handles: "saved window state coded with versions 1 to 8",
 		reach: "below-floor",
 		proof:
-			"Every release from v1.271 to 1.313 encodes terminal state version 9.",
+			"Every release from v1.271 to 1.313 encodes terminal state version 9, and a run that restores or opens a window saves it again in that version.",
 		cites: ["UPS-restoration.saved-state"],
 		owner: ARCH,
 		evidence: "source-inspected",
@@ -227,12 +230,14 @@ export const FLOOR: FloorEntry[] = [
 				"// If no version exists then this is the legacy v0 format.",
 		},
 		handles: "a colorized icon encoded without a `version` field",
-		reach: "below-floor",
-		proof: "v1.271 already encodes version 1.",
+		reach: "reaches-floor",
+		proof:
+			"v1.271 already encodes version 1, but nothing in 1.313 calls the writer of `CustomYENIcon2` (AppIconUpdater.update), so a record an older build stored stays as written and the Dock tile plugin still decodes it.",
 		cites: ["UPS-pref.CustomYENIcon2"],
 		owner: DESK,
-		evidence: "source-inspected",
-		notes: "",
+		evidence: "unverified",
+		notes:
+			"Whether any build stored a record without a version is not provable from the public history.",
 	},
 	{
 		key: "wallpaper.schema-1-2",
@@ -242,9 +247,9 @@ export const FLOOR: FloorEntry[] = [
 		},
 		handles:
 			"wallpaper records of schema 1 (no displayUUID or bookmark) and 2 (no spaceIndex)",
-		reach: "below-floor",
+		reach: "reaches-floor",
 		proof:
-			"The store first shipped in v1.283 with schema 2, and v1.285 onward writes schema 3; both steps are no-ops that only stamp the version.",
+			"The store first shipped in v1.283 with schema 2, and v1.285 onward writes schema 3. Both migration steps only stamp the version: a record keeps its old shape until the next save, so a 1.313 install can hold a v1.283 record without spaceIndex, and `load` still has to accept it.",
 		cites: [
 			"UPS-pref.com.yenchat.yen.movingWallpaper.desktopFiles",
 			"UPS-pref.com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",

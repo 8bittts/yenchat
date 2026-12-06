@@ -9,7 +9,7 @@
 
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, type Row, sha256 } from "../lib/rebuild-data";
 import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
 import { trackedAt } from "./61-below-floor";
@@ -77,20 +77,47 @@ export function fixtureRecord(
 	});
 }
 
-function workDir(): string {
-	const index = process.argv.indexOf("--work");
-	const value = index >= 0 ? process.argv[index + 1] : undefined;
+/** The real path of `dir`: its nearest existing ancestor resolved, the rest appended. */
+function realTarget(dir: string): string {
+	let existing = dir;
+	while (!existsSync(existing) && dirname(existing) !== existing) {
+		existing = dirname(existing);
+	}
+	return join(realpathSync(existing), relative(existing, dir));
+}
+
+function inside(parent: string, path: string): boolean {
+	return path === parent || path.startsWith(`${parent}/`);
+}
+
+/**
+ * The folder the two fixture homes go in. It must be empty or absent, and
+ * outside the home folder and the repository even when a link on the way
+ * points into one of them, so a build can never land beside real state.
+ */
+export function fixtureWorkDir(
+	value: string | undefined,
+	home: string = homedir(),
+	repoRoot: string = REPO_ROOT,
+): string {
 	if (!value) throw new Error("--work <dir> is required");
 	const dir = resolve(value);
-	const home = realpathSync(homedir());
-	const real = existsSync(dir) ? realpathSync(dir) : dir;
-	if (real === home || real.startsWith(`${home}/`)) {
+	const real = realTarget(dir);
+	if (inside(realpathSync(home), real)) {
 		throw new Error("--work must be outside the home folder");
+	}
+	if (inside(realpathSync(repoRoot), real)) {
+		throw new Error("--work must be outside the repository");
 	}
 	if (existsSync(dir) && readdirSync(dir).length > 0) {
 		throw new Error("--work must be empty or absent");
 	}
 	return dir;
+}
+
+function workDir(): string {
+	const index = process.argv.indexOf("--work");
+	return fixtureWorkDir(index >= 0 ? process.argv[index + 1] : undefined);
 }
 
 function main(): void {

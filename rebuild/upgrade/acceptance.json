@@ -2,16 +2,16 @@
 	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
 	"counts": {
 		"by_carry": {
-			"must-carry": 74,
+			"must-carry": 85,
 			"must-not-touch": 13
 		},
 		"by_check": {
 			"automated": 3,
 			"hardware": 1,
-			"human": 2,
-			"signed-app": 81
+			"human": 3,
+			"signed-app": 91
 		},
-		"rows": 87
+		"rows": 98
 	},
-	"set_digest": "a5cd684302915e4346d8ee80d6964b39198015c598e9a111073f03ed1c48f5a7"
+	"set_digest": "9512facd35e3ff587124d809f526dae2f49b33f8ab7f705b6d940cbf57ebe080"
 }

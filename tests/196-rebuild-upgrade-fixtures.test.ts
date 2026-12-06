@@ -5,7 +5,9 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,6 +38,7 @@ import {
 	blockSwift,
 	FIXTURE_RECORD,
 	fixtureRecord,
+	fixtureWorkDir,
 	manifestDigest,
 } from "../scripts/rebuild/62-fixture-home";
 import {
@@ -318,6 +321,42 @@ describe("committed upgrade sets", () => {
 			"has no fixture coverage",
 		);
 	});
+
+	test("each compatibility path that reaches the floor has one acceptance row, and a below-floor path has none", () => {
+		const ups = readRows(repoRoot, STATE_ROWS);
+		const coverage = readCoverage(repoRoot);
+		const upf = readRows(repoRoot, FLOOR_ROWS);
+		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
+		const reaching = upf.filter((row) => row.reach === "reaches-floor");
+		const below = upf.filter((row) => row.reach === "below-floor");
+		expect(reaching.length).toBeGreaterThan(0);
+		expect(below.length).toBeGreaterThan(0);
+		const citing = (id: unknown) =>
+			upg.filter((u) => (u.cites as string[]).includes(String(id)));
+		for (const row of reaching) {
+			const rows = citing(row.id);
+			expect(rows.map((u) => u.id)).toEqual([
+				`UPG-floor.${String(row.id).slice("UPF-".length)}`,
+			]);
+			expect(rows[0]?.carry).toBe("must-carry");
+			expect(rows[0]?.evidence).toBe(row.evidence);
+		}
+		// UPG-downgrade names a below-floor row in its reference text only.
+		for (const row of below) expect(citing(row.id)).toEqual([]);
+		// Negative control: relabeling one path changes the row count by one.
+		const first = below[0] as Row;
+		const flipped = upf.map((row) =>
+			row.id === first.id ? { ...row, reach: "reaches-floor" } : row,
+		);
+		const withFlip = acceptanceRows(ups, coverage, flipped);
+		expect(withFlip.length).toBe(upg.length + 1);
+		expect(withFlip.map((u) => u.id)).toContain(
+			`UPG-floor.${String(first.id).slice("UPF-".length)}`,
+		);
+		expect(acceptanceRows(ups, coverage, below).length).toBe(
+			upg.length - reaching.length,
+		);
+	});
 });
 
 describe("synthetic 1.313 home", () => {
@@ -421,6 +460,34 @@ describe("privacy", () => {
 		expect(found).toContain("sample: home path");
 		expect(found).toContain("sample: email address");
 		expect(found).toContain("sample: credential");
+	});
+});
+
+describe("fixture work folder", () => {
+	test("refuses the home folder, the repository and a non-empty folder, also through a link", () => {
+		const root = realpathSync(tempDir("yen-upgrade-work-"));
+		const home = join(root, "home");
+		const repo = join(root, "repo");
+		const scratch = join(root, "scratch");
+		for (const dir of [home, repo, scratch]) mkdirSync(dir);
+		symlinkSync(home, join(scratch, "to-home"));
+		symlinkSync(repo, join(scratch, "to-repo"));
+		const check = (dir: string) => fixtureWorkDir(dir, home, repo);
+
+		expect(check(join(scratch, "new"))).toBe(join(scratch, "new"));
+		expect(() => check(undefined as unknown as string)).toThrow("is required");
+		expect(() => check(join(home, "new"))).toThrow("outside the home folder");
+		expect(() => check(home)).toThrow("outside the home folder");
+		// The target does not exist yet, but its parent is a link into the home.
+		expect(() => check(join(scratch, "to-home", "new", "deeper"))).toThrow(
+			"outside the home folder",
+		);
+		expect(() => check(join(repo, "new"))).toThrow("outside the repository");
+		expect(() => check(join(scratch, "to-repo", "new"))).toThrow(
+			"outside the repository",
+		);
+		writeFileSync(join(scratch, "kept.txt"), "x\n");
+		expect(() => check(scratch)).toThrow("empty or absent");
 	});
 });
 
