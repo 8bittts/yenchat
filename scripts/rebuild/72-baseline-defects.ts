@@ -139,7 +139,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.dock-tile-record-never-written",
 		links: ["UPF-icon.colorized-v0"],
 		notes:
-			"UPS-pref.CustomYENIcon2 says the record is derived from macos-icon on each launch; the search below contradicts that note. Whether the Dock still shows the custom icon after quit, through the bundle icon AppDelegate sets, is unverified.",
+			"Whether the Dock still shows the custom icon after quit, through the bundle icon AppDelegate sets, is unverified.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -197,7 +197,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.copies-share-release-folder",
 		links: ["UPS-config.app-support", "UPS-app-support.scratchpad"],
 		notes:
-			"The lead said a copy reads one folder and writes another; the sources show one shared folder instead. UPS-config.app-support's note and the Persisted state section of _docs/16-rebuild.md say the engine derives the folder from the running build's identifier; build_config.bundle_id is a constant, so both statements are wrong for config.yen. _docs/09-quality.md already warns about the scratchpad.",
+			"Preferences stay per copy, because UserDefaults follows the running bundle's identifier. _docs/09-quality.md already warns about the scratchpad.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -516,7 +516,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-release.vacuous-patch-marker",
 		links: ["INV-patch-unused.undo-timeout-default-preservation"],
 		notes:
-			"The shipped app still gets the 5 s default from the engine; the defect is the vacuous check, which the candidate must not carry.",
+			"The two cited lines show the unpatched call and one of the lines that already hold the marker text. The shipped app still gets the 5 s default from the engine; the defect is the vacuous check, which the candidate must not carry.",
 		owner: "_docs/05-infrastructure.md",
 		shown_by: [
 			{
@@ -528,6 +528,20 @@ export const DEFECTS: Row[] = [
 					key: "patch:undo-timeout-default-preservation",
 				},
 				count: 1,
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/YEN/Ghostty.Config.swift",
+				line: 638,
+				text: "_ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/YEN/Ghostty.Config.swift",
+				line: 646,
+				text: "guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {",
 			},
 		],
 		subject: "release-pipeline",

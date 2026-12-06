@@ -47,11 +47,11 @@ export const PREREQS: Prerequisite[] = [
 	{
 		key: "disposable-user",
 		prerequisite:
-			"A disposable macOS user account with a synthetic home, deleted after the run",
-		providers: ["operator", "disposable-user"],
+			"A disposable macOS user account or macOS guest with a synthetic home, removed after the run",
+		providers: ["operator", "macos-guest"],
 		agent: "no",
 		agent_reason:
-			"Creating and deleting a macOS user needs an administrator password; an agent can drive the account only after the operator creates it.",
+			"Creating and deleting a macOS user needs an administrator password, so the operator creates the account. A macOS guest needs no password, but whether one fits a host's disk and memory is not measured yet, which the Phase 2 plan asks for first.",
 		evidence: "source-inspected",
 		owner: "_docs/05-infrastructure.md",
 		text: ["disposable (macos )?users?"],

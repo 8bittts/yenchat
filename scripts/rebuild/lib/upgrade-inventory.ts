@@ -80,6 +80,8 @@ const BUNDLE_ID = "bundle-id: the release identifier com.yenchat.yen";
 const BUNDLE_ID_RUNTIME =
 	"bundle-id: the running copy's identifier (Bundle.main.bundleIdentifier), com.yenchat.yen for the release";
 const FIXED = "fixed: does not depend on the bundle identifier";
+const ENGINE_FIXED =
+	"fixed: the engine joins the folder with the constant build_config.bundle_id (com.yenchat.yen), not the running copy's identifier";
 
 export const PREFERENCES_PATH = PREFS_PLIST;
 export const PREFERENCES_IDENTITY = BUNDLE_ID_RUNTIME;
@@ -102,8 +104,7 @@ export const LOCATIONS: Location[] = [
 			`${O}Features/Settings/SettingsController.swift`,
 			`${O}Features/Settings/ManagedConfigDocument.swift`,
 		],
-		identity:
-			"mixed: the engine derives the folder from the build's bundle identifier; Settings and `yen config` hard-code com.yenchat.yen",
+		identity: `${ENGINE_FIXED}; Settings and \`yen config\` hard-code the same name`,
 		carry: "must-carry",
 		owner: CMDS,
 		evidence: "source-inspected",
@@ -113,7 +114,7 @@ export const LOCATIONS: Location[] = [
 			"path:$HOME/Library/Application",
 		],
 		notes:
-			"The default config file on macOS. A Debug or verify copy reads its own bundle folder through the engine but Settings still writes the release path.",
+			"The default config file on macOS. A Debug or verify copy reads and writes this same file, because neither the engine nor Settings uses the running copy's identifier.",
 	},
 	{
 		key: "config.xdg",
@@ -139,8 +140,7 @@ export const LOCATIONS: Location[] = [
 		version_marker: null,
 		readers: [`${Z}config/file_load.zig`],
 		writers: [],
-		identity:
-			"mixed: Application Support follows the build's bundle identifier; the XDG path is fixed",
+		identity: `${ENGINE_FIXED}; the XDG path is fixed too`,
 		carry: "must-not-touch",
 		owner: CMDS,
 		evidence: "source-inspected",
@@ -550,13 +550,12 @@ export const LOCATIONS: Location[] = [
 	{
 		key: "cache.sentry",
 		kind: "cache",
-		path: "$XDG_CACHE_HOME/yen/sentry and $HOME/Library/Caches/<bundle-id>/sentry",
+		path: "$XDG_CACHE_HOME/yen/sentry and $HOME/Library/Caches/com.yenchat.yen/sentry",
 		format: "crash reporter scratch",
 		version_marker: null,
 		readers: [`${Z}crash/sentry.zig`],
 		writers: [`${Z}crash/sentry.zig`],
-		identity:
-			"mixed: the XDG path is fixed; the Caches path follows the build's bundle identifier",
+		identity: `${ENGINE_FIXED}; the XDG path is fixed too`,
 		carry: "may-rebuild",
 		owner: INFRA,
 		evidence: "source-inspected",
@@ -1034,7 +1033,8 @@ export const PREFERENCES: Record<string, PrefDecision> = {
 		carry: "may-rebuild",
 		format: "data: JSON AppIcon the Dock tile plugin reads",
 		owner: DESK,
-		notes: "Derived from `macos-icon` on each launch.",
+		notes:
+			"1.313 never writes it: the only writer, AppIconUpdater.update, has no caller, so only a record an older build stored can be present.",
 	},
 	NSQuitAlwaysKeepsWindows: {
 		carry: "may-rebuild",

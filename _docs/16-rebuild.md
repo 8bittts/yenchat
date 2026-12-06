@@ -440,7 +440,9 @@ A preference row that an `entry-preferences` row names cites that `EPR` ID and l
 - `may-rebuild`: a cache or derived value; losing it costs time or one repeated notice, never user data.
 - `must-not-touch`: the user's or another tool's data, or a system record; the upgrade writes nothing there.
 
-`identity` says whether the name depends on the bundle identifier: the engine derives Application Support and Caches folders from the running build's identifier, while Settings and the CLI hard-code `com.yenchat.yen`, so a Debug or verify copy reads one folder and writes another.
+`identity` says whether the name depends on the bundle identifier.
+Preferences follow the running copy's identifier.
+The engine's Application Support and Caches folders do not: `build_config.bundle_id` is the constant `com.yenchat.yen`, and Settings, the Scratchpad and the CLI hard-code the same name, so a Debug or verify copy reads and writes the release copy's `config.yen` and `scratchpad.txt` (`BDF-app.copies-share-release-folder`).
 
 ### Below the floor
 
@@ -537,7 +539,7 @@ bun scripts/rebuild/90-pane-record.ts
 
 ## Phase 1 exit records
 
-Three generators close the Phase 1 exit of the plan in `_docs/todos.md`; each writes a row set and a record under `rebuild/exit/`, and each fails closed.
+Three generators write the records the Phase 1 exit of the plan in `_docs/todos.md` asks for; each writes a row set and a record under `rebuild/exit/`, and each fails closed.
 `tests/202` regenerates all three byte for byte and runs a negative control for every failure below.
 
 `71-reconciliation.ts` writes `rebuild/exit/reconciliation.json`, whose `definitions` say what reconciled means and what it does not prove.
@@ -550,7 +552,6 @@ Reconciled means listed, not tested: every acceptance row is still pending.
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
 Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row) or of the checkout; a mirror search; a row count; or a field of a committed record.
 A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
-`BDF-app.copies-share-release-folder` shows that `build_config.bundle_id` is the fixed `com.yenchat.yen`, so the Persisted state statement that the engine derives its folders from the running build's identifier does not hold for 1.313.
 
 `73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
 It fails when a `human` or `hardware` acceptance row or a skipped test names no prerequisite, and when a prerequisite is needed by no row.
