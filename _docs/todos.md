@@ -87,7 +87,8 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Add terminal identity rows: `TERM`, the terminfo path, `TERM_PROGRAM`, the XTVERSION and device-attribute replies, and each `YEN_*` variable a shell receives.
   Track new fixes that land on the shipping branch until cutover.
   Build synthetic fixtures from supported historical formats.
-  The synthetic home holds the forms 1.313 writes; still to add are the older forms a 1.313 install can keep, which the `UPG-floor` rows name, where a file or a preference value can hold them.
+  The synthetic fixture now has two homes: `current` holds the forms 1.313 writes, and `older-forms` holds the older forms a 1.313 install can keep, so eight of the eleven `UPG-floor` rows name a synthetic home.
+  A delivered notification, a saved Shortcuts entity and a colorized icon record without a version wait for the Phase 2 capture.
   State that only a running 1.313 can produce, such as saved windows, a live session, the keychain item and system grants, has capture steps instead and waits for the Phase 2 disposable user.
   Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly. [Entry points](16-rebuild.md#entry-points) · [Native test record](16-rebuild.md#native-test-record) · [Upgrade data](16-rebuild.md#upgrade-from-1313)
 - [ ] Set acceptance budgets and the rollback observation window before changing the engine.

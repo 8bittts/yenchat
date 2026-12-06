@@ -456,17 +456,24 @@ Nothing listed here is removed by the inventory.
 bun scripts/rebuild/62-fixture-home.ts --work <empty scratch directory outside the home folder>
 ```
 
-`62` builds the home twice, fails unless both builds give the same manifest, prints one line per file and folder, and writes the record.
+`62` builds two homes, each twice, fails unless both builds of a home give the same manifest, prints one line per file and folder, and writes the record.
+The `current` home holds the forms 1.313 itself writes; its manifest and digest stay at the top level of the record.
+The `older-forms` home is the same home with the older forms a 1.313 install can still hold, and its manifest, digest and preference keys sit under `variants`.
+It differs only in three places: the App Support `config.yen` adds an `unfocused-split-opacity` line and a `global:`-prefixed unbind with its paired bind line, the XDG folder holds only a legacy-named `config` with keys the engine renames, and the preference domain has General notification keys without Build ones, a non-segment border width, schema 1 and 2 wallpaper records and a `CustomYENIcon` name.
 Every value is invented; trusted roots use `/Users/dev/...`, hosts use the documentation range `192.0.2.0/24`, and the statusline block is copied from `TokenClaudeLimits.swift` at `app.commit`.
 A file that holds the fixture's absolute home path is digested with that path written as `$HOME`.
 Preferences are an XML property list to load with `defaults import`, because CFPreferences ignores `$HOME`.
 Each guarded `UPS` row has a coverage status: `written`, `partial` (files plus Phase 2 steps) or `phase2` (exact capture steps only); saved application state, sockets and live sessions, the zmx copies, the keychain item, system grants, delivered notifications and `TerminalDefaultLevel` need a Phase 2 capture.
+Each `reaches-floor` `UPF` row has a `floor_coverage` entry, from `FLOOR_COVERAGE` in `scripts/rebuild/lib/upgrade-fixture.ts`: `written` names the homes and the files and preference keys that hold the older form, and the ones that must be absent; `phase2` gives the reason only a capture can produce it.
+`62` fails when a `reaches-floor` row has no entry, an entry names another row, or a named file or key is missing from its home.
+Three rows stay capture-only: a delivered notification and a saved Shortcuts entity exist only in system stores a running app fills, and the sources prove only the inner fields of a colorized icon record, not the stored `AppIcon` JSON around them.
 
 ### Acceptance rows
 
 `63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update) and `UPG-downgrade` (1.313 reinstalled over the candidate).
 It also writes one `UPG-floor.<key>` row per `reaches-floor` `UPF` row, so a later phase cannot drop a compatibility path without a failing row.
 That row compares the candidate with 1.313 on the same fixture; where 1.313 itself looks wrong, the row says so and waits for the operator to rule.
+Its `fixture` comes from the row's `floor_coverage` entry: a synthetic row names the form, the homes and their files and keys, and a capture-only row keeps its Phase 2 steps and the reason.
 `check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants and a saved shortcut, `hardware` for the remote terminfo, and `signed-app` otherwise.
 
 ### Shipping branch
@@ -489,7 +496,8 @@ Two rules keep such a commit from being lost:
 - each committed set hashes to the digest its record holds, and `UPS`, `UPF` and `UPG` regenerate byte for byte;
 - with the mirror present, re-extraction gives exactly the committed tokens, and a missing mirror needs `YEN_ALLOW_MISSING_VENDOR_TREE=1`;
 - a key and a path added to a copy of a source file each fail as a token without a row;
-- the fixture builds twice to the committed manifest;
+- each fixture home builds twice to its committed manifest, and the `older-forms` home holds each older form its `UPF` row describes;
+- every synthetic `UPG-floor` row names files and keys its home holds, and every other `reaches-floor` row carries capture steps;
 - no upgrade file or fixture file holds a home path, user or host name, email address or credential shape;
 - each `reaches-floor` row has one `UPG-floor` row and a `below-floor` row has none;
 - in a temporary repository, a product commit without a decision fails the phase-exit form, and a decision that skips an earlier product commit fails the every-run form.
