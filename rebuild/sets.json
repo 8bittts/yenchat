@@ -692,6 +692,28 @@
 			"id_prefix": "UPS",
 			"kind": "record",
 			"name": "upgrade-state"
+		},
+		{
+			"description": "Authored rows, one per migration, compatibility reader or legacy path in the 1.313 sources, each anchored to a string its file must hold; reach says whether it acts only on state older than 1.313 or still on 1.313 state; nothing is removed (scripts/rebuild/61-below-floor.ts, rebuild/upgrade/below-floor.json).",
+			"enums": {
+				"reach": [
+					"below-floor",
+					"reaches-floor"
+				]
+			},
+			"fields": [
+				"anchors",
+				"cites",
+				"handles",
+				"notes",
+				"proof",
+				"reach",
+				"sources"
+			],
+			"file": "rows/upgrade-below-floor.jsonl",
+			"id_prefix": "UPF",
+			"kind": "record",
+			"name": "upgrade-below-floor"
 		}
 	]
 }

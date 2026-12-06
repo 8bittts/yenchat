@@ -146,7 +146,7 @@ export const LOCATIONS: Location[] = [
 		evidence: "source-inspected",
 		covers: ["appSupportDir:config", "xdg-config:yen/config"],
 		notes:
-			"Inherited engine fallback for files named before the .yen extension; read only when config.yen is missing. Below the floor (UPF-config.legacy-name).",
+			"Inherited engine fallback for files named before the .yen extension; read only when config.yen is missing, which 1.313 still does (UPF-config.legacy-name).",
 	},
 	{
 		key: "config.includes",
