@@ -1,0 +1,1197 @@
+{
+	"app": {
+		"designated_requirement": "identifier \"com.yenchat.yen\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = GRNGR33Z8A",
+		"entitlements": {
+			"com.apple.security.automation.apple-events": true,
+			"com.apple.security.device.audio-input": true,
+			"com.apple.security.personal-information.photos-library": true,
+			"com.apple.security.personal-information.speech-recognition": true
+		},
+		"gatekeeper": {
+			"accepted": true,
+			"source": "Notarized Developer ID"
+		},
+		"info_plist": {
+			"BuildMachineOSBuild": "26B131",
+			"CFBundleDevelopmentRegion": "en",
+			"CFBundleDisplayName": "YEN",
+			"CFBundleDocumentTypes": [
+				{
+					"CFBundleTypeExtensions": [
+						"command",
+						"tool",
+						"sh",
+						"zsh",
+						"csh",
+						"pl"
+					],
+					"CFBundleTypeIconFile": "AppIcon.icns",
+					"CFBundleTypeName": "Terminal scripts",
+					"CFBundleTypeRole": "Editor"
+				},
+				{
+					"CFBundleTypeName": "Folders",
+					"CFBundleTypeRole": "Editor",
+					"LSHandlerRank": "Alternate",
+					"LSItemContentTypes": [
+						"public.directory"
+					]
+				},
+				{
+					"CFBundleTypeRole": "Shell",
+					"LSItemContentTypes": [
+						"public.unix-executable"
+					]
+				}
+			],
+			"CFBundleExecutable": "yen",
+			"CFBundleIconFile": "YEN",
+			"CFBundleIconName": "YEN",
+			"CFBundleIdentifier": "com.yenchat.yen",
+			"CFBundleInfoDictionaryVersion": "6.0",
+			"CFBundleName": "YEN",
+			"CFBundlePackageType": "APPL",
+			"CFBundleShortVersionString": "1.313",
+			"CFBundleSupportedPlatforms": [
+				"MacOSX"
+			],
+			"CFBundleVersion": "1313",
+			"DTCompiler": "com.apple.compilers.llvm.clang.1_0",
+			"DTPlatformBuild": "26B118",
+			"DTPlatformName": "macosx",
+			"DTPlatformVersion": "27.2",
+			"DTSDKBuild": "26B118",
+			"DTSDKName": "macosx27.2",
+			"DTXcode": "2720",
+			"DTXcodeBuild": "27B52",
+			"LSApplicationCategoryType": "public.app-category.developer-tools",
+			"LSEnvironment": {
+				"YEN_MAC_LAUNCH_SOURCE": "app"
+			},
+			"LSMinimumSystemVersion": "27.0",
+			"MDItemKeywords": "Terminal",
+			"NSAccentColorName": "AccentColor",
+			"NSAppleEventsUsageDescription": "A program running within YEN would like to use AppleScript.",
+			"NSAppleScriptEnabled": true,
+			"NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac": true,
+			"NSBluetoothAlwaysUsageDescription": "A program running within YEN would like to use Bluetooth.",
+			"NSContactsUsageDescription": "A program running within YEN would like to access your Contacts.",
+			"NSDockTilePlugIn": "DockTilePlugin.plugin",
+			"NSHighResolutionCapable": true,
+			"NSLocalNetworkUsageDescription": "A program running within YEN would like to access the local network.",
+			"NSLocationUsageDescription": "A program running within YEN would like to access your location information.",
+			"NSMainNibFile": "MainMenu",
+			"NSMicrophoneUsageDescription": "YEN uses your microphone for Option + Space speech-to-text dictation in any app.",
+			"NSMotionUsageDescription": "A program running within YEN would like to access motion data.",
+			"NSPhotoLibraryUsageDescription": "YEN uses Photos to shuffle videos when you choose Shuffle from Photos for your wallpaper.",
+			"NSRemindersUsageDescription": "A program running within YEN would like to access your reminders.",
+			"NSServices": [
+				{
+					"NSMenuItem": {
+						"default": "New YEN Tab Here"
+					},
+					"NSMessage": "openTab",
+					"NSRequiredContext": {
+						"NSTextContent": "FilePath"
+					},
+					"NSSendTypes": [
+						"NSFilenamesPboardType",
+						"public.plain-text"
+					]
+				},
+				{
+					"NSMenuItem": {
+						"default": "New YEN Window Here"
+					},
+					"NSMessage": "openWindow",
+					"NSRequiredContext": {
+						"NSTextContent": "FilePath"
+					},
+					"NSSendTypes": [
+						"NSFilenamesPboardType",
+						"public.plain-text"
+					]
+				}
+			],
+			"NSSpeechRecognitionUsageDescription": "YEN uses speech recognition to convert speech to text when you hold Option + Space to dictate.",
+			"NSSystemAdministrationUsageDescription": "A program running within YEN requires elevated privileges.",
+			"OSAScriptingDefinition": "YEN.sdef",
+			"SUEnableInstallerLauncherService": true,
+			"SUFeedURL": "https://yen.chat/stable/appcast.xml",
+			"SUPublicEDKey": "0Gr0zoQweDjkOPIj9VSnNZzlTSTrnHlHnAIcwaXbmkU=",
+			"UTExportedTypeDeclarations": [
+				{
+					"UTTypeConformsTo": [
+						"public.data"
+					],
+					"UTTypeDescription": "YEN Surface Identifier",
+					"UTTypeIdentifier": "com.yenchat.yenSurfaceId",
+					"UTTypeTagSpecification": {}
+				}
+			],
+			"YENBuild": "1.313",
+			"YENCommit": "44849a1"
+		},
+		"macho": [
+			{
+				"archs": [
+					"x86_64",
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 4201.0.0",
+					"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 4201.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.60.40",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libbz2.1.0.dylib 1.0.8",
+					"/usr/lib/libcompression.dylib 1.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/libxar.1.dylib 1.3.0",
+					"/usr/lib/libz.1.dylib 1.2.12"
+				],
+				"minos": "11.0",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+				"sdk": "26.2",
+				"uuids": [
+					{
+						"arch": "x86_64",
+						"uuid": "44B625FA-F0CF-399C-A9AC-ECD05A350F76"
+					},
+					{
+						"arch": "arm64",
+						"uuid": "67DCBC60-56DA-3300-B22D-B5F67FFF8B2D"
+					}
+				]
+			},
+			{
+				"archs": [
+					"x86_64",
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2685.30.107",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 4201.0.0",
+					"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 1965.2.3",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 4201.0.0",
+					"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.60.40",
+					"/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement 3089.60.7",
+					"/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1385.60.3",
+					"/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit 623.1.14",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libcompression.dylib 1.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"@rpath/Sparkle.framework/Versions/B/Sparkle 2.9.6"
+				],
+				"minos": "11.0",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+				"sdk": "26.2",
+				"uuids": [
+					{
+						"arch": "x86_64",
+						"uuid": "F37F9F37-8AF9-37CE-8F6B-F446268207D7"
+					},
+					{
+						"arch": "arm64",
+						"uuid": "FDD74C4E-DF26-3F42-B60D-5E83AAA059AF"
+					}
+				]
+			},
+			{
+				"archs": [
+					"x86_64",
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2685.30.107",
+					"/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices 66.0.0",
+					"/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa 24.0.0",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 4201.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 4201.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.60.40",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+				"sdk": "26.2",
+				"uuids": [
+					{
+						"arch": "x86_64",
+						"uuid": "B1FFD387-47F8-31BF-9394-409F94F70DB4"
+					},
+					{
+						"arch": "arm64",
+						"uuid": "3E189408-6633-3526-9617-69CE01BA8A23"
+					}
+				]
+			},
+			{
+				"archs": [
+					"x86_64",
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 4201.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 4201.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.60.40",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+				"sdk": "26.2",
+				"uuids": [
+					{
+						"arch": "x86_64",
+						"uuid": "C6482084-FBB3-36FD-81E5-AB8C4A39BE05"
+					},
+					{
+						"arch": "arm64",
+						"uuid": "8AD772DD-1D6C-3E1E-B293-50CB2B8F6F00"
+					}
+				]
+			},
+			{
+				"archs": [
+					"x86_64",
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2685.30.107",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 4201.0.0",
+					"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 4201.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.60.40",
+					"/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement 3089.60.7",
+					"/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1385.60.3",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+				"sdk": "26.2",
+				"uuids": [
+					{
+						"arch": "x86_64",
+						"uuid": "01DD7A94-C6CA-3E4A-A84D-5EC9604BAD8E"
+					},
+					{
+						"arch": "arm64",
+						"uuid": "BC80A479-6A9D-37EA-8FC6-0C16BE3F2EAA"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AVFAudio.framework/Versions/A/AVFAudio 1.0.0",
+					"/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation 2.0.0",
+					"/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate 4.0.0",
+					"/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents 301.1.16",
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.20.133",
+					"/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices 66.0.0",
+					"/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon 170.0.0",
+					"/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync 3929.1.5",
+					"/System/Library/Frameworks/Combine.framework/Versions/A/Combine 3023.0.0",
+					"/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio 1.0.0",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5027.1.8",
+					"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 2050.1.6",
+					"/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia 3385.14.5",
+					"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
+					"/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText 910.0.0",
+					"/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable 1.0.0",
+					"/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo 776.2.0",
+					"/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit 1.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8",
+					"/System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface 1.0.0",
+					"/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO 1.0.0",
+					"/System/Library/Frameworks/Metal.framework/Versions/A/Metal 383.1.0",
+					"/System/Library/Frameworks/MetalKit.framework/Versions/A/MetalKit 174.4.0",
+					"/System/Library/Frameworks/Photos.framework/Versions/A/Photos 916.58.113",
+					"/System/Library/Frameworks/PhotosUI.framework/Versions/A/PhotosUI 916.58.113",
+					"/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore 1223.10.17",
+					"/System/Library/Frameworks/ScreenCaptureKit.framework/Versions/A/ScreenCaptureKit 1.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 62460.40.78",
+					"/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement 3298.40.28",
+					"/System/Library/Frameworks/Speech.framework/Versions/A/Speech 1.0.0",
+					"/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI 8.1.13",
+					"/System/Library/Frameworks/Translation.framework/Versions/A/Translation 396.0.1",
+					"/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications 1.0.0",
+					"/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit 625.2.8",
+					"/System/Library/Frameworks/_Translation_SwiftUI.framework/Versions/A/_Translation_SwiftUI 396.0.1",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libc++.1.dylib 2200.32.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/libsqlite3.dylib 408.0.0",
+					"/usr/lib/swift/libswiftAVFoundation.dylib 2475.13.5",
+					"/usr/lib/swift/libswiftAccelerate.dylib 82.0.0, weak",
+					"/usr/lib/swift/libswiftCore.dylib 0.0.0",
+					"/usr/lib/swift/libswiftCoreAudio.dylib 482.208.0",
+					"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0",
+					"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
+					"/usr/lib/swift/libswiftCoreLocation.dylib 57.0.0, weak",
+					"/usr/lib/swift/libswiftCoreMIDI.dylib 6.0.0, weak",
+					"/usr/lib/swift/libswiftDarwin.dylib 428.40.1",
+					"/usr/lib/swift/libswiftDispatch.dylib 1605.40.4",
+					"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftMetal.dylib 383.1.0, weak",
+					"/usr/lib/swift/libswiftMetalKit.dylib 1.2.0, weak",
+					"/usr/lib/swift/libswiftModelIO.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
+					"/usr/lib/swift/libswiftObjectiveC.dylib 973.1.0",
+					"/usr/lib/swift/libswiftObservation.dylib 0.0.0",
+					"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0",
+					"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftSystem.dylib 5027.0.67",
+					"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.1.12",
+					"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
+					"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
+					"/usr/lib/swift/libswift_Concurrency.dylib 0.0.0",
+					"/usr/lib/swift/libswift_DarwinFoundation1.dylib 428.40.1",
+					"/usr/lib/swift/libswift_DarwinFoundation3.dylib 428.40.1",
+					"/usr/lib/swift/libswift_StringProcessing.dylib 0.0.0",
+					"/usr/lib/swift/libswiftos.dylib 1090.40.3",
+					"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak",
+					"@rpath/Sparkle.framework/Versions/B/Sparkle 2.9.6"
+				],
+				"minos": "27.0",
+				"path": "Contents/MacOS/yen",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "7FB029B7-6810-31A1-B192-34B2D0E9C78C"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.20.133",
+					"/System/Library/Frameworks/Combine.framework/Versions/A/Combine 3023.0.0",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5027.1.8",
+					"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 2050.1.6",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/swift/libswiftCore.dylib 0.0.0",
+					"/usr/lib/swift/libswiftCoreAudio.dylib 482.208.0, weak",
+					"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0, weak",
+					"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
+					"/usr/lib/swift/libswiftDispatch.dylib 1605.40.4",
+					"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftMetal.dylib 383.1.0, weak",
+					"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
+					"/usr/lib/swift/libswiftObjectiveC.dylib 973.1.0, weak",
+					"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0, weak",
+					"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.1.12, weak",
+					"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
+					"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
+					"/usr/lib/swift/libswift_Concurrency.dylib 0.0.0",
+					"/usr/lib/swift/libswiftos.dylib 1090.40.3, weak",
+					"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak"
+				],
+				"minos": "27.0",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "F421D864-D486-313D-86C0-3763A316A28A"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5027.1.8",
+					"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
+					"/usr/lib/libIOReport.dylib 1.0.0",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libc++.1.dylib 2200.32.0"
+				],
+				"minos": "27.2",
+				"path": "Contents/Resources/bin/btop",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "0B7D0416-5F02-3A61-A100-F0A0AC9937F3"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation 2.0.0",
+					"/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate 4.0.0",
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2685.60.104",
+					"/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa 24.0.0",
+					"/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio 1.0.0",
+					"/System/Library/Frameworks/CoreBluetooth.framework/Versions/A/CoreBluetooth 195.7.0",
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5026.5.4",
+					"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 1965.5.1",
+					"/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia 3320.8.5",
+					"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
+					"/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo 734.4.0",
+					"/System/Library/Frameworks/CoreWLAN.framework/Versions/A/CoreWLAN 1.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
+					"/System/Library/Frameworks/GameController.framework/Versions/A/GameController 13.5.1",
+					"/System/Library/Frameworks/IOBluetooth.framework/Versions/A/IOBluetooth 1.0.0",
+					"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
+					"/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO 1.0.0",
+					"/System/Library/Frameworks/Metal.framework/Versions/A/Metal 373.2.0",
+					"/System/Library/Frameworks/OpenCL.framework/Versions/A/OpenCL 1.0.0",
+					"/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL 1.0.0",
+					"/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1405.120.5",
+					"/System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox 3320.8.5",
+					"/System/Library/PrivateFrameworks/DisplayServices.framework/Versions/A/DisplayServices 1.0.0, weak",
+					"/System/Library/PrivateFrameworks/MediaRemote.framework/Versions/A/MediaRemote 1.0.0, weak",
+					"/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight 600.0.0, weak",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "26.0",
+				"path": "Contents/Resources/bin/fastfetch",
+				"sdk": "26.5",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "EF5E045C-08A7-355E-978C-1A01D6A3F1E1"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libiconv.2.dylib 7.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Resources/bin/fd",
+				"sdk": "26.5",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "121AEC4C-E322-3A0E-97B3-B3C8AA0F592B"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 0.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 0.0.0",
+					"/usr/lib/libSystem.B.dylib 0.0.0",
+					"/usr/lib/libresolv.9.dylib 0.0.0"
+				],
+				"minos": "12.0",
+				"path": "Contents/Resources/bin/lazygit",
+				"sdk": "12.0",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "EC0D2880-E5A0-3B7C-DC29-704B54FC83CB"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libiconv.2.dylib 7.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Resources/bin/rg",
+				"sdk": "26.5",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "95E99B9C-95B9-378D-B802-BEE31D5FB961"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5026.5.4",
+					"/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration 1.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
+					"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.120.67",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libiconv.2.dylib 7.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Resources/bin/ya",
+				"sdk": "26.5",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "6D5B8C56-DF60-3998-8081-925D5D409623"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5026.5.4",
+					"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
+					"/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration 1.0.0",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
+					"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
+					"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.120.67",
+					"/usr/lib/libSystem.B.dylib 1356.0.0",
+					"/usr/lib/libiconv.2.dylib 7.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0"
+				],
+				"minos": "11.0",
+				"path": "Contents/Resources/bin/yazi",
+				"sdk": "26.5",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "EB21B065-9A2A-3132-859A-2CE7BD6B4F13"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.20.133",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8",
+					"/System/Library/Frameworks/PDFKit.framework/Versions/A/PDFKit 1537.1.4",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/swift/libswiftCore.dylib 0.0.0",
+					"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0, weak",
+					"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
+					"/usr/lib/swift/libswiftDispatch.dylib 1605.40.4, weak",
+					"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftMetal.dylib 383.1.0, weak",
+					"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
+					"/usr/lib/swift/libswiftObjectiveC.dylib 973.1.0, weak",
+					"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0, weak",
+					"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.1.12, weak",
+					"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
+					"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
+					"/usr/lib/swift/libswift_DarwinFoundation2.dylib 428.40.1",
+					"/usr/lib/swift/libswiftos.dylib 1090.40.3, weak",
+					"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak"
+				],
+				"minos": "27.0",
+				"path": "Contents/Resources/bin/yen-pdfthumb",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "0150DD50-7001-3C22-A947-33EC48CBDF75"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.20.133",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libcompression.dylib 1.0.0",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/swift/libswiftCompression.dylib 18.0.0, weak",
+					"/usr/lib/swift/libswiftCore.dylib 0.0.0",
+					"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0, weak",
+					"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
+					"/usr/lib/swift/libswiftDispatch.dylib 1605.40.4, weak",
+					"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftMetal.dylib 383.1.0, weak",
+					"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
+					"/usr/lib/swift/libswiftObjectiveC.dylib 973.1.0, weak",
+					"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0, weak",
+					"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.1.12, weak",
+					"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
+					"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
+					"/usr/lib/swift/libswift_DarwinFoundation2.dylib 428.40.1",
+					"/usr/lib/swift/libswiftos.dylib 1090.40.3, weak",
+					"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak"
+				],
+				"minos": "27.0",
+				"path": "Contents/Resources/bin/yen-svgthumb",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "6491BA86-FAFA-3C55-AAF6-2C69D0B787EE"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation 2.0.0",
+					"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.20.133",
+					"/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia 3385.14.5",
+					"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8",
+					"/usr/lib/libSystem.B.dylib 1359.40.3",
+					"/usr/lib/libobjc.A.dylib 228.0.0",
+					"/usr/lib/swift/libswiftAVFoundation.dylib 2475.13.5",
+					"/usr/lib/swift/libswiftCore.dylib 0.0.0",
+					"/usr/lib/swift/libswiftCoreAudio.dylib 482.208.0, weak",
+					"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0, weak",
+					"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
+					"/usr/lib/swift/libswiftCoreMIDI.dylib 6.0.0, weak",
+					"/usr/lib/swift/libswiftDispatch.dylib 1605.40.4, weak",
+					"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftMetal.dylib 383.1.0, weak",
+					"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
+					"/usr/lib/swift/libswiftObjectiveC.dylib 973.1.0, weak",
+					"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0, weak",
+					"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
+					"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.1.12, weak",
+					"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
+					"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
+					"/usr/lib/swift/libswift_Concurrency.dylib 0.0.0",
+					"/usr/lib/swift/libswift_DarwinFoundation2.dylib 428.40.1",
+					"/usr/lib/swift/libswiftos.dylib 1090.40.3, weak",
+					"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak"
+				],
+				"minos": "27.0",
+				"path": "Contents/Resources/bin/yen-vidthumb",
+				"sdk": "27.2",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "5CCEA27C-3F64-3906-91C7-5FE9426BE528"
+					}
+				]
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"linked": [
+					"/usr/lib/libSystem.B.dylib 1359.0.0"
+				],
+				"minos": "15.0",
+				"path": "Contents/Resources/bin/zmx",
+				"sdk": "27.0",
+				"uuids": [
+					{
+						"arch": "arm64",
+						"uuid": "94D7B6F7-EBE6-3278-8C40-4808B21FB20C"
+					}
+				]
+			}
+		],
+		"signatures": [
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "96f8925717ab6e0f52830d63998775435a584fbb",
+				"Format": "app bundle with Mach-O thin (arm64)",
+				"Identifier": "com.yenchat.yen",
+				"Info.plist entries": "51",
+				"Runtime Version": "27.2.0",
+				"Sealed Resources version": "2 rules=13 files=214",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:41 AM",
+				"flags": "0x10000(runtime)",
+				"path": ".",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "1334ae102d9fcee86fc357a846aef38e7efcfd74",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.Sparkle",
+				"Info.plist entries": "20",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=46",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "11f1323e47c482967845338b6745a785b8e83ad7",
+				"Format": "app bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.Sparkle.Updater",
+				"Info.plist entries": "24",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=1",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Updater.app",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "11f1323e47c482967845338b6745a785b8e83ad7",
+				"Format": "app bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.Sparkle.Updater",
+				"Info.plist entries": "24",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=1",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "1a9f9662bbf88efded8c966ec47b7e8d0673c90f",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.DownloaderService",
+				"Info.plist entries": "23",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "bdb4c3112cab3be0c2d88c2524c24c3f9f07ba55",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.InstallerLauncher",
+				"Info.plist entries": "22",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "892f6ca69fa97a0220775e84938786cafd2e7685",
+				"Format": "bundle with Mach-O thin (arm64)",
+				"Identifier": "com.yenchat.yen-dock-tile",
+				"Info.plist entries": "20",
+				"Runtime Version": "27.2.0",
+				"Sealed Resources version": "2 rules=13 files=1",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "a69e4759bb8bae0329c01d701926df58390af4a4",
+				"Format": "Mach-O universal (x86_64 arm64)",
+				"Identifier": "Autoupdate",
+				"Runtime Version": "26.2.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "1334ae102d9fcee86fc357a846aef38e7efcfd74",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.Sparkle",
+				"Info.plist entries": "20",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=46",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "11f1323e47c482967845338b6745a785b8e83ad7",
+				"Format": "app bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.Sparkle.Updater",
+				"Info.plist entries": "24",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=1",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "1a9f9662bbf88efded8c966ec47b7e8d0673c90f",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.DownloaderService",
+				"Info.plist entries": "23",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "bdb4c3112cab3be0c2d88c2524c24c3f9f07ba55",
+				"Format": "bundle with Mach-O universal (x86_64 arm64)",
+				"Identifier": "org.sparkle-project.InstallerLauncher",
+				"Info.plist entries": "22",
+				"Runtime Version": "26.2.0",
+				"Sealed Resources version": "2 rules=13 files=0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "96f8925717ab6e0f52830d63998775435a584fbb",
+				"Format": "app bundle with Mach-O thin (arm64)",
+				"Identifier": "com.yenchat.yen",
+				"Info.plist entries": "51",
+				"Runtime Version": "27.2.0",
+				"Sealed Resources version": "2 rules=13 files=214",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:41 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/MacOS/yen",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "892f6ca69fa97a0220775e84938786cafd2e7685",
+				"Format": "bundle with Mach-O thin (arm64)",
+				"Identifier": "com.yenchat.yen-dock-tile",
+				"Info.plist entries": "20",
+				"Runtime Version": "27.2.0",
+				"Sealed Resources version": "2 rules=13 files=1",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:40 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "3fb8a39c10fa7ee10f81c40237088b7a63ed5f16",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "btop",
+				"Runtime Version": "27.2.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:38 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/btop",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "87f6c366a6ec2d1a402f767c4f2fdb09d5f9b414",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "com.apple.fastfetch",
+				"Info.plist entries": "5",
+				"Runtime Version": "26.5.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:38 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/fastfetch",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "cca4a06c079b3a454b6b70b5e1fd6370dfb3f196",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "fd",
+				"Runtime Version": "26.5.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:38 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/fd",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "78e1bba54607c8b4340ce1cbe1ea7eb628f66e9d",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "lazygit",
+				"Runtime Version": "12.0.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:38 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/lazygit",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "d0f4f88feb530afad15411b49671cc0641b1d82f",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "rg",
+				"Runtime Version": "26.5.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/rg",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "c42a6085fbd95d45662a659f2fd0dd6a5d526481",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "ya",
+				"Runtime Version": "26.5.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/ya",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "175fcd8bdba4eb8a9290d19b8d417365cecc429e",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "yazi",
+				"Runtime Version": "26.5.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/yazi",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "b9677a80827f36158077e16e9416b0f7a8b7a2a8",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "yen-pdfthumb",
+				"Runtime Version": "27.2.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/yen-pdfthumb",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "dff1bbddbf9e2a19b52617a98de0dc5d2d63973f",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "yen-svgthumb",
+				"Runtime Version": "27.2.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/yen-svgthumb",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "7a97c08c1528d9c2a31b37db0e4bc9066db41849",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "yen-vidthumb",
+				"Runtime Version": "27.2.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/yen-vidthumb",
+				"signed": true,
+				"verify_strict": "pass"
+			},
+			{
+				"Authority": [
+					"Developer ID Application (GRNGR33Z8A)",
+					"Developer ID Certification Authority",
+					"Apple Root CA"
+				],
+				"CDHash": "264bafc8b46e56ed4f3c370439a89ca6f0c2fc2e",
+				"Format": "Mach-O thin (arm64)",
+				"Identifier": "zmx",
+				"Runtime Version": "27.0.0",
+				"TeamIdentifier": "GRNGR33Z8A",
+				"Timestamp": "Dec 6, 2026 at 7:48:39 AM",
+				"flags": "0x10000(runtime)",
+				"path": "Contents/Resources/bin/zmx",
+				"signed": true,
+				"verify_strict": "pass"
+			}
+		],
+		"sparkle_framework": "2.9.6",
+		"sparkle_notice_version": "2.9.6 (ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a)"
+	},
+	"capture": {
+		"evidence": "executed",
+		"kind": "artifact",
+		"provisional": true,
+		"script": "scripts/rebuild/01-capture-artifact.ts"
+	},
+	"dmg": {
+		"bytes": 53019249,
+		"sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"sha256_matches_release": true
+	},
+	"files": {
+		"count": 484,
+		"manifest": "rebuild/captures/reference-artifact-files.jsonl",
+		"manifest_sha256": "f70c3f20649ec153103031e9faf2de893a8c3bf6af4b9f0a6b0d899e217fd863"
+	},
+	"release": {
+		"min_os": "27.0",
+		"record_commit": "dd5d8acd5ef655be607070bd2ec34fa23d2a57ad",
+		"sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"url": "https://github.com/8bittts/yenchat/releases/download/v1.313/yen-1313.dmg",
+		"version": "1.313"
+	}
+}

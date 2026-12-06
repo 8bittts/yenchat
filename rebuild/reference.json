@@ -1,0 +1,1071 @@
+{
+	"app": {
+		"commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+		"evidence": "executed",
+		"info_plist_commit": "44849a1",
+		"tag": "v1.313"
+	},
+	"engine": {
+		"archive_bytes": 40358642,
+		"archive_sha256_verified": true,
+		"baseline_path": "yen-terminal/.ghostty-baseline",
+		"commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+		"dependencies": [
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "translate_c",
+				"path": "./pkg/translate-c",
+				"url": null
+			},
+			{
+				"hash": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
+				"manifest": "build.zig.zon",
+				"name": "aro",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz"
+			},
+			{
+				"hash": "libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn",
+				"manifest": "build.zig.zon",
+				"name": "libxev",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/libxev-819ffa180ca20e31c7eded74e2e1aceb1eab557f.tar.gz"
+			},
+			{
+				"hash": "vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E",
+				"manifest": "build.zig.zon",
+				"name": "vaxis",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/vaxis-0620b34e091deaa6f64608922be3814147128dfb.tar.gz"
+			},
+			{
+				"hash": "zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw",
+				"manifest": "build.zig.zon",
+				"name": "zigimg",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zigimg-734fa919fb15b7917d4eb124f53600348f4ffa30.tar.gz"
+			},
+			{
+				"hash": "z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_",
+				"manifest": "build.zig.zon",
+				"name": "z2d",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/z2d-8787d71bac42d9aab00428ccb37a4fd453418761.tar.gz"
+			},
+			{
+				"hash": "zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4",
+				"manifest": "build.zig.zon",
+				"name": "zig_objc",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zig_objc-3352c12a868f8787ab71bf2ca6eab9fcfb635c52.tar.gz"
+			},
+			{
+				"hash": "zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj",
+				"manifest": "build.zig.zon",
+				"name": "zig_js",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zig_js-3c23860e47fdcdc5af805efb7fd0bdac5fd3e9bc.tar.gz"
+			},
+			{
+				"hash": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
+				"manifest": "build.zig.zon",
+				"name": "uucode",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz"
+			},
+			{
+				"hash": "wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ",
+				"manifest": "build.zig.zon",
+				"name": "zig_wayland",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zig_wayland-27dda01712ddf3cb46ebd93380d88b01a7c828f8.tar.gz"
+			},
+			{
+				"hash": "zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J",
+				"manifest": "build.zig.zon",
+				"name": "zf",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zf-87153bb86b75d21fbac897b738f316d449f5d0c9.tar.gz"
+			},
+			{
+				"hash": "vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w",
+				"manifest": "build.zig.zon",
+				"name": "zf_vaxis",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/vaxis-6fd944a27fb3d6f596e981076381a3131f2448b4.tar.gz"
+			},
+			{
+				"hash": "zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4",
+				"manifest": "build.zig.zon",
+				"name": "zf_vaxis_zigimg",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zigimg-c701c9f99779d7ddf594dcc6da8f858fd277d61f.tar.gz"
+			},
+			{
+				"hash": "uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg",
+				"manifest": "build.zig.zon",
+				"name": "zf_vaxis_uucode",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/uucode-ea62149739404a73c202b48a33bf6dd2af4bd9b0.tar.gz"
+			},
+			{
+				"hash": "gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ",
+				"manifest": "build.zig.zon",
+				"name": "gobject",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/gobject-2026-10-02-38-1.tar.zst"
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "dcimgui",
+				"path": "./pkg/dcimgui",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "fontconfig",
+				"path": "./pkg/fontconfig",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "freetype",
+				"path": "./pkg/freetype",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "gtk4_layer_shell",
+				"path": "./pkg/gtk4-layer-shell",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "harfbuzz",
+				"path": "./pkg/harfbuzz",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "highway",
+				"path": "./pkg/highway",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "libintl",
+				"path": "./pkg/libintl",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "libpng",
+				"path": "./pkg/libpng",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "macos",
+				"path": "./pkg/macos",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "oniguruma",
+				"path": "./pkg/oniguruma",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "opengl",
+				"path": "./pkg/opengl",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "sentry",
+				"path": "./pkg/sentry",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "simdutf",
+				"path": "./pkg/simdutf",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "wuffs",
+				"path": "./pkg/wuffs",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "zlib",
+				"path": "./pkg/zlib",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "glslang",
+				"path": "./pkg/glslang",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "spirv_cross",
+				"path": "./pkg/spirv-cross",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t",
+				"manifest": "build.zig.zon",
+				"name": "wayland",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/wayland-9cb3d7aa9dc995ffafdbdef7ab86a949d0fb0e7d.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA",
+				"manifest": "build.zig.zon",
+				"name": "wayland_protocols",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs",
+				"manifest": "build.zig.zon",
+				"name": "plasma_wayland_protocols",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/plasma_wayland_protocols-12207e0851c12acdeee0991e893e0132fc87bb763969a585dc16ecca33e88334c566.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x",
+				"manifest": "build.zig.zon",
+				"name": "jetbrains_mono",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/JetBrainsMono-2.304.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s",
+				"manifest": "build.zig.zon",
+				"name": "nerd_fonts_symbols_only",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/NerdFontsSymbolsOnly-3.4.0.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "apple_sdk",
+				"path": "./pkg/apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "build.zig.zon",
+				"name": "android_ndk",
+				"path": "./pkg/android-ndk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE",
+				"manifest": "build.zig.zon",
+				"name": "iterm2_themes",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/ghostty-themes-release-20261204-190047-9ad0646.tgz"
+			},
+			{
+				"hash": "N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ",
+				"manifest": "pkg/breakpad/build.zig.zon",
+				"name": "breakpad",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/breakpad-b99f444ba5f6b98cac261cbb391d8766b34a5918.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/breakpad/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr",
+				"manifest": "pkg/dcimgui/build.zig.zon",
+				"name": "bindings",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI",
+				"manifest": "pkg/dcimgui/build.zig.zon",
+				"name": "imgui",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/dcimgui/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/dcimgui/build.zig.zon",
+				"name": "freetype",
+				"path": "../freetype",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/dcimgui/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ",
+				"manifest": "pkg/fontconfig/build.zig.zon",
+				"name": "fontconfig",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ.tar.xz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/fontconfig/build.zig.zon",
+				"name": "freetype",
+				"path": "../freetype",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/fontconfig/build.zig.zon",
+				"name": "libxml2",
+				"path": "../libxml2",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/fontconfig/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub",
+				"manifest": "pkg/freetype/build.zig.zon",
+				"name": "freetype",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/freetype-1220b81f6ecfb3fd222f76cf9106fecfa6554ab07ec7fdc4124b9bb063ae2adf969d.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/freetype/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/freetype/build.zig.zon",
+				"name": "libpng",
+				"path": "../libpng",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/freetype/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/freetype/build.zig.zon",
+				"name": "zlib",
+				"path": "../zlib",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy",
+				"manifest": "pkg/glslang/build.zig.zon",
+				"name": "glslang",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/glslang-12201278a1a05c0ce0b6eb6026c65cd3e9247aa041b1c260324bf29cee559dd23ba1.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/glslang/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/glslang/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/gtk4-layer-shell/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr",
+				"manifest": "pkg/gtk4-layer-shell/build.zig.zon",
+				"name": "gtk4_layer_shell",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/gtk4-layer-shell-1.1.0.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S",
+				"manifest": "pkg/gtk4-layer-shell/build.zig.zon",
+				"name": "wayland_protocols",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/wayland-protocols-258d8f88f2c8c25a830c6316f87d23ce1a0f12d9.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G",
+				"manifest": "pkg/harfbuzz/build.zig.zon",
+				"name": "harfbuzz",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/harfbuzz-11.0.0.tar.xz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/harfbuzz/build.zig.zon",
+				"name": "freetype",
+				"path": "../freetype",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/harfbuzz/build.zig.zon",
+				"name": "macos",
+				"path": "../macos",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/harfbuzz/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/harfbuzz/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE",
+				"manifest": "pkg/highway/build.zig.zon",
+				"name": "highway",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/highway/build.zig.zon",
+				"name": "android_ndk",
+				"path": "../android-ndk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/highway/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-",
+				"manifest": "pkg/libintl/build.zig.zon",
+				"name": "gettext",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/gettext-0.24.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/libintl/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD",
+				"manifest": "pkg/libpng/build.zig.zon",
+				"name": "libpng",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/libpng-1220aa013f0c83da3fb64ea6d327f9173fa008d10e28bc9349eac3463457723b1c66.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/libpng/build.zig.zon",
+				"name": "zlib",
+				"path": "../zlib",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/libpng/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK",
+				"manifest": "pkg/libxml2/build.zig.zon",
+				"name": "libxml2",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/libxml2-2.11.5.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/macos/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/macos/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c",
+				"manifest": "pkg/oniguruma/build.zig.zon",
+				"name": "oniguruma",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/oniguruma-1220c15e72eadd0d9085a8af134904d9a0f5dfcbed5f606ad60edc60ebeccd9706bb.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/oniguruma/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/oniguruma/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/opengl/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG",
+				"manifest": "pkg/sentry/build.zig.zon",
+				"name": "sentry",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/sentry-1220446be831adcca918167647c06c7b825849fa3fba5f22da394667974537a9c77e.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/sentry/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/sentry/build.zig.zon",
+				"name": "breakpad",
+				"path": "../breakpad",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/sentry/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/simdutf/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/simdutf/build.zig.zon",
+				"name": "android_ndk",
+				"path": "../android-ndk",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv",
+				"manifest": "pkg/spirv-cross/build.zig.zon",
+				"name": "spirv_cross",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/spirv_cross-1220fb3b5586e8be67bc3feb34cbe749cf42a60d628d2953632c2f8141302748c8da.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/spirv-cross/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/spirv-cross/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/translate-c/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			},
+			{
+				"hash": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+				"manifest": "pkg/translate-c/build.zig.zon",
+				"name": "translate_c",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/wuffs/build.zig.zon",
+				"name": "translate_c",
+				"path": "../translate-c",
+				"url": null
+			},
+			{
+				"hash": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
+				"manifest": "pkg/wuffs/build.zig.zon",
+				"name": "wuffs",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc",
+				"manifest": "pkg/wuffs/build.zig.zon",
+				"name": "pixels",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/pixels-12207ff340169c7d40c570b4b6a97db614fe47e0d83b5801a932dcd44917424c8806.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o",
+				"manifest": "pkg/zlib/build.zig.zon",
+				"name": "zlib",
+				"path": null,
+				"url": "https://deps.files.ghostty.org/zlib-1220fed0c74e1019b3ee29edae2051788b080cd96e90d56836eea857b0b966742efb.tar.gz"
+			},
+			{
+				"hash": null,
+				"manifest": "pkg/zlib/build.zig.zon",
+				"name": "apple_sdk",
+				"path": "../apple-sdk",
+				"url": null
+			}
+		],
+		"evidence": "executed",
+		"manifests": [
+			{
+				"path": "build.zig.zon",
+				"sha256": "b2ca77faefaa7c3e289278d6ff3d713a81764c90ee4286bd1e1f4ad48806afe8"
+			},
+			{
+				"path": "pkg/afl++/build.zig.zon",
+				"sha256": "72054806bf2d77e23f6060d4fc18807a9ec2d1d5aa0dbe37cc139eed8e568181"
+			},
+			{
+				"path": "pkg/android-ndk/build.zig.zon",
+				"sha256": "5ffc22cbee45082cb8c14976dd5c6538530d6c28cd24014b9f426c6ccc3e70c0"
+			},
+			{
+				"path": "pkg/apple-sdk/build.zig.zon",
+				"sha256": "473c60330a7a4269a4a74575afcba2eb7fbb20592507eb7033e58629c89ab812"
+			},
+			{
+				"path": "pkg/breakpad/build.zig.zon",
+				"sha256": "ea0f0b84ffb8e90a233fa996b8d424da4351b2dd00e3508a80bfeef6c7510c46"
+			},
+			{
+				"path": "pkg/dcimgui/build.zig.zon",
+				"sha256": "056cece46567b865aa194cfb09fe3d0c07ed7ab52b290e39da84e9f1d30aa5a0"
+			},
+			{
+				"path": "pkg/fontconfig/build.zig.zon",
+				"sha256": "bb3dd28842f401ff23403be2ed50bca5cd48d4aefe27a46f52f4da91e114fce1"
+			},
+			{
+				"path": "pkg/freetype/build.zig.zon",
+				"sha256": "46ce4eb4a795e07ac2b89fd2a648fa23e651aedf940e28c9c4e57f9e0afce325"
+			},
+			{
+				"path": "pkg/glslang/build.zig.zon",
+				"sha256": "e96bca94611b932cb2106d2e4931d945688137049e11e052e36745cbab74ff65"
+			},
+			{
+				"path": "pkg/gtk4-layer-shell/build.zig.zon",
+				"sha256": "4266aea96d971139a5582137eaf791a02fb752d06b1eb10d6f08b4e4536b16bb"
+			},
+			{
+				"path": "pkg/harfbuzz/build.zig.zon",
+				"sha256": "44a91d0e5b1dde44f39bd5b76ce19ec2edb82160cf4a889f1a6d378c990274a8"
+			},
+			{
+				"path": "pkg/highway/build.zig.zon",
+				"sha256": "329b4bfe1b0b5183fe6933f27e6375240623581f5603b3332a68f742d6472d72"
+			},
+			{
+				"path": "pkg/libintl/build.zig.zon",
+				"sha256": "63c216f3e46c96a41f791f59ab86194acf270d758aec4cc2248e8d604f7e1084"
+			},
+			{
+				"path": "pkg/libpng/build.zig.zon",
+				"sha256": "4546494e09ee5459dca7caf363521545d96aaff65d07d84ab22b74ee80a9e4de"
+			},
+			{
+				"path": "pkg/libxml2/build.zig.zon",
+				"sha256": "2d9ad897f7942d2ba4079a4d9e724afdb9fb4c73740deed3e78edd3c96cd7703"
+			},
+			{
+				"path": "pkg/macos/build.zig.zon",
+				"sha256": "d9d9f1c74b7ddfdd40a4dfa1cf797e95b1e994bb1d21886d9e4535c03ddf5905"
+			},
+			{
+				"path": "pkg/oniguruma/build.zig.zon",
+				"sha256": "bc851cd6de7c55484822ee8eb45651885717940bc66c5d1a7a3150f0803f91af"
+			},
+			{
+				"path": "pkg/opengl/build.zig.zon",
+				"sha256": "cdbe7f09a1b84e8af5913da6d0c1313f4ea21e8a6bf1f3cd73149d5c60a98991"
+			},
+			{
+				"path": "pkg/sentry/build.zig.zon",
+				"sha256": "b886bca5ec8f6cf6bfcc708d73d2916e09b4cf87f9fcc11c67b40693d522707a"
+			},
+			{
+				"path": "pkg/simdutf/build.zig.zon",
+				"sha256": "7e629fb3d3e44acb066c59284cc9290a26c0e8a93f3c4d1ad956e241fc3b0da7"
+			},
+			{
+				"path": "pkg/spirv-cross/build.zig.zon",
+				"sha256": "d621b343a61d048b9bcdec6c2d55f67adbd769af8056574d56d105f8d1efe97c"
+			},
+			{
+				"path": "pkg/translate-c/build.zig.zon",
+				"sha256": "f32900c14be6719f2e760ff0438193c1d18dacf2d59603ad0a7e331fda9fb148"
+			},
+			{
+				"path": "pkg/wuffs/build.zig.zon",
+				"sha256": "b18c8951c31ed7f57a22ae5c038d62ce351fb2419c3214628cffc66fb0f0a224"
+			},
+			{
+				"path": "pkg/zlib/build.zig.zon",
+				"sha256": "c29768c0913eab0f7f25c000c77b8f8ef92b423a9744bf656445e9e902c12f81"
+			}
+		],
+		"minimum_zig_version": "0.17.0",
+		"package_version": "1.4.1-dev",
+		"repo": "https://github.com/ghostty-org/ghostty.git",
+		"source_archive_sha256": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938",
+		"source_archive_url": "https://github.com/ghostty-org/ghostty/archive/9564c9eda70cfff47542c78a53f4cfaeff635c49.tar.gz",
+		"sparkle_spm_requirement": "exactVersion 2.9.6"
+	},
+	"libghostty_vt": {
+		"artifacts": [
+			{
+				"name": "ghostty-vt-1.0.2-aarch64-windows-gnu.zip",
+				"sha256": "463f092cd94540580b1e4d3b3e57661b60eceafbf9f74f53ecb2db5eb05cbdd9"
+			},
+			{
+				"name": "ghostty-vt-1.0.2-small.wasm",
+				"sha256": "db63f0ed3525b5b562bdc80158bdca2bbdc1e978f8db5baf28d0db56b3fbdc2a"
+			},
+			{
+				"name": "ghostty-vt-1.0.2-x86_64-windows-gnu.zip",
+				"sha256": "f16ec4c167631e7feb24b9793d1f4b8e9b922e959c900dee984b111bb94a8fa8"
+			},
+			{
+				"name": "ghostty-vt-1.0.2.wasm",
+				"sha256": "96b619798ad941835cb29326182a46fd68a0aa948ee13c1b16e9bae9d1c84031"
+			},
+			{
+				"name": "ghostty-vt-1.0.2.xcframework.zip",
+				"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+			},
+			{
+				"name": "libghostty-vt-1.0.2-deps.tar.gz",
+				"sha256": "c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d"
+			},
+			{
+				"name": "libghostty-vt-1.0.2-docs.zip",
+				"sha256": "5bebdbcd21c5ffe512fcdcc1a0cab1dd7485ce74581d70d77f50c07da5091eeb"
+			},
+			{
+				"name": "libghostty-vt-1.0.2.tar.gz",
+				"sha256": "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e"
+			}
+		],
+		"commit": "573c4a21e02311ae87844af26b6a7a179f82858e",
+		"docs_version": "1.0.2",
+		"evidence": "executed",
+		"relation_to_engine_pin": "ancestor",
+		"release_dir": "https://release.files.ghostty.org/libghostty-vt/1.0.2/",
+		"sha256sums_sha256": "1d898a3addba3e69014768eddbb3450eed242c87c563e2f43eaf573acc449f62",
+		"signature": {
+			"public_key": "RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV",
+			"public_key_source": "https://lib.ghostty.org/vt/installing.html",
+			"status": "verified",
+			"tool": "minisign 2.0.0",
+			"trusted_comment": "timestamp:1795545329\tfile:SHA256SUMS\thashed"
+		},
+		"tag": "vt-1.0.2",
+		"tag_object": "4e09d42384dfb538e2700ac31d9ba8568dfc7bc5",
+		"version": "1.0.2"
+	},
+	"machine": {
+		"chip": "Apple M5 Max",
+		"cores": {
+			"levels": [
+				{
+					"name": "Super",
+					"physical_cpus": 6
+				},
+				{
+					"name": "Performance",
+					"physical_cpus": 12
+				}
+			],
+			"total": 18
+		},
+		"evidence": "executed",
+		"macos": {
+			"build": "26B131",
+			"matches_release_build_machine": true,
+			"version": "27.2.1"
+		},
+		"memory_bytes": 38654705664,
+		"model": "Mac17,6"
+	},
+	"release": {
+		"dmg_sha256_verified": true,
+		"evidence": "executed",
+		"min_os": "27.0",
+		"record_commit": "dd5d8acd5ef655be607070bd2ec34fa23d2a57ad",
+		"record_path": "public/stable/version.json",
+		"sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"url": "https://github.com/8bittts/yenchat/releases/download/v1.313/yen-1313.dmg",
+		"version": "1.313"
+	},
+	"schema": 1,
+	"sparkle": {
+		"bundled_version": "2.9.6",
+		"cli_tools": {
+			"binary_sha256": "9c78b2046e7637efeb8ca505d63170bc1557651925dbbfd45ac236845732b05a",
+			"build": "2065",
+			"source": "https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz",
+			"version": "2.10.1"
+		},
+		"evidence": "executed",
+		"revision": "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a",
+		"spm_requirement": "exactVersion 2.9.6"
+	},
+	"toolchain": {
+		"bun": "1.4.5",
+		"evidence": "executed",
+		"release_info_plist": {
+			"BuildMachineOSBuild": "26B131",
+			"DTSDKBuild": "26B118",
+			"DTSDKName": "macosx27.2",
+			"DTXcode": "2720",
+			"DTXcodeBuild": "27B52"
+		},
+		"sdk": {
+			"build": "26B118",
+			"matches_release": true,
+			"version": "27.2"
+		},
+		"swift": "6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+		"xcode": {
+			"build": "27B52",
+			"matches_release": true,
+			"version": "27.2"
+		},
+		"zig": {
+			"matches_minimum": true,
+			"version": "0.17.0"
+		}
+	},
+	"vendors": {
+		"btop": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.btop-baseline",
+			"last_sync": "2026-10-25",
+			"output_sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18",
+			"provenance_verification": "github-commit-bound-archive",
+			"source_archive_url": "https://github.com/aristocratos/btop/archive/cf1da5900b1e9eaa1c20fd7148dd812b43340b8a.tar.gz",
+			"source_commit": "cf1da5900b1e9eaa1c20fd7148dd812b43340b8a",
+			"source_tarball_sha256": "84f8e744785eb29fe5e5c13936dbf9f39bdb3c1c5cc28ec994ddb74529d91190",
+			"upstream_repo": "https://github.com/aristocratos/btop",
+			"upstream_version": "v1.4.8"
+		},
+		"fastfetch": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.fastfetch-baseline",
+			"companion_output_sha256": "none",
+			"last_sync": "2026-11-28",
+			"output_sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6",
+			"output_verification": "verified",
+			"provenance_verification": "github-release-asset-digests",
+			"source_api_sha256_arm64": "6da1b4fc3bc6276f962cd2d10ff237e1ddc2d356a5da8908db8208e330faa415",
+			"source_asset_arm64": "fastfetch-macos-universal.tar.gz",
+			"source_checksums_file": "sha256sums.txt",
+			"source_checksums_sha256": "93c9a866598a7d0b8d31b0bea4a1b22373456e69c2c2ca9e5234e4f0fe22cb93",
+			"source_sha256_arm64": "6da1b4fc3bc6276f962cd2d10ff237e1ddc2d356a5da8908db8208e330faa415",
+			"upstream_repo": "https://github.com/fastfetch-cli/fastfetch",
+			"upstream_version": "2.72.0"
+		},
+		"fd": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.fd-baseline",
+			"companion_output_sha256": "none",
+			"last_sync": "2026-11-07",
+			"output_sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791",
+			"output_verification": "verified",
+			"provenance_verification": "github-release-asset-digests",
+			"source_api_sha256_arm64": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+			"source_asset_arm64": "fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+			"source_checksums_file": "none",
+			"source_checksums_sha256": "none",
+			"source_sha256_arm64": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+			"upstream_repo": "https://github.com/sharkdp/fd",
+			"upstream_version": "v10.5.2"
+		},
+		"ghostty": {
+			"baseline_path": "yen-terminal/.ghostty-baseline",
+			"last_sync": "2026-12-05",
+			"provenance_recorded_at_utc": "2026-12-06T04:51:37Z",
+			"provenance_verification": "github-verified-commit",
+			"source_archive_sha256": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938",
+			"source_archive_url": "https://github.com/ghostty-org/ghostty/archive/9564c9eda70cfff47542c78a53f4cfaeff635c49.tar.gz",
+			"upstream_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+			"upstream_repo": "https://github.com/ghostty-org/ghostty.git",
+			"upstream_version": "9564c9eda70cfff47542c78a53f4cfaeff635c49"
+		},
+		"lazygit": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.lazygit-baseline",
+			"companion_output_sha256": "none",
+			"last_sync": "2026-12-02",
+			"output_sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7",
+			"output_verification": "verified",
+			"provenance_verification": "github-release-asset-digests",
+			"source_api_sha256_arm64": "aa022063125f758ba32acde9f983d86cf61ed29251bc591e15c663ff9db97f08",
+			"source_asset_arm64": "lazygit_0.67.0_darwin_arm64.tar.gz",
+			"source_checksums_file": "checksums.txt",
+			"source_checksums_sha256": "40291c60986829f67cb9db794bd4d4c239cdf88e622c2a0b589bae0d7f3c658a",
+			"source_sha256_arm64": "aa022063125f758ba32acde9f983d86cf61ed29251bc591e15c663ff9db97f08",
+			"upstream_repo": "https://github.com/jesseduffield/lazygit",
+			"upstream_version": "v0.67.0"
+		},
+		"ripgrep": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.ripgrep-baseline",
+			"companion_output_sha256": "none",
+			"last_sync": "2026-11-22",
+			"output_sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
+			"output_verification": "verified",
+			"provenance_verification": "github-release-asset-digests",
+			"source_api_sha256_arm64": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+			"source_asset_arm64": "ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+			"source_checksums_file": "none",
+			"source_checksums_sha256": "none",
+			"source_sha256_arm64": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+			"upstream_repo": "https://github.com/BurntSushi/ripgrep",
+			"upstream_version": "16.0.0"
+		},
+		"yazi": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.yazi-baseline",
+			"companion_output_sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f",
+			"last_sync": "2026-09-01",
+			"output_sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff",
+			"output_verification": "verified",
+			"provenance_verification": "github-release-asset-digests",
+			"source_api_sha256_arm64": "3921182a21cceb0a505e5dac578e1487d48104caa5f114e9f8adf40b5a7289a9",
+			"source_asset_arm64": "yazi-aarch64-apple-darwin.zip",
+			"source_checksums_file": "none",
+			"source_checksums_sha256": "none",
+			"source_sha256_arm64": "3921182a21cceb0a505e5dac578e1487d48104caa5f114e9f8adf40b5a7289a9",
+			"upstream_repo": "https://github.com/sxyazi/yazi",
+			"upstream_version": "v26.9.1"
+		},
+		"zmx": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.zmx-baseline",
+			"build_input_id": "engine-9564c9eda70c-f68d81def9874536",
+			"build_method": "zig build against the vendored engine",
+			"last_sync": "2026-11-24",
+			"output_sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
+			"provenance_verification": "github-commit-bound-archive",
+			"source_archive_url": "https://github.com/neurosnap/zmx/archive/89bced5a36a3d10baabeeb30582bf1776671ea40.tar.gz",
+			"source_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40",
+			"source_tarball_sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7",
+			"upstream_repo": "https://github.com/neurosnap/zmx",
+			"upstream_version": "v1.0.2"
+		}
+	},
+	"zmx": {
+		"baseline": {
+			"architecture": "arm64",
+			"baseline_path": "yen-terminal/.zmx-baseline",
+			"build_input_id": "engine-9564c9eda70c-f68d81def9874536",
+			"build_method": "zig build against the vendored engine",
+			"last_sync": "2026-11-24",
+			"output_sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
+			"provenance_verification": "github-commit-bound-archive",
+			"source_archive_url": "https://github.com/neurosnap/zmx/archive/89bced5a36a3d10baabeeb30582bf1776671ea40.tar.gz",
+			"source_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40",
+			"source_tarball_sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7",
+			"upstream_repo": "https://github.com/neurosnap/zmx",
+			"upstream_version": "v1.0.2"
+		},
+		"bundled_uuid": "94D7B6F7-EBE6-3278-8C40-4808B21FB20C",
+		"evidence": "executed",
+		"vendored_output_uuid": "94D7B6F7-EBE6-3278-8C40-4808B21FB20C",
+		"vendored_output_uuid_matches_bundle": true
+	}
+}

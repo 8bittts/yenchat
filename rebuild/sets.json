@@ -1,0 +1,26 @@
+{
+	"sets": [
+		{
+			"description": "One row per upstream commit between the latest libghostty-vt release tag and the engine pin that touches the VT library paths (rebuild/upstream-vt-commits.json).",
+			"enums": {
+				"side": [
+					"pin-only",
+					"release-only"
+				]
+			},
+			"fields": [
+				"classification",
+				"commit",
+				"effect",
+				"landing",
+				"paths",
+				"side",
+				"subject"
+			],
+			"file": "rows/upstream-vt.jsonl",
+			"id_prefix": "VTC",
+			"kind": "acceptance",
+			"name": "upstream-vt"
+		}
+	]
+}

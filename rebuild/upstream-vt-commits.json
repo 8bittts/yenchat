@@ -1,0 +1,240 @@
+{
+	"commits": [
+		{
+			"commit": "38cc65712981650ee9ae37f3f498706ef1012a62",
+			"landing": "38cc65712981650ee9ae37f3f498706ef1012a62",
+			"landing_subject": "terminal: rename isPromptClickMoveCell to ignoreCellForPromptClick",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/Screen.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: rename isPromptClickMoveCell to ignoreCellForPromptClick"
+		},
+		{
+			"commit": "1cc29db489e0c6522bd2902f5ecf39e5e4b253c4",
+			"landing": "1cc29db489e0c6522bd2902f5ecf39e5e4b253c4",
+			"landing_subject": "terminal: count a wide character once when clicking to move at a prompt",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/Screen.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: count a wide character once when clicking to move at a prompt"
+		},
+		{
+			"commit": "dadd9bd857a4c75e795b4fc2d4b10d56c4ab38b9",
+			"landing": "55d44cc15c30ff4a2659040a4bbba2b8fb765a01",
+			"landing_subject": "terminal: size a moved reflow row's page from the page it left (#15444)",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/PageList.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: build the moved row's capacity in a labeled block"
+		},
+		{
+			"commit": "dd63f6986ebfa7e4c9fc9de0673f0df7fdd79b5f",
+			"landing": "dd63f6986ebfa7e4c9fc9de0673f0df7fdd79b5f",
+			"landing_subject": "terminal/kitty: check the first chunk and return OutOfMemory",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/kitty/graphics_exec.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal/kitty: check the first chunk and return OutOfMemory"
+		},
+		{
+			"commit": "7e87c995ddfc67c57adbb91c9a8ac77696c9dafc",
+			"landing": "7e87c995ddfc67c57adbb91c9a8ac77696c9dafc",
+			"landing_subject": "terminal/kitty: apply the storage limit while chunks arrive",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/kitty/graphics_exec.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal/kitty: apply the storage limit while chunks arrive"
+		},
+		{
+			"commit": "b3210e27a30ea69bbf490397411f1104ad8fc892",
+			"landing": "b3210e27a30ea69bbf490397411f1104ad8fc892",
+			"landing_subject": "terminal: keep clear and Cmd+K from scrolling the screen into scrollback",
+			"other_paths": 1,
+			"paths": [
+				"src/terminal/Terminal.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: keep clear and Cmd+K from scrolling the screen into scrollback"
+		},
+		{
+			"commit": "9f5ca91112c9775dd7e6f288ee23b77c8b5ecaff",
+			"landing": "55d44cc15c30ff4a2659040a4bbba2b8fb765a01",
+			"landing_subject": "terminal: size a moved reflow row's page from the page it left (#15444)",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/PageList.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: size a moved reflow row's page from the page it left"
+		},
+		{
+			"commit": "4289e2c5227caea972ab672122344a908948873f",
+			"landing": "a3d8530d2fb3d4ccef551cd92f2267d2daa0c267",
+			"landing_subject": "gtk: implement GtkAccessibleText for the terminal surface (#13779)",
+			"other_paths": 9,
+			"paths": [
+				"src/unicode/utf8.zig"
+			],
+			"side": "pin-only",
+			"subject": "a11y: shorten the comments and name the offset units"
+		},
+		{
+			"commit": "e50f72233ae04c27a2daaafc3c041389e192b4eb",
+			"landing": "a3d8530d2fb3d4ccef551cd92f2267d2daa0c267",
+			"landing_subject": "gtk: implement GtkAccessibleText for the terminal surface (#13779)",
+			"other_paths": 2,
+			"paths": [
+				"src/unicode/utf8.zig"
+			],
+			"side": "pin-only",
+			"subject": "a11y: drop redundant casts and look-alike characters from the tests"
+		},
+		{
+			"commit": "860b6c7f62c33749b308173159e9f40866b3b1a1",
+			"landing": "a3d8530d2fb3d4ccef551cd92f2267d2daa0c267",
+			"landing_subject": "gtk: implement GtkAccessibleText for the terminal surface (#13779)",
+			"other_paths": 0,
+			"paths": [
+				"src/simd/utf8_count.zig",
+				"src/unicode/utf8.zig"
+			],
+			"side": "pin-only",
+			"subject": "unicode: require valid UTF-8 in countUtf8 and count with std"
+		},
+		{
+			"commit": "5acb04d3af8b89539851633f22059bc3f9597fb6",
+			"landing": "a3d8530d2fb3d4ccef551cd92f2267d2daa0c267",
+			"landing_subject": "gtk: implement GtkAccessibleText for the terminal surface (#13779)",
+			"other_paths": 3,
+			"paths": [
+				"src/unicode/main.zig",
+				"src/unicode/utf8.zig"
+			],
+			"side": "pin-only",
+			"subject": "unicode: move the generic UTF-8 codepoint helpers out of a11y"
+		},
+		{
+			"commit": "97518dc9dbf30e330bbc319e79ad2f4fcdd2c1e2",
+			"landing": "a3d8530d2fb3d4ccef551cd92f2267d2daa0c267",
+			"landing_subject": "gtk: implement GtkAccessibleText for the terminal surface (#13779)",
+			"other_paths": 4,
+			"paths": [
+				"src/simd/main.zig",
+				"src/simd/utf8_count.cpp",
+				"src/simd/utf8_count.zig"
+			],
+			"side": "pin-only",
+			"subject": "a11y: add the accessibility text snapshot and its offset math"
+		},
+		{
+			"commit": "e86374ce0dfb636ff0b59841129f8c552d821078",
+			"landing": "61615615db7a6908a5e91d4eee14bce34f30bdf5",
+			"landing_subject": "apprt/gtk: implement toggle_background_opacity action (#15397)",
+			"other_paths": 2,
+			"paths": [
+				"src/input/Binding.zig"
+			],
+			"side": "pin-only",
+			"subject": "apprt/gtk: implement toggle_background_opacity action"
+		},
+		{
+			"commit": "2886e02817dbf699d4eb877c8af3c8dc1ada9de0",
+			"landing": "bea8a51681a93ddd8e9e6364ed4729d715e88bd1",
+			"landing_subject": "terminal/kitty: drag and drop drag source (#15307)",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/Terminal.zig",
+				"src/terminal/kitty/dnd.zig",
+				"src/terminal/kitty/dnd_drag.zig",
+				"src/terminal/kitty/dnd_state.zig",
+				"src/terminal/kitty/dnd_test.zig",
+				"src/terminal/stream_terminal.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal/kitty: let the embedder set the drag memory limits"
+		},
+		{
+			"commit": "f4150d54d254e2363123bb9c6d7f8ea377959a3a",
+			"landing": "bea8a51681a93ddd8e9e6364ed4729d715e88bd1",
+			"landing_subject": "terminal/kitty: drag and drop drag source (#15307)",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/kitty/dnd.zig",
+				"src/terminal/kitty/dnd_drag.zig",
+				"src/terminal/kitty/dnd_test.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal/kitty: limit buffered drag data across all MIME types"
+		},
+		{
+			"commit": "c83edf15b4db2509acbef503236dd5fbe17fb2a5",
+			"landing": "bea8a51681a93ddd8e9e6364ed4729d715e88bd1",
+			"landing_subject": "terminal/kitty: drag and drop drag source (#15307)",
+			"other_paths": 0,
+			"paths": [
+				"src/simd/base64.zig",
+				"src/terminal/c/terminal.zig",
+				"src/terminal/dnd.zig",
+				"src/terminal/kitty/dnd.zig",
+				"src/terminal/kitty/dnd_drag.zig",
+				"src/terminal/kitty/dnd_embed.zig",
+				"src/terminal/kitty/dnd_state.zig",
+				"src/terminal/kitty/dnd_test.zig",
+				"src/terminal/stream_terminal.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal/kitty: drag and drop drag source"
+		},
+		{
+			"commit": "b445ef1967621c9bde7c053dea4215094ab3b4b0",
+			"landing": "c50ec0bb5549bcca37d8ea6f078676fa99734ea8",
+			"landing_subject": "terminal: HTML formatter only links allowlist of OSC 8 URI schemes (#15347)",
+			"other_paths": 0,
+			"paths": [
+				"src/terminal/formatter.zig"
+			],
+			"side": "pin-only",
+			"subject": "terminal: HTML formatter only links allowlist of OSC 8 URI schemes"
+		},
+		{
+			"commit": "64a6fedfd26d1fa687733f9f411db5eb8e205ebe",
+			"landing": "64a6fedfd26d1fa687733f9f411db5eb8e205ebe",
+			"landing_subject": "bump for lib-vt 1.0.3-dev",
+			"other_paths": 2,
+			"paths": [
+				"include/ghostty/vt/version.h"
+			],
+			"side": "pin-only",
+			"subject": "bump for lib-vt 1.0.3-dev"
+		}
+	],
+	"count": 18,
+	"endpoints": {
+		"merge_base": "573c4a21e02311ae87844af26b6a7a179f82858e",
+		"pin": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+		"relation": "release-tag-is-ancestor-of-pin",
+		"release_commit": "573c4a21e02311ae87844af26b6a7a179f82858e",
+		"release_tag": "vt-1.0.2"
+	},
+	"evidence": "executed",
+	"merge_resolution_count": 0,
+	"merge_resolutions": [],
+	"method": "git rev-list --full-history --no-merges <merge-base>..<end> -- <paths>, plus merges whose --cc diff touches <paths>",
+	"paths": [
+		"include/ghostty/vt",
+		"src/input",
+		"src/simd",
+		"src/terminal",
+		"src/unicode"
+	]
+}

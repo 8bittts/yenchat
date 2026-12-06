@@ -1,0 +1,166 @@
+{
+	"capture": {
+		"evidence": "executed",
+		"isolation_proof": "pending: Phase 2 has not run, so this capture is provisional",
+		"kind": "runtime",
+		"provisional": true,
+		"script": "scripts/rebuild/04-capture-runtime.ts"
+	},
+	"cleanup": {
+		"descendants_left": 0,
+		"preferences_restored": true,
+		"stopped_by": "applescript-quit",
+		"yenverify_left": 0
+	},
+	"copy": {
+		"built_by": "scripts/manual/18-make-verify-copy.sh",
+		"bundle_identifier": "com.yenchat.yenverify",
+		"executable": "yenverify",
+		"source_dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443"
+	},
+	"fixture": {
+		"config": [
+			"confirm-close-surface = false",
+			"window-save-state = never"
+		],
+		"home": "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp)",
+		"persistent_sessions": "off: the verify copy keeps sessions only when its preference is set, and this run sets none",
+		"zdotdir": "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc"
+	},
+	"launch": {
+		"executable_in_copy": true,
+		"front_app_after": "com.yenchat.yen",
+		"front_app_before": "com.yenchat.yen",
+		"launched": true,
+		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
+		"probe_completed": true,
+		"window_created": true
+	},
+	"operator_state": {
+		"changed_paths": 0,
+		"digest_after": "92b86e3e5bef8c400c30e4e32a1d2fd4b138379249049ecb98bdfe19cd97015e",
+		"digest_before": "92b86e3e5bef8c400c30e4e32a1d2fd4b138379249049ecb98bdfe19cd97015e",
+		"entries": 5405,
+		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
+		"unchanged": true
+	},
+	"process": {
+		"descendants": [
+			"login",
+			"sleep",
+			"zsh",
+			"bash",
+			"(bash)"
+		],
+		"name": "yenverify"
+	},
+	"raw_manifest": [
+		{
+			"bytes": 0,
+			"name": "app-stderr.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 0,
+			"name": "app-stdout.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 3253,
+			"name": "verify-copy.log",
+			"sha256": "8cb18181937d83c60b56392c3a45485e45bd895ee08b453380c7cbd885a0cbbf"
+		},
+		{
+			"bytes": 0,
+			"name": "done",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 1926,
+			"name": "env.txt",
+			"sha256": "52cb741288320e19be161270bc6b31419de252802dc34829019bd7ace401d721"
+		},
+		{
+			"bytes": 99,
+			"name": "replies.txt",
+			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
+		},
+		{
+			"bytes": 109,
+			"name": "shell.txt",
+			"sha256": "0284983977a8a3847e8b4a526fb8235500e13f406688bff513672addd52c5aac"
+		}
+	],
+	"shell": {
+		"credential_names_seen": 0,
+		"environment_names": [
+			"CFFIXED_USER_HOME",
+			"COLORTERM",
+			"COMMAND_MODE",
+			"HOME",
+			"LANG",
+			"LOGNAME",
+			"MANPATH",
+			"OLDPWD",
+			"OSLogRateLimit",
+			"P1_OUT",
+			"PATH",
+			"PWD",
+			"SHELL",
+			"SHLVL",
+			"SSH_AUTH_SOCK",
+			"TERM",
+			"TERMINFO",
+			"TERM_PROGRAM",
+			"TERM_PROGRAM_VERSION",
+			"TMPDIR",
+			"USER",
+			"XDG_DATA_DIRS",
+			"XPC_FLAGS",
+			"XPC_SERVICE_NAME",
+			"YEN_BIN_DIR",
+			"YEN_IDE_LAST_STATUS",
+			"YEN_P1_RUN",
+			"YEN_RESOURCES_DIR",
+			"YEN_SHELL_FEATURES",
+			"YEN_SURFACE_ID",
+			"YEN_VERSION",
+			"YEN_WELCOME_SHOWN",
+			"ZDOTDIR",
+			"_",
+			"__CFBundleIdentifier",
+			"__CF_USER_TEXT_ENCODING"
+		],
+		"harness_canary_seen": false,
+		"identity": {
+			"COLORTERM": "truecolor",
+			"TERM": "xterm-yen",
+			"TERMINFO": "<verify-copy>/Contents/Resources/terminfo",
+			"TERM_PROGRAM": "yen",
+			"TERM_PROGRAM_VERSION": "1.313"
+		},
+		"interactive": true,
+		"login": true,
+		"replies": {
+			"da1": "\\x1b[?62;22;52c",
+			"da2": "\\x1b[>1;10;0c",
+			"xtversion": "\\x1bP>|yen 1.0.313\\x1b\\"
+		},
+		"size": {
+			"columns": 49,
+			"lines": 17
+		},
+		"tty": "/dev/ttys<N>",
+		"yen_precmd_loaded": true,
+		"yen_variables": {
+			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
+			"YEN_IDE_LAST_STATUS": "0",
+			"YEN_RESOURCES_DIR": "<verify-copy>/Contents/Resources/yen",
+			"YEN_SHELL_FEATURES": "cursor:blink,path,title",
+			"YEN_SURFACE_ID": "<uuid>",
+			"YEN_VERSION": "1.313",
+			"YEN_WELCOME_SHOWN": "1"
+		},
+		"zsh_version": "5.9"
+	}
+}
