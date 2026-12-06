@@ -1,0 +1,245 @@
+// Reviewed judgments for the Ghostty feature-baseline comparison
+// (`_docs/16-rebuild.md` → Ghostty feature baseline). `22-baseline-compare.ts`
+// gives each gap the first judgment whose `ids` name it, or else the family
+// judgment for its surface and gap. A gap with no judgment, or a judgment that
+// matches no gap, fails the comparison, so a new upstream gap needs a review.
+//
+// `decision` is `open` unless `_docs/04-security.md` → Ghostty Feature
+// Baseline already records the operator's opt-out. Never set `opted-out`
+// without that table row.
+
+export interface Judgment {
+	ids?: string[];
+	surface?: string;
+	gap?: string;
+	user_effect: string;
+	recommendation: "adopt" | "opt-out" | "not-applicable";
+	reasoning: string;
+	decision?: "open" | "opted-out" | "not-applicable";
+}
+
+const LAYOUT_IDS = [
+	"GFB-default-keybind.super-alt-0.2ed0d1bf",
+	"GFB-default-keybind.super-alt-1.324b715c",
+	"GFB-default-keybind.super-alt-2.54a873a1",
+	"GFB-default-keybind.super-alt-3.4cc43fa6",
+	"GFB-default-keybind.super-alt-4.050bb4fc",
+	"GFB-default-keybind.super-alt-5.d8ee474f",
+	"GFB-default-keybind.super-alt-6.64d7718c",
+	"GFB-default-keybind.super-alt-7.c0a4436e",
+	"GFB-default-keybind.super-alt-8.97f51b18",
+	"GFB-default-keybind.super-alt-9.1afab36c",
+];
+
+export const JUDGMENTS: Judgment[] = [
+	// Already opted out in the Ghostty Feature Baseline table.
+	{
+		ids: ["GFB-cli.boo", "GFB-cli.crash-report", "GFB-cli.show-config"],
+		user_effect:
+			"The action is missing from `yen +help` and refuses to run unless a tier variable is set.",
+		recommendation: "opt-out",
+		reasoning:
+			"The operator already opted out: the `+action` tiers hide support and internal actions (04-security.md table).",
+		decision: "opted-out",
+	},
+	{
+		ids: [
+			"GFB-app-intent.intent-KeybindIntent.b4de09fb",
+			"GFB-applescript.command-perform-action.6911a698",
+		],
+		user_effect:
+			"Shortcuts and AppleScript can run only allowlisted actions, not any keybind action string.",
+		recommendation: "opt-out",
+		reasoning:
+			"The operator already opted out: automation accepts only YEN's allowlist (04-security.md table).",
+		decision: "opted-out",
+	},
+	// Config defaults.
+	{
+		ids: ["GFB-config.copy-on-select"],
+		user_effect:
+			"A selection also lands on the system clipboard, not only the selection clipboard.",
+		recommendation: "opt-out",
+		reasoning:
+			"YEN chose `both` deliberately and Settings can write `false`; Ghostty's value stays one config line away.",
+	},
+	{
+		ids: ["GFB-config.macos-titlebar-style"],
+		user_effect:
+			"Windows open with native titlebar tabs instead of Ghostty's transparent titlebar.",
+		recommendation: "opt-out",
+		reasoning:
+			"YEN's horizontal titlebar tabs are a designed surface; Ghostty's style stays available by config.",
+	},
+	{
+		ids: ["GFB-config.term"],
+		user_effect:
+			"Shells see `TERM=xterm-yen`, which ncurses does not ship, so a remote host without YEN's terminfo falls back or fails.",
+		recommendation: "adopt",
+		reasoning:
+			"`xterm-ghostty` is in the ncurses database, so remote hosts and tools recognize it with no terminfo install.",
+	},
+	{
+		ids: ["GFB-config.window-save-state"],
+		user_effect:
+			"Windows and tabs always come back after a restart, even when macOS would not restore them.",
+		recommendation: "opt-out",
+		reasoning:
+			"Persistent sessions depend on restored windows; Ghostty's `default` stays available by config.",
+	},
+	// Config values the app ignores.
+	{
+		ids: ["GFB-config-value.auto-update-channel-read-by-the-app.d3eddaaa"],
+		user_effect:
+			"`auto-update-channel = tip` has no effect; YEN always follows its one release feed.",
+		recommendation: "opt-out",
+		reasoning:
+			"YEN publishes one signed stable feed and no tip channel to switch to.",
+	},
+	{
+		ids: [
+			"GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8",
+			"GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44",
+			"GFB-config-value.bell-features-audio.04eb21c0",
+		],
+		user_effect:
+			"`bell-features = audio` with `bell-audio-path` and `bell-audio-volume` plays nothing; a custom bell sound is lost.",
+		recommendation: "adopt",
+		reasoning:
+			"The port is a few lines in YEN's bell handler and restores a documented Ghostty option.",
+	},
+	{
+		ids: ["GFB-config-value.bell-features-system.4a0c158c"],
+		user_effect:
+			"`bell-features = system` does not play the macOS alert sound; YEN routes the bell through its notification policy.",
+		recommendation: "adopt",
+		reasoning:
+			"Ghostty's opt-in system beep should keep working beside YEN's notification routing.",
+	},
+	// Default keybinds YEN changes or adds.
+	{
+		ids: ["GFB-default-keybind.alt-space.2f22c9f4"],
+		user_effect:
+			"Option + Space starts dictation instead of reaching the terminal program.",
+		recommendation: "opt-out",
+		reasoning:
+			"Push-to-talk dictation is a fixed YEN shortcut by design, and Ghostty binds nothing there.",
+	},
+	{
+		ids: ["GFB-default-keybind.ctrl-backquote.63df797f"],
+		user_effect:
+			"Control + Backtick toggles the Quick Terminal from any app instead of reaching the terminal program.",
+		recommendation: "opt-out",
+		reasoning:
+			"A default Quick Terminal shortcut is documented YEN behavior and Ghostty ships none to conflict with.",
+	},
+	{
+		ids: ["GFB-default-keybind.shift-enter.0a5829b5"],
+		user_effect:
+			"Shift + Return sends a carriage return instead of Ghostty's encoded Shift + Return.",
+		recommendation: "opt-out",
+		reasoning:
+			"Agent CLIs rely on it today; 04-security.md already watches for first-class upstream behavior.",
+	},
+	{
+		ids: LAYOUT_IDS,
+		user_effect:
+			"Command + Option + digit applies a YEN layout instead of reaching the terminal program.",
+		recommendation: "opt-out",
+		reasoning:
+			"Ghostty binds nothing there, so YEN's layout shortcuts take no Ghostty default away.",
+	},
+	{
+		ids: [
+			"GFB-default-keybind.super-alt-shift-j.76d224cf",
+			"GFB-default-keybind.super-ctrl-shift-j.fa405b58",
+			"GFB-default-keybind.super-shift-j.4d54f9d9",
+			"GFB-default-keybind.super-alt-shift-u.6630feda",
+			"GFB-default-keybind.super-ctrl-shift-u.13f54974",
+			"GFB-default-keybind.super-shift-u.e819dfa7",
+		],
+		user_effect:
+			"Write Screen File moves from Command + Shift + J to Command + Shift + U, and J opens the Scratchpad.",
+		recommendation: "opt-out",
+		reasoning:
+			"The action keeps all three modes on a nearby key, and the Scratchpad needs a fixed key.",
+	},
+	{
+		ids: ["GFB-default-keybind.super-comma.1a9c80ab"],
+		user_effect:
+			"Command + Comma opens YEN Settings instead of opening the config file.",
+		recommendation: "opt-out",
+		reasoning:
+			"Settings is the macOS convention for that key, and the menu still opens the config file.",
+	},
+	{
+		ids: [
+			"GFB-default-keybind.super-shift-b.d7e892dd",
+			"GFB-default-keybind.super-shift-o.0527d0d9",
+			"GFB-default-keybind.super-shift-s.2666989c",
+		],
+		user_effect:
+			"Command + Shift + B, O and S run YEN features instead of reaching the terminal program.",
+		recommendation: "opt-out",
+		reasoning:
+			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away.",
+	},
+	// Menus.
+	{
+		ids: ["GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a"],
+		user_effect:
+			"There is no menu item that makes the app the default handler for terminal and shell-script files.",
+		recommendation: "adopt",
+		reasoning:
+			"The item is a one-click Ghostty feature with no YEN replacement.",
+	},
+	{
+		ids: ["GFB-menu.app-Secure-Keyboard-Entry.3b957740"],
+		user_effect:
+			"The menu item reads Encrypted Keyboard Entry, not the macOS name Secure Keyboard Entry; the action is the same.",
+		recommendation: "adopt",
+		reasoning: "Users and Apple's documentation search for the standard name.",
+	},
+	{
+		ids: ["GFB-menu.app-Preferences.ceb6b95e"],
+		user_effect:
+			"Preferences becomes Open Configuration File, and Settings opens YEN's Settings window.",
+		recommendation: "opt-out",
+		reasoning: "Both paths stay one click away under clearer names.",
+	},
+	{
+		ids: [
+			"GFB-menu.View-Change-Terminal-Title.67054a26",
+			"GFB-menu.View-Quick-Terminal.5b0a606c",
+		],
+		user_effect:
+			"The menu item has a different label; it runs the same action.",
+		recommendation: "opt-out",
+		reasoning: "A label change takes no feature away.",
+	},
+	{
+		ids: ["GFB-menu.Window-Use-as-Default.98f6ea58"],
+		user_effect:
+			"Use as Default is labeled Always Float on Top; it runs the same action.",
+		recommendation: "opt-out",
+		reasoning: "The YEN label says what the action does under Float on Top.",
+	},
+	{
+		ids: ["GFB-menu.Window-Bring-All-to-Front.f6cb1b79"],
+		user_effect:
+			"Bring All to Front runs YEN's own handler instead of the AppKit default.",
+		recommendation: "opt-out",
+		reasoning:
+			"The intent is the same; the signed-app check confirms it raises every terminal window.",
+	},
+	// Themes: one family.
+	{
+		surface: "theme",
+		gap: "lacks",
+		user_effect:
+			"`theme = <name>` fails for a Ghostty built-in theme YEN does not bundle; YEN ships a curated set.",
+		recommendation: "adopt",
+		reasoning:
+			"Bundling the full upstream theme set keeps every Ghostty config working while Settings shows the curated list.",
+	},
+];

@@ -211,3 +211,38 @@ bun scripts/rebuild/33-engine-classification.ts
 
 The probe runs only the host architecture's slice, so the `x86_64` slice is unverified.
 Engine behavior that no embedder symbol carries, such as the engine's own session and shell-integration patches, is outside these sets.
+
+## Ghostty feature baseline
+
+The Phase 1 comparison of YEN with a pristine Ghostty build at the engine pin; the baseline rule and the opt-out table live in [04-security.md](04-security.md#ghostty-feature-baseline).
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `rebuild/rows/baseline-ghostty.jsonl` (`GHB`) | Every user-facing item of pristine Ghostty: config keys with default and docs presence, config values the app reads, keybind actions, default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes | `scripts/rebuild/20-baseline-capture.ts` |
+| `rebuild/rows/baseline-yen.jsonl` (`YNB`) | The same surfaces of YEN 1.313, with `reachable: false` for an item YEN hides | `scripts/rebuild/20-baseline-capture.ts` |
+| `rebuild/captures/baseline-capture.json` | Per-app row counts, the CLI receipts (exit status, line count, SHA-256) and the tier probes | `scripts/rebuild/20-baseline-capture.ts` |
+| `rebuild/rows/ghostty-baseline.jsonl` (`GFB`) | One acceptance row per Ghostty item YEN lacks, hides or changes, with the user effect, a recommendation and the decision | `scripts/rebuild/22-baseline-compare.ts` |
+| `rebuild/ghostty-baseline-summary.json` | Identical, branded, lacks, hides, changes and YEN-only counts per surface | `scripts/rebuild/22-baseline-compare.ts` |
+
+The capture prefers what a built bundle reports: CLI listing actions run from an empty environment with a temporary home, the compiled `MainMenu.nib`, `Metadata.appintents` and the scripting dictionary, each labeled `executed`.
+It never launches either app's window.
+Swift-built menus and palette items, the YEN fixed shortcuts in `KeybindRegistry.swift`, config properties no Swift outside the config bridge reads, and Swift guards that narrow an item are `source-inspected`.
+The YEN side comes from the verified release DMG and this checkout's generated mirror and overlays, and the capture fails when the overlays changed since the reference app commit.
+
+A row's key is its surface and its name with the product name replaced, so `Make Ghostty the Default Terminal` and a YEN rename of it compare as one item; the same key follows `GFB-`, `GHB-` and `YNB-`.
+A name that is not already a valid key gets a slug and the first eight hex digits of its SHA-256.
+An item is identical when both sides reach it with equal values, and branded when only the product name differs; `term` is the exception, because a terminal name is an identity.
+A menu item with the same action selector under a new title is a change, not a loss.
+A YEN default keybind on a key Ghostty leaves unbound is a change, because the key no longer reaches the terminal program.
+
+`scripts/rebuild/23-baseline-judgments.ts` holds the reviewed user effect and recommendation for each gap, by ID or by surface family; a gap without one, or a judgment that matches no gap, fails the comparison.
+A row's `decision` is `opted-out` only when the baseline table already records the operator's answer; every other row is `open` and needs one line under "Ghostty feature baseline decisions" in [todos.md](todos.md) that names it, or names its surface as `GFB-<surface>.*`.
+`tests/192-rebuild-ghostty-baseline.test.ts` reruns the comparison on the committed rows and fails on a missing or extra row, a stale summary, or a backlog line that names a row that is not open; its negative controls remove a YEN keybind action, a YEN config key and a comparison row.
+
+```bash
+W=<scratch directory outside the repository>
+bun scripts/rebuild/20-baseline-capture.ts --work "$W" --ghostty-app <pristine Ghostty.app> --ghostty-source <verified source tree> --yen-app <YEN.app from the release DMG>
+bun scripts/rebuild/22-baseline-compare.ts
+```
+
+Build the pristine app from the verified engine source archive with the pinned Zig: `zig build -Doptimize=ReleaseFast -Dxcframework-target=native` writes `macos/build/ReleaseLocal/Ghostty.app`.

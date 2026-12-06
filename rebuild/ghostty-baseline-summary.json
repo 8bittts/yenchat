@@ -1,0 +1,120 @@
+{
+	"decisions": {
+		"open": 1265,
+		"opted-out": 5
+	},
+	"per_surface": {
+		"app-intent": {
+			"branded": 0,
+			"changes": 1,
+			"ghostty": 165,
+			"hides": 0,
+			"identical": 164,
+			"lacks": 0,
+			"yen": 165,
+			"yen-only": 0
+		},
+		"applescript": {
+			"branded": 0,
+			"changes": 1,
+			"ghostty": 40,
+			"hides": 0,
+			"identical": 39,
+			"lacks": 0,
+			"yen": 40,
+			"yen-only": 0
+		},
+		"cli": {
+			"branded": 0,
+			"changes": 0,
+			"ghostty": 19,
+			"hides": 3,
+			"identical": 16,
+			"lacks": 0,
+			"yen": 19,
+			"yen-only": 0
+		},
+		"config": {
+			"branded": 1,
+			"changes": 4,
+			"ghostty": 212,
+			"hides": 0,
+			"identical": 207,
+			"lacks": 0,
+			"yen": 212,
+			"yen-only": 0
+		},
+		"config-value": {
+			"branded": 0,
+			"changes": 0,
+			"ghostty": 65,
+			"hides": 5,
+			"identical": 60,
+			"lacks": 0,
+			"yen": 65,
+			"yen-only": 0
+		},
+		"default-keybind": {
+			"branded": 0,
+			"changes": 21,
+			"ghostty": 93,
+			"hides": 0,
+			"identical": 89,
+			"lacks": 2,
+			"yen": 110,
+			"yen-only": 0
+		},
+		"keybind-action": {
+			"branded": 0,
+			"changes": 0,
+			"ghostty": 89,
+			"hides": 0,
+			"identical": 89,
+			"lacks": 0,
+			"yen": 89,
+			"yen-only": 0
+		},
+		"menu": {
+			"branded": 1,
+			"changes": 6,
+			"ghostty": 88,
+			"hides": 0,
+			"identical": 80,
+			"lacks": 1,
+			"yen": 91,
+			"yen-only": 4
+		},
+		"palette": {
+			"branded": 1,
+			"changes": 0,
+			"ghostty": 98,
+			"hides": 0,
+			"identical": 97,
+			"lacks": 0,
+			"yen": 111,
+			"yen-only": 13
+		},
+		"theme": {
+			"branded": 0,
+			"changes": 0,
+			"ghostty": 1243,
+			"hides": 0,
+			"identical": 17,
+			"lacks": 1226,
+			"yen": 20,
+			"yen-only": 3
+		}
+	},
+	"rows": 1270,
+	"schema": 1,
+	"totals": {
+		"branded": 3,
+		"changes": 33,
+		"ghostty": 2112,
+		"hides": 8,
+		"identical": 858,
+		"lacks": 1229,
+		"yen": 922,
+		"yen-only": 20
+	}
+}

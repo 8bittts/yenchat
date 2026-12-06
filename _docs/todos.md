@@ -334,6 +334,34 @@ It applies to the architecture that shipped, direct VT or the extracted host.
   Verify the production target by the pushed commit SHA and `READY` state.
   Run `bun run test:prod`, check the live pages at desktop and mobile widths, and remove this plan from the backlog.
 
+### Ghostty feature baseline decisions
+
+Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty, with its recommendation; `/update-yen` asks the operator to adopt or opt out. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)
+An open decision does not hold the rebuild, which keeps what YEN 1.313 ships.
+`tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each open row.
+
+- [ ] Built-in themes: YEN bundles 20 of Ghostty's 1,243, so `theme = <name>` fails for the rest; recommend adopt. Decision: open. `GFB-theme.*`
+- [ ] `TERM`: YEN sets `xterm-yen`, which ncurses does not ship; recommend adopt `xterm-ghostty`. Decision: open. `GFB-config.term`
+- [ ] Bell sound: `bell-features = audio`, `bell-audio-path` and `bell-audio-volume` do nothing; recommend adopt. Decision: open. `GFB-config-value.bell-features-audio.04eb21c0` `GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8` `GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44`
+- [ ] System bell: `bell-features = system` plays no alert sound; recommend adopt. Decision: open. `GFB-config-value.bell-features-system.4a0c158c`
+- [ ] Make the app the default terminal: the menu item is missing; recommend adopt. Decision: open. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
+- [ ] Secure Keyboard Entry: YEN labels it Encrypted Keyboard Entry; recommend adopt the macOS name. Decision: open. `GFB-menu.app-Secure-Keyboard-Entry.3b957740`
+- [ ] `copy-on-select` defaults to `both`; recommend opt-out. Decision: open. `GFB-config.copy-on-select`
+- [ ] `macos-titlebar-style` defaults to `tabs`; recommend opt-out. Decision: open. `GFB-config.macos-titlebar-style`
+- [ ] `window-save-state` defaults to `always`; recommend opt-out. Decision: open. `GFB-config.window-save-state`
+- [ ] `auto-update-channel` is ignored, because YEN has one release feed; recommend opt-out. Decision: open. `GFB-config-value.auto-update-channel-read-by-the-app.d3eddaaa`
+- [ ] Option + Space starts dictation; recommend opt-out. Decision: open. `GFB-default-keybind.alt-space.2f22c9f4`
+- [ ] Control + Backtick toggles the Quick Terminal globally; recommend opt-out. Decision: open. `GFB-default-keybind.ctrl-backquote.63df797f`
+- [ ] Shift + Return sends a carriage return; recommend opt-out. Decision: open. `GFB-default-keybind.shift-enter.0a5829b5`
+- [ ] Command + Option + digit applies a layout; recommend opt-out. Decision: open. `GFB-default-keybind.super-alt-1.324b715c` `GFB-default-keybind.super-alt-2.54a873a1` `GFB-default-keybind.super-alt-3.4cc43fa6` `GFB-default-keybind.super-alt-4.050bb4fc` `GFB-default-keybind.super-alt-5.d8ee474f` `GFB-default-keybind.super-alt-6.64d7718c` `GFB-default-keybind.super-alt-7.c0a4436e` `GFB-default-keybind.super-alt-8.97f51b18` `GFB-default-keybind.super-alt-9.1afab36c` `GFB-default-keybind.super-alt-0.2ed0d1bf`
+- [ ] Write Screen File moves from Command + Shift + J to U, and J opens the Scratchpad; recommend opt-out. Decision: open. `GFB-default-keybind.super-shift-j.4d54f9d9` `GFB-default-keybind.super-ctrl-shift-j.fa405b58` `GFB-default-keybind.super-alt-shift-j.76d224cf` `GFB-default-keybind.super-shift-u.e819dfa7` `GFB-default-keybind.super-ctrl-shift-u.13f54974` `GFB-default-keybind.super-alt-shift-u.6630feda`
+- [ ] Command + Comma opens Settings, not the config file; recommend opt-out. Decision: open. `GFB-default-keybind.super-comma.1a9c80ab`
+- [ ] Command + Shift + B, O and S run YEN features; recommend opt-out. Decision: open. `GFB-default-keybind.super-shift-b.d7e892dd` `GFB-default-keybind.super-shift-o.0527d0d9` `GFB-default-keybind.super-shift-s.2666989c`
+- [ ] Preferences is labeled Open Configuration File; recommend opt-out. Decision: open. `GFB-menu.app-Preferences.ceb6b95e`
+- [ ] Change Terminal Title and Quick Terminal have other labels; recommend opt-out. Decision: open. `GFB-menu.View-Change-Terminal-Title.67054a26` `GFB-menu.View-Quick-Terminal.5b0a606c`
+- [ ] Use as Default is labeled Always Float on Top; recommend opt-out. Decision: open. `GFB-menu.Window-Use-as-Default.98f6ea58`
+- [ ] Bring All to Front runs YEN's own handler; recommend opt-out after a signed-app check. Decision: open. `GFB-menu.Window-Bring-All-to-Front.f6cb1b79`
+
 ---
 ## WATCH
 

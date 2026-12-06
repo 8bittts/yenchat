@@ -152,6 +152,10 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/32-vt-build-info.ts --work <dir>`                           | Builds and runs a C probe against the pinned XCFramework and records every `ghostty_build_info()` key                                                      |
 | `rebuild/33-engine-classification.ts`                                | Classifies each used engine item as `library`, `host-callback` or `host-owned` from the committed sets (`tests/193`)                                       |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
+| `rebuild/20-baseline-capture.ts --work <dir> --yen-app <app> ...`    | Lists the surfaces of pristine Ghostty and YEN 1.313; also needs `--ghostty-app <app> --ghostty-source <tree>` (`_docs/16-rebuild.md`)                     |
+| `rebuild/21-baseline-parse.ts`                                       | Parsers for the baseline capture: config docs, keybinds, NIBArchive menus, App Intents, `sdef`, palette entries and fixed shortcuts                        |
+| `rebuild/22-baseline-compare.ts`                                     | Writes the Ghostty feature-baseline comparison and summary; its coverage and backlog checks run in `tests/192`                                             |
+| `rebuild/23-baseline-judgments.ts`                                   | Reviewed recommendation and user effect for each baseline gap; an unjudged gap fails the comparison                                                        |
 
 ## Shared Library (`scripts/lib/`)
 
