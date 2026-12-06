@@ -17,11 +17,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { git } from "./host";
+import { type LineFacts, resolveExpr, shellCwds } from "./shell-cwd";
 
 export const GATE_ROOTS = [
 	"scripts/",
 	"tests/",
 	".agents/skills/update-yen/scripts/",
+	"yen-terminal/apply-overlays.sh",
+	"yen-terminal/customizations/",
 ];
 const GATE_EXT = /\.(ts|tsx|sh|py)$/;
 
@@ -139,6 +142,120 @@ export interface Site {
 	line: number;
 	text: string;
 	tree_ref: string;
+	/** Every generated-tree path the line tests, resolved (shell only). */
+	paths?: string[];
+	/** Set when the site cannot be resolved; the generator reports it. */
+	problem?: string;
+}
+
+const SHELL_OPERAND =
+	/(?:\[\[?|\btest)\s+(?:!\s+)?-[edfxsLrwh]\s+("[^"]*"|'[^']*'|[^\s\]]+)/g;
+const SHELL_ARG = /"[^"]*"|'[^']*'|[^\s;&|)]+/g;
+const RELATIVE_TREE = /^(?:\.\/)?(?:ghostty|customizations\/vendor)(?:\/|$)/;
+
+export function isTreePath(path: string): boolean {
+	return /^yen-terminal\/(?:ghostty|customizations\/vendor)(?:\/|$)/.test(path);
+}
+
+/** Variables assigned from a relative generated-tree literal anywhere in the file. */
+function relativeTreeVars(lines: string[]): Set<string> {
+	const out = new Set<string>();
+	for (const line of lines) {
+		const m =
+			/^\s*(?:local\s+|export\s+|readonly\s+)?([A-Za-z_]\w*)=["']?(?:\.\/)?(?:ghostty|customizations\/vendor)(?:\/|["'\s]|$)/.exec(
+				line,
+			);
+		if (m) out.add(m[1] as string);
+	}
+	return out;
+}
+
+/**
+ * Functions of a shell file that test a path given as an argument, such as
+ * `subject_present f "ghostty/..."`: a call is an existence test of its
+ * arguments. Helpers defined in another file are not followed.
+ */
+export function existenceHelpers(lines: string[]): string[] {
+	const out: string[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const m = /^(?:function\s+)?([A-Za-z_][\w-]*)\s*\(\)\s*\{/.exec(
+			lines[i] as string,
+		);
+		if (!m) continue;
+		let end = i + 1;
+		while (end < lines.length && !/^\}/.test(lines[end] as string)) end++;
+		const body = lines.slice(i + 1, end).join("\n");
+		const params = new Set(
+			[...body.matchAll(/\b(\w+)="\$\{?[1-9]\}?"/g)].map((p) => p[1] as string),
+		);
+		const tested = [...body.matchAll(SHELL_OPERAND)].some((o) => {
+			const name = /^"?\$\{?(\w+)\}?"?$/.exec(o[1] as string)?.[1];
+			return name !== undefined && (/^[1-9]$/.test(name) || params.has(name));
+		});
+		if (tested) out.push(m[1] as string);
+		i = end;
+	}
+	return out;
+}
+
+function helperPattern(helpers: string[]): RegExp | null {
+	if (helpers.length === 0) return null;
+	return new RegExp(`(?:^|[\\s;&|(!])(${helpers.join("|")})\\s+(.*)$`);
+}
+
+/** The operands a shell line tests: test expressions and helper arguments. */
+function shellOperands(line: string, helper: RegExp | null): string[] {
+	const out = [...line.matchAll(SHELL_OPERAND)].map((m) => m[1] as string);
+	const call = helper?.exec(line);
+	if (call) {
+		const args =
+			(call[2] as string).split(/\s*(?:;|&&|\|\||\bthen\b)/)[0] ?? "";
+		// A helper argument counts only when it looks like a path.
+		out.push(
+			...[...args.matchAll(SHELL_ARG)]
+				.map((m) => m[0])
+				.filter((arg) => /^["']?\$|\//.test(arg)),
+		);
+	}
+	return out.map((o) => o.replace(/^["']|["']$/g, ""));
+}
+
+export interface ShellRef {
+	paths: string[];
+	problem?: string;
+}
+
+/**
+ * The generated-tree paths a shell line tests, resolved against the line's
+ * working folder and path variables, or a problem when a relative
+ * generated-tree path is on a line whose folder is unknown.
+ */
+export function shellTreeRefs(
+	line: string,
+	facts: LineFacts | undefined,
+	file: string,
+	relVars: Set<string>,
+	helper: RegExp | null = null,
+): ShellRef {
+	const state = { cwd: facts?.cwd ?? null, vars: facts?.vars ?? new Map() };
+	const paths: string[] = [];
+	for (const operand of shellOperands(line, helper)) {
+		const resolved = resolveExpr(operand, state, file);
+		if (resolved !== null && isTreePath(resolved)) {
+			paths.push(resolved);
+			continue;
+		}
+		const name = /^\$\{?(\w+)/.exec(operand)?.[1];
+		const relative =
+			RELATIVE_TREE.test(operand) || (name !== undefined && relVars.has(name));
+		if (resolved === null && relative) {
+			return {
+				paths,
+				problem: `\`${operand}\` is a relative generated-tree path, but the line's working folder is unknown`,
+			};
+		}
+	}
+	return { paths };
 }
 
 /** Normalized text of a predicate statement: trimmed, inner whitespace collapsed. */
@@ -190,25 +307,78 @@ function importedTreeNames(text: string, exported: Set<string>): string[] {
 	return imports.filter((n) => exported.has(n));
 }
 
+interface FileContext {
+	file: string;
+	lang: string;
+	lines: string[];
+	vars: Set<string>;
+	relVars: Set<string>;
+	helper: RegExp | null;
+	facts: LineFacts[];
+}
+
+function isExistenceLine(ctx: FileContext, line: string): boolean {
+	if (isComment(line, ctx.lang)) return false;
+	if ((EXISTENCE[ctx.lang] ?? []).some((re) => re.test(line))) return true;
+	return ctx.helper?.test(line) ?? false;
+}
+
+/** The site fields of one existence line, or null when it names no tree path. */
+function lineSite(
+	ctx: FileContext,
+	index: number,
+): {
+	full: string;
+	tree_ref: string;
+	paths?: string[];
+	problem?: string;
+} | null {
+	const full = statement(ctx.lines, index);
+	const ref = namesTree(full, ctx.vars, ctx.lang);
+	if (ctx.lang !== "sh") return ref === null ? null : { full, tree_ref: ref };
+	const shell = shellTreeRefs(
+		ctx.lines[index] as string,
+		ctx.facts[index],
+		ctx.file,
+		ctx.relVars,
+		ctx.helper,
+	);
+	const first = ref ?? shell.paths[0] ?? (shell.problem ? "unknown" : null);
+	if (first === null) return null;
+	return {
+		full,
+		tree_ref: first,
+		paths: shell.paths,
+		...(shell.problem ? { problem: shell.problem } : {}),
+	};
+}
+
 /** Every predicate site of one file's text. */
 export function fileSites(
 	file: string,
 	text: string,
 	exported: Set<string> = new Set(),
+	facts: LineFacts[] = [],
 ): Site[] {
 	const lang = langOf(file);
 	const lines = text.split("\n");
 	const seed = lang === "ts" ? importedTreeNames(text, exported) : [];
-	const vars = treeVariables(lines, lang, seed);
+	const ctx: FileContext = {
+		file,
+		lang,
+		lines,
+		vars: treeVariables(lines, lang, seed),
+		relVars: lang === "sh" ? relativeTreeVars(lines) : new Set<string>(),
+		helper: lang === "sh" ? helperPattern(existenceHelpers(lines)) : null,
+		facts,
+	};
 	const seen = new Map<string, number>();
 	const out: Site[] = [];
 	lines.forEach((line, index) => {
-		if (isComment(line, lang)) return;
-		if (!(EXISTENCE[lang] ?? []).some((re) => re.test(line))) return;
-		const full = statement(lines, index);
-		const ref = namesTree(full, vars, lang);
-		if (ref === null) return;
-		const norm = normalize(full);
+		if (!isExistenceLine(ctx, line)) return;
+		const site = lineSite(ctx, index);
+		if (site === null) return;
+		const norm = normalize(site.full);
 		const occurrence = seen.get(norm) ?? 0;
 		seen.set(norm, occurrence + 1);
 		out.push({
@@ -216,7 +386,9 @@ export function fileSites(
 			key: siteKey(file, norm, occurrence),
 			line: index + 1,
 			text: norm,
-			tree_ref: ref,
+			tree_ref: site.tree_ref,
+			...(site.paths ? { paths: site.paths } : {}),
+			...(site.problem ? { problem: site.problem } : {}),
 		});
 	});
 	return out;
@@ -228,5 +400,25 @@ export function findSites(root: string): Site[] {
 		readFileSync(join(root, file), "utf8"),
 	]);
 	const exported = exportedTreeNames(files);
-	return files.flatMap(([file, text]) => fileSites(file, text, exported));
+	const shell = shellCwds(
+		new Map(
+			files
+				.filter(([file]) => langOf(file) === "sh")
+				.map(([file, text]) => [file, text.split("\n")]),
+		),
+	);
+	const sites = files.flatMap(([file, text]) =>
+		fileSites(file, text, exported, shell.facts.get(file)),
+	);
+	for (const problem of shell.problems) {
+		sites.push({
+			file: "scripts/rebuild/lib/shell-cwd.ts",
+			key: siteKey("shell-cwd", problem, 0),
+			line: 0,
+			text: problem,
+			tree_ref: "unknown",
+			problem,
+		});
+	}
+	return sites;
 }

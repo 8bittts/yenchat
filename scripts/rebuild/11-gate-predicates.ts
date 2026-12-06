@@ -22,6 +22,7 @@ import {
 } from "../lib/rebuild-data";
 import { writeOrCheck } from "./lib/exit-data";
 import { findSites, type Site } from "./lib/gate-predicates";
+import { RELEASE_RULES } from "./lib/gate-rules-release";
 import { REPO_ROOT } from "./lib/host";
 
 export const GTP_ROWS = "rebuild/rows/gate-predicates.jsonl";
@@ -54,6 +55,15 @@ export interface Rule {
 	reason: string;
 	/** For `guarded`: text that must be in the file, built from the match. */
 	guard?: (m: RegExpExecArray) => string;
+	/** The file that holds the guard text, when it is not the site's file. */
+	guardIn?: string;
+	/**
+	 * For `guarded`: generated-tree paths (relative to `yen-terminal/`) that
+	 * `GHOSTTY_REQUIRED_PATHS` must list, or "site" for the paths the site
+	 * tests. `04-verify-branding.sh` fails the release when one is absent.
+	 */
+	manifest?: string[] | "site";
+
 	/** For `fails-unless-opt-out`: the notice the file prints under the opt-out. */
 	says?: string;
 	evidence?: "executed" | "source-inspected";
@@ -250,7 +260,7 @@ export const RULES: Rule[] = [
 		match: /^if \[ ! -d "\$XCFRAMEWORK_PATH" \] \|\|/,
 		behavior: "skips-recorded",
 		reason:
-			"In the default auto mode it prints a warning and records SKIP|xcode-regression in the gate receipt, because build-release.sh rebuilds the xcframework later; mode always fails.",
+			"In the default auto mode it prints a warning and records SKIP|xcode-regression in the gate receipt, because build-release.sh rebuilds the xcframework later; mode always fails. The release flow forces that later run: .agents/skills/update-yen/scripts/run-native-slice-if-needed.sh reruns the slice with YEN_COMPONENT_XCODE_REGRESSION_MODE=always unless Step 4 printed a passing RAN|xcode-regression receipt.",
 	},
 	{
 		id: "vendor-binary.state",
@@ -300,7 +310,7 @@ export const RULES: Rule[] = [
 	{
 		id: "manual.theme-catalog",
 		file: "scripts/manual/26-sync-theme-catalog.sh",
-		match: /BUNDLED_THEMES_DIR/,
+		match: /^if \[ (?:! )?-d "\$BUNDLED_THEMES_DIR/,
 		behavior: "fails",
 		reason:
 			"Falls back to the second themes folder and exits 1 when both are absent.",
@@ -531,15 +541,70 @@ export const RULES: Rule[] = [
 		behavior: "fails",
 		reason: "Collects the missing folders, which the test requires to be none.",
 	},
+	...RELEASE_RULES,
 ];
+
+export const MANIFEST_FILE = "scripts/lib/ghostty-paths.sh";
+const MANIFEST_GATE = "scripts/04-verify-branding.sh";
+
+/** `GHOSTTY_REQUIRED_PATHS`, as repository paths. */
+export function manifestPaths(read: (file: string) => string): Set<string> {
+	const body =
+		/GHOSTTY_REQUIRED_PATHS=\(\n([\s\S]*?)\n\)/.exec(
+			read(MANIFEST_FILE),
+		)?.[1] ?? "";
+	return new Set(
+		[...body.matchAll(/^\s*"[fd]\|([^"]+)"$/gm)].map(
+			(m) => `yen-terminal/${m[1] as string}`,
+		),
+	);
+}
+
+/** The repository paths a manifest rule requires for a site. */
+export function manifestTargets(rule: Rule, site: Site): string[] {
+	if (rule.manifest === "site") return site.paths ?? [site.tree_ref];
+	return (rule.manifest ?? []).map((p) => `yen-terminal/${p}`);
+}
+
+function listed(path: string, manifest: Set<string>): boolean {
+	return (
+		manifest.has(path) || [...manifest].some((p) => p.startsWith(`${path}/`))
+	);
+}
+
+function guardProblem(
+	rule: Rule,
+	m: RegExpExecArray,
+	site: Site,
+	read: (file: string) => string,
+): string | null {
+	if (rule.manifest) {
+		const manifest = manifestPaths(read);
+		const missing = manifestTargets(rule, site).filter(
+			(p) => !listed(p, manifest),
+		);
+		if (manifestTargets(rule, site).length === 0) return "no manifest path";
+		if (missing.length > 0)
+			return `not in GHOSTTY_REQUIRED_PATHS: ${missing.join(", ")}`;
+		if (!read(MANIFEST_GATE).includes("ghostty_paths_verify"))
+			return `${MANIFEST_GATE} no longer runs ghostty_paths_verify`;
+		return null;
+	}
+	const guard = rule.guard?.(m);
+	const file = rule.guardIn ?? site.file;
+	if (!guard || !read(file).includes(guard))
+		return `guard not in ${file}: ${guard ?? "(none)"}`;
+	return null;
+}
 
 function ruleFindings(
 	rule: Rule,
 	m: RegExpExecArray,
 	site: Site,
-	text: string,
+	read: (file: string) => string,
 ): Finding[] {
 	const where = `GTP-${site.key} (${site.file}:${site.line})`;
+	const text = read(site.file);
 	const out: Finding[] = [];
 	if (OPEN_BEHAVIORS.includes(rule.behavior)) {
 		out.push({
@@ -548,12 +613,8 @@ function ruleFindings(
 		});
 	}
 	if (rule.behavior === "guarded") {
-		const guard = rule.guard?.(m);
-		if (!guard || !text.includes(guard))
-			out.push({
-				where,
-				problem: `guard not in the file: ${guard ?? "(none)"}`,
-			});
+		const problem = guardProblem(rule, m, site, read);
+		if (problem) out.push({ where, problem });
 	}
 	if (
 		rule.behavior === "fails-unless-opt-out" &&
@@ -574,12 +635,24 @@ export interface GateResult {
 	recordText: string;
 }
 
+function guardText(site: Site, rule: Rule, m: RegExpExecArray): string | null {
+	if (rule.manifest) {
+		const paths = manifestTargets(rule, site).map((p) =>
+			p.replace(/^yen-terminal\//, ""),
+		);
+		return `GHOSTTY_REQUIRED_PATHS: ${paths.join(", ")}`;
+	}
+	const guard = rule.guard?.(m);
+	if (guard === undefined) return null;
+	return rule.guardIn ? `${rule.guardIn}: ${guard}` : guard;
+}
+
 function toRow(site: Site, rule: Rule, m: RegExpExecArray): Row {
 	return {
 		behavior: rule.behavior,
 		evidence: rule.evidence ?? "source-inspected",
 		file: site.file,
-		guard: rule.guard?.(m) ?? null,
+		guard: guardText(site, rule, m),
 		id: `GTP-${site.key}`,
 		line: site.line,
 		owner: OWNER_DOC,
@@ -600,6 +673,13 @@ export function classify(
 	const rows: Row[] = [];
 	const used = new Set<string>();
 	for (const site of sites) {
+		if (site.problem) {
+			findings.push({
+				where: `${site.file}:${site.line}`,
+				problem: site.problem,
+			});
+			continue;
+		}
 		const hits = rules
 			.filter((r) => r.file === site.file)
 			.map((r) => [r, r.match.exec(site.text)] as const)
@@ -613,7 +693,7 @@ export function classify(
 		}
 		const [rule, m] = hits[0] as readonly [Rule, RegExpExecArray];
 		used.add(rule.id);
-		findings.push(...ruleFindings(rule, m, site, read(site.file)));
+		findings.push(...ruleFindings(rule, m, site, read));
 		rows.push(toRow(site, rule, m));
 	}
 	for (const rule of rules) {
