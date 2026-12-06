@@ -4,9 +4,14 @@
 // judgment for its surface and gap. A gap with no judgment, or a judgment that
 // matches no gap, fails the comparison, so a new upstream gap needs a review.
 //
-// `decision` is `open` unless `_docs/04-security.md` → Ghostty Feature
-// Baseline already records the operator's opt-out. Never set `opted-out`
-// without that table row.
+// `decision` records the operator's answer and starts `open`. `/update-yen`
+// asks; write the answer here and run `22-baseline-compare.ts`:
+// - `adopt`: the port is a `_docs/todos.md` item marked `Decision: adopt`.
+// - `adopted`: the port shipped, so no backlog item remains.
+// - `opted-out`: `_docs/04-security.md` → Ghostty Feature Baseline has the
+//   row. Never set it without that table row.
+// An `open` or `adopt` row needs its backlog line, and `tests/192` fails while
+// the two disagree.
 
 export interface Judgment {
 	ids?: string[];
@@ -15,7 +20,7 @@ export interface Judgment {
 	user_effect: string;
 	recommendation: "adopt" | "opt-out" | "not-applicable";
 	reasoning: string;
-	decision?: "open" | "opted-out" | "not-applicable";
+	decision?: "open" | "adopt" | "adopted" | "opted-out" | "not-applicable";
 }
 
 const LAYOUT_IDS = [

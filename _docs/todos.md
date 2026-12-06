@@ -338,7 +338,7 @@ It applies to the architecture that shipped, direct VT or the extracted host.
 
 Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty, with its recommendation; `/update-yen` asks the operator to adopt or opt out. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)
 An open decision does not hold the rebuild, which keeps what YEN 1.313 ships.
-`tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each open row.
+`tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each row whose decision is `open` or `adopt`, so record an answer in the row in the same change ([Rebuild data](16-rebuild.md#ghostty-feature-baseline)).
 
 - [ ] Built-in themes: YEN bundles 20 of Ghostty's 1,243, so `theme = <name>` fails for the rest; recommend adopt. Decision: open. `GFB-theme.*`
 - [ ] `TERM`: YEN sets `xterm-yen`, which ncurses does not ship; recommend adopt `xterm-ghostty`. Decision: open. `GFB-config.term`

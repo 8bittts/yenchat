@@ -313,85 +313,87 @@ export function coverageFindings(
 	return findings;
 }
 
-/** The backlog section: each line that says `Decision: open` and the row IDs it names. */
-export function backlogLines(
-	markdown: string,
-): { line: string; ids: string[] }[] {
+/** The decisions that need a backlog line; the line carries the same word. */
+const BACKLOG_MARKS = ["open", "adopt"] as const;
+export type BacklogMark = (typeof BACKLOG_MARKS)[number];
+
+export interface BacklogLine {
+	line: string;
+	mark: BacklogMark;
+	ids: string[];
+}
+
+const BACKLOG_TOKEN =
+	/GFB-[a-z-]+\.\*|GFB-[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]/g;
+
+/** The backlog section: each line marked `Decision: open` or `Decision: adopt` and the row IDs it names. */
+export function backlogLines(markdown: string): BacklogLine[] {
 	const start = markdown.indexOf(`\n${BACKLOG_HEADING}\n`);
 	if (start < 0) return [];
 	const rest = markdown.slice(start + BACKLOG_HEADING.length + 2);
 	const end = rest.search(/\n(?:#{1,4} |---)/);
 	const section = end < 0 ? rest : rest.slice(0, end);
-	return section
-		.split("\n")
-		.filter((line) => line.includes("Decision: open"))
-		.map((line) => ({
-			line,
-			ids: [
-				...line.matchAll(
-					/GFB-[a-z-]+\.\*|GFB-[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]/g,
-				),
-			].map((m) => m[0]),
-		}));
+	const lines: BacklogLine[] = [];
+	for (const line of section.split("\n")) {
+		const mark = /Decision: (open|adopt)\b/.exec(line)?.[1] as
+			| BacklogMark
+			| undefined;
+		if (!mark) continue;
+		const ids = [...line.matchAll(BACKLOG_TOKEN)].map((m) => m[0]);
+		lines.push({ line, mark, ids });
+	}
+	return lines;
 }
 
-/** `GFB-<surface>.*` names every open row of that surface; any other token names itself. */
-function expandFamily(token: string, gaps: Row[]): string[] {
+/** `GFB-<surface>.*` names every row of that surface with the line's decision; any other token names itself. */
+function expandFamily(token: string, mark: BacklogMark, gaps: Row[]): string[] {
 	if (!token.endsWith(".*")) return [token];
 	const surface = token.slice(4, -2);
 	return gaps
-		.filter((r) => r.surface === surface && r.decision === "open")
+		.filter((r) => r.surface === surface && r.decision === mark)
 		.map((r) => String(r.id));
 }
 
 function nameToken(
 	token: string,
+	mark: BacklogMark,
 	gaps: Row[],
-	open: Set<string>,
+	decisions: Map<string, string>,
 	named: Map<string, number>,
 ): string[] {
-	const expanded = expandFamily(token, gaps);
+	const expanded = expandFamily(token, mark, gaps);
+	const wrong = `which is not an ${mark} comparison row`;
+	if (expanded.length === 0) return [`backlog names ${token}, ${wrong}`];
 	const findings: string[] = [];
-	if (expanded.length === 0)
-		findings.push(
-			`backlog names ${token}, which is not an open comparison row`,
-		);
 	for (const id of expanded) {
-		named.set(id, (named.get(id) ?? 0) + 1);
-		if (!open.has(id))
-			findings.push(`backlog names ${id}, which is not an open comparison row`);
+		if (decisions.get(id) === mark) named.set(id, (named.get(id) ?? 0) + 1);
+		else findings.push(`backlog names ${id}, ${wrong}`);
 	}
 	return findings;
 }
 
-function countNamed(
-	lines: { line: string; ids: string[] }[],
-	gaps: Row[],
-	open: Set<string>,
-): { named: Map<string, number>; findings: string[] } {
+/**
+ * A row whose decision is `open` or `adopt` is named by exactly one backlog
+ * line with that mark, and a line names no other row. An `adopted`,
+ * `opted-out` or `not-applicable` row needs no line.
+ */
+export function backlogFindings(markdown: string, gaps: Row[]): string[] {
+	const decisions = new Map(
+		gaps.map((r) => [String(r.id), String(r.decision)]),
+	);
 	const named = new Map<string, number>();
 	const findings: string[] = [];
-	for (const { line, ids } of lines) {
+	for (const { line, mark, ids } of backlogLines(markdown)) {
 		if (ids.length === 0)
 			findings.push(`backlog line names no row: ${line.slice(0, 80)}`);
 		for (const token of ids)
-			findings.push(...nameToken(token, gaps, open, named));
+			findings.push(...nameToken(token, mark, gaps, decisions, named));
 	}
-	return { named, findings };
-}
-
-/** Every open row is named by exactly one backlog line, and every named ID is an open row. */
-export function backlogFindings(markdown: string, gaps: Row[]): string[] {
-	const open = new Set(
-		gaps.filter((r) => r.decision === "open").map((r) => String(r.id)),
-	);
-	const lines = backlogLines(markdown);
-	const { named, findings } = countNamed(lines, gaps, open);
-	if (lines.length === 0)
-		findings.unshift(`no "Decision: open" lines under ${BACKLOG_HEADING}`);
-	for (const id of open) {
+	for (const [id, decision] of decisions) {
+		if (!BACKLOG_MARKS.some((mark) => mark === decision)) continue;
 		const n = named.get(id) ?? 0;
-		if (n !== 1) findings.push(`open row ${id} is named by ${n} backlog lines`);
+		if (n !== 1)
+			findings.push(`${decision} row ${id} is named by ${n} backlog lines`);
 	}
 	return findings;
 }

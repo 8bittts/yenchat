@@ -5,7 +5,13 @@ import {
 	canonicalJson,
 	canonicalJsonl,
 	type Row,
+	sha256,
 } from "../scripts/lib/rebuild-data";
+import {
+	GHOSTTY_SET,
+	MANIFEST,
+	YEN_SET,
+} from "../scripts/rebuild/20-baseline-capture";
 import {
 	backlogFindings,
 	buildGapRows,
@@ -84,7 +90,40 @@ describe("Ghostty feature baseline capture", () => {
 		);
 	});
 
+	test("the capture record holds the digest, counts and listing sizes of each captured list", () => {
+		const record = JSON.parse(readFileSync(join(repoRoot, MANIFEST), "utf8"));
+		const sides = [
+			["ghostty", GHOSTTY_SET, ghostty],
+			["yen", YEN_SET, yen],
+		] as const;
+		for (const [side, path, rows] of sides) {
+			expect(sha256(readFileSync(join(repoRoot, path)))).toBe(
+				record.sets[path],
+			);
+			const count = (surface: string, evidence?: string) =>
+				rows.filter(
+					(r) =>
+						r.surface === surface && (!evidence || r.evidence === evidence),
+				).length;
+			for (const [surface, n] of Object.entries(record[side].counts))
+				expect(`${side} ${surface} ${count(surface)}`).toBe(
+					`${side} ${surface} ${n}`,
+				);
+			// One row per line of the listing the built app printed.
+			const listed = [
+				["keybind-action", "+list-actions"],
+				["theme", "+list-themes --plain"],
+				["default-keybind", "+list-keybinds --default --plain"],
+			] as const;
+			for (const [surface, command] of listed)
+				expect(`${side} ${surface} ${count(surface, "executed")}`).toBe(
+					`${side} ${surface} ${record[side].receipts[command].lines}`,
+				);
+		}
+	});
+
 	test("an open row recommends adopt or opt-out, and an opted-out row cites the baseline table", () => {
+		expect(gaps.length).toBeGreaterThan(0);
 		for (const row of gaps) {
 			if (row.decision === "open")
 				expect(["adopt", "opt-out"]).toContain(String(row.recommendation));
@@ -123,6 +162,62 @@ describe("Ghostty feature baseline backlog", () => {
 		expect(findings).toContain(
 			"backlog names GFB-config.not-a-real-key, which is not an open comparison row",
 		);
+	});
+});
+
+// `/update-yen` records the operator's answer in the backlog: it rewrites the
+// item with `Decision: adopt`, or removes it and adds a baseline table row. The
+// comparison row must carry the same answer, or the next run asks again about a
+// decision already made.
+describe("Ghostty feature baseline answers", () => {
+	const id = "GFB-config.copy-on-select";
+	const line = String(
+		todos
+			.split("\n")
+			.find((l) => l.includes(`\`${id}\``) && l.includes("Decision: open")),
+	);
+	const answered = (decision: string) =>
+		gaps.map((row) => (row.id === id ? { ...row, decision } : row));
+	const adoptLine = todos.replace(
+		line,
+		line.replace("Decision: open", "Decision: adopt"),
+	);
+	const noLine = todos.replace(`${line}\n`, "");
+
+	test("the fixture line exists", () => {
+		expect(line).toContain("Decision: open");
+		expect(adoptLine).not.toBe(todos);
+		expect(noLine).not.toBe(todos);
+	});
+
+	test("an adopt answer written only in the backlog fails until the row says adopt", () => {
+		expect(backlogFindings(adoptLine, gaps)).toEqual([
+			`backlog names ${id}, which is not an adopt comparison row`,
+			`open row ${id} is named by 0 backlog lines`,
+		]);
+		expect(backlogFindings(adoptLine, answered("adopt"))).toEqual([]);
+	});
+
+	test("an adopt row with no Decision: adopt line fails", () => {
+		expect(backlogFindings(noLine, answered("adopt"))).toEqual([
+			`adopt row ${id} is named by 0 backlog lines`,
+		]);
+	});
+
+	test.each(["opted-out", "adopted"])(
+		"an %s row needs no backlog line, and a line that still names it fails",
+		(decision) => {
+			expect(backlogFindings(noLine, answered(decision))).toEqual([]);
+			expect(backlogFindings(todos, answered(decision))).toEqual([
+				`backlog names ${id}, which is not an open comparison row`,
+			]);
+		},
+	);
+
+	test("an opt-out written only in the backlog fails until the row says opted-out", () => {
+		expect(backlogFindings(noLine, gaps)).toEqual([
+			`open row ${id} is named by 0 backlog lines`,
+		]);
 	});
 });
 

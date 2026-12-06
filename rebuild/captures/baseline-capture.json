@@ -49,6 +49,10 @@
 		}
 	},
 	"schema": 1,
+	"sets": {
+		"rebuild/rows/baseline-ghostty.jsonl": "54614add1e48f88e9be47a04eacdf4198c99eb7da350c0097faac6eae41dc0dd",
+		"rebuild/rows/baseline-yen.jsonl": "303ce7596250a8004d12ccdd2ddd65bbc49d80fc7155df20ae3f294ab153806b"
+	},
 	"yen": {
 		"build": "Contents of the verified release DMG",
 		"counts": {

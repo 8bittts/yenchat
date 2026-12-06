@@ -60,7 +60,7 @@ import {
 
 export const GHOSTTY_SET = "rebuild/rows/baseline-ghostty.jsonl";
 export const YEN_SET = "rebuild/rows/baseline-yen.jsonl";
-const MANIFEST = "rebuild/captures/baseline-capture.json";
+export const MANIFEST = "rebuild/captures/baseline-capture.json";
 const REFERENCE = "rebuild/reference.json";
 
 export const SURFACES = [
@@ -806,8 +806,10 @@ function main(): void {
 			throw new Error(`surface ${surface} is empty for one app`);
 		}
 	}
-	writeChecked(GHOSTTY_SET, canonicalJsonl(gh.rows));
-	writeChecked(YEN_SET, canonicalJsonl(yn.rows));
+	const ghText = canonicalJsonl(gh.rows);
+	const ynText = canonicalJsonl(yn.rows);
+	writeChecked(GHOSTTY_SET, ghText);
+	writeChecked(YEN_SET, ynText);
 	writeChecked(
 		MANIFEST,
 		canonicalJson({
@@ -825,6 +827,8 @@ function main(): void {
 				counts: counts(yn.rows),
 				receipts: yn.receipts,
 			},
+			// A row removed by hand from either list fails `tests/192`.
+			sets: { [GHOSTTY_SET]: sha256(ghText), [YEN_SET]: sha256(ynText) },
 		}),
 	);
 	console.log(

@@ -223,7 +223,7 @@ The Phase 1 comparison of YEN with a pristine Ghostty build at the engine pin; t
 |------|---------|------------|
 | `rebuild/rows/baseline-ghostty.jsonl` (`GHB`) | Every user-facing item of pristine Ghostty: config keys with default and docs presence, config values the app reads, keybind actions, default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes | `scripts/rebuild/20-baseline-capture.ts` |
 | `rebuild/rows/baseline-yen.jsonl` (`YNB`) | The same surfaces of YEN 1.313, with `reachable: false` for an item YEN hides | `scripts/rebuild/20-baseline-capture.ts` |
-| `rebuild/captures/baseline-capture.json` | Per-app row counts, the CLI receipts (exit status, line count, SHA-256) and the tier probes | `scripts/rebuild/20-baseline-capture.ts` |
+| `rebuild/captures/baseline-capture.json` | Per-app row counts, the CLI receipts (exit status, line count, SHA-256), the tier probes and the digest of each captured list | `scripts/rebuild/20-baseline-capture.ts` |
 | `rebuild/rows/ghostty-baseline.jsonl` (`GFB`) | One acceptance row per Ghostty item YEN lacks, hides or changes, with the user effect, a recommendation and the decision | `scripts/rebuild/22-baseline-compare.ts` |
 | `rebuild/ghostty-baseline-summary.json` | Identical, branded, lacks, hides, changes and YEN-only counts per surface | `scripts/rebuild/22-baseline-compare.ts` |
 
@@ -239,8 +239,20 @@ A menu item with the same action selector under a new title is a change, not a l
 A YEN default keybind on a key Ghostty leaves unbound is a change, because the key no longer reaches the terminal program.
 
 `scripts/rebuild/23-baseline-judgments.ts` holds the reviewed user effect and recommendation for each gap, by ID or by surface family; a gap without one, or a judgment that matches no gap, fails the comparison.
-A row's `decision` is `opted-out` only when the baseline table already records the operator's answer; every other row is `open` and needs one line under "Ghostty feature baseline decisions" in [todos.md](todos.md) that names it, or names its surface as `GFB-<surface>.*`.
-`tests/192-rebuild-ghostty-baseline.test.ts` reruns the comparison on the committed rows and fails on a missing or extra row, a stale summary, or a backlog line that names a row that is not open; its negative controls remove a YEN keybind action, a YEN config key and a comparison row.
+A row's `decision` is the operator's answer and starts `open`.
+`/update-yen` asks about each open row; write the answer in the judgment and run `22` in the same change as the backlog edit.
+
+| `decision` | Meaning | Line under "Ghostty feature baseline decisions" in [todos.md](todos.md) |
+|------------|---------|------|
+| `open` | No answer yet | One, marked `Decision: open` |
+| `adopt` | The operator chose to adopt, and the port is pending | One, marked `Decision: adopt` |
+| `adopted` | The port shipped | None |
+| `opted-out` | The baseline table in [04-security.md](04-security.md#ghostty-feature-baseline) records the opt-out | None |
+| `not-applicable` | The item cannot run in YEN | None |
+
+A line names a row by its ID, or names every row of one surface that has the line's decision as `GFB-<surface>.*`.
+`tests/192-rebuild-ghostty-baseline.test.ts` reruns the comparison on the committed rows and fails on a missing or extra row, a stale summary, a captured list whose digest, counts or listing sizes differ from `baseline-capture.json`, or a backlog line and a row that disagree.
+Its negative controls remove a YEN keybind action, a YEN config key and a comparison row, and answer a decision in the backlog alone.
 
 ```bash
 W=<scratch directory outside the repository>
@@ -265,7 +277,7 @@ The entry-point sets list every public and supported entry point and the accepta
 | `entry-doc-headings` | `EDH` | Owner-doc heading and bold lead, public manual section (`app/docs/docs-client.tsx`) and `public/llms.txt` heading |
 
 Each generated row names its source file.
-The six engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are enumerated elsewhere and are not part of this universe.
+The engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are in the Ghostty feature baseline sets and are not part of this universe.
 
 Five authored `acceptance` sets hold one row per contract, grouped by the Phase 5 areas: `entry-sessions` (`ESS`), `entry-workspace` (`EWS`), `entry-shell-cli` (`ECA`), `entry-privacy` (`EPV`) and `entry-identity` (`EID`).
 Each row adds `contract` and `cites`, the universe IDs it covers, to the acceptance fields, and `notes` where the code and an owner doc disagree or a fixture is still owed.

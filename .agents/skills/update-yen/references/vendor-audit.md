@@ -119,6 +119,9 @@ It never adopts or opts out for the operator.
    - **Adopt.** Port it in this run when the port is small and the run's gates cover it, and count it `adopted`; otherwise count it `pending` and write the `_docs/todos.md` item with `Decision: adopt`.
    - **Opt out.** Add the row to the Ghostty Feature Baseline table with the operator's reason, and remove an open item for it.
    - **Decide later, or no answer.** Count it `pending`, write the item with `Decision: open`, and the next run asks again.
+   - **An item that names a `GFB-` row.** It is a Phase 1 comparison row (`_docs/16-rebuild.md` → Ghostty feature baseline).
+     Set the same answer as that row's `decision` in `scripts/rebuild/23-baseline-judgments.ts` (`adopt`, `adopted` or `opted-out`) and run `bun scripts/rebuild/22-baseline-compare.ts`.
+     `tests/192-rebuild-ghostty-baseline.test.ts` fails while the row and the backlog disagree.
 5. An open decision does not hold the release, because YEN keeps what it ships today.
 
 End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, `asked` is the number of features put to the operator in this run, and `vt` is the newest `libghostty-vt` release read:

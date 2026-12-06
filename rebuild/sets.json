@@ -321,6 +321,8 @@
 			"description": "One row per Ghostty item that YEN 1.313 lacks, hides or changes, with the user effect, a recommendation and the operator decision (scripts/rebuild/22-baseline-compare.ts).",
 			"enums": {
 				"decision": [
+					"adopt",
+					"adopted",
 					"not-applicable",
 					"open",
 					"opted-out"
