@@ -254,7 +254,7 @@ struct TokenUsageOverview: View {
         return VStack(alignment: .leading, spacing: 5) {
             Divider()
             HStack {
-                link(tool.rawValue, tool).font(YENTypography.headline)
+                providerLink(tool).font(YENTypography.headline)
                 Spacer(minLength: 4)
                 Text(count?.formatted() ?? (snapshot.counts == nil ? "Reading…" : "Unavailable")).monospacedDigit()
             }
@@ -264,7 +264,7 @@ struct TokenUsageOverview: View {
                     // together just after the words.
                     ZStack(alignment: .leading) {
                         ForEach(meters) { Text($0.menuLabel).hidden() }
-                        link(meter.menuLabel, tool)
+                        Text(meter.menuLabel)
                     }.font(YENTypography.caption).lineLimit(1).fixedSize()
                     track(meter.percent / 100, color: color.opacity(scheme == .dark ? 0.8 : 1))
                     Text((meter.percent / 100).formatted(percent))
@@ -275,15 +275,11 @@ struct TokenUsageOverview: View {
         }
     }
 
-    /// A provider name or pool label opens the dashboard that owns its numbers.
-    private func link(_ title: String, _ tool: TokenTool) -> TokenLinkLabel {
+    private func providerLink(_ tool: TokenTool) -> TokenLinkLabel {
+        let title = tool.rawValue
         switch tool {
         case .claude: return TokenLinkLabel(title: title, site: "Claude usage", address: "https://claude.ai/settings/usage")
         case .codex: return TokenLinkLabel(title: title, site: "Codex usage", address: "https://chatgpt.com/settings/usage?tab=overview")
-        case .grok where title == TokenPlanMeter.grokBotLabel:
-            return TokenLinkLabel(title: title, site: "the Grok Bot dashboard", address: "https://grok.com/dashboard")
-        case .grok where TokenPlanMeter.cursorLabels.contains(title):
-            return TokenLinkLabel(title: title, site: "Cursor spending", address: "https://cursor.com/dashboard/spending")
         case .grok: return TokenLinkLabel(title: title, site: "Grok usage", address: "https://grok.com/?_s=usage")
         case .openCode:
             return TokenLinkLabel(title: title, site: "the OpenCode console",

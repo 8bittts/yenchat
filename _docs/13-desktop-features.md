@@ -172,6 +172,7 @@ Tried and reverted, do not retry without new evidence:
 General → Experimental → Show Token Usage enables the experimental agent token counter.
 The menu bar shows the count first and the YEN mark after it (`TokenUsageMenu`).
 Click the status item to open the local day’s overview beneath it on the same display.
+Click it again to close the overview.
 The panel stays in place while the menu bar display cycles and when the token counts refresh.
 Changing columns keeps the header controls at the same top-right corner when the layout fits on screen.
 Right-click or Control-click it for a menu with YEN and its version, Refresh, Check for Updates and Quit YEN (`TokenUsageMenu.contextMenu`).
@@ -186,7 +187,7 @@ Claude Plan Limits, below Show Token Usage, adds a marked block to the Claude Co
 Claude Code sends its limits to the statusline only after a reply, so Claude's bars appear after the first reply that ends with the switch on.
 The statusline carries no per-model limit, so while the switch is on the menu also asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
 A plan reading stays until its reset time.
-A provider name or a pool label opens the dashboard that owns its numbers, and the pointer tints it; the panel has no separate link row.
+Only the provider name links to its dashboard and changes color on hover.
 The tint is brand orange, darkened on a light theme so small text keeps 4.5:1 (`TokenBarTone.link`); the system accent is not used, because it changes with the user’s choice and falls below that ratio on a white panel.
 Plan labels start at the provider name’s left edge, and a provider’s plan bars start just after its longest plan label.
 The chart button turns the card over to the analytics view, which keeps the overview’s size.

@@ -215,7 +215,14 @@ final class TokenUsageMenu: NSObject {
     /// window the event names.
     func clickClosesPanel(at point: NSPoint) -> Bool {
         guard let button = item.button, let itemWindow = button.window else { return true }
-        return !itemWindow.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
+        let buttonFrame = itemWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        guard let screen = itemWindow.screen else { return !buttonFrame.contains(point) }
+        // macOS forwards the entire height of this menu bar column to the button,
+        // including the space above and below its drawn bounds on a notched display.
+        let bottom = min(buttonFrame.minY, screen.visibleFrame.maxY,
+                         screen.frame.maxY - max(NSStatusBar.system.thickness, screen.safeAreaInsets.top))
+        return !(buttonFrame.minX..<buttonFrame.maxX).contains(point.x) ||
+            !(bottom...screen.frame.maxY).contains(point.y)
     }
 
     /// The right-click menu: the app and its version, Refresh, Check for Updates and Quit.

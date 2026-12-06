@@ -647,9 +647,9 @@ function AgentTokenUsageSection() {
 					Usage.
 				</li>
 				<li>
-					Click the YEN item in the menu bar. Daily counts include cached
-					tokens. A tool appears when it recorded tokens today or reports
-					positive usage in a displayed plan window.
+					Click the YEN item in the menu bar to open or close the overview.
+					Daily counts include cached tokens. A tool appears when it recorded
+					tokens today or reports positive usage in a displayed plan window.
 				</li>
 				<li>
 					Click the chart button to see the last 7, 30, and 90 days and your
@@ -672,8 +672,7 @@ function AgentTokenUsageSection() {
 			/>
 			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
-					<strong>Links:</strong> click a provider name or a plan label to open
-					its official dashboard.
+					<strong>Links:</strong> click the provider name to open its dashboard.
 				</li>
 				<li>
 					<strong>Menu bar text:</strong> click the menu bar button in the panel
