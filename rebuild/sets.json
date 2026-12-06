@@ -234,6 +234,30 @@
 			"id_prefix": "ESR",
 			"kind": "record",
 			"name": "vt-release"
+		},
+		{
+			"description": "One provider per used engine item: library, host-callback or host-owned with its capability (scripts/rebuild/33-engine-classification.ts).",
+			"enums": {
+				"provider": [
+					"host-callback",
+					"host-owned",
+					"library"
+				]
+			},
+			"fields": [
+				"basis",
+				"capability",
+				"features",
+				"kind",
+				"name",
+				"provider",
+				"replacement",
+				"uses"
+			],
+			"file": "rows/engine-classification.jsonl",
+			"id_prefix": "ESC",
+			"kind": "record",
+			"name": "engine-classification"
 		}
 	]
 }

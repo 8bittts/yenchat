@@ -162,3 +162,52 @@ bun scripts/rebuild/validate.ts
 
 `02` needs `zig` on `PATH` and verifies the `SHA256SUMS` signature with `minisign` when it is installed; without it the record says `unverified`, never verified.
 Every download goes into its own new folder under the work directory, and each pinned digest is required before use.
+
+## Engine surface
+
+The Phase 1 engine-surface classification: what the app uses of the embedder API, what the released `libghostty-vt` declares, and who provides each used item.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `rebuild/rows/engine-used.jsonl` (`ESU`) | Every embedder function, action tag and runtime callback of the mirror's `include/yen.h`, every binding action of `Binding.Action` and of YEN's key table, every config key the app reads with `yen_config_get`, and every engine `+action`, with `used` and Swift sites by file owner | `scripts/rebuild/30-engine-used-surface.ts` |
+| `rebuild/engine-surface/upstream-swift.json` | The digest of each upstream `macos/Sources` Swift file at the engine pin after the branding substitutions | `30` |
+| `rebuild/engine-surface/used.json` | Per-kind totals, Swift file counts by owner, the header digests and the row-set digest | `30` |
+| `rebuild/rows/vt-release.jsonl` (`ESR`) | Every function, type, callback, option, data key and enum constant of the pinned XCFramework headers, with its header, and every optional feature of `features.html` | `scripts/rebuild/31-vt-release-surface.ts` |
+| `rebuild/engine-surface/release.json` | The XCFramework digest, the header-tree digest, per-kind counts, the effect count and the row-set digest | `31` |
+| `rebuild/engine-surface/build-info.json` | The output of a C probe that links the pinned XCFramework and prints every `ghostty_build_info()` key, with the header version it compiled against | `scripts/rebuild/32-vt-build-info.ts` |
+| `rebuild/rows/engine-classification.jsonl` (`ESC`) | One row per used item: `provider`, `replacement`, `capability`, `uses`, `features` and a `basis` sentence citing the release header or guide | `scripts/rebuild/33-engine-classification.ts` |
+| `rebuild/engine-surface/classification.json` | Totals by provider and kind, host-owned capabilities largest first, and each optional feature with the rows that need it and its build-info presence | `33` |
+
+A Swift file's owner is `inherited` when its mirror copy equals the branded upstream file, `patched` when an upstream file exists under a renamed or original path and differs, and `yen` when no upstream file exists.
+Only regular `.swift` files under `macos/Sources` count; symlinks and tests do not.
+A call site is an occurrence of the function's name in code, after the lexer in `scripts/rebuild/lib/swift-lex.ts` blanks comments and string contents.
+A binding action counts where a string literal starting with its name is handed to the engine or the key table: a `let action`, an `action:` argument, a `keybind(` entry, `binding_action`, `keybindTrigger`, `performAction` or `syncMenuShortcut`.
+A config key is the nearest `let key = "..."` above each `yen_config_get` call; a call without one stops the generator.
+An engine `+action` counts as used unless its tier is `internal`, because the app binary exposes it through `yen_cli_try_action`; the bundled shell CLI calls none.
+
+`provider` is one of three values.
+`library` names the released functions or constants that replace the item.
+`host-callback` names the released effect options, `GHOSTTY_TERMINAL_OPT_*` values whose type is a callback, that the host registers.
+`host-owned` names one capability from `scripts/rebuild/lib/engine-classes.ts`, and `uses` lists released symbols that host code would build on without replacing the item.
+An item whose whole contract the released headers do not clearly cover is `host-owned`.
+
+`tests/193-rebuild-engine-surface.test.ts` runs in `bun run test` and checks the following.
+
+- Each committed set hashes to the digest its record holds, and the release record names the XCFramework digest pinned in `reference.json`.
+- When the mirror is present, re-extracting it with the committed upstream digests yields the committed `ESU` bytes; a different mirror fails, and a missing one needs `YEN_ALLOW_MISSING_VENDOR_TREE=1`.
+- The `ESC` rows and the classification record are the bytes `33` derives from the committed sets.
+- Each used item, every called embedder function included, has exactly one `ESC` row, and no row classifies an unused item.
+- Each `library` row names released symbols, each `host-callback` row names a released effect, and each `host-owned` row names a capability.
+- Negative controls drop a classified function, name a symbol the release lacks, and add a call to a declared but unclassified function.
+
+Regenerate in order; `30` needs the pristine engine source tree named `ghostty-<engine commit>` and the mirror at that pin, and `31` and `32` download into a scratch folder.
+
+```bash
+bun scripts/rebuild/30-engine-used-surface.ts --upstream <ghostty-<engine commit> source tree>
+bun scripts/rebuild/31-vt-release-surface.ts --work "$W"
+bun scripts/rebuild/32-vt-build-info.ts --work "$W"
+bun scripts/rebuild/33-engine-classification.ts
+```
+
+The probe runs only the host architecture's slice, so the `x86_64` slice is unverified.
+Engine behavior that no embedder symbol carries, such as the engine's own session and shell-integration patches, is outside these sets.

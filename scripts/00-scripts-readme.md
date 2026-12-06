@@ -147,6 +147,10 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/04-capture-runtime.ts --work <dir>`                         | Provisional runtime capture of the signed verify copy against a synthetic fixture; `--control <seconds>` only hashes the operator state twice              |
 | `rebuild/05-source-inventory.ts --work <dir>`                        | Replays the overlay pipeline with a line trace and reads the Xcode and Zig build records; writes the source inventory sets                                 |
 | `rebuild/06-bundle-inventory.ts --work <dir>`                        | Traces each release bundle path, `Info.plist` key and entitlement to its producer and origin                                                               |
+| `rebuild/30-engine-used-surface.ts --upstream <ghostty-<pin> tree>`  | Lists the embedder functions, action tags, callbacks, binding actions, config keys and CLI actions the app uses, with Swift sites by owner                 |
+| `rebuild/31-vt-release-surface.ts --work <dir>`                      | Downloads the pinned `libghostty-vt` XCFramework and docs, requires their digests, and lists every public header symbol and optional feature               |
+| `rebuild/32-vt-build-info.ts --work <dir>`                           | Builds and runs a C probe against the pinned XCFramework and records every `ghostty_build_info()` key                                                      |
+| `rebuild/33-engine-classification.ts`                                | Classifies each used engine item as `library`, `host-callback` or `host-owned` from the committed sets (`tests/193`)                                       |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
 
 ## Shared Library (`scripts/lib/`)

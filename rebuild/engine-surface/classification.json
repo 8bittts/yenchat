@@ -1,0 +1,148 @@
+{
+	"by_kind": {
+		"action-tag": {
+			"host-callback": 7,
+			"host-owned": 53,
+			"library": 3
+		},
+		"binding-action": {
+			"host-owned": 54,
+			"library": 11
+		},
+		"callback": {
+			"host-callback": 3,
+			"host-owned": 3
+		},
+		"cli-action": {
+			"host-owned": 18
+		},
+		"config-key": {
+			"host-owned": 61
+		},
+		"function": {
+			"host-callback": 2,
+			"host-owned": 78,
+			"library": 6
+		}
+	},
+	"evidence": "source-inspected",
+	"features": [
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_COLOR",
+			"feature": "color",
+			"needed_by": 2,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_FORMATTER",
+			"feature": "formatter",
+			"needed_by": 7,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_GLYPH_PROTOCOL",
+			"feature": "glyph_protocol",
+			"needed_by": 0,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_GRID_INTROSPECTION",
+			"feature": "grid_introspection",
+			"needed_by": 1,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_INPUT_ENCODE",
+			"feature": "input_encode",
+			"needed_by": 10,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_KITTY_GRAPHICS",
+			"feature": "kitty_graphics",
+			"needed_by": 1,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_RENDER_STATE",
+			"feature": "render_state",
+			"needed_by": 2,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_SEARCH",
+			"feature": "search",
+			"needed_by": 7,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_SELECTION",
+			"feature": "selection",
+			"needed_by": 5,
+			"present": true
+		},
+		{
+			"build_info_key": "GHOSTTY_BUILD_INFO_FEATURE_SNAPSHOT",
+			"feature": "snapshot",
+			"needed_by": 0,
+			"present": true
+		}
+	],
+	"host_owned_capabilities": [
+		{
+			"capability": "configuration",
+			"items": 84
+		},
+		{
+			"capability": "windowing",
+			"items": 67
+		},
+		{
+			"capability": "cli",
+			"items": 19
+		},
+		{
+			"capability": "keybinding",
+			"items": 17
+		},
+		{
+			"capability": "app-lifecycle",
+			"items": 16
+		},
+		{
+			"capability": "inspector",
+			"items": 15
+		},
+		{
+			"capability": "input",
+			"items": 12
+		},
+		{
+			"capability": "pty-process",
+			"items": 12
+		},
+		{
+			"capability": "macos-integration",
+			"items": 9
+		},
+		{
+			"capability": "renderer",
+			"items": 7
+		},
+		{
+			"capability": "font",
+			"items": 5
+		},
+		{
+			"capability": "clipboard",
+			"items": 4
+		}
+	],
+	"providers": {
+		"host-callback": 12,
+		"host-owned": 267,
+		"library": 20
+	},
+	"rows": 299,
+	"rows_sha256": "43f024e50a3e0bba52157e8f1254b0a8e44d6f600686cbd1a61c4594291d41af"
+}
