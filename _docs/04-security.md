@@ -271,7 +271,7 @@ Contracts the receipts do not cover by themselves:
 | Overlay pairs tripwire | `.overlay-upstream-pairs.txt` is generated from a pristine upstream tarball, never from `yen-terminal/ghostty/`. A renamed overlay names its upstream path in a third field. `overlay_pairs_check` (`scripts/lib/overlay-upstream-pairs.sh`) walks it. A missing path is not waivable; a changed hash is, with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` after review. Every overlay recorded as replacing an upstream file needs a row | `tests/45`, `tests/200` |
 | `patch_file` | Fails on a missing target; `--optional` is the only opt-out. `verify_overlay_patch_targets` (`scripts/lib/overlay-patch-preflight.sh`) checks every target in `scripts/lib/overlay-patch-targets.txt` before any patch applies and reports all missing ones in one run | `tests/45` |
 | `scripts/lib/ghostty-paths.sh` | Declares every upstream path the branding gate guards, literal or indirect; an empty manifest returns non-zero | `tests/123` |
-| arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary | `tests/123`, `tests/162` |
+| arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
 | `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
 | `05-detect-failures.sh` | Refuses non-`enforce` security modes unless `YEN_ALLOW_GATE_DOWNGRADE=1` | `tests/120` |
 | `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set or a missing `file` binary | `tests/123` |
@@ -320,6 +320,20 @@ That config sets `update.method: never`, because lazygit 0.67+ otherwise prompts
 `Resources/bin` holds about 57 MiB: eight arm64-only vendored binaries and three native helpers.
 
 Deliberately not bundled: `bat`, `delta`, `fzf`, `jq`, `resvg` and `zoxide`, because nothing in YEN fails without them.
+
+Every Mach-O file in `YEN.app`, not only those in `Resources/bin`, is arm64-only, with one exemption.
+`scripts/lib/bundle-arch-policy.sh` holds the policy and the exemption list; `verify_bundle_arm64_only` applies it in `scripts/05-detect-failures.sh`.
+The gate requires `Contents/MacOS/yen` and `Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin` to exist, and it fails on any other Mach-O file in the bundle that is not arm64-only.
+
+The exemption is Sparkle's five universal files (x86_64 and arm64).
+Upstream ships its framework universal, and YEN does not rebuild or thin it.
+Each exempt file must exist and hold an arm64 slice, so a stale entry fails the gate.
+
+- `Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate`
+- `Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle`
+- `Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater`
+- `Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader`
+- `Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer`
 Text files open in the system `less`, diffs render as plain or natively colored text, and `yen-svgthumb` inflates `.svgz` itself.
 Yazi runs `fzf` and `zoxide` for `z` and `Z` only when the user has them on `PATH`; YEN does not feed the `zoxide` database, so a bundled copy finds no history on a clean Mac.
 Bundle one of them only with a caller inside YEN that fails without it.

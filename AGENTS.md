@@ -51,7 +51,8 @@ Then read the affected surface owner from `_docs/00-docs-map.md`, with `_docs/02
 - Put YEN changes in `yen-terminal/overlays/`, `yen-terminal/customizations/`, or the patch pipeline.
 - Keep the bundled shell CLI at `Contents/Resources/bin/yen` in the release fingerprint scan.
 - Prefer native macOS frameworks before adding a bundled binary.
-- Every bundled binary is arm64-only, because YEN requires macOS 27; vendor only what a caller inside YEN fails without ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
+- Every Mach-O file in the bundle is arm64-only, because YEN requires macOS 27; the one exemption is Sparkle's five universal files, which YEN does not rebuild or thin ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
+- Vendor only what a caller inside YEN fails without ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
 - Every vendored component needs its license notice in `yen-terminal/customizations/notices/`; the engine's is `TerminalEngine.txt`, because a bundle path must not carry the upstream name, and the libraries and fonts the engine links, plus Sparkle, are in the generated `ThirdPartyComponents.txt` ([_docs/04-security.md](_docs/04-security.md) → Third-Party License Notices).
 - Keep browser preview state isolated and non-persistent.
 
@@ -132,7 +133,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 | Serve the current GitHub DMG from the download route | `tests/10-production.prod.ts` |
 | Keep owner documents current, use one backlog, and align public documentation and legal copy | `tests/154-documentation-contracts.policy.ts` covers named public contracts. Other changes require manual review. |
 | Ship a license notice for the engine, each vendored tool, and each library or font the engine links | `scripts/lib/third-party-notices.sh` in `scripts/03-verify-components.sh` and `scripts/05-detect-failures.sh`; `tests/171-third-party-notices.test.ts` proves both and fails when an engine dependency is unlisted or its pin drifts from `ThirdPartyComponents.txt` |
-| Bundled binaries are arm64-only | `assert_arm64_only_binary` in `scripts/05-detect-failures.sh`, `scripts/12-verify-vendor-audit.sh` and `scripts/lib/vendor-binary.sh`, proven by `tests/123-release-script-hardening.test.ts` and `tests/162-vendor-build-input-id.test.ts` |
+| Bundled Mach-O files are arm64-only, except Sparkle's five universal files | `verify_bundle_arm64_only` (`scripts/lib/bundle-arch-policy.sh`, which holds the exemption list) over the whole bundle in `scripts/05-detect-failures.sh`, and `assert_arm64_only_binary` for the `Resources/bin` tools in `05`, `scripts/12-verify-vendor-audit.sh` and `scripts/lib/vendor-binary.sh`; proven by `tests/123-release-script-hardening.test.ts` and `tests/162-vendor-build-input-id.test.ts` |
 | Scan the bundled shell CLI before release | `scripts/13-scan-artifact-fingerprints.sh`, proven by `tests/46-artifact-fingerprint-gate.test.ts` |
 | Isolate browser preview state | `yen-terminal/overlays/macos/Tests/Browser/WebPreviewRepresentableTests.swift`, run alone by `01-macos-smoke.sh --browser` and the component native slice; `tests/139-swift-suite-allowlist.test.ts` keeps it in both |
 | Use the shared web design system and verify layouts at desktop and mobile widths | `tests/55-web-ui-dom.test.tsx` checks shared shell behavior. Visual verification requires a browser. |

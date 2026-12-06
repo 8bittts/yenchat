@@ -16,6 +16,7 @@ source "$REPO_ROOT/scripts/lib/version-utils.sh"
 source "$REPO_ROOT/scripts/lib/required-app-bins.sh"
 source "$REPO_ROOT/scripts/lib/signing-constants.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
+source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
@@ -710,6 +711,17 @@ else
     done
     [ "$ARM64_ONLY_BINS" -eq "${#REQUIRED_APP_BINS[@]}" ] || \
         fail "arm64-only check covered $ARM64_ONLY_BINS of ${#REQUIRED_APP_BINS[@]} required bundled binaries"
+    # The rest of the bundle: the app executable, the Dock tile plug-in and
+    # every other Mach-O file, with Sparkle's universal files as the one
+    # exemption (scripts/lib/bundle-arch-policy.sh).
+    if ! BUNDLE_ARCH_OUT=$(verify_bundle_arm64_only "$BUILT_APP" 2>&1); then
+        fail "Bundle Mach-O architecture check failed"
+        while IFS= read -r bundle_arch_line; do
+            case "$bundle_arch_line" in
+                ERROR:*) fail "Bundle architecture: ${bundle_arch_line#ERROR: }" ;;
+            esac
+        done <<< "$BUNDLE_ARCH_OUT"
+    fi
     # Shell integration — all files at Resources/yen/shell-integration/
     SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/.zshenv"
     SHELL_BASH="$RESOURCES/yen/shell-integration/bash/yen.bash"

@@ -1110,6 +1110,183 @@ describe("release gate completeness", () => {
 		},
 	);
 
+	test.skipIf(process.platform !== "darwin")(
+		"verify_bundle_arm64_only gates every Mach-O file in the bundle",
+		() => {
+			// The rule: every Mach-O file in YEN.app is arm64-only, the app
+			// executable and the Dock tile plug-in must exist, and Sparkle's
+			// five universal files are the one exemption.
+			const policy = join(repoRoot, "scripts/lib/bundle-arch-policy.sh");
+			const sparkle = "Contents/Frameworks/Sparkle.framework/Versions/B";
+			const exempt = [
+				`${sparkle}/Autoupdate`,
+				`${sparkle}/Sparkle`,
+				`${sparkle}/Updater.app/Contents/MacOS/Updater`,
+				`${sparkle}/XPCServices/Downloader.xpc/Contents/MacOS/Downloader`,
+				`${sparkle}/XPCServices/Installer.xpc/Contents/MacOS/Installer`,
+			];
+			const yen = "Contents/MacOS/yen";
+			const dock =
+				"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
+			const dir = mkdtempSync(join(tmpdir(), "yen-bundle-arch-"));
+			try {
+				const compile = (name: string, arch: string) => {
+					const out = join(dir, name);
+					const res = spawnSync(
+						"xcrun",
+						["clang", "-arch", arch, "-x", "c", "-", "-o", out],
+						{ input: "int main(void) { return 0; }", encoding: "utf8" },
+					);
+					expect(res.status, res.stderr).toBe(0);
+					return out;
+				};
+				const thin = compile("thin-arm64", "arm64");
+				const intel = compile("thin-x86_64", "x86_64");
+				const fat = join(dir, "fat");
+				expect(
+					spawnSync("lipo", ["-create", thin, intel, "-output", fat]).status,
+				).toBe(0);
+
+				let n = 0;
+				// A fresh bundle: thin app executables, universal Sparkle files,
+				// a thin tool and a non-Mach-O resource, then one edit applied.
+				const run = (edit: (app: string) => void) => {
+					const app = join(dir, `case-${n++}`, "YEN.app");
+					const put = (rel: string, src: string) => {
+						mkdirSync(join(app, rel, ".."), { recursive: true });
+						copyFileSync(src, join(app, rel));
+					};
+					put(yen, thin);
+					put(dock, thin);
+					put("Contents/Resources/bin/rg", thin);
+					for (const rel of exempt) put(rel, fat);
+					mkdirSync(join(app, "Contents/Resources/yen"), { recursive: true });
+					writeFileSync(join(app, "Contents/Resources/yen/notes.txt"), "x\n");
+					edit(app);
+					const res = spawnSync(
+						"/bin/bash",
+						[
+							"-c",
+							'source "$1"; verify_bundle_arm64_only "$2"; echo "status=$?"',
+							"bash",
+							policy,
+							app,
+						],
+						{ encoding: "utf8" },
+					);
+					return res.stdout;
+				};
+				const pass = run(() => {
+					// The unedited bundle is the passing case.
+				});
+				expect(pass).toContain("status=0");
+				expect(pass).toContain(
+					"Verified arm64-only: 3 Mach-O files; 5 universal Sparkle files exempt.",
+				);
+
+				const cases: [string, (app: string) => void, string][] = [
+					[
+						"missing app executable",
+						(app) => rmSync(join(app, yen)),
+						`app executable missing: ${yen}`,
+					],
+					[
+						"missing Dock tile plug-in",
+						(app) => rmSync(join(app, dock)),
+						`app executable missing: ${dock}`,
+					],
+					[
+						"universal app executable",
+						(app) => copyFileSync(fat, join(app, yen)),
+						`not arm64-only: ${yen}`,
+					],
+					[
+						"universal Dock tile plug-in",
+						(app) => copyFileSync(intel, join(app, dock)),
+						`not arm64-only: ${dock}`,
+					],
+					[
+						"universal file outside the exemption",
+						(app) => {
+							mkdirSync(join(app, "Contents/Frameworks"), { recursive: true });
+							copyFileSync(
+								fat,
+								join(app, "Contents/Frameworks/libextra.dylib"),
+							);
+						},
+						"not arm64-only: Contents/Frameworks/libextra.dylib",
+					],
+					[
+						"stale exemption",
+						(app) => rmSync(join(app, exempt[0] as string)),
+						`exemption names a file the bundle does not have: ${exempt[0]}`,
+					],
+					[
+						"exempt file without arm64",
+						(app) => copyFileSync(intel, join(app, exempt[1] as string)),
+						`exempt file has no arm64 slice: ${exempt[1]}`,
+					],
+				];
+				for (const [name, edit, message] of cases) {
+					const out = run(edit);
+					expect(out, name).toContain("status=1");
+					expect(out, name).toContain(message);
+				}
+
+				const missing = spawnSync(
+					"/bin/bash",
+					[
+						"-c",
+						'source "$1"; verify_bundle_arm64_only "$2"; echo "status=$?"',
+						"bash",
+						policy,
+						join(dir, "absent/YEN.app"),
+					],
+					{ encoding: "utf8" },
+				).stdout;
+				expect(missing).toContain("status=1");
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		},
+	);
+
+	test("the release gate runs the bundle architecture check and fails on it", () => {
+		const s = readFileSync(
+			join(repoRoot, "scripts/05-detect-failures.sh"),
+			"utf8",
+		);
+		expect(s).toContain(
+			'source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"',
+		);
+		expect(s).toMatch(
+			/if ! BUNDLE_ARCH_OUT=\$\(verify_bundle_arm64_only "\$BUILT_APP" 2>&1\); then\n\s*fail /,
+		);
+	});
+
+	test("the security doc lists the same arm64 exemptions as the gate", () => {
+		const policy = readFileSync(
+			join(repoRoot, "scripts/lib/bundle-arch-policy.sh"),
+			"utf8",
+		);
+		const block = /ARM64_EXEMPT_UNIVERSAL_MACHO=\(\n([\s\S]*?)\n\)/.exec(
+			policy,
+		);
+		const gate = (block?.[1] ?? "")
+			.split("\n")
+			.map((l) => l.trim().replace(/^"|"$/g, ""))
+			.filter(Boolean);
+		expect(gate.length).toBe(5);
+		const doc = readFileSync(join(repoRoot, "_docs/04-security.md"), "utf8");
+		const start = doc.indexOf("Every Mach-O file in `YEN.app`");
+		expect(start).toBeGreaterThan(-1);
+		const section = doc.slice(start);
+		const listed = [...section.matchAll(/^- `(Contents\/[^`]+)`$/gm)].map(
+			(m) => m[1],
+		);
+		expect(listed.sort()).toEqual([...gate].sort());
+	});
+
 	test("parity snapshot refuses a non-vendor-run as a baseline", () => {
 		const s = readFileSync(parityPath, "utf8");
 		expect(s).not.toContain("--check 2>&1 || true");
