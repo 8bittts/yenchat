@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "./editorial.css";
 
+/* The rebuild acceptance data holds engine config and action names, and some
+   are also utility class names. It is not site source. */
+@source not "../rebuild";
+
 /*
  * YEN Design System
  * =================
