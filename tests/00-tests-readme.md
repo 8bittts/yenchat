@@ -55,8 +55,12 @@ A test process never holds a live provider credential.
 A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect, which is how a Monday run once sent a real production email.
 
 A test process never writes into the home directory of whoever runs the suite.
-`tests/01-preload.ts` gives each test process a scratch directory, removed after its last file, and points `YEN_IDE_STATE_DIR`, `YEN_AGENTS_STATE_DIR`, `HISTFILE` and the npm cache and user config into it.
-It also puts two kinds of shim first on `PATH`: a `gh` that always fails, so no test reaches GitHub or reads the runner's login, and Go tool wrappers that run the real tool with a scratch `HOME`, `GOTOOLCHAIN=local` and `GOPROXY=off`.
-A test that needs `gh` puts its own fake earlier on `PATH`, and a test that asserts on IDE state still passes its own `YEN_IDE_STATE_DIR`, because the preload directory is shared by every file in one worker process.
-A command that runs through a login shell (`bash -lc`) loses the shims to `path_helper`, so its test also passes a scratch `HOME`.
+`tests/01-preload.ts` creates a scratch directory and points `YEN_IDE_STATE_DIR`, `YEN_AGENTS_STATE_DIR`, `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it.
+Under `--parallel` the preload runs again for each file, so each file gets its own directory, removed after that file; without it, every file in the run shares one.
+A test that asserts on IDE state still passes its own `YEN_IDE_STATE_DIR`.
+It also puts two kinds of shim first on `PATH`: a `gh` that always fails, so a test does not reach GitHub, and Go tool wrappers that run the real tool with a scratch `HOME`, `GOTOOLCHAIN=local` and `GOPROXY=off`.
+A test that needs `gh` puts its own fake earlier on `PATH`.
+Two spawn forms look past the shims: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.
+Spawn such a tool through `node:child_process` or pass `env`, and give a login-shell step a scratch `HOME`.
+The variables reach every child in every form, so a real `gh` reached that way still finds no login.
 `tests/201-test-home-isolation.test.ts` runs the IDE commands and tools with an empty `HOME` and fails if any file lands there.

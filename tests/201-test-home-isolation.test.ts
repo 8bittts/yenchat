@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { delimiter, dirname, join, relative } from "node:path";
 import { createIdeTemp } from "./fixtures/ide-temp";
 
 // A test process must never write into the home directory of whoever runs the
@@ -98,5 +98,21 @@ describe("test processes leave the home directory untouched", () => {
 			expected[tool] = [];
 		}
 		expect(writes).toEqual(expected);
+	});
+
+	test("a real gh reached past the PATH stub finds no login", () => {
+		// The stub is only a PATH entry; Bun.spawn without env and a login shell
+		// both find the real tool, so the login must be out of reach by variable.
+		const shims = join(dirname(String(process.env.GH_CONFIG_DIR)), "bin");
+		const real = Bun.which("gh", {
+			PATH: String(process.env.PATH)
+				.split(delimiter)
+				.filter((entry) => entry !== shims)
+				.join(delimiter),
+		});
+		if (!real) return;
+		const result = spawnSync(real, ["auth", "status"], { encoding: "utf8" });
+		expect(result.status).toBe(1);
+		expect(`${result.stdout}${result.stderr}`).toContain("not logged in");
 	});
 });

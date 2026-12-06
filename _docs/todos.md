@@ -358,9 +358,9 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
 
 ### Test isolation
 
-- [ ] Stop the `yen ide` tests from writing into the real home directory.
-  Run with the real `HOME`, five test files leave trust lists, evidence files and logs in `~/.config/yen/ide`.
-  The rebuild's operator-state check reads those paths, so a test run in another session fails it falsely. [Quality](09-quality.md)
+- [x] Stop the `yen ide` tests from writing into the real home directory.
+  Run with the real `HOME`, the suite left trust lists, evidence files and logs in `~/.config/yen/ide`, which the rebuild's operator-state check reads.
+  `tests/01-preload.ts` now gives every test run a scratch state directory, and `tests/201-test-home-isolation.test.ts` fails when a command the suite runs writes under `HOME`. [Test rules](../tests/00-tests-readme.md#philosophy) · [Quality](09-quality.md)
 
 ### Ghostty feature baseline decisions
 

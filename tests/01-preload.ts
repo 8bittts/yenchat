@@ -35,15 +35,20 @@ process.env.YEN_IDE_VERIFY_LOGIN_SHELL ??= "0";
 // A test process must never write into the home directory of whoever runs the suite.
 // Measured: `yen ide` spawns without `YEN_IDE_STATE_DIR` wrote trust lists, evidence and
 // logs into the real `~/.config/yen/ide`, and the real `gh`, `npm` and `go` wrote a device
-// id, debug logs, an update check and telemetry under `$HOME`. Every test process gets its
-// own scratch directory, removed at exit; a test that asserts on state still passes its own.
+// id, debug logs, an update check and telemetry under `$HOME`. Every run of this preload gets
+// its own scratch directory; a test that asserts on state still passes its own.
 // `tests/201-test-home-isolation.test.ts` proves nothing lands under `$HOME`.
 const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
-// A preload hook runs once per test process, after its last file; Bun emits no `exit` event here.
+// Bun emits no `exit` event here, so a hook removes the directory. Measured: without
+// `--parallel` the preload runs once and the hook fires after the last file; with it, the
+// preload runs again for each file and the hook fires after that file.
 afterAll(() => rmSync(scratch, { force: true, recursive: true }));
 
 process.env.YEN_IDE_STATE_DIR = join(scratch, "ide");
 process.env.YEN_AGENTS_STATE_DIR = join(scratch, "agents");
+// The `gh` stub below is only a `PATH` entry, and `Bun.spawn` without `env` and a login
+// shell both look past it. This variable reaches every child, so a real `gh` finds no login.
+process.env.GH_CONFIG_DIR = join(scratch, "gh-config");
 // Interactive shells inside zmx sessions otherwise append to `~/.bash_history`.
 process.env.HISTFILE = join(scratch, "shell-history");
 process.env.PYTHONDONTWRITEBYTECODE = "1";
@@ -54,8 +59,8 @@ process.env.npm_config_update_notifier = "false";
 
 installToolShims(join(scratch, "bin"));
 
-// `gh` is replaced by a stub that always fails, so no test can reach GitHub or read the
-// runner's `gh` login; a test that needs `gh` puts its own fake earlier on `PATH`.
+// `gh` is replaced by a stub that always fails, so a test that finds `gh` on `PATH` cannot
+// reach GitHub; a test that needs `gh` puts its own fake earlier on `PATH`.
 // The Go tools keep working, but with a scratch `HOME` (its telemetry directory has no other
 // override), no toolchain or module downloads, and a build cache outside the home.
 function installToolShims(dir: string): void {
