@@ -1,6 +1,6 @@
 ---
 name: update-yen
-description: Full YEN maintenance update and release cut. Update YEN's Bun packages and vendored Sparkle, then every vendored dependency (Ghostty source plus the tools in scripts/lib/vendor-manifest.sh) with a 6-layer breaking-change audit, then build once, sign, notarize, and ship a new YEN desktop release with its blog.yen.chat release notes in one commit, with fail-fast gates and machine-evaluable verification. Runs on autopilot, taking majors and minors by default, with breaking-change review and fixes. Invoke with /update-yen or $update-yen for the deps phase, the vendor phase and a full release, or /update-yen local for an incremental compile and verify that ships nothing.
+description: Full YEN maintenance update and release cut. Update YEN's Bun packages and vendored Sparkle, then every vendored dependency (Ghostty source plus the tools in scripts/lib/vendor-manifest.sh) with a 6-layer breaking-change audit, then build once, sign, notarize, and ship a new YEN desktop release with its blog.yen.chat release notes in one commit, with fail-fast gates and machine-evaluable verification. Runs on autopilot, taking majors and minors by default, with breaking-change review and fixes; its one question asks the operator to adopt or opt out of each upstream feature YEN lacks. Invoke with /update-yen or $update-yen for the deps phase, the vendor phase and a full release, or /update-yen local for an incremental compile and verify that ships nothing.
 ---
 
 # YEN Update Skill
