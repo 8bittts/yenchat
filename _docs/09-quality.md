@@ -261,10 +261,13 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   run leaves the Developer ID signed build.
   Both carry the bundle id of `/Applications/YEN.app` (`com.yenchat.yen`);
   confirm with `codesign -dvv yen-terminal/ghostty/zig-out/YEN.app`.
-  Do not assume an ad-hoc build inherits the installed app's Accessibility,
-  Microphone or Speech Recognition grants.
-  Record each prompt on first capture, and whether macOS names YEN or the
-  terminal app that launched the binary.
+  The signature does not decide the grants here: macOS charges the privacy
+  requests of a binary started from a shell to the terminal app that owns the
+  shell, so the capture runs on that terminal's Accessibility, Microphone and
+  Speech Recognition grants.
+  Cases 5 and 6 therefore switch the terminal app's entry in System Settings,
+  not YEN's.
+  Record each prompt on first capture and which app macOS names.
 - **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session.**
   A pane that YEN started directly (`.../MacOS/yen` -> `login` -> `zsh` -> `claude`)
   dies when the app quits.
