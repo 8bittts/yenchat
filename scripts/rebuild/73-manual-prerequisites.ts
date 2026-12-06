@@ -51,8 +51,8 @@ export const PREREQS: Prerequisite[] = [
 		providers: ["operator", "macos-guest"],
 		agent: "no",
 		agent_reason:
-			"Creating and deleting a macOS user needs an administrator password, so the operator creates the account. A macOS guest needs no password, but whether one fits a host's disk and memory is not measured yet, which the Phase 2 plan asks for first.",
-		evidence: "source-inspected",
+			"Creating and deleting a macOS user needs an administrator password, so the operator creates the account. A Lima macOS guest on the second Mac is measured in rebuild/guest/evaluation.json: about 52 GiB of host disk with the image cache and 4 GiB of memory, and an agent logs it in, installs and launches the app, and resets it with a clone in about a second. What stays manual is one click-through of Setup Assistant in the guest window of the baseline instance; the baseline is then kept stopped and each run starts from a limactl clone.",
+		evidence: "executed",
 		owner: "_docs/05-infrastructure.md",
 		text: ["disposable (macos )?users?"],
 	},
