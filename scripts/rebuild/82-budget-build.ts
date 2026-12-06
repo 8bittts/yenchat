@@ -34,10 +34,12 @@ import {
 	diskFreeKb,
 	finishRun,
 	limiterFrom,
+	loadMaxFrom,
 	mustSpawn,
 	newRun,
 	nowMs,
 	type Options,
+	otherCpuMaxFrom,
 	parseOptions,
 	requireQuietHost,
 	type Sampler,
@@ -327,6 +329,10 @@ function check(
 interface StepResult {
 	seconds: number;
 	summary: SamplerSummary | null;
+	/** The highest 1-minute load the watchdog sampled during the step. */
+	loadMax: number;
+	/** The most CPU outside the step's own process tree at any poll. */
+	otherMax: number;
 }
 
 /** Time one command; its whole output goes to a log, and a non-zero exit fails the run. */
@@ -359,7 +365,12 @@ function timed(
 		);
 	if (result.status !== 0)
 		throw new Error(`${label} exited ${result.status}; see ${log}`);
-	return { seconds, summary };
+	return {
+		seconds,
+		summary,
+		loadMax: loadMaxFrom(result.stderr),
+		otherMax: otherCpuMaxFrom(result.stderr),
+	};
 }
 
 /** Before a run: its measured peak must fit above the floor. */
@@ -406,8 +417,8 @@ function appBuild(
 	return step;
 }
 
+/** Needs the generated tree freshEngine leaves; oneRun makes it first. */
 function coldApp(ctx: Ctx, i: number, sample: boolean): StepResult {
-	freshEngine(ctx);
 	rmSync(join(ctx.home, "Library/Developer/Xcode/DerivedData"), {
 		recursive: true,
 		force: true,
@@ -524,11 +535,21 @@ function zmxBuild(
 		{ cwd: tree, env: zmxEnv(ctx), sample },
 	);
 	const exe = join(tree, "out-arm64/bin/zmx");
-	requireNewer(exe, start, label);
+	if (!existsSync(exe)) throw new Error(`${label}: no zmx was installed`);
+	const digest = sha256(readFileSync(exe));
+	if (label.startsWith("cold")) {
+		requireNewer(exe, start, label);
+		coldZmxDigest.set(tree, digest);
+	} else if (digest !== coldZmxDigest.get(tree))
+		// A warm build with no change leaves the installed file as it was.
+		throw new Error(`${label}: zmx differs from the cold build's output`);
 	if (mustRun("lipo", ["-archs", exe]).trim() !== "arm64")
 		throw new Error(`${label}: zmx is not arm64-only`);
 	return step;
 }
+
+/** The cold build's zmx digest per tree, which the warm build must keep. */
+const coldZmxDigest = new Map<string, string>();
 
 function helpers(ctx: Ctx, i: number, sample: boolean): StepResult {
 	const start = Date.now();
@@ -609,28 +630,60 @@ function bumpSteps(ctx: Ctx, i: number, sample: boolean): StepResult {
 
 type Summaries = Record<string, SamplerSummary | null>;
 
+/** Run two independent steps, in the given order on even runs and reversed on odd ones. */
+function pair<A, B>(i: number, a: () => A, b: () => B): [A, B] {
+	if (i % 2 === 0) {
+		const first = a();
+		return [first, b()];
+	}
+	const second = b();
+	return [a(), second];
+}
+
+/**
+ * One run. The untimed setup rebuilds the generated tree and the zmx tree
+ * first, so their inputs are the same in every order. Steps that do not
+ * depend on each other swap order on odd runs: the cold app and cold zmx
+ * builds, the warm app and warm zmx builds, and the one-file edit and the
+ * bump steps; the helpers run first or last. Warm and edit builds always
+ * follow the cold app build they reuse.
+ */
 function oneRun(
 	ctx: Ctx,
 	i: number,
 	reported: boolean,
 	sample: boolean,
 ): { run: BudgetRun; summaries: Summaries } {
-	if (reported) waitForQuiet(ctx.opts);
 	const r = newRun(i, reported);
-	const cold = coldApp(ctx, i, sample);
+	freshEngine(ctx);
 	const zmxTree = ctx.zmxBlocked ? null : prepareZmx(ctx, i);
 	rmSync(join(ctx.root, "zmx-global-cache"), { recursive: true, force: true });
-	const coldZmx = zmxTree
-		? zmxBuild(ctx, zmxTree, `cold-zmx-${i}`, sample)
-		: null;
-	const tools = helpers(ctx, i, sample);
-	const warm = appBuild(ctx, `warm-app-${i}`, "--local", sample);
-	const warmZmx = zmxTree
-		? zmxBuild(ctx, zmxTree, `warm-zmx-${i}`, sample)
-		: null;
-	const edit = editApp(ctx, i, sample);
-	const bump = bumpSteps(ctx, i, sample);
+	const zmxStep = (label: string) =>
+		zmxTree ? zmxBuild(ctx, zmxTree, `${label}-${i}`, sample) : null;
+	const helpersFirst = i % 2 === 1;
+	const early = helpersFirst ? helpers(ctx, i, sample) : null;
+	const [cold, coldZmx] = pair(
+		i,
+		() => coldApp(ctx, i, sample),
+		() => zmxStep("cold-zmx"),
+	);
+	const [warm, warmZmx] = pair(
+		i,
+		() => appBuild(ctx, `warm-app-${i}`, "--local", sample),
+		() => zmxStep("warm-zmx"),
+	);
+	const [edit, bump] = pair(
+		i,
+		() => editApp(ctx, i, sample),
+		() => bumpSteps(ctx, i, sample),
+	);
+	const tools = early ?? helpers(ctx, i, sample);
 	rmSync(join(ctx.root, `zmx-${i}`), { recursive: true, force: true });
+	const steps = [cold, coldZmx, warm, warmZmx, edit, bump, tools].filter(
+		(x): x is StepResult => x !== null,
+	);
+	r.load_max = Math.max(...steps.map((x) => x.loadMax));
+	r.other_cpu_max = Math.max(...steps.map((x) => x.otherMax));
 	const s = (x: StepResult) => Math.round(x.seconds * 1000) / 1000;
 	r.values = {
 		"build-cold-app": s(cold),
@@ -654,7 +707,7 @@ function oneRun(
 		)?.[0] ?? "TIMING missing";
 	finishRun(
 		r,
-		`RAN|budget-build-run|index=${i} reported=${reported} steps=${coldZmx ? 8 : 6} zmx=${coldZmx ? "built" : "blocked"} ${timing}`,
+		`RAN|budget-build-run|index=${i} reported=${reported} order=${i % 2 === 0 ? "a" : "b"} steps=${coldZmx ? 8 : 6} zmx=${coldZmx ? "built" : "blocked"} load_max=${r.load_max} other_cpu_max=${r.other_cpu_max} ${timing}`,
 	);
 	const summaries: Summaries = {
 		"build-cold-app": cold.summary,
@@ -668,10 +721,35 @@ function oneRun(
 	return { run: r, summaries };
 }
 
+/** Top-tier (performance) cores of the reference Mac, from reference.json. */
+const PERFORMANCE_CORES = 6;
+
+/**
+ * The background beside a step, in generic words: how many processes outside
+ * the build held about a full core, and how many top-tier cores that left.
+ * No process name is recorded, because the repository is public.
+ */
+function backgroundNote(summary: SamplerSummary): string {
+	const outside = summary.top.filter(
+		(t) => !BUILD_PROCESSES.includes(t.command),
+	);
+	const full = outside.filter((t) => t.cpu_percent_mean >= 80).length;
+	const some = outside.filter(
+		(t) => t.cpu_percent_mean >= 10 && t.cpu_percent_mean < 80,
+	).length;
+	return `background: ${full} process(es) outside the build at about a full core and ${some} more above 10%, so the build had ${Math.max(0, PERFORMANCE_CORES - full)} of the ${PERFORMANCE_CORES} top-tier performance cores free`;
+}
+
 function limitersFrom(summaries: Summaries): Record<string, Limiter> {
 	const out: Record<string, Limiter> = {};
-	for (const [key, summary] of Object.entries(summaries))
-		if (summary) out[key] = limiterFrom(summary, BUILD_PROCESSES);
+	for (const [key, summary] of Object.entries(summaries)) {
+		if (!summary) continue;
+		const l = limiterFrom(summary, BUILD_PROCESSES);
+		out[key] = {
+			limiter: `${l.limiter}; ${backgroundNote(summary)}`,
+			evidence: l.evidence,
+		};
+	}
 	const total = (key: string, parts: string[]) => {
 		const named = parts.map((p) => out[p]).filter((l): l is Limiter => !!l);
 		if (named.length !== parts.length) return;
@@ -695,16 +773,63 @@ function allRuns(
 	const runs: BudgetRun[] = [];
 	let summaries: Summaries = {};
 	let lowestFree = freeBefore;
-	for (let i = 0; i < ctx.opts.runs + (probe ? 1 : 0); i++) {
-		const reported = !(probe && i === 0);
+	let counted = 0;
+	const wanted = ctx.opts.runs + (probe ? 1 : 0);
+	const deadline = Date.now() + TIME_BOX_MS;
+	for (let i = 0; counted < wanted; i++) {
+		if (!ctx.opts.smoke && !quietBefore(ctx, deadline)) break;
+		const reported = !(probe && counted === 0);
 		const sample = !reported || ctx.opts.smoke;
 		requireDiskForRun(ctx, i);
 		const result = oneRun(ctx, i, reported, sample);
-		if (sample) summaries = result.summaries;
 		runs.push(result.run);
 		lowestFree = Math.min(lowestFree, diskFreeKb(ctx.root));
+		const noise = otherWork(result.run, ctx.opts.maxLoad);
+		if (!ctx.opts.smoke && noise) {
+			// Kept for the record with errors=1, never counted; the run repeats.
+			result.run.errors += 1;
+			result.run.receipt += ` dropped=${noise}`;
+		} else {
+			if (sample) summaries = result.summaries;
+			counted++;
+		}
+		if (Date.now() > deadline) break;
 	}
 	return { runs, summaries, lowestFree };
+}
+
+/** The time box for valid runs; rows short of 5 runs then become inconclusive. */
+const TIME_BOX_MS = 60 * 60 * 1000;
+
+/**
+ * Why a run must be dropped, or null. The 1-minute load must be at most the
+ * limit when the run starts. During the steps the load counts the build's own
+ * threads (a cold build drives it past 12 on its own), so the test there is
+ * the CPU outside the step's process tree at every 3 s poll: at most the
+ * limit in cores. The load during and after the run is recorded, not judged.
+ */
+function otherWork(run: BudgetRun, limit: number): string | null {
+	const start = run.load_before[0];
+	const other = run.other_cpu_max;
+	if (start === undefined || !Number.isFinite(start)) return "no-start-load";
+	if (start > limit) return `start-load-${start}-above-${limit}`;
+	if (other === undefined || !Number.isFinite(other))
+		return "no-other-work-sample";
+	if (other > limit * 100)
+		return `other-work-${other}pct-above-${limit * 100}pct`;
+	return null;
+}
+
+/** Wait for the load limit before a run; false when the time box runs out first. */
+function quietBefore(ctx: Ctx, deadline: number): boolean {
+	const left = Math.floor((deadline - Date.now()) / 1000);
+	if (left <= 0) return false;
+	try {
+		waitForQuiet(ctx.opts, left);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 function main(): void {

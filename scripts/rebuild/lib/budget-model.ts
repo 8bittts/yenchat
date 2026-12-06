@@ -81,6 +81,10 @@ export interface BudgetRun {
 	reported: boolean;
 	load_before: number[];
 	load_after: number[];
+	/** The highest 1-minute load sampled every 3 s during the timed steps; it includes the build's own threads. */
+	load_max?: number;
+	/** The most CPU (percent of one core) outside the step's own process tree at any 3 s poll: other work. */
+	other_cpu_max?: number;
 	values: Record<string, number>;
 	errors: number;
 	receipt: string;
@@ -678,10 +682,7 @@ export function stopThreshold(
 	worst: number,
 	tolerance: Tolerance,
 ): number {
-	const step = Math.max(
-		Math.abs(worst) * tolerance.relative,
-		tolerance.absolute,
-	);
+	const step = toleratedStep(worst, tolerance);
 	return direction === "lower" ? worst + step : worst - step;
 }
 
@@ -689,7 +690,10 @@ export function stopThreshold(
 
 export interface Measurement {
 	values: number[];
+	/** The 1-minute load at the start and the end of each counted run. */
 	loads: number[];
+	/** Other work during each counted run, when the family samples it. */
+	otherCpu: number[];
 	cores: number;
 	limiter: Limiter | null;
 	file: string;
@@ -714,6 +718,9 @@ export function measurementFor(
 			run.load_before[0] ?? Number.NaN,
 			run.load_after[0] ?? Number.NaN,
 		]),
+		otherCpu: runs.flatMap((run) =>
+			run.other_cpu_max === undefined ? [] : [run.other_cpu_max],
+		),
 		cores: file.cores,
 		limiter: file.limiters[def.key] ?? null,
 		file: path,
@@ -781,12 +788,30 @@ function blockedRow(def: BudgetDef, m: Measurement): Row {
 	};
 }
 
-function inconclusiveReason(m: Measurement): string | null {
+/** The tolerated regression of a row whose worst run is `worst`. */
+export function toleratedStep(worst: number, tolerance: Tolerance): number {
+	return Math.max(Math.abs(worst) * tolerance.relative, tolerance.absolute);
+}
+
+function inconclusiveReason(
+	def: BudgetDef,
+	m: Measurement,
+	values: number[],
+	worst: number,
+): string | null {
 	if (m.values.length < MIN_RUNS)
 		return `${m.values.length} reported runs, fewer than ${MIN_RUNS}`;
 	if (!m.limiter) return "no limiter was named from a probe run";
 	if (m.loads.some((load) => !Number.isFinite(load)))
 		return "a run has no host load";
+	// A timing spread wider than the regression it should catch is noise that
+	// cannot set a threshold. Sizes repeat exactly, and the history runs are
+	// different bumps, so their spread describes the work, not the measurement.
+	if (def.family !== "build" && def.family !== "runtime") return null;
+	const spread = Math.max(...values) - Math.min(...values);
+	const step = toleratedStep(worst, def.tolerance);
+	if (spread > step)
+		return `range ${roundFor(def.unit, spread)} ${def.unit} is wider than the tolerated regression ${roundFor(def.unit, step)} ${def.unit}`;
 	return null;
 }
 
@@ -795,7 +820,7 @@ function measuredRow(def: BudgetDef, m: Measurement): Row {
 	const min = Math.min(...values);
 	const max = Math.max(...values);
 	const worst = def.direction === "lower" ? max : min;
-	const reason = inconclusiveReason(m);
+	const reason = inconclusiveReason(def, m, values, worst);
 	return {
 		...baseRow(def),
 		runs: values.length,
@@ -805,6 +830,9 @@ function measuredRow(def: BudgetDef, m: Measurement): Row {
 		host_load: {
 			one_minute_max: Math.max(...m.loads),
 			one_minute_min: Math.min(...m.loads),
+			...(m.otherCpu.length > 0
+				? { other_work_cpu_percent_max: Math.max(...m.otherCpu) }
+				: {}),
 		},
 		cores: m.cores,
 		limiter: m.limiter?.limiter ?? null,

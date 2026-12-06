@@ -806,7 +806,9 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - A measured family refuses to start above `--max-load` (default 2 for the 1-minute load) and waits for the load to fall again before each reported run.
 - Run 0 is a probe run: a sampler records CPU per command and disk throughput each second, the run is never reported, and a fixed rule in `lib/budget-host.ts` turns its summary into the limiter sentence.
 - At least 5 reported runs; the row keeps every value, the median and the range, and a difference inside the range is no difference.
-- A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; a `blocked` row names what blocked it.
+- The build family (`82 --max-load 4`) also drops and repeats a run that started above the limit, or during which the processes outside the step's own process tree used more than that many cores at any 3 s poll; the 1-minute load during a build is recorded but not judged, because the build alone drives it past 12.
+- Build steps that do not depend on each other swap order on odd runs, and the family stops after 60 minutes of valid runs.
+- A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; so is a timing row whose range is wider than its tolerated regression; a `blocked` row names what blocked it.
 - Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
 - A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
 - `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
@@ -844,7 +846,7 @@ bun scripts/rebuild/89-budget-record.ts
 bun scripts/rebuild/validate.ts
 ```
 
-The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` needs about 15 GB of free disk and deletes its clone at the end unless `--keep` is given.
+The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` needs about 16 GiB of free disk (about 2 GiB of setup and a 4 GiB peak per run above the 10 GiB floor) and deletes its clone at the end unless `--keep` is given.
 
 The runtime rows need the operator at the Mac, signed in with the screen unlocked and the 1-minute load below 2.
 From the repository root, this one line downloads and verifies the release DMG, measures, and rewrites the record; it takes about 15 minutes, and the Mac should stay idle meanwhile:
@@ -853,3 +855,5 @@ From the repository root, this one line downloads and verifies the release DMG, 
 bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/validate.ts
 ```
 A later phase measures the candidate with the same workloads and compares each median with the row's stop threshold; the candidate's harness must keep the workload text of each row, or the comparison is not like for like.
+That phase runs the candidate and the reference in the same session on the same host, alternating, and compares them with each other.
+Today's absolute numbers are thresholds and context for that comparison, not the comparison itself.

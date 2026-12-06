@@ -195,14 +195,24 @@ export function limiterFrom(
 	if (share >= 0.6)
 		limiter = `CPU across cores: mean ${summary.cpu_percent_mean}% of ${capacity}%`;
 	else if (focus.length > 0 && focusCpu >= 80)
-		limiter = `CPU in ${focus.join(", ")}: about one core busy (${Math.round(focusCpu)}%) while the host is ${Math.round(share * 100)}% used`;
+		limiter = `CPU in ${own.map((t) => t.command).join(", ")}: about ${Math.round(focusCpu / 100)} core(s) busy (${Math.round(focusCpu)}%) while the host is ${Math.round(share * 100)}% used`;
 	else if (summary.disk_mb_per_s_mean >= 200)
 		limiter = `disk I/O: mean ${summary.disk_mb_per_s_mean} MB/s`;
 	else
 		limiter = `serial work and waiting: host ${Math.round(share * 100)}% used, busiest ${focus.length > 0 ? "own " : ""}process ${lead?.command ?? "none in the top 10"} at ${lead?.cpu_percent_mean ?? 0}%`;
-	const top = summary.top
-		.map((t) => `${t.command} ${t.cpu_percent_mean}%`)
-		.join(", ");
+	// The repository is public: name only the step's own processes, and give
+	// everything else on the host as a count and a total.
+	const named = focus.length > 0 ? own : summary.top;
+	const others = summary.top.filter((t) => !named.includes(t));
+	const otherCpu = Math.round(
+		others.reduce((s, t) => s + t.cpu_percent_mean, 0),
+	);
+	const top = [
+		...named.map((t) => `${t.command} ${t.cpu_percent_mean}%`),
+		...(others.length > 0
+			? [`${others.length} other processes ${otherCpu}%`]
+			: []),
+	].join(", ");
 	return {
 		limiter,
 		evidence: `probe run, not reported: ${summary.samples} samples over ${summary.seconds} s; host CPU mean ${summary.cpu_percent_mean}% peak ${summary.cpu_percent_peak}% of ${capacity}%; top ${top}; disk mean ${summary.disk_mb_per_s_mean} MB/s peak ${summary.disk_mb_per_s_peak} MB/s`,
@@ -254,11 +264,13 @@ export const DISK_FLOOR_EXIT = 75;
 
 /**
  * bash -c DISK_WATCHDOG watchdog <floor KiB> <cmd> [args...]: runs the command
- * in its own process group while a background watcher polls df every 5 s;
- * below the floor the watcher ends that group, the only processes it started,
- * and the script exits 75. The script returns as soon as the command does, so
- * the poll adds no time to a step, and a df a few times a minute is the same
- * load in every run. Otherwise it exits with the command's status.
+ * in its own process group while a background watcher polls every 3 s. Each
+ * poll prints `BUDGET_LOAD <1-minute load>` and `BUDGET_OTHER <percent>` (the
+ * CPU of every process outside the command's tree) on stderr and checks df; below the floor the watcher ends that group, the
+ * only processes it started, and the script exits 75. The script returns as
+ * soon as the command does, so the poll adds no time to a step, and a sysctl
+ * and a df every 3 s are the same load in every run. Otherwise it exits with
+ * the command's status.
  */
 export const DISK_WATCHDOG = `floor=$1; shift
 flag=$(/usr/bin/mktemp -t budget-disk-floor)
@@ -269,6 +281,17 @@ set +m
   s=
   trap 'kill "$s" 2>/dev/null; exit 0' TERM
   while kill -0 "$pid" 2>/dev/null; do
+    echo "BUDGET_LOAD $(/usr/sbin/sysctl -n vm.loadavg | /usr/bin/awk '{print $2}')" >&2
+    /bin/ps -A -o pid=,ppid=,%cpu=,comm= | /usr/bin/awk -v root="$pid" '
+      { p[$1] = $2; c[$1] = $3; n[$1] = $4 }
+      END {
+        for (k in p) {
+          x = k; own = 0
+          while (x > 1) { if (x == root) { own = 1; break }; x = p[x] }
+          if (!own) { t += c[k]; if (c[k] >= 20) top = top " " n[k] ":" c[k] }
+        }
+        printf "BUDGET_OTHER %.0f%s\\n", t, top
+      }' >&2
     free=$(/bin/df -k . | /usr/bin/awk 'NR==2{print $4}')
     if [ "$free" -lt "$floor" ]; then
       echo "DISK_FLOOR free_kb=$free floor_kb=$floor" >&2
@@ -276,7 +299,7 @@ set +m
       kill -TERM -"$pid" 2>/dev/null
       exit 0
     fi
-    /bin/sleep 5 & s=$!
+    /bin/sleep 3 & s=$!
     wait "$s"
   done
 ) & watcher=$!
@@ -286,6 +309,27 @@ if [ -s "$flag" ]; then /bin/rm -f "$flag"; exit ${DISK_FLOOR_EXIT}; fi
 /bin/rm -f "$flag"
 exit "$status"
 `;
+
+/**
+ * The most CPU, in percent of one core, that processes outside the step's own
+ * process tree used at any poll: other work on the host, which the 1-minute
+ * load cannot separate from the build's own threads. NaN when none printed.
+ * The step log keeps the names of processes above 20%; the run file does not.
+ */
+export function otherCpuMaxFrom(stderr: string): number {
+	const values = [...stderr.matchAll(/^BUDGET_OTHER (\d+)/gm)].map((m) =>
+		Number(m[1]),
+	);
+	return values.length > 0 ? Math.max(...values) : Number.NaN;
+}
+
+/** The highest load the watchdog printed, or NaN when it printed none. */
+export function loadMaxFrom(stderr: string): number {
+	const loads = [...stderr.matchAll(/^BUDGET_LOAD ([\d.]+)$/gm)].map((m) =>
+		Number(m[1]),
+	);
+	return loads.length > 0 ? Math.max(...loads) : Number.NaN;
+}
 
 // ---------------------------------------------------------------- run files
 

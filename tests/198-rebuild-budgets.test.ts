@@ -13,7 +13,9 @@ import {
 	DISK_FLOOR_EXIT,
 	DISK_WATCHDOG,
 	limiterFrom,
+	loadMaxFrom,
 	onlyTestWrittenPaths,
+	otherCpuMaxFrom,
 } from "../scripts/rebuild/lib/budget-host";
 import {
 	BUDGETS,
@@ -362,15 +364,29 @@ describe("rebuild acceptance budgets: negative controls", () => {
 			launchDef,
 			measurementFor(
 				launchDef,
-				runFile([300, 310, 320, 330, 400].map((v, i) => run(i, v))),
+				runFile([300, 310, 320, 330, 360].map((v, i) => run(i, v))),
 				"f",
 			),
 		);
 		expect(r.status).toBe("measured");
 		expect(r.median).toBe(320);
-		expect(r.range).toEqual([300, 400]);
+		expect(r.range).toEqual([300, 360]);
 		// launch tolerates 20% or 50 ms, whichever is larger, beyond the worst run.
-		expect(r.stop_threshold).toBe(480);
+		expect(r.stop_threshold).toBe(432);
+		// A spread of 100 ms is wider than the 80 ms it should catch: no threshold.
+		const noisy = budgetRow(
+			launchDef,
+			measurementFor(
+				launchDef,
+				runFile([300, 310, 320, 330, 400].map((v, i) => run(i, v))),
+				"f",
+			),
+		);
+		expect(noisy.status).toBe("inconclusive");
+		expect(noisy.stop_threshold).toBeNull();
+		expect(String(noisy.status_reason)).toContain(
+			"wider than the tolerated regression",
+		);
 		expect(stopThreshold("higher", 100, { relative: 0.2, absolute: 1 })).toBe(
 			80,
 		);
@@ -452,5 +468,44 @@ describe("rebuild acceptance budgets: negative controls", () => {
 		const passed = watch(1, "/bin/sh", "-c", "exit 3");
 		expect(passed.status).toBe(3);
 		expect(watch(1, "/usr/bin/true").status).toBe(0);
+	});
+
+	test("the watchdog counts other work outside the step's own process tree only", () => {
+		const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin" };
+		// The step itself keeps one core busy for about 4 s: two polls.
+		const busy = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				DISK_WATCHDOG,
+				"watchdog",
+				"1",
+				"/bin/sh",
+				"-c",
+				"/usr/bin/yes > /dev/null & y=$!; /bin/sleep 4; kill $y",
+			],
+			{ env, encoding: "utf8" },
+		);
+		expect(busy.status).toBe(0);
+		const load = loadMaxFrom(busy.stderr);
+		expect(Number.isFinite(load)).toBe(true);
+		expect(load).toBeGreaterThanOrEqual(0);
+		const other = otherCpuMaxFrom(busy.stderr);
+		expect(Number.isFinite(other)).toBe(true);
+		// The step's own busy child never reaches its "other" line.
+		const lines = busy.stderr
+			.split("\n")
+			.filter((l) => l.startsWith("BUDGET_OTHER"));
+		expect(lines.length).toBeGreaterThanOrEqual(1);
+		for (const line of lines) expect(line).not.toMatch(/ \S*yes:/);
+	});
+
+	test("the load parsers read the highest sample and report none as NaN", () => {
+		const stderr =
+			"BUDGET_LOAD 3.1\nnoise\nBUDGET_LOAD 4.25\nBUDGET_OTHER 120 x:90\nBUDGET_OTHER 410\n";
+		expect(loadMaxFrom(stderr)).toBe(4.25);
+		expect(otherCpuMaxFrom(stderr)).toBe(410);
+		expect(loadMaxFrom("")).toBeNaN();
+		expect(otherCpuMaxFrom("BUDGET_LOAD 2")).toBeNaN();
 	});
 });
