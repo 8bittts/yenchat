@@ -264,18 +264,16 @@ run_capture() {
     echo "Default recognizer: SpeechAnalyzer. Runtime fallback: SFSpeechRecognizer (60-second limit)."
 
     # Detect other running YEN instances (session-host conflict / tap fight).
+    # Match the executable, not the arguments: a shell or an editor that only
+    # names the app path is not a running YEN.
     local nonlocal_running=false existing_local_running=false
     while IFS= read -r line; do
         case "$line" in
-            *"/YEN.app/Contents/MacOS/yen"*)
-                case "$line" in
-                    *"$local_bin_canonical"*) existing_local_running=true ;;
-                    *) nonlocal_running=true ;;
-                esac
-                ;;
+            "$local_bin_canonical" | "$LOCAL_APP_BIN") existing_local_running=true ;;
+            *"/YEN.app/Contents/MacOS/yen") nonlocal_running=true ;;
         esac
     done <<EOF
-$(ps -axo args= 2>/dev/null)
+$(ps -axo comm= 2>/dev/null)
 EOF
 
     case "$(yen_host_kind || true)" in
@@ -333,7 +331,10 @@ EOF
     echo "  bash scripts/native/02-dictation-live-matrix.sh report \"$CAPTURE_LOG\""
     echo "--------------------------------------------------------------------------"
 
-    "$LOCAL_APP_BIN" >"$CAPTURE_LOG" 2>&1 &
+    # stdio block-buffers a file, so without this a short run shows no live
+    # line and loses its whole log when the capture stops. Foundation turns the
+    # stdout buffer off when NSUnbufferedIO is YES.
+    NSUnbufferedIO=YES "$LOCAL_APP_BIN" >"$CAPTURE_LOG" 2>&1 &
     APP_PID=$!
     trap cleanup_capture EXIT
 
@@ -351,13 +352,27 @@ EOF
     fi
 
     # Live-filter the dictation lines; full stdout stays in $CAPTURE_LOG.
-    tail -n +1 -f "$CAPTURE_LOG" | grep --line-buffered -E "$DICTATION_FILTER" &
+    # The filter is a process substitution so that $! is the tail: stopping the
+    # tail ends the filter, and stopping only the filter left the tail behind.
+    tail -n +1 -f "$CAPTURE_LOG" > >(grep --line-buffered -E "$DICTATION_FILTER") &
     TAIL_PID=$!
     wait "$APP_PID"
 }
 
+# Stops the log reader. A signal that arrives before the reader has replaced
+# its shell is lost, so repeat it until the process is gone.
+stop_log_reader() {
+    [ -n "${TAIL_PID:-}" ] || return 0
+    local attempts=0
+    while kill "$TAIL_PID" >/dev/null 2>&1; do
+        attempts=$((attempts + 1))
+        [ "$attempts" -ge 50 ] && break
+        sleep 0.1
+    done
+}
+
 cleanup_capture() {
-    [ -n "${TAIL_PID:-}" ] && kill "$TAIL_PID" >/dev/null 2>&1 || true
+    stop_log_reader
     if [ -n "${APP_PID:-}" ] && ps -p "$APP_PID" >/dev/null 2>&1; then
         kill "$APP_PID" >/dev/null 2>&1 || true
         wait "$APP_PID" >/dev/null 2>&1 || true
