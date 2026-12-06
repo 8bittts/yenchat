@@ -38,9 +38,27 @@
 			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
 			"subject": "Fail the arm64 gate and the browser isolation slice closed",
 			"upg": []
+		},
+		{
+			"commit": "fb74288fc43874f03f028b89e3c6c1bd69c8bb88",
+			"paths": [
+				"scripts/02-sync-versions.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Fail closed or print the opt-out when a generated tree is absent",
+			"upg": []
+		},
+		{
+			"commit": "e4ccb8632c4987dfa472d7f7ac7c188b9d284683",
+			"paths": [
+				"scripts/lib/ghostty-paths.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Fail the release on each generated-tree path an overlay step needs",
+			"upg": []
 		}
 	],
-	"count": 4,
+	"count": 6,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
