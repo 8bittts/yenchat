@@ -570,8 +570,9 @@ The Phase 2 plan asks for a disposable macOS user or guest with separate fixture
 | Path | Content |
 |------|---------|
 | `rebuild/rows/state-isolation.jsonl` | `state-isolation` (`ISO`): one row per `UPS` row, one `ISO-class.*` row per state class the plan names that has no `UPS` row, and one `ISO-rule.*` row per harness rule |
-| `rebuild/isolation/state-isolation.json` | Cell counts per host, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, and the set digest |
-| `scripts/rebuild/lib/isolation-data.ts` | The reviewed profiles, citations, overrides and rules the generator reads |
+| `rebuild/isolation/state-isolation.json` | Cell counts per host, each cited access to the fixed config folder and the engine's HOME paths, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, and the set digest |
+| `scripts/rebuild/lib/isolation-data.ts` | The reviewed profiles, accesses, citations, overrides and rules the generator reads |
+| `scripts/rebuild/lib/isolated-launch.ts` | The shared-Mac launch environment built from the record, refused unless every variable points inside the fixture home and the config file exists |
 
 Each state row has one cell per host: `vm` (a macOS guest), `second_user` (another account on the same Mac) and `shared_mac` (the operator's own account).
 A cell's `mode` is one of:
@@ -592,14 +593,18 @@ The generator fails when:
 - a cited line at `app.commit`, in the mirror (whose digest must equal its `SRC` row) or in the checkout no longer holds the quoted text, or a cited record field changed;
 - a shared-Mac hash root is not covered by `OPERATOR_ROOTS` in `scripts/rebuild/lib/operator-state.ts`;
 - a folder named with the fixed `com.yenchat.yen` is isolated on a shared Mac by the bundle identifier alone;
-- a state class the plan names has no row, a rule has no negative control, or one override name gets two values.
+- a state class the plan names has no row, a rule has no negative control, or one override name gets two values;
+- an access cites no source or names a variable the shared-Mac harness does not set.
 
 `tests/204` regenerates the set byte for byte and runs a negative control for each failure, and proves the snapshot detects one changed byte under each root added for these rows.
+It also refuses a launch environment without the config redirect, with it aimed outside the fixture, or naming no file, and checks that `04-capture-runtime.ts` builds its `open` environment only through that check.
 
 What the rows show:
 
 - The engine's config load can be redirected: `AppDelegate` passes `YEN_CONFIG_PATH` to the app, which then loads that one file instead of the default files, and Settings reads and writes the same file.
   `_docs/05-infrastructure.md` records that a `theme` line in such a file did not change the appearance where the same line under `CFFIXED_USER_HOME` did, so a harness sets both.
+- `YEN_CONFIG_PATH` does not cover the Scratchpad, the background images or the update notice file in the same folder, and the Scratchpad rewrites `scratchpad.txt` at every quit with the text it loaded at launch.
+- The engine reads `HOME` and the XDG variables of the app process for its XDG config, themes, `~/` config paths, crash records, the terminfo cache and the bash history file, so the app also gets `HOME` and each XDG variable.
 - Foundation's home, Application Support and Caches folders follow `CFFIXED_USER_HOME`, and its temporary folder follows neither that nor `TMPDIR`; a recorded command shows both.
 - The engine starts the shell through `login(1)`, which sets `HOME` from the account's entry, so a CLI or tool in the fixture shell sees the account's real home; each CLI state folder needs its own variable (`YEN_UPDATE_STATE_FILE`, `YEN_SESSIONS_DIR`, `YEN_AGENTS_STATE_DIR`, `YEN_IDE_STATE_DIR`, `YEN_IDE_LSP_SOCKET_DIR`, `YEN_TOKEN_USAGE_REPORT`), and zsh needs `ZDOTDIR`.
 - Only a guest isolates the install location, system privacy grants and the clipboard; no host isolates the terminfo written on a remote Mac.
