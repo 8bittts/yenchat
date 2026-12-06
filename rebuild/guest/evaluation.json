@@ -160,7 +160,7 @@
 			"evidence": "executed",
 			"id": "first-launch-dialogs",
 			"needs_person": true,
-			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window whose requester was not identified; no script answers either, and no TCC change was made",
+			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window (see developer-tools-dialog-source); no script answers either, and no TCC change was made",
 			"result": "failed"
 		},
 		{
@@ -169,6 +169,13 @@
 			"needs_person": false,
 			"observed": "limactl clone of the stopped instance took 1 s and 0 MiB of host disk (APFS clone) and got its own VZ machine identifier; the clone started (boot-script race, then kickstart), logged in unlocked with caffeinate running, macOS 27.2, 13 mounts and no YEN app or preferences; its run used about 248 MiB, stop took 7 s, and delete took under 1 s and freed the 248 MiB",
 			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "developer-tools-dialog-source",
+			"needs_person": false,
+			"observed": "in a fresh clone, with no developer-tool shim run by the test, the window list showed 0 Install Command Line Developer Tools windows before launch and after install and 1 within 30 s of launching YEN 1.313; the unified log names the requester as /usr/bin/strings, started three times by three short-lived parents that had exited and whose names the log keeps private; YEN's tree then held only login, zmx and zsh, and no tracked source or bundled script calls strings; the caller is unidentified and passes to the capture slice",
+			"result": "partly"
 		}
 	],
 	"guest_changes": [
@@ -250,6 +257,11 @@
 		},
 		"note": "during is the lowest 15-second sample while the guest booted; idle is the median of four 30-second samples with the guest logged in and YEN running; pressure_level is kern.memorystatus_vm_pressure_level (1 normal, 2 warning, 4 critical)"
 	},
+	"operator_facts": [
+		"The guest window stays on the second Mac's screen during a run and comes to the front when the guest starts: with video.display none auto-login never happens, so no headless mode works.",
+		"limactl start can time out waiting for Lima's boot scripts while the VM is fine; run bun scripts/rebuild/18-guest-setup.ts --ssh <target> --instance <name> --kickstart to finish the boot.",
+		"Setup Assistant must be clicked through once in the guest window of the baseline instance; each run then starts from a limactl clone of that stopped baseline."
+	],
 	"reset": {
 		"clone_disk_mib": 0,
 		"clone_seconds": 1,

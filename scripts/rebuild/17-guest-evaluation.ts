@@ -57,6 +57,7 @@ export const REQUIRED_CAPABILITIES = [
 	"yen-state-written",
 	"first-launch-dialogs",
 	"reset-to-baseline",
+	"developer-tools-dialog-source",
 ] as const;
 
 /** Without these the guest is no disposable system at all. */
@@ -86,6 +87,7 @@ const TOP_FIELDS = [
 	"baseline",
 	"lima",
 	"measurements",
+	"operator_facts",
 	"runs",
 	"stages",
 	"verdict",
@@ -233,6 +235,19 @@ function runFindings(record: GuestRecord): Finding[] {
 	return [];
 }
 
+function operatorFactFindings(record: GuestRecord): Finding[] {
+	const facts = record.operator_facts;
+	if (
+		!Array.isArray(facts) ||
+		facts.length === 0 ||
+		facts.some((fact) => typeof fact !== "string" || fact.trim().length < 20)
+	)
+		return [
+			{ where: "operator_facts", problem: "needs at least one sentence" },
+		];
+	return [];
+}
+
 function stageFindings(record: GuestRecord): Finding[] {
 	const stages = record.stages;
 	if (!Array.isArray(stages) || stages.length === 0)
@@ -327,6 +342,7 @@ export function evaluationFindings(text: string, ctx: GuestContext): Finding[] {
 		...snapshotFindings(record),
 		...stageFindings(record),
 		...runFindings(record),
+		...operatorFactFindings(record),
 		...baselineFindings(record),
 		...capabilityFindings(record),
 		...privateTokenFindings(text, ctx),
