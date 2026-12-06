@@ -24,6 +24,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/source-inventory.json` | Counts, build-graph receipts, the generated-tree listing digest, unused inputs, unattributed files and the digest of each source-inventory set | `scripts/rebuild/05-source-inventory.ts` |
 | `rebuild/rows/source-files.jsonl`, `source-dependencies.jsonl`, `change-inputs.jsonl` | The source inventory sets | `scripts/rebuild/05-source-inventory.ts` |
 | `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
+| `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
 
 Every file is canonical: a single record is JSON with keys sorted at every level, tab indent and a final newline; a row set is JSON Lines with sorted keys, no spaces, and rows sorted by `id`.
@@ -140,6 +141,7 @@ A path Xcode did not produce, or one that changed after Xcode, is produced by th
 `bundle-info-plist` (`PLK`) and `bundle-entitlements` (`ENT`) hold a value digest per key, never the value, compared with the source plist, the Xcode build settings and the pristine upstream file; a key upstream has and the release lacks is `removed`.
 
 `tests/191` checks the committed sets offline against git objects at `app.commit` and the captures.
+Each summary holds the digest of the sets its generator wrote, so a row edited by hand fails even where no offline source can recompute it.
 When `yen-terminal/ghostty` exists, `.ghostty-baseline` names the engine pin, the pipeline inputs at `HEAD` equal `app.commit` and the release record equals `release.record_commit`, it also requires the tree to match every source row and the listing digest, so a drifted tree fails instead of skipping.
 The pipeline inputs are `yen-terminal/`, the two release scripts the replay runs and all of `scripts/lib/` except the rebuild's own `rebuild-*.ts`, because the overlay pipeline loads its helpers from that folder.
 

@@ -1,0 +1,27 @@
+{
+	"counts": {
+		"entitlements": 8,
+		"info_plist_keys": 54,
+		"multi_arch_binaries": 5,
+		"paths_by_evidence": {
+			"executed": 265,
+			"source-inspected": 219
+		},
+		"paths_by_origin": {
+			"inherited": 118,
+			"patched": 156,
+			"yen-owned": 210
+		},
+		"unattributed_paths": 0
+	},
+	"evidence": "executed",
+	"reference": {
+		"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+	},
+	"script": "scripts/rebuild/06-bundle-inventory.ts",
+	"sets": {
+		"rebuild/rows/bundle-entitlements.jsonl": "44fd8682a16e879b1e79f6bffbeb85c8da164b0e8425e8dfb7e1f757b5532b2e",
+		"rebuild/rows/bundle-info-plist.jsonl": "7ba588c1348e4aaff3ac88fa53fec059a184d7c687e1b33125e5182b094cdc92",
+		"rebuild/rows/bundle-paths.jsonl": "8b9cc041982cc2d71289a033aaa3a72b39329bb2319a594f87b098079b1f93b8"
+	}
+}

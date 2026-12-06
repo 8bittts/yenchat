@@ -173,6 +173,20 @@ describe("source inventory reconciles with its sources", () => {
 });
 
 describe("bundle inventory reconciles with the capture", () => {
+	test("the bundle summary records the digest of each committed set", () => {
+		const bundle = readJson<{ sets: Record<string, string> }>(
+			"rebuild/bundle-inventory.json",
+		);
+		expect(Object.keys(bundle.sets).sort()).toEqual([
+			"rebuild/rows/bundle-entitlements.jsonl",
+			"rebuild/rows/bundle-info-plist.jsonl",
+			"rebuild/rows/bundle-paths.jsonl",
+		]);
+		for (const [path, digest] of Object.entries(bundle.sets)) {
+			expect(sha256(readFileSync(join(repoRoot, path)))).toBe(digest);
+		}
+	});
+
 	test("every captured path has a producer and the captured architectures", () => {
 		expect(bundleProblems(paths, captured, archs)).toEqual([]);
 	});

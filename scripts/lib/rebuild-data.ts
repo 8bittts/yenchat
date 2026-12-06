@@ -104,8 +104,8 @@ export function sha256(data: string | Uint8Array): string {
 /** What a machine reports about itself. */
 export interface MachineFacts {
 	username: string;
-	envUser?: string;
-	envLogname?: string;
+	envUser?: string | undefined;
+	envLogname?: string | undefined;
 	home: string;
 	host: string;
 }

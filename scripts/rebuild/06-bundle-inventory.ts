@@ -10,9 +10,10 @@
 //    signature is produced by signing.
 // 3. Each Info.plist key and entitlement is compared with its source file and
 //    with the pristine upstream file at the engine pin.
-// 4. Writes rows/bundle-paths.jsonl, rows/bundle-info-plist.jsonl and
-//    rows/bundle-entitlements.jsonl. Run 05-source-inventory.ts first: origins
-//    come from rows/source-files.jsonl.
+// 4. Writes rows/bundle-paths.jsonl, rows/bundle-info-plist.jsonl,
+//    rows/bundle-entitlements.jsonl and bundle-inventory.json, which holds the
+//    digest of each set. Run 05-source-inventory.ts first: origins come from
+//    rows/source-files.jsonl.
 //
 // Usage: bun scripts/rebuild/06-bundle-inventory.ts --work <scratch dir>
 //          [--engine-archive <verified archive>] [--mirror <generated tree>]
@@ -20,6 +21,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	canonicalJson,
 	canonicalJsonl,
 	canonicalLine,
 	type Row,
@@ -40,6 +42,7 @@ import { readXcodeGraph } from "./lib/xcode-graph";
 const PATHS = "rebuild/rows/bundle-paths.jsonl";
 const PLIST = "rebuild/rows/bundle-info-plist.jsonl";
 const ENTITLEMENTS = "rebuild/rows/bundle-entitlements.jsonl";
+const SUMMARY = "rebuild/bundle-inventory.json";
 const CAPTURE = "rebuild/captures/reference-artifact.json";
 const CAPTURE_FILES = "rebuild/captures/reference-artifact-files.jsonl";
 const SOURCES = "rebuild/rows/source-files.jsonl";
@@ -65,6 +68,7 @@ interface Capture {
 }
 
 interface Reference {
+	app: { commit: string };
 	engine: {
 		commit: string;
 		source_archive_url: string;
@@ -708,16 +712,45 @@ function main(): void {
 	for (const row of entitlements)
 		if (row.producer) row.producer = `sign:${SIGN_SCRIPT}`;
 
-	writeChecked(PATHS, canonicalJsonl(paths));
-	writeChecked(PLIST, canonicalJsonl(plist));
-	writeChecked(ENTITLEMENTS, canonicalJsonl(entitlements));
+	const written: [string, string][] = [
+		[PATHS, canonicalJsonl(paths)],
+		[PLIST, canonicalJsonl(plist)],
+		[ENTITLEMENTS, canonicalJsonl(entitlements)],
+	];
+	for (const [path, text] of written) writeChecked(path, text);
 	const unattributed = paths.filter((r) => r.producer === null).length;
 	const mixed = paths.filter(
 		(r) => Array.isArray(r.archs) && (r.archs as string[]).length > 1,
 	).length;
+	// The digest of each set, so tests/191 fails on a row edited by hand.
+	writeChecked(
+		SUMMARY,
+		canonicalJson({
+			evidence: "executed",
+			script: "scripts/rebuild/06-bundle-inventory.ts",
+			reference: { app_commit: reference.app.commit },
+			counts: {
+				paths_by_origin: tally(paths, (r) => String(r.origin)),
+				paths_by_evidence: tally(paths, (r) => String(r.evidence)),
+				info_plist_keys: plist.length,
+				entitlements: entitlements.length,
+				multi_arch_binaries: mixed,
+				unattributed_paths: unattributed,
+			},
+			sets: Object.fromEntries(
+				written.map(([path, text]) => [path, sha256(text)]),
+			),
+		}),
+	);
 	console.log(
 		`RAN|bundle-inventory|paths=${paths.length} info_plist_keys=${plist.length} entitlements=${entitlements.length} unattributed_paths=${unattributed} multi_arch_binaries=${mixed}`,
 	);
+}
+
+function tally(rows: Row[], key: (row: Row) => string): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const row of rows) out[key(row)] = (out[key(row)] ?? 0) + 1;
+	return out;
 }
 
 /** The entitlements file finalize signs with (`ENTITLEMENTS_PATH` in 01-preflight.sh). */
