@@ -29,7 +29,7 @@ const PRINTERS: Record<string, (key: string) => string> = {
 		`{ GhosttyOptimizeMode v = 0; GhosttyResult r = ghostty_build_info(${key}, &v); printf("${key}=%d result=%d\\n", (int)v, (int)r); }`,
 };
 
-function probeSource(keys: HeaderFact[]): string {
+export function probeSource(keys: HeaderFact[]): string {
 	const body = keys.map((k) => {
 		const printer = PRINTERS[k.value_type ?? ""];
 		if (!printer) throw new Error(`${k.name}: no printer for ${k.value_type}`);
@@ -49,7 +49,7 @@ function probeSource(keys: HeaderFact[]): string {
 	].join("\n");
 }
 
-function parseOutput(
+export function parseOutput(
 	text: string,
 ): Record<string, { value: string; result: number | null }> {
 	const out: Record<string, { value: string; result: number | null }> = {};
@@ -62,6 +62,49 @@ function parseOutput(
 		};
 	}
 	return out;
+}
+
+/**
+ * Compile the probe against one header folder and static library, run it
+ * from an empty environment, and return its output.
+ */
+export function runProbe(
+	dir: string,
+	headers: string,
+	library: string,
+	source: string,
+): string {
+	writeFileSync(join(dir, "main.c"), source);
+	const exe = join(dir, "probe");
+	mustRun("xcrun", [
+		"clang",
+		"-std=c11",
+		"-Wall",
+		"-Werror",
+		"-I",
+		headers,
+		join(dir, "main.c"),
+		library,
+		"-o",
+		exe,
+	]);
+	return mustRun("/usr/bin/env", ["-i", exe]);
+}
+
+/**
+ * The header version the probe compiled against must equal the version the
+ * linked library reports (`_docs/16-rebuild.md` → Official distribution).
+ */
+export function versionDifference(
+	values: Record<string, { value: string }>,
+): string | null {
+	const header = values.HEADER_GHOSTTY_VT_VERSION?.value;
+	const library = values.ghostty_version?.value;
+	if (!header || !library)
+		return "the probe printed no header or library version";
+	return header === library
+		? null
+		: `header version ${header} differs from the version the linked library reports, ${library}`;
 }
 
 function optimizeNames(facts: HeaderFact[]): string[] {
@@ -83,22 +126,10 @@ function main(): void {
 	);
 	const source = probeSource(keys);
 	const dir = freshDir(work, "vt-probe");
-	writeFileSync(join(dir, "main.c"), source);
-	const exe = join(dir, "probe");
-	mustRun("xcrun", [
-		"clang",
-		"-std=c11",
-		"-Wall",
-		"-Werror",
-		"-I",
-		release.headers,
-		join(dir, "main.c"),
-		release.library,
-		"-o",
-		exe,
-	]);
-	const output = mustRun("/usr/bin/env", ["-i", exe]);
+	const output = runProbe(dir, release.headers, release.library, source);
 	const values = parseOutput(output);
+	const versions = versionDifference(values);
+	if (versions) throw new Error(versions);
 	const failed = Object.entries(values).filter(
 		([, v]) => v.result !== null && v.result !== 0,
 	);

@@ -1,0 +1,481 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import {
+	appendFileSync,
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	canonicalJsonl,
+	readRegistry,
+	sha256,
+} from "../scripts/lib/rebuild-data";
+import {
+	archivesWithoutLicense,
+	ofdRows,
+	versionProbe,
+} from "../scripts/rebuild/10-official-artifact";
+import { mustRun } from "../scripts/rebuild/lib/host";
+import {
+	checkEmptyWork,
+	licenseKinds,
+	OFD_ROWS,
+	OFFICIAL_RECORD,
+	type ReleasePin,
+	releasePin,
+	UPSTREAM_PUBLIC_KEY,
+	verifyRelease,
+} from "../scripts/rebuild/lib/official-release";
+
+// The official libghostty-vt distribution pin (_docs/16-rebuild.md →
+// Official distribution; _docs/todos.md, Phase 2, first checkbox). A release
+// folder passes only when the pinned key signed SHA256SUMS, every file matches
+// it, the source tarball is the release tarball, every version equals the pin
+// and the header version equals the version the linked library reports. Each
+// negative control below breaks one of those on a copy of a fixture release
+// built here, with a throwaway key, and must fail for that reason. Nothing
+// here uses the network.
+
+const root = process.cwd();
+const V = "1.0.2";
+const MINISIGN = "minisign";
+const MIT =
+	"MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n";
+
+let base: string;
+let keyA: { pub: string; sec: string };
+let keyB: { pub: string; sec: string };
+let library: string;
+
+function tmp(label: string): string {
+	return mkdtempSync(join(tmpdir(), `yen-203-${label}-`));
+}
+
+function makeKey(dir: string, label: string): { pub: string; sec: string } {
+	const pub = join(dir, `${label}.pub`);
+	const sec = join(dir, `${label}.sec`);
+	mustRun(MINISIGN, ["-G", "-E", "-W", "-f", "-p", pub, "-s", sec]);
+	const key = readFileSync(pub, "utf8").trim().split("\n").pop() as string;
+	return { pub: key, sec };
+}
+
+function sign(file: string, sec: string): void {
+	mustRun(MINISIGN, ["-S", "-s", sec, "-m", file]);
+}
+
+const env = { ...process.env, COPYFILE_DISABLE: "1" };
+
+function tarGz(out: string, cwd: string, top: string): void {
+	mustRun("tar", ["-czf", out, top], { cwd, env });
+}
+
+function zipDir(out: string, cwd: string, top: string): void {
+	mustRun("zip", ["-qrX", out, top], { cwd, env });
+}
+
+function write(path: string, text: string | Uint8Array): void {
+	mkdirSync(join(path, ".."), { recursive: true });
+	writeFileSync(path, text);
+}
+
+interface FixtureOptions {
+	sourceTop?: string;
+	libVersion?: string | null;
+	headerVersion?: string;
+	declaredArchs?: string[];
+	depsDirs?: string[];
+}
+
+const DEP_URL = "https://deps.example.invalid/pkg-0123.tar.gz";
+const DEP_HASH = "pkg-0.0.0-FixtureHashAAAA";
+
+function xcframeworkPlist(archs: string[]): string {
+	const list = archs.map((a) => `<string>${a}</string>`).join("");
+	return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>AvailableLibraries</key><array><dict>
+<key>BinaryPath</key><string>libghostty-vt.a</string>
+<key>HeadersPath</key><string>Headers</string>
+<key>LibraryIdentifier</key><string>macos-arm64</string>
+<key>LibraryPath</key><string>libghostty-vt.a</string>
+<key>SupportedArchitectures</key><array>${list}</array>
+<key>SupportedPlatform</key><string>macos</string>
+</dict></array>
+<key>CFBundlePackageType</key><string>XFWK</string>
+<key>XCFrameworkFormatVersion</key><string>1.0</string>
+</dict></plist>
+`;
+}
+
+/** Stage the eight release files of version V in `dir`. */
+function stage(dir: string, o: FixtureOptions = {}): void {
+	const work = tmp("stage");
+	const top = o.sourceTop ?? `libghostty-vt-${V}`;
+	const src = join(work, "src", top);
+	if (o.libVersion !== null)
+		write(join(src, "LIB_VERSION"), `${o.libVersion ?? V}\n`);
+	write(join(src, "LICENSE"), MIT);
+	write(
+		join(src, "build.zig.zon"),
+		`.{ .dependencies = .{ .pkg = .{ .url = "${DEP_URL}", .hash = "${DEP_HASH}" } } }\n`,
+	);
+	write(join(src, "deps/libghostty-vt.txt"), `${DEP_URL}\n`);
+	tarGz(join(dir, `libghostty-vt-${V}.tar.gz`), join(work, "src"), top);
+
+	const depsTop = `libghostty-vt-${V}-deps`;
+	for (const d of o.depsDirs ?? [DEP_HASH]) {
+		write(join(work, "deps", depsTop, d, "LICENSE"), MIT);
+	}
+	tarGz(
+		join(dir, `libghostty-vt-${V}-deps.tar.gz`),
+		join(work, "deps"),
+		depsTop,
+	);
+
+	const xc = join(work, "xc", "ghostty-vt.xcframework");
+	write(join(xc, "Info.plist"), xcframeworkPlist(o.declaredArchs ?? ["arm64"]));
+	const headers = join(xc, "macos-arm64/Headers/ghostty");
+	write(
+		join(headers, "vt/version.h"),
+		`#define GHOSTTY_VT_VERSION "${o.headerVersion ?? V}"\n`,
+	);
+	write(
+		join(headers, "../ghostty/vt.h"),
+		"#include <ghostty/vt/version.h>\nconst char *ghostty_version(void);\n",
+	);
+	cpSync(library, join(xc, "macos-arm64/libghostty-vt.a"));
+	zipDir(
+		join(dir, `ghostty-vt-${V}.xcframework.zip`),
+		join(work, "xc"),
+		"ghostty-vt.xcframework",
+	);
+
+	write(
+		join(work, "docs", `libghostty-vt-${V}-docs`, "index.html"),
+		"<html></html>\n",
+	);
+	zipDir(
+		join(dir, `libghostty-vt-${V}-docs.zip`),
+		join(work, "docs"),
+		`libghostty-vt-${V}-docs`,
+	);
+	for (const arch of ["x86_64", "aarch64"]) {
+		const name = `ghostty-vt-${V}-${arch}-windows-gnu`;
+		write(join(work, "win", name, "LICENSE"), MIT);
+		zipDir(join(dir, `${name}.zip`), join(work, "win"), name);
+	}
+	write(join(dir, `ghostty-vt-${V}.wasm`), "wasm fast\n");
+	write(join(dir, `ghostty-vt-${V}-small.wasm`), "wasm small\n");
+}
+
+const NAMES = [
+	`ghostty-vt-${V}-aarch64-windows-gnu.zip`,
+	`ghostty-vt-${V}-small.wasm`,
+	`ghostty-vt-${V}-x86_64-windows-gnu.zip`,
+	`ghostty-vt-${V}.wasm`,
+	`ghostty-vt-${V}.xcframework.zip`,
+	`libghostty-vt-${V}-deps.tar.gz`,
+	`libghostty-vt-${V}-docs.zip`,
+	`libghostty-vt-${V}.tar.gz`,
+];
+
+/** Write SHA256SUMS, sign every file with `key`, and return the matching pin. */
+function finalize(dir: string, key: { pub: string; sec: string }): ReleasePin {
+	const artifacts = NAMES.map((name) => ({
+		name,
+		sha256: sha256(readFileSync(join(dir, name))),
+	}));
+	writeFileSync(
+		join(dir, "SHA256SUMS"),
+		artifacts.map((a) => `${a.sha256}  ${a.name}\n`).join(""),
+	);
+	for (const name of ["SHA256SUMS", ...NAMES]) sign(join(dir, name), key.sec);
+	return {
+		version: V,
+		release_dir: "fixture",
+		sha256sums_sha256: sha256(readFileSync(join(dir, "SHA256SUMS"))),
+		artifacts,
+		public_key: key.pub,
+	};
+}
+
+/** A signed fixture release: base copy, or freshly staged with options. */
+function release(o?: FixtureOptions): { dir: string; pin: ReleasePin } {
+	const dir = tmp("release");
+	if (o) {
+		stage(dir, o);
+		return { dir, pin: finalize(dir, keyA) };
+	}
+	cpSync(base, dir, { recursive: true });
+	return {
+		dir,
+		pin: JSON.parse(readFileSync(join(base, "..", "pin.json"), "utf8")),
+	};
+}
+
+function verify(dir: string, pin: ReleasePin, minisign = MINISIGN) {
+	return verifyRelease(dir, pin, { minisign, scratch: tmp("scratch") });
+}
+
+beforeAll(() => {
+	const keys = tmp("keys");
+	keyA = makeKey(keys, "a");
+	keyB = makeKey(keys, "b");
+	const lib = tmp("lib");
+	write(
+		join(lib, "lib.c"),
+		`const char *ghostty_version(void) { return "${V}"; }\n`,
+	);
+	mustRun("xcrun", [
+		"clang",
+		"-c",
+		"-arch",
+		"arm64",
+		join(lib, "lib.c"),
+		"-o",
+		join(lib, "lib.o"),
+	]);
+	library = join(lib, "libghostty-vt.a");
+	mustRun("xcrun", ["libtool", "-static", "-o", library, join(lib, "lib.o")]);
+	const holder = tmp("base");
+	base = join(holder, "release");
+	mkdirSync(base);
+	stage(base);
+	writeFileSync(join(holder, "pin.json"), JSON.stringify(finalize(base, keyA)));
+});
+
+describe("official distribution: the fixture release passes", () => {
+	test("every check passes and the header and library versions agree", () => {
+		const { dir, pin } = release();
+		const { facts, xcframework } = verify(dir, pin);
+		expect(facts.version).toBe(V);
+		expect((facts.files as unknown[]).length).toBe(8);
+		expect(facts.source_tarball).toMatchObject({
+			lib_version: V,
+			top_dir: `libghostty-vt-${V}`,
+		});
+		expect(
+			(facts.dependency_tarball as { packages: unknown[] }).packages,
+		).toEqual([{ hash: DEP_HASH, url: DEP_URL }]);
+		const probe = versionProbe(
+			xcframework,
+			[
+				{
+					identifier: "macos-arm64",
+					binary: "macos-arm64/libghostty-vt.a",
+					platform: "macos",
+					variant: null,
+				},
+			],
+			V,
+			tmp("probe"),
+		);
+		expect(probe).toMatchObject({ header_version: V, library_version: V });
+	});
+});
+
+describe("official distribution: each negative control fails for its reason", () => {
+	test("a missing minisign fails before any file is read", () => {
+		const { dir, pin } = release();
+		expect(() => verify(dir, pin, "/nonexistent/minisign")).toThrow(
+			/minisign is not installed/,
+		);
+	});
+
+	test("a dropped file fails", () => {
+		const { dir, pin } = release();
+		unlinkSync(join(dir, `ghostty-vt-${V}.wasm`));
+		expect(() => verify(dir, pin)).toThrow(
+			`missing file: ghostty-vt-${V}.wasm`,
+		);
+	});
+
+	test("an extra file fails", () => {
+		const { dir, pin } = release();
+		writeFileSync(join(dir, "notes.txt"), "x");
+		expect(() => verify(dir, pin)).toThrow("extra file: notes.txt");
+	});
+
+	test("one flipped byte in the XCFramework fails its SHA256SUMS line", () => {
+		const { dir, pin } = release();
+		const path = join(dir, `ghostty-vt-${V}.xcframework.zip`);
+		const bytes = readFileSync(path);
+		bytes[100] = (bytes[100] as number) ^ 0x01;
+		writeFileSync(path, bytes);
+		expect(() => verify(dir, pin)).toThrow(
+			new RegExp(
+				`ghostty-vt-${V}\\.xcframework\\.zip: sha256 [0-9a-f]{64} does not match SHA256SUMS`,
+			),
+		);
+	});
+
+	test("a SHA256SUMS that is not the pinned one fails", () => {
+		const { dir, pin } = release();
+		appendFileSync(join(dir, "SHA256SUMS"), "\n");
+		expect(() => verify(dir, pin)).toThrow(
+			"SHA256SUMS does not match the pinned digest",
+		);
+	});
+
+	test("SHA256SUMS signed by another key fails", () => {
+		const { dir, pin } = release();
+		sign(join(dir, "SHA256SUMS"), keyB.sec);
+		expect(() => verify(dir, pin)).toThrow(
+			/SHA256SUMS: signature does not verify with the pinned key/,
+		);
+	});
+
+	test("one file signed by another key fails even with a matching digest", () => {
+		const { dir, pin } = release();
+		sign(join(dir, `libghostty-vt-${V}.tar.gz`), keyB.sec);
+		expect(() => verify(dir, pin)).toThrow(
+			new RegExp(
+				`libghostty-vt-${V}\\.tar\\.gz: signature does not verify with the pinned key`,
+			),
+		);
+	});
+
+	test("the archive GitHub generates for a tag fails", () => {
+		const { dir, pin } = release({
+			sourceTop: `ghostty-vt-${V}`,
+			libVersion: null,
+		});
+		expect(() => verify(dir, pin)).toThrow(
+			/is the GitHub-generated tag archive/,
+		);
+	});
+
+	test("a LIB_VERSION that differs from the pin fails", () => {
+		const { dir, pin } = release({ libVersion: "1.0.3-dev+abc1234" });
+		expect(() => verify(dir, pin)).toThrow(
+			`LIB_VERSION 1.0.3-dev+abc1234 differs from the pinned version ${V}`,
+		);
+	});
+
+	test("a release file named for another version fails", () => {
+		const { dir, pin } = release();
+		const renamed = {
+			...pin,
+			artifacts: pin.artifacts.map((a) =>
+				a.name.endsWith(".wasm") && !a.name.includes("small")
+					? { ...a, name: "ghostty-vt-tip.wasm" }
+					: a,
+			),
+		};
+		expect(() => verify(dir, renamed)).toThrow(
+			`ghostty-vt-tip.wasm is not a release file of version ${V}`,
+		);
+	});
+
+	test("a changed header version fails the release check and the version probe", () => {
+		const { dir, pin } = release({ headerVersion: "1.0.3" });
+		expect(() => verify(dir, pin)).toThrow(
+			`macos-arm64 header GHOSTTY_VT_VERSION 1.0.3 differs from the pinned version ${V}`,
+		);
+		const xc = join(tmp("xc"), "x");
+		mustRun("unzip", [
+			"-q",
+			join(dir, `ghostty-vt-${V}.xcframework.zip`),
+			"-d",
+			xc,
+		]);
+		expect(() =>
+			versionProbe(
+				join(xc, "ghostty-vt.xcframework"),
+				[
+					{
+						identifier: "macos-arm64",
+						binary: "macos-arm64/libghostty-vt.a",
+						platform: "macos",
+						variant: null,
+					},
+				],
+				V,
+				tmp("probe"),
+			),
+		).toThrow(
+			`header version 1.0.3 differs from the version the linked library reports, ${V}`,
+		);
+	});
+
+	test("a dependency tarball without a listed package fails", () => {
+		const { dir, pin } = release({ depsDirs: ["other-0.0.0-Hash"] });
+		expect(() => verify(dir, pin)).toThrow(
+			`dependency tarball packages differ from libghostty-vt-${V}/deps/libghostty-vt.txt: missing ${DEP_HASH}, extra other-0.0.0-Hash`,
+		);
+	});
+
+	test("a slice whose architectures differ from Info.plist fails", () => {
+		const { dir, pin } = release({ declaredArchs: ["arm64", "x86_64"] });
+		expect(() => verify(dir, pin)).toThrow(
+			"macos-arm64/libghostty-vt.a: lipo reads arm64, Info.plist declares arm64 x86_64",
+		);
+	});
+
+	test("a work folder that is not empty, or sits in the repository, fails", () => {
+		const full = tmp("work");
+		writeFileSync(join(full, "x"), "x");
+		expect(() => checkEmptyWork(full)).toThrow("--work must be empty");
+		expect(() => checkEmptyWork(join(root, "rebuild"))).toThrow(
+			"--work must be outside the repository",
+		);
+	});
+});
+
+describe("official distribution: the committed record", () => {
+	const record = JSON.parse(readFileSync(join(root, OFFICIAL_RECORD), "utf8"));
+	const pin = releasePin(root);
+
+	test("pins the files, digests and key of rebuild/reference.json", () => {
+		expect(pin.public_key).toBe(UPSTREAM_PUBLIC_KEY);
+		expect(record.version).toBe(pin.version);
+		expect(record.sha256sums.sha256).toBe(pin.sha256sums_sha256);
+		expect(record.key.public_key).toBe(pin.public_key);
+		expect(record.key.sources.length).toBeGreaterThanOrEqual(2);
+		const files = record.files.map((f: { name: string; sha256: string }) => ({
+			name: f.name,
+			sha256: f.sha256,
+		}));
+		expect(files).toEqual(pin.artifacts);
+		expect(record.version_probe.header_version).toBe(
+			record.version_probe.library_version,
+		);
+	});
+
+	test("its rows are the bytes the generator derives from it", () => {
+		expect(canonicalJsonl(ofdRows(record))).toBe(
+			readFileSync(join(root, OFD_ROWS), "utf8"),
+		);
+		expect(record.archives_without_license).toEqual(
+			archivesWithoutLicense(record),
+		);
+		const spec = readRegistry(root).sets.find((s) => s.id_prefix === "OFD");
+		expect(spec?.file).toBe("rows/official-distribution.jsonl");
+	});
+
+	test("a requirement the record does not show fails row generation", () => {
+		const broken = {
+			...record,
+			version_probe: { ...record.version_probe, library_version: "1.0.3" },
+		};
+		expect(() => ofdRows(broken)).toThrow(
+			"OFD-release.no-tip: the record does not show it",
+		);
+	});
+
+	test("license kinds come from the license text", () => {
+		expect(licenseKinds(MIT)).toEqual(["MIT"]);
+		expect(
+			licenseKinds(
+				"UNICODE LICENSE V3\nPermission is hereby granted, free of charge",
+			),
+		).toEqual(["Unicode-3.0"]);
+		expect(licenseKinds("All rights reserved.")).toEqual(["unclassified"]);
+	});
+});

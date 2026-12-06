@@ -1,0 +1,320 @@
+{
+	"archives_without_license": [
+		"ghostty-vt-1.0.2.xcframework.zip",
+		"libghostty-vt-1.0.2-docs.zip"
+	],
+	"dependency_tarball": {
+		"list_file": "deps/libghostty-vt.txt",
+		"members": 491,
+		"packages": [
+			{
+				"hash": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
+				"url": "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE",
+				"url": "https://deps.files.ghostty.org/highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz"
+			},
+			{
+				"hash": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
+				"url": "https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz"
+			},
+			{
+				"hash": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+				"url": "https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz"
+			},
+			{
+				"hash": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
+				"url": "https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz"
+			}
+		],
+		"top_dir": "libghostty-vt-1.0.2-deps"
+	},
+	"evidence": "executed",
+	"files": [
+		{
+			"bytes": 6083148,
+			"name": "ghostty-vt-1.0.2-aarch64-windows-gnu.zip",
+			"role": "windows-library",
+			"sha256": "463f092cd94540580b1e4d3b3e57661b60eceafbf9f74f53ecb2db5eb05cbdd9",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544924\tfile:ghostty-vt-1.0.2-aarch64-windows-gnu.zip\thashed",
+			"used_by_yen": false
+		},
+		{
+			"bytes": 839034,
+			"name": "ghostty-vt-1.0.2-small.wasm",
+			"role": "wasm",
+			"sha256": "db63f0ed3525b5b562bdc80158bdca2bbdc1e978f8db5baf28d0db56b3fbdc2a",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544801\tfile:ghostty-vt-1.0.2-small.wasm\thashed",
+			"used_by_yen": false
+		},
+		{
+			"bytes": 6811598,
+			"name": "ghostty-vt-1.0.2-x86_64-windows-gnu.zip",
+			"role": "windows-library",
+			"sha256": "f16ec4c167631e7feb24b9793d1f4b8e9b922e959c900dee984b111bb94a8fa8",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544921\tfile:ghostty-vt-1.0.2-x86_64-windows-gnu.zip\thashed",
+			"used_by_yen": false
+		},
+		{
+			"bytes": 1228525,
+			"name": "ghostty-vt-1.0.2.wasm",
+			"role": "wasm",
+			"sha256": "96b619798ad941835cb29326182a46fd68a0aa948ee13c1b16e9bae9d1c84031",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544797\tfile:ghostty-vt-1.0.2.wasm\thashed",
+			"used_by_yen": false
+		},
+		{
+			"bytes": 16188217,
+			"name": "ghostty-vt-1.0.2.xcframework.zip",
+			"role": "xcframework",
+			"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544850\tfile:ghostty-vt-1.0.2.xcframework.zip\thashed",
+			"used_by_yen": true
+		},
+		{
+			"bytes": 5865305,
+			"name": "libghostty-vt-1.0.2-deps.tar.gz",
+			"role": "dependency-tarball",
+			"sha256": "c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544807\tfile:libghostty-vt-1.0.2-deps.tar.gz\thashed",
+			"used_by_yen": true
+		},
+		{
+			"bytes": 1795830,
+			"name": "libghostty-vt-1.0.2-docs.zip",
+			"role": "docs",
+			"sha256": "5bebdbcd21c5ffe512fcdcc1a0cab1dd7485ce74581d70d77f50c07da5091eeb",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544735\tfile:libghostty-vt-1.0.2-docs.zip\thashed",
+			"used_by_yen": true
+		},
+		{
+			"bytes": 4549025,
+			"name": "libghostty-vt-1.0.2.tar.gz",
+			"role": "source-tarball",
+			"sha256": "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e",
+			"signature": "verified",
+			"trusted_comment": "timestamp:1795544997\tfile:libghostty-vt-1.0.2.tar.gz\thashed",
+			"used_by_yen": true
+		}
+	],
+	"key": {
+		"public_key": "RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV",
+		"sources": [
+			{
+				"publishes_key": true,
+				"url": "https://lib.ghostty.org/vt/1.0.2/installing.html"
+			},
+			{
+				"publishes_key": true,
+				"url": "https://raw.githubusercontent.com/ghostty-org/ghostty/vt-1.0.2/PACKAGING-LIBGHOSTTY.md"
+			},
+			{
+				"publishes_key": true,
+				"url": "https://ghostty.org/docs/install/build"
+			}
+		]
+	},
+	"licenses": [
+		{
+			"archive": "ghostty-vt-1.0.2-aarch64-windows-gnu.zip",
+			"first_line": "MIT License",
+			"kinds": [
+				"MIT"
+			],
+			"path": "ghostty-vt-1.0.2-aarch64-windows-gnu/LICENSE",
+			"sha256": "386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1"
+		},
+		{
+			"archive": "ghostty-vt-1.0.2-x86_64-windows-gnu.zip",
+			"first_line": "MIT License",
+			"kinds": [
+				"MIT"
+			],
+			"path": "ghostty-vt-1.0.2-x86_64-windows-gnu/LICENSE",
+			"sha256": "386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "Apache License",
+			"kinds": [
+				"Apache-2.0"
+			],
+			"path": "libghostty-vt-1.0.2-deps/N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE/LICENSE",
+			"sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "Copyright (c) The Highway Project Authors. All rights reserved.",
+			"kinds": [
+				"BSD-3-Clause"
+			],
+			"path": "libghostty-vt-1.0.2-deps/N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE/LICENSE-BSD3",
+			"sha256": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "This software is distributed under the terms of both the MIT license and the",
+			"kinds": [
+				"Apache-2.0",
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2-deps/N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI/LICENSE",
+			"sha256": "f8ac2c75e7f629a87565c80d61ff9fe5aa15cdea0bda997d52a4dc13fdbd19cb"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "Apache License",
+			"kinds": [
+				"Apache-2.0"
+			],
+			"path": "libghostty-vt-1.0.2-deps/N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI/LICENSE-APACHE",
+			"sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "Copyright 2023 The Wuffs Authors",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2-deps/N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI/LICENSE-MIT",
+			"sha256": "bb811a4b485eac3caeb8bdc58bbafb355fbcb6116010a7ea9179e5c70b0bc878"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "MIT License",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2-deps/aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa/LICENSE",
+			"sha256": "0dd70fe17c4cffeba2c47f45af831acf5b83a063d2f561e4495740c162b663ac"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "UNICODE LICENSE V3",
+			"kinds": [
+				"Unicode-3.0"
+			],
+			"path": "libghostty-vt-1.0.2-deps/aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa/LICENSE-UNICODE",
+			"sha256": "361d7912957842f2ce61c774b14afba41ae91df84882982e6f7e749e01c07c91"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "The MIT License (Expat)",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2-deps/translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5/LICENSE",
+			"sha256": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2-deps.tar.gz",
+			"first_line": "# uucode license",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2-deps/uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv/LICENSE.md",
+			"sha256": "312e901e142be2477b4ca859e9311f9e3f80d33372991759b7921c1893605f33"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2.tar.gz",
+			"first_line": "MIT License",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2/LICENSE",
+			"sha256": "386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2.tar.gz",
+			"first_line": "Based on zig-afl-kit: https://github.com/kristoff-it/zig-afl-kit",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2/pkg/afl++/LICENSE",
+			"sha256": "337a40d58de145036691382b3aec220ee28f507fe4f0db8970b6844f6dd60eb3"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2.tar.gz",
+			"first_line": "Apache License",
+			"kinds": [
+				"Apache-2.0"
+			],
+			"path": "libghostty-vt-1.0.2/pkg/simdutf/vendor/LICENSE-APACHE",
+			"sha256": "3d34610fc6b5e1b0bfe4e2f36171c2d62c28ef05cb8d704f5a0073be41a43b3d"
+		},
+		{
+			"archive": "libghostty-vt-1.0.2.tar.gz",
+			"first_line": "Copyright 2021 The simdutf authors",
+			"kinds": [
+				"MIT"
+			],
+			"path": "libghostty-vt-1.0.2/pkg/simdutf/vendor/LICENSE-MIT",
+			"sha256": "fc8dbc04e03ad4efc08a647ffe7f995b811a95bc04c0e85a56d5277c6593fa5f"
+		}
+	],
+	"release_dir": "https://release.files.ghostty.org/libghostty-vt/1.0.2/",
+	"sha256sums": {
+		"sha256": "1d898a3addba3e69014768eddbb3450eed242c87c563e2f43eaf573acc449f62",
+		"signature": "verified",
+		"trusted_comment": "timestamp:1795545329\tfile:SHA256SUMS\thashed"
+	},
+	"source_tarball": {
+		"lib_version": "1.0.2",
+		"members": 1575,
+		"top_dir": "libghostty-vt-1.0.2"
+	},
+	"version": "1.0.2",
+	"version_probe": {
+		"arch": "arm64",
+		"header_version": "1.0.2",
+		"library_version": "1.0.2",
+		"slice": "macos-arm64_x86_64"
+	},
+	"xcframework": {
+		"format_version": "1.0",
+		"libraries": [
+			{
+				"archs": [
+					"arm64"
+				],
+				"binary": "ios-arm64/libghostty-vt-fat.a",
+				"bytes": 12523504,
+				"identifier": "ios-arm64",
+				"platform": "ios",
+				"sha256": "2fbef7da1519b3142805ef28e1c6f94eddf550bd564521789a2a3b55c9b94b38",
+				"variant": null
+			},
+			{
+				"archs": [
+					"arm64"
+				],
+				"binary": "ios-arm64-simulator/libghostty-vt-fat.a",
+				"bytes": 12535096,
+				"identifier": "ios-arm64-simulator",
+				"platform": "ios",
+				"sha256": "5e40bcf359d2c3a779f6c6d8eef47e9c14ae4f232892eeefb4457d49e3bc9efd",
+				"variant": "simulator"
+			},
+			{
+				"archs": [
+					"arm64",
+					"x86_64"
+				],
+				"binary": "macos-arm64_x86_64/libghostty-vt.a",
+				"bytes": 26928272,
+				"identifier": "macos-arm64_x86_64",
+				"platform": "macos",
+				"sha256": "fcbb29db7655373cad6460c0fcc7eec4d5a0b08b396708b4cab3da0aea2c6c5f",
+				"variant": null
+			}
+		]
+	}
+}

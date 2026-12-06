@@ -897,6 +897,17 @@
 			"id_prefix": "ISO",
 			"kind": "acceptance",
 			"name": "state-isolation"
+		},
+		{
+			"description": "One row per requirement of the official libghostty-vt distribution pin: the pinned files, the minisign and SHA256SUMS checks, the release tarballs, the dependency tarball and the header and library version check (scripts/rebuild/10-official-artifact.ts).",
+			"enums": {},
+			"fields": [
+				"requirement"
+			],
+			"file": "rows/official-distribution.jsonl",
+			"id_prefix": "OFD",
+			"kind": "acceptance",
+			"name": "official-distribution"
 		}
 	]
 }
