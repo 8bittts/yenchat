@@ -28,7 +28,8 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
 
 Every file is canonical: a single record is JSON with keys sorted at every level, tab indent and a final newline; a row set is JSON Lines with sorted keys, no spaces, and rows sorted by `id`.
-The site build does not read `rebuild/`: `app/globals.css` excludes it from the Tailwind source scan, because its rows hold engine names that are also utility class names (`select-all`).
+The site build does not read `rebuild/`: `app/globals.css` excludes it from the Tailwind source scan, because its rows hold engine action names that are also utility class names.
+The scan still reads `_docs/`, so write such a name here in prose and not as the bare token; a new class changes the stylesheet name, and `bun run build` then rewrites `lib/csp/generated-inline-script-hashes.ts`.
 An `id_prefix` is unique across the registry; the validator fails on a second set that claims one.
 Equal data therefore always has equal bytes, so a later phase can count, diff and hash any file.
 The bundle path list sorts by `path` instead, because it holds no rows.
