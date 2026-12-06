@@ -1,0 +1,23 @@
+{
+	"effects": 19,
+	"evidence": "source-inspected",
+	"features_html_sha256": "55e56223d648bb63350ab57944dd76672fdaa2a3ebd9501531d225431c8d194a",
+	"header_files": 36,
+	"header_tree_sha256": "3a5ac27903f4d1f109dc1a9e004fb4ca3c7766ebb5456bbd9d4d9f6fb83a8d91",
+	"kinds": {
+		"callback": 31,
+		"constant": 511,
+		"data": 191,
+		"feature": 10,
+		"function": 214,
+		"option": 103,
+		"type": 185
+	},
+	"rows_sha256": "21eb1804526f26917e7ac4c307d896e7d0253c30a500165ecc14e78977aa3abe",
+	"slice": "macos-arm64_x86_64",
+	"version": "1.0.2",
+	"xcframework": {
+		"name": "ghostty-vt-1.0.2.xcframework.zip",
+		"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+	}
+}

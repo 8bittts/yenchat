@@ -1,0 +1,655 @@
+{
+	"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"evidence": "source-inspected",
+	"files": [
+		{
+			"path": "macos/Sources/App/AppDelegate+Ghostty.swift",
+			"sha256": "b2ed860a86ebf2abfc397e6024dff4babbb908bacbbdf43efe5c1df10f1baeb0"
+		},
+		{
+			"path": "macos/Sources/App/AppDelegate.swift",
+			"sha256": "f813c3558991b66d535241d7f0bbfcd68a8f63bf943065b05c5cc73a44b1ee9b"
+		},
+		{
+			"path": "macos/Sources/App/CommandLineOpenFileFilter.swift",
+			"sha256": "a034e22963f5f68ad64e8440b87fe788138e058656e2eb1e6ef987fc2eacac5c"
+		},
+		{
+			"path": "macos/Sources/App/main.swift",
+			"sha256": "24a1affac97b6f35e936d9636efd305d0999d9864c22f695f1ddaa053fe1332f"
+		},
+		{
+			"path": "macos/Sources/Features/About/AboutController.swift",
+			"sha256": "f2efa8ebc1cadb0aed8ce9b87b59697aad03e41e25227f9b5d2252f5375f8cc5"
+		},
+		{
+			"path": "macos/Sources/Features/About/AboutView.swift",
+			"sha256": "c86ffc75514807ac4475e13090e2a287415b3ce9d0756911ea3b36f4006c8c38"
+		},
+		{
+			"path": "macos/Sources/Features/About/AboutViewModel.swift",
+			"sha256": "502a835d5b8b76067204aa9c135ce6c6203ecdbeaed64dc944e6dc8d1622da13"
+		},
+		{
+			"path": "macos/Sources/Features/About/CyclingIconView.swift",
+			"sha256": "09b6ae75222cf98420611252bda57f289c58e565516c1855c45b16023305444e"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/CloseTerminalIntent.swift",
+			"sha256": "0bb0513b780ff71800f2f0af22038f2b2882b21afa72b1f99082943ca943b14c"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/CommandPaletteIntent.swift",
+			"sha256": "9211305f69dd744690102185272531cc6f6730c1b706c165bfbc19c938d8dd19"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/Entities/CommandEntity.swift",
+			"sha256": "60216359715aaa9bb2dbb0ff2a3e6036ce576df6a71ea5e6817c5a615f792b73"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
+			"sha256": "595d0856009f93f7c3e1837be0dae2039dcbfa0790daa257057875f8205d8e95"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/FocusTerminalIntent.swift",
+			"sha256": "22e4bd69577759a84c02b52b4af0be369289816a73112e26838fc589762b1b24"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift",
+			"sha256": "24271a8eefb8853494ca0566624b5898a6364a2db5d7a198d533aab356c3379d"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/GhosttyIntentError.swift",
+			"sha256": "2fe8a0b706bf5bfb966c170483a07a370092ecb12b3013ff6d9e8ae01f9ffe50"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/InputIntent.swift",
+			"sha256": "df8302f0b4ff17e06fdb34d9803cd0c1cf9c4edf7abb78a8b665752b634673cd"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/IntentPermission.swift",
+			"sha256": "514a3cb80dbcbd0d70095f40d88f845ab6e478d0f1f4d35a54b60a5a6e5444c0"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/KeybindIntent.swift",
+			"sha256": "c5c93aa59dc73402df9b993c496133f57ce599180cc79b21354d8ca18f419421"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/NewTerminalIntent.swift",
+			"sha256": "7dfe7b9200d21b936f7eeb07144fe1476abf7535cb46511591b61c3329635fbe"
+		},
+		{
+			"path": "macos/Sources/Features/App Intents/QuickTerminalIntent.swift",
+			"sha256": "a0a8748fa12bd5692c88172db10e3ff00a15ffe9100dad3e49d787bb82dcf002"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"sha256": "fd8cf8a49c0971f65552eb106d89f9bb80a92236845250ba7c2bc6e7e19d1159"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/Ghostty.Input.Mods+AppleScript.swift",
+			"sha256": "aec094f404a21f483a95bb783e47cc2400c1db86bd59978c6b0cce54960d3854"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift",
+			"sha256": "e07df114c366bad7946838426c5217d7fa327a9a7b4aaf64829f5fa1de02d1ec"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift",
+			"sha256": "af4c7fd28018186bf190160d1df407f5143ce6ae2915754a27bb816b55ada0a2"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift",
+			"sha256": "7f87ffb697a3e4bc6b66a2bbf7adff4d0717d7a8a27a4c3398d4abff073db372"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptMousePosCommand.swift",
+			"sha256": "2cb35493b66fa5293a176d87f28935462216587af1b378f498c7edfd834bfdc8"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift",
+			"sha256": "40786bc1d500c189ace7a4f7ae48fbc6d46aa0b51f48bd6e9ab09f7aeecf5db4"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptRecord.swift",
+			"sha256": "b7ece9c3d8393433202e09fb8e9f4bf043120015e36b84868450d62797b7af01"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift",
+			"sha256": "a144119127bd476f481cfc548009d377758f7ca995761ab0872c0a8cfe2cb6f1"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptTab.swift",
+			"sha256": "181b912441ee71ccd48235dfc2b0d880d0a877a5c7d2427d16611af738505546"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"sha256": "855611c9edd98f43d774dc7588322e8179210c95f7a81e1886fbc0ac8f8b682a"
+		},
+		{
+			"path": "macos/Sources/Features/AppleScript/ScriptWindow.swift",
+			"sha256": "d35db0edd10d9ecf7a97b497390cdcea55c54cc10d964e6531a9466800f0a04f"
+		},
+		{
+			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift",
+			"sha256": "7aa59cd12cbda066239704d95c53b054644ec751eb83616df949de0b5c4824d3"
+		},
+		{
+			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
+			"sha256": "b616ca3a16e7a1e5a4ce5ea6d3db332852f7a9c3dc208fc20c8548df7370a17c"
+		},
+		{
+			"path": "macos/Sources/Features/Command Palette/CommandPalette.swift",
+			"sha256": "e359c2c58e705483d2eeeb409db1ce6c87d7121b6806d06b6afe1381ecb33558"
+		},
+		{
+			"path": "macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
+			"sha256": "a0e5d42491a09bc5860d1574fe2cde1cc414644bf38c366741c0f3689d92fc08"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/AppIcon.swift",
+			"sha256": "697c0d3c23d5629623051e32b6a09525d9be7b9a200c66569f31203dac8d559f"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIcon.swift",
+			"sha256": "3b04209c6d30c78760d8658e49e74147d3319b8b0ce73c797e33923a0d663dc3"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconImage.swift",
+			"sha256": "bca2517c8decaa91dab4bffa610e9b871ed1e045af686d94b12e6667de6835f1"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconView.swift",
+			"sha256": "5c51ce5a5b5ec9bc7d2be20f32093c19e00221911558ed2b9e5f70808b98d7b1"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
+			"sha256": "91f4bca98e3956632c1d2854adae7ec06a67d7564eb9126a890b9fdb52f21af4"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift",
+			"sha256": "27b3cbb3eb6a0ba9fe30c355c394db37946be22259e84e65b64c7006af6c25da"
+		},
+		{
+			"path": "macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+			"sha256": "866c0fc9e32e5ce9d163565d4e1e1c57f0ec38e733057a282fb5a9da27408ccf"
+		},
+		{
+			"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+			"sha256": "41b6d49c0df9e4ec3f7ba875fc55153f1c542be99f871cf10ae92ffa67b96af9"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+			"sha256": "93d712cbc699ba309601f69a312697e80970457b6077f2cb7c1c025160cab433"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift",
+			"sha256": "c8bfcd2fad1254fac3c9516c3712da1d4e802434b006d3423e61cac423d37366"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
+			"sha256": "98e3798918a12d36b56744be6fc70cfa9f4dfd980037f49d1982825287f97ca0"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalScreen.swift",
+			"sha256": "2f9f6287a8990c15dc1d596c7cadd0a21c135041fad21763b6b9fcc475011a3b"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalScreenStateCache.swift",
+			"sha256": "930f9e46587baa837f57b72cfcd94b58bbcb276693ff3da2732b1cddd12c8440"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalSize.swift",
+			"sha256": "7f134c8c4d85e1122724cd42c0c9abd68d3bdf0975b60860f4b744bc1b425adf"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalSpaceBehavior.swift",
+			"sha256": "f677a9d494957dae77b2dcb86abf77ccf12aefdd4bd470f221c3f400586ec731"
+		},
+		{
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift",
+			"sha256": "170390cfa2d5a0453b5f1eee98597e019248ede3a5f738c2b1b68e2ad47e916b"
+		},
+		{
+			"path": "macos/Sources/Features/Secure Input/SecureInput.swift",
+			"sha256": "8cd1ee4ecf9c075bce40efb3c94bdafad12fa23db67b205e0f6f28386024afb3"
+		},
+		{
+			"path": "macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
+			"sha256": "bf07fbbec7f605dd14523a8302c52dff55e16c88cdee5779e32cdd6756546811"
+		},
+		{
+			"path": "macos/Sources/Features/Services/ServiceProvider.swift",
+			"sha256": "deb799861f4be6e3919e324137ce0dc506a32a90ffe491f9649a8788a3352c25"
+		},
+		{
+			"path": "macos/Sources/Features/Settings/ConfigurationErrorsController.swift",
+			"sha256": "83066fb435fc5b0569c05ea22dd02a392d0fa90a32ed4562db479ea123dc5b65"
+		},
+		{
+			"path": "macos/Sources/Features/Settings/ConfigurationErrorsView.swift",
+			"sha256": "8c0e4106c6d7ef593ce9b053268358acd9bd06498340cbc5ddeac4564437ebd1"
+		},
+		{
+			"path": "macos/Sources/Features/Settings/SettingsView.swift",
+			"sha256": "3cf92ffce55e1c773a722c5d3cd50b279e98f0ac67256ab69ced7d61d1990c1a"
+		},
+		{
+			"path": "macos/Sources/Features/Splits/SplitTree.swift",
+			"sha256": "aed6c20321073411bb117ee52a53f7f9d2094a63b8ccd5f77b8bc0696052eac5"
+		},
+		{
+			"path": "macos/Sources/Features/Splits/SplitView.Divider.swift",
+			"sha256": "9b5af0f4d19c2dc4d706a10a395079b2fb2d4725c4adab14ae5eb40693169b75"
+		},
+		{
+			"path": "macos/Sources/Features/Splits/SplitView.swift",
+			"sha256": "8829d6e5f3e383ba88d478a92872c7502ccf516a80fc5b56871c4318c7d195a1"
+		},
+		{
+			"path": "macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
+			"sha256": "2b2ed8f2751ac6a81c0e5ee24f1b9f6dc61c04b0ba47860a8e2f51fd87779c59"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+			"sha256": "38cb7e80473e9b3ed04b893f1d24e6b93b95e30641ced3fe00c1e7b25eab445d"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/ErrorView.swift",
+			"sha256": "e340540d1380ddeb3b74e4a49ed16eb4e0525bc5beae1389a509b1ccd056ca68"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalController.swift",
+			"sha256": "53f4fe937dc5efdfc4986ad4fe2866f6cb689d9f921197a675351f1ed37ef60b"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalRestorable.swift",
+			"sha256": "967c05f472aa4e9855ef3c4adc18c3a71a102cec81953366b1c84105fe93f225"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift",
+			"sha256": "d7edad39f2cc84447144344ff1cd54d2724e683b46f975cd31d2e90fba51336f"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalTabColor.swift",
+			"sha256": "3708bd223ea1ec7ce8780e4c9ae7d87c56ac326fdc301af102c4e58a4361a8c0"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalView.swift",
+			"sha256": "5c55f407925d1da51baeb479a096aec7e9992ade6a019f1cca67b7f6ed6a64d6"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/TerminalViewContainer.swift",
+			"sha256": "607bf812fefca731cf68a6be5b3dcf523c3dc62d5a2d0949dbbbde88d9ac490f"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift",
+			"sha256": "c43ecbc2fae823077fddd88ddcf6d413747012ec81e8c7301141e0777893527f"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"sha256": "b4e3f6a5f21af6e6b7a6558fcd4af01943533680c578613f43c15622dea07f76"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
+			"sha256": "9b4b8dd9fada7a211cda46250b03ddcc157e60da18826dc78a59ab3bef4afcb3"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
+			"sha256": "cdee10c87caa391e9a9812509b7b248e2e1c652b47adf37e6c7e562603d834ea"
+		},
+		{
+			"path": "macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift",
+			"sha256": "741c8e6d96e44da08ab7d8598d360d33dec06e5c09be9036707dd57e74770b91"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateBadge.swift",
+			"sha256": "3e7773a5eca69854845a4aac98c154d355f5167a4f2995945aa26b3d80ce8f9e"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateController.swift",
+			"sha256": "18daa54ebedf85671b6b6020893a20787b7ae52283caeb9930f8cda079997bbc"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateDelegate.swift",
+			"sha256": "b1fa4d82a841b57db96485ba105998ca770335e748383043fcdf67d3b0f8c573"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateDriver.swift",
+			"sha256": "4542ab723de13c985d41023b99ebfda9c8b74dce20ad25d4e599b9e22659905e"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdatePill.swift",
+			"sha256": "8f764b871302326799c0e1048406abbfc18904a4fb3fa7c15688534ff5ec22f9"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdatePopoverView.swift",
+			"sha256": "acc69156bee99e27683fcff7d2c3ee66dd7d504be961961b13e363e0b214ec1a"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateSimulator.swift",
+			"sha256": "1467f575aa146f20197f9da71e50b25906a7458b63d82a06cb6d9e6070df7b6a"
+		},
+		{
+			"path": "macos/Sources/Features/Update/UpdateViewModel.swift",
+			"sha256": "dd77cfac581c8943383c3b348ac6eb88534d7ff3578d0b9a39ac20c5079b9b56"
+		},
+		{
+			"path": "macos/Sources/Ghostty/FullscreenMode+Extension.swift",
+			"sha256": "20f5ad6dfbadae6fc74204a12aad85234b38a28bcb6c4c6a82561a94578464d9"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Action.swift",
+			"sha256": "2c3cccb22181f476f9285e9c02ca43cfff7f4d5be8e229966276216efaf4d650"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.App.swift",
+			"sha256": "31913575bab505c448a3897dae67ef9fae6d31b2f043dfe0e94d5910bbdf1451"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.ChildExitedMessage.swift",
+			"sha256": "5b45f6f593017cd92b7fe160368a7e5434c3681b4dc9c9bccb4aace7429d61d9"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.ClipboardConfirmationRequest.swift",
+			"sha256": "21f81390ec8b6d5220baf551cb2c98174a4ca4756bf3ecbb9e0cdcc39430c242"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Command.swift",
+			"sha256": "671ead533633507c1ed2a91cd14ba8a2d427200562190848800b66800ae0c3c8"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Config.swift",
+			"sha256": "2d8f0b31a1c9429fa049c5d5b475679584a7ffc652bbcb09876692dc33a8174c"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.ConfigTypes.swift",
+			"sha256": "033a303ca6f5766da6c8981d07d2d41e623c22ba540228a2b40b89cf8f68acc2"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Error.swift",
+			"sha256": "77df427cc9c9a953bc080c53dcecd3e306a89e43b2a85518f7b087c691be691e"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Event.swift",
+			"sha256": "7e910832af051b153679646a559e26613ace8e39415182758c811cc4e1ced656"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Input.swift",
+			"sha256": "65943a73a97f5f466a0b87b64419d0a1ad3439124c3eb32680982edb35a560c5"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Inspector.swift",
+			"sha256": "cf969620b14319fb7f0a670a6608b32f0246fcd1a612b046da49874b8a6307a7"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.MenuShortcutManager.swift",
+			"sha256": "4d2681d9d61a3d5eca593f6ad4e70577b8712b3048e1931b52136b346cdcf0fc"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Shell.swift",
+			"sha256": "ae441ba5ae8855632c90f4a46655fddc8b9e435841f0fa6f822e42724516ce76"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Ghostty.Surface.swift",
+			"sha256": "3fd69e2d0ce59a3896cd7607af28911af7b883620fd0d80587bbf6bac1f4ae14"
+		},
+		{
+			"path": "macos/Sources/Ghostty/GhosttyDelegate.swift",
+			"sha256": "e0a1eabba56841d271731b402e6f159cdc242ddac141c4ce665520049e0e33f8"
+		},
+		{
+			"path": "macos/Sources/Ghostty/GhosttyPackage.swift",
+			"sha256": "400ea565e6d6eb9036b0a918393a42b184c6366829d400e2c4568aceac969180"
+		},
+		{
+			"path": "macos/Sources/Ghostty/GhosttyPackageMeta.swift",
+			"sha256": "67526a479f02d9b1fa6bfd93a09e12b8a7b94c0e59d3e44a846aa9e4eb03268a"
+		},
+		{
+			"path": "macos/Sources/Ghostty/NSEvent+Extension.swift",
+			"sha256": "b8c9e3d45b54ecc65b278182bdd2eb41fc6c02d44d536a2a1d28040b854fd5ac"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/ChildExitedMessageBar.swift",
+			"sha256": "a83aea40e3db522352931d541b0e5710e1bea3dcf14e8610f4b294b87e8846d8"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/InspectorView.swift",
+			"sha256": "87433fda7e14c90ebbb00098b0990c02c383b96163ca6c1a6e4acb09637e6344"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/OSSurfaceView.swift",
+			"sha256": "09f3239b3a20ef5a18506e95476e209073ca2c3c5154368ea88973805231f57d"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceDragSource.swift",
+			"sha256": "d1782b3ed6e8d5e6c0b544bf57aeb6d335a2a2eedc23a2edda12ac74b4726dcc"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceGrabHandle.swift",
+			"sha256": "ad293cee344d07f1a7b2a9c3db2e2d34b27d211510596d1c2fdb6d7aad111ad0"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceProgressBar.swift",
+			"sha256": "488bad0aa23f6a510d9290249ebfed0eb5269c5a814dfa971e625451a727943c"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceScrollView.swift",
+			"sha256": "a97b0b6a0e0b648d502b22d3fd4a3ad8f74ddf662bc7c2ba5bff1e0af7a79e05"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceView+Image.swift",
+			"sha256": "69324a207ec74e42e905373c212c0b39a9d3c548209324d3e64c2e0dc9354c59"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceView+Transferable.swift",
+			"sha256": "767f65d9c8a50c5f342874e5644153fa81e00bc103e378c36a906b3ec339c2e0"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceView.swift",
+			"sha256": "6043ed37d62742cb7a0783c667b8a9a9056e5d43d438c5e652b528780baad846"
+		},
+		{
+			"path": "macos/Sources/Ghostty/Surface View/SurfaceView_AppKit.swift",
+			"sha256": "28bde59e7e88420eaaaf4ac959757f8053df9f48865a89bb8ad275d487a74bc8"
+		},
+		{
+			"path": "macos/Sources/Helpers/AppInfo.swift",
+			"sha256": "069f0d41e9df29b549693fb98d04ef443ef1a05264f650da39059127bbaeb80c"
+		},
+		{
+			"path": "macos/Sources/Helpers/Backport.swift",
+			"sha256": "fed26f963b5f75c21aad99ef39255320b2492e949a32f36ef7152aadf2cf40d1"
+		},
+		{
+			"path": "macos/Sources/Helpers/CodableBridge.swift",
+			"sha256": "fd25f2b8553307eebf3a341d9411275a88084ce6358051b99f7e5d8e5b2257d8"
+		},
+		{
+			"path": "macos/Sources/Helpers/Cursor.swift",
+			"sha256": "cc2f9ddbd5737bbeda66479b3d38cf2c7d05203f116b1ce4f9bd2b31bdafe90f"
+		},
+		{
+			"path": "macos/Sources/Helpers/ExpiringUndoManager.swift",
+			"sha256": "83ee41f9f0a25b2bf72580a57c1fd65ca04ef56e0d5e71eeda2a09d0ca35309e"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/Array+Extension.swift",
+			"sha256": "e3f1ea08c023979e18407278078638a511bb03cbcfaff134b7a9270a33574df1"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/Double+Extension.swift",
+			"sha256": "57cb1a12bacbdf59e3fa95edbbe305217454d13d41e2a4aae6bc893f78066cbf"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/Duration+Extension.swift",
+			"sha256": "4a0ae29b3ae6c2cc906ea3df79ce4f90b905e78533bf8a3e41ce163c068166f8"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/EventModifiers+Extension.swift",
+			"sha256": "f8c8dd0c0043279e54bcf618a65a611d625bcffd15c4cfdff91050dfa59788a7"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/FileHandle+Extension.swift",
+			"sha256": "b3175fd8ef5e6cdf611b9eecd9ab3a5c6ecbabca97d217e7ca7035e97a571fe4"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/KeyboardShortcut+Extension.swift",
+			"sha256": "23c7c469e9d2786f7bfd818520d895472210c1863face56637af2f6f8b18560c"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSAlert+Extension.swift",
+			"sha256": "531689b4bb4a66613f9120c03c8de60f0e991515a4dd7d41e0ee8a02c6caa387"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift",
+			"sha256": "3fe5df4204c32bea813179d9b4c4ac59f31c5464158dddb595f8e9550a18952c"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSAppleEventDescriptor+Extension.swift",
+			"sha256": "00ac94a1ebf0c8406d3ee71e7237218e73c9a8fb3b9d1d280cdc53caf0543d6c"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSApplication+Extension.swift",
+			"sha256": "a566c0c11784dcc095e62820eaa8e26d75b084d97b6f29f7537a5ac77cabdd5f"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSColor+Extension.swift",
+			"sha256": "91980f76764e2d701037767f7007b2035f253be69295404b7ff434c865531c5d"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSImage+Extension.swift",
+			"sha256": "3486e4ba5942372900797772d3ab0c0064a338cbd380f59cd1a431737c8e86ea"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSMenu+Extension.swift",
+			"sha256": "a9c7aa3de89b8a46071d2954034f6f3a774c16e4a03bdb13974fa12cbdd3d490"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSMenuItem+Extension.swift",
+			"sha256": "a17d415a8327dc94a5cc8dcc2f2d7978502538e0ec72ed0cddc8707759623548"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift",
+			"sha256": "647c73673d72af886cf6cdf28ed1ab54ba7880a6c0c1ea18a6f0f3ad87e20bab"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSScreen+Extension.swift",
+			"sha256": "315b4288b4acdeea4662f8ee0950b0680fcc7aabbc492d9157c3762eb10f9cd7"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSView+Extension.swift",
+			"sha256": "940f0811df077a6893ccfc85d6c0131e64a26bb2e5548dc94302f7f8c86cda98"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSWindow+Extension.swift",
+			"sha256": "adef7002424f019c0cd16d82ded65f62ddc3766aa249b99e720188630edb0ac1"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/NSWorkspace+Extension.swift",
+			"sha256": "79537a0da31913602bb008a620e8d5925575897e310a885ba0eb99cfa0df6a44"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/OSColor+Extension.swift",
+			"sha256": "57e2c82de8e7348af8cd5d8b3d01a5404447bc55dfd78f44ab6ef2b24e5494bf"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/OSPasteboard+Extension.swift",
+			"sha256": "4291cc37711c605aad122cb6a2010cc0756b146092e8d67e4bc6817a7bc3d51c"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/ObjectIdentifier+Extension.swift",
+			"sha256": "f3c70b9efea5fd351baae3ddd1f29956e5b4f45c7145dc751f499981273e6237"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/Optional+Extension.swift",
+			"sha256": "f9a309103dbd81d9469254fb4012b5d28c01b77aca3f7ba9d9e5a132af536aaf"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/String+Extension.swift",
+			"sha256": "5ce52785884274894c9998cdb7f32e99fd0dc2464adbdfb93af26d0ea182452e"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/Transferable+Extension.swift",
+			"sha256": "23f7ee1c95eb04d6bc16412b45fe41e687678a7290aaf081f17da02c6ff4ab74"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/URL+Extension.swift",
+			"sha256": "22aeda35619061a6705dd8fd6844ca653b339e608103e2ca680f77241c2a233f"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/UUID+Extension.swift",
+			"sha256": "b38732cf9c3b0a02c2200aaf7c38ccaf0d86cc6515a340a7817ac1396f5c1959"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/UndoManager+Extension.swift",
+			"sha256": "b19112aab79e7438fd2a8f50295fb2b439ad082caee9da257b2cf6bd7873f1cd"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/UserDefaults+Extension.swift",
+			"sha256": "c04bb8ad23c7fa31fb17b52133c1b036a86861382c40d245e458aa48b4ef272a"
+		},
+		{
+			"path": "macos/Sources/Helpers/Extensions/View+Extension.swift",
+			"sha256": "9e75da4c0e4ef779c782e1b6a20c8809c4e44d20e4d44474a1f76eac4b2f30c3"
+		},
+		{
+			"path": "macos/Sources/Helpers/Fullscreen.swift",
+			"sha256": "4fc30346cdd21d2219b0600acd68fc90daf0f3ac8af38187b6747b045d198a7b"
+		},
+		{
+			"path": "macos/Sources/Helpers/KeyboardLayout.swift",
+			"sha256": "5d4e2df0ac1f9a46225d11eedf0ae942e35689c4d5452401312ae7a5e5223fdd"
+		},
+		{
+			"path": "macos/Sources/Helpers/LastWindowPosition.swift",
+			"sha256": "cac62c3084734c06ab25b155bddcf4d8dc028da37b79ba2d04a75df8306dbfa2"
+		},
+		{
+			"path": "macos/Sources/Helpers/MetalView.swift",
+			"sha256": "5a101325b17d80c64f0a63430485ee75c03362e6019d027eb7ae0dc37debf44c"
+		},
+		{
+			"path": "macos/Sources/Helpers/NonDraggableHostingView.swift",
+			"sha256": "ff3fc6097effde389bd14d7a97ad4d189f2dde8e156309fcb7c20a13c5371f6d"
+		},
+		{
+			"path": "macos/Sources/Helpers/PermissionRequest.swift",
+			"sha256": "a00f9979457cc934c3d273b1977b8c1e121ce3eb57b21de617e57974c8b0e3a9"
+		},
+		{
+			"path": "macos/Sources/Helpers/Private/CGS.swift",
+			"sha256": "3c25dde9e0fac00a3aaef5ae48e129c6aec17f1519c92d88798f8a79cdeccbc8"
+		},
+		{
+			"path": "macos/Sources/Helpers/Private/Dock.swift",
+			"sha256": "69bb4ce0c75cca08fa998e0e3a360fad5f689cd76923f0a1b7ef6c2290cd8aff"
+		},
+		{
+			"path": "macos/Sources/Helpers/TabGroupCloseCoordinator.swift",
+			"sha256": "8f81ea46bb11515f340510c1d4ae51123dc5762eeb5e912d2e3dd3db918a540a"
+		},
+		{
+			"path": "macos/Sources/Helpers/TabTitleEditor.swift",
+			"sha256": "248a16ee8ee263754a846aaa825a1ba8b809fe456043900b3de268e503206e9a"
+		},
+		{
+			"path": "macos/Sources/Helpers/URLHoverBanner.swift",
+			"sha256": "69b78ad65340dc2f68213ac3343ae880067487f076c4280c5c642b5ff4543038"
+		},
+		{
+			"path": "macos/Sources/Helpers/UntrustedURL.swift",
+			"sha256": "523708cda1ecf7663a228feae07f13d20cb91e50b123e432f24d74c7a4aea9a3"
+		},
+		{
+			"path": "macos/Sources/Helpers/UntrustedURLAlert.swift",
+			"sha256": "dc509ce7767ad55c34c6a4af7f01ebe1368ce6853cd80318256bf0c9a3de09f6"
+		},
+		{
+			"path": "macos/Sources/Helpers/Weak.swift",
+			"sha256": "c92f10d9cf7fd551f0c99192aa693b543e64df22ce01ab33a175c7a62ae14ed8"
+		}
+	],
+	"method": "sha256 of each upstream macos/Sources Swift file after brandUpstream() in scripts/rebuild/lib/engine-used.ts"
+}

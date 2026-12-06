@@ -1,0 +1,57 @@
+{
+	"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"evidence": "source-inspected",
+	"header_matches_branded_upstream": true,
+	"kinds": {
+		"action-tag": {
+			"listed": 71,
+			"sites_inherited": 0,
+			"sites_patched": 63,
+			"sites_yen": 0,
+			"used": 63
+		},
+		"binding-action": {
+			"listed": 97,
+			"sites_inherited": 2,
+			"sites_patched": 26,
+			"sites_yen": 129,
+			"used": 65
+		},
+		"callback": {
+			"listed": 6,
+			"sites_inherited": 0,
+			"sites_patched": 6,
+			"sites_yen": 0,
+			"used": 6
+		},
+		"cli-action": {
+			"listed": 19,
+			"sites_inherited": 0,
+			"sites_patched": 0,
+			"sites_yen": 0,
+			"used": 18
+		},
+		"config-key": {
+			"listed": 61,
+			"sites_inherited": 0,
+			"sites_patched": 62,
+			"sites_yen": 1,
+			"used": 61
+		},
+		"function": {
+			"listed": 92,
+			"sites_inherited": 19,
+			"sites_patched": 203,
+			"sites_yen": 3,
+			"used": 86
+		}
+	},
+	"mirror_header_sha256": "55bc3a9547d2aa8bb880f5eb2f8ebe8a80a04808deff9c6b14568269f3fc978f",
+	"rows_sha256": "a5080cfffe77d8b324aa7e03b68d94206cc140f8516ffd4302148f38d0e3fbf0",
+	"swift_files": {
+		"inherited": 119,
+		"patched": 42,
+		"yen": 240
+	},
+	"upstream_header_sha256": "6540cbd145f3a489b44252d0aefdb612f3a59e45b3978af2488c63ce21cac1f2"
+}

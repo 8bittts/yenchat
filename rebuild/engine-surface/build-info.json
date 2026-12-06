@@ -1,0 +1,105 @@
+{
+	"arch": "arm64",
+	"command": "xcrun clang -std=c11 -Wall -Werror -I <Headers> main.c libghostty-vt.a; env -i ./probe",
+	"compiled_against": "1.0.2",
+	"compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+	"evidence": "executed",
+	"optimize_modes": [
+		"GHOSTTY_OPTIMIZE_DEBUG",
+		"GHOSTTY_OPTIMIZE_RELEASE_SAFE",
+		"GHOSTTY_OPTIMIZE_RELEASE_SMALL",
+		"GHOSTTY_OPTIMIZE_RELEASE_FAST"
+	],
+	"output_sha256": "61cda498168148c1d89bf436a71641398e97c4bc699a043b5ec2fe1e54065ed4",
+	"program_sha256": "ff18692d511c681a410a987118440ccb08f9dbac745f1ec4cf6b31e33e2f75d2",
+	"values": {
+		"GHOSTTY_BUILD_INFO_FEATURE_COLOR": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_FORMATTER": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_GLYPH_PROTOCOL": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_GRID_INTROSPECTION": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_INPUT_ENCODE": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_RENDER_STATE": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_SEARCH": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_SELECTION": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_FEATURE_SNAPSHOT": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_KITTY_GRAPHICS": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_OPTIMIZE": {
+			"result": 0,
+			"value": "3"
+		},
+		"GHOSTTY_BUILD_INFO_SIMD": {
+			"result": 0,
+			"value": "true"
+		},
+		"GHOSTTY_BUILD_INFO_TMUX_CONTROL_MODE": {
+			"result": 0,
+			"value": "false"
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_BUILD": {
+			"result": 0,
+			"value": ""
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_MAJOR": {
+			"result": 0,
+			"value": "1"
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_MINOR": {
+			"result": 0,
+			"value": "0"
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_PATCH": {
+			"result": 0,
+			"value": "2"
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_PRE": {
+			"result": 0,
+			"value": ""
+		},
+		"GHOSTTY_BUILD_INFO_VERSION_STRING": {
+			"result": 0,
+			"value": "1.0.2"
+		},
+		"HEADER_GHOSTTY_VT_VERSION": {
+			"result": null,
+			"value": "1.0.2"
+		},
+		"ghostty_version": {
+			"result": null,
+			"value": "1.0.2"
+		}
+	},
+	"xcframework": {
+		"name": "ghostty-vt-1.0.2.xcframework.zip",
+		"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+	}
+}

@@ -178,6 +178,62 @@
 			"id_prefix": "ENT",
 			"kind": "record",
 			"name": "bundle-entitlements"
+		},
+		{
+			"description": "The engine surface the app uses today, extracted from the generated mirror: every embedder function, action tag and runtime callback of include/yen.h with Swift sites by file owner, every binding action, config key and engine CLI action (scripts/rebuild/30-engine-used-surface.ts).",
+			"enums": {
+				"kind": [
+					"action-tag",
+					"binding-action",
+					"callback",
+					"cli-action",
+					"config-key",
+					"function"
+				]
+			},
+			"fields": [
+				"files",
+				"kind",
+				"mirror_name",
+				"name",
+				"origin",
+				"sites_inherited",
+				"sites_patched",
+				"sites_yen",
+				"tier",
+				"used"
+			],
+			"file": "rows/engine-used.jsonl",
+			"id_prefix": "ESU",
+			"kind": "record",
+			"name": "engine-used"
+		},
+		{
+			"description": "The released libghostty-vt surface: every public function, type, callback, option, data key and enum constant of the pinned XCFramework headers, and every optional feature (scripts/rebuild/31-vt-release-surface.ts).",
+			"enums": {
+				"kind": [
+					"callback",
+					"constant",
+					"data",
+					"feature",
+					"function",
+					"option",
+					"type"
+				]
+			},
+			"fields": [
+				"deprecated",
+				"enum",
+				"features",
+				"header",
+				"kind",
+				"name",
+				"value_type"
+			],
+			"file": "rows/vt-release.jsonl",
+			"id_prefix": "ESR",
+			"kind": "record",
+			"name": "vt-release"
 		}
 	]
 }
