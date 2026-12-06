@@ -36,6 +36,8 @@ import {
 import { setRows, writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import {
+	ACCESSES,
+	type Access,
 	type Cell,
 	CLASSES,
 	GUEST_BASELINE,
@@ -471,12 +473,68 @@ function countBy(rows: Row[], field: string): Record<string, number> {
 	return out;
 }
 
+/** One access: its citations hold, and each redirecting variable is one the shared-Mac harness sets. */
+function oneAccessFindings(
+	access: Access,
+	envNames: Set<string>,
+	cites: CiteChecker,
+): Finding[] {
+	const where = `access ${access.key}`;
+	const findings: Finding[] = [];
+	if (access.cites.length === 0)
+		findings.push({ where, problem: "cites no source" });
+	if (access.redirected_by.length === 0)
+		findings.push({ where, problem: "names no redirecting variable" });
+	for (const name of access.redirected_by.filter((n) => !envNames.has(n)))
+		findings.push({
+			where,
+			problem: `${name} is not in the shared-Mac harness environment`,
+		});
+	for (const proof of access.cites) {
+		const problem = cites.check(proof);
+		if (problem) findings.push({ where, problem });
+	}
+	return findings;
+}
+
+function accessFindings(
+	accesses: Access[],
+	envNames: Set<string>,
+	cites: CiteChecker,
+): Finding[] {
+	if (accesses.length === 0)
+		return [{ where: "accesses", problem: "no access entries" }];
+	return accesses.flatMap((access) =>
+		oneAccessFindings(access, envNames, cites),
+	);
+}
+
+/** The shared-Mac state no variable redirects, with the reason each cell gives. */
+function unredirected(rows: Row[]): Row[] {
+	return stateRows(rows)
+		.filter((row) => UNSAFE.includes(modeOf(row, "shared_mac")))
+		.map((row) => {
+			const cell = (row.hosts as Record<Host, Row | null>).shared_mac;
+			return {
+				id: row.id,
+				mode: modeOf(row, "shared_mac"),
+				reason: cell?.reason ?? null,
+			};
+		});
+}
+
 function record(
 	data: IsoData,
 	rows: Row[],
 	rowsText: string,
 	findings: Finding[],
+	extra: { accesses: Access[]; cites: CiteChecker },
 ): Row {
+	const harness = Object.fromEntries(
+		HOSTS.map((host) => [host, harnessFor(rows, host, findings)]),
+	) as Record<Host, Record<string, Record<string, string>>>;
+	const envNames = new Set(Object.keys(harness.shared_mac.env ?? {}));
+	findings.push(...accessFindings(extra.accesses, envNames, extra.cites));
 	const unsafe = Object.fromEntries(
 		HOSTS.map((host) => [host, unsafeOn(rows, host)]),
 	);
@@ -492,6 +550,7 @@ function record(
 		.filter((row) => HOSTS.every((host) => UNSAFE.includes(modeOf(row, host))))
 		.map((row) => ({ class: row.class, id: row.id }));
 	return {
+		accesses: extra.accesses,
 		app_commit: data.commit,
 		counts: {
 			by_evidence: countBy(rows, "evidence"),
@@ -501,15 +560,14 @@ function record(
 		},
 		guest_baseline: GUEST_BASELINE,
 		guest_requirements: guestRequirements(rows),
-		harness: Object.fromEntries(
-			HOSTS.map((host) => [host, harnessFor(rows, host, findings)]),
-		),
+		harness,
 		hash_list: hashList(rows, data.operatorRoots),
 		hash_skipped: hashSkipped(rows),
 		no_host_isolates: noHost,
 		operator_roots: data.operatorRoots,
 		plan_classes: planClasses(rows, findings),
 		set_digest: sha256(rowsText),
+		shared_mac_unredirected: unredirected(rows),
 		unsafe,
 		unsafe_classes: Object.fromEntries(
 			HOSTS.map((host) => [host, classesOf(unsafe[host] as Row[])]),
@@ -524,6 +582,7 @@ export function isolate(
 	data: IsoData,
 	profiles: Profile[] = PROFILES,
 	rules: Rule[] = RULES,
+	accesses: Access[] = ACCESSES,
 ): IsoResult {
 	const findings: Finding[] = [];
 	if (data.ups.length === 0)
@@ -558,7 +617,9 @@ export function isolate(
 	if (rows.length === 0)
 		findings.push({ where: "state-isolation", problem: "no rows" });
 	const rowsText = canonicalJsonl(rows);
-	const recordText = canonicalJson(record(data, rows, rowsText, findings));
+	const recordText = canonicalJson(
+		record(data, rows, rowsText, findings, { accesses, cites }),
+	);
 	return { rows, findings, rowsText, recordText, cites: cites.count };
 }
 

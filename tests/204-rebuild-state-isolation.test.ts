@@ -17,6 +17,12 @@ import {
 	readIsoData,
 } from "../scripts/rebuild/14-state-isolation";
 import {
+	isolatedOpenEnv,
+	launchIsolationProblems,
+	sharedMacTemplate,
+} from "../scripts/rebuild/lib/isolated-launch";
+import {
+	ACCESSES,
 	type Cell,
 	PROFILES,
 	type Profile,
@@ -242,5 +248,122 @@ describe("the operator-state snapshot hashes the extended roots", () => {
 		} finally {
 			rmSync(home, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("each access to the fixed config folder and the engine's HOME paths", () => {
+	test("names variables the shared-Mac harness sets, and its citations hold", () => {
+		const record = JSON.parse(committed(ISO_RECORD)) as {
+			accesses: { key: string; yen_config_path_covers: boolean }[];
+		};
+		const keys = record.accesses.map((a) => a.key);
+		for (const key of [
+			"scratchpad",
+			"settings-runtime-delete",
+			"engine-default-xdg",
+		])
+			expect(keys).toContain(key);
+		const uncovered = record.accesses
+			.filter((a) => !a.yen_config_path_covers)
+			.map((a) => a.key);
+		expect(uncovered).toContain("scratchpad");
+		expect(uncovered).toContain("engine-crash-records");
+	});
+
+	test("an access whose variable the harness does not set, or whose line moved, fails", () => {
+		const scratch = ACCESSES.find((a) => a.key === "scratchpad");
+		if (!scratch) throw new Error("no scratchpad access");
+		const accesses = ACCESSES.map((a) =>
+			a.key === "scratchpad"
+				? {
+						...a,
+						redirected_by: ["YEN_SCRATCHPAD_DIR"],
+						cites: [{ ...scratch.cites[0], line: 23 } as (typeof a.cites)[0]],
+					}
+				: a,
+		);
+		const found = isolate(data, PROFILES, undefined, accesses).findings.map(
+			(f) => `${f.where}: ${f.problem}`,
+		);
+		expect(found).toContain(
+			"access scratchpad: YEN_SCRATCHPAD_DIR is not in the shared-Mac harness environment",
+		);
+		expect(
+			found.some(
+				(p) =>
+					p.startsWith("access scratchpad:") &&
+					p.includes("ScratchpadStorage.swift:23 does not hold"),
+			),
+		).toBe(true);
+	});
+});
+
+describe("the runtime capture launches only with every redirect inside its fixture", () => {
+	const template = sharedMacTemplate(root);
+
+	function fixtureHome(withConfig: boolean): string {
+		const home = mkdtempSync(join(tmpdir(), "iso-launch-"));
+		const support = join(home, "Library/Application Support/com.yenchat.yen");
+		mkdirSync(support, { recursive: true });
+		if (withConfig) writeFileSync(join(support, "config.yen"), "# fixture\n");
+		return home;
+	}
+
+	test("the launch environment redirects the config path, HOME, the XDG folders and CFFIXED_USER_HOME", () => {
+		const home = fixtureHome(true);
+		try {
+			const args = isolatedOpenEnv(template, home, { P1_OUT: `${home}/out` });
+			const expected: Record<string, string> = {
+				CFFIXED_USER_HOME: home,
+				HOME: home,
+				XDG_CACHE_HOME: `${home}/.cache`,
+				XDG_CONFIG_HOME: `${home}/.config`,
+				XDG_STATE_HOME: `${home}/.local/state`,
+			};
+			for (const [name, value] of Object.entries(expected))
+				expect(args).toContain(`${name}=${value}`);
+			expect(args).toContain(
+				`YEN_CONFIG_PATH=${home}/Library/Application Support/com.yenchat.yen/config.yen`,
+			);
+		} finally {
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
+
+	test("a launch without the config redirect, with it aimed at a real home, or with no config file is refused", () => {
+		const home = fixtureHome(true);
+		const bare = fixtureHome(false);
+		try {
+			const env = Object.fromEntries(
+				Object.entries(template).map(([k, v]) => [
+					k,
+					v.split("<fixture-home>").join(home),
+				]),
+			);
+			const { YEN_CONFIG_PATH: _, ...withoutConfig } = env;
+			expect(launchIsolationProblems(withoutConfig, template, home)).toContain(
+				"YEN_CONFIG_PATH is not set",
+			);
+			expect(() =>
+				isolatedOpenEnv(template, home, {
+					YEN_CONFIG_PATH:
+						"/Users/dev/Library/Application Support/com.yenchat.yen/config.yen",
+				}),
+			).toThrow("YEN_CONFIG_PATH points outside the fixture home");
+			expect(() => isolatedOpenEnv(template, bare, {})).toThrow(
+				"YEN_CONFIG_PATH names no file",
+			);
+		} finally {
+			rmSync(home, { recursive: true, force: true });
+			rmSync(bare, { recursive: true, force: true });
+		}
+	});
+
+	test("04-capture-runtime.ts builds its open environment only through the check", () => {
+		const source = committed("scripts/rebuild/04-capture-runtime.ts");
+		expect(source.replace(/\s+/g, "")).toContain(
+			"isolatedOpenEnv(sharedMacTemplate(REPO_ROOT),fixture.home,",
+		);
+		expect(source).not.toContain('"--env",');
 	});
 });

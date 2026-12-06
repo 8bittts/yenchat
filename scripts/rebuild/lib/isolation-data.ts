@@ -470,6 +470,76 @@ const C = {
 		11,
 		"removeObject(forKey: Self.customIconKeyOld)",
 	),
+	bashHistfileHome: mirror(
+		"src/termio/shell_integration.zig",
+		397,
+		"if (try homedir.home(global.io(), &environ_map, &home_buf)) |home| {",
+	),
+	xdgDefaultsFromHome: mirror(
+		"src/os/xdg.zig",
+		92,
+		"if (try homedir.home(io, environ_map, &buf)) |home| {",
+	),
+	configExpandHome: mirror(
+		"src/config/Config.zig",
+		4704,
+		"return internal_os.expandHome(",
+	),
+	configXdgFile: mirror(
+		"src/config/file_load.zig",
+		15,
+		"return try internal_os.xdg.config(",
+	),
+	configXdgLegacy: mirror(
+		"src/config/file_load.zig",
+		28,
+		"return try internal_os.xdg.config(",
+	),
+	configTemplateWrite: mirror(
+		"src/config/Config.zig",
+		4368,
+		"writeConfigTemplate(app_support_path) catch |err| {",
+	),
+	sentryXdgCache: mirror(
+		"src/crash/sentry.zig",
+		202,
+		"return try internal_os.xdg.cache(",
+	),
+	settingsRuntimeBeside: app(
+		`${O}/Features/Settings/SettingsController.swift`,
+		64,
+		"let configDirectory = (configPath as NSString).deletingLastPathComponent",
+	),
+	settingsInitRemovesRuntime: app(
+		`${O}/Features/Settings/SettingsController.swift`,
+		981,
+		"removeWholeWindowBackgroundRuntimeConfigIfPresent()",
+	),
+	settingsRuntimeWrite: app(
+		`${O}/Features/Settings/SettingsController.swift`,
+		2508,
+		"func writeWholeWindowBackgroundRuntimeConfig() throws -> String {",
+	),
+	themeRepairConfigEnv: app(
+		`${O}/Features/Settings/ThemeConfigRepair.swift`,
+		30,
+		'processEnvironment["YEN_CONFIG_PATH"]',
+	),
+	intentConfigEnv: app(
+		`${O}/Features/App Intents/IntentPermission.swift`,
+		91,
+		'YEN.Config(at: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])',
+	),
+	scratchpadLoad: app(
+		`${O}/Features/Scratchpad/ScratchpadController.swift`,
+		89,
+		"loadPersistedText()",
+	),
+	scratchpadQuitWrite: app(
+		`${O}/Features/Scratchpad/ScratchpadAnchoring.swift`,
+		202,
+		"flushPendingSave(blocking: true)",
+	),
 } satisfies Record<string, Proof>;
 
 // ---- Overrides -----------------------------------------------------------
@@ -484,6 +554,7 @@ const V = {
 		value: "com.yenchat.yenverify",
 	},
 	fixedHome: { kind: "env", name: "CFFIXED_USER_HOME", value: FIXTURE },
+	home: { kind: "env", name: "HOME", value: FIXTURE },
 	configPath: {
 		kind: "env",
 		name: "YEN_CONFIG_PATH",
@@ -698,7 +769,7 @@ export const PROFILES: Profile[] = [
 			second_user: OWN_HOME,
 			shared_mac: override(
 				"YEN_CONFIG_PATH makes AppDelegate hand the engine one file, which it loads instead of the default files, and Settings reads and writes the same file; CFFIXED_USER_HOME also moves the Application Support folder the engine and Settings would use, and XDG_CONFIG_HOME moves the legacy XDG file.",
-				[V.configPath, V.fixedHome, V.xdgConfig],
+				[V.configPath, V.fixedHome, V.xdgConfig, V.home],
 				[
 					C.appDelegateConfigPath,
 					C.appConfigAt,
@@ -730,9 +801,15 @@ export const PROFILES: Profile[] = [
 			vm: GUEST,
 			second_user: OWN_HOME,
 			shared_mac: override(
-				"The Scratchpad and the background image store build the fixed com.yenchat.yen folder from Foundation's home and Application Support APIs, which follow CFFIXED_USER_HOME.",
+				"The Scratchpad and the background image store build the fixed com.yenchat.yen folder from Foundation's home and Application Support APIs, which follow CFFIXED_USER_HOME; YEN_CONFIG_PATH does not move them. The Scratchpad loads scratchpad.txt at setup and writes it again at every quit, so a copy that shares the folder rewrites the text it read at launch over any later edit; the background store writes only when an image is chosen.",
 				[V.fixedHome],
-				[C.scratchpadSupport, C.backgroundsHome, C.foundation],
+				[
+					C.scratchpadSupport,
+					C.scratchpadLoad,
+					C.scratchpadQuitWrite,
+					C.backgroundsHome,
+					C.foundation,
+				],
 			),
 		},
 		hash: hashRoots("Library/Application Support/com.yenchat.yen"),
@@ -808,7 +885,7 @@ export const PROFILES: Profile[] = [
 			second_user: OWN_HOME,
 			shared_mac: override(
 				"The engine resolves the XDG config folder from XDG_CONFIG_HOME, else HOME, of the app process; Settings' theme catalog and the custom icon default use Foundation's home, which follows CFFIXED_USER_HOME. The app's HOME is the account's unless the harness sets it, so both variables are needed.",
-				[V.xdgConfig, V.fixedHome],
+				[V.xdgConfig, V.fixedHome, V.home],
 				[
 					C.xdgConfig,
 					C.homeEnv,
@@ -856,7 +933,7 @@ export const PROFILES: Profile[] = [
 			second_user: OWN_HOME,
 			shared_mac: override(
 				"The engine resolves the crash folder from XDG_STATE_HOME, else HOME, of the app process.",
-				[V.xdgState],
+				[V.xdgState, V.home],
 				[C.crashXdg, C.xdgState, C.homeEnv],
 			),
 		},
@@ -873,7 +950,7 @@ export const PROFILES: Profile[] = [
 			second_user: OWN_HOME,
 			shared_mac: override(
 				"The terminfo install cache resolves from XDG_STATE_HOME, else HOME; the variable reaches the fixture shell, where the ssh wrapper runs the cache action.",
-				[V.xdgState],
+				[V.xdgState, V.home],
 				[C.sshCacheXdg, C.xdgState, C.capturedEnvReachesShell],
 			),
 		},
@@ -890,7 +967,7 @@ export const PROFILES: Profile[] = [
 			second_user: OWN_HOME,
 			shared_mac: override(
 				"Sentry uses XDG_CACHE_HOME when set, else the engine's Caches folder, which follows CFFIXED_USER_HOME.",
-				[V.xdgCache, V.fixedHome],
+				[V.xdgCache, V.fixedHome, V.home],
 				[C.sentryXdg, C.engineUrlForDirectory, C.foundation],
 			),
 		},
@@ -1106,9 +1183,14 @@ export const PROFILES: Profile[] = [
 			vm: GUEST,
 			second_user: OWN_HOME,
 			shared_mac: override(
-				"zsh reads its startup files from ZDOTDIR, which reaches the shell and which YEN's integration restores after injection; the Phase 1 capture ran its probe from a fixture ZDOTDIR. This holds for zsh only: bash reads the account's files.",
-				[V.zdotdir],
-				[C.zshRestoresZdotdir, C.capturedZdotdirProbe, C.loginBinary],
+				"zsh reads its startup files from ZDOTDIR, which reaches the shell and which YEN's integration restores after injection; the Phase 1 capture ran its probe from a fixture ZDOTDIR. This holds for zsh only: bash reads the account's files, though HOME of the app process still moves the bash history file the engine sets.",
+				[V.zdotdir, V.home],
+				[
+					C.zshRestoresZdotdir,
+					C.capturedZdotdirProbe,
+					C.loginBinary,
+					C.bashHistfileHome,
+				],
 			),
 		},
 		hash: hashRoots(
@@ -1363,6 +1445,224 @@ export const PROFILES: Profile[] = [
 			"It is a system database the harness cannot read.",
 		),
 		vm_requirement: null,
+	},
+];
+
+export interface Access {
+	key: string;
+	what: string;
+	access: "delete" | "read" | "write";
+	when: string;
+	/** Whether YEN_CONFIG_PATH alone moves it. */
+	yen_config_path_covers: boolean;
+	/** The variables that move it on a shared Mac; empty when none does. */
+	redirected_by: string[];
+	cites: Proof[];
+}
+
+/**
+ * Each read and write of the fixed Application Support/com.yenchat.yen folder
+ * and of the engine's HOME and XDG paths, with what redirects it. The
+ * generator re-checks every citation and fails when an entry names a variable
+ * the shared-Mac harness does not set.
+ */
+export const ACCESSES: Access[] = [
+	{
+		key: "engine-config-load",
+		what: "The engine's configuration: one file when YEN_CONFIG_PATH is set, else the default files",
+		access: "read",
+		when: "launch and every reload",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH"],
+		cites: [
+			C.appDelegateConfigPath,
+			C.appConfigAt,
+			C.configLoadFile,
+			C.configLoadDefaults,
+		],
+	},
+	{
+		key: "engine-default-app-support",
+		what: "Application Support/com.yenchat.yen/config.yen and the legacy config, read only without YEN_CONFIG_PATH",
+		access: "read",
+		when: "launch and every reload without YEN_CONFIG_PATH",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "CFFIXED_USER_HOME"],
+		cites: [
+			C.configLoadDefaults,
+			C.engineUrlForDirectory,
+			C.engineBundleIdJoin,
+			C.foundation,
+		],
+	},
+	{
+		key: "engine-default-xdg",
+		what: "$XDG_CONFIG_HOME/yen/config.yen and the legacy $XDG_CONFIG_HOME/yen/config, XDG_CONFIG_HOME defaulting to $HOME/.config",
+		access: "read",
+		when: "launch and every reload without YEN_CONFIG_PATH",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "XDG_CONFIG_HOME", "HOME"],
+		cites: [
+			C.configLoadDefaults,
+			C.configXdgFile,
+			C.configXdgLegacy,
+			C.xdgConfig,
+			C.xdgDefaultsFromHome,
+			C.homeEnv,
+		],
+	},
+	{
+		key: "engine-config-template",
+		what: "A template config.yen in Application Support/com.yenchat.yen when no default file exists",
+		access: "write",
+		when: "launch without YEN_CONFIG_PATH and with no config file",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "CFFIXED_USER_HOME"],
+		cites: [
+			C.configLoadDefaults,
+			C.configTemplateWrite,
+			C.engineUrlForDirectory,
+		],
+	},
+	{
+		key: "engine-themes",
+		what: "User themes under $XDG_CONFIG_HOME/yen/themes",
+		access: "read",
+		when: "a theme line is resolved",
+		yen_config_path_covers: false,
+		redirected_by: ["XDG_CONFIG_HOME", "HOME"],
+		cites: [C.themesXdg, C.xdgConfig, C.xdgDefaultsFromHome],
+	},
+	{
+		key: "engine-tilde-paths",
+		what: "Any ~/ path in a config value, such as a background image",
+		access: "read",
+		when: "a config value starting with ~/ is used",
+		yen_config_path_covers: false,
+		redirected_by: ["HOME"],
+		cites: [C.configExpandHome, C.homeEnv],
+	},
+	{
+		key: "engine-crash-records",
+		what: "$XDG_STATE_HOME/yen/crash, XDG_STATE_HOME defaulting to $HOME/.local/state",
+		access: "write",
+		when: "the engine crashes",
+		yen_config_path_covers: false,
+		redirected_by: ["XDG_STATE_HOME", "HOME"],
+		cites: [C.crashXdg, C.xdgState, C.xdgDefaultsFromHome],
+	},
+	{
+		key: "engine-ssh-cache",
+		what: "$XDG_STATE_HOME/yen/ssh_cache",
+		access: "write",
+		when: "the ssh wrapper installs terminfo on a host",
+		yen_config_path_covers: false,
+		redirected_by: ["XDG_STATE_HOME", "HOME"],
+		cites: [C.sshCacheXdg, C.xdgState, C.xdgDefaultsFromHome],
+	},
+	{
+		key: "engine-sentry",
+		what: "Sentry's cache: $XDG_CACHE_HOME when set, else Caches/com.yenchat.yen",
+		access: "write",
+		when: "crash reporting starts",
+		yen_config_path_covers: false,
+		redirected_by: ["XDG_CACHE_HOME", "CFFIXED_USER_HOME"],
+		cites: [C.sentryXdg, C.sentryXdgCache, C.engineUrlForDirectory],
+	},
+	{
+		key: "engine-bash-history",
+		what: "HISTFILE=$HOME/.bash_history for a bash shell",
+		access: "write",
+		when: "a bash shell starts and later writes history",
+		yen_config_path_covers: false,
+		redirected_by: ["HOME"],
+		cites: [C.bashHistfileHome, C.homeEnv],
+	},
+	{
+		key: "settings-config",
+		what: "Settings' config.yen",
+		access: "write",
+		when: "a setting changes",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "CFFIXED_USER_HOME"],
+		cites: [C.settingsConfigEnv, C.settingsHome],
+	},
+	{
+		key: "settings-runtime-delete",
+		what: ".yen-whole-window-background-runtime.yen beside Settings' config file",
+		access: "delete",
+		when: "Settings' shared controller starts",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "CFFIXED_USER_HOME"],
+		cites: [
+			C.settingsInitRemovesRuntime,
+			C.settingsRuntimeBeside,
+			C.settingsConfigEnv,
+			C.settingsHome,
+		],
+	},
+	{
+		key: "settings-runtime-write",
+		what: ".yen-whole-window-background-runtime.yen beside Settings' config file",
+		access: "write",
+		when: "the config has a whole-window background image",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH", "CFFIXED_USER_HOME"],
+		cites: [
+			C.settingsRuntimeWrite,
+			C.settingsRuntimeBeside,
+			C.settingsConfigEnv,
+		],
+	},
+	{
+		key: "theme-repair-and-intents",
+		what: "The config the theme repair and the App Intents permission check read",
+		access: "read",
+		when: "a theme repair or an intent runs",
+		yen_config_path_covers: true,
+		redirected_by: ["YEN_CONFIG_PATH"],
+		cites: [C.themeRepairConfigEnv, C.intentConfigEnv],
+	},
+	{
+		key: "scratchpad",
+		what: "Application Support/com.yenchat.yen/scratchpad.txt",
+		access: "write",
+		when: "loaded at setup and written at every quit",
+		yen_config_path_covers: false,
+		redirected_by: ["CFFIXED_USER_HOME"],
+		cites: [
+			C.scratchpadSupport,
+			C.scratchpadLoad,
+			C.scratchpadQuitWrite,
+			C.foundation,
+		],
+	},
+	{
+		key: "backgrounds",
+		what: "Application Support/com.yenchat.yen/backgrounds/",
+		access: "write",
+		when: "an image is chosen in Settings",
+		yen_config_path_covers: false,
+		redirected_by: ["CFFIXED_USER_HOME"],
+		cites: [C.backgroundsHome, C.foundation],
+	},
+	{
+		key: "update-seen",
+		what: "Application Support/com.yenchat.yen/update-seen-version",
+		access: "write",
+		when: "yen update reports a version",
+		yen_config_path_covers: false,
+		redirected_by: ["YEN_UPDATE_STATE_FILE"],
+		cites: [C.cliUpdateState, C.loginBinary],
+	},
+	{
+		key: "wallpaper",
+		what: "Application Support/<bundle-id>/MovingWallpaper",
+		access: "write",
+		when: "the Moving Wallpaper stores media",
+		yen_config_path_covers: false,
+		redirected_by: ["CFFIXED_USER_HOME"],
+		cites: [C.wallpaperRoot, C.foundation],
 	},
 ];
 
