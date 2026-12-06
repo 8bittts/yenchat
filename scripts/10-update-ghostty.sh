@@ -18,6 +18,8 @@ source "$REPO_ROOT/scripts/lib/python-utils.sh"
 source "$REPO_ROOT/scripts/lib/vendor-binary.sh"
 source "$REPO_ROOT/scripts/lib/workflow-lock.sh"
 source "$REPO_ROOT/scripts/lib/upstream.sh"
+# shellcheck source=scripts/lib/overlay-upstream-pairs.sh
+source "$REPO_ROOT/scripts/lib/overlay-upstream-pairs.sh"
 init_shared_workflow_lock "$REPO_ROOT"
 
 require_python3 "for GitHub API JSON parsing" || exit 1
@@ -467,50 +469,16 @@ if [ -d overlays ]; then
         exit 1
     fi
 
-    OVERLAY_LOST_COUNT=0
-    OVERLAY_DRIFT_COUNT=0
-    OVERLAY_PAIR_COUNT=0
-    OVERLAY_REPIN=""
-
-    while IFS="$(printf '\t')" read -r rel pinned_sha; do
-        [ -n "$rel" ] || continue
-        case "$rel" in \#*) continue ;; esac
-        OVERLAY_PAIR_COUNT=$((OVERLAY_PAIR_COUNT + 1))
-        overlay_file="overlays/$rel"
-        upstream="ghostty/$rel"
-
-        if [ ! -f "$overlay_file" ]; then
-            echo "  ERROR: manifest lists an overlay that no longer exists: $rel"
-            OVERLAY_LOST_COUNT=$((OVERLAY_LOST_COUNT + 1))
-            continue
-        fi
-        if [ ! -f "$upstream" ]; then
-            if [ "$OVERLAY_LOST_COUNT" -eq 0 ]; then
-                echo "  ERROR: upstream counterparts vanished for overlays that replace them:"
-            fi
-            echo "    $rel"
-            OVERLAY_LOST_COUNT=$((OVERLAY_LOST_COUNT + 1))
-            continue
-        fi
-
-        upstream_sha=$(shasum -a 256 "$upstream" | awk '{print $1}')
-        OVERLAY_REPIN="${OVERLAY_REPIN}${rel}$(printf '\t')${upstream_sha}
-"
-
-        if [ -z "$pinned_sha" ]; then
-            echo "  ERROR: no upstream content pin recorded for $rel"
-            OVERLAY_DRIFT_COUNT=$((OVERLAY_DRIFT_COUNT + 1))
-        elif [ "$pinned_sha" != "$upstream_sha" ]; then
-            if [ "$OVERLAY_DRIFT_COUNT" -eq 0 ]; then
-                echo "  ERROR: upstream CHANGED files that YEN replaces wholesale."
-                echo "  The overlay copy silently discards these upstream edits — no diff, no compile error:"
-            fi
-            echo "    $rel"
-            echo "      pinned:  $pinned_sha"
-            echo "      current: $upstream_sha"
-            OVERLAY_DRIFT_COUNT=$((OVERLAY_DRIFT_COUNT + 1))
-        fi
-    done < "$OVERLAY_PAIRS"
+    # The walk lives in scripts/lib/overlay-upstream-pairs.sh so tests can
+    # prove it against fixture trees; a row may carry a third field, the
+    # upstream path, when the overlay file is a renamed copy.
+    OVERLAY_PAIRS_STATUS=0
+    overlay_pairs_check "$OVERLAY_PAIRS" overlays ghostty || OVERLAY_PAIRS_STATUS=$?
+    if [ "$OVERLAY_PAIRS_STATUS" -eq 2 ]; then
+        echo "  Refusing to report structural parity without it."
+        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
+        exit 1
+    fi
 
     if [ "$OVERLAY_LOST_COUNT" -gt 0 ]; then
         echo "  ${OVERLAY_LOST_COUNT} overlay/upstream pair(s) broken — upstream moved, renamed or deleted them."
@@ -553,7 +521,7 @@ if [ -d overlays ]; then
     while IFS= read -r overlay_file; do
         rel="${overlay_file#overlays/}"
         [ -f "ghostty/$rel" ] || continue
-        cut -f1 "$OVERLAY_PAIRS" | grep -Fxq "$rel" && continue
+        grep -Fxq "$rel" < <(cut -f1 "$OVERLAY_PAIRS") && continue
         if [ "$OVERLAY_UNTRACKED" -eq 0 ]; then
             echo "  NOTE: paired overlays missing from the manifest (add them so upstream moves are caught):"
         fi

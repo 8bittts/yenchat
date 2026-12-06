@@ -1,7 +1,12 @@
 # Overlays that REPLACE an upstream file: overlay-relative path, TAB, and the
-# SHA256 of UPSTREAM's copy at the pinned commit.
+# SHA256 of UPSTREAM's copy at the pinned commit. A third field, after another
+# TAB, names the upstream path when the overlay is a renamed copy: the branding
+# step renames that upstream file to the overlay's name, then the overlay
+# overwrites it. The regeneration recipe below cannot find renamed pairs, so
+# carry those rows over by hand.
 #
-# [3a/5] in scripts/10-update-ghostty.sh walks this against the freshly
+# [3a/5] in scripts/10-update-ghostty.sh walks this (overlay_pairs_check in
+# scripts/lib/overlay-upstream-pairs.sh) against the freshly
 # downloaded PRISTINE tree and fails closed on either failure mode:
 #   path missing  -> upstream moved or deleted a file YEN forks. Without this
 #                    the stale fork is resurrected with no signal.
@@ -40,6 +45,7 @@ macos/Sources/Features/App Intents/IntentPermission.swift	fcf077971a53f6f832b637
 macos/Sources/Features/App Intents/KeybindIntent.swift	153670c068af1e32b53909c17acdfcb8975cb2a856a7a76ae6c78dbe8eec6950
 macos/Sources/Features/Command Palette/CommandPalette.swift	8d5d53308aeb6df1d3b030e2254c0e8d30ce22880f7ed8d05a5f49955738c63f
 macos/Sources/Features/Command Palette/TerminalCommandPalette.swift	9d6dfcd1f4cd0420e49d2a8de08861b01109889aa48c435ca4122e8fa97b5538
+macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift	8cf563e775695e884af378a5c74814adc62bc6c64e92290b14f22bf8b33c8a4f	macos/Sources/Features/Custom App Icon/ColorizedGhosttyIcon.swift
 macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift	ff025c55ecd5643fca9f1e465856d9beece2c80f5643731b54a716de835195e7
 macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift	b093f41b7f47f2148f51ab3c9c58f735bc9c485b6ab7e146c9cedcfbde25b2a9
 macos/Sources/Features/Splits/TerminalSplitTreeView.swift	1c542ace8e4451767f1bd54a765be2f17c53220becabc2f22d3006d7a254ed53

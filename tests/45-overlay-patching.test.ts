@@ -4495,15 +4495,21 @@ echo "REACHED_END"`,
 	test("the pair manifest drives both relocation and content checks", () => {
 		const source = readFileSync(ghosttyVendorPath, "utf8");
 		const gate = source.slice(source.indexOf("OVERLAY_PAIRS="));
+		// The walk is overlay_pairs_check; tests/200 proves it on fixture trees.
+		const walk = readFileSync(
+			join(repoRoot, "scripts/lib/overlay-upstream-pairs.sh"),
+			"utf8",
+		);
+		expect(gate).toContain('overlay_pairs_check "$OVERLAY_PAIRS"');
 
 		// Relocation half.
-		expect(gate).toContain("upstream counterparts vanished");
+		expect(walk).toContain("upstream counterparts vanished");
 		expect(gate).toContain("YEN_VENDOR_ACCEPT_OVERLAY_PAIR_LOSS");
 		// Content half — this is what the retired three-entry Zig tripwire used
 		// to cover, now generalized to every paired overlay.
-		expect(gate).toContain("CHANGED files that YEN replaces wholesale");
+		expect(walk).toContain("CHANGED files that YEN replaces wholesale");
 		expect(gate).toContain("YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT");
-		expect(gate).toContain("shasum -a 256");
+		expect(walk).toContain("shasum -a 256");
 		// Empty manifest is failure, not "nothing to check".
 		expect(gate).toMatch(/if \[ ! -s "\$OVERLAY_PAIRS" \][\s\S]*?exit 1/);
 		// Both failure paths roll the tree back.
@@ -4515,8 +4521,8 @@ echo "REACHED_END"`,
 		const gate = source.slice(source.indexOf("OVERLAY_PAIRS="));
 		// The pair-loss block exits before the drift block is reached, and its
 		// only escape is its own env — a moved file is not "content drift".
-		const lossIdx = gate.indexOf("upstream counterparts vanished");
-		const driftIdx = gate.indexOf("CHANGED files that YEN replaces wholesale");
+		const lossIdx = gate.indexOf('"$OVERLAY_LOST_COUNT" -gt 0');
+		const driftIdx = gate.indexOf('"$OVERLAY_DRIFT_COUNT" -gt 0');
 		expect(lossIdx).toBeGreaterThan(-1);
 		expect(driftIdx).toBeGreaterThan(lossIdx);
 		expect(gate).toContain(
@@ -4620,12 +4626,18 @@ describe("overlay/upstream pair manifest", () => {
 	test("the [3a/5] scan is driven by the manifest, not a *.swift glob", () => {
 		const script = readFileSync(vendorScript, "utf8");
 		const phase = script.slice(script.indexOf("[3a/5]"));
+		// The walk itself is overlay_pairs_check; tests/200 proves its results.
+		const walk = readFileSync(
+			join(repoRoot, "scripts/lib/overlay-upstream-pairs.sh"),
+			"utf8",
+		);
 		expect(phase).toContain("OVERLAY_PAIRS=");
-		expect(phase).toContain('done < "$OVERLAY_PAIRS"');
+		expect(phase).toContain('overlay_pairs_check "$OVERLAY_PAIRS"');
+		expect(walk).toContain('done < "$manifest"');
 		// A vanished upstream counterpart must fail, not `continue`.
-		expect(phase).toContain("upstream counterparts vanished");
+		expect(walk).toContain("upstream counterparts vanished");
 		// Content drift is the other half, and is separately waivable.
-		expect(phase).toContain("CHANGED files that YEN replaces wholesale");
+		expect(walk).toContain("CHANGED files that YEN replaces wholesale");
 		expect(phase).toContain("YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT");
 		expect(phase).toMatch(
 			/OVERLAY_LOST_COUNT" -gt 0 \][\s\S]*?YEN_VENDOR_ACCEPT_OVERLAY_PAIR_LOSS[\s\S]*?exit 1/,
