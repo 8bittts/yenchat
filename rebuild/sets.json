@@ -848,6 +848,55 @@
 			"id_prefix": "MPR",
 			"kind": "record",
 			"name": "manual-prerequisites"
+		},
+		{
+			"description": "One row per upgrade-state row, per other state class the Phase 2 plan names, and per harness rule: how a macOS guest, a second macOS user and the operator's own account each isolate it, with the override and its cited source (scripts/rebuild/14-state-isolation.ts).",
+			"enums": {
+				"class": [
+					"app-lookups",
+					"app-support",
+					"caches",
+					"cli-state",
+					"clipboard",
+					"configuration",
+					"crash-records",
+					"external-tools",
+					"fixed-paths",
+					"harness",
+					"keychain",
+					"launch-services",
+					"notifications",
+					"preferences",
+					"privacy-grants",
+					"saved-windows",
+					"session-sockets",
+					"shell-startup",
+					"ssh-configuration",
+					"system-settings",
+					"temporary-files",
+					"token-stores",
+					"update-feed"
+				],
+				"row_kind": [
+					"class",
+					"rule",
+					"ups"
+				]
+			},
+			"fields": [
+				"class",
+				"hosts",
+				"location",
+				"negative_control",
+				"row_kind",
+				"shared_mac_hash",
+				"ups",
+				"vm_requirement"
+			],
+			"file": "rows/state-isolation.jsonl",
+			"id_prefix": "ISO",
+			"kind": "acceptance",
+			"name": "state-isolation"
 		}
 	]
 }

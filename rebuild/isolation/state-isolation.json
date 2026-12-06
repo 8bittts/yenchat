@@ -1,0 +1,784 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"counts": {
+		"by_evidence": {
+			"source-inspected": 106,
+			"unverified": 13
+		},
+		"by_row_kind": {
+			"class": 4,
+			"rule": 7,
+			"ups": 108
+		},
+		"cells": {
+			"second_user": {
+				"host": 106,
+				"not-isolated": 2,
+				"override": 1,
+				"unverified": 3
+			},
+			"shared_mac": {
+				"host": 0,
+				"not-isolated": 12,
+				"override": 97,
+				"unverified": 3
+			},
+			"vm": {
+				"host": 110,
+				"not-isolated": 1,
+				"override": 1,
+				"unverified": 0
+			}
+		},
+		"rows": 119
+	},
+	"guest_baseline": [
+		"The guest is a fresh install of the supported macOS with no YEN, no Apple account and no saved state from an earlier run.",
+		"No host folder is mounted at or under the guest's home, /tmp or /Applications.",
+		"The guest is reset to its fresh state after each capture, so no run starts from another run's state.",
+		"Each app identity runs from its own copy inside the guest, and the harness addresses it by path and PID."
+	],
+	"guest_requirements": [
+		{
+			"requirement": "Clipboard sharing between the guest and the host is off.",
+			"rows": [
+				"ISO-class.clipboard"
+			]
+		},
+		{
+			"requirement": "An update test serves its own feed, which needs the guest's name resolution and trust store to point the fixed feed host at it.",
+			"rows": [
+				"ISO-class.update-feed"
+			]
+		},
+		{
+			"requirement": "The guest has no YEN installed before the run, and a host folder is never mounted at its /Applications.",
+			"rows": [
+				"ISO-home.install-location"
+			]
+		},
+		{
+			"requirement": "A remote-attach capture needs a second disposable guest as the remote.",
+			"rows": [
+				"ISO-home.remote-terminfo"
+			]
+		},
+		{
+			"requirement": "A capture of saved windows needs window-save-state left at its default in that run, so it runs in the guest, where no operator windows exist.",
+			"rows": [
+				"ISO-restoration.saved-state"
+			]
+		},
+		{
+			"requirement": "The fixture home path stays short: a socket path over 103 bytes keeps a pane ephemeral.",
+			"rows": [
+				"ISO-session.binaries",
+				"ISO-session.logs",
+				"ISO-session.records",
+				"ISO-session.socket-dir"
+			]
+		},
+		{
+			"requirement": "The guest shows its own System Settings to the operator so each grant can be given there.",
+			"rows": [
+				"ISO-system.grants"
+			]
+		}
+	],
+	"harness": {
+		"second_user": {
+			"bundle-id": {
+				"CFBundleIdentifier": "com.yenchat.yenverify"
+			},
+			"config-key": {
+				"auto-update": "off"
+			}
+		},
+		"shared_mac": {
+			"bundle-id": {
+				"CFBundleIdentifier": "com.yenchat.yenverify"
+			},
+			"config-key": {
+				"auto-update": "off",
+				"window-save-state": "never"
+			},
+			"env": {
+				"CFFIXED_USER_HOME": "<fixture-home>",
+				"XDG_CACHE_HOME": "<fixture-home>/.cache",
+				"XDG_CONFIG_HOME": "<fixture-home>/.config",
+				"XDG_STATE_HOME": "<fixture-home>/.local/state",
+				"YEN_AGENTS_STATE_DIR": "<fixture-home>/.config/yen/agents",
+				"YEN_CLAUDE_BIN": "<fixture-home>/no-claude",
+				"YEN_CONFIG_PATH": "<fixture-home>/Library/Application Support/com.yenchat.yen/config.yen",
+				"YEN_IDE_LSP_SOCKET_DIR": "<fixture-home>/lsp",
+				"YEN_IDE_STATE_DIR": "<fixture-home>/.config/yen/ide",
+				"YEN_SESSIONS_DIR": "<fixture-home>/.local/state/yen/zmx",
+				"YEN_TOKEN_USAGE_REPORT": "<fixture-home>/.local/state/yen/token-usage.json",
+				"YEN_UPDATE_STATE_FILE": "<fixture-home>/Library/Application Support/com.yenchat.yen/update-seen-version",
+				"ZDOTDIR": "<fixture-home>/zdot"
+			},
+			"fixture": {
+				"config-file": "only paths inside the fixture home"
+			}
+		},
+		"vm": {
+			"config-key": {
+				"auto-update": "off"
+			}
+		}
+	},
+	"hash_list": [
+		{
+			"covered_by": ".bash_login",
+			"root": ".bash_login",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".bash_profile",
+			"root": ".bash_profile",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".bashrc",
+			"root": ".bashrc",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".config/yen",
+			"root": ".config/yen",
+			"rows": [
+				"ISO-config.app-support",
+				"ISO-config.custom-icon",
+				"ISO-config.legacy",
+				"ISO-config.runtime-background",
+				"ISO-config.themes",
+				"ISO-config.xdg",
+				"ISO-home.agents",
+				"ISO-home.ide-records",
+				"ISO-home.ide-trust"
+			]
+		},
+		{
+			"covered_by": ".local/state/yen/crash",
+			"root": ".local/state/yen/crash",
+			"rows": [
+				"ISO-state.crash"
+			]
+		},
+		{
+			"covered_by": ".local/state/yen/ssh_cache",
+			"root": ".local/state/yen/ssh_cache",
+			"rows": [
+				"ISO-cache.ssh-terminfo"
+			]
+		},
+		{
+			"covered_by": ".local/state/yen/zmx",
+			"root": ".local/state/yen/zmx",
+			"rows": [
+				"ISO-session.binaries",
+				"ISO-session.logs",
+				"ISO-session.records",
+				"ISO-session.socket-dir"
+			]
+		},
+		{
+			"covered_by": ".profile",
+			"root": ".profile",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".ssh/config",
+			"root": ".ssh/config",
+			"rows": [
+				"ISO-external.ssh-config"
+			]
+		},
+		{
+			"covered_by": ".zlogin",
+			"root": ".zlogin",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".zprofile",
+			"root": ".zprofile",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".zshenv",
+			"root": ".zshenv",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": ".zshrc",
+			"root": ".zshrc",
+			"rows": [
+				"ISO-home.shell-startup"
+			]
+		},
+		{
+			"covered_by": "Library/Application Support/com.yenchat.yen",
+			"root": "Library/Application Support/com.yenchat.yen",
+			"rows": [
+				"ISO-app-support.backgrounds",
+				"ISO-app-support.scratchpad",
+				"ISO-app-support.update-seen",
+				"ISO-app-support.wallpaper-media",
+				"ISO-app-support.wallpaper-ytdlp",
+				"ISO-config.app-support",
+				"ISO-config.legacy",
+				"ISO-config.runtime-background"
+			]
+		},
+		{
+			"covered_by": "Library/Preferences/com.yenchat.yen.debug.plist",
+			"root": "Library/Preferences/com.yenchat.yen.debug.plist",
+			"rows": [
+				"ISO-prefs.debug-domain"
+			]
+		},
+		{
+			"covered_by": "Library/Preferences/com.yenchat.yen.plist",
+			"root": "Library/Preferences/com.yenchat.yen.plist",
+			"rows": [
+				"ISO-pref.CustomYENIcon",
+				"ISO-pref.CustomYENIcon2",
+				"ISO-pref.CustomYENIconBuild",
+				"ISO-pref.NSQuitAlwaysKeepsWindows",
+				"ISO-pref.NSWindowLastPosition",
+				"ISO-pref.SecureInput",
+				"ISO-pref.TerminalDefaultLevel",
+				"ISO-pref.YENNotificationBannerWhenFocused",
+				"ISO-pref.YENNotificationDelivery.any",
+				"ISO-pref.YENNotificationSound.any",
+				"ISO-pref.YENNotificationSoundWhenFocused",
+				"ISO-pref.YENNotificationVolume",
+				"ISO-pref.YENNotificationVolume.any",
+				"ISO-pref.com.yenchat.yen.backgroundImage.scope",
+				"ISO-pref.com.yenchat.yen.browser.splitEnabled",
+				"ISO-pref.com.yenchat.yen.browser.terminalLinkCaptureEnabled",
+				"ISO-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+				"ISO-pref.com.yenchat.yen.dictationPaused",
+				"ISO-pref.com.yenchat.yen.dictationSelectedInputDeviceUID",
+				"ISO-pref.com.yenchat.yen.dictationTranslateTargetLanguage",
+				"ISO-pref.com.yenchat.yen.hasCompletedSetup",
+				"ISO-pref.com.yenchat.yen.hasDismissedSetup",
+				"ISO-pref.com.yenchat.yen.movingWallpaper.desktopFiles",
+				"ISO-pref.com.yenchat.yen.movingWallpaper.enabled",
+				"ISO-pref.com.yenchat.yen.movingWallpaper.isMuted",
+				"ISO-pref.com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",
+				"ISO-pref.com.yenchat.yen.movingWallpaper.wallpaperMode",
+				"ISO-pref.com.yenchat.yen.paneStyle",
+				"ISO-pref.com.yenchat.yen.persistentSessionOrphanGraceSeconds",
+				"ISO-pref.com.yenchat.yen.persistentSessionOrphansFirstSeen",
+				"ISO-pref.com.yenchat.yen.persistentSessionReaperIntervalSeconds",
+				"ISO-pref.com.yenchat.yen.persistentSessionReaperLastSweep",
+				"ISO-pref.com.yenchat.yen.persistentSessions",
+				"ISO-pref.com.yenchat.yen.scratchpadEnabled",
+				"ISO-pref.com.yenchat.yen.scratchpadSize",
+				"ISO-pref.com.yenchat.yen.settings.lastPane",
+				"ISO-pref.com.yenchat.yen.showTokenUsage",
+				"ISO-pref.com.yenchat.yen.splitPaneLabelsEnabled",
+				"ISO-pref.com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled",
+				"ISO-pref.com.yenchat.yen.tabSidebarEnabled",
+				"ISO-pref.com.yenchat.yen.tabSidebarPersistentVisible",
+				"ISO-pref.com.yenchat.yen.tabSidebarPresentationMode",
+				"ISO-pref.com.yenchat.yen.tokenUsage.cursorPlan",
+				"ISO-pref.com.yenchat.yen.tokenUsage.display",
+				"ISO-pref.com.yenchat.yen.tokenUsage.firedLimitAlerts",
+				"ISO-pref.com.yenchat.yen.tokenUsage.limitAlerts",
+				"ISO-pref.com.yenchat.yen.tokenUsage.twoColumns",
+				"ISO-pref.com.yenchat.yen.translateOnDictateEnabled",
+				"ISO-pref.com.yenchat.yen.windowBorder.aura",
+				"ISO-pref.com.yenchat.yen.windowBorder.auraColor",
+				"ISO-pref.com.yenchat.yen.windowBorder.auraPulse",
+				"ISO-pref.com.yenchat.yen.windowBorder.colorMode",
+				"ISO-pref.com.yenchat.yen.windowBorder.enabled",
+				"ISO-pref.com.yenchat.yen.windowBorder.focusedPalette",
+				"ISO-pref.com.yenchat.yen.windowBorder.radius",
+				"ISO-pref.com.yenchat.yen.windowBorder.scope",
+				"ISO-pref.com.yenchat.yen.windowBorder.spark",
+				"ISO-pref.com.yenchat.yen.windowBorder.sparkSpeed",
+				"ISO-pref.com.yenchat.yen.windowBorder.unfocusedPalette",
+				"ISO-pref.com.yenchat.yen.windowBorder.width",
+				"ISO-prefs.appkit",
+				"ISO-prefs.domain",
+				"ISO-prefs.intent-permissions",
+				"ISO-prefs.sparkle"
+			]
+		},
+		{
+			"covered_by": "Library/Saved Application State/com.yenchat.yen.savedState",
+			"root": "Library/Saved Application State/com.yenchat.yen.savedState",
+			"rows": [
+				"ISO-restoration.saved-state"
+			]
+		}
+	],
+	"hash_skipped": [
+		{
+			"reason": "The operator's installed YEN, which runs during any shared-Mac run, writes it at any time, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-browser.webkit",
+			"shared_mac_mode": "override",
+			"what": "Library/Caches/com.yenchat.yen, Library/WebKit/com.yenchat.yen and Library/HTTPStorages/com.yenchat.yen"
+		},
+		{
+			"reason": "The operator's installed YEN, which runs during any shared-Mac run, writes it at any time, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-cache.app",
+			"shared_mac_mode": "override",
+			"what": "Library/Caches/com.yenchat.yen, Library/WebKit/com.yenchat.yen and Library/HTTPStorages/com.yenchat.yen"
+		},
+		{
+			"reason": "The operator's installed YEN, which runs during any shared-Mac run, writes it at any time, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-cache.sentry",
+			"shared_mac_mode": "override",
+			"what": "Library/Caches/com.yenchat.yen/sentry"
+		},
+		{
+			"reason": "The operator's installed YEN, which runs during any shared-Mac run, writes it at any time, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-cache.token-index",
+			"shared_mac_mode": "override",
+			"what": "Library/Caches/com.yenchat.yen, Library/WebKit/com.yenchat.yen and Library/HTTPStorages/com.yenchat.yen"
+		},
+		{
+			"reason": "An include can name any file; the fixture names none outside itself, so there is no operator path to hash.",
+			"row": "ISO-config.includes",
+			"shared_mac_mode": "override",
+			"what": "files a config-file line names"
+		},
+		{
+			"reason": "Claude Code, Codex and the other tools write these at any time, and a read leaves no digest change; ISO-rule.no-real-provider-logs checks reads instead.",
+			"row": "ISO-external.ai-tool-logs",
+			"shared_mac_mode": "override",
+			"what": "$HOME/.claude, $HOME/.codex, $HOME/.grok, $HOME/.local/share/opencode"
+		},
+		{
+			"reason": "Claude Code, Codex and the other tools write these at any time, and a read leaves no digest change; ISO-rule.no-real-provider-logs checks reads instead.",
+			"row": "ISO-external.claude-binary",
+			"shared_mac_mode": "override",
+			"what": "$HOME/.claude, $HOME/.codex, $HOME/.grok, $HOME/.local/share/opencode"
+		},
+		{
+			"reason": "The operator's own use of these tools writes it at any time.",
+			"row": "ISO-external.file-browser",
+			"shared_mac_mode": "not-isolated",
+			"what": "$HOME/.local/state/yazi and the other tools' state"
+		},
+		{
+			"reason": "The operator's own ssh sessions append to it during any run.",
+			"row": "ISO-external.ssh-config",
+			"shared_mac_mode": "not-isolated",
+			"what": ".ssh/known_hosts"
+		},
+		{
+			"reason": "Its path is in the operator's Claude Code settings, which the harness does not read.",
+			"row": "ISO-home.claude-statusline-block",
+			"shared_mac_mode": "override",
+			"what": "the script statusLine.command names"
+		},
+		{
+			"reason": "It is outside the home folder and is the operator's running app.",
+			"row": "ISO-home.install-location",
+			"shared_mac_mode": "not-isolated",
+			"what": "/Applications/YEN.app"
+		},
+		{
+			"reason": "It is on another machine.",
+			"row": "ISO-home.remote-terminfo",
+			"shared_mac_mode": "not-isolated",
+			"what": "$HOME/.terminfo on the remote"
+		},
+		{
+			"reason": "The harness must not read the operator's keychain.",
+			"row": "ISO-keychain.cursor-plan",
+			"shared_mac_mode": "not-isolated",
+			"what": "the login keychain"
+		},
+		{
+			"reason": "macOS rewrites these domains itself.",
+			"row": "ISO-prefs.system-dock-trackpad",
+			"shared_mac_mode": "not-isolated",
+			"what": "com.apple.dock, the global domain, com.apple.symbolichotkeys and com.apple.screencapture"
+		},
+		{
+			"reason": "macOS rewrites these domains itself.",
+			"row": "ISO-prefs.system-hotkeys",
+			"shared_mac_mode": "not-isolated",
+			"what": "com.apple.dock, the global domain, com.apple.symbolichotkeys and com.apple.screencapture"
+		},
+		{
+			"reason": "macOS rewrites these domains itself.",
+			"row": "ISO-prefs.system-screencapture",
+			"shared_mac_mode": "not-isolated",
+			"what": "com.apple.dock, the global domain, com.apple.symbolichotkeys and com.apple.screencapture"
+		},
+		{
+			"reason": "The operator's Claude Code statusline rewrites it on every statusline run, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-state.claude-limits",
+			"shared_mac_mode": "override",
+			"what": ".local/state/yen/claude-limits.json"
+		},
+		{
+			"reason": "The operator's installed YEN, which runs during any shared-Mac run, writes it at any time, so a digest difference would not show that the run wrote it.",
+			"row": "ISO-state.token-usage-report",
+			"shared_mac_mode": "override",
+			"what": ".local/state/yen/token-usage.json"
+		},
+		{
+			"reason": "It is a system store the harness cannot read.",
+			"row": "ISO-system.delivered-notifications",
+			"shared_mac_mode": "override",
+			"what": "Notification Center's store"
+		},
+		{
+			"reason": "They are system databases the harness cannot read.",
+			"row": "ISO-system.grants",
+			"shared_mac_mode": "not-isolated",
+			"what": "the privacy and Background Task Management databases"
+		},
+		{
+			"reason": "It is outside the home folder, and the operator's installed YEN writes it.",
+			"row": "ISO-temp.clipboard-images",
+			"shared_mac_mode": "not-isolated",
+			"what": "<per-user temporary folder>/com.yenchat.yen.clipboard-images"
+		},
+		{
+			"reason": "It is not a file.",
+			"row": "ISO-class.clipboard",
+			"shared_mac_mode": "not-isolated",
+			"what": "the general pasteboard"
+		},
+		{
+			"reason": "It holds the operator's live sockets, outside the home folder.",
+			"row": "ISO-class.fixed-tmp",
+			"shared_mac_mode": "override",
+			"what": "/tmp/yen-lsp-<uid>"
+		},
+		{
+			"reason": "It is a public URL.",
+			"row": "ISO-class.update-feed",
+			"shared_mac_mode": "override",
+			"what": "https://yen.chat/stable/appcast.xml"
+		},
+		{
+			"reason": "It is a system database the harness cannot read.",
+			"row": "ISO-class.launch-services",
+			"shared_mac_mode": "not-isolated",
+			"what": "the Launch Services database"
+		}
+	],
+	"no_host_isolates": [
+		{
+			"class": "ssh-configuration",
+			"id": "ISO-home.remote-terminfo"
+		}
+	],
+	"operator_roots": [
+		".bash_login",
+		".bash_profile",
+		".bashrc",
+		".config/yen",
+		".local/state/yen/crash",
+		".local/state/yen/ssh_cache",
+		".local/state/yen/zmx",
+		".profile",
+		".ssh/config",
+		".zlogin",
+		".zprofile",
+		".zshenv",
+		".zshrc",
+		"Library/Application Support/com.yenchat.yen",
+		"Library/Preferences/com.yenchat.yen.debug.plist",
+		"Library/Preferences/com.yenchat.yen.plist",
+		"Library/Saved Application State/com.yenchat.yen.savedState"
+	],
+	"plan_classes": {
+		"app-lookups": [
+			"ISO-home.install-location"
+		],
+		"clipboard": [
+			"ISO-class.clipboard"
+		],
+		"configuration": [
+			"ISO-config.app-support",
+			"ISO-config.custom-icon",
+			"ISO-config.includes",
+			"ISO-config.legacy",
+			"ISO-config.runtime-background",
+			"ISO-config.themes",
+			"ISO-config.xdg"
+		],
+		"fixed-paths": [
+			"ISO-class.fixed-tmp"
+		],
+		"keychain": [
+			"ISO-keychain.cursor-plan"
+		],
+		"notifications": [
+			"ISO-system.delivered-notifications"
+		],
+		"preferences": [
+			"ISO-pref.CustomYENIcon",
+			"ISO-pref.CustomYENIcon2",
+			"ISO-pref.CustomYENIconBuild",
+			"ISO-pref.NSQuitAlwaysKeepsWindows",
+			"ISO-pref.NSWindowLastPosition",
+			"ISO-pref.SecureInput",
+			"ISO-pref.TerminalDefaultLevel",
+			"ISO-pref.YENNotificationBannerWhenFocused",
+			"ISO-pref.YENNotificationDelivery.any",
+			"ISO-pref.YENNotificationSound.any",
+			"ISO-pref.YENNotificationSoundWhenFocused",
+			"ISO-pref.YENNotificationVolume",
+			"ISO-pref.YENNotificationVolume.any",
+			"ISO-pref.com.yenchat.yen.backgroundImage.scope",
+			"ISO-pref.com.yenchat.yen.browser.splitEnabled",
+			"ISO-pref.com.yenchat.yen.browser.terminalLinkCaptureEnabled",
+			"ISO-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+			"ISO-pref.com.yenchat.yen.dictationPaused",
+			"ISO-pref.com.yenchat.yen.dictationSelectedInputDeviceUID",
+			"ISO-pref.com.yenchat.yen.dictationTranslateTargetLanguage",
+			"ISO-pref.com.yenchat.yen.hasCompletedSetup",
+			"ISO-pref.com.yenchat.yen.hasDismissedSetup",
+			"ISO-pref.com.yenchat.yen.movingWallpaper.desktopFiles",
+			"ISO-pref.com.yenchat.yen.movingWallpaper.enabled",
+			"ISO-pref.com.yenchat.yen.movingWallpaper.isMuted",
+			"ISO-pref.com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",
+			"ISO-pref.com.yenchat.yen.movingWallpaper.wallpaperMode",
+			"ISO-pref.com.yenchat.yen.paneStyle",
+			"ISO-pref.com.yenchat.yen.persistentSessionOrphanGraceSeconds",
+			"ISO-pref.com.yenchat.yen.persistentSessionOrphansFirstSeen",
+			"ISO-pref.com.yenchat.yen.persistentSessionReaperIntervalSeconds",
+			"ISO-pref.com.yenchat.yen.persistentSessionReaperLastSweep",
+			"ISO-pref.com.yenchat.yen.persistentSessions",
+			"ISO-pref.com.yenchat.yen.scratchpadEnabled",
+			"ISO-pref.com.yenchat.yen.scratchpadSize",
+			"ISO-pref.com.yenchat.yen.settings.lastPane",
+			"ISO-pref.com.yenchat.yen.showTokenUsage",
+			"ISO-pref.com.yenchat.yen.splitPaneLabelsEnabled",
+			"ISO-pref.com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled",
+			"ISO-pref.com.yenchat.yen.tabSidebarEnabled",
+			"ISO-pref.com.yenchat.yen.tabSidebarPersistentVisible",
+			"ISO-pref.com.yenchat.yen.tabSidebarPresentationMode",
+			"ISO-pref.com.yenchat.yen.tokenUsage.cursorPlan",
+			"ISO-pref.com.yenchat.yen.tokenUsage.display",
+			"ISO-pref.com.yenchat.yen.tokenUsage.firedLimitAlerts",
+			"ISO-pref.com.yenchat.yen.tokenUsage.limitAlerts",
+			"ISO-pref.com.yenchat.yen.tokenUsage.twoColumns",
+			"ISO-pref.com.yenchat.yen.translateOnDictateEnabled",
+			"ISO-pref.com.yenchat.yen.windowBorder.aura",
+			"ISO-pref.com.yenchat.yen.windowBorder.auraColor",
+			"ISO-pref.com.yenchat.yen.windowBorder.auraPulse",
+			"ISO-pref.com.yenchat.yen.windowBorder.colorMode",
+			"ISO-pref.com.yenchat.yen.windowBorder.enabled",
+			"ISO-pref.com.yenchat.yen.windowBorder.focusedPalette",
+			"ISO-pref.com.yenchat.yen.windowBorder.radius",
+			"ISO-pref.com.yenchat.yen.windowBorder.scope",
+			"ISO-pref.com.yenchat.yen.windowBorder.spark",
+			"ISO-pref.com.yenchat.yen.windowBorder.sparkSpeed",
+			"ISO-pref.com.yenchat.yen.windowBorder.unfocusedPalette",
+			"ISO-pref.com.yenchat.yen.windowBorder.width",
+			"ISO-prefs.appkit",
+			"ISO-prefs.debug-domain",
+			"ISO-prefs.domain",
+			"ISO-prefs.intent-permissions",
+			"ISO-prefs.sparkle"
+		],
+		"privacy-grants": [
+			"ISO-system.grants"
+		],
+		"saved-windows": [
+			"ISO-restoration.saved-state"
+		],
+		"session-sockets": [
+			"ISO-session.binaries",
+			"ISO-session.logs",
+			"ISO-session.records",
+			"ISO-session.socket-dir"
+		],
+		"shell-startup": [
+			"ISO-home.shell-startup"
+		],
+		"ssh-configuration": [
+			"ISO-cache.ssh-terminfo",
+			"ISO-external.ssh-config",
+			"ISO-home.remote-terminfo"
+		],
+		"token-stores": [
+			"ISO-external.ai-tool-logs",
+			"ISO-external.claude-binary",
+			"ISO-home.claude-statusline-block",
+			"ISO-state.claude-limits",
+			"ISO-state.token-usage-report"
+		],
+		"update-feed": [
+			"ISO-class.update-feed"
+		]
+	},
+	"set_digest": "3e7233b9844e3b1ba6cc475da75ce133203c438d271e93e0c3cb16eb7d74a86f",
+	"unsafe": {
+		"second_user": [
+			{
+				"class": "configuration",
+				"id": "ISO-config.includes",
+				"mode": "unverified"
+			},
+			{
+				"class": "app-lookups",
+				"id": "ISO-home.install-location",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "ssh-configuration",
+				"id": "ISO-home.remote-terminfo",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "privacy-grants",
+				"id": "ISO-system.grants",
+				"mode": "unverified"
+			},
+			{
+				"class": "clipboard",
+				"id": "ISO-class.clipboard",
+				"mode": "unverified"
+			}
+		],
+		"shared_mac": [
+			{
+				"class": "external-tools",
+				"id": "ISO-external.file-browser",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "ssh-configuration",
+				"id": "ISO-external.ssh-config",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "app-lookups",
+				"id": "ISO-home.install-location",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "ssh-configuration",
+				"id": "ISO-home.remote-terminfo",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "keychain",
+				"id": "ISO-keychain.cursor-plan",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "preferences",
+				"id": "ISO-pref.CustomYENIcon",
+				"mode": "unverified"
+			},
+			{
+				"class": "preferences",
+				"id": "ISO-pref.CustomYENIcon2",
+				"mode": "unverified"
+			},
+			{
+				"class": "preferences",
+				"id": "ISO-prefs.domain",
+				"mode": "unverified"
+			},
+			{
+				"class": "system-settings",
+				"id": "ISO-prefs.system-dock-trackpad",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "system-settings",
+				"id": "ISO-prefs.system-hotkeys",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "system-settings",
+				"id": "ISO-prefs.system-screencapture",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "privacy-grants",
+				"id": "ISO-system.grants",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "temporary-files",
+				"id": "ISO-temp.clipboard-images",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "clipboard",
+				"id": "ISO-class.clipboard",
+				"mode": "not-isolated"
+			},
+			{
+				"class": "launch-services",
+				"id": "ISO-class.launch-services",
+				"mode": "not-isolated"
+			}
+		],
+		"vm": [
+			{
+				"class": "ssh-configuration",
+				"id": "ISO-home.remote-terminfo",
+				"mode": "not-isolated"
+			}
+		]
+	},
+	"unsafe_classes": {
+		"second_user": [
+			"app-lookups",
+			"clipboard",
+			"configuration",
+			"privacy-grants",
+			"ssh-configuration"
+		],
+		"shared_mac": [
+			"app-lookups",
+			"clipboard",
+			"external-tools",
+			"keychain",
+			"launch-services",
+			"preferences",
+			"privacy-grants",
+			"ssh-configuration",
+			"system-settings",
+			"temporary-files"
+		],
+		"vm": [
+			"ssh-configuration"
+		]
+	},
+	"vm_only": [
+		{
+			"class": "app-lookups",
+			"id": "ISO-home.install-location"
+		},
+		{
+			"class": "privacy-grants",
+			"id": "ISO-system.grants"
+		},
+		{
+			"class": "clipboard",
+			"id": "ISO-class.clipboard"
+		}
+	]
+}

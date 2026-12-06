@@ -13,12 +13,28 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
-/** Relative to $HOME: the installed app's config, Application Support, preferences, saved state and sessions. */
+/**
+ * Relative to $HOME: the installed app's config, Application Support,
+ * preferences, saved state, sessions and terminfo cache, the Debug domain, the
+ * shell startup files and the ssh config. The state isolation rows
+ * (`14-state-isolation.ts`) fail when a shared-Mac hash root is not covered here.
+ */
 export const OPERATOR_ROOTS = [
+	".bash_login",
+	".bash_profile",
+	".bashrc",
 	".config/yen",
 	".local/state/yen/crash",
+	".local/state/yen/ssh_cache",
 	".local/state/yen/zmx",
+	".profile",
+	".ssh/config",
+	".zlogin",
+	".zprofile",
+	".zshenv",
+	".zshrc",
 	"Library/Application Support/com.yenchat.yen",
+	"Library/Preferences/com.yenchat.yen.debug.plist",
 	"Library/Preferences/com.yenchat.yen.plist",
 	"Library/Saved Application State/com.yenchat.yen.savedState",
 ];
