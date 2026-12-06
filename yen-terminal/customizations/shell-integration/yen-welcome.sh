@@ -45,12 +45,12 @@ if [ -z "$DEV_NOTE" ] || [ "$DEV_NOTE" = "" ]; then
 fi
 
 # Keep the copy theme-aware, but pin the ASCII mark to the brand orange.
-printf "\n  \033[38;2;255;81;0m┓┏┏┓┳┓\033[0m\n"
-printf "  \033[38;2;255;81;0m┗┫┣ ┃┃\033[0m\n"
-printf "  \033[38;2;255;81;0m┗┛┗┛┛┗\033[0m\n\n"
-printf "  Welcome to your \033[1mPersonal Terminal Experience.\033[0m\n"
-printf "  \033[1mOption + Space\033[0m Voice · \033[1mCmd + ,\033[0m Settings\n"
-printf "  \033[1mv%s:\033[0m %s\n\n" "$YEN_VERSION" "$DEV_NOTE"
+printf "\n\033[38;2;255;81;0m┓┏┏┓┳┓\033[0m\n"
+printf "\033[38;2;255;81;0m┗┫┣ ┃┃\033[0m\n"
+printf "\033[38;2;255;81;0m┗┛┗┛┛┗\033[0m\n\n"
+printf "Welcome to your \033[1mPersonal Terminal Experience.\033[0m\n"
+printf "\033[1mOption + Space\033[0m Voice · \033[1mCmd + ,\033[0m Settings\n"
+printf "\033[1mv%s:\033[0m %s\n\n" "$YEN_VERSION" "$DEV_NOTE"
 
 # Mark banner as shown for this session
 export YEN_WELCOME_SHOWN=1
