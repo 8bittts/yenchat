@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
 import {
+	derivedVerdict,
 	evaluationFindings,
 	GST_ROWS,
 	GUEST_RECORD,
@@ -104,6 +105,52 @@ describe("negative controls", () => {
 			(copy as Record<string, unknown>).measurements = undefined;
 		});
 		expect(problems(candidate)).toContain("measurements: missing field");
+	});
+
+	test("a verdict the results do not give fails", () => {
+		const candidate = mutate((copy) => {
+			copy.verdict = "can";
+		});
+		expect(problems(candidate)).toContain(
+			"verdict: differs from the results, which give can-partly",
+		);
+	});
+
+	test("the verdict rule follows the results", () => {
+		const worked = record.capabilities.map((cap) => ({
+			...cap,
+			result: "worked" as const,
+		}));
+		expect(derivedVerdict(worked)).toBe("can");
+		const noShell = worked.map((cap) =>
+			cap.id === "shell-access" ? { ...cap, result: "failed" as const } : cap,
+		);
+		expect(derivedVerdict(noShell)).toBe("cannot");
+		expect(derivedVerdict(record.capabilities)).toBe("can-partly");
+	});
+
+	test("a missing baseline item fails", () => {
+		const candidate = mutate((copy) => {
+			const baseline = copy.baseline as Record<string, unknown>;
+			baseline["clipboard-sharing-off"] = undefined;
+		});
+		expect(problems(candidate)).toContain(
+			"baseline.clipboard-sharing-off: missing",
+		);
+	});
+
+	test("a run count that is missing fails", () => {
+		const noRuns = mutate((copy) => {
+			(copy as Record<string, unknown>).runs = undefined;
+		});
+		expect(problems(noRuns)).toContain("runs: missing field");
+		const stageWithoutRuns = mutate((copy) => {
+			const stages = copy.stages as Record<string, unknown>[];
+			if (stages[0]) stages[0].runs = undefined;
+		});
+		expect(problems(stageWithoutRuns)).toContain(
+			"stages: a stage needs a name, seconds and a run count",
+		);
 	});
 
 	test("a host name fails", () => {

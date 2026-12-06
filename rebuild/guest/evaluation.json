@@ -1,4 +1,34 @@
 {
+	"baseline": {
+		"clipboard-sharing-off": {
+			"observed": "lima.yaml and the templates have no clipboard key and the guest has only the virtio serial console port and no SPICE agent port, but limactl contains a setSharesClipboard call; sharing was not tested because the host clipboard belongs to the operator",
+			"status": "not-tested"
+		},
+		"fresh-macos-install": {
+			"observed": "the evaluated instance is a clean macOS 27.2 install plus the guest changes listed in guest_changes; YEN was installed, run and then removed from it",
+			"status": "not-met"
+		},
+		"identity-own-copy-path-pid": {
+			"observed": "only one YEN copy, the released app in /Applications, was launched; two identities each run from its own path and PID were not tried",
+			"status": "not-tested"
+		},
+		"no-apple-account": {
+			"observed": "Setup Assistant logs that the user has not signed in to an Apple Account and shows its sign-in pane at every login",
+			"status": "met"
+		},
+		"no-host-folder-in-home-tmp-applications": {
+			"observed": "created with --mount-none; mount in the guest shows only its own apfs volumes, devfs, the autofs home map, the read-only cidata disk and an empty AppleVirtIOFS volume at /Volumes/My Shared Files",
+			"status": "met"
+		},
+		"no-yen-preinstalled": {
+			"observed": "YEN.app, its preferences and its state were removed from /Applications and the user Library, but the bundle sits in the guest user's Trash, which was not emptied; a baseline cloned before any YEN install meets this",
+			"status": "not-met"
+		},
+		"reset-after-each-capture": {
+			"observed": "limactl clone of a stopped baseline instance takes 1 s and no host disk, boots to the same logged-in state, and deletes in under 1 s; a run costs about 248 MiB until the clone is deleted",
+			"status": "met"
+		}
+	},
 	"capabilities": [
 		{
 			"evidence": "executed",
@@ -18,7 +48,7 @@
 			"evidence": "executed",
 			"id": "isolated-from-host",
 			"needs_person": false,
-			"observed": "created with --mount-none: lima.yaml has mounts null; the guest shows a My Shared Files virtiofs volume that lists 0 entries; the guest user and home are the guest's own",
+			"observed": "created with --mount-none (lima.yaml mounts null); mount inside the guest lists 13 file systems: 10 apfs volumes of the guest's own disks, devfs, the autofs home map, Lima's read-only cd9660 cidata disk and one AppleVirtIOFS volume at /Volumes/My Shared Files that lists 0 entries; nothing is mounted at or under the guest home, /tmp or /Applications",
 			"result": "worked"
 		},
 		{
@@ -39,7 +69,7 @@
 			"evidence": "executed",
 			"id": "lima-ready-with-login",
 			"needs_person": false,
-			"observed": "with auto-login on, 5 of 7 boots failed limactl start at its timeout (did not receive an event with the running status): Lima's boot daemon found /Volumes/cidata before the user session finished mounting it and could not exec lima-guestagent; the VM and limactl shell still worked, and launchctl kickstart -k system/io.lima-vm.lima-macos-init through guest sudo (scripts/rebuild/18-guest-setup.ts --kickstart) finished the boot scripts",
+			"observed": "with auto-login on, 7 of 9 boots failed limactl start at its timeout (did not receive an event with the running status): Lima's boot daemon found /Volumes/cidata before the user session finished mounting it and could not exec lima-guestagent; the VM and limactl shell still worked, and launchctl kickstart -k system/io.lima-vm.lima-macos-init through guest sudo (scripts/rebuild/18-guest-setup.ts --kickstart) finished the boot scripts",
 			"result": "partly"
 		},
 		{
@@ -132,7 +162,20 @@
 			"needs_person": true,
 			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window whose requester was not identified; no script answers either, and no TCC change was made",
 			"result": "failed"
+		},
+		{
+			"evidence": "executed",
+			"id": "reset-to-baseline",
+			"needs_person": false,
+			"observed": "limactl clone of the stopped instance took 1 s and 0 MiB of host disk (APFS clone) and got its own VZ machine identifier; the clone started (boot-script race, then kickstart), logged in unlocked with caffeinate running, macOS 27.2, 13 mounts and no YEN app or preferences; its run used about 248 MiB, stop took 7 s, and delete took under 1 s and freed the 248 MiB",
+			"result": "worked"
 		}
+	],
+	"guest_changes": [
+		"com.apple.SetupAssistant DidSee keys written for the guest user (do not stop the Apple Account pane)",
+		"RunAtLoad LaunchAgent yen.rebuild.caffeinate running caffeinate -dimsu, so the display never sleeps and the session never locks; no display-sleep or lock setting was changed",
+		"auto-login: /etc/kcpassword written from the guest's own password file inside the guest, and autoLoginUser set in com.apple.loginwindow, both through guest sudo",
+		"no Gatekeeper, SIP, TCC, firewall, screen-lock or display-sleep setting changed"
 	],
 	"hosts": {
 		"coordinator": "main-mac",
@@ -151,7 +194,7 @@
 		"disk_actual_gib": 28.5,
 		"disk_gib": 64,
 		"display": "default",
-		"guest_setup": "before the first login a guest-side script writes the Setup Assistant DidSee keys, a caffeinate LaunchAgent, the encoded kcpassword and autoLoginUser; the guest password is read and used only inside the guest",
+		"guest_setup": "scripts/rebuild/18-guest-setup.ts runs inside the guest before the first login; the guest password is read and used only inside the guest",
 		"image_cache_gib": 23.8,
 		"memory_gib": 4,
 		"mounts": "none",
@@ -173,10 +216,10 @@
 	"measurements": {
 		"after": {
 			"disk_free_gib": 107,
-			"load_1m": 6.99,
-			"memory_free_percent": 70,
+			"load_1m": 3.86,
+			"memory_free_percent": 66,
 			"pressure_level": 1,
-			"swap_used_mib": 2846
+			"swap_used_mib": 2922
 		},
 		"before": {
 			"disk_free_gib": 162,
@@ -207,60 +250,99 @@
 		},
 		"note": "during is the lowest 15-second sample while the guest booted; idle is the median of four 30-second samples with the guest logged in and YEN running; pressure_level is kern.memorystatus_vm_pressure_level (1 normal, 2 warning, 4 critical)"
 	},
+	"reset": {
+		"clone_disk_mib": 0,
+		"clone_seconds": 1,
+		"delete_seconds": 0,
+		"path": "limactl clone of the stopped instance; the other path is delete and create from the cached image (254 s)",
+		"run_disk_mib": 248,
+		"stop_seconds": 7
+	},
+	"runs": {
+		"evaluations": 1,
+		"note": "every time and size comes from one evaluation on one host; no threshold is derived from it"
+	},
 	"stages": [
 		{
 			"name": "image-download",
+			"runs": 1,
 			"seconds": 371
 		},
 		{
 			"name": "macos-installer",
+			"runs": 1,
 			"seconds": 350
 		},
 		{
-			"name": "disk-patch",
-			"seconds": 6
-		},
-		{
 			"name": "create-total",
+			"runs": 1,
 			"seconds": 729
 		},
 		{
+			"name": "create-from-cached-image",
+			"runs": 1,
+			"seconds": 254
+		},
+		{
+			"name": "disk-patch",
+			"runs": 2,
+			"seconds": 6
+		},
+		{
 			"name": "first-start-to-ssh",
+			"runs": 1,
 			"seconds": 29
 		},
 		{
 			"name": "first-start-to-ready",
+			"runs": 1,
 			"seconds": 30
 		},
 		{
-			"name": "stop",
-			"seconds": 8
-		},
-		{
-			"name": "start-display-none",
-			"seconds": 13
-		},
-		{
-			"name": "start-display-default",
+			"name": "start-display-default-no-login",
+			"runs": 1,
 			"seconds": 20
 		},
 		{
-			"name": "dmg-download-in-guest",
-			"seconds": 1
-		},
-		{
-			"name": "recreate-from-cached-image",
-			"seconds": 254
+			"name": "start-display-none",
+			"note": "12 and 13 s",
+			"runs": 2,
+			"seconds": 13
 		},
 		{
 			"name": "start-with-auto-login-ready",
-			"seconds": 41
+			"note": "41 and 46 s; the slower is recorded",
+			"runs": 2,
+			"seconds": 46
 		},
 		{
-			"name": "start-with-auto-login-boot-race-timeout",
-			"seconds": 120
+			"name": "start-with-auto-login-boot-race",
+			"note": "7 of 9 auto-login boots waited until the configured timeout, 60 to 600 s; seconds is the shortest timeout used",
+			"runs": 7,
+			"seconds": 60
+		},
+		{
+			"name": "stop",
+			"note": "7 to 8 s",
+			"runs": 3,
+			"seconds": 8
+		},
+		{
+			"name": "clone",
+			"runs": 1,
+			"seconds": 1
+		},
+		{
+			"name": "delete-clone",
+			"runs": 1,
+			"seconds": 0
+		},
+		{
+			"name": "dmg-download-in-guest",
+			"runs": 2,
+			"seconds": 1
 		}
 	],
 	"verdict": "can-partly",
-	"verdict_reason": "Without a person the guest installs, boots, keeps host folders out, verifies and installs the signed 1.313 app, logs in with auto-login set from the guest password inside the guest, launches YEN with a window and records its state; a person is still needed to clear Setup Assistant, which covers every window at each login, and to answer the Accessibility prompt, the guest cannot capture its own screen without a grant, and the run needs a window on the host screen"
+	"verdict_reason": "Rule: cannot when shell-access, macos-version or yen-install did not work; can when every capability worked; can-partly otherwise. Without a person the guest boots, keeps host folders out, logs in with auto-login set inside the guest, installs and launches the signed 1.313 app with a window and its state, and resets by clone in seconds; a person is still needed to clear Setup Assistant, which covers every window at each login, and to answer the Accessibility prompt, the guest cannot capture its own screen without a grant, and a run shows a window on the host screen"
 }

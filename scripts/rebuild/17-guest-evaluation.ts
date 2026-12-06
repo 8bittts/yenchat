@@ -29,7 +29,7 @@ import { argValue, REPO_ROOT } from "./lib/host";
 
 export const GUEST_RECORD = "rebuild/guest/evaluation.json";
 export const GST_ROWS = "rebuild/rows/guest-capabilities.jsonl";
-export const GUEST_OWNER = "_docs/05-infrastructure.md";
+export const GUEST_OWNER = "_docs/16-rebuild.md";
 
 export const RESULTS = ["worked", "partly", "failed", "not-tried"] as const;
 export const VERDICTS = ["can", "can-partly", "cannot"] as const;
@@ -56,15 +56,37 @@ export const REQUIRED_CAPABILITIES = [
 	"yen-launch-window",
 	"yen-state-written",
 	"first-launch-dialogs",
+	"reset-to-baseline",
 ] as const;
+
+/** Without these the guest is no disposable system at all. */
+export const CORE_CAPABILITIES = [
+	"shell-access",
+	"macos-version",
+	"yen-install",
+] as const;
+
+/** What the isolation plan asks of a guest; each says met, not-met or not-tested. */
+export const BASELINE_ITEMS = [
+	"fresh-macos-install",
+	"no-yen-preinstalled",
+	"no-apple-account",
+	"no-host-folder-in-home-tmp-applications",
+	"clipboard-sharing-off",
+	"reset-after-each-capture",
+	"identity-own-copy-path-pid",
+] as const;
+export const BASELINE_STATUSES = ["met", "not-met", "not-tested"] as const;
 
 const TOP_FIELDS = [
 	"capabilities",
 	"hosts",
 	"image",
 	"instance",
+	"baseline",
 	"lima",
 	"measurements",
+	"runs",
 	"stages",
 	"verdict",
 	"verdict_reason",
@@ -160,6 +182,57 @@ function snapshotFindings(record: GuestRecord): Finding[] {
 	return findings;
 }
 
+/**
+ * The verdict the results imply: `cannot` when a core capability did not
+ * work, `can` when every capability worked, `can-partly` otherwise.
+ */
+export function derivedVerdict(caps: Capability[]): (typeof VERDICTS)[number] {
+	const result = new Map(caps.map((cap) => [cap.id, cap.result]));
+	if (CORE_CAPABILITIES.some((id) => result.get(id) !== "worked"))
+		return "cannot";
+	return caps.every((cap) => cap.result === "worked") ? "can" : "can-partly";
+}
+
+function baselineFindings(record: GuestRecord): Finding[] {
+	const baseline = record.baseline;
+	if (!isObject(baseline)) return [{ where: "baseline", problem: "missing" }];
+	const findings: Finding[] = [];
+	for (const item of BASELINE_ITEMS) {
+		const entry = baseline[item];
+		const where = `baseline.${item}`;
+		if (!isObject(entry)) {
+			findings.push({ where, problem: "missing" });
+			continue;
+		}
+		if (
+			!(BASELINE_STATUSES as readonly string[]).includes(String(entry.status))
+		)
+			findings.push({
+				where,
+				problem: "status must be met, not-met or not-tested",
+			});
+		if (typeof entry.observed !== "string" || entry.observed.trim().length < 10)
+			findings.push({ where, problem: "no observation" });
+	}
+	return findings;
+}
+
+function runFindings(record: GuestRecord): Finding[] {
+	const runs = record.runs;
+	if (
+		!isObject(runs) ||
+		!Number.isInteger(runs.evaluations) ||
+		Number(runs.evaluations) < 1
+	)
+		return [
+			{
+				where: "runs",
+				problem: "evaluations must be a whole number of at least 1",
+			},
+		];
+	return [];
+}
+
 function stageFindings(record: GuestRecord): Finding[] {
 	const stages = record.stages;
 	if (!Array.isArray(stages) || stages.length === 0)
@@ -170,11 +243,13 @@ function stageFindings(record: GuestRecord): Finding[] {
 				!isObject(stage) ||
 				typeof stage.name !== "string" ||
 				typeof stage.seconds !== "number" ||
-				stage.seconds < 0,
+				stage.seconds < 0 ||
+				!Number.isInteger(stage.runs) ||
+				Number(stage.runs) < 1,
 		)
 		.map(() => ({
 			where: "stages",
-			problem: "a stage needs a name and seconds",
+			problem: "a stage needs a name, seconds and a run count",
 		}));
 }
 
@@ -220,6 +295,14 @@ function shapeFindings(record: GuestRecord): Finding[] {
 	).map((field) => ({ where: field, problem: "missing field" }));
 	if (!(VERDICTS as readonly string[]).includes(String(record.verdict)))
 		findings.push({ where: "verdict", problem: "unknown verdict" });
+	else if (
+		Array.isArray(record.capabilities) &&
+		record.verdict !== derivedVerdict(record.capabilities)
+	)
+		findings.push({
+			where: "verdict",
+			problem: `differs from the results, which give ${derivedVerdict(record.capabilities)}`,
+		});
 	const hosts = record.hosts;
 	const labels = isObject(hosts) ? Object.values(hosts) : [];
 	if (
@@ -243,6 +326,8 @@ export function evaluationFindings(text: string, ctx: GuestContext): Finding[] {
 		...shapeFindings(record),
 		...snapshotFindings(record),
 		...stageFindings(record),
+		...runFindings(record),
+		...baselineFindings(record),
 		...capabilityFindings(record),
 		...privateTokenFindings(text, ctx),
 	];
