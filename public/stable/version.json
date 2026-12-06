@@ -1,8 +1,8 @@
 {
-  "version": "1.312",
-  "url": "https://github.com/8bittts/yenchat/releases/download/v1.312/yen-1312.dmg",
-  "sha256": "764c7e556c9392f554f46221f34b815a832a72077422a07b5c9813354210e628",
-  "notes": "Token menu toggles and welcome banner alignment",
+  "version": "1.313",
+  "url": "https://github.com/8bittts/yenchat/releases/download/v1.313/yen-1313.dmg",
+  "sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+  "notes": "Update checks keep the terminal clear",
   "minOS": "27.0",
   "releaseDate": ""
 }
