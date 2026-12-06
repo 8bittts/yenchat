@@ -564,6 +564,37 @@ bun scripts/rebuild/72-baseline-defects.ts --check
 bun scripts/rebuild/73-manual-prerequisites.ts --check
 ```
 
+## Official distribution and generated-tree predicates
+
+`10-official-artifact.ts` verifies the pinned `libghostty-vt` release that the direct build will use, and writes `rebuild/artifact/official-distribution.json` and the `OFD` rows.
+It downloads every file of `https://release.files.ghostty.org/libghostty-vt/<version>/` into an empty folder outside the repository and the home folder.
+It fetches the three official pages that publish the minisign key and requires the pinned key in each; `scripts/rebuild/lib/official-release.ts` holds the key and the page addresses.
+Then it verifies `SHA256SUMS` and each file's own signature with minisign, and each file against `SHA256SUMS`.
+It requires the release source tarball (its top folder and `LIB_VERSION`), the dependency tarball (exactly the packages `deps/libghostty-vt.txt` names), and the XCFramework (each slice's `lipo` architectures and header version).
+It fails on a missing minisign, a missing or extra file, a wrong digest, a signature by another key, the archive GitHub generates for a tag, and a version other than the pin.
+The record lists each file's name, size, digest, role and signature, the license files and their kinds, and the slice architectures.
+The XCFramework and the documentation zip carry no license file; the record lists them in `archives_without_license`, and the licenses come from the source tarball.
+The version probe compiles `32-vt-build-info.ts`'s C probe against the macOS slice and fails when `GHOSTTY_VT_VERSION` in the header differs from the version the linked library reports.
+The same comparison at app start waits for the candidate app; its `OFD` row is pending.
+The offline rebuild from the dependency tarball needs a Zig build in the clean roots; its `OFD` row is pending.
+`tests/203` repeats every negative control on a fixture release signed with throwaway keys, with no network.
+
+`11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
+`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/` and `.agents/skills/update-yen/scripts/`.
+A predicate is an existence test (`existsSync`, `skipIf`, `[ -d ... ]`, `test -f`, `os.path.exists`, `requireGeneratedPath` and similar) on a statement that names a tree path or a variable assigned from one, in the same file or through an exported constant.
+A path built any other way, such as a string assembled at run time or a path passed in from another file's function, is not found.
+Each site must match exactly one authored rule, and every rule must match a site, so a new predicate without a rule fails the generator.
+A rule's behavior is what the gate does when the path is absent: `fails`, `fails-unless-opt-out`, `absence-required`, `guarded` (an earlier check that fails is named and must stay in the file), `records`, `skips-recorded`, `not-a-gate` or `not-tree`.
+A rule that `skips` or `passes` fails the generator.
+`YEN_ALLOW_MISSING_VENDOR_TREE=1` is the only opt-out, and a gate honors it only by printing a `SKIP|generated-tree|<check>|<path>` line; tests do this through `requireGeneratedPath` in `scripts/rebuild/lib/generated-tree.ts`.
+`component-xcode-regression.sh` is the one `skips-recorded` site: in its default `auto` mode a missing YENKit.xcframework writes `SKIP|xcode-regression` to the gate receipt, because the release build makes the framework later.
+Row keys hash the predicate text, so `tests/203` compares the committed rows with line numbers ignored, and `--check` compares them exactly.
+
+```bash
+bun scripts/rebuild/10-official-artifact.ts --work <empty folder> --check
+bun scripts/rebuild/11-gate-predicates.ts --check
+```
+
 ## State isolation
 
 The Phase 2 plan asks for a disposable macOS user or guest with separate fixture state for each run.

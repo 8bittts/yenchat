@@ -122,6 +122,9 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Pin the dependency tarball as well, so the library rebuilds with no network.
   Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
+  The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
+  The offline rebuild from the dependency tarball and the version comparison at app start are pending `OFD` rows.
+  Every generated-tree predicate has a `GTP` row, and each one fails when its path is absent or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
   Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
   The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
