@@ -246,3 +246,38 @@ bun scripts/rebuild/22-baseline-compare.ts
 ```
 
 Build the pristine app from the verified engine source archive with the pinned Zig: `zig build -Doptimize=ReleaseFast -Dxcframework-target=native` writes `macos/build/ReleaseLocal/Ghostty.app`.
+
+## Entry points
+
+The entry-point sets list every public and supported entry point and the acceptance rows that cover them.
+`scripts/rebuild/40-entry-universe.ts` writes six generated `record` sets from tracked files only, so the untracked engine mirror never enters them:
+
+| Set | Prefix | One row per |
+|-----|--------|-------------|
+| `entry-cli` | `ECL` | `yen` command, subcommand, alias, `init` shell, `init` wrapper and flag in `yen-cli/bin/yen`, `yen-cli/commands/core/*` and `yen-cli/lib/ide/*` |
+| `entry-shell` | `ESH` | Shell-integration function, alias, `YEN_SHELL_FEATURES` feature, hook and `YEN_*` variable |
+| `entry-preferences` | `EPR` | `UserDefaults` key, distributed notification, Settings-managed config key, Settings control label and Settings pane |
+| `entry-native-suites` | `ENT` | Native test suite (file and suite name) under `yen-terminal/overlays/macos/Tests` |
+| `entry-manual-checks` | `EMC` | Check script under `scripts/manual` and `scripts/native` |
+| `entry-doc-headings` | `EDH` | Owner-doc heading and bold lead, public manual section (`app/docs/docs-client.tsx`) and `public/llms.txt` heading |
+
+Each generated row names its source file.
+The six engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are enumerated elsewhere and are not part of this universe.
+
+Five authored `acceptance` sets hold one row per contract, grouped by the Phase 5 areas: `entry-sessions` (`ESS`), `entry-workspace` (`EWS`), `entry-shell-cli` (`ECA`), `entry-privacy` (`EPV`) and `entry-identity` (`EID`).
+Each row adds `contract` and `cites`, the universe IDs it covers, to the acceptance fields, and `notes` where the code and an owner doc disagree or a fixture is still owed.
+Rows start `pending` with `source-inspected` evidence; `reference_evidence` names a tracked test, check script or capture, or is `null`.
+The `entry-identity` rows come from `rebuild/captures/reference-runtime.json` and are provisional, because that capture ran with persistent sessions off.
+
+`entry-exemptions` (`EXM`, a `record` set) holds one row per universe item no acceptance row cites, with `item`, `exemption` and `reason`.
+`no-contract` means the item states no runtime contract of its own, such as an index heading or a surface another slice enumerates; `uncovered` means it has a contract and still needs a row.
+
+`scripts/rebuild/41-entry-coverage.ts` fails closed unless:
+
+- every universe item is cited by an acceptance row or named by exactly one exemption;
+- every citation and every exemption names an item that exists, and no exemption names a cited item;
+- every exemption has a reason;
+- every `reference_evidence` path exists.
+
+`tests/194-rebuild-entry-points.test.ts` runs both checks and their negative controls.
+After a source change, run `bun scripts/rebuild/40-entry-universe.ts`, then cite or exempt each new item; after a hand edit of an authored set, run `bun scripts/rebuild/41-entry-coverage.ts --format`.

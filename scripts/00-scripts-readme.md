@@ -156,6 +156,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/21-baseline-parse.ts`                                       | Parsers for the baseline capture: config docs, keybinds, NIBArchive menus, App Intents, `sdef`, palette entries and fixed shortcuts                        |
 | `rebuild/22-baseline-compare.ts`                                     | Writes the Ghostty feature-baseline comparison and summary; its coverage and backlog checks run in `tests/192`                                             |
 | `rebuild/23-baseline-judgments.ts`                                   | Reviewed recommendation and user effect for each baseline gap; an unjudged gap fails the comparison                                                        |
+| `rebuild/40-entry-universe.ts [--check]`                             | Writes the six entry-point universe sets from tracked files only; `--check` fails on a stale set (`tests/194`)                                             |
+| `rebuild/41-entry-coverage.ts [--format]`                            | Fails unless every universe item is cited by an entry-point acceptance row or exempted with a reason; `--format` rewrites the authored sets canonically    |
 
 ## Shared Library (`scripts/lib/`)
 
