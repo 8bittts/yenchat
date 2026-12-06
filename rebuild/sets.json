@@ -937,6 +937,31 @@
 			"id_prefix": "GTP",
 			"kind": "record",
 			"name": "gate-predicates"
+		},
+		{
+			"description": "One row per capability the disposable macOS system must provide, with what a Lima macOS guest on the second Mac did (scripts/rebuild/17-guest-evaluation.ts from rebuild/guest/evaluation.json).",
+			"enums": {
+				"provider": [
+					"macos-guest"
+				],
+				"result": [
+					"failed",
+					"not-tried",
+					"partly",
+					"worked"
+				]
+			},
+			"fields": [
+				"capability",
+				"needs_person",
+				"observed",
+				"provider",
+				"result"
+			],
+			"file": "rows/guest-capabilities.jsonl",
+			"id_prefix": "GST",
+			"kind": "record",
+			"name": "guest-capabilities"
 		}
 	]
 }

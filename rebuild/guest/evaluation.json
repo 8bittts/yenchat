@@ -1,0 +1,224 @@
+{
+	"capabilities": [
+		{
+			"evidence": "executed",
+			"id": "shell-access",
+			"needs_person": false,
+			"observed": "limactl shell reached the guest 30 s after limactl start; SSH answered at 29 s with a host key Lima pinned itself",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "macos-version",
+			"needs_person": false,
+			"observed": "sw_vers in the guest: macOS 27.2, build 26B123, 3 CPUs, 4 GiB memory",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "isolated-from-host",
+			"needs_person": false,
+			"observed": "created with --mount-none: lima.yaml has mounts null, so the guest sees no host folder; the guest user and home are the guest's own",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "guest-disk",
+			"needs_person": false,
+			"observed": "df in the guest: 59 GiB volume, 13 GiB used, 35 GiB free after boot; 34 GiB free after the YEN install",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "guest-network",
+			"needs_person": false,
+			"observed": "curl from the guest to an Apple HTTPS page returned 200 in 0.26 s; the 53 MB release DMG downloaded in 1 s",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "gui-session",
+			"needs_person": true,
+			"observed": "the guest boots to the login window with no auto-login: /dev/console owned by root, launchctl print gui/501 returns 125 (domain does not support specified action), sudo -n asks for a password",
+			"result": "failed"
+		},
+		{
+			"evidence": "executed",
+			"id": "app-window",
+			"needs_person": true,
+			"observed": "open -a TextEdit from limactl shell fails: Launch failed, OSLaunchdErrorDomain 125, because no GUI session exists; no TextEdit process",
+			"result": "failed"
+		},
+		{
+			"evidence": "executed",
+			"id": "host-screen-capture",
+			"needs_person": false,
+			"observed": "limactl screenshot yen-rebuild -o shot.png on the host wrote a 3840x2480 PNG of the guest display showing the login window; it fails with display none (VM has no display configured)",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "guest-screen-capture",
+			"needs_person": true,
+			"observed": "screencapture -x inside the guest from limactl shell: could not create image from display (no GUI session, and a session would need a Screen Recording grant)",
+			"result": "failed"
+		},
+		{
+			"evidence": "executed",
+			"id": "headless-host",
+			"needs_person": false,
+			"observed": "with the template display the hostagent registers as a foreground app and opens a window on the host screen; with video.display none the guest boots in 13 s with SSH and no host window, but has no display to capture",
+			"result": "partly"
+		},
+		{
+			"evidence": "executed",
+			"id": "yen-download-verified",
+			"needs_person": false,
+			"observed": "curl in the guest fetched yen-1313.dmg (53019249 bytes); shasum -a 256 equals public/stable/version.json; curl set no quarantine attribute",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "yen-gatekeeper",
+			"needs_person": false,
+			"observed": "spctl -a -vv -t exec on the installed app: accepted, source=Notarized Developer ID; codesign --verify --deep --strict exit 0; no quarantine attribute on the app",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "yen-install",
+			"needs_person": false,
+			"observed": "hdiutil attach -nobrowse -readonly and ditto to /Applications as the guest user (member of admin, /Applications group-writable): 110 MB app, CFBundleShortVersionString 1.313, no sudo",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "yen-launch-window",
+			"needs_person": true,
+			"observed": "open -a YEN.app fails with Launch failed (launchd 125); the executable run directly stays alive 10 s but logs an NSXPCSharedListener endpoint error and shows no window without a GUI session",
+			"result": "failed"
+		},
+		{
+			"evidence": "executed",
+			"id": "yen-state-written",
+			"needs_person": false,
+			"observed": "the direct run wrote Application Support/com.yenchat.yen/config.yen (4 KB) and no com.yenchat.yen preferences domain; a run inside a GUI session is not measured",
+			"result": "partly"
+		},
+		{
+			"evidence": "unverified",
+			"id": "first-launch-dialogs",
+			"needs_person": true,
+			"observed": "no GUI session existed, so no first-launch dialog, onboarding window or privacy prompt could appear; Gatekeeper raised no prompt because the download carried no quarantine attribute",
+			"result": "not-tried"
+		}
+	],
+	"hosts": {
+		"coordinator": "main-mac",
+		"guest_host": "second-mac"
+	},
+	"image": {
+		"build": "26B123",
+		"bytes": 25595669503,
+		"kind": "ipsw",
+		"macos": "27.2",
+		"sha256": "6613b34e8589db2202a01ec37a2648afb141ece13428175183f8f3e38438534f",
+		"source": "Apple restore image named by the Lima macos-27 template; size from a HEAD request before download"
+	},
+	"instance": {
+		"cpus": 3,
+		"disk_actual_gib": 26.1,
+		"disk_gib": 64,
+		"display": "default",
+		"image_cache_gib": 23.8,
+		"memory_gib": 4,
+		"mounts": "none",
+		"name": "yen-rebuild",
+		"template": "macos-27"
+	},
+	"lima": {
+		"template_defaults": {
+			"cpus": 4,
+			"disk_gib": 100,
+			"display": "default",
+			"first_boot": "creates the guest user with a generated password stored in a file in the guest home; passwordless sudo off; no auto-login",
+			"memory_gib": 4,
+			"mounts": "host home read-only",
+			"vm_type": "vz"
+		},
+		"version": "2.3.0"
+	},
+	"measurements": {
+		"after": {
+			"disk_free_gib": 109,
+			"load_1m": 3.86,
+			"memory_free_percent": 68,
+			"pressure_level": 1,
+			"swap_used_mib": 3616
+		},
+		"before": {
+			"disk_free_gib": 162,
+			"load_1m": 2.62,
+			"memory_free_percent": 49,
+			"pressure_level": 1,
+			"swap_used_mib": 2321
+		},
+		"during": {
+			"disk_free_gib": 109,
+			"load_1m": 10.7,
+			"memory_free_percent": 21,
+			"pressure_level": 2,
+			"swap_used_mib": 3752
+		},
+		"host": {
+			"cpu": "Apple M1, 8 cores",
+			"macos": "27.2.1",
+			"memory_gib": 8
+		},
+		"note": "memory_free_percent during is the lowest 15-second sample while the guest ran; pressure_level is kern.memorystatus_vm_pressure_level (1 normal, 2 warning, 4 critical)"
+	},
+	"stages": [
+		{
+			"name": "image-download",
+			"seconds": 371
+		},
+		{
+			"name": "macos-installer",
+			"seconds": 350
+		},
+		{
+			"name": "disk-patch",
+			"seconds": 6
+		},
+		{
+			"name": "create-total",
+			"seconds": 729
+		},
+		{
+			"name": "first-start-to-ssh",
+			"seconds": 29
+		},
+		{
+			"name": "first-start-to-ready",
+			"seconds": 30
+		},
+		{
+			"name": "stop",
+			"seconds": 8
+		},
+		{
+			"name": "start-display-none",
+			"seconds": 13
+		},
+		{
+			"name": "start-display-default",
+			"seconds": 20
+		},
+		{
+			"name": "dmg-download-in-guest",
+			"seconds": 1
+		}
+	],
+	"verdict": "can-partly",
+	"verdict_reason": "The guest installs, boots, reaches the network, verifies and installs the signed 1.313 app without a person, keeps host folders out and lets the host capture its display; it cannot launch an app or show a window without a GUI session, which needs the guest password typed by a person or used inside the guest to turn on auto-login, and with the template display it opens a window on the host screen."
+}
