@@ -681,11 +681,11 @@ bun scripts/rebuild/17-guest-evaluation.ts --check --forbid <ssh-user>,<host>
 ### Create, start, stop and delete
 
 Run each command on the guest's host; a non-interactive SSH shell has no Homebrew `PATH`, so call `/opt/homebrew/bin/limactl`.
-`create` downloads the 25.6 GB restore image named by the `macos-27` template into Lima's cache and runs the macOS installer, which took about 12 minutes on the second Mac.
+`create` downloads the 25.6 GB restore image named by the `macos-27` template into Lima's cache and runs the macOS installer: about 12 minutes on the second Mac, or about 4 minutes when the image is already cached.
 
 ```bash
 limactl create --name yen-rebuild --cpus 3 --memory 4 --disk 64 --mount-none --tty=false template:macos-27
-limactl start --tty=false yen-rebuild
+limactl start --tty=false --timeout 2m yen-rebuild
 limactl shell --workdir / yen-rebuild <command>
 limactl screenshot yen-rebuild -o shot.png
 limactl stop --tty=false yen-rebuild
@@ -694,18 +694,34 @@ limactl delete --tty=false yen-rebuild
 
 `--mount-none` keeps every host folder out of the guest; the template otherwise mounts the host home read-only.
 `delete` removes the instance and its disk; the image stays in Lima's cache until `limactl prune`.
-The guest user's generated password is in a file in the guest home; it stays in the guest and never enters a log, a record or this repository.
+Keep the template display: with `video.display: none` the guest never logs in, so no app launches and there is nothing to capture.
+
+### Log in without a person
+
+Lima creates the guest user with a generated password in a file in the guest home and no auto-login, so a fresh guest stops at the login window.
+Before the first login, one script run inside the guest through `limactl shell` prepares the session.
+
+1. Write the `com.apple.SetupAssistant` `DidSee` keys for the guest user.
+2. Install a `RunAtLoad` LaunchAgent that runs `caffeinate -dimsu`, so the display never sleeps.
+3. Read the password file inside the guest, validate `sudo` with it on standard input, and write the encoded `/etc/kcpassword` (root, mode 600) and `autoLoginUser`.
+
+`sysadminctl -autologin set` takes the password only as an argument and fails with `SACSetAutoLoginPassword error:22`, so the script writes the file itself.
+The password never leaves the guest: no command prints it, copies it to the host or logs it, and a check inside the guest counts zero matches of it in every log kept.
+Write the LaunchAgent before the first login: one display sleep locks the session, and loginwindow then starts every later auto-login locked until a person types the password.
+With auto-login on, `limactl start` often times out waiting for the boot scripts, because Lima's boot daemon runs before the user session has mounted its `cidata` disk; the guest still works, and `sudo launchctl kickstart -k system/io.lima-vm.lima-macos-init` inside the guest finishes the boot.
 
 ### What works
 
 - `limactl shell` reaches macOS 27.2 about 30 seconds after `start`, with network access and about 35 GiB free in a 64 GiB disk.
+- Auto-login gives a GUI session in which `open` launches TextEdit and YEN 1.313, and the guest's own window list shows each window on screen.
 - The released DMG downloads in the guest, matches the SHA-256 in `public/stable/version.json`, passes Gatekeeper as notarized Developer ID, and installs into `/Applications` without `sudo`.
-- `limactl screenshot` captures the guest display from the host while the template display is on.
+- YEN writes its preferences domain, `config.yen` in Application Support and its state folder, which the guest can list.
+- `limactl screenshot` captures the guest display from the host.
 
 ### What does not
 
-- The guest boots to the login window with no auto-login, so no GUI session exists: `open` fails with launchd error 125, no app window appears, and in-guest `screencapture` fails.
-  Starting a session needs the guest password, typed by a person or used inside the guest to turn on auto-login.
-- With the template display, the hostagent opens a window on the host screen and comes to the front; `video.display: none` avoids the window but leaves nothing to capture.
-- With 4 GiB for the guest, the 8 GiB host reached the warning memory-pressure level and grew its swap; the host stayed usable over SSH.
-- The first-launch dialogs and privacy prompts of YEN 1.313 are not measured, because they need a GUI session.
+- At every login Setup Assistant asks the user to sign in to an Apple Account and covers every app window; the `DidSee` keys do not stop it, quitting it ends the session, and clearing it needs a click.
+- YEN's first launch shows the Accessibility permission prompt, and an Install Command Line Developer Tools dialog also appeared; no script answers either.
+- `screencapture` inside the guest fails without a Screen Recording grant, so a capture comes only from the host.
+- The run shows a window on the host screen, and the hostagent comes to the front when it starts.
+- With 4 GiB for the guest, the 8 GiB host stays at the warning memory-pressure level with about 28 percent of memory free while the guest idles logged in; it stays usable over SSH.
