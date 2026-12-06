@@ -1,0 +1,1338 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"corpus": {
+		"mirror": 889,
+		"tracked": 326
+	},
+	"counts": {
+		"by_carry": {
+			"may-rebuild": 23,
+			"must-carry": 72,
+			"must-not-touch": 13
+		},
+		"by_kind": {
+			"app-support": 5,
+			"cache": 5,
+			"config": 7,
+			"crash": 1,
+			"external-read": 10,
+			"home-file": 4,
+			"keychain": 1,
+			"preference": 63,
+			"preference-domain": 2,
+			"restoration": 1,
+			"session": 4,
+			"state-file": 2,
+			"system-grant": 2,
+			"temporary": 1
+		},
+		"rows": 108,
+		"tokens": 235
+	},
+	"roles": {
+		"pref-dynamic:yen-terminal/ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift#surface": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"
+			],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"
+			]
+		},
+		"pref-dynamic:yen-terminal/ghostty/macos/Sources/Helpers/PermissionRequest.swift#key": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Helpers/PermissionRequest.swift"
+			],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Helpers/PermissionRequest.swift"
+			]
+		},
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/Settings/StoredPreference.swift#key": {
+			"read": [],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/StoredPreference.swift"
+			]
+		},
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalBackgroundImageLoader.swift#cacheKey as NSString": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalBackgroundImageLoader.swift"
+			],
+			"write": []
+		},
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift#key": {
+			"read": [],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+			]
+		},
+		"pref:AppleSymbolicHotKeys": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/ConflictDetector.swift"
+			],
+			"write": []
+		},
+		"pref:CustomYENIcon": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			]
+		},
+		"pref:CustomYENIcon2": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift"
+			],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift"
+			]
+		},
+		"pref:CustomYENIconBuild": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			]
+		},
+		"pref:NSQuitAlwaysKeepsWindows": {
+			"read": [],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			]
+		},
+		"pref:NSWindowLastPosition": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Helpers/LastWindowPosition.swift"
+			],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Helpers/LastWindowPosition.swift"
+			]
+		},
+		"pref:SecureInput": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			]
+		},
+		"pref:TerminalDefaultLevel": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			]
+		},
+		"pref:YENNotificationBannerWhenFocused": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+NotificationSound.swift",
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:YENNotificationDelivery*": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:YENNotificationSound*": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:YENNotificationSoundWhenFocused": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:YENNotificationVolume": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:YENNotificationVolume*": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			]
+		},
+		"pref:_cornerRadius": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/SlidingPanel/EdgeRevealView.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift"
+			],
+			"write": []
+		},
+		"pref:_displayVersionString": {
+			"read": [],
+			"write": [
+				"yen-terminal/ghostty/macos/Sources/Features/Update/UpdateSimulator.swift"
+			]
+		},
+		"pref:com.apple.trackpad.forceClick": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			],
+			"write": []
+		},
+		"pref:com.yenchat.yen.backgroundImage.scope": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.browser.splitEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.browser.terminalLinkCaptureEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.dictationPaused": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.dictationSelectedInputDeviceUID": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationAudioDevice.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationAudioDevice.swift"
+			]
+		},
+		"pref:com.yenchat.yen.dictationTranslateTargetLanguage": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.hasCompletedSetup": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.hasDismissedSetup": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.movingWallpaper.desktopFiles": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			]
+		},
+		"pref:com.yenchat.yen.movingWallpaper.enabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+			]
+		},
+		"pref:com.yenchat.yen.movingWallpaper.isMuted": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			]
+		},
+		"pref:com.yenchat.yen.movingWallpaper.persistenceSchemaVersion": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			]
+		},
+		"pref:com.yenchat.yen.movingWallpaper.wallpaperMode": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+			]
+		},
+		"pref:com.yenchat.yen.paneStyle": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.persistentSessionOrphanGraceSeconds": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			],
+			"write": []
+		},
+		"pref:com.yenchat.yen.persistentSessionOrphansFirstSeen": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			]
+		},
+		"pref:com.yenchat.yen.persistentSessionReaperIntervalSeconds": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			],
+			"write": []
+		},
+		"pref:com.yenchat.yen.persistentSessionReaperLastSweep": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+			]
+		},
+		"pref:com.yenchat.yen.persistentSessions": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsConfigurationReset.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsConfigurationReset.swift"
+			]
+		},
+		"pref:com.yenchat.yen.scratchpadEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.scratchpadSize": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.settings.lastPane": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPanel.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPanel.swift"
+			]
+		},
+		"pref:com.yenchat.yen.showTokenUsage": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+			]
+		},
+		"pref:com.yenchat.yen.splitPaneLabelsEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tabSidebarEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tabSidebarPersistentVisible": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tabSidebarPresentationMode": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tokenUsage.cursorPlan": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tokenUsage.display": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tokenUsage.firedLimitAlerts": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tokenUsage.limitAlerts": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift",
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+			]
+		},
+		"pref:com.yenchat.yen.tokenUsage.twoColumns": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageOverview.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageOverview.swift"
+			]
+		},
+		"pref:com.yenchat.yen.translateOnDictateEnabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.aura": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.auraColor": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.auraPulse": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.colorMode": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.enabled": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.focusedPalette": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.radius": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.scope": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.spark": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.sparkSpeed": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.unfocusedPalette": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:com.yenchat.yen.windowBorder.width": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			],
+			"write": [
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+			]
+		},
+		"pref:include-date": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+			],
+			"write": []
+		},
+		"pref:location": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+			],
+			"write": []
+		},
+		"pref:name": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+			],
+			"write": []
+		},
+		"pref:titlebarView": {
+			"read": [
+				"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSWindow+Extension.swift"
+			],
+			"write": []
+		},
+		"pref:type": {
+			"read": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+			],
+			"write": []
+		}
+	},
+	"set_digest": "183b76e2c55fe795bc5dd0f266ca1a8a70dd8d98304a9edf2a6bdf7a26ddb3cd",
+	"tokens": {
+		"appSupportDir:config": [
+			"yen-terminal/ghostty/src/config/file_load.zig"
+		],
+		"appSupportDir:config.yen": [
+			"yen-terminal/ghostty/src/config/file_load.zig"
+		],
+		"autosave:YENTokenUsage": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+		],
+		"autosave:com.yenchat.yen.browser.window": [
+			"yen-terminal/overlays/macos/Sources/Features/WebPreview/WebPreviewController.swift"
+		],
+		"cacheDir:": [
+			"yen-terminal/ghostty/src/os/macos.zig"
+		],
+		"cacheDir:sentry": [
+			"yen-terminal/ghostty/src/crash/sentry.zig"
+		],
+		"cacheDir:test": [
+			"yen-terminal/ghostty/src/os/macos.zig"
+		],
+		"domain:com.apple.dock": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSScreen+Extension.swift"
+		],
+		"domain:com.apple.screencapture": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"domain:com.apple.symbolichotkeys": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/ConflictDetector.swift"
+		],
+		"domain:com.yenchat.yen": [
+			"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift"
+		],
+		"domain:com.yenchat.yen.debug": [
+			"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift"
+		],
+		"keychain:com.yenchat.yen.token-usage": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+		],
+		"name:com.yenchat.yen.agentWorkingDirectory": [
+			"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift"
+		],
+		"name:com.yenchat.yen.backgroundImage.scope": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.browser.splitEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.browser.terminalLinkCaptureEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.browser.window": [
+			"yen-terminal/overlays/macos/Sources/Features/WebPreview/WebPreviewController.swift"
+		],
+		"name:com.yenchat.yen.buildNotification": [
+			"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift"
+		],
+		"name:com.yenchat.yen.clipboard-image-": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
+		],
+		"name:com.yenchat.yen.clipboard-images": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
+		],
+		"name:com.yenchat.yen.debug": [
+			"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift"
+		],
+		"name:com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+		],
+		"name:com.yenchat.yen.dictationPaused": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+		],
+		"name:com.yenchat.yen.dictationSelectedInputDeviceUID": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationAudioDevice.swift"
+		],
+		"name:com.yenchat.yen.dictationTranslateTargetLanguage": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.frame": [
+			"yen-terminal/ghostty/macos/Sources/YEN/GhosttyPackage.swift"
+		],
+		"name:com.yenchat.yen.hasCompletedSetup": [
+			"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+		],
+		"name:com.yenchat.yen.hasDismissedSetup": [
+			"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+		],
+		"name:com.yenchat.yen.movingWallpaper.desktopFiles": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"name:com.yenchat.yen.movingWallpaper.enabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+		],
+		"name:com.yenchat.yen.movingWallpaper.isMuted": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"name:com.yenchat.yen.movingWallpaper.persistenceSchemaVersion": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"name:com.yenchat.yen.movingWallpaper.wallpaperMode": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"name:com.yenchat.yen.newSurfaceConfig": [
+			"yen-terminal/ghostty/macos/Sources/YEN/GhosttyPackage.swift"
+		],
+		"name:com.yenchat.yen.paneStyle": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.persistentSessionOrphanGraceSeconds": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"name:com.yenchat.yen.persistentSessionOrphansFirstSeen": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"name:com.yenchat.yen.persistentSessionReaperIntervalSeconds": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"name:com.yenchat.yen.persistentSessionReaperLastSweep": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"name:com.yenchat.yen.persistentSessions": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift"
+		],
+		"name:com.yenchat.yen.quickTerminal": [
+			"yen-terminal/overlays/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalView.swift"
+		],
+		"name:com.yenchat.yen.scratchpad": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadPanel.swift"
+		],
+		"name:com.yenchat.yen.scratchpadEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift"
+		],
+		"name:com.yenchat.yen.scratchpadSize": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift"
+		],
+		"name:com.yenchat.yen.selection": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
+		],
+		"name:com.yenchat.yen.settings.lastPane": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPanel.swift"
+		],
+		"name:com.yenchat.yen.shortcutsPermission.*": [
+			"yen-terminal/overlays/macos/Sources/Features/App Intents/IntentPermission.swift"
+		],
+		"name:com.yenchat.yen.showTokenUsage": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+		],
+		"name:com.yenchat.yen.splitPaneLabelsEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.tabSidebar": [
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarPanel.swift"
+		],
+		"name:com.yenchat.yen.tabSidebarEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"name:com.yenchat.yen.tabSidebarPersistentVisible": [
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"name:com.yenchat.yen.tabSidebarPresentationMode": [
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"name:com.yenchat.yen.tokenUsage.cursorPlan": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+		],
+		"name:com.yenchat.yen.tokenUsage.display": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+		],
+		"name:com.yenchat.yen.tokenUsage.firedLimitAlerts": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+		],
+		"name:com.yenchat.yen.tokenUsage.limitAlerts": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+		],
+		"name:com.yenchat.yen.tokenUsage.twoColumns": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+		],
+		"name:com.yenchat.yen.translateOnDictateEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.userNotification": [
+			"yen-terminal/ghostty/macos/Sources/YEN/GhosttyPackage.swift"
+		],
+		"name:com.yenchat.yen.userNotification.Show": [
+			"yen-terminal/ghostty/macos/Sources/YEN/GhosttyPackage.swift"
+		],
+		"name:com.yenchat.yen.webCommand": [
+			"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.aura": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.auraColor": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.auraPulse": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.colorMode": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.enabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.focusedPalette": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.radius": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.scope": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.spark": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.sparkSpeed": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.unfocusedPalette": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"name:com.yenchat.yen.windowBorder.width": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"path:$HOME/${path#": [
+			"yen-cli/commands/core/sessions"
+		],
+		"path:$HOME/.bash_login": [
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash"
+		],
+		"path:$HOME/.bash_profile": [
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash"
+		],
+		"path:$HOME/.bashrc": [
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash"
+		],
+		"path:$HOME/.claude/settings.json": [
+			"yen-cli/commands/core/pane"
+		],
+		"path:$HOME/.config/yen/agents": [
+			"yen-cli/commands/core/agents",
+			"yen-cli/commands/core/ide"
+		],
+		"path:$HOME/.config/yen/ide": [
+			"yen-cli/commands/core/agents",
+			"yen-cli/commands/core/ide"
+		],
+		"path:$HOME/.local/state/yen/claude-limits.json": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift"
+		],
+		"path:$HOME/.local/state/yen/token-usage.json": [
+			"yen-cli/commands/core/usage"
+		],
+		"path:$HOME/.local/state/yen/zmx": [
+			"yen-cli/commands/core/sessions"
+		],
+		"path:$HOME/.profile": [
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash"
+		],
+		"path:$HOME/.terminfo": [
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+			"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+		],
+		"path:$HOME/Applications": [
+			"yen-cli/bin/yen"
+		],
+		"path:$HOME/Applications/YEN.app": [
+			"yen-cli/bin/yen",
+			"yen-cli/lib/sessions-remote.sh"
+		],
+		"path:$HOME/Applications/YEN.app/Contents/Info.plist": [
+			"yen-cli/commands/core/update"
+		],
+		"path:$HOME/Applications/YEN.app/Contents/Resources": [
+			"yen-cli/bin/yen"
+		],
+		"path:$HOME/Applications/YEN.app/Contents/Resources/bin": [
+			"yen-cli/bin/yen"
+		],
+		"path:$HOME/Applications/YEN.app/Contents/Resources/bin/yen": [
+			"yen-cli/bin/yen"
+		],
+		"path:$HOME/Library/Application": [
+			"yen-cli/commands/core/config",
+			"yen-cli/commands/core/update"
+		],
+		"path:*.1080p.mp4": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/YouTubeDownloader.swift"
+		],
+		"path:*.log": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift"
+		],
+		"path:*/.config": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/ThemeConfigRepair.swift"
+		],
+		"path:*/.config/yen/themes": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsThemeCatalogStore.swift"
+		],
+		"path:*/Library/Application Support/com.yenchat.yen/config.yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsController.swift"
+		],
+		"path:.cache": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift"
+		],
+		"path:.claude.json": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanMeter.swift"
+		],
+		"path:.claude/local/claude": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift"
+		],
+		"path:.claude/projects": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:.claude/settings.json": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift"
+		],
+		"path:.codex/sessions": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:.config": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift"
+		],
+		"path:.git": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift"
+		],
+		"path:.grok/sessions": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:.local/bin/claude": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift"
+		],
+		"path:.local/share/opencode": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:.local/state/yen/claude-limits.json": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift"
+		],
+		"path:.local/state/yen/token-usage.json": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageShare.swift"
+		],
+		"path:.local/state/yen/zmx": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift"
+		],
+		"path:.yen-whole-window-background-runtime.yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsController.swift"
+		],
+		"path:/System/Library/Sounds": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"path:Demo": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/AppPaths.swift"
+		],
+		"path:Desktop": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"path:Library/Application Support": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadStorage.swift"
+		],
+		"path:Library/Application Support/com.yenchat.yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/TerminalBackgroundImageStore.swift"
+		],
+		"path:Photos": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/AppPaths.swift"
+		],
+		"path:PhotosShuffle": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/AppPaths.swift"
+		],
+		"path:TokenUsage": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+		],
+		"path:YouTube": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/AppPaths.swift"
+		],
+		"path:backgrounds": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/TerminalBackgroundImageStore.swift"
+		],
+		"path:bin": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift"
+		],
+		"path:bin/yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Review/IDESemanticLocation.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/RemotePanes.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/RemoteSessions.swift"
+		],
+		"path:bin/zmx": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift"
+		],
+		"path:com.yenchat.yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadStorage.swift"
+		],
+		"path:com.yenchat.yen.clipboard-images": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
+		],
+		"path:diagnostics.json": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift"
+		],
+		"path:evidence": [
+			"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewAuditWriter.swift"
+		],
+		"path:history": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift"
+		],
+		"path:history.sqlite": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageIndex.swift"
+		],
+		"path:ide": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift"
+		],
+		"path:lib/list-pane-sessions.sh": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"path:log/opencode.log": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanMeter.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageIndex.swift"
+		],
+		"path:logs/unified.jsonl": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanMeter.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:lsp": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift"
+		],
+		"path:opencode.db": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageIndex.swift"
+		],
+		"path:pr-*-inline-*.md": [
+			"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewAuditWriter.swift"
+		],
+		"path:scratchpad.txt": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadStorage.swift"
+		],
+		"path:sessions": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenRecord.swift"
+		],
+		"path:timeline.log": [
+			"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewAuditWriter.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Review/ReviewWorkingDirectory.swift"
+		],
+		"path:today.sqlite": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageIndex.swift"
+		],
+		"path:trusted-workflow-projects": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift"
+		],
+		"path:updates.jsonl": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageIndex.swift"
+		],
+		"path:yen": [
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift"
+		],
+		"path:yt-dlp": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/AppPaths.swift"
+		],
+		"path:zmx-*": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift"
+		],
+		"path:~/.config/yen/YEN.icns": [
+			"yen-terminal/ghostty/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"path:~/.config/yen/ide": [
+			"yen-terminal/overlays/macos/Sources/Features/Review/ReviewWorkingDirectory.swift"
+		],
+		"pref-dynamic:yen-terminal/ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift#surface": [
+			"yen-terminal/ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"
+		],
+		"pref-dynamic:yen-terminal/ghostty/macos/Sources/Helpers/PermissionRequest.swift#key": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/PermissionRequest.swift"
+		],
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/Settings/StoredPreference.swift#key": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/StoredPreference.swift"
+		],
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalBackgroundImageLoader.swift#cacheKey as NSString": [
+			"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalBackgroundImageLoader.swift"
+		],
+		"pref-dynamic:yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift#key": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+		],
+		"pref-registered:ApplePressAndHoldEnabled": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref-registered:NSAutoFillHeuristicControllerEnabled": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref-registered:NSFullScreenMenuItemEverywhere": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:AppleSymbolicHotKeys": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/ConflictDetector.swift"
+		],
+		"pref:CustomYENIcon": [
+			"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:CustomYENIcon2": [
+			"yen-terminal/ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift"
+		],
+		"pref:CustomYENIconBuild": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:NSQuitAlwaysKeepsWindows": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:NSWindowLastPosition": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/LastWindowPosition.swift"
+		],
+		"pref:SecureInput": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:TerminalDefaultLevel": [
+			"yen-terminal/ghostty/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+		],
+		"pref:YENNotificationBannerWhenFocused": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+NotificationSound.swift",
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:YENNotificationDelivery*": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:YENNotificationSound*": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:YENNotificationSoundWhenFocused": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:YENNotificationVolume": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:YENNotificationVolume*": [
+			"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+		],
+		"pref:_cornerRadius": [
+			"yen-terminal/overlays/macos/Sources/Features/SlidingPanel/EdgeRevealView.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift"
+		],
+		"pref:_displayVersionString": [
+			"yen-terminal/ghostty/macos/Sources/Features/Update/UpdateSimulator.swift"
+		],
+		"pref:com.apple.trackpad.forceClick": [
+			"yen-terminal/ghostty/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+		],
+		"pref:com.yenchat.yen.backgroundImage.scope": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.browser.splitEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.browser.terminalLinkCaptureEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+		],
+		"pref:com.yenchat.yen.dictationPaused": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+		],
+		"pref:com.yenchat.yen.dictationSelectedInputDeviceUID": [
+			"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationAudioDevice.swift"
+		],
+		"pref:com.yenchat.yen.dictationTranslateTargetLanguage": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.hasCompletedSetup": [
+			"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+		],
+		"pref:com.yenchat.yen.hasDismissedSetup": [
+			"yen-terminal/overlays/macos/Sources/Features/Onboarding/OnboardingController.swift"
+		],
+		"pref:com.yenchat.yen.movingWallpaper.desktopFiles": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"pref:com.yenchat.yen.movingWallpaper.enabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+		],
+		"pref:com.yenchat.yen.movingWallpaper.isMuted": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"pref:com.yenchat.yen.movingWallpaper.persistenceSchemaVersion": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"pref:com.yenchat.yen.movingWallpaper.wallpaperMode": [
+			"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift"
+		],
+		"pref:com.yenchat.yen.paneStyle": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.persistentSessionOrphanGraceSeconds": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"pref:com.yenchat.yen.persistentSessionOrphansFirstSeen": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"pref:com.yenchat.yen.persistentSessionReaperIntervalSeconds": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"pref:com.yenchat.yen.persistentSessionReaperLastSweep": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessionReaper.swift"
+		],
+		"pref:com.yenchat.yen.persistentSessions": [
+			"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsConfigurationReset.swift"
+		],
+		"pref:com.yenchat.yen.scratchpadEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift",
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.scratchpadSize": [
+			"yen-terminal/overlays/macos/Sources/Features/Scratchpad/ScratchpadController.swift"
+		],
+		"pref:com.yenchat.yen.settings.lastPane": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPanel.swift"
+		],
+		"pref:com.yenchat.yen.showTokenUsage": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift"
+		],
+		"pref:com.yenchat.yen.splitPaneLabelsEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.tabSidebarEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"pref:com.yenchat.yen.tabSidebarPersistentVisible": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"pref:com.yenchat.yen.tabSidebarPresentationMode": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift"
+		],
+		"pref:com.yenchat.yen.tokenUsage.cursorPlan": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+		],
+		"pref:com.yenchat.yen.tokenUsage.display": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageMenu.swift"
+		],
+		"pref:com.yenchat.yen.tokenUsage.firedLimitAlerts": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+		],
+		"pref:com.yenchat.yen.tokenUsage.limitAlerts": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/DesktopExtras.swift",
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenLimitAlerts.swift"
+		],
+		"pref:com.yenchat.yen.tokenUsage.twoColumns": [
+			"yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenUsageOverview.swift"
+		],
+		"pref:com.yenchat.yen.translateOnDictateEnabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.aura": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.auraColor": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.auraPulse": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.colorMode": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.enabled": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.focusedPalette": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.radius": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.scope": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.spark": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.sparkSpeed": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.unfocusedPalette": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:com.yenchat.yen.windowBorder.width": [
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsPreferenceTypes.swift"
+		],
+		"pref:include-date": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"pref:location": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"pref:name": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"pref:titlebarView": [
+			"yen-terminal/ghostty/macos/Sources/Helpers/Extensions/NSWindow+Extension.swift"
+		],
+		"pref:type": [
+			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Screenshot.swift"
+		],
+		"xdg-cache:yen/sentry": [
+			"yen-terminal/ghostty/src/crash/sentry.zig"
+		],
+		"xdg-config:*": [
+			"yen-terminal/ghostty/src/config/theme.zig"
+		],
+		"xdg-config:yen/config": [
+			"yen-terminal/ghostty/src/config/file_load.zig"
+		],
+		"xdg-config:yen/config.yen": [
+			"yen-terminal/ghostty/src/config/file_load.zig"
+		],
+		"xdg-state:*": [
+			"yen-terminal/ghostty/src/cli/ssh-cache/DiskCache.zig"
+		],
+		"xdg-state:yen/crash": [
+			"yen-terminal/ghostty/src/crash/dir.zig"
+		]
+	}
+}

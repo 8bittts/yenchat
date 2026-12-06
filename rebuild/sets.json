@@ -643,6 +643,55 @@
 			"id_prefix": "EIF",
 			"kind": "acceptance",
 			"name": "entry-ide-flags"
+		},
+		{
+			"description": "One row per persisted location or preference key of the 1.313 app, CLI, helpers, shell integration, session daemon and updater outside the bundle, with its carry rule; preference keys an entry-preferences row names cite it (scripts/rebuild/60-persisted-state.ts, rebuild/upgrade/state-tokens.json).",
+			"enums": {
+				"carry": [
+					"may-rebuild",
+					"must-carry",
+					"must-not-touch"
+				],
+				"kind": [
+					"app-support",
+					"cache",
+					"config",
+					"crash",
+					"external-read",
+					"home-file",
+					"keychain",
+					"preference",
+					"preference-domain",
+					"restoration",
+					"session",
+					"state-file",
+					"system-grant",
+					"temporary"
+				],
+				"provenance": [
+					"authored",
+					"extracted"
+				]
+			},
+			"fields": [
+				"carry",
+				"cites",
+				"covers",
+				"format",
+				"identity",
+				"key",
+				"kind",
+				"notes",
+				"path",
+				"provenance",
+				"readers",
+				"version_marker",
+				"writers"
+			],
+			"file": "rows/upgrade-state.jsonl",
+			"id_prefix": "UPS",
+			"kind": "record",
+			"name": "upgrade-state"
 		}
 	]
 }
