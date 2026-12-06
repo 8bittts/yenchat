@@ -64,6 +64,7 @@ final class WorkspaceTabStrip {
         case fullscreenControls
         /// The update status that leads the titlebar.
         case update
+        case currentVersionNotice
     }
 
     private final class Clearance {

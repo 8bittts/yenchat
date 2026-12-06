@@ -309,7 +309,8 @@ A private repository would make every download and update fail, so the release-t
 YEN uses `SPUUpdater` with one public feed, `/stable/appcast.xml`.
 Explicit `auto-update = check|download|off` overrides Sparkle's stored choice in `AppDelegate.yenConfigDidChange`.
 With a terminal open, Check for Updates shows progress in the existing update status.
-When YEN is current, a brief notice appears at the upper left of the terminal, or the screen if no terminal is open.
+When YEN is current, a brief notice appears beside the terminal window buttons.
+If no terminal title bar is visible, the notice appears in the macOS menu bar.
 An available update or a failed manual check opens a Software Update sheet on the front terminal.
 A manual install ends that sheet and asks Sparkle to quit again, because AppKit refuses `NSApp.terminate` while a sheet is attached and the installer otherwise waits on "Installing…" forever (`UpdateController.quitForManualInstall`).
 Retry acknowledges a failed session before another check starts.

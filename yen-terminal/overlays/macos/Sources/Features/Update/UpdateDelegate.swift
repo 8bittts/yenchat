@@ -1,6 +1,5 @@
 import Sparkle
 import Cocoa
-import SwiftUI
 
 extension UpdateDriver: SPUUpdaterDelegate {
     func feedURLString(for updater: SPUUpdater) -> String? {
@@ -46,7 +45,8 @@ extension UpdateDriver: SPUUpdaterDelegate {
 
 /// Sparkle calls this user-driver method for the result of an explicit check.
 final class YENUpdateDriver: UpdateDriver {
-    private var currentNotice: NSPanel?
+    private var hideNotice: (() -> Void)?
+    private var dismissal: DispatchWorkItem?
 
     override func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
         let reason = (error as NSError).userInfo[SPUNoUpdateFoundReasonKey] as? Int32
@@ -64,46 +64,48 @@ final class YENUpdateDriver: UpdateDriver {
     }
 
     private func showCurrentNotice() {
-        if let currentNotice { dismiss(currentNotice) }
+        dismissal?.cancel()
+        hideNotice?()
         let message = "YEN is up to date"
-        let label = NSHostingView(rootView:
-            Label(message, systemImage: "checkmark.circle")
-                .font(YENTypography.body.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .glassEffect(.regular, in: Capsule())
-                .fixedSize()
-        )
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: label.fittingSize),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = message
-        panel.contentView = label
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.ignoresMouseEvents = true
-        panel.isExcludedFromWindowsMenu = true
-        let host = NSApp.orderedWindows.first {
+        let frontTerminal = NSApp.orderedWindows.first {
             ($0 is TerminalWindow || $0 is QuickTerminalWindow) && $0.isVisible && !$0.isMiniaturized
         }
-        guard let bounds = host.map({ $0.convertToScreen($0.contentLayoutRect) }) ?? NSScreen.main?.visibleFrame else { return }
-        panel.setFrameTopLeftPoint(NSPoint(x: bounds.minX + 12, y: bounds.maxY - 12))
-        if let host {
-            host.addChildWindow(panel, ordered: .above)
-        } else {
-            panel.level = .floating
-            panel.orderFrontRegardless()
+        if let window = frontTerminal as? TerminalWindow,
+           !(window is HiddenTitlebarTerminalWindow), window.styleMask.contains(.titled),
+           !window.yenIsEffectivelyFullscreen, window.terminalController?.fullscreenStyle?.isFullscreen != true {
+            let accessory = NSTitlebarAccessoryViewController()
+            let text = NSTextField(labelWithString: message)
+            let check = NSImageView()
+            check.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: nil)
+            let row = NSStackView(views: [check, text])
+            row.spacing = 5
+            row.edgeInsets = NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
+            row.frame.size = row.fittingSize
+            accessory.view = row
+            accessory.layoutAttribute = .left
+            window.insertTitlebarAccessoryViewController(accessory, at: 0)
+            let tabs = (window as? TitlebarTabsTahoeTerminalWindow)?.workspaceTabs
+                ?? (window as? TitlebarTabsVenturaTerminalWindow)?.workspaceTabs
+            tabs?.place(after: row, as: .currentVersionNotice)
+            hideNotice = { [weak window] in
+                tabs?.place(after: nil, as: .currentVersionNotice)
+                if let index = window?.titlebarAccessoryViewControllers.firstIndex(of: accessory) {
+                    window?.removeTitlebarAccessoryViewController(at: index)
+                }
+            }
+        } else if let menu = NSApp.mainMenu {
+            let item = NSMenuItem(title: message, action: nil, keyEquivalent: "")
+            // AppKit shows a top-level menu title only when the item owns a menu.
+            item.submenu = NSMenu(title: message)
+            menu.insertItem(item, at: min(1, menu.items.count))
+            hideNotice = { menu.removeItem(item) }
         }
-        currentNotice = panel
         MessageToastAccessibility.announce(message)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak panel] in
-            guard let self, let panel, self.currentNotice === panel else { return }
-            self.dismiss(panel)
+        let dismiss = DispatchWorkItem { [weak self] in
+            self?.hideNotice?()
+            self?.hideNotice = nil
         }
-    }
-
-    private func dismiss(_ panel: NSPanel) {
-        panel.parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
-        currentNotice = nil
+        dismissal = dismiss
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: dismiss)
     }
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run against the recorded PID of a signed YENVerify with a terminal open.
+# Run against a signed YENVerify matching the feed, with or without a terminal.
 set -euo pipefail
 
 pid=${1:-}
@@ -27,8 +27,21 @@ on run argv
     set targetPID to item 1 of argv as integer
     tell application "System Events"
         tell (first application process whose unix id is targetPID and bundle identifier is "com.yenchat.yenverify")
-            if (count windows) is 0 then error "Open a verification terminal first."
             set frontmost to true
+            if (count windows) is 0 then
+                click (first menu item of menu 1 of menu bar item 2 of menu bar 1 whose name starts with "Check for Updates")
+                repeat 120 times
+                    if exists menu bar item "YEN is up to date" of menu bar 1 then exit repeat
+                    delay 0.1
+                end repeat
+                if not (exists menu bar item "YEN is up to date" of menu bar 1) then error "Missing windowless menu bar notice."
+                repeat 60 times
+                    if not (exists menu bar item "YEN is up to date" of menu bar 1) then exit repeat
+                    delay 0.1
+                end repeat
+                if exists menu bar item "YEN is up to date" of menu bar 1 then error "Menu bar notice did not dismiss itself."
+                return "Windowless check showed and dismissed the menu bar notice."
+            end if
             set terminalName to name of (value of attribute "AXFocusedWindow")
             set zoomButton to first button of window terminalName whose subrole is "AXFullScreenButton" or subrole is "AXZoomButton"
             set {zx, zy} to position of zoomButton
