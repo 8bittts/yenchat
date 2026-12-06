@@ -12,6 +12,7 @@ import {
 	symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // The session directory holds sockets and zmx logs that record working
 // directories and environment values, so YEN keeps it 0700: the CLI repairs an
@@ -78,12 +79,11 @@ afterAll(() => {
 
 describe("yen sessions keeps the session directory private", () => {
 	test("the vendored zmx is present", () => {
-		if (!vendored) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored zmx missing — run scripts/48-vendor-zmx.sh",
-			).toBe("1");
-		}
+		requireGeneratedPath(
+			zmx,
+			"the zmx session tests",
+			"run scripts/48-vendor-zmx.sh",
+		);
 	});
 
 	test("list repairs a 0750 directory, logs/ and bin/ to 0700", () => {

@@ -40,6 +40,7 @@ const EXISTENCE: Record<string, RegExp[]> = {
 		/\b(?:existsSync|statSync|lstatSync|accessSync)\s*\(/,
 		/\.exists\(\s*\)/,
 		/\.(?:skipIf|if|todoIf|runIf)\s*\(/,
+		/\brequireGeneratedPath\s*\(/,
 	],
 	sh: [/\[\[?\s+(?:!\s+)?-[edfxsLrwh]\s/, /\btest\s+(?:!\s+)?-[edfxsLrwh]\s/],
 	py: [
@@ -140,7 +141,7 @@ export interface Site {
 	tree_ref: string;
 }
 
-/** Normalized text of a predicate line: trimmed, inner whitespace collapsed. */
+/** Normalized text of a predicate statement: trimmed, inner whitespace collapsed. */
 export function normalize(text: string): string {
 	return text.trim().replace(/\s+/g, " ");
 }
@@ -204,14 +205,15 @@ export function fileSites(
 	lines.forEach((line, index) => {
 		if (isComment(line, lang)) return;
 		if (!(EXISTENCE[lang] ?? []).some((re) => re.test(line))) return;
-		const ref = namesTree(statement(lines, index), vars, lang);
+		const full = statement(lines, index);
+		const ref = namesTree(full, vars, lang);
 		if (ref === null) return;
-		const norm = normalize(line);
+		const norm = normalize(full);
 		const occurrence = seen.get(norm) ?? 0;
 		seen.set(norm, occurrence + 1);
 		out.push({
 			file,
-			key: siteKey(file, line, occurrence),
+			key: siteKey(file, norm, occurrence),
 			line: index + 1,
 			text: norm,
 			tree_ref: ref,

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // A persistent pane receives early output (the welcome banner) inside zmx's
 // attach snapshot, written at the pane's narrow startup width. Unless the
@@ -16,13 +17,14 @@ const probe = join(import.meta.dir, "fixtures/zmx-snapshot-wrap.py");
 
 describe("zmx attach snapshot", () => {
 	test("sends a soft-wrapped line unwrapped so the pane can reflow it", () => {
-		if (!existsSync(zmx)) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored zmx missing — run scripts/48-vendor-zmx.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge this check did not run",
-			).toBe("1");
+		if (
+			!requireGeneratedPath(
+				zmx,
+				"the zmx snapshot check",
+				"run scripts/48-vendor-zmx.sh",
+			)
+		)
 			return;
-		}
 		// A short absolute directory: a Unix socket path caps at 104 bytes.
 		const socketDir = mkdtempSync("/tmp/yzw-");
 		try {

@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 const repoRoot = process.cwd();
 const vendorSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
@@ -1067,13 +1068,14 @@ describe("vendor manifest is the single roster", () => {
 			repoRoot,
 			"yen-terminal/ghostty/src/config/Config.zig",
 		);
-		if (!existsSync(engineConfig)) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored engine missing — run scripts/10-update-ghostty.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge this check did not run",
-			).toBe("1");
+		if (
+			!requireGeneratedPath(
+				engineConfig,
+				"the zmx build-input check",
+				"run scripts/10-update-ghostty.sh",
+			)
+		)
 			return;
-		}
 
 		for (const record of withInputs) {
 			const recorded = readFileSync(

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJsonl, type Row, sha256 } from "../scripts/lib/rebuild-data";
 import { parseBaselineText } from "../scripts/lib/rebuild-reference";
@@ -25,6 +25,7 @@ import {
 	usedSummary,
 	usedSurfaceRows,
 } from "../scripts/rebuild/lib/engine-used";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { lexSwift } from "../scripts/rebuild/lib/swift-lex";
 import {
 	BUILD_INFO_FILE,
@@ -115,10 +116,14 @@ describe("used engine surface", () => {
 
 	test("the mirror, when present, still yields exactly the committed rows", () => {
 		const mirror = join(repoRoot, MIRROR_DIR);
-		if (!existsSync(join(mirror, "include/yen.h"))) {
-			expect(process.env.YEN_ALLOW_MISSING_VENDOR_TREE).toBe("1");
+		if (
+			!requireGeneratedPath(
+				join(mirror, "include/yen.h"),
+				"the engine-used surface check",
+				"run scripts/10-update-ghostty.sh",
+			)
+		)
 			return;
-		}
 		const baseline = parseBaselineText(text("yen-terminal/.ghostty-baseline"));
 		expect(baseline.upstream_commit).toBe(record.engine_commit);
 		const digests = digestMap(

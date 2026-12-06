@@ -62,6 +62,34 @@ export interface Rule {
 const F05 = "scripts/05-detect-failures.sh";
 const OPT_OUT_TS = "requireGeneratedPath(";
 
+const OPT_OUT_REASON =
+	"requireGeneratedPath fails the test when the path is absent; under the opt-out it prints a SKIP line and the test returns.";
+
+function optOut(file: string, id: string): Rule {
+	return {
+		id,
+		file,
+		match: /requireGeneratedPath\(/,
+		behavior: "fails-unless-opt-out",
+		reason: OPT_OUT_REASON,
+		says: OPT_OUT_TS,
+		evidence: "executed",
+	};
+}
+
+function zmxFlag(file: string, id: string): Rule {
+	return {
+		id,
+		file,
+		match: /^const vendored = existsSync\(zmx\);$/,
+		behavior: "guarded",
+		reason:
+			"Sets the flag the zmx tests skip on; the file's presence test fails first unless the opt-out is set and printed.",
+		guard: () => '"the zmx session tests"',
+		evidence: "executed",
+	};
+}
+
 function zmxSkip(file: string, id: string, match: RegExp): Rule {
 	return {
 		id,
@@ -70,7 +98,7 @@ function zmxSkip(file: string, id: string, match: RegExp): Rule {
 		behavior: "guarded",
 		reason:
 			"The test skips without the vendored zmx, but the file's presence test fails first unless the opt-out is set and printed.",
-		guard: () => OPT_OUT_TS,
+		guard: () => '"the zmx session tests"',
 		evidence: "executed",
 	};
 }
@@ -80,9 +108,10 @@ export const RULES: Rule[] = [
 		id: "02.version-targets",
 		file: "scripts/02-sync-versions.sh",
 		match: /^if \[ -f "\$(XCODE_PROJECT|INFO_PLIST)" \]; then$/,
-		behavior: "passes",
+		behavior: "fails-unless-opt-out",
 		reason:
-			"An absent Xcode project or YEN-Info.plist is listed as skipped and the gate ends 0, so the versions are not synced into the build.",
+			"An absent Xcode project or YEN-Info.plist ends the gate 1; under the opt-out it prints a SKIP line and lists the target as skipped.",
+		says: "SKIP|generated-tree|02-sync-versions|",
 		evidence: "executed",
 	},
 	{
@@ -413,15 +442,10 @@ export const RULES: Rule[] = [
 		reason:
 			"Lists the file as drifted, and both callers throw on any drifted file.",
 	},
-	{
-		id: "tests.119-engine-config",
-		file: "tests/119-vendor-process-guardrails.test.ts",
-		match: /engineConfig/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-		evidence: "executed",
-	},
+	optOut(
+		"tests/119-vendor-process-guardrails.test.ts",
+		"tests.119-engine-config",
+	),
 	{
 		id: "tests.162-fixture",
 		file: "tests/162-vendor-build-input-id.test.ts",
@@ -429,38 +453,22 @@ export const RULES: Rule[] = [
 		behavior: "not-tree",
 		reason: "toolDir is the vendor folder of a scratch fixture repository.",
 	},
-	{
-		id: "tests.164-zmx",
-		file: "tests/164-zmx-snapshot-unwrap.test.ts",
-		match: /zmx/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-		evidence: "executed",
-	},
-	{
-		id: "tests.165-zmx",
-		file: "tests/165-cli-sessions.test.ts",
-		match: /existsSync\(zmx\)/,
-		behavior: "skips",
-		reason:
-			"The presence test fails without the opt-out; under it the presence test passes and prints nothing.",
-		evidence: "executed",
-	},
+	optOut("tests/164-zmx-snapshot-unwrap.test.ts", "tests.164-zmx"),
+	optOut("tests/165-cli-sessions.test.ts", "tests.165-zmx-present"),
+	zmxFlag("tests/165-cli-sessions.test.ts", "tests.165-zmx-flag"),
 	zmxSkip(
 		"tests/165-cli-sessions.test.ts",
 		"tests.165-skips",
 		/skipIf\(!vendored\)/,
 	),
-	{
-		id: "tests.173-zmx",
-		file: "tests/173-cli-sessions-directory-mode.test.ts",
-		match: /existsSync\(zmx\)/,
-		behavior: "skips",
-		reason:
-			"The presence test fails without the opt-out; under it the presence test passes and prints nothing.",
-		evidence: "executed",
-	},
+	optOut(
+		"tests/173-cli-sessions-directory-mode.test.ts",
+		"tests.173-zmx-present",
+	),
+	zmxFlag(
+		"tests/173-cli-sessions-directory-mode.test.ts",
+		"tests.173-zmx-flag",
+	),
 	zmxSkip(
 		"tests/173-cli-sessions-directory-mode.test.ts",
 		"tests.173-skips",
@@ -473,86 +481,48 @@ export const RULES: Rule[] = [
 		behavior: "not-tree",
 		reason: "`directory` here is a scratch session folder.",
 	},
-	{
-		id: "tests.179-zmx",
-		file: "tests/179-cli-sessions-inherited-zmx-session.test.ts",
-		match: /existsSync\(zmx\)/,
-		behavior: "skips",
-		reason:
-			"The presence test fails without the opt-out; under it the presence test passes and prints nothing.",
-		evidence: "executed",
-	},
+	optOut(
+		"tests/179-cli-sessions-inherited-zmx-session.test.ts",
+		"tests.179-zmx-present",
+	),
+	zmxFlag(
+		"tests/179-cli-sessions-inherited-zmx-session.test.ts",
+		"tests.179-zmx-flag",
+	),
 	zmxSkip(
 		"tests/179-cli-sessions-inherited-zmx-session.test.ts",
 		"tests.179-skips",
 		/skipIf\(!vendored\)/,
 	),
-	{
-		id: "tests.181-zmx",
-		file: "tests/181-zmx-daemon-shutdown.test.ts",
-		match: /zmx/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-		evidence: "executed",
-	},
-	{
-		id: "tests.190-engine-manifests",
-		file: "tests/190-rebuild-acceptance-data.test.ts",
-		match: /build\.zig\.zon/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-	},
+	optOut("tests/181-zmx-daemon-shutdown.test.ts", "tests.181-zmx"),
+	optOut(
+		"tests/190-rebuild-acceptance-data.test.ts",
+		"tests.190-engine-manifests",
+	),
+	optOut(
+		"tests/191-rebuild-source-inventory.test.ts",
+		"tests.191-mirror-present",
+	),
 	{
 		id: "tests.191-mirror-state",
 		file: "tests/191-rebuild-source-inventory.test.ts",
-		match: /return "absent"/,
-		behavior: "skips",
+		match: /return "absent"|skipIf\(state !== "reference"\)/,
+		behavior: "guarded",
 		reason:
-			"An absent mirror sets the state to `absent`, and the tree comparison is skipped with no opt-out.",
+			"An absent mirror skips the tree comparison, but the file's presence test fails first unless the opt-out is set and printed.",
+		guard: () => '"the generated-tree comparison"',
 		evidence: "executed",
 	},
+	optOut("tests/193-rebuild-engine-surface.test.ts", "tests.193-mirror"),
+	optOut("tests/196-rebuild-upgrade-fixtures.test.ts", "tests.196-mirror"),
 	{
-		id: "tests.191-skip",
-		file: "tests/191-rebuild-source-inventory.test.ts",
-		match: /skipIf\(state !== "reference"\)/,
-		behavior: "skips",
-		reason:
-			"Skips the comparison for an absent mirror as for another pin or a changed pipeline.",
+		id: "tests.45-opt-out",
+		file: "tests/45-overlay-patching.test.ts",
+		match: /requireGeneratedPath\(/,
+		behavior: "fails-unless-opt-out",
+		reason: OPT_OUT_REASON,
+		says: OPT_OUT_TS,
 		evidence: "executed",
-	},
-	{
-		id: "tests.193-mirror",
-		file: "tests/193-rebuild-engine-surface.test.ts",
-		match: /include\/yen\.h/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-	},
-	{
-		id: "tests.196-mirror",
-		file: "tests/196-rebuild-upgrade-fixtures.test.ts",
-		match: /src\/config\/Config\.zig/,
-		behavior: "skips",
-		reason:
-			"Its two callers fail without the opt-out; under it they return as a pass and print nothing.",
-	},
-	{
-		id: "tests.45-config-zig",
-		file: "tests/45-overlay-patching.test.ts",
-		match: /existsSync\(configZig\)/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
-	},
-	{
-		id: "tests.45-project",
-		file: "tests/45-overlay-patching.test.ts",
-		match: /existsSync\(projectPath\)/,
-		behavior: "skips",
-		reason:
-			"Fails without the opt-out; under it the test returns as a pass and prints nothing.",
 	},
 	{
 		id: "tests.45-folders",

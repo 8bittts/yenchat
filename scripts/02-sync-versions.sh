@@ -53,6 +53,24 @@ echo "Version Sync: $VERSION"
 UPDATED=()
 SKIPPED=()
 
+# The Xcode project and YEN-Info.plist live in the generated tree. An absent
+# target fails, because an unsynced build must not read as a pass;
+# YEN_ALLOW_MISSING_VENDOR_TREE=1 is the one opt-out, and it is printed
+# (_docs/16-rebuild.md, Generated-tree predicates).
+missing_generated_target() {
+    local label="$1"
+    local shown="${2#"$REPO_ROOT"/}"
+    if [ "${YEN_ALLOW_MISSING_VENDOR_TREE:-}" = "1" ]; then
+        echo "SKIP|generated-tree|02-sync-versions|$shown is absent and YEN_ALLOW_MISSING_VENDOR_TREE=1: $label not synced"
+        SKIPPED+=("$label (not found)")
+        return 0
+    fi
+    echo "ERROR: $shown is absent, so the $label version cannot be synced: run yen-terminal/apply-overlays.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge that it was not synced"
+    gate_unit_skipped version-validation "precondition failed"
+    gate_unit_skipped file-sync "not reached"
+    gate_end 1
+}
+
 # 1. Update package.json
 if [ -f "$REPO_ROOT/package.json" ]; then
     OLD_VER=$(get_version "$REPO_ROOT/package.json" 2>/dev/null || echo "")
@@ -102,7 +120,7 @@ if [ -f "$XCODE_PROJECT" ]; then
     fi
     UPDATED+=("Xcode project")
 else
-    SKIPPED+=("Xcode project (not found)")
+    missing_generated_target "Xcode project" "$XCODE_PROJECT"
 fi
 
 # 3. Update YEN-Info.plist
@@ -114,7 +132,7 @@ if [ -f "$INFO_PLIST" ]; then
         sed -i '' '/<key>CFBundleVersion<\/key>/{n;s/<string>[0-9][0-9]*<\/string>/<string>'"$VERSION_INT"'<\/string>/;}' "$INFO_PLIST"
     UPDATED+=("Info.plist")
 else
-    SKIPPED+=("Info.plist (not found)")
+    missing_generated_target "Info.plist" "$INFO_PLIST"
 fi
 
 # Note: Download links in home-client.tsx are now dynamic (computed from version prop)

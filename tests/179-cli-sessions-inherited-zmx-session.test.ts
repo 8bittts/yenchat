@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // An app launched from inside a persistent pane inherits that pane's
 // ZMX_SESSION, and PersistentSessionReaper passes its whole environment to
@@ -44,12 +45,11 @@ afterAll(() => {
 
 describe("an inherited ZMX_SESSION", () => {
 	test("the vendored zmx is present", () => {
-		if (!vendored) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored zmx missing — run scripts/48-vendor-zmx.sh",
-			).toBe("1");
-		}
+		requireGeneratedPath(
+			zmx,
+			"the zmx session tests",
+			"run scripts/48-vendor-zmx.sh",
+		);
 	});
 
 	test.skipIf(!vendored)(

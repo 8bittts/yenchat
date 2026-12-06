@@ -53,6 +53,7 @@ import {
 	SHIPPING_RECORD,
 	shippingRecord,
 } from "../scripts/rebuild/64-shipping-commits";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	MIRROR_DIR,
 	mirrorCorpus,
@@ -166,15 +167,16 @@ interface FixtureRecordFile {
 	>;
 }
 
-const mirrorPresent = () =>
-	existsSync(join(repoRoot, MIRROR_DIR, "src/config/Config.zig"));
+const mirrorPresent = (check: string) =>
+	requireGeneratedPath(
+		join(repoRoot, MIRROR_DIR, "src/config/Config.zig"),
+		check,
+		"run scripts/10-update-ghostty.sh",
+	);
 
 /** The mirror texts, or null when the vendor tree is absent and that is allowed. */
 function mirrorTexts(): Map<string, string> | null {
-	if (!mirrorPresent()) {
-		expect(process.env.YEN_ALLOW_MISSING_VENDOR_TREE).toBe("1");
-		return null;
-	}
+	if (!mirrorPresent("the persisted-state corpus check")) return null;
 	const corpus = mirrorCorpus(repoRoot, readSourceRows(repoRoot));
 	expect(corpus.drifted).toEqual([]);
 	expect(corpus.texts.length).toBeGreaterThan(0);
@@ -229,10 +231,7 @@ describe("committed upgrade sets", () => {
 		"the reference sources name exactly the committed state tokens",
 		() => {
 			const record = json<StateRecord>(STATE_RECORD);
-			if (!mirrorPresent()) {
-				expect(process.env.YEN_ALLOW_MISSING_VENDOR_TREE).toBe("1");
-				return;
-			}
+			if (!mirrorPresent("the state token check")) return;
 			const extracted = extractReference(repoRoot);
 			expect(extracted.corpus).toEqual(record.corpus);
 			expect(extracted.tokens).toEqual(record.tokens);

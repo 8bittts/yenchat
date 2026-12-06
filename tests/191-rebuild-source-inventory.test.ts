@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalLine, type Row } from "../scripts/lib/rebuild-data";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	bundleProblems,
 	type CapturedPath,
@@ -390,6 +391,16 @@ function mirrorState(): string {
 const state = mirrorState();
 
 describe(`the generated tree is the one the inventory read (state: ${state})`, () => {
+	// Another pin or a changed pipeline skips the comparison below; an absent
+	// tree fails unless the opt-out is set, and then it is printed.
+	test("the generated tree is present", () => {
+		requireGeneratedPath(
+			mirror,
+			"the generated-tree comparison",
+			"run scripts/10-update-ghostty.sh",
+		);
+	});
+
 	test.skipIf(state !== "reference")(
 		"generated tree matches the source rows and the listing digest",
 		() => {

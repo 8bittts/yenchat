@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 type ProcResult = {
 	status: number | null;
@@ -4764,13 +4765,14 @@ describe("overlay/upstream pair manifest", () => {
 		// Fail closed, not open. A bare `return` here reports green while checking
 		// nothing, and this is the ONLY guard standing between a vendor bump and silent
 		// config data loss. Set YEN_ALLOW_MISSING_VENDOR_TREE=1 for the fresh-clone case.
-		if (!existsSync(configZig)) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored Config.zig missing — run scripts/10-update-ghostty.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge this check did not run",
-			).toBe("1");
+		if (
+			!requireGeneratedPath(
+				configZig,
+				"the repeatable config key check",
+				"run scripts/10-update-ghostty.sh",
+			)
+		)
 			return;
-		}
 
 		const schema = readFileSync(configZig, "utf8");
 		const upstreamRepeatable = collectRepeatableConfigKeys(schema);
@@ -4829,15 +4831,16 @@ describe("pbxproj synchronized groups", () => {
 	);
 
 	test("every synchronized-group folder exists on disk", () => {
-		if (!existsSync(projectPath)) {
-			// Fail closed rather than skip: a missing generated tree means this guard
-			// verified nothing, and reporting that as a pass is the bug it catches.
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"ghostty tree absent; run apply-overlays.sh or set YEN_ALLOW_MISSING_VENDOR_TREE=1",
-			).toBe("1");
+		// Fail closed rather than skip: a missing generated tree means this guard
+		// verified nothing, and reporting that as a pass is the bug it catches.
+		if (
+			!requireGeneratedPath(
+				projectPath,
+				"the synchronized-group folder check",
+				"run yen-terminal/apply-overlays.sh",
+			)
+		)
 			return;
-		}
 
 		const source = readFileSync(projectPath, "utf8");
 		const macosDir = join(repoRoot, "yen-terminal/ghostty/macos");

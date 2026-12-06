@@ -10,6 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // `yen sessions` against the real vendored zmx in a throwaway socket directory:
 // it lists only pane (UUID) sessions, ends one with the build its record names,
@@ -53,12 +54,11 @@ afterAll(() => {
 
 describe("yen sessions", () => {
 	test("the vendored zmx is present", () => {
-		if (!vendored) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored zmx missing — run scripts/48-vendor-zmx.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge these checks did not run",
-			).toBe("1");
-		}
+		requireGeneratedPath(
+			zmx,
+			"the zmx session tests",
+			"run scripts/48-vendor-zmx.sh",
+		);
 	});
 
 	test.skipIf(!vendored)(

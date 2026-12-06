@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // zmx v1.0.1 freed the caller-owned socket path with its post-fork C
 // allocator when a session daemon shut down. Under ReleaseSafe that buffer
@@ -17,13 +18,14 @@ const probe = join(repoRoot, "scripts/manual/36-zmx-shutdown-probe.py");
 
 describe("zmx session daemon shutdown", () => {
 	test("every ended session daemon exits 0 and a running session survives", () => {
-		if (!existsSync(zmx)) {
-			expect(
-				process.env.YEN_ALLOW_MISSING_VENDOR_TREE,
-				"vendored zmx missing — run scripts/48-vendor-zmx.sh, or set YEN_ALLOW_MISSING_VENDOR_TREE=1 to acknowledge this check did not run",
-			).toBe("1");
+		if (
+			!requireGeneratedPath(
+				zmx,
+				"the zmx daemon shutdown check",
+				"run scripts/48-vendor-zmx.sh",
+			)
+		)
 			return;
-		}
 		// A short absolute directory: a Unix socket path caps at 104 bytes.
 		const dir = mkdtempSync("/tmp/yzd-");
 		try {

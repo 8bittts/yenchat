@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -26,6 +25,7 @@ import {
 	referenceDriftFindings,
 	upstreamCoverageFindings,
 } from "../scripts/lib/rebuild-reference";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // The rebuild plan (_docs/todos.md, "Build YEN directly on libghostty") only
 // tests what has a matrix row, so a row set that silently goes empty, an id
@@ -457,10 +457,14 @@ describe("rebuild reference record", () => {
 		);
 		if (current.upstream_commit !== engine.commit) return;
 		const mirror = join(repoRoot, "yen-terminal/ghostty");
-		if (!existsSync(join(mirror, "build.zig.zon"))) {
-			expect(process.env.YEN_ALLOW_MISSING_VENDOR_TREE).toBe("1");
+		if (
+			!requireGeneratedPath(
+				join(mirror, "build.zig.zon"),
+				"the engine manifest check",
+				"run scripts/10-update-ghostty.sh",
+			)
+		)
 			return;
-		}
 		for (const manifest of engine.manifests) {
 			expect(
 				`${manifest.path} ${sha256(readFileSync(join(mirror, manifest.path)))}`,
