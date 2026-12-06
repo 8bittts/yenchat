@@ -258,6 +258,64 @@
 			"id_prefix": "ESC",
 			"kind": "record",
 			"name": "engine-classification"
+		},
+		{
+			"description": "One row per user-facing item of pristine Ghostty built at the engine pin: config keys, keybind actions and default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes (scripts/rebuild/20-baseline-capture.ts).",
+			"enums": {
+				"surface": [
+					"app-intent",
+					"applescript",
+					"cli",
+					"config",
+					"config-value",
+					"default-keybind",
+					"keybind-action",
+					"menu",
+					"palette",
+					"theme"
+				]
+			},
+			"fields": [
+				"documented",
+				"name",
+				"reachable",
+				"source",
+				"surface",
+				"value"
+			],
+			"file": "rows/baseline-ghostty.jsonl",
+			"id_prefix": "GHB",
+			"kind": "record",
+			"name": "baseline-ghostty"
+		},
+		{
+			"description": "One row per user-facing item of YEN 1.313: config keys, keybind actions and default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes (scripts/rebuild/20-baseline-capture.ts).",
+			"enums": {
+				"surface": [
+					"app-intent",
+					"applescript",
+					"cli",
+					"config",
+					"config-value",
+					"default-keybind",
+					"keybind-action",
+					"menu",
+					"palette",
+					"theme"
+				]
+			},
+			"fields": [
+				"documented",
+				"name",
+				"reachable",
+				"source",
+				"surface",
+				"value"
+			],
+			"file": "rows/baseline-yen.jsonl",
+			"id_prefix": "YNB",
+			"kind": "record",
+			"name": "baseline-yen"
 		}
 	]
 }

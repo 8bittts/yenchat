@@ -1,0 +1,113 @@
+{
+	"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"ghostty": {
+		"build": "zig build -Doptimize=ReleaseFast -Dxcframework-target=native from the verified source archive",
+		"counts": {
+			"app-intent": 165,
+			"applescript": 40,
+			"cli": 19,
+			"config": 212,
+			"config-value": 65,
+			"default-keybind": 93,
+			"keybind-action": 89,
+			"menu": 88,
+			"palette": 98,
+			"theme": 1243
+		},
+		"receipts": {
+			"+help": {
+				"exit": 0,
+				"lines": 47,
+				"sha256": "41b394bcf4f03e01ee136f3f73347c0c8d35604f718de57d1bd30ebfa2c90d38"
+			},
+			"+list-actions": {
+				"exit": 0,
+				"lines": 89,
+				"sha256": "327a180d25bfa8d79da405637b3a2936be25b23149ff2fac3ea9815704832d78"
+			},
+			"+list-keybinds --default --plain": {
+				"exit": 0,
+				"lines": 93,
+				"sha256": "3570242cdb8bba0fae2de17cbfd536e5dd14caf3058d86b49ee5648b37d86883"
+			},
+			"+list-themes --plain": {
+				"exit": 0,
+				"lines": 1243,
+				"sha256": "240b909e1d55340f558336749624841bbd4942be5b577a565db01195db8b0a73"
+			},
+			"+show-config --default --docs": {
+				"exit": 0,
+				"lines": 4363,
+				"sha256": "b62409bf8e2e7bebfa6b5a160457c4eebe034fdaa274b2167f2578358e8ef98d"
+			},
+			"+version": {
+				"exit": 0,
+				"lines": 12,
+				"sha256": "76494fe845ae20acd93741f91fd9d59533df06350989251d3f653b9bcb3456c5"
+			},
+			"version": "{app} 1.4.1-dev+0000000"
+		}
+	},
+	"schema": 1,
+	"yen": {
+		"build": "Contents of the verified release DMG",
+		"counts": {
+			"app-intent": 165,
+			"applescript": 40,
+			"cli": 19,
+			"config": 212,
+			"config-value": 65,
+			"default-keybind": 110,
+			"keybind-action": 89,
+			"menu": 91,
+			"palette": 111,
+			"theme": 20
+		},
+		"receipts": {
+			"+help": {
+				"exit": 0,
+				"lines": 49,
+				"sha256": "b29b6e022891982d862836c45f5f2bfbf602ff13da43b77edd1625552f0266fd"
+			},
+			"+list-actions": {
+				"exit": 0,
+				"lines": 89,
+				"sha256": "327a180d25bfa8d79da405637b3a2936be25b23149ff2fac3ea9815704832d78"
+			},
+			"+list-keybinds --default --plain": {
+				"exit": 0,
+				"lines": 95,
+				"sha256": "e8cfd1f11dfcfd603518bf8c41fc65b854f9390aec2be88ffa6d8ab8faceefe1"
+			},
+			"+list-themes --plain": {
+				"exit": 0,
+				"lines": 20,
+				"sha256": "f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509"
+			},
+			"+show-config --default --docs (YEN_CLI_SUPPORT_ACTIONS)": {
+				"exit": 0,
+				"lines": 4363,
+				"sha256": "9f781df41fb14e8d49ca23f68335147d4faa56f479de758fb78f2cd467cc9796"
+			},
+			"+version": {
+				"exit": 0,
+				"lines": 12,
+				"sha256": "2967a375b63ebe0899a91737ebd901f7cc272cdd33b1d8167318004dc88cce39"
+			},
+			"probe +boo": {
+				"exit": 2,
+				"stderr_sha256": "fb128a701f0acd06508778747d1391e9be70639052c57eebc77ef16acc147d17"
+			},
+			"probe +crash-report": {
+				"exit": 2,
+				"stderr_sha256": "830cb0710f9c6120adddb4ad86ef5e63cb8e881d2924ac6368fe01ad34788207"
+			},
+			"probe +show-config": {
+				"exit": 2,
+				"stderr_sha256": "2283d6253daffdee7ba4d0fa5c03010d79827750c4183ab6082cb743b1086df9"
+			},
+			"version": "{app} 1.0.313"
+		}
+	},
+	"yen_release": "1.313"
+}
