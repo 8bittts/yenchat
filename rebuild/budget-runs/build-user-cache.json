@@ -1,0 +1,40 @@
+{
+	"compiled": {
+		"files": 0,
+		"folders": []
+	},
+	"evidence": "executed",
+	"family": "build",
+	"folder": "getconf DARWIN_USER_CACHE_DIR",
+	"harness": {
+		"script": "scripts/rebuild/84-budget-user-cache.ts",
+		"sha256": "6c98cb8360d877e0cefa0a28fa507d033c75ff58e041223c7cc95572b8e57597"
+	},
+	"other": {
+		"bytes": 19629402,
+		"files": 14,
+		"folders": 5
+	},
+	"tool_folders": [
+		{
+			"bytes": 17110854,
+			"files": 3,
+			"name": "com.apple.DeveloperTools"
+		},
+		{
+			"bytes": 24056,
+			"files": 2,
+			"name": "com.apple.dt.AssetCatalogAgent-AssetRuntime"
+		},
+		{
+			"bytes": 162,
+			"files": 1,
+			"name": "org.llvm.clang"
+		}
+	],
+	"unreadable_entries": 6,
+	"window": {
+		"since": "2026-12-06T22:12:50.000Z",
+		"until": "2026-12-06T23:33:44.000Z"
+	}
+}
