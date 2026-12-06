@@ -15,6 +15,14 @@ import { argValue, run } from "./lib/host";
 export const LIMACTL = "/opt/homebrew/bin/limactl";
 export const DEFAULT_INSTANCE = "yen-rebuild";
 
+/**
+ * The instance name is pasted into the remote command line, so only a plain
+ * Lima name passes: a space, `;` or quote would run as shell on the host.
+ */
+export function validInstanceName(name: string): boolean {
+	return /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name);
+}
+
 const SETUP_KEYS = [
 	"DidSeeAccessibility",
 	"DidSeeAppearanceSetup",
@@ -83,11 +91,19 @@ echo "kickstart=ok"
 
 function main(): void {
 	const target = argValue("--ssh");
-	if (!target) {
-		console.error("FAIL|guest-setup|--ssh <user@host> is required");
+	if (!target || target.startsWith("-")) {
+		console.error(
+			"FAIL|guest-setup|--ssh <user@host> is required and must not start with -",
+		);
 		process.exit(1);
 	}
 	const instance = argValue("--instance") ?? DEFAULT_INSTANCE;
+	if (!validInstanceName(instance)) {
+		console.error(
+			"FAIL|guest-setup|--instance must match ^[A-Za-z0-9][A-Za-z0-9_-]*$",
+		);
+		process.exit(1);
+	}
 	const kickstart = process.argv.includes("--kickstart");
 	const script = kickstart ? kickstartScript() : setupScript();
 	const result = run(

@@ -15,6 +15,7 @@ import {
 import {
 	kickstartScript,
 	setupScript,
+	validInstanceName,
 } from "../scripts/rebuild/18-guest-setup";
 
 // The disposable macOS guest evaluation (_docs/16-rebuild.md → Disposable
@@ -153,6 +154,15 @@ describe("negative controls", () => {
 		);
 	});
 
+	test("missing operator facts fail", () => {
+		const candidate = mutate((copy) => {
+			copy.operator_facts = [];
+		});
+		expect(problems(candidate)).toContain(
+			"operator_facts: needs at least one sentence",
+		);
+	});
+
 	test("a host name fails", () => {
 		expect(problems(withObserved("reached studio-mini.local"))).toContain(
 			`${GUEST_RECORD}: host name`,
@@ -243,5 +253,27 @@ describe("guest setup scripts keep the guest password inside the guest", () => {
 		expect(kickstartScript()).toContain(
 			"launchctl kickstart -k system/io.lima-vm.lima-macos-init",
 		);
+	});
+});
+
+describe("guest setup instance names", () => {
+	test("a plain Lima name passes", () => {
+		for (const name of ["yen-rebuild", "yen-rebuild-run", "a1_b2"])
+			expect(validInstanceName(name)).toBe(true);
+	});
+
+	test("a name that could run as shell on the host fails", () => {
+		for (const name of [
+			"",
+			"yen rebuild",
+			"yen;id",
+			"yen$(id)",
+			"yen`id`",
+			"'yen'",
+			"-yen",
+			"yen\nid",
+			"../yen",
+		])
+			expect(validInstanceName(name)).toBe(false);
 	});
 });
