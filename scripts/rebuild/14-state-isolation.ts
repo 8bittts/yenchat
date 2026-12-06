@@ -144,6 +144,7 @@ function normalCell(cell: Cell | undefined): Row | null {
 		mode: cell.mode,
 		overrides: cell.overrides ?? [],
 		reason: cell.reason ?? null,
+		unredirected: cell.unredirected ?? null,
 	};
 }
 
@@ -156,15 +157,42 @@ function cellShape(where: string, host: Host, cell: Row | null): Finding[] {
 			{ where, problem: `${host}: unknown mode ${JSON.stringify(mode)}` },
 		];
 	const findings: Finding[] = [];
-	const cites = cell.cites as Proof[];
-	if (mode === "override") {
-		if ((cell.overrides as Override[]).length === 0)
-			findings.push({ where, problem: `${host}: override names no override` });
-		if (cites.length === 0)
-			findings.push({ where, problem: `${host}: override cites no source` });
-	}
+	if (mode === "override") findings.push(...overrideShape(where, host, cell));
+	else if (cell.unredirected != null)
+		findings.push({
+			where,
+			problem: `${host}: unredirected on a ${mode} cell`,
+		});
 	if (UNSAFE.includes(mode) && !String(cell.reason ?? "").trim())
 		findings.push({ where, problem: `${host}: ${mode} without a reason` });
+	return findings;
+}
+
+/** The text a citation quotes: a line's text or a recorded command. */
+function citedText(proof: Proof): string {
+	if (proof.kind === "line") return proof.text;
+	if (proof.kind === "command") return proof.command;
+	return "";
+}
+
+function overrideShape(where: string, host: Host, cell: Row): Finding[] {
+	const findings: Finding[] = [];
+	const overrides = cell.overrides as Override[];
+	const cites = cell.cites as Proof[];
+	if (overrides.length === 0)
+		findings.push({ where, problem: `${host}: override names no override` });
+	if (cites.length === 0)
+		findings.push({ where, problem: `${host}: override cites no source` });
+	const quoted = cites.map(citedText);
+	for (const o of overrides) {
+		if (o.kind === "env" && !quoted.some((text) => text.includes(o.name)))
+			findings.push({
+				where,
+				problem: `${host}: no citation names the env override ${o.name}`,
+			});
+	}
+	if (cell.unredirected != null && !String(cell.unredirected).trim())
+		findings.push({ where, problem: `${host}: empty unredirected` });
 	return findings;
 }
 
@@ -511,16 +539,15 @@ function accessFindings(
 
 /** The shared-Mac state no variable redirects, with the reason each cell gives. */
 function unredirected(rows: Row[]): Row[] {
-	return stateRows(rows)
-		.filter((row) => UNSAFE.includes(modeOf(row, "shared_mac")))
-		.map((row) => {
-			const cell = (row.hosts as Record<Host, Row | null>).shared_mac;
-			return {
-				id: row.id,
-				mode: modeOf(row, "shared_mac"),
-				reason: cell?.reason ?? null,
-			};
-		});
+	return stateRows(rows).flatMap((row) => {
+		const cell = (row.hosts as Record<Host, Row | null>).shared_mac;
+		const mode = modeOf(row, "shared_mac");
+		if (UNSAFE.includes(mode))
+			return [{ id: row.id, mode, reason: cell?.reason ?? null }];
+		if (cell?.unredirected)
+			return [{ id: row.id, mode, reason: cell.unredirected }];
+		return [];
+	});
 }
 
 function record(

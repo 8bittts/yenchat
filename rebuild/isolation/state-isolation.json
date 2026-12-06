@@ -723,7 +723,8 @@
 				"ZDOTDIR": "<fixture-home>/zdot"
 			},
 			"fixture": {
-				"config-file": "only paths inside the fixture home"
+				"config-file": "only paths inside the fixture home",
+				"shell": "zsh, the account's passwd shell: the fixture config sets no command"
 			}
 		},
 		"vm": {
@@ -1234,7 +1235,7 @@
 			"ISO-class.update-feed"
 		]
 	},
-	"set_digest": "70f5ca32d5047d4b7c48d3460e90e72e60af1cda52360bdfd7692eace4f1808f",
+	"set_digest": "664c5fb37e0c6ff44a633d3daa53881db3bdbd70db2d9c4ffd6a4c32b7ac03d0",
 	"shared_mac_unredirected": [
 		{
 			"id": "ISO-external.file-browser",
@@ -1255,6 +1256,11 @@
 			"id": "ISO-home.remote-terminfo",
 			"mode": "not-isolated",
 			"reason": "No local host choice isolates another machine; a remote-attach run needs a disposable remote as well."
+		},
+		{
+			"id": "ISO-home.shell-startup",
+			"mode": "override",
+			"reason": "bash startup files (.bash_profile, .bash_login, .profile, .bashrc): login -flp resets HOME to the passwd home, so no variable moves them."
 		},
 		{
 			"id": "ISO-keychain.cursor-plan",

@@ -30,6 +30,8 @@ export interface Cell {
 	overrides?: Override[];
 	cites?: Proof[];
 	reason?: string;
+	/** On an override cell: what the overrides leave unredirected, and why. */
+	unredirected?: string;
 }
 
 export const HOSTS = ["vm", "second_user", "shared_mac"] as const;
@@ -157,6 +159,17 @@ const C = {
 	capturedZdotdirProbe: capture(["launch", "probe_completed"], true),
 	foundation: FOUNDATION_PROBE,
 	loginProbe: LOGIN_PROBE,
+	fixtureConfigNoCommand: checkout(
+		"scripts/rebuild/lib/fixture-shell.ts",
+		11,
+		"const CONFIG = `# Synthetic reference-capture config.",
+	),
+	engineShellFromPasswd: mirror(
+		"src/config/Config.zig",
+		4931,
+		'log.info("default shell src=passwd value={s}", .{sh});',
+	),
+	capturedZsh: capture(["shell", "zsh_version"], "5.9"),
 	laneHostDebugId: mirror(
 		"macos/YEN.xcodeproj/project.pbxproj",
 		971,
@@ -597,6 +610,12 @@ const V = {
 	},
 	xdgCache: { kind: "env", name: "XDG_CACHE_HOME", value: `${FIXTURE}/.cache` },
 	zdotdir: { kind: "env", name: "ZDOTDIR", value: `${FIXTURE}/zdot` },
+	zshShell: {
+		kind: "fixture",
+		name: "shell",
+		value:
+			"zsh, the account's passwd shell: the fixture config sets no command",
+	},
 	updateState: {
 		kind: "env",
 		name: "YEN_UPDATE_STATE_FILE",
@@ -1230,17 +1249,21 @@ export const PROFILES: Profile[] = [
 		cells: {
 			vm: GUEST,
 			second_user: OWN_HOME,
-			shared_mac: override(
-				"zsh reads its startup files from ZDOTDIR, which reaches the shell and which YEN's integration restores after injection; the Phase 1 capture ran its probe from a fixture ZDOTDIR. This holds for zsh only: bash reads the account's files, though HOME of the app process still moves the bash history file the engine sets.",
-				[V.zdotdir, V.home],
-				[
-					C.zshRestoresZdotdir,
-					C.capturedZdotdirProbe,
-					C.loginBinary,
-					C.loginProbe,
-					C.bashHistfileHome,
-				],
-			),
+			shared_mac: {
+				...override(
+					"zsh reads its startup files from ZDOTDIR, which reaches the shell and which YEN's integration restores after injection; the Phase 1 capture ran its probe from a fixture ZDOTDIR under zsh. The fixture config sets no command, so the engine runs the account's passwd shell; the fixture is isolated only while that shell is zsh, and the command config key is the line that would force it.",
+					[V.zdotdir, V.zshShell],
+					[
+						C.zshRestoresZdotdir,
+						C.capturedZdotdirProbe,
+						C.capturedZsh,
+						C.fixtureConfigNoCommand,
+						C.engineShellFromPasswd,
+					],
+				),
+				unredirected:
+					"bash startup files (.bash_profile, .bash_login, .profile, .bashrc): login -flp resets HOME to the passwd home, so no variable moves them.",
+			},
 		},
 		hash: hashRoots(
 			".bash_login",
