@@ -1,0 +1,810 @@
+// Baseline defects (`_docs/16-rebuild.md` → Phase 1 exit records): one
+// `baseline-defects` row (BDF) per wrong behavior of the 1.313 reference, of
+// the engine library the rebuild adopts, or of the reference test record, so
+// the candidate is neither blamed for it nor made to copy it by accident.
+//
+// Each row carries its proofs in `shown_by`, and this generator re-checks
+// every proof it can offline:
+//   - `line`: a line of a file at `app.commit` (git objects), of the generated
+//     mirror (whose file digest must equal its `source-files` row), or of the
+//     checkout, holds the quoted text;
+//   - `search`: a fixed-string search of the mirror's compiled Swift files
+//     finds exactly the listed lines;
+//   - `rows`: a clause matches exactly `count` rows of a registered set;
+//   - `field`: a committed JSON file holds the value at the given keys.
+// A `command` proof records a command and its output that cannot run offline.
+// A row with no proof, a failed proof, or a touched or linked ID that no set
+// holds fails the generator. The rows record; no fix lands here.
+//
+// Usage: bun scripts/rebuild/72-baseline-defects.ts [--check]
+//   With the mirror absent, mirror proofs fail unless
+//   YEN_ALLOW_MISSING_VENDOR_TREE=1, which skips them and says so.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	type Finding,
+	type Row,
+	sha256,
+} from "../lib/rebuild-data";
+import { appCommit } from "./60-persisted-state";
+import { ruleMatches } from "./70-inventory-coverage";
+import { PREREQS } from "./73-manual-prerequisites";
+import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
+import { gitShow, REPO_ROOT } from "./lib/host";
+
+export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
+export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
+const MIRROR = "yen-terminal/ghostty";
+
+export type Proof =
+	| {
+			kind: "line";
+			root: "app" | "mirror" | "checkout";
+			path: string;
+			line: number;
+			text: string;
+	  }
+	| {
+			kind: "search";
+			root: "mirror";
+			dir: string;
+			text: string;
+			matches: string[];
+	  }
+	| { kind: "rows"; set: string; where: Record<string, unknown>; count: number }
+	| { kind: "field"; path: string; keys: (string | number)[]; equals: unknown }
+	| { kind: "command"; command: string; output: string };
+
+const APP_ICON = "macos/Sources/Features/Custom App Icon";
+const OVERLAY = "yen-terminal/overlays/macos/Sources";
+const SOUND = `${OVERLAY}/Helpers/NotificationSoundManager.swift`;
+const SMOKE = "scripts/native/01-macos-smoke.sh";
+const NATIVE = "rebuild/native-tests.json";
+const FAST = ["lanes", 0];
+const PANE_FINDING = ["measurements", "finding_reset_osc133_resize"];
+
+/** The reviewed defects. Each proof is re-checked on every run. */
+export const DEFECTS: Row[] = [
+	{
+		action: "operator",
+		defect:
+			"Two 1.313 paths fight over the CustomYENIcon preference: AppDelegate stores the applied icon name there as a cache, and the Dock tile plug-in's appIcon getter deletes that key on every read, at plug-in load and at each icon-change notice. After the plug-in runs, AppDelegate's cache misses, so a custom macos-icon is applied to the bundle again at the next launch.",
+		evidence: "source-inspected",
+		id: "BDF-app.icon-cache-key-removed",
+		links: ["UPF-pref.custom-icon-v1"],
+		notes:
+			"The repeated NSWorkspace.setIcon on the bundle is read from source, not observed; whether it changes the signed bundle's seal is unverified.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 1302,
+				text: 'UserDefaults.standard.string(forKey: "CustomYENIcon")',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 1332,
+				text: 'UserDefaults.standard.set(appIconName, forKey: "CustomYENIcon")',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: `${APP_ICON}/Extensions/UserDefaults+AppIcon.swift`,
+				line: 4,
+				text: 'customIconKeyOld = "CustomYENIcon"',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: `${APP_ICON}/Extensions/UserDefaults+AppIcon.swift`,
+				line: 11,
+				text: "removeObject(forKey: Self.customIconKeyOld)",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: `${APP_ICON}/DockTilePlugin.swift`,
+				line: 15,
+				text: 'UserDefaults(suiteName: "com.yenchat.yen")',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: `${APP_ICON}/DockTilePlugin.swift`,
+				line: 29,
+				text: "iconDidChange(yenUserDefaults.appIcon, dockTile: dockTile)",
+			},
+		],
+		subject: "app",
+		touches: [
+			"UPS-pref.CustomYENIcon",
+			"UPG-floor.pref.custom-icon-v1",
+			"IAC-custom-app-icon",
+			"IAC-dock-tile",
+			"INV-dock-tile",
+		],
+	},
+	{
+		action: "operator",
+		defect:
+			"1.313 never writes the Dock tile icon record CustomYENIcon2: its only writer, AppIconUpdater.update, has no caller in the compiled sources. The plug-in therefore reads nothing, unless an older build stored a record, and resets the Dock tile to the bundle's icon.",
+		evidence: "source-inspected",
+		id: "BDF-app.dock-tile-record-never-written",
+		links: ["UPF-icon.colorized-v0"],
+		notes:
+			"UPS-pref.CustomYENIcon2 says the record is derived from macos-icon on each launch; the search below contradicts that note. Whether the Dock still shows the custom icon after quit, through the bundle icon AppDelegate sets, is unverified.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "mirror",
+				path: `${APP_ICON}/AppIcon.swift`,
+				line: 92,
+				text: "UserDefaults.yen.appIcon = icon",
+			},
+			{
+				kind: "search",
+				root: "mirror",
+				dir: "macos/Sources",
+				text: "AppIconUpdater",
+				matches: [`${APP_ICON}/AppIcon.swift:90`],
+			},
+		],
+		subject: "app",
+		touches: [
+			"UPS-pref.CustomYENIcon2",
+			"UPG-floor.icon.colorized-v0",
+			"IAC-dock-tile",
+			"INV-dock-tile",
+		],
+	},
+	{
+		action: "operator",
+		defect:
+			"Every Settings write deletes an unfocused-split-opacity line from config.yen, including one the user wrote by hand, although the engine still accepts the key.",
+		evidence: "source-inspected",
+		id: "BDF-app.split-opacity-line-dropped",
+		links: ["UPF-config.split-opacity-drop"],
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/Settings/ManagedConfigDocument.swift`,
+				line: 144,
+				text: 'if key == "unfocused-split-opacity" { continue }',
+			},
+		],
+		subject: "app",
+		touches: [
+			"UPG-floor.config.split-opacity-drop",
+			"UPS-config.app-support",
+			"EWS-config-preserved-spelling",
+		],
+	},
+	{
+		action: "operator",
+		defect:
+			"A Debug or verify copy reads and writes the release copy's files: the scratchpad folder, Settings' config path and the engine's bundle_id are all the fixed com.yenchat.yen, not the running bundle's identifier. So such a copy edits the installed release's scratchpad.txt and config.yen.",
+		evidence: "source-inspected",
+		id: "BDF-app.copies-share-release-folder",
+		links: ["UPS-config.app-support", "UPS-app-support.scratchpad"],
+		notes:
+			"The lead said a copy reads one folder and writes another; the sources show one shared folder instead. UPS-config.app-support's note and the Persisted state section of _docs/16-rebuild.md say the engine derives the folder from the running build's identifier; build_config.bundle_id is a constant, so both statements are wrong for config.yen. _docs/09-quality.md already warns about the scratchpad.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/Scratchpad/ScratchpadStorage.swift`,
+				line: 9,
+				text: 'static let directoryName = "com.yenchat.yen"',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/Settings/SettingsController.swift`,
+				line: 59,
+				text: "/Library/Application Support/com.yenchat.yen/config.yen",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/build_config.zig",
+				line: 58,
+				text: 'pub const bundle_id = "com.yenchat.yen";',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/os/macos.zig",
+				line: 145,
+				text: "base_dir, build_config.bundle_id, sub_path",
+			},
+		],
+		subject: "app",
+		touches: [
+			"UPG-app-support.scratchpad",
+			"UPG-config.app-support",
+			"EWS-scratchpad",
+		],
+	},
+	{
+		action: "keep",
+		defect:
+			"The notification sound migrations that their comment calls one-time keep no completion marker: they run at the first sound-manager load of every run, and the selection migrations run again on each system sound refresh. The selection pass also turns any stored value it cannot parse into silence.",
+		evidence: "source-inspected",
+		id: "BDF-app.sound-migrations-rerun",
+		links: [
+			"UPF-pref.global-volume",
+			"UPF-pref.retired-custom-sounds",
+			"UPF-pref.sound-bare-names",
+		],
+		notes:
+			"No user effect was found for any value 1.313 writes, because each pass leaves a migrated value unchanged; keep the reruns unless an UPG-floor row needs a marker.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: SOUND,
+				line: 172,
+				text: "migrateGlobalVolume()",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: SOUND,
+				line: 179,
+				text: "One-time migration",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: SOUND,
+				line: 371,
+				text: "migrated = Self.silentSelectionID",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: SOUND,
+				line: 390,
+				text: "migrateLegacySelectionIdentifiersIfNeeded()",
+			},
+		],
+		subject: "app",
+		touches: [
+			"UPG-pref.YENNotificationSound.any",
+			"UPG-pref.YENNotificationVolume.any",
+		],
+	},
+	{
+		action: "fix",
+		defect:
+			"libghostty-vt 1.0.2: after a full reset (ESC c) and then OSC 133;A, resizing the terminal from 80x24 to 100x30 loses a scrollback search match that the same output without the reset keeps. This is a library defect for Phase 4, not a YEN defect.",
+		evidence: "executed",
+		id: "BDF-library.reset-osc133-resize-search",
+		links: ["PAN-search"],
+		notes:
+			"Reproduced by the throwaway pane on a terminal with no PTY; the candidate's search must not lose the match, through an upstream fix or a host workaround. Whether the 1.313 engine pin has the same defect is unverified.",
+		owner: "_docs/16-rebuild.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "checkout",
+				path: "rebuild/pane/Sources/Pane/Script.swift",
+				line: 161,
+				text: '("reset-then-osc133", "\\u{1b}c\\u{1b}]133;A\\u{07}")',
+			},
+			{
+				kind: "field",
+				path: "rebuild/pane/evidence/report.json",
+				keys: [...PANE_FINDING, "reset-then-osc133", "matches_before_resize"],
+				equals: 1,
+			},
+			{
+				kind: "field",
+				path: "rebuild/pane/evidence/report.json",
+				keys: [...PANE_FINDING, "reset-then-osc133", "matches_after_resize"],
+				equals: 0,
+			},
+			{
+				kind: "field",
+				path: "rebuild/pane/evidence/report.json",
+				keys: [...PANE_FINDING, "osc133-only", "matches_after_resize"],
+				equals: 1,
+			},
+		],
+		subject: "library",
+		touches: ["PAN-search"],
+	},
+	{
+		action: "keep",
+		defect:
+			"The native fast lane's receipt reads the Swift Testing line only, so it reported 1592 executed tests where the result bundle holds 1594; the two XCTest cases are not counted.",
+		evidence: "executed",
+		id: "BDF-test.fast-receipt-undercount",
+		links: [],
+		notes:
+			"The Phase 3 lane gate (52-compare-native-lane.ts) compares identifiers from the result bundle, so the receipt count is not a gate.",
+		owner: "_docs/09-quality.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: SMOKE,
+				line: 317,
+				text: "Test run with",
+			},
+			{
+				kind: "field",
+				path: NATIVE,
+				keys: [...FAST, "receipts", 0, "logged_tests"],
+				equals: 1592,
+			},
+			{
+				kind: "field",
+				path: NATIVE,
+				keys: [...FAST, "receipts", 0, "result_tests"],
+				equals: 1594,
+			},
+		],
+		subject: "test-record",
+		touches: [],
+	},
+	{
+		action: "fix",
+		defect:
+			"The native fast lane's -only-testing list names DictationAudioEngineTapConfigurationTests twice.",
+		evidence: "source-inspected",
+		id: "BDF-test.duplicate-allowlist-entry",
+		links: [],
+		owner: "_docs/09-quality.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: SMOKE,
+				line: 214,
+				text: "-only-testing:YENTests/DictationAudioEngineTapConfigurationTests",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: SMOKE,
+				line: 215,
+				text: "-only-testing:YENTests/DictationAudioEngineTapConfigurationTests",
+			},
+			{
+				kind: "field",
+				path: NATIVE,
+				keys: [...FAST, "allowlist_duplicates", 0],
+				equals: "YENTests/DictationAudioEngineTapConfigurationTests",
+			},
+		],
+		subject: "test-record",
+		touches: [],
+	},
+	{
+		action: "operator",
+		defect:
+			"75 declared YENTests tests run in no lane of the reference: no -only-testing list selects them, so no gate ever executed them.",
+		evidence: "executed",
+		id: "BDF-test.unselected-tests",
+		links: [],
+		notes:
+			"The not-executed set names each one with lane null; a later phase selects each in a lane or accepts the gap.",
+		owner: "_docs/09-quality.md",
+		shown_by: [
+			{
+				kind: "rows",
+				set: "native-tests-not-executed",
+				where: { lane: null, reason: "no lane selects it" },
+				count: 75,
+			},
+			{
+				kind: "field",
+				path: NATIVE,
+				keys: ["counts", "not_selected_by_any_lane"],
+				equals: 75,
+			},
+		],
+		subject: "test-record",
+		touches: [],
+	},
+	{
+		action: "keep",
+		defect:
+			"Nine dictation tests skipped in the reference fast lane because the test host had no microphone grant, so their bodies never ran.",
+		evidence: "executed",
+		id: "BDF-test.microphone-skips",
+		links: ["MPR-privacy-grants"],
+		notes:
+			"A later lane may skip them again only for this reason; the manual prerequisite row lists them until a lane with the grant runs them.",
+		owner: "_docs/09-quality.md",
+		shown_by: [
+			{
+				kind: "rows",
+				set: "native-tests-not-executed",
+				where: {
+					lane: "native-fast",
+					result: "skipped",
+					reason: "Test skipped: Microphone not granted*",
+				},
+				count: 9,
+			},
+			{
+				kind: "field",
+				path: NATIVE,
+				keys: [...FAST, "counts", "skipped"],
+				equals: 9,
+			},
+		],
+		subject: "test-record",
+		touches: [],
+	},
+	{
+		action: "fix",
+		defect:
+			"The release arm64-only gate checks only the eleven Resources/bin tools, so a universal build of the app executable or the Dock tile plug-in binary would pass it.",
+		evidence: "executed",
+		id: "BDF-release.arm64-gate-skips-executables",
+		links: ["INV-bundle-ungated-executables"],
+		owner: "_docs/04-security.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "scripts/lib/required-app-bins.sh",
+				line: 6,
+				text: "REQUIRED_APP_BINS=(",
+			},
+			{
+				kind: "rows",
+				set: "bundle-paths",
+				where: {
+					arm64_only_gate: false,
+					path: [
+						"Contents/MacOS/yen",
+						"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+					],
+				},
+				count: 2,
+			},
+		],
+		subject: "release-pipeline",
+		touches: ["IAC-bundle-arm64-only"],
+	},
+	{
+		action: "fix",
+		defect:
+			"ColorizedYENIcon.swift replaces the renamed upstream file wholesale, but the replacement manifest does not pair it, so a vendor bump that edits the upstream file is not reported.",
+		evidence: "executed",
+		id: "BDF-release.unpaired-icon-overlay",
+		links: ["INV-overlay-colorized-icon-unpaired"],
+		notes:
+			"The tracked host needs no pair; the candidate must not carry the gap.",
+		owner: "_docs/05-infrastructure.md",
+		shown_by: [
+			{
+				kind: "rows",
+				set: "change-inputs",
+				where: {
+					copy_effect: "replaced",
+					key: "overlay:macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift",
+					pair: false,
+				},
+				count: 1,
+			},
+		],
+		subject: "release-pipeline",
+		touches: ["IAC-custom-app-icon"],
+	},
+	{
+		action: "fix",
+		defect:
+			"The undo-timeout-default-preservation patch never applies: its marker matches 36 other lines, so the already-applied check passes without the patch, and 1.313 ships the unpatched call.",
+		evidence: "executed",
+		id: "BDF-release.vacuous-patch-marker",
+		links: ["INV-patch-unused.undo-timeout-default-preservation"],
+		notes:
+			"The shipped app still gets the 5 s default from the engine; the defect is the vacuous check, which the candidate must not carry.",
+		owner: "_docs/05-infrastructure.md",
+		shown_by: [
+			{
+				kind: "rows",
+				set: "change-inputs",
+				where: {
+					changed_files: 0,
+					files: 0,
+					key: "patch:undo-timeout-default-preservation",
+				},
+				count: 1,
+			},
+		],
+		subject: "release-pipeline",
+		touches: ["IAC-undo-timeout-default"],
+	},
+];
+
+export interface ProofContext {
+	root: string;
+	commit: string;
+	sources: Map<string, string>;
+	allowMissingMirror: boolean;
+	skipped: number;
+}
+
+function lineText(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "line" }>,
+): string | null {
+	if (proof.root === "app") return gitShow(ctx.commit, proof.path);
+	if (proof.root === "checkout") {
+		const path = join(ctx.root, proof.path);
+		return existsSync(path) ? readFileSync(path, "utf8") : null;
+	}
+	return mirrorText(ctx, proof.path);
+}
+
+/** A mirror file's text, only when its bytes are the ones the reference compiled. */
+function mirrorText(ctx: ProofContext, path: string): string | null {
+	const full = join(ctx.root, MIRROR, path);
+	if (!existsSync(full)) return null;
+	const text = readFileSync(full, "utf8");
+	return sha256(text) === ctx.sources.get(path) ? text : null;
+}
+
+function mirrorAbsent(ctx: ProofContext): boolean {
+	return !existsSync(join(ctx.root, MIRROR));
+}
+
+function checkLine(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "line" }>,
+): string | null {
+	const text = lineText(ctx, proof);
+	if (text === null)
+		return `${proof.root} file ${proof.path} is missing or differs from the reference`;
+	const line = text.split("\n")[proof.line - 1] ?? "";
+	return line.includes(proof.text)
+		? null
+		: `${proof.path}:${proof.line} does not hold ${JSON.stringify(proof.text)}`;
+}
+
+function checkSearch(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "search" }>,
+): string | null {
+	const found: string[] = [];
+	for (const path of [...ctx.sources.keys()].sort()) {
+		if (!path.startsWith(`${proof.dir}/`) || !path.endsWith(".swift")) continue;
+		const text = mirrorText(ctx, path);
+		if (text === null)
+			return `mirror file ${path} is missing or differs from the reference`;
+		text.split("\n").forEach((line, index) => {
+			if (line.includes(proof.text)) found.push(`${path}:${index + 1}`);
+		});
+	}
+	const want = [...proof.matches].sort().join(", ");
+	return found.join(", ") === want
+		? null
+		: `search for ${proof.text} found [${found.join(", ")}], not [${want}]`;
+}
+
+/** The inventory rule syntax, plus number fields compared by equality. */
+function rowMatches(
+	set: string,
+	where: Record<string, unknown>,
+	row: Row,
+): boolean {
+	const numbers = Object.entries(where).filter(
+		([, value]) => typeof value === "number",
+	);
+	const rest = Object.fromEntries(
+		Object.entries(where).filter(([, value]) => typeof value !== "number"),
+	);
+	if (numbers.some(([field, value]) => row[field] !== value)) return false;
+	return ruleMatches({ set, where: rest as never }, set, row);
+}
+
+function checkRows(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "rows" }>,
+): string | null {
+	const count = setRows(ctx.root, proof.set).filter((row) =>
+		rowMatches(proof.set, proof.where, row),
+	).length;
+	return count === proof.count
+		? null
+		: `${proof.set} has ${count} matching rows, not ${proof.count}`;
+}
+
+function checkField(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "field" }>,
+): string | null {
+	const full = join(ctx.root, proof.path);
+	if (!existsSync(full)) return `${proof.path} is missing`;
+	let value: unknown = JSON.parse(readFileSync(full, "utf8"));
+	for (const key of proof.keys)
+		value = (value as Record<string | number, unknown> | undefined)?.[key];
+	return JSON.stringify(value) === JSON.stringify(proof.equals)
+		? null
+		: `${proof.path} ${proof.keys.join(".")} is ${JSON.stringify(value)}, not ${JSON.stringify(proof.equals)}`;
+}
+
+function usesMirror(proof: Proof): boolean {
+	return (
+		(proof.kind === "line" || proof.kind === "search") &&
+		proof.root === "mirror"
+	);
+}
+
+/** One proof's problem, or null when it holds. */
+export function checkProof(ctx: ProofContext, proof: Proof): string | null {
+	if (usesMirror(proof) && mirrorAbsent(ctx) && ctx.allowMissingMirror) {
+		ctx.skipped++;
+		return null;
+	}
+	switch (proof.kind) {
+		case "line":
+			return checkLine(ctx, proof);
+		case "search":
+			return checkSearch(ctx, proof);
+		case "rows":
+			return checkRows(ctx, proof);
+		case "field":
+			return checkField(ctx, proof);
+		case "command":
+			return proof.command.trim() && proof.output.trim()
+				? null
+				: "command proof without a command or its output";
+		default:
+			return `unknown proof kind ${JSON.stringify((proof as { kind: unknown }).kind)}`;
+	}
+}
+
+const EXECUTED_KINDS = new Set(["rows", "field", "command"]);
+
+function shapeFindings(row: Row, known: Set<string>): Finding[] {
+	const where = String(row.id);
+	const findings: Finding[] = [];
+	const proofs = Array.isArray(row.shown_by) ? (row.shown_by as Proof[]) : [];
+	if (proofs.length === 0)
+		findings.push({
+			where,
+			problem:
+				"no citation, search, row count, field or command shows the defect",
+		});
+	if (
+		row.evidence === "executed" &&
+		!proofs.some((p) => EXECUTED_KINDS.has(p.kind))
+	) {
+		findings.push({
+			where,
+			problem: "executed without a run's output among its proofs",
+		});
+	}
+	findings.push(...idFindings(row, "touches", known));
+	findings.push(...idFindings(row, "links", known));
+	if (typeof row.defect !== "string" || row.defect.trim().length < 20)
+		findings.push({ where, problem: "no defect statement" });
+	return findings;
+}
+
+/** A list of row IDs where every ID names an existing row. */
+function idFindings(row: Row, field: string, known: Set<string>): Finding[] {
+	const where = String(row.id);
+	if (!Array.isArray(row[field])) {
+		return [{ where, problem: `${field} is not a list` }];
+	}
+	return (row[field] as string[])
+		.filter((id) => !known.has(id))
+		.map((id) => ({ where, problem: `${field} names unknown row ${id}` }));
+}
+
+/** Every way a defect row can fail: shape, unknown IDs, and each proof re-checked. */
+export function defectFindings(
+	ctx: ProofContext,
+	rows: Row[],
+	known: Set<string>,
+): Finding[] {
+	const findings: Finding[] = [];
+	if (rows.length === 0)
+		findings.push({ where: "baseline-defects", problem: "no defect rows" });
+	for (const row of rows) {
+		findings.push(...shapeFindings(row, known));
+		for (const proof of Array.isArray(row.shown_by)
+			? (row.shown_by as Proof[])
+			: []) {
+			const problem = checkProof(ctx, proof);
+			if (problem) findings.push({ where: String(row.id), problem });
+		}
+	}
+	return findings;
+}
+
+function countBy(rows: Row[], field: string): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const row of rows)
+		out[String(row[field])] = (out[String(row[field])] ?? 0) + 1;
+	return out;
+}
+
+export function defectOutput(
+	commit: string,
+	rows: Row[],
+): { rowsText: string; recordText: string } {
+	const rowsText = canonicalJsonl(rows);
+	const record = {
+		app_commit: commit,
+		counts: {
+			by_action: countBy(rows, "action"),
+			by_evidence: countBy(rows, "evidence"),
+			by_subject: countBy(rows, "subject"),
+			rows: rows.length,
+		},
+		set_digest: sha256(rowsText),
+	};
+	return { rowsText, recordText: canonicalJson(record) };
+}
+
+export function proofContext(root: string): ProofContext {
+	const sources = new Map<string, string>();
+	for (const row of setRows(root, "source-files")) {
+		// A removed file is absent, and a symlink (`link:<target>`) is searched through its target.
+		const linkOrRemoved =
+			row.origin === "removed" || String(row.sha256).startsWith("link:");
+		if (row.root === "mirror" && !linkOrRemoved)
+			sources.set(String(row.path), String(row.sha256));
+	}
+	return {
+		root,
+		commit: appCommit(root),
+		sources,
+		allowMissingMirror: process.env.YEN_ALLOW_MISSING_VENDOR_TREE === "1",
+		skipped: 0,
+	};
+}
+
+/** Every ID the registry's sets hold, plus extra IDs a later generator in this exit writes. */
+export function knownIds(root: string, extra: string[] = []): Set<string> {
+	return new Set([...allRows(root).keys(), ...extra]);
+}
+
+function main(): void {
+	const check = process.argv.includes("--check");
+	const ctx = proofContext(REPO_ROOT);
+	const prereqIds = PREREQS.map((pre) => `MPR-${pre.key}`);
+	const findings = defectFindings(ctx, DEFECTS, knownIds(REPO_ROOT, prereqIds));
+	for (const finding of findings)
+		console.error(`FAIL ${finding.where}: ${finding.problem}`);
+	const output = defectOutput(ctx.commit, DEFECTS);
+	const stale = writeOrCheck(
+		REPO_ROOT,
+		[
+			[BDF_ROWS, output.rowsText],
+			[BDF_RECORD, output.recordText],
+		],
+		check,
+	);
+	const receipt = `rows=${DEFECTS.length} proofs=${DEFECTS.reduce((n, row) => n + (row.shown_by as Proof[]).length, 0)} mirror_skipped=${ctx.skipped} findings=${findings.length}`;
+	if (findings.length > 0 || (check && stale > 0)) {
+		console.error(`FAIL|baseline-defects|${receipt} stale=${stale}`);
+		process.exit(1);
+	}
+	console.log(
+		`RAN|baseline-defects|${receipt} ${check ? "stale=0" : `written=${stale}`}`,
+	);
+}
+
+if (import.meta.main) main();

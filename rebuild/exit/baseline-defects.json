@@ -1,0 +1,22 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"counts": {
+		"by_action": {
+			"fix": 5,
+			"keep": 3,
+			"operator": 5
+		},
+		"by_evidence": {
+			"executed": 7,
+			"source-inspected": 6
+		},
+		"by_subject": {
+			"app": 5,
+			"library": 1,
+			"release-pipeline": 3,
+			"test-record": 4
+		},
+		"rows": 13
+	},
+	"set_digest": "44208763e145cfe9e7836ea454371cd3dfd51b2ca3f6e02a36d882b56e6047a7"
+}
