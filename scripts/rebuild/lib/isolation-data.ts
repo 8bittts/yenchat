@@ -110,6 +110,10 @@ function mirror(path: string, line: number, text: string): Proof {
 	return { kind: "line", root: "mirror", path, line, text };
 }
 
+function checkout(path: string, line: number, text: string): Proof {
+	return { kind: "line", root: "checkout", path, line, text };
+}
+
 function capture(keys: (string | number)[], equals: unknown): Proof {
 	return { kind: "field", path: CAPTURE, keys, equals };
 }
@@ -120,6 +124,16 @@ const FOUNDATION_PROBE: Proof = {
 		'env -i PATH=/usr/bin:/bin CFFIXED_USER_HOME=<fixture-home> HOME=/var/empty TMPDIR=<scratch>/faketmp /usr/bin/osascript -l JavaScript -e \'ObjC.import("Foundation");var m=$.NSFileManager.defaultManager;["NSHomeDirectory="+$.NSHomeDirectory().js,"homeDirectoryForCurrentUser="+m.homeDirectoryForCurrentUser.path.js,"applicationSupport="+m.URLsForDirectoryInDomains(14,1).objectAtIndex(0).path.js,"caches="+m.URLsForDirectoryInDomains(13,1).objectAtIndex(0).path.js,"temporaryDirectory="+m.temporaryDirectory.path.js].join("\\n")\'',
 	output:
 		"macOS 27.2.1, exit 0:\nNSHomeDirectory=<fixture-home>\nhomeDirectoryForCurrentUser=<fixture-home>\napplicationSupport=<fixture-home>/Library/Application Support\ncaches=<fixture-home>/Library/Caches\ntemporaryDirectory=<the account's per-user temporary folder, not TMPDIR>",
+};
+
+// The form the engine uses (`loginBinary`): login(1) resets HOME from the
+// directory service and keeps CFFIXED_USER_HOME. The output names no path.
+const LOGIN_PROBE: Proof = {
+	kind: "command",
+	command:
+		'env -i PATH=/usr/bin:/bin HOME=/var/empty CFFIXED_USER_HOME=/var/empty TERM=dumb /usr/bin/login -flp "$USER" /bin/sh -c \'printf "%s|%s" "$HOME" "${CFFIXED_USER_HOME:-unset}"\', then HOME compared with the NFSHomeDirectory that dscl reads for the account',
+	output:
+		"macOS 27.2.1, exit 0: HOME equal to the passwd home; CFFIXED_USER_HOME kept (/var/empty)",
 };
 
 const C = {
@@ -142,6 +156,17 @@ const C = {
 	capturedEnvReachesShell: capture(["shell", "environment_names", 9], "P1_OUT"),
 	capturedZdotdirProbe: capture(["launch", "probe_completed"], true),
 	foundation: FOUNDATION_PROBE,
+	loginProbe: LOGIN_PROBE,
+	laneHostDebugId: mirror(
+		"macos/YEN.xcodeproj/project.pbxproj",
+		971,
+		"PRODUCT_BUNDLE_IDENTIFIER = com.yenchat.yen.debug;",
+	),
+	laneSharesDebugDomain: checkout(
+		"_docs/09-quality.md",
+		92,
+		"Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values",
+	),
 	engineUrlForDirectory: mirror(
 		"src/os/macos.zig",
 		126,
@@ -638,7 +663,7 @@ const OWN_SERVICE: Cell = {
 };
 
 const LOGIN_RESETS_HOME =
-	"The engine starts the shell through /usr/bin/login with the account's passwd entry, and login(1) sets HOME from that entry, so a CLI or tool in the fixture shell sees the account's real home unless its own variable moves it.";
+	"The engine starts the shell through /usr/bin/login with the account's passwd entry, and login(1) sets HOME from that entry and keeps CFFIXED_USER_HOME (measured), so a CLI or tool in the fixture shell sees the account's real home unless its own variable moves it, while Foundation code started from that shell still sees the fixture home.";
 
 function host(how: string): Cell {
 	return { mode: "host", how };
@@ -725,15 +750,21 @@ export const PROFILES: Profile[] = [
 			vm: GUEST,
 			second_user: OWN_HOME,
 			shared_mac: override(
-				"Only a Debug build's Dock tile plug-in opens com.yenchat.yen.debug; the release build under test, and the verify copy made from it, open the release domain instead.",
+				"Only a Debug build opens com.yenchat.yen.debug; the release build under test, and the verify copy made from it, open the release domain instead. A native lane's test host is that Debug build, so a lane is not isolated from this domain.",
 				[V.bundleId],
-				[C.dockTileDebugDomain, C.dockTileReleaseDomain, C.verifySetId],
+				[
+					C.dockTileDebugDomain,
+					C.dockTileReleaseDomain,
+					C.verifySetId,
+					C.laneHostDebugId,
+					C.laneSharesDebugDomain,
+				],
 			),
 		},
 		hash: hashRoots("Library/Preferences/com.yenchat.yen.debug.plist"),
 		vm_requirement: null,
 		notes:
-			"The native test host is the Debug bundle; a Debug test run during a capture would change this domain, so the hash also catches a concurrent test run.",
+			"The native test host is the Debug bundle, so on a shared Mac a native lane writes this domain, which the operator's own Debug runs share, and no override isolates it. The capture hashes it, so a concurrent test run fails the capture; the lane tool (`50-native-lanes.ts`) records its own domain's change without failing on it.",
 	},
 	{
 		key: "saved-windows",
@@ -826,7 +857,12 @@ export const PROFILES: Profile[] = [
 			shared_mac: override(
 				`\`yen update\` runs in the fixture shell, where CFFIXED_USER_HOME does not reach $HOME; YEN_UPDATE_STATE_FILE names its file. ${LOGIN_RESETS_HOME}`,
 				[V.updateState],
-				[C.cliUpdateState, C.loginBinary, C.capturedEnvReachesShell],
+				[
+					C.cliUpdateState,
+					C.loginBinary,
+					C.loginProbe,
+					C.capturedEnvReachesShell,
+				],
 			),
 		},
 		hash: hashRoots("Library/Application Support/com.yenchat.yen"),
@@ -1078,7 +1114,13 @@ export const PROFILES: Profile[] = [
 			shared_mac: override(
 				`The app's session folder comes from NSHomeDirectory, which follows CFFIXED_USER_HOME; \`yen sessions\` in the fixture shell uses $HOME unless YEN_SESSIONS_DIR names the folder. ${LOGIN_RESETS_HOME}`,
 				[V.fixedHome, V.sessionsDir],
-				[C.sessionsHome, C.cliSessionsDir, C.loginBinary, C.foundation],
+				[
+					C.sessionsHome,
+					C.cliSessionsDir,
+					C.loginBinary,
+					C.loginProbe,
+					C.foundation,
+				],
 			),
 		},
 		hash: hashRoots(".local/state/yen/zmx"),
@@ -1096,7 +1138,13 @@ export const PROFILES: Profile[] = [
 			shared_mac: override(
 				`The CLI and the command palette read YEN_AGENTS_STATE_DIR and YEN_IDE_STATE_DIR before $HOME. ${LOGIN_RESETS_HOME}`,
 				[V.agentsState, V.ideState],
-				[C.cliAgentsState, C.cliIdeState, C.paletteIdeState, C.loginBinary],
+				[
+					C.cliAgentsState,
+					C.cliIdeState,
+					C.paletteIdeState,
+					C.loginBinary,
+					C.loginProbe,
+				],
 			),
 		},
 		hash: hashRoots(".config/yen"),
@@ -1113,7 +1161,7 @@ export const PROFILES: Profile[] = [
 			shared_mac: notIsolated(
 				"Yazi, lazygit and btop run in the fixture shell and keep their state where upstream puts it.",
 				`No YEN override moves their state. ${LOGIN_RESETS_HOME}`,
-				[C.loginPasswd, C.loginBinary],
+				[C.loginPasswd, C.loginBinary, C.loginProbe],
 			),
 		},
 		hash: hashSkipped(
@@ -1189,6 +1237,7 @@ export const PROFILES: Profile[] = [
 					C.zshRestoresZdotdir,
 					C.capturedZdotdirProbe,
 					C.loginBinary,
+					C.loginProbe,
 					C.bashHistfileHome,
 				],
 			),
@@ -1653,7 +1702,7 @@ export const ACCESSES: Access[] = [
 		when: "yen update reports a version",
 		yen_config_path_covers: false,
 		redirected_by: ["YEN_UPDATE_STATE_FILE"],
-		cites: [C.cliUpdateState, C.loginBinary],
+		cites: [C.cliUpdateState, C.loginBinary, C.loginProbe],
 	},
 	{
 		key: "wallpaper",

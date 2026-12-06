@@ -563,6 +563,11 @@
 					"path": "src/termio/Exec.zig",
 					"root": "mirror",
 					"text": "try args.append(alloc, \"/usr/bin/login\");"
+				},
+				{
+					"command": "env -i PATH=/usr/bin:/bin HOME=/var/empty CFFIXED_USER_HOME=/var/empty TERM=dumb /usr/bin/login -flp \"$USER\" /bin/sh -c 'printf \"%s|%s\" \"$HOME\" \"${CFFIXED_USER_HOME:-unset}\"', then HOME compared with the NFSHomeDirectory that dscl reads for the account",
+					"kind": "command",
+					"output": "macOS 27.2.1, exit 0: HOME equal to the passwd home; CFFIXED_USER_HOME kept (/var/empty)"
 				}
 			],
 			"key": "update-seen",
@@ -1229,12 +1234,12 @@
 			"ISO-class.update-feed"
 		]
 	},
-	"set_digest": "8d255c5374f1f2004d7e245a83829092f11810eb918513d10cd7bac427246d60",
+	"set_digest": "70f5ca32d5047d4b7c48d3460e90e72e60af1cda52360bdfd7692eace4f1808f",
 	"shared_mac_unredirected": [
 		{
 			"id": "ISO-external.file-browser",
 			"mode": "not-isolated",
-			"reason": "No YEN override moves their state. The engine starts the shell through /usr/bin/login with the account's passwd entry, and login(1) sets HOME from that entry, so a CLI or tool in the fixture shell sees the account's real home unless its own variable moves it."
+			"reason": "No YEN override moves their state. The engine starts the shell through /usr/bin/login with the account's passwd entry, and login(1) sets HOME from that entry and keeps CFFIXED_USER_HOME (measured), so a CLI or tool in the fixture shell sees the account's real home unless its own variable moves it, while Foundation code started from that shell still sees the fixture home."
 		},
 		{
 			"id": "ISO-external.ssh-config",
