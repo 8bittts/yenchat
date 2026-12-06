@@ -24,9 +24,15 @@ export interface Summary {
 
 const ORIGINS = new Set(["inherited", "patched", "removed", "yen-owned"]);
 
+/** A file differs from upstream when its bytes or its path do. */
+export function differsFromUpstream(row: Row): boolean {
+	return row.origin !== "inherited" || row.upstream_path !== row.path;
+}
+
 /**
- * Every row has an origin; every file that is not inherited names a mechanism.
- * An inherited file may still name one: a rename, or an edit a later step undid.
+ * Every row has an origin; every file that differs from upstream, in bytes or
+ * in path, names a mechanism. An unchanged file may still name one: an edit a
+ * later step undid.
  */
 export function originProblems(sources: Row[]): string[] {
 	const problems: string[] = [];
@@ -34,7 +40,7 @@ export function originProblems(sources: Row[]): string[] {
 		if (!ORIGINS.has(String(row.origin)))
 			problems.push(`${row.path}: no origin`);
 		const mechanisms = row.mechanisms as string[];
-		if (row.origin !== "inherited" && mechanisms.length === 0)
+		if (differsFromUpstream(row) && mechanisms.length === 0)
 			problems.push(`${row.path}: unattributed difference`);
 	}
 	return problems;

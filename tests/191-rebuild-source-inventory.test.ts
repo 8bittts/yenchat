@@ -61,6 +61,7 @@ function git(args: string[], input?: string): Buffer {
 const reference = readJson<{
 	app: { commit: string };
 	engine: { commit: string };
+	release: { record_commit: string; record_path: string };
 }>("rebuild/reference.json");
 const summary = readJson<Summary>("rebuild/source-inventory.json");
 const sources = readRows("source-files");
@@ -231,6 +232,20 @@ describe("negative controls: each check fails on a broken copy", () => {
 		);
 	});
 
+	test("a renamed file without a mechanism fails, though its bytes are upstream's", () => {
+		const renamed = sources.find(
+			(r) => r.origin === "inherited" && r.upstream_path !== r.path,
+		) as Row;
+		expect(renamed).toBeDefined();
+		expect((renamed.mechanisms as string[]).length).toBeGreaterThan(0);
+		const broken = sources.map((r) =>
+			r === renamed ? { ...r, mechanisms: [] } : r,
+		);
+		expect(originProblems(broken)).toEqual([
+			`${renamed.path}: unattributed difference`,
+		]);
+	});
+
 	test("a mechanism without a change-input row fails", () => {
 		const broken = [
 			...sources,
@@ -314,16 +329,30 @@ describe("negative controls: each check fails on a broken copy", () => {
 });
 
 // The generated tree is untracked. It is the inventory's input only at the
-// reference engine pin with unchanged pipeline inputs; then it must match.
+// reference engine pin, with the pipeline inputs and the release record as the
+// replay read them; then it must match.
 const mirror = join(repoRoot, "yen-terminal/ghostty");
+// The replay runs the overlay pipeline, which loads its shared scripts from
+// scripts/lib. The whole folder counts, so a new helper cannot be missed; the
+// rebuild's own libraries live there too and are not pipeline inputs.
 const PIPELINE = [
 	"yen-terminal",
-	"scripts/lib/overlay-phases",
-	"scripts/lib/patches",
-	"scripts/lib/overlay-patch-plan.json",
+	"scripts/lib",
+	":(exclude,glob)scripts/lib/rebuild-*.ts",
 	"scripts/10-update-ghostty.sh",
 	"scripts/02-sync-versions.sh",
 ];
+
+function changedSince(commit: string, paths: string[]): boolean {
+	const diff = spawnSync(
+		"git",
+		["diff", "--quiet", commit, "HEAD", "--", ...paths],
+		{ cwd: repoRoot },
+	);
+	if (diff.status !== 0 && diff.status !== 1)
+		throw new Error(`git diff of ${paths[0]} since ${commit} failed`);
+	return diff.status === 1;
+}
 
 function mirrorState(): string {
 	if (!existsSync(mirror)) return "absent";
@@ -333,14 +362,14 @@ function mirrorState(): string {
 	);
 	if (!baseline.includes(`upstream_commit=${reference.engine.commit}\n`))
 		return "other pin";
-	const diff = spawnSync(
-		"git",
-		["diff", "--quiet", reference.app.commit, "HEAD", "--", ...PIPELINE],
-		{ cwd: repoRoot },
-	);
-	if (diff.status === 1) return "pipeline changed";
-	if (diff.status !== 0)
-		throw new Error("git diff of the pipeline inputs failed");
+	if (changedSince(reference.app.commit, PIPELINE)) return "pipeline changed";
+	// The version sync stamps the release record into the generated project.
+	if (
+		changedSince(reference.release.record_commit, [
+			reference.release.record_path,
+		])
+	)
+		return "other release";
 	return "reference";
 }
 

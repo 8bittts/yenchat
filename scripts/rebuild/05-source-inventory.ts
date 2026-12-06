@@ -42,6 +42,7 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
+import { differsFromUpstream } from "./lib/inventory-checks";
 import {
 	changeRow,
 	isOverlayCopy,
@@ -277,7 +278,11 @@ function mirrorSourceRows(
 	for (const [path, sha] of finalTree) {
 		const origin = originOf(sha, present.get(path), pristine);
 		const pathUnits = units.units.get(path);
-		if (!pathUnits && origin.origin === "inherited") {
+		// An unchanged file the build did not read needs no row. A renamed one
+		// does: its path is a difference from upstream.
+		const unchanged =
+			origin.origin === "inherited" && origin.upstream_path === path;
+		if (!pathUnits && unchanged) {
 			inheritedUncompiled += 1;
 			continue;
 		}
@@ -1018,8 +1023,7 @@ function summarize(input: SummaryInput): Record<string, unknown> {
 	);
 	const unattributed = mirrorSources
 		.filter(
-			(r) =>
-				r.origin !== "inherited" && (r.mechanisms as string[]).length === 0,
+			(r) => differsFromUpstream(r) && (r.mechanisms as string[]).length === 0,
 		)
 		.map((r) => String(r.path));
 	return {

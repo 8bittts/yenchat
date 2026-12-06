@@ -36,7 +36,7 @@
 			"zmx-patch": 9
 		},
 		"sources_by_origin": {
-			"mirror:inherited": 621,
+			"mirror:inherited": 628,
 			"mirror:patched": 674,
 			"mirror:removed": 12,
 			"mirror:yen-owned": 378,
@@ -51,9 +51,9 @@
 	},
 	"script": "scripts/rebuild/05-source-inventory.ts",
 	"sets": {
-		"rebuild/rows/change-inputs.jsonl": "b2ea3d8012753165fed9a2438ed6a4327cf58e6df84ede4b8fcbc6f92413b341",
+		"rebuild/rows/change-inputs.jsonl": "7612ee202ecd286e5984260e9c539b2b34e0dcb55b5f67d92da238da5ff42751",
 		"rebuild/rows/source-dependencies.jsonl": "a2bf97c4b7c5efcb0638eb8c20e2e7869c87b666ad07b13418f77a6ebbbffc27",
-		"rebuild/rows/source-files.jsonl": "cd4ea696e84f45bc22e44b04b400d9e4ae80d7b6f363916faa6fadc5529a47b9"
+		"rebuild/rows/source-files.jsonl": "d1124cbe2d5afe559870e38ab4068a7d1b665788b191e1ea892a85934b9f6a82"
 	},
 	"trace": {
 		"changing_steps": 161,
@@ -70,7 +70,7 @@
 			"zig-pkg"
 		],
 		"files": 6387,
-		"inherited_not_compiled": 4714,
+		"inherited_not_compiled": 4707,
 		"listing_sha256": "26d4906de8fec791df9d58b71ed3f3325e33a8c143356fa71626ce8ad2f563ed",
 		"pristine_files": 6021
 	},

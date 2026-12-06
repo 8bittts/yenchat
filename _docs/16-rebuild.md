@@ -50,7 +50,7 @@ Any other row needs a non-empty `fixture` and `expected` and a `check`.
 A `pass` or `fail` needs `candidate_evidence`.
 `reference_evidence` and `candidate_evidence` are a path or receipt, or `null` while nothing has run.
 
-The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle inventory as `inventory`, the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
+The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle facts as `record` sets with their dispositions in a later `inventory` set, the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
 
 ## IDs
 
@@ -72,6 +72,8 @@ Never reuse a retired ID for another thing.
 It fails on a missing registry, a missing or empty set, a non-canonical or out-of-order line, a duplicate ID, an unknown kind, label or enum value, a missing field, an owner that is not an existing owner doc, and any file under `rebuild/` that holds a home path, a temporary-folder path or an email address.
 It also fails on the machine's user or host name in a line the checkout adds to `origin/main`.
 A line the default branch already holds is exempt, so a clean checkout passes for any login name; a generator checks its whole output for those names before it writes a file.
+The user names are the login, the `USER` and `LOGNAME` variables and the home folder's name, so a generator started from an empty environment still checks the real login.
+An image scale file name (`icon_16@2x.png`) and a gettext catalog name (`sr@latin.po`) are not email addresses.
 A checkout with no `origin/main` has every line checked.
 
 ## The reference record
@@ -119,7 +121,7 @@ What the build read comes from the build's own records:
 - Xcode: the build description `macos/build/XCBuildData/<id>.xcbuilddata/manifest.json`, each target's `SwiftFileList` and the compilers' `.d` files; an engine header copied into `macos/build/ReleaseLocal/include` maps to the `include/` file it is a byte copy of.
 - Zig: every manifest in `.zig-cache/h` and `.yen-zig-global-cache/h`; each input's content digest (SipHash-128-1-3, `scripts/rebuild/lib/zig-cache.ts`) is recomputed from the file on disk and must match.
 
-`source-files` (`SRC`) has a row for each compiled or project-input file, each file that is not byte-identical to upstream, each upstream file the pipeline removed, each thumbnailer source (`root` `repo`) and each zmx source file the vendor patch changes (`root` `zmx`).
+`source-files` (`SRC`) has a row for each compiled or project-input file, each file whose bytes or path differ from upstream, each upstream file the pipeline removed, each thumbnailer source (`root` `repo`) and each zmx source file the vendor patch changes (`root` `zmx`).
 `origin` is `inherited` (same bytes as the pristine upstream file it descends from, possibly renamed), `patched`, `yen-owned` (no upstream ancestor) or `removed`.
 `mechanisms` names the change inputs that touched the file: `overlay:<path>`, `patch:<plan key>`, `step:<phase file>:<line>` for an inline edit, `vendor:neutralize-agent-files`, `vendor:version-sync`, `helper:<tool>` or `zmx-patch:<file>#<n>`.
 A row for a test-target file the release build does not compile is `source-inspected`, from the target's synchronized folder.
@@ -138,7 +140,8 @@ A path Xcode did not produce, or one that changed after Xcode, is produced by th
 `bundle-info-plist` (`PLK`) and `bundle-entitlements` (`ENT`) hold a value digest per key, never the value, compared with the source plist, the Xcode build settings and the pristine upstream file; a key upstream has and the release lacks is `removed`.
 
 `tests/191` checks the committed sets offline against git objects at `app.commit` and the captures.
-When `yen-terminal/ghostty` exists, `.ghostty-baseline` names the engine pin and the pipeline inputs at `HEAD` equal `app.commit`, it also requires the tree to match every source row and the listing digest, so a drifted tree fails instead of skipping.
+When `yen-terminal/ghostty` exists, `.ghostty-baseline` names the engine pin, the pipeline inputs at `HEAD` equal `app.commit` and the release record equals `release.record_commit`, it also requires the tree to match every source row and the listing digest, so a drifted tree fails instead of skipping.
+The pipeline inputs are `yen-terminal/`, the two release scripts the replay runs and all of `scripts/lib/` except the rebuild's own `rebuild-*.ts`, because the overlay pipeline loads its helpers from that folder.
 
 ## Regenerate
 
