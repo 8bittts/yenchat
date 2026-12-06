@@ -135,6 +135,18 @@ Manual utilities, outside the release and vendor gates:
 | `manual/35-verify-remote-attach-loopback.sh`                                   | Remote attach against a loopback sshd (`_docs/09-quality.md`)    |
 | `manual/36-check-zmx-shutdown.sh [--runs N]`                                   | zmx daemons exit cleanly at session end (`_docs/09-quality.md`)  |
 
+## Rebuild
+
+Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance data; `_docs/16-rebuild.md` owns the schema and the run order.
+
+| Script                                                               | Purpose                                                                                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rebuild/01-capture-artifact.ts --work <dir>`                        | Downloads the release DMG, requires its SHA-256, and records its bundle facts and path list                                                                |
+| `rebuild/02-reference-record.ts --work <dir> --ghostty-repo <clone>` | Writes `rebuild/reference.json` from git at the reference commits, the verified engine archive, the latest `libghostty-vt` release and the local toolchain |
+| `rebuild/03-upstream-vt-commits.ts --ghostty-repo <clone>`           | Lists upstream commits between the `libghostty-vt` tag and the engine pin that touch the VT paths                                                          |
+| `rebuild/04-capture-runtime.ts --work <dir>`                         | Provisional runtime capture of the signed verify copy against a synthetic fixture; `--control <seconds>` only hashes the operator state twice              |
+| `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
+
 ## Shared Library (`scripts/lib/`)
 
 `overlay-phases/`, `build-release-phases/`, `bundle-resource-phases/`, and `finalize-build-phases/` hold the ordered pipeline steps.
@@ -158,6 +170,7 @@ Their orchestrators and shared-state contracts are described in `_docs/05-infras
 | `workflow-lock.sh`                                                                                                                                  | The shared vendor, build-release and finalize-build lock described below                                                             |
 | `non-concurrency-utils.sh`, `privileged-surface-utils.sh`                                                                                           | Warning-allowlist metadata validation and the privileged-action surface diff for the component gates                                 |
 | `verify-signed-file.sh`, `zip-notify.sh`                                                                                                            | Signature check on a release file; `/update-yen` milestone notifications                                                             |
+| `rebuild-data.ts`, `rebuild-reference.ts`                                                                                                           | Rebuild data validator and canonical JSON; reference drift and upstream coverage checks                                              |
 | `web-build-id.ts`                                                                                                                                   | Content-derived Next build ID for `next.config.ts`                                                                                   |
 | `version-utils.sh`                                                                                                                                  | The only source of derived version values                                                                                            |
 | `signing-constants.sh`, `signature-utils.sh`, `release-constants.sh`, `mount-utils.sh`                                                              | Signing identity, Ed25519 and arm64-only checks, release URLs, stale DMG mounts                                                      |

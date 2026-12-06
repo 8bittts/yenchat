@@ -1,0 +1,100 @@
+// Process, git and download helpers for the rebuild capture scripts.
+// Every helper fails closed: a non-zero exit or a digest mismatch throws.
+
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { join, relative } from "node:path";
+import { sha256 } from "../../lib/rebuild-data";
+
+export const REPO_ROOT = realpathSync(join(import.meta.dir, "../../.."));
+
+export interface RunResult {
+	status: number | null;
+	stdout: string;
+	stderr: string;
+}
+
+export function run(
+	cmd: string,
+	args: string[],
+	options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string } = {},
+): RunResult {
+	const result = spawnSync(cmd, args, {
+		cwd: options.cwd ?? REPO_ROOT,
+		env: options.env ?? process.env,
+		input: options.input,
+		encoding: "utf8",
+		maxBuffer: 256 * 1024 * 1024,
+	});
+	if (result.error) throw result.error;
+	return {
+		status: result.status,
+		stdout: result.stdout ?? "",
+		stderr: result.stderr ?? "",
+	};
+}
+
+/** Run and return stdout; any non-zero exit throws with the command's stderr. */
+export function mustRun(
+	cmd: string,
+	args: string[],
+	options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): string {
+	const result = run(cmd, args, options);
+	if (result.status !== 0) {
+		throw new Error(
+			`${cmd} ${args.join(" ")} exited ${result.status}: ${result.stderr.trim()}`,
+		);
+	}
+	return result.stdout;
+}
+
+export function git(args: string[], cwd: string = REPO_ROOT): string {
+	return mustRun("git", args, { cwd }).trim();
+}
+
+/** A file as it is at a commit, read from git rather than the working tree. */
+export function gitShow(commit: string, path: string): string {
+	return mustRun("git", ["show", `${commit}:${path}`]);
+}
+
+/** A fresh, empty directory under the scratch work directory. */
+export function freshDir(work: string, label: string): string {
+	return mkdtempSync(join(work, `${label}-`));
+}
+
+/** The scratch work directory must exist and sit outside the repository. */
+export function checkWorkDir(work: string | undefined): string {
+	if (!work) throw new Error("--work <scratch directory> is required");
+	const real = realpathSync(work);
+	if (!relative(REPO_ROOT, real).startsWith("..")) {
+		throw new Error("--work must be outside the repository");
+	}
+	return real;
+}
+
+/** Download over HTTPS into a new directory and require the expected digest. */
+export function download(
+	url: string,
+	work: string,
+	label: string,
+	expectedSha256?: string,
+): { path: string; sha256: string; bytes: number } {
+	const dir = freshDir(work, label);
+	const name = url.split("/").pop() || "download";
+	const path = join(dir, name);
+	mustRun("curl", ["-fsSL", "--proto", "=https", "-o", path, url]);
+	const data = readFileSync(path);
+	const digest = sha256(data);
+	if (expectedSha256 && digest !== expectedSha256) {
+		throw new Error(
+			`${name}: sha256 ${digest} does not match ${expectedSha256}`,
+		);
+	}
+	return { path, sha256: digest, bytes: data.length };
+}
+
+export function argValue(name: string): string | undefined {
+	const index = process.argv.indexOf(name);
+	return index >= 0 ? process.argv[index + 1] : undefined;
+}

@@ -1,0 +1,69 @@
+// Synthetic fixture for the runtime capture: a short fixture home with a
+// scratch engine config, and a zsh startup that records what the shell sees
+// once shell integration has loaded. Nothing here reads the operator's files.
+
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// A Unix socket path holds at most 103 bytes, so the fixture home is short.
+const FIXTURE_PARENT = "/tmp";
+
+const CONFIG = `# Synthetic reference-capture config.
+window-save-state = never
+confirm-close-surface = false
+`;
+
+// Runs once at the first prompt. It writes only under $P1_OUT, asks the
+// terminal for its identity over its own tty (XTVERSION, DA1 and DA2), then
+// replaces the shell with a sleep so a stray keystroke runs nothing.
+const ZSHRC = `HISTFILE="$ZDOTDIR/.zsh_history"
+_p1_query() {
+  local name=$1 query=$2 stop=$3 reply="" c
+  print -rn -- "$query" > /dev/tty
+  while read -s -t 2 -k 1 c < /dev/tty; do
+    reply+=$c
+    [[ $c == "$stop" ]] && break
+  done
+  print -r -- "$name=$(print -rn -- "$reply" | od -An -tx1 | tr -d ' \\n')" >> "$P1_OUT/replies.txt"
+}
+_p1_probe() {
+  [[ -e "$P1_OUT/done" ]] && return
+  {
+    print -r -- "zsh_version=$ZSH_VERSION"
+    print -r -- "pid=$$"
+    print -r -- "ppid=$PPID"
+    print -r -- "tty=$(tty)"
+    print -r -- "login=$([[ -o login ]] && print 1 || print 0)"
+    print -r -- "interactive=$([[ -o interactive ]] && print 1 || print 0)"
+    print -r -- "yen_precmd=\${+functions[_yen_precmd]}"
+    print -r -- "columns=$COLUMNS"
+    print -r -- "lines=$LINES"
+  } > "$P1_OUT/shell.txt"
+  env > "$P1_OUT/env.txt"
+  _p1_query xtversion $'\\e[>0q' '\\'
+  _p1_query da1 $'\\e[c' c
+  _p1_query da2 $'\\e[>c' c
+  : > "$P1_OUT/done"
+  # Stray keystrokes after the probe reach a sleep, never a shell.
+  exec /bin/sleep 600
+}
+precmd_functions+=(_p1_probe)
+`;
+
+export interface Fixture {
+	home: string;
+	zdotdir: string;
+	out: string;
+}
+
+export function makeFixture(): Fixture {
+	const home = mkdtempSync(join(FIXTURE_PARENT, "yp1-"));
+	const support = join(home, "Library/Application Support/com.yenchat.yen");
+	const zdotdir = join(home, "zdot");
+	const out = join(home, "out");
+	for (const dir of [support, zdotdir, out])
+		mkdirSync(dir, { recursive: true });
+	writeFileSync(join(support, "config.yen"), CONFIG);
+	writeFileSync(join(zdotdir, ".zshrc"), ZSHRC);
+	return { home, zdotdir, out };
+}
