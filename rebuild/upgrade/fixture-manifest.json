@@ -1,0 +1,1307 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"block_source": "yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift",
+	"counts": {
+		"covered_rows": 85,
+		"entries": 53,
+		"partial": 4,
+		"phase2": 14,
+		"written": 67
+	},
+	"coverage": {
+		"UPS-app-support.backgrounds": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/backgrounds/fixture.png"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-app-support.scratchpad": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/scratchpad.txt"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-app-support.wallpaper-media": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4"
+			],
+			"keys": [],
+			"status": "partial",
+			"steps": [
+				"The fixture file is a placeholder, not a playable video; to check playback, replace it with any short H.264 clip of your own under the same name before the run.",
+				"A Photos or Finder wallpaper needs bookmark data, which only macOS can create: in 1.313 pick a local video for one desktop, quit, and export the desktopFiles array with `defaults export com.yenchat.yen -`."
+			]
+		},
+		"UPS-config.app-support": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/config.yen"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-config.custom-icon": {
+			"files": [
+				".config/yen/YEN.icns"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-config.includes": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/fixture-extra.yen"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-config.legacy": {
+			"files": [
+				"Library/Application Support/com.yenchat.yen/config",
+				".config/yen/config"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-config.themes": {
+			"files": [
+				".config/yen/themes/fixture-theme"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-config.xdg": {
+			"files": [
+				".config/yen/config.yen"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-external.ai-tool-logs": {
+			"files": [
+				".claude/projects/fixture-project/fixture-session.jsonl",
+				".codex/sessions/fixture.jsonl"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-external.claude-binary": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Executable of another tool; the fixture places none, and the check is that the upgrade writes nothing under .claude/local or .local/bin."
+			]
+		},
+		"UPS-external.file-browser": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Run the bundled file browser once in 1.313 and list where Yazi writes its state before and after the upgrade."
+			]
+		},
+		"UPS-external.ssh-config": {
+			"files": [
+				".ssh/config"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-home.agents": {
+			"files": [
+				".config/yen/agents/timeline.log"
+			],
+			"keys": [],
+			"status": "partial",
+			"steps": [
+				"With HOME set to the fixture home, run the 1.313 bundle's `Contents/Resources/bin/yen agents` session and note commands once in a scratch repository.",
+				"Copy the files it writes under .config/yen/agents/{sessions,notes,workspaces} into the fixture with invented names."
+			]
+		},
+		"UPS-home.claude-statusline-block": {
+			"files": [
+				".claude/settings.json",
+				".claude/statusline.sh"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-home.ide-records": {
+			"files": [
+				".config/yen/ide/timeline.log"
+			],
+			"keys": [],
+			"status": "partial",
+			"steps": [
+				"With HOME set to the fixture home, run the 1.313 bundle's `yen ide verify`, `yen ide history` and `yen ide profile` once in a scratch repository.",
+				"Copy the files written under .config/yen/ide/{history,profiles,evidence,verify} into the fixture with invented names."
+			]
+		},
+		"UPS-home.ide-trust": {
+			"files": [
+				".config/yen/ide/trusted-workflow-projects",
+				".config/yen/ide/trusted-share-projects",
+				".config/yen/ide/trusted-lsp-projects",
+				".config/yen/ide/trusted-env-projects",
+				".config/yen/ide/trusted-devcontainer-projects",
+				".config/yen/ide/trusted-debug-projects"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-home.install-location": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Install the signed 1.313 DMG into /Applications on the disposable user before the upgrade."
+			]
+		},
+		"UPS-home.remote-terminfo": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Written on a remote Mac; the second-Mac remote attach run checks it."
+			]
+		},
+		"UPS-home.shell-startup": {
+			"files": [
+				".zshrc",
+				".bashrc"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-keychain.cursor-plan": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"On a disposable user, connect an invented Cursor key in 1.313's token menu, then check `security find-generic-password -s com.yenchat.yen.token-usage -a cursor-plan` finds the item without printing it."
+			]
+		},
+		"UPS-pref.NSWindowLastPosition": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"NSWindowLastPosition"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.SecureInput": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"SecureInput"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.TerminalDefaultLevel": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"In 1.313 on a disposable user, choose Window > Float on Top, then Use as Default.",
+				"Quit YEN and run `defaults export com.yenchat.yen -`, then record the type and bytes stored under TerminalDefaultLevel.",
+				"Add the captured value to the fixture builder with its exact plist type."
+			]
+		},
+		"UPS-pref.YENNotificationBannerWhenFocused": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"YENNotificationBannerWhenFocused"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.YENNotificationDelivery.any": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"YENNotificationDeliveryBuild",
+				"YENNotificationDeliveryGeneral",
+				"YENNotificationDeliveryUsage"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.YENNotificationSound.any": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"YENNotificationSoundBuild",
+				"YENNotificationSoundGeneral",
+				"YENNotificationSoundUsage"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.YENNotificationSoundWhenFocused": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"YENNotificationSoundWhenFocused"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.YENNotificationVolume.any": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"YENNotificationVolumeBuild",
+				"YENNotificationVolumeGeneral",
+				"YENNotificationVolumeUsage"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.backgroundImage.scope": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.backgroundImage.scope"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.browser.splitEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.browser.splitEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.browser.terminalLinkCaptureEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.browser.terminalLinkCaptureEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.dictationLiveTranscriptPreviewEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.dictationPaused": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.dictationPaused"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.dictationSelectedInputDeviceUID": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.dictationSelectedInputDeviceUID"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.dictationTranslateTargetLanguage": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.dictationTranslateTargetLanguage"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.hasCompletedSetup": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.hasCompletedSetup"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.hasDismissedSetup": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.hasDismissedSetup"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.movingWallpaper.desktopFiles": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.movingWallpaper.desktopFiles"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.movingWallpaper.enabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.movingWallpaper.enabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.movingWallpaper.isMuted": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.movingWallpaper.isMuted"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.movingWallpaper.persistenceSchemaVersion": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.movingWallpaper.wallpaperMode": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.movingWallpaper.wallpaperMode"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.paneStyle": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.paneStyle"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.persistentSessionOrphanGraceSeconds": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.persistentSessionOrphanGraceSeconds"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.persistentSessionReaperIntervalSeconds": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.persistentSessionReaperIntervalSeconds"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.persistentSessions": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.persistentSessions"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.scratchpadEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.scratchpadEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.scratchpadSize": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.scratchpadSize"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.showTokenUsage": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.showTokenUsage"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.splitPaneLabelsEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.splitPaneLabelsEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tabSidebarEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tabSidebarEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tabSidebarPersistentVisible": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tabSidebarPersistentVisible"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tabSidebarPresentationMode": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tabSidebarPresentationMode"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tokenUsage.cursorPlan": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tokenUsage.cursorPlan"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tokenUsage.display": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tokenUsage.display"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tokenUsage.firedLimitAlerts": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tokenUsage.firedLimitAlerts"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tokenUsage.limitAlerts": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tokenUsage.limitAlerts"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.tokenUsage.twoColumns": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.tokenUsage.twoColumns"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.translateOnDictateEnabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.translateOnDictateEnabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.aura": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.aura"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.auraColor": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.auraColor"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.auraPulse": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.auraPulse"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.colorMode": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.colorMode"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.enabled": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.enabled"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.focusedPalette": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.focusedPalette"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.radius": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.radius"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.scope": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.scope"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.spark": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.spark"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.sparkSpeed": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.sparkSpeed"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.unfocusedPalette": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.unfocusedPalette"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-pref.com.yenchat.yen.windowBorder.width": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [
+				"com.yenchat.yen.windowBorder.width"
+			],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-prefs.debug-domain": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.debug.plist"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": [
+				"Import it with `defaults import com.yenchat.yen.debug <file>` on the disposable user."
+			]
+		},
+		"UPS-prefs.domain": {
+			"files": [
+				"Library/Preferences/com.yenchat.yen.plist"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": [
+				"On a disposable macOS user with 1.313 installed and quit, run `defaults import com.yenchat.yen <fixture-home>/Library/Preferences/com.yenchat.yen.plist`; CFPreferences ignores $HOME, so the file is never copied into place."
+			]
+		},
+		"UPS-prefs.system-dock-trackpad": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Record `defaults export com.apple.dock -` and the global domain digests before and after the upgrade."
+			]
+		},
+		"UPS-prefs.system-hotkeys": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Record `defaults export com.apple.symbolichotkeys -` digests before and after the upgrade."
+			]
+		},
+		"UPS-prefs.system-screencapture": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Record `defaults export com.apple.screencapture -` digests before and after the upgrade."
+			]
+		},
+		"UPS-restoration.saved-state": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"In 1.313 on a disposable user with `window-save-state = always`, open two windows, one with a vertical split and a pane label, one Quick Terminal and one remote pane.",
+				"Quit with Cmd+Q, then copy $HOME/Library/Saved Application State/com.yenchat.yen.savedState into the capture folder outside the repository; AppKit encrypts data.data, so only its digest and size are recorded."
+			]
+		},
+		"UPS-session.binaries": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"Open one pane with Keep Sessions Running on in 1.313, then list .local/state/yen/zmx/bin and record the zmx-<sha256> name and the bundled zmx digest."
+			]
+		},
+		"UPS-session.records": {
+			"files": [
+				".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
+				".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx"
+			],
+			"keys": [],
+			"status": "partial",
+			"steps": [
+				"The `.tty` record is written by the zmx daemon while a session runs; capture it with the live session (UPG-live-session)."
+			]
+		},
+		"UPS-session.socket-dir": {
+			"files": [
+				".local/state/yen/zmx"
+			],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"A socket exists only while a zmx daemon runs; the live-session check (UPG-live-session) starts one under 1.313."
+			]
+		},
+		"UPS-state.crash": {
+			"files": [
+				".local/state/yen/crash/fixture.yencrash"
+			],
+			"keys": [],
+			"status": "written",
+			"steps": []
+		},
+		"UPS-system.delivered-notifications": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"In 1.313, post a notification from a pane with `printf '\\e]9;fixture\\a'`, leave it in Notification Center, upgrade, then click it."
+			]
+		},
+		"UPS-system.grants": {
+			"files": [],
+			"keys": [],
+			"status": "phase2",
+			"steps": [
+				"On a disposable user, grant 1.313 microphone, speech recognition, accessibility and notifications and turn on Launch at Login, then list them with `tccutil` and `sfltool dumpbtm` before and after the upgrade."
+			]
+		}
+	},
+	"entries": [
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".bashrc",
+			"sha256": "268fd3772e7d3b8acf0c8333fa502b149c436f332964a93be02ef4e1f69ca211",
+			"size": 39
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".claude",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".claude/projects",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".claude/projects/fixture-project",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".claude/projects/fixture-project/fixture-session.jsonl",
+			"sha256": "ca865ede499b333da0e35d04567b7e372714ad00d5f6445b5259da2b81ffed0b",
+			"size": 46
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".claude/settings.json",
+			"sha256": "132a82c76b2a0a3faf79af80b52898978096482b98aca169c068909cbec49fbc",
+			"size": 95
+		},
+		{
+			"kind": "file",
+			"mode": "0755",
+			"path": ".claude/statusline.sh",
+			"sha256": "a26fe28d665111c94717bee9004f2423f2a86fead849b58ea2ed315aa1eafd58",
+			"size": 1192
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".codex",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".codex/sessions",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".codex/sessions/fixture.jsonl",
+			"sha256": "2b9b8e8c7748cfc6cb39a84aa6c514dffe95258f9b7d729818dcd85005f048fd",
+			"size": 19
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".config",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".config/yen",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/YEN.icns",
+			"sha256": "c49e021aab41a6af737c4c27183777779bcbb6376dcc50a11b09bde5958ff691",
+			"size": 86
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".config/yen/agents",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/agents/timeline.log",
+			"sha256": "62768f767cff2503d85d03e02934662a8f7852b6542b322b9837c1992ebb92e3",
+			"size": 71
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/config",
+			"sha256": "8ce33a1f6035abeea33a1017aad6b4354269c25e569388db6a067d1f15761cb8",
+			"size": 34
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/config.yen",
+			"sha256": "8f24fc89ddcc9c9635ad114792648415decf023bfbc0929e6a0016f946623e54",
+			"size": 58
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".config/yen/ide",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/timeline.log",
+			"sha256": "9a0f889273b8886a488fb45ad9210422a8181107d769f4df12a79240e8e86388",
+			"size": 70
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-debug-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-devcontainer-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-env-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-lsp-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-share-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/ide/trusted-workflow-projects",
+			"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+			"size": 31
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".config/yen/themes",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".config/yen/themes/fixture-theme",
+			"sha256": "a668d012fa5b1bb983c232916fb0a72eef2f65d618577fd82e5b9a138fb885da",
+			"size": 105
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".local",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".local/state",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".local/state/yen",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": ".local/state/yen/crash",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": ".local/state/yen/crash/fixture.yencrash",
+			"sha256": "bc996873e00dcf8c4547daad89db398d8ce13596d72e58f7fc21da8937243930",
+			"size": 23
+		},
+		{
+			"kind": "directory",
+			"mode": "0700",
+			"path": ".local/state/yen/zmx",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
+			"sha256": "fa2920f9d7d4f4f692eafbc6a3019d72d6593ce587a884c1d35bd0c41c28e521",
+			"size": 43
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
+			"sha256": "02611f0a1f305f93becea967ce71c947dcf941c03f1fa1ad22230a516a669f8d",
+			"size": 99
+		},
+		{
+			"kind": "directory",
+			"mode": "0700",
+			"path": ".ssh",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": ".ssh/config",
+			"sha256": "559b3e8b6a3274ea539641ff01293086a095a6e6a06d1636e7d2a611cb9eb745",
+			"size": 51
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": ".zshrc",
+			"sha256": "eec9d2cb24c2ea90cceefc73a5027d352610f18e62882440c12b4200086af6c6",
+			"size": 37
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Application Support",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Application Support/com.yenchat.yen",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+			"sha256": "e243abcb9fbff67e3bd6d5c90ed19761cf8bbd6d99d720422d4617978b2c9b4b",
+			"size": 25
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Application Support/com.yenchat.yen/backgrounds",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
+			"sha256": "8cf8513dd0fb04730604640ba5a61a5277b0bb0f3f446b5047b7ad17438e0732",
+			"size": 70
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/config",
+			"sha256": "8af10cda1d0cd12c54e9a7e54050bd9b85a4ee4dc5ce277531431c97977d3fc9",
+			"size": 72
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/config.yen",
+			"sha256": "f79680fccfdce0893f8eba3590bb0bffbdecd030c03af345b467d19b5584d794",
+			"size": 325
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/fixture-extra.yen",
+			"sha256": "381de21ca5925682827374b9d91c43b8a1a55080addea26939ee135a562d4f2f",
+			"size": 19
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
+			"path": "Library/Application Support/com.yenchat.yen/scratchpad.txt",
+			"sha256": "cffebb68937596f18dd68631dedd646eb5e299d43dab6b8405cf5dd4c1ca6b77",
+			"size": 35
+		},
+		{
+			"kind": "directory",
+			"mode": "0755",
+			"path": "Library/Preferences",
+			"sha256": "",
+			"size": 0
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": "Library/Preferences/com.yenchat.yen.debug.plist",
+			"sha256": "697af18f419b8d8df320181fd3577f1ea483a205eae843d9edaf2b819d470689",
+			"size": 256
+		},
+		{
+			"kind": "file",
+			"mode": "0600",
+			"path": "Library/Preferences/com.yenchat.yen.plist",
+			"sha256": "3b4cb3320e29ad30c3f5f1316e7d112873731fe36973959e1ee86863e2ddc446",
+			"size": 4695
+		}
+	],
+	"manifest_digest": "b18250d47208f662b5c09a3902a1d5635050903e7c106740ee1a3f2c5670b26d"
+}
