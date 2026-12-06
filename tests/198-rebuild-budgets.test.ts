@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -8,7 +9,12 @@ import {
 	sha256,
 	validateRowSetFile,
 } from "../scripts/lib/rebuild-data";
-import { limiterFrom } from "../scripts/rebuild/lib/budget-host";
+import {
+	DISK_FLOOR_EXIT,
+	DISK_WATCHDOG,
+	limiterFrom,
+	onlyTestWrittenPaths,
+} from "../scripts/rebuild/lib/budget-host";
 import {
 	BUDGETS,
 	type BudgetRun,
@@ -369,5 +375,48 @@ describe("rebuild acceptance budgets: negative controls", () => {
 		expect(busy.limiter.startsWith("CPU in zig")).toBe(true);
 		const cores = limiterFrom({ ...summary, cpu_percent_mean: 1500 }, ["zig"]);
 		expect(cores.limiter.startsWith("CPU across cores")).toBe(true);
+	});
+
+	test("only another session's test writes make a runtime run inconclusive", () => {
+		expect(
+			onlyTestWrittenPaths([
+				".config/yen/ide/evidence",
+				".config/yen/ide/evidence/pr-123-20261206T100701Z.md",
+				".config/yen/ide/timeline.log",
+				".config/yen/ide/profiles/run.log",
+			]),
+		).toBe(true);
+		// Any other changed path, or none, is not this case.
+		expect(onlyTestWrittenPaths([])).toBe(false);
+		expect(
+			onlyTestWrittenPaths([
+				".config/yen/ide/timeline.log",
+				".config/yen/config.yen",
+			]),
+		).toBe(false);
+		expect(onlyTestWrittenPaths([".config/yen/ide/evidence/pr-124-x.md"])).toBe(
+			false,
+		);
+		expect(onlyTestWrittenPaths([".config/yen/ide/lsp/state.json"])).toBe(
+			false,
+		);
+	});
+
+	test("the disk watchdog stops a step below the floor and passes one above it", () => {
+		const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin" };
+		const watch = (floorKb: number, ...cmd: string[]) =>
+			spawnSync(
+				"/bin/bash",
+				["-c", DISK_WATCHDOG, "watchdog", String(floorKb), ...cmd],
+				{ env, encoding: "utf8" },
+			);
+		const started = Date.now();
+		const stopped = watch(Number.MAX_SAFE_INTEGER, "/bin/sleep", "30");
+		expect(stopped.status).toBe(DISK_FLOOR_EXIT);
+		expect(stopped.stderr).toContain("DISK_FLOOR");
+		expect(Date.now() - started).toBeLessThan(10000);
+		const passed = watch(1, "/bin/sh", "-c", "exit 3");
+		expect(passed.status).toBe(3);
+		expect(watch(1, "/usr/bin/true").status).toBe(0);
 	});
 });

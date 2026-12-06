@@ -787,6 +787,8 @@ The build runs with `YEN_ZIP_NOTIFY=off`, because a build milestone otherwise po
 A cold run first rebuilds the generated tree from the verified archive, untimed, keeps only `zig-pkg`, and runs `zig build --fetch=all`, so no reported run times a download.
 Plain `--fetch` skips lazy dependencies, and Zig 0.17.0 crashed at address `0xaaaaaaaaaaaaaaaa` when the build's own on-demand fetch of one failed.
 The one-file edit appends a comment line to `SettingsStudioPanes.swift`, requires it in the generated tree after the build, and restores the file.
+Other agents share the disk, so a run starts only when its measured peak (about 4 GiB) fits above a 10 GiB free floor.
+Each timed step runs under `DISK_WATCHDOG` (`lib/budget-host.ts`), which ends that step's own process group below the floor; the family then fails and deletes the clone, as it does on any failure.
 
 ### How the runtime family stays isolated
 
@@ -796,6 +798,7 @@ A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or
 That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
 `lib/budget-probe.swift` takes the launch time from the kernel's process start to the first on-screen window of that pid, polled every 2 ms.
 It refuses to start while the screen is locked or any `yenverify` runs, signals only the recorded pid, restores the `com.yenchat.yenverify` domain after each run, and hashes the operator's state (`lib/operator-state.ts`) before and after each run and the family; a difference fails.
+The one exception is a difference made only of the paths `bun run test` in any session writes under `~/.config/yen/ide/` (`onlyTestWrittenPaths`): that run is kept as inconclusive with the paths listed, not counted, and run again, at most three times per family.
 Persistent sessions are off in the copy, so no zmx daemon runs and the runtime rows cover the engine and app only.
 
 ### Rules for a number

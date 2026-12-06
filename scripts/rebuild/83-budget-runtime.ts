@@ -32,6 +32,7 @@ import {
 	newRun,
 	nowMs,
 	type Options,
+	onlyTestWrittenPaths,
 	parseOptions,
 	requireQuietHost,
 	type Sampler,
@@ -512,6 +513,7 @@ async function oneRun(
 ): Promise<{
 	run: BudgetRun;
 	summaries: Record<string, SamplerSummary | null>;
+	inconclusive: boolean;
 }> {
 	if (reported) waitForQuiet(ctx.opts);
 	preflight();
@@ -539,22 +541,51 @@ async function oneRun(
 		throw failure ?? new Error("the run observed nothing");
 	if (!restored)
 		throw new Error("the copy's preference domain was not restored");
+	const after = afterRun(before, observed.tree, stoppedBy);
+	r.values = observed.values;
+	// An inconclusive run keeps its values for the record but is not counted.
+	r.errors = after.problems.length + (after.testWritten ? 1 : 0);
+	finishRun(
+		r,
+		`RAN|budget-runtime-run|index=${i} reported=${reported} scroll_repeat=${repeat} ${observed.receipt} stopped_by=${stoppedBy} ${after.receipt}`,
+	);
+	if (after.problems.length > 0)
+		throw new Error(`run ${i}: ${after.problems.join("; ")}`);
+	return {
+		run: r,
+		summaries: observed.summaries,
+		inconclusive: after.testWritten,
+	};
+}
+
+/**
+ * The checks after a run: the operator's state, stranded processes and the
+ * quit. Changed paths are listed, never their content.
+ */
+function afterRun(
+	before: ReturnType<typeof snapshotOperatorState>,
+	tree: number[],
+	stoppedBy: string,
+): { problems: string[]; testWritten: boolean; receipt: string } {
 	const after = snapshotOperatorState();
 	const changed = diffSnapshots(before, after);
-	const stranded = observed.tree.filter(alive).length + verifyPids().length;
+	const stranded = tree.filter(alive).length + verifyPids().length;
+	const testWritten = onlyTestWrittenPaths(changed);
 	const problems = [
-		changed.length > 0 ? `operator state changed: ${changed.join(", ")}` : "",
+		changed.length > 0 && !testWritten
+			? `operator state changed: ${changed.join(", ")}`
+			: "",
 		stranded > 0 ? `${stranded} processes left running` : "",
 		stoppedBy === "still-running" ? "the copy did not quit" : "",
 	].filter(Boolean);
-	r.values = observed.values;
-	r.errors = problems.length;
-	finishRun(
-		r,
-		`RAN|budget-runtime-run|index=${i} reported=${reported} scroll_repeat=${repeat} ${observed.receipt} stopped_by=${stoppedBy} operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}`,
-	);
-	if (problems.length > 0) throw new Error(`run ${i}: ${problems.join("; ")}`);
-	return { run: r, summaries: observed.summaries };
+	const paths = testWritten
+		? ` inconclusive=test-written-paths paths=${changed.join(",")}`
+		: "";
+	return {
+		problems,
+		testWritten,
+		receipt: `operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}${paths}`,
+	};
 }
 
 /**
@@ -598,6 +629,45 @@ function limiters(
 	return out;
 }
 
+/** At most this many reruns of inconclusive runs before the family stops. */
+const MAX_RERUNS = 3;
+
+/**
+ * The probe run (unreported, sampled), then the reported runs. A run met by
+ * another session's test writes is kept as inconclusive and run again.
+ */
+async function allRuns(
+	ctx: Ctx,
+	probe: boolean,
+): Promise<{
+	runs: BudgetRun[];
+	summaries: Record<string, SamplerSummary | null>;
+	reruns: number;
+}> {
+	const runs: BudgetRun[] = [];
+	let summaries: Record<string, SamplerSummary | null> = {};
+	let reruns = 0;
+	let counted = 0;
+	const wanted = ctx.opts.runs + (probe ? 1 : 0);
+	for (let i = 0; counted < wanted; i++) {
+		const reported = !(probe && counted === 0);
+		const sample = !reported || ctx.opts.smoke;
+		const result = await oneRun(ctx, i, reported, sample);
+		runs.push(result.run);
+		if (result.inconclusive) {
+			reruns++;
+			if (reruns > MAX_RERUNS)
+				throw new Error(
+					`${reruns} runs were inconclusive from test-written paths; wait for the test-isolation fix`,
+				);
+			continue;
+		}
+		if (sample) summaries = result.summaries;
+		counted++;
+	}
+	return { runs, summaries, reruns };
+}
+
 async function main(): Promise<void> {
 	const work = checkWorkDir(argValue("--work"));
 	const opts = parseOptions(process.argv, work);
@@ -622,22 +692,24 @@ async function main(): Promise<void> {
 		domainExisted: exportDomain(backup),
 	};
 	const probe = !opts.smoke;
-	const runs: BudgetRun[] = [];
-	let summaries: Record<string, SamplerSummary | null> = {};
-	for (let i = 0; i < opts.runs + (probe ? 1 : 0); i++) {
-		const reported = !(probe && i === 0);
-		const sample = !reported || opts.smoke;
-		const result = await oneRun(ctx, i, reported, sample);
-		if (sample) summaries = result.summaries;
-		runs.push(result.run);
-	}
+	const { runs, summaries, reruns } = await allRuns(ctx, probe);
 	const endState = snapshotOperatorState();
-	const changed = diffSnapshots(startState, endState).length;
-	if (changed > 0)
+	const changedPaths = diffSnapshots(startState, endState);
+	if (changedPaths.length > 0 && !onlyTestWrittenPaths(changedPaths))
 		throw new Error(
-			`operator state changed across the family (${changed} paths)`,
+			`operator state changed across the family: ${changedPaths.join(", ")}`,
 		);
 	const notes = [
+		...(changedPaths.length > 0
+			? [
+					`Across the family only test-written paths under .config/yen/ide changed, which another session's bun run test writes: ${changedPaths.join(", ")}.`,
+				]
+			: []),
+		...(reruns > 0
+			? [
+					`${reruns} runs were inconclusive because only test-written paths changed during them; they stay in the file with errors=1 and were run again.`,
+				]
+			: []),
 		`Operator state digest before ${snapshotDigest(startState)} and after ${snapshotDigest(endState)}, ${startState.size} entries.`,
 		`Reported runs print the ${SCROLL_MIB} MiB file once; the probe run prints it ${PROBE_SCROLL_REPEAT} times.`,
 		"Persistent sessions are off in the verify copy, so no zmx daemon runs and the runtime rows cover the engine and app only.",

@@ -209,6 +209,82 @@ export function limiterFrom(
 	};
 }
 
+// ---------------------------------------------------------------- operator state
+
+/**
+ * Paths, taken from the home folder, that `bun run test` in any session writes
+ * under the real ~/.config/yen/ide/ until a repair lands: trust lists, the
+ * evidence files for pull request 123, timeline.log and profile logs, and the folders that hold
+ * them. A runtime run whose operator-state difference is only these paths may
+ * have met another session's test run, so it is inconclusive and runs again;
+ * any other changed path is a real failure.
+ */
+const TEST_WRITTEN_PATHS = [
+	/^\.config\/yen\/ide$/,
+	/^\.config\/yen\/ide\/(evidence|profiles)$/,
+	/^\.config\/yen\/ide\/(.*\/)?[^/]*trust[^/]*$/,
+	/^\.config\/yen\/ide\/evidence\/pr-123-[^/]*\.md$/,
+	/^\.config\/yen\/ide\/(.*\/)?timeline\.log$/,
+	/^\.config\/yen\/ide\/profiles\/[^/]*\.log$/,
+];
+
+export function onlyTestWrittenPaths(changed: string[]): boolean {
+	return (
+		changed.length > 0 &&
+		changed.every((p) => TEST_WRITTEN_PATHS.some((re) => re.test(p)))
+	);
+}
+
+/** Free space under a path in KiB, from df. */
+export function diskFreeKb(path: string): number {
+	const line = run("/bin/df", ["-k", path]).stdout.trim().split("\n").at(-1);
+	const free = Number(line?.split(/\s+/)[3]);
+	if (!Number.isFinite(free))
+		throw new Error(`df gave no free space for ${path}`);
+	return free;
+}
+
+/** The floor other agents on this Mac need: 10 GiB free at all times. */
+export const DISK_FLOOR_KB = 10 * 1024 * 1024;
+
+/** Exit status of the watchdog when it stopped a step at the disk floor. */
+export const DISK_FLOOR_EXIT = 75;
+
+/**
+ * bash -c DISK_WATCHDOG watchdog <floor KiB> <cmd> [args...]: runs the command
+ * in its own process group while a background watcher polls df every 5 s;
+ * below the floor the watcher ends that group, the only processes it started,
+ * and the script exits 75. The script returns as soon as the command does, so
+ * the poll adds no time to a step, and a df a few times a minute is the same
+ * load in every run. Otherwise it exits with the command's status.
+ */
+export const DISK_WATCHDOG = `floor=$1; shift
+flag=$(/usr/bin/mktemp -t budget-disk-floor)
+set -m
+"$@" & pid=$!
+set +m
+(
+  s=
+  trap 'kill "$s" 2>/dev/null; exit 0' TERM
+  while kill -0 "$pid" 2>/dev/null; do
+    free=$(/bin/df -k . | /usr/bin/awk 'NR==2{print $4}')
+    if [ "$free" -lt "$floor" ]; then
+      echo "DISK_FLOOR free_kb=$free floor_kb=$floor" >&2
+      echo stopped > "$flag"
+      kill -TERM -"$pid" 2>/dev/null
+      exit 0
+    fi
+    /bin/sleep 5 & s=$!
+    wait "$s"
+  done
+) & watcher=$!
+wait "$pid"; status=$?
+kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+if [ -s "$flag" ]; then /bin/rm -f "$flag"; exit ${DISK_FLOOR_EXIT}; fi
+/bin/rm -f "$flag"
+exit "$status"
+`;
+
 // ---------------------------------------------------------------- run files
 
 export function scriptDigest(script: string): string {

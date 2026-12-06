@@ -28,6 +28,10 @@ import {
 import { dirname, join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import {
+	DISK_FLOOR_EXIT,
+	DISK_FLOOR_KB,
+	DISK_WATCHDOG,
+	diskFreeKb,
 	finishRun,
 	limiterFrom,
 	mustSpawn,
@@ -337,10 +341,11 @@ function timed(
 		? startSampler(ctx.logs, label)
 		: null;
 	const start = nowMs();
-	const result = mustSpawn(cmd, args, {
-		cwd: opts.cwd,
-		env: opts.env ?? ctx.env,
-	});
+	const result = mustSpawn(
+		"/bin/bash",
+		["-c", DISK_WATCHDOG, "watchdog", String(DISK_FLOOR_KB), cmd, ...args],
+		{ cwd: opts.cwd, env: opts.env ?? ctx.env },
+	);
 	const seconds = (nowMs() - start) / 1000;
 	const summary = sampler ? sampler.stop() : null;
 	const log = join(ctx.logs, `${label}.log`);
@@ -348,10 +353,26 @@ function timed(
 		log,
 		`${result.stdout}\n--- stderr ---\n${result.stderr}\nexit=${result.status}\n`,
 	);
+	if (result.status === DISK_FLOOR_EXIT && result.stderr.includes("DISK_FLOOR"))
+		throw new Error(
+			`${label} stopped: free disk fell below the 10 GiB floor other agents need`,
+		);
 	if (result.status !== 0)
 		throw new Error(`${label} exited ${result.status}; see ${log}`);
 	return { seconds, summary };
 }
+
+/** Before a run: its measured peak must fit above the floor. */
+function requireDiskForRun(ctx: Ctx, i: number): void {
+	const free = diskFreeKb(ctx.root);
+	if (free - RUN_PEAK_KB < DISK_FLOOR_KB)
+		throw new Error(
+			`run ${i} not started: ${Math.round(free / 1048576)} GiB free, and its peak of about ${Math.round(RUN_PEAK_KB / 1048576)} GiB would cross the 10 GiB floor`,
+		);
+}
+
+/** Peak scratch use of one run: 3.4 GB in the smoke run, raised to the next GiB. */
+const RUN_PEAK_KB = 4 * 1024 * 1024;
 
 function requireNewer(path: string, since: number, what: string): void {
 	if (!existsSync(path) || statSync(path).mtimeMs < since - 1000)
@@ -677,17 +698,13 @@ function allRuns(
 	for (let i = 0; i < ctx.opts.runs + (probe ? 1 : 0); i++) {
 		const reported = !(probe && i === 0);
 		const sample = !reported || ctx.opts.smoke;
+		requireDiskForRun(ctx, i);
 		const result = oneRun(ctx, i, reported, sample);
 		if (sample) summaries = result.summaries;
 		runs.push(result.run);
 		lowestFree = Math.min(lowestFree, diskFreeKb(ctx.root));
 	}
 	return { runs, summaries, lowestFree };
-}
-
-function diskFreeKb(path: string): number {
-	const line = mustRun("/bin/df", ["-k", path]).trim().split("\n").at(-1) ?? "";
-	return Number(line.split(/\s+/)[3]);
 }
 
 function main(): void {

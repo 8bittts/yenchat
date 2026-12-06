@@ -8,10 +8,10 @@
 	"harness": {
 		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
 		"scripts/rebuild/81-budget-history.ts": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b",
-		"scripts/rebuild/82-budget-build.ts": "eada3bc58ffca41cab47506ffe64f2cb28bf1b49fb7c926941a4feeb2679d205",
-		"scripts/rebuild/83-budget-runtime.ts": "a49317ba1dfda862922b4a8bbdb3148996a13aa5e51e23a1aa25abf26181af1e",
+		"scripts/rebuild/82-budget-build.ts": "3b4c5895ea549aa2a8dc743528cccf2ffd180d3975246e0cd877dedef9fd1ef9",
+		"scripts/rebuild/83-budget-runtime.ts": "0f64daec7605d94de749d5fef991a30b15dbfcbe42b88975c5297a0665bb9f66",
 		"scripts/rebuild/89-budget-record.ts": "76abec07f8ca7ee8ddcfbc80da4a9ac605e064d0623dfe27402dd3021ee28165",
-		"scripts/rebuild/lib/budget-host.ts": "e1ae7e7aba284937141590d9f9de64c2f515adc5ec89c01add4857c9797299d8",
+		"scripts/rebuild/lib/budget-host.ts": "a4611974d8046323d0b4b7e056522ae846bb84e22fe538d953562ac645f61440",
 		"scripts/rebuild/lib/budget-model.ts": "0230a0518b198ae0bfdff3477ede1adcc3ccc2706e75bf978ab8000fd181e9e3",
 		"scripts/rebuild/lib/budget-probe.swift": "3f5321608a71948a1282b65ae2c679c0fae12416d2293e1a18977781a7d44552",
 		"scripts/rebuild/lib/budget-record.ts": "b32eeef62571c1147d5eb55e367070387740ac9e4d96bcbf0aaaa0af2a9b31b2"
