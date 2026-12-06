@@ -47,6 +47,7 @@ Full parity means every inventoried contract has passing evidence, including man
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
+A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
@@ -58,15 +59,15 @@ The counter is an inventory that starts from the built bundle and from a pristin
   List every upstream commit between that release tag and the pin that touches `src/terminal`, `src/input`, `src/simd`, `src/unicode` or `include/ghostty/vt`, and give each a matrix row.
   Capture the old app running against disposable fixtures.
   Treat a capture taken before the Phase 2 isolation proof as provisional; the Phase 2 exit repeats it. [Rebuild data](16-rebuild.md)
-- [ ] Inventory the tracked overlays, whole-file replacements, patch plan, branding phases, generated Xcode targets and resources, CLI, helpers and zmx patches.
+- [x] Inventory the tracked overlays, whole-file replacements, patch plan, branding phases, generated Xcode targets and resources, CLI, helpers and zmx patches.
   Include every overlay phase and its inline edits outside the patch plan.
   Start from the reference build as well as from YEN’s changes: list every compiled source file, `Info.plist` key, entitlement and bundle resource path, and mark each as YEN-owned, patched or inherited unchanged.
   An inherited item with no caller, test or doc still needs a behavior and an acceptance case, or a recorded decision to drop it.
   Map each to its upstream origin, YEN caller, behavior, owner, proposed disposition and acceptance case.
   The disposition is keep, replace with the documented library pattern, or retire.
-  Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code or a duplicate path.
+  Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code, a duplicate path, or source the shipped macOS app never runs.
   The upgrade floor is 1.313, the most recent release when the operator approved the plan: an upgrade accepts state, config and live sessions from 1.313 and every later release, and from nothing older.
-  Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
+  Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md) · [Inventory data](16-rebuild.md#authored-inventory)
 - [x] Compare the reference app with a pristine Ghostty build at the same pin.
   List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
   Give every Ghostty feature that YEN lacks, hides or changes a matrix row and a recommendation.
@@ -333,6 +334,18 @@ It applies to the architecture that shipped, direct VT or the extracted host.
 - [ ] **Phase exit.** Run the declared gates, then `/ship-it` with a deploy.
   Verify the production target by the pushed commit SHA and `READY` state.
   Run `bun run test:prod`, check the live pages at desktop and mobile widths, and remove this plan from the backlog.
+
+### Shipping-line gate gaps
+
+The Phase 1 inventory found these gaps in the gates of the current line, which ships until cutover. [Authored inventory](16-rebuild.md#authored-inventory) · [Native test record](16-rebuild.md#native-test-record)
+
+- [ ] Add the colorized icon file to the replacement manifest.
+  The overlay `ColorizedYENIcon.swift` replaces upstream's `ColorizedGhosttyIcon.swift`, and it is the only one of 41 replaced files with no pair, so a vendor bump that edits the upstream file reports nothing (`INV-overlay-colorized-icon-unpaired`). [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt)
+- [ ] Run `WebPreviewRepresentableTests` in a native lane.
+  `AGENTS.md` names that suite as the guard for browser preview isolation, and no lane script selects it, so its six tests never run (`rebuild/rows/native-tests-not-executed.jsonl`). [Native test suite](09-quality.md#native-test-suite)
+- [ ] Make the arm64-only rule and its gate agree with the bundle.
+  `AGENTS.md` says every bundled binary is arm64-only, and the release gate checks only the 11 tools in `Resources/bin`.
+  Check `Contents/MacOS/yen` and the Dock tile plug-in in the gate, and record Sparkle's five universal binaries as an exemption in the security doc and in the `AGENTS.md` rule (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`). [Bundled binary inventory](04-security.md)
 
 ### Ghostty feature baseline decisions
 
