@@ -82,12 +82,13 @@ describe("test processes leave the home directory untouched", () => {
 		).toEqual([]);
 	});
 
-	test("gh, npm and go on the test PATH write nothing under HOME", () => {
+	test("gh, npm and the Go tools on the test PATH write nothing under HOME", () => {
 		const project = createProject();
 		const probes: [string, string[]][] = [
 			["gh", ["pr", "view", "--json", "number"]],
 			["npm", ["run", "-s", "test"]],
 			["go", ["version"]],
+			["gofmt", ["-l", project]],
 		];
 		const writes: Record<string, string[]> = {};
 		const expected: Record<string, string[]> = {};

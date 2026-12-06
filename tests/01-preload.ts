@@ -1,6 +1,17 @@
 // Bun test preload entrypoint.
 // Keep this file present because bunfig.toml references it.
 
+import { afterAll } from "bun:test";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+
 // [CRITICAL] A test process must never hold a live provider credential.
 // `bun test` skips `.env.local` (NODE_ENV=test) but inherits the shell environment, and the
 // operator shell exports RESEND_API_KEY globally. Measured: on a Monday UTC a since-removed
@@ -20,3 +31,57 @@ for (const name of Object.keys(process.env)) {
 // which both times out fixture steps and bypasses injected fake binaries. Tests that
 // spawn the CLI inherit this via process.env. See yen-cli/lib/ide/verify-test.sh.
 process.env.YEN_IDE_VERIFY_LOGIN_SHELL ??= "0";
+
+// A test process must never write into the home directory of whoever runs the suite.
+// Measured: `yen ide` spawns without `YEN_IDE_STATE_DIR` wrote trust lists, evidence and
+// logs into the real `~/.config/yen/ide`, and the real `gh`, `npm` and `go` wrote a device
+// id, debug logs, an update check and telemetry under `$HOME`. Every test process gets its
+// own scratch directory, removed at exit; a test that asserts on state still passes its own.
+// `tests/201-test-home-isolation.test.ts` proves nothing lands under `$HOME`.
+const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
+// A preload hook runs once per test process, after its last file; Bun emits no `exit` event here.
+afterAll(() => rmSync(scratch, { force: true, recursive: true }));
+
+process.env.YEN_IDE_STATE_DIR = join(scratch, "ide");
+process.env.YEN_AGENTS_STATE_DIR = join(scratch, "agents");
+// Interactive shells inside zmx sessions otherwise append to `~/.bash_history`.
+process.env.HISTFILE = join(scratch, "shell-history");
+process.env.PYTHONDONTWRITEBYTECODE = "1";
+// `npm run` writes debug logs and an update check under its cache, and reads `~/.npmrc`.
+process.env.npm_config_cache = join(scratch, "npm-cache");
+process.env.npm_config_userconfig = join(scratch, "npmrc");
+process.env.npm_config_update_notifier = "false";
+
+installToolShims(join(scratch, "bin"));
+
+// `gh` is replaced by a stub that always fails, so no test can reach GitHub or read the
+// runner's `gh` login; a test that needs `gh` puts its own fake earlier on `PATH`.
+// The Go tools keep working, but with a scratch `HOME` (its telemetry directory has no other
+// override), no toolchain or module downloads, and a build cache outside the home.
+function installToolShims(dir: string): void {
+	mkdirSync(dir);
+	writeShim(join(dir, "gh"), [
+		'echo "gh is disabled under bun test (tests/01-preload.ts); put a fake gh earlier on PATH" >&2',
+		"exit 1",
+	]);
+	for (const tool of ["go", "gofmt", "gopls"]) {
+		const real = Bun.which(tool);
+		if (!real) continue;
+		writeShim(join(dir, tool), [
+			`export HOME=${shellQuote(join(scratch, "go-home"))}`,
+			`export GOCACHE=${shellQuote(join(tmpdir(), "yen-test-go-build"))}`,
+			"export GOTOOLCHAIN=local GOPROXY=off",
+			`exec ${shellQuote(real)} "$@"`,
+		]);
+	}
+	process.env.PATH = `${dir}${delimiter}${process.env.PATH ?? ""}`;
+}
+
+function writeShim(path: string, body: string[]): void {
+	writeFileSync(path, ["#!/bin/sh", ...body, ""].join("\n"));
+	chmodSync(path, 0o755);
+}
+
+function shellQuote(value: string): string {
+	return `'${value.replaceAll("'", "'\\''")}'`;
+}

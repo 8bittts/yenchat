@@ -286,6 +286,9 @@ exit 0
 			{
 				YEN_IDE_STATE_DIR: stateDir,
 				PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+				// Quality steps run in a login shell, whose path_helper can put a real
+				// gofmt ahead of the fake; a scratch HOME keeps its writes out of ~.
+				HOME: stateDir,
 			},
 			project,
 		);

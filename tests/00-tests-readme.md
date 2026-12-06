@@ -53,3 +53,10 @@ A test that chains many CLI calls or waits on a daemon passes `IDE_CLI_SLOW_TEST
 A test process never holds a live provider credential.
 `bun test` skips `.env.local` but inherits the shell, and the operator shell exports `RESEND_API_KEY`; `tests/01-preload.ts` strips every credential-shaped variable before any file loads, and `tests/160-credential-strip.test.ts` asserts that strip.
 A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect, which is how a Monday run once sent a real production email.
+
+A test process never writes into the home directory of whoever runs the suite.
+`tests/01-preload.ts` gives each test process a scratch directory, removed after its last file, and points `YEN_IDE_STATE_DIR`, `YEN_AGENTS_STATE_DIR`, `HISTFILE` and the npm cache and user config into it.
+It also puts two kinds of shim first on `PATH`: a `gh` that always fails, so no test reaches GitHub or reads the runner's login, and Go tool wrappers that run the real tool with a scratch `HOME`, `GOTOOLCHAIN=local` and `GOPROXY=off`.
+A test that needs `gh` puts its own fake earlier on `PATH`, and a test that asserts on IDE state still passes its own `YEN_IDE_STATE_DIR`, because the preload directory is shared by every file in one worker process.
+A command that runs through a login shell (`bash -lc`) loses the shims to `path_helper`, so its test also passes a scratch `HOME`.
+`tests/201-test-home-isolation.test.ts` runs the IDE commands and tools with an empty `HOME` and fails if any file lands there.
