@@ -308,10 +308,12 @@ A private repository would make every download and update fail, so the release-t
 
 YEN uses `SPUUpdater` with one public feed, `/stable/appcast.xml`.
 Explicit `auto-update = check|download|off` overrides Sparkle's stored choice in `AppDelegate.yenConfigDidChange`.
-With a terminal open, Check for Updates shows the current check or result as a Software Update sheet on the front terminal window.
+With a terminal open, Check for Updates shows progress in the existing update status.
+When YEN is current, a brief notice appears at the upper left of the terminal, or the screen if no terminal is open.
+An available update or a failed manual check opens a Software Update sheet on the front terminal.
 A manual install ends that sheet and asks Sparkle to quit again, because AppKit refuses `NSApp.terminate` while a sheet is attached and the installer otherwise waits on "Installing…" forever (`UpdateController.quitForManualInstall`).
 Retry acknowledges a failed session before another check starts.
-Without a terminal window, Sparkle supplies its standard interface.
+Without a terminal window, Sparkle supplies its standard interface for actionable results.
 YENVerify can check the public feed; its update delegate refuses the production build.
 The [verify-copy builder](../scripts/manual/18-make-verify-copy.sh) also removes Sparkle’s installer before signing, including when copying a build that predates the delegate guard.
 Rebuild historical QA copies with that helper before opening them.

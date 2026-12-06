@@ -14,6 +14,7 @@ class UpdateController {
     private var sessionObservation: AnyCancellable?
     private var stateObservation: AnyCancellable?
     private var updateWindow: NSWindow?
+    private var awaitingManualResult = false
 
     var viewModel: UpdateViewModel {
         userDriver.viewModel
@@ -27,7 +28,7 @@ class UpdateController {
     /// Initialize a new update controller.
     init() {
         let hostBundle = Bundle.main
-        self.userDriver = UpdateDriver(
+        self.userDriver = YENUpdateDriver(
             viewModel: .init(),
             hostBundle: hostBundle)
         self.updater = SPUUpdater(
@@ -39,9 +40,15 @@ class UpdateController {
         stateObservation = viewModel.$state.dropFirst().sink { [weak self] state in
             guard let self else { return }
             if state == .idle {
+                self.awaitingManualResult = false
                 if self.sessionObservation == nil { self.dismissUpdateWindow() }
             } else {
                 self.sessionObservation = nil
+                if self.awaitingManualResult {
+                    if case .checking = state { return }
+                    self.awaitingManualResult = false
+                    if self.userDriver.hasUnobtrusiveTarget { self.presentUpdateWindow() }
+                }
             }
             if case let .installing(installing) = state, installing.appcastItem == nil {
                 self.quitForManualInstall(installing)
@@ -98,13 +105,15 @@ class UpdateController {
             return
         }
 
-        if userDriver.hasUnobtrusiveTarget {
-            presentUpdateWindow()
-        } else if viewModel.state != .idle {
-            userDriver.standard.showUpdateInFocus()
+        if viewModel.state != .idle {
+            if userDriver.hasUnobtrusiveTarget {
+                if case .checking = viewModel.state { return }
+                presentUpdateWindow()
+            } else {
+                userDriver.standard.showUpdateInFocus()
+            }
             return
         }
-        guard viewModel.state == .idle else { return }
         if updater.sessionInProgress {
             // Sparkle may still be acknowledging an error or finishing a background check.
             guard sessionObservation == nil else { return }
@@ -116,11 +125,12 @@ class UpdateController {
                     if self.viewModel.state == .idle { self.checkForUpdates() }
                 }
         } else {
+            awaitingManualResult = userDriver.hasUnobtrusiveTarget
             updater.checkForUpdates()
         }
     }
 
-    /// Shows the manual check as a sheet on the front terminal window.
+    /// Shows an actionable update result on the front terminal window.
     /// A standalone window is used only when no terminal window can host it.
     private func presentUpdateWindow() {
         presentUpdateWindow(on: Self.sheetHost())

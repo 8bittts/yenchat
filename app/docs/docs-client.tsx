@@ -90,9 +90,9 @@ function GetStartedSection() {
 				<li>Drag YEN to Applications.</li>
 				<li>Open YEN from Applications.</li>
 				<li>
-					Choose YEN &gt; Check for Updates to see the update status on the
-					front window. If the check fails, click Retry. Automatic checks are
-					optional.
+					Choose YEN &gt; Check for Updates. If YEN is up to date, a brief
+					notice appears in the upper left. If the check fails, click Retry.
+					Automatic checks are optional.
 				</li>
 			</Steps>
 			<p id="requirements" className="text-body">
