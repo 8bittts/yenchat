@@ -908,6 +908,35 @@
 			"id_prefix": "OFD",
 			"kind": "acceptance",
 			"name": "official-distribution"
+		},
+		{
+			"description": "One row per gate predicate that tests a path in a generated tree (yen-terminal/ghostty or yen-terminal/customizations/vendor): the site, the rule that classifies it and what the gate does when the path is absent (scripts/rebuild/11-gate-predicates.ts).",
+			"enums": {
+				"behavior": [
+					"absence-required",
+					"fails",
+					"fails-unless-opt-out",
+					"guarded",
+					"not-a-gate",
+					"not-tree",
+					"records",
+					"skips-recorded"
+				]
+			},
+			"fields": [
+				"behavior",
+				"file",
+				"guard",
+				"line",
+				"path",
+				"predicate",
+				"reason",
+				"rule"
+			],
+			"file": "rows/gate-predicates.jsonl",
+			"id_prefix": "GTP",
+			"kind": "record",
+			"name": "gate-predicates"
 		}
 	]
 }

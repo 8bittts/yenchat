@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
 	cpSync,
@@ -20,6 +21,16 @@ import {
 	ofdRows,
 	versionProbe,
 } from "../scripts/rebuild/10-official-artifact";
+import {
+	classify,
+	GTP_RECORD,
+	GTP_ROWS,
+	OPEN_BEHAVIORS,
+	RULES,
+	type Rule,
+} from "../scripts/rebuild/11-gate-predicates";
+import { fileSites, findSites } from "../scripts/rebuild/lib/gate-predicates";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { mustRun } from "../scripts/rebuild/lib/host";
 import {
 	checkEmptyWork,
@@ -478,4 +489,230 @@ describe("official distribution: the committed record", () => {
 		).toEqual(["Unicode-3.0"]);
 		expect(licenseKinds("All rights reserved.")).toEqual(["unclassified"]);
 	});
+});
+
+// Generated-tree predicates (_docs/16-rebuild.md → Generated-tree
+// predicates): every gate predicate that tests a path in yen-terminal/ghostty
+// or yen-terminal/customizations/vendor is re-found and classified, none may
+// pass or skip silently when its path is absent, and the one opt-out
+// (YEN_ALLOW_MISSING_VENDOR_TREE=1) must be printed. The scratch-copy runs
+// below have no generated tree at all.
+
+const read = (file: string): string => readFileSync(join(root, file), "utf8");
+// Built from parts so this file's own fixtures are not predicate sites.
+const MIRROR = `yen-terminal${"/"}ghostty`;
+const VENDOR = `customizations${"/"}vendor`;
+
+function withoutLine(text: string): string {
+	return text
+		.split("\n")
+		.filter((l) => l.length > 0)
+		.map((l) => {
+			const { line: _line, ...row } = JSON.parse(l);
+			return JSON.stringify(row);
+		})
+		.join("\n");
+}
+
+describe("generated-tree predicates: the committed classification", () => {
+	const result = classify(findSites(root), RULES, read);
+
+	test("every site has exactly one rule and none passes or skips silently", () => {
+		expect(result.findings).toEqual([]);
+		expect(result.rows.length).toBeGreaterThan(100);
+		for (const row of result.rows) {
+			expect(OPEN_BEHAVIORS).not.toContain(row.behavior);
+		}
+	});
+
+	test("the committed rows are the classification, line numbers aside", () => {
+		expect(withoutLine(read(GTP_ROWS))).toBe(withoutLine(result.rowsText));
+		const record = JSON.parse(read(GTP_RECORD));
+		expect(record.sites).toBe(result.rows.length);
+		const spec = readRegistry(root).sets.find((s) => s.id_prefix === "GTP");
+		expect(spec?.file).toBe("rows/gate-predicates.jsonl");
+	});
+});
+
+describe("generated-tree predicates: each negative control fails", () => {
+	const sites = findSites(root);
+
+	test("a new predicate with no rule fails", () => {
+		const added = fileSites(
+			"tests/45-overlay-patching.test.ts",
+			`const extra = join(repoRoot, "${MIRROR}/new");\nif (!existsSync(extra)) return;\n`,
+		);
+		expect(added.length).toBe(1);
+		const problems = classify([...sites, ...added], RULES, read).findings;
+		expect(problems.map((p) => p.problem)).toContain(
+			"0 rules match `if (!existsSync(extra)) return;`; need exactly 1",
+		);
+	});
+
+	test("a rule that matches no site fails", () => {
+		const stray = {
+			...(RULES[0] as Rule),
+			id: "stray",
+			match: /never-present/,
+		};
+		const problems = classify(sites, [...RULES, stray], read).findings;
+		expect(problems).toContainEqual({
+			where: "rule stray",
+			problem: "matches no predicate site",
+		});
+	});
+
+	test("a site that skips with the path absent fails", () => {
+		const rules = RULES.map((r) =>
+			r.id === "tests.164-zmx" ? { ...r, behavior: "skips" as const } : r,
+		);
+		const problems = classify(sites, rules, read).findings.map(
+			(f) => f.problem,
+		);
+		expect(
+			problems.some((p) => p.startsWith("skips when the path is absent")),
+		).toBe(true);
+	});
+
+	test("a guarded rule whose guard is gone fails", () => {
+		const rules = RULES.map((r) =>
+			r.id === "05.built-app-later-checks"
+				? { ...r, guard: () => "no such guard" }
+				: r,
+		);
+		const problems = classify(sites, rules, read).findings.map(
+			(f) => f.problem,
+		);
+		expect(problems).toContain("guard not in the file: no such guard");
+	});
+
+	test("discovery finds every path form and skips comments", () => {
+		const shell = fileSites(
+			"scripts/x.sh",
+			`GHOSTTY="$REPO_ROOT/${MIRROR}"\nPROJ="$GHOSTTY/macos"\n# [ -d "$PROJ" ]\nif [ -d "$PROJ" ]; then\n[ -x "$TERMINAL_DIR/${"ghostty"}/zig-out" ] || exit 1\n[ -f "$CUSTOMIZATIONS_DIR/${"vendor"}/zmx/zmx" ]\n`,
+		);
+		expect(shell.map((s) => s.line)).toEqual([4, 5, 6]);
+		const ts = fileSites(
+			"tests/x.test.ts",
+			`import { MIRROR_X } from "./m";\nconst cfg = join(\n\troot,\n\t"yen-terminal", "${"ghostty"}",\n);\nif (!existsSync(cfg)) {}\nif (existsSync(join(root, MIRROR_X))) {}\nconst v = "${VENDOR}";\n`,
+			new Set(["MIRROR_X"]),
+		);
+		expect(ts.map((s) => s.line)).toEqual([6, 7]);
+	});
+
+	test("the opt-out helper fails without the variable and prints when it is set", () => {
+		const absent = join(tmp("absent"), "zmx");
+		const saved = process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+		delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+		try {
+			expect(() =>
+				requireGeneratedPath(absent, "the check", "restore it"),
+			).toThrow(
+				/is absent, so the check cannot run: restore it, or set YEN_ALLOW_MISSING_VENDOR_TREE=1/,
+			);
+			process.env.YEN_ALLOW_MISSING_VENDOR_TREE = "1";
+			const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+			try {
+				expect(requireGeneratedPath(absent, "the check", "restore it")).toBe(
+					false,
+				);
+				expect(String(warn.mock.calls[0]?.[0])).toContain(
+					"SKIP|generated-tree|the check|",
+				);
+			} finally {
+				warn.mockRestore();
+			}
+		} finally {
+			if (saved === undefined) delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+			else process.env.YEN_ALLOW_MISSING_VENDOR_TREE = saved;
+		}
+	});
+});
+
+/** A scratch folder holding only these repository paths: no generated tree. */
+function scratchCopy(paths: string[]): string {
+	const dir = tmp("copy");
+	for (const path of paths)
+		cpSync(join(root, path), join(dir, path), { recursive: true });
+	return dir;
+}
+
+function runIn(dir: string, cmd: string, args: string[], optOut: boolean) {
+	const { YEN_ALLOW_MISSING_VENDOR_TREE: _opt, ...env } = process.env;
+	if (optOut) env.YEN_ALLOW_MISSING_VENDOR_TREE = "1";
+	const r = spawnSync(cmd, args, {
+		cwd: dir,
+		env,
+		encoding: "utf8",
+		timeout: 60_000,
+	});
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+const ZMX_TESTS: [string, string[], string | null][] = [
+	[
+		"tests/164-zmx-snapshot-unwrap.test.ts",
+		["tests/fixtures/zmx-snapshot-wrap.py"],
+		null,
+	],
+	[
+		"tests/165-cli-sessions.test.ts",
+		["yen-cli"],
+		"the vendored zmx is present",
+	],
+	[
+		"tests/173-cli-sessions-directory-mode.test.ts",
+		["yen-cli"],
+		"the vendored zmx is present",
+	],
+	[
+		"tests/179-cli-sessions-inherited-zmx-session.test.ts",
+		["yen-cli"],
+		"the vendored zmx is present",
+	],
+	[
+		"tests/181-zmx-daemon-shutdown.test.ts",
+		["scripts/manual/36-zmx-shutdown-probe.py"],
+		null,
+	],
+];
+
+describe("generated-tree predicates: scratch copies with no generated tree", () => {
+	for (const [file, extra, filter] of ZMX_TESTS) {
+		test(`${file} fails without the opt-out and prints it with the opt-out`, () => {
+			const dir = scratchCopy([
+				file,
+				"scripts/rebuild/lib/generated-tree.ts",
+				...extra,
+			]);
+			const args = ["test", `./${file}`, ...(filter ? ["-t", filter] : [])];
+			const closed = runIn(dir, process.execPath, args, false);
+			expect(closed.status).not.toBe(0);
+			expect(closed.out).toContain("is absent, so");
+			const open = runIn(dir, process.execPath, args, true);
+			expect(open.status, open.out).toBe(0);
+			expect(open.out).toContain("SKIP|generated-tree|");
+		}, 60_000);
+	}
+
+	test("02-sync-versions fails without the generated project and prints the opt-out", () => {
+		const dir = scratchCopy([
+			"scripts/02-sync-versions.sh",
+			"scripts/lib/gate-receipt.sh",
+			"scripts/lib/version-utils.sh",
+			"scripts/lib/python-utils.sh",
+			"scripts/lib/json-utils.py",
+			"scripts/lib/units/02-sync-versions.units",
+			"public/stable/version.json",
+			"package.json",
+		]);
+		const closed = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], false);
+		expect(closed.status).not.toBe(0);
+		expect(closed.out).toContain(
+			"yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj is absent",
+		);
+		const open = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], true);
+		expect(open.status, open.out).toBe(0);
+		expect(open.out).toContain("SKIP|generated-tree|02-sync-versions|");
+	}, 60_000);
 });

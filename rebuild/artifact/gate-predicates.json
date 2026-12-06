@@ -1,0 +1,18 @@
+{
+	"by_behavior": {
+		"absence-required": 14,
+		"fails": 76,
+		"fails-unless-opt-out": 2,
+		"guarded": 32,
+		"not-a-gate": 13,
+		"not-tree": 6,
+		"passes": 2,
+		"records": 2,
+		"skips": 13,
+		"skips-recorded": 1
+	},
+	"files": 39,
+	"rules": 62,
+	"set_digest": "b015406778c335fc8069b84d6b4b3dd8c9c8b59e5b20fcd630fa9766e2008f39",
+	"sites": 161
+}
