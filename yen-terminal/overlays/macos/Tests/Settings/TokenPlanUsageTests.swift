@@ -306,7 +306,11 @@ struct TokenPlanUsageTests {
         let button = try #require(menu.statusButton)
         let window = try #require(button.window)
         let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = try #require(window.screen)
         #expect(!menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: frame.midY)))
+        // macOS also sends clicks at the screen edge to the item above its visible button.
+        #expect(!menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: screen.frame.maxY - 1)))
+        #expect(!menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: min(frame.minY, screen.visibleFrame.maxY) + 1)))
         #expect(menu.clickClosesPanel(at: NSPoint(x: frame.midX, y: frame.minY - 200)))
         #expect(menu.clickClosesPanel(at: NSPoint(x: frame.maxX + 50, y: frame.midY)))
     }
