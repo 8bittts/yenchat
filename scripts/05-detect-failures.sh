@@ -721,6 +721,11 @@ else
                 ERROR:*) fail "Bundle architecture: ${bundle_arch_line#ERROR: }" ;;
             esac
         done <<< "$BUNDLE_ARCH_OUT"
+    else
+        # The counts go into the build-artifacts receipt, so a run shows the
+        # check executed instead of leaving that to be read from its silence.
+        BUNDLE_ARCH_RECEIPT=$(printf '%s\n' "$BUNDLE_ARCH_OUT" | sed -n 's/^Verified arm64-only: \([0-9][0-9]*\) Mach-O files; \([0-9][0-9]*\) universal Sparkle files exempt\.$/macho_arm64_only=\1 macho_exempt=\2/p')
+        [ -n "$BUNDLE_ARCH_RECEIPT" ] || fail "Bundle Mach-O architecture check passed but printed no counts"
     fi
     # Shell integration — all files at Resources/yen/shell-integration/
     SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/.zshenv"
@@ -977,7 +982,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true)"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

@@ -1196,6 +1196,18 @@ describe("release gate completeness", () => {
 						`app executable missing: ${dock}`,
 					],
 					[
+						// A script or an empty file at the executable path is not
+						// a Mach-O file, so the bundle walk alone would skip it.
+						"app executable that is a script",
+						(app) => writeFileSync(join(app, yen), "#!/bin/sh\nexec true\n"),
+						`app executable is not a Mach-O file: ${yen}`,
+					],
+					[
+						"empty Dock tile plug-in",
+						(app) => writeFileSync(join(app, dock), ""),
+						`app executable is not a Mach-O file: ${dock}`,
+					],
+					[
 						"universal app executable",
 						(app) => copyFileSync(fat, join(app, yen)),
 						`not arm64-only: ${yen}`,
@@ -1261,6 +1273,19 @@ describe("release gate completeness", () => {
 		);
 		expect(s).toMatch(
 			/if ! BUNDLE_ARCH_OUT=\$\(verify_bundle_arm64_only "\$BUILT_APP" 2>&1\); then\n\s*fail /,
+		);
+		// A passing check reports its counts in the build-artifacts receipt, and
+		// a pass that printed no counts is a failure, so a run shows the check
+		// executed. The receipt is parsed from the function's success line.
+		expect(s).toContain(
+			"Verified arm64-only: \\([0-9][0-9]*\\) Mach-O files; \\([0-9][0-9]*\\) universal Sparkle files exempt",
+		);
+		expect(s).toContain("macho_arm64_only=\\1 macho_exempt=\\2");
+		expect(s).toMatch(
+			/\[ -n "\$BUNDLE_ARCH_RECEIPT" \] \|\| fail "Bundle Mach-O architecture check passed but printed no counts"/,
+		);
+		expect(s).toMatch(
+			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_ARCH_RECEIPT:-macho=unchecked\}"$/m,
 		);
 	});
 

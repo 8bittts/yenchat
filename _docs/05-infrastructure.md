@@ -120,6 +120,7 @@ The patch phases call named operations in their required order, and `overlay-pat
 - `WebPreviewCommandTests` runs as its own single `xcodebuild` invocation after the combined suites.
   Re-merging it causes an order-dependent host crash; never add a retry, because the past launch crash was a deterministic over-release fixed in `BrowserTestSupport`.
 - `WebPreviewRepresentableTests`, the browser preview isolation guard, runs alone after it in the slice and in `--browser`, because in a batched run the WebKit networking process can fail to start (`tests/139-swift-suite-allowlist.test.ts`).
+  The slice fails when that invocation executes zero tests, because `xcodebuild` reports success for a suite name that resolves to nothing.
 - `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock.
   Remove a lock only when it is stale and no workflow PID is alive.
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.

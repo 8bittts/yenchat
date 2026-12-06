@@ -37,7 +37,8 @@ arm64_exempt_universal_macho() {
 # verify_bundle_arm64_only <app>
 # Prints one "ERROR: ..." line per violation and returns 1 if there is any.
 # On success prints the counts and returns 0. Fails closed when the app, an
-# app executable or an exempt file is missing, or when no Mach-O file is found.
+# app executable or an exempt file is missing, when an app executable is not a
+# Mach-O file, or when no Mach-O file is found.
 verify_bundle_arm64_only() {
     local app="${1%/}" rel path archs errors=0 macho=0 exempt_seen=0
 
@@ -46,9 +47,14 @@ verify_bundle_arm64_only() {
         return 1
     fi
 
+    # A required executable that lipo cannot read is not a Mach-O file, so the
+    # walk below would skip it and the bundle would pass with no app binary.
     for rel in "${ARM64_REQUIRED_APP_EXECUTABLES[@]}"; do
         if [ ! -f "$app/$rel" ]; then
             echo "ERROR: app executable missing: $rel"
+            errors=$((errors + 1))
+        elif ! lipo -archs "$app/$rel" >/dev/null 2>&1; then
+            echo "ERROR: app executable is not a Mach-O file: $rel"
             errors=$((errors + 1))
         fi
     done

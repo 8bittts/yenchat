@@ -259,7 +259,14 @@ run_component_xcode_regression() {
                     fail "Browser isolation tests failed (WebPreviewRepresentableTests, isolated xcodebuild test-without-building)"
                     DETAILS="$DETAILS\n$(printf '%s\n' "$REPRESENTABLE_OUT" | grep -E 'Failing tests|error:' | head -10)"
                 else
-                    XCODE_EXECUTED=$((XCODE_EXECUTED + $(count_executed_tests "$REPRESENTABLE_OUT")))
+                    # xcodebuild reports success with zero tests when the
+                    # -only-testing name resolves to nothing. This invocation
+                    # holds one suite, so the slice total cannot show that.
+                    REPRESENTABLE_EXECUTED=$(count_executed_tests "$REPRESENTABLE_OUT")
+                    if [ "$REPRESENTABLE_EXECUTED" -eq 0 ]; then
+                        fail "Browser isolation suite executed zero tests — WebPreviewRepresentableTests no longer resolves to a suite"
+                    fi
+                    XCODE_EXECUTED=$((XCODE_EXECUTED + REPRESENTABLE_EXECUTED))
                     XCODE_SUITES=$((XCODE_SUITES + $(count_executed_suites "$REPRESENTABLE_OUT")))
                 fi
             fi
