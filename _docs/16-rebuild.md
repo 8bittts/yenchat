@@ -713,6 +713,14 @@ The password never leaves the guest: no command prints it, copies it to the host
 Write the LaunchAgent before the first login: one display sleep locks the session, and loginwindow then starts every later auto-login locked until a person types the password.
 With auto-login on, `limactl start` often times out waiting for the boot scripts, because Lima's boot daemon runs before the user session has mounted its `cidata` disk; the guest still works, and `sudo launchctl kickstart -k system/io.lima-vm.lima-macos-init` inside the guest finishes the boot.
 
+### Before a run
+
+- The guest window stays on the second Mac's screen for the whole run and comes to the front when the guest starts; no headless mode works, because with `video.display: none` auto-login never happens.
+- `limactl start` can time out waiting for Lima's boot scripts while the VM is fine; finish the boot with `bun scripts/rebuild/18-guest-setup.ts --ssh <target> --instance <name> --kickstart`.
+- A person clicks through Setup Assistant once in the guest window of the baseline instance; every run then starts from a clone of that stopped baseline.
+
+`18-guest-setup.ts` accepts only an instance name of letters, digits, `_` and `-`, and an SSH target that does not start with `-`, because both reach the remote command line.
+
 ### Reset between runs
 
 Keep one stopped baseline instance and run each capture in a clone of it, one guest at a time on an 8 GiB host.
@@ -741,7 +749,8 @@ Make the baseline before any YEN install; the evaluated instance had YEN install
 ### What does not
 
 - At every login Setup Assistant asks the user to sign in to an Apple Account and covers every app window; the `DidSee` keys do not stop it, quitting it ends the session, and clearing it needs a click.
-- YEN's first launch shows the Accessibility permission prompt, and an Install Command Line Developer Tools dialog also appeared; no script answers either.
+- YEN's first launch shows the Accessibility permission prompt, and on a guest without the developer tools an Install Command Line Developer Tools dialog; no script answers either.
+  The dialog follows the launch of 1.313, and the log names `/usr/bin/strings`, started by short-lived parents it keeps private, as the requester; which code runs it is not identified.
 - `screencapture` inside the guest fails without a Screen Recording grant, so a capture comes only from the host.
 - The run shows a window on the host screen, and the hostagent comes to the front when it starts; with `video.display: none` the guest never logs in.
 - Clipboard sharing with the host is not tested: the guest has no SPICE agent port, but `limactl` can attach one.
