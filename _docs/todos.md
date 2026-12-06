@@ -53,11 +53,11 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 This phase makes YEN worse if a behavior gets no matrix row, because later phases test only what has a row.
 The counter is an inventory that starts from the built bundle and from a pristine Ghostty build, not from YEN’s changes.
 
-- [ ] Pin the reference release, app and engine commits, zmx build ID, dependency hashes, compiler, SDK and test machine.
+- [x] Pin the reference release, app and engine commits, zmx build ID, dependency hashes, compiler, SDK and test machine.
   Record the latest released `libghostty-vt` version beside the engine pin.
   List every upstream commit between that release tag and the pin that touches `src/terminal`, `src/input`, `src/simd`, `src/unicode` or `include/ghostty/vt`, and give each a matrix row.
   Capture the old app running against disposable fixtures.
-  Treat a capture taken before the Phase 2 isolation proof as provisional, and repeat it after that proof.
+  Treat a capture taken before the Phase 2 isolation proof as provisional; the Phase 2 exit repeats it. [Rebuild data](16-rebuild.md)
 - [ ] Inventory the tracked overlays, whole-file replacements, patch plan, branding phases, generated Xcode targets and resources, CLI, helpers and zmx patches.
   Include every overlay phase and its inline edits outside the patch plan.
   Start from the reference build as well as from YEN’s changes: list every compiled source file, `Info.plist` key, entitlement and bundle resource path, and mark each as YEN-owned, patched or inherited unchanged.
@@ -127,6 +127,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Require each build, audit or harness run to fail for the expected reason.
   Use fresh and incremental builds to catch stale files after a source is removed.
 - [ ] **Phase exit.** Rebuild on a clean checkout from declared inputs, record dependency and link maps, and verify that only the intended app and fixtures changed.
+  Repeat the Phase 1 runtime capture after the isolation proof, with persistent sessions off and on, and clear its provisional mark.
   Align [infrastructure](05-infrastructure.md) and [security](04-security.md), check public contracts, and run the declared gates.
 
 #### Phase 3 — Give the native app one source tree
