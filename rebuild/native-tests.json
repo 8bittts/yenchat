@@ -18,9 +18,9 @@
 			"YENTests": 1707,
 			"YENUITests": 22
 		},
-		"executed_distinct": 0,
+		"executed_distinct": 1623,
 		"not_compiled": 0,
-		"not_executed": 1729,
+		"not_executed": 106,
 		"not_selected_by_any_lane": 75
 	},
 	"evidence": "executed",
@@ -30,10 +30,19 @@
 				"YENTests/DictationAudioEngineTapConfigurationTests"
 			],
 			"allowlist_unmatched": [],
-			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"blocked_reason": null,
 			"command": "bash scripts/native/01-macos-smoke.sh --fast",
 			"counts": {
-				"not-run": 1594
+				"passed": 1585,
+				"skipped": 9
+			},
+			"executed": 1594,
+			"host_windows": {
+				"evidence": "executed",
+				"max_onscreen_windows": 6,
+				"samples": 201,
+				"seconds_host_frontmost": 0,
+				"seconds_with_onscreen_window": 86.5
 			},
 			"invocations": [
 				{
@@ -200,11 +209,28 @@
 				}
 			],
 			"name": "native-fast",
+			"operator_state": {
+				"changed": 0,
+				"digest_after": "6941a200acb8e2fee57efe7b7b87f619015ec312585d98e56ce1fddf1351678b",
+				"digest_before": "6941a200acb8e2fee57efe7b7b87f619015ec312585d98e56ce1fddf1351678b",
+				"entries": 5449
+			},
+			"receipts": [
+				{
+					"array": "XCODE_TEST_ARGS",
+					"exit": 0,
+					"logged_tests": 1592,
+					"result_bundle_sha256": "c083dc348a2de0e957aecbedc7b4afd0da7ef32191ebc843252618c03a1e1587",
+					"result_tests": 1594,
+					"seconds": 97
+				}
+			],
 			"run_by": [
 				"_docs/05-infrastructure.md#local-build-loops",
 				"_docs/09-quality.md#native-test-suite"
 			],
-			"status": "blocked",
+			"seconds": 98,
+			"status": "executed",
 			"targets": [
 				"YENTests"
 			]
@@ -212,10 +238,18 @@
 		{
 			"allowlist_duplicates": [],
 			"allowlist_unmatched": [],
-			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"blocked_reason": null,
 			"command": "bash scripts/native/01-macos-smoke.sh --browser",
 			"counts": {
-				"not-run": 41
+				"passed": 41
+			},
+			"executed": 41,
+			"host_windows": {
+				"evidence": "executed",
+				"max_onscreen_windows": 0,
+				"samples": 14,
+				"seconds_host_frontmost": 0,
+				"seconds_with_onscreen_window": 0
 			},
 			"invocations": [
 				{
@@ -258,10 +292,35 @@
 				}
 			],
 			"name": "native-browser",
+			"operator_state": {
+				"changed": 0,
+				"digest_after": "d6e063c73408197928bca0f54031c807503af8dcda1d18082830faa62cb4057f",
+				"digest_before": "d6e063c73408197928bca0f54031c807503af8dcda1d18082830faa62cb4057f",
+				"entries": 5456
+			},
+			"receipts": [
+				{
+					"array": "XCODE_BROWSER_TEST_ARGS",
+					"exit": 0,
+					"logged_tests": 27,
+					"result_bundle_sha256": "654e4a252faee390c5ded8b07624cd06414a8a1edb2cceddf2b09e4b7e13b5eb",
+					"result_tests": 27,
+					"seconds": 4
+				},
+				{
+					"array": "XCODE_BROWSER_SETTINGS_TEST_ARGS",
+					"exit": 0,
+					"logged_tests": 14,
+					"result_bundle_sha256": "f4fac4b26bef0819ba6ba619ea49fac5a0b912eb76ae87cfaef03f099f5d0a12",
+					"result_tests": 14,
+					"seconds": 2
+				}
+			],
 			"run_by": [
 				"_docs/15-browser.md"
 			],
-			"status": "blocked",
+			"seconds": 7,
+			"status": "executed",
 			"targets": [
 				"YENTests"
 			]
@@ -269,10 +328,18 @@
 		{
 			"allowlist_duplicates": [],
 			"allowlist_unmatched": [],
-			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"blocked_reason": null,
 			"command": "YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash scripts/03-verify-components.sh --native-slice-only",
 			"counts": {
-				"not-run": 247
+				"passed": 247
+			},
+			"executed": 247,
+			"host_windows": {
+				"evidence": "executed",
+				"max_onscreen_windows": 2,
+				"samples": 43,
+				"seconds_host_frontmost": 0,
+				"seconds_with_onscreen_window": 3
 			},
 			"invocations": [
 				{
@@ -326,11 +393,36 @@
 				}
 			],
 			"name": "native-component-slice",
+			"operator_state": {
+				"changed": 0,
+				"digest_after": "d6e063c73408197928bca0f54031c807503af8dcda1d18082830faa62cb4057f",
+				"digest_before": "d6e063c73408197928bca0f54031c807503af8dcda1d18082830faa62cb4057f",
+				"entries": 5456
+			},
+			"receipts": [
+				{
+					"array": "XCODE_TEST_ARGS",
+					"exit": 0,
+					"logged_tests": 220,
+					"result_bundle_sha256": "c81a6daf33c6d91d14e83928f81794a6b3a32bf60e3623eaeabe4ea342560503",
+					"result_tests": 220,
+					"seconds": 19
+				},
+				{
+					"array": "WEBPREVIEW_COMMAND_TEST_ARGS",
+					"exit": 0,
+					"logged_tests": 27,
+					"result_bundle_sha256": "7a941c81481dfca4cd5c1b013a0083aaeccc189feb73532ca8de96d13c221a56",
+					"result_tests": 27,
+					"seconds": 2
+				}
+			],
 			"run_by": [
 				".agents/skills/update-yen/SKILL.md (Step 4 pre-build gate, Step 6a)",
 				"scripts/03-verify-components.sh"
 			],
-			"status": "blocked",
+			"seconds": 21,
+			"status": "executed",
 			"targets": [
 				"YENTests"
 			]
@@ -359,6 +451,7 @@
 	},
 	"script": "scripts/rebuild/51-native-test-record.ts",
 	"sets": {
-		"rebuild/rows/native-tests.jsonl": "5661fda986508b0820f0f8f7a06f1ba9f46422fa49e0abbf44e6a82462a3a4d1"
+		"rebuild/rows/native-tests-executed.jsonl": "9d7ccd1bde7672f350d7d09058b42697ea76bcbf6d04323ad102da95556a1f6f",
+		"rebuild/rows/native-tests-not-executed.jsonl": "cdd753062ee4dd3933f8d67d420870a48015b6f94eb0895b58ce5c6aee0f2290"
 	}
 }

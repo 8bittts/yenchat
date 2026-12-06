@@ -26,7 +26,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
-| `rebuild/rows/native-tests.jsonl` | The native test record: each identifier per lane with its result, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
+| `rebuild/rows/native-tests-executed.jsonl`, `native-tests-not-executed.jsonl` | The native test record: each executed identifier per lane with its result; each identifier of a lane that did not run, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
 | `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
 
 Every file is canonical: a single record is JSON with keys sorted at every level, tab indent and a final newline; a row set is JSON Lines with sorted keys, no spaces, and rows sorted by `id`.
@@ -372,12 +372,16 @@ No Zig, Go or CLI test lane runs native tests; the CLI and zmx probes run inside
 `50-native-lanes.ts --lane` runs each invocation of a lane with `test-without-building` against a prebuilt `-derivedDataPath`, from an empty environment plus the `TEST_RUNNER_*` variables the lane sets, and writes a result bundle per invocation.
 It reads the identifiers with `xcresulttool get test-results tests`, never from the log or a source grep, and also records the count the lane's own receipt reads, so the two can be compared.
 It hashes the operator's YEN state (`lib/operator-state.ts`) before and after and fails on any difference.
-YENTests runs inside the Debug app host, and its suites open windows and panels and make some key, so the three YENTests lanes run only with `--dedicated-session`, in a login session nobody is using.
+The lane's own receipt counts only the Swift Testing line (`Test run with N tests`), so it reads two fewer than the result bundle while the XCTest suite runs; the record keeps both counts.
+`host_windows` in the summary comes from a window sampler that ran beside each lane: seconds with an on-screen host window, the most at once, and whether the host was ever frontmost.
+YENTests runs inside the Debug app host, and its suites open windows and panels and make some key, so the three YENTests lanes run only with `--dedicated-session`, which accepts those windows; the summary records how long each lane showed them.
 `native-ui` never runs here, because it posts input to the real desktop.
 `--listing` launches nothing: it reads the `@Test` generator symbols compiled into the YENTests bundle with `nm` and `swift-demangle`, as build-only proof of what the bundle holds.
 
-`native-tests` (`NAT`) has a row per identifier and lane: `executed` with the run's result, parameterized case count and the reason the output gives for a failure or skip, or `source-inspected` with result `not-run` for a lane that did not run, which names why.
-A declared test that no executed lane ran gets a row with `lane` null, which names the lanes that select it or says that none does; this is the gap a later phase closes or accepts.
+`native-tests-executed` (`NTV`) has a row per identifier and lane whose test body ran, with the run's result, parameterized case count and the reason the output gives for a failure.
+A test the reference run skipped did not run its body, so its lane row is in `native-tests-not-executed` with the skip reason, and a later lane must run it or keep that reason.
+`native-tests-not-executed` (`NTD`) has a `source-inspected` row with result `not-run` per identifier of a lane that did not run, which names why.
+It also has a row with `lane` null per declared test that no executed lane ran, which names the lanes that select it or says that none does; this is the gap a later phase closes or accepts.
 Declarations come from the compiled mirror file, read by `lib/swift-tests.ts`; `source_kind` is `tracked` when the overlay file at `app.commit` declares the same test, `tracked-branded` when the generated tree renamed it, and `upstream-mirror` for an upstream file, whose source-inventory row is the recorded reason.
 A failed or skipped reference test is a baseline defect and stays in the record as it ran.
 

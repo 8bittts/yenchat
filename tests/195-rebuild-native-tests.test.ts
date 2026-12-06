@@ -30,7 +30,10 @@ import { declaredTests } from "../scripts/rebuild/lib/swift-tests";
 // and the lane comparison fails on a missing, skipped, failed or empty run.
 
 const repoRoot = process.cwd();
-const ROWS = "rebuild/rows/native-tests.jsonl";
+const SETS = {
+	"native-tests-executed": "rebuild/rows/native-tests-executed.jsonl",
+	"native-tests-not-executed": "rebuild/rows/native-tests-not-executed.jsonl",
+};
 
 function sha256(data: string | Uint8Array): string {
 	return createHash("sha256").update(data).digest("hex");
@@ -61,8 +64,15 @@ const summary = JSON.parse(
 	sets: Record<string, string>;
 	counts: { declared: number; not_executed: number };
 };
-const rowsText = readFileSync(join(repoRoot, ROWS), "utf8");
-const rows = rowsText
+const setTexts = Object.fromEntries(
+	Object.entries(SETS).map(([name, path]) => [
+		name,
+		readFileSync(join(repoRoot, path), "utf8"),
+	]),
+);
+const rowsText = setTexts["native-tests-executed"] ?? "";
+const rows = Object.values(setTexts)
+	.join("")
 	.split("\n")
 	.filter(Boolean)
 	.map((line) => JSON.parse(line) as Row);
@@ -79,19 +89,49 @@ const sourceRows = readFileSync(
 	.map((line) => JSON.parse(line) as Row);
 
 describe("native test record data", () => {
-	test("the set is registered, canonical and valid", () => {
-		const spec = readRegistry(repoRoot).sets.find(
-			(s) => s.name === "native-tests",
-		);
-		expect(spec).toBeDefined();
-		if (!spec) return;
-		const { rows: parsed, findings } = validateRowSetFile(repoRoot, spec);
-		expect(findings).toEqual([]);
-		expect(parsed.length).toBe(rows.length);
+	test("both sets are registered, canonical and valid", () => {
+		let total = 0;
+		for (const name of Object.keys(SETS)) {
+			const spec = readRegistry(repoRoot).sets.find((s) => s.name === name);
+			expect(spec).toBeDefined();
+			if (!spec) continue;
+			const { rows: parsed, findings } = validateRowSetFile(repoRoot, spec);
+			expect(findings).toEqual([]);
+			total += parsed.length;
+		}
+		expect(total).toBe(rows.length);
 	});
 
-	test("the summary holds the digest of the committed set", () => {
-		expect(summary.sets[ROWS]).toBe(sha256(rowsText));
+	test("a row whose test body ran is in the executed set, and a skipped or unrun row in the other", () => {
+		const parse = (name: string) =>
+			(setTexts[name] ?? "")
+				.split("\n")
+				.filter(Boolean)
+				.map((line) => JSON.parse(line) as Row);
+		for (const row of parse("native-tests-executed")) {
+			expect(row.evidence).toBe("executed");
+			expect(["passed", "failed", "expected-failure"]).toContain(
+				String(row.result),
+			);
+		}
+		for (const row of parse("native-tests-not-executed"))
+			expect(["skipped", "not-run"]).toContain(String(row.result));
+	});
+
+	test("a skipped reference test names the reason the run gave, in its lane row and its gap row", () => {
+		const skipped = rows.filter((r) => r.result === "skipped");
+		for (const row of skipped) {
+			expect(String(row.reason ?? "").length).toBeGreaterThan(0);
+			const gap = rows.find(
+				(r) => r.lane === null && r.identifier === row.identifier,
+			);
+			expect(String(gap?.reason)).toContain(`${row.lane} skipped it`);
+		}
+	});
+
+	test("the summary holds the digest of each committed set", () => {
+		for (const [name, path] of Object.entries(SETS))
+			expect(summary.sets[path]).toBe(sha256(setTexts[name] ?? ""));
 	});
 
 	test("the record describes the pinned reference app", () => {
@@ -147,9 +187,11 @@ describe("native test record data", () => {
 		}
 	});
 
-	test("the gap list holds exactly the declared tests no executed lane ran", () => {
+	test("the gap list holds exactly the declared tests no lane ran to completion", () => {
 		const executed = new Set(
-			rows.filter((r) => r.evidence === "executed").map((r) => r.identifier),
+			rows
+				.filter((r) => r.evidence === "executed" && r.result !== "skipped")
+				.map((r) => r.identifier),
 		);
 		const gaps = rows.filter((r) => r.lane === null);
 		for (const gap of gaps) expect(executed.has(gap.identifier)).toBe(false);

@@ -39,7 +39,8 @@ import {
 } from "./lib/native-record";
 import { rowId, writeChecked } from "./lib/tree";
 
-const ROWS = "rebuild/rows/native-tests.jsonl";
+const EXECUTED = "rebuild/rows/native-tests-executed.jsonl";
+const NOT_EXECUTED = "rebuild/rows/native-tests-not-executed.jsonl";
 const SUMMARY = "rebuild/native-tests.json";
 const SOURCES = "rebuild/rows/source-files.jsonl";
 const OWNER = "_docs/09-quality.md";
@@ -110,7 +111,11 @@ function executedRows(
 				`${lane}: ${t.identifier} has no declaration in the sources`,
 			);
 		return {
-			id: rowId("NAT", `${lane}|${t.identifier}`),
+			// A skipped test did not run its body, so it joins the not-executed set.
+			id: rowId(
+				t.result === "skipped" ? "NTD" : "NTV",
+				`${lane}|${t.identifier}`,
+			),
 			owner: OWNER,
 			evidence: "executed",
 			lane,
@@ -141,7 +146,7 @@ function notRunRows(
 			: lane.targets.includes(t.target),
 	);
 	return picked.map((t) => ({
-		id: rowId("NAT", `${lane.name}|${key(t)}`),
+		id: rowId("NTD", `${lane.name}|${key(t)}`),
 		owner: OWNER,
 		evidence: "source-inspected",
 		lane: lane.name,
@@ -159,14 +164,27 @@ function notRunRows(
 	}));
 }
 
-/** Lanes whose allowlist selects each identifier but which did not run. */
+/** Why each lane that selects an identifier did not execute it. */
 function unrunSelections(rows: Row[]): Map<string, string[]> {
 	const out = new Map<string, string[]>();
-	for (const row of rows.filter((r) => r.result === "not-run")) {
+	for (const row of rows.filter((r) => !isExecutedResult(r))) {
 		const id = String(row.identifier);
-		out.set(id, [...(out.get(id) ?? []), String(row.lane)]);
+		const why =
+			row.result === "skipped"
+				? `${row.lane} skipped it: ${row.reason}`
+				: `${row.lane} did not run`;
+		out.set(id, [...(out.get(id) ?? []), why]);
 	}
 	return out;
+}
+
+/** A row whose test body ran: a pass, a failure or an expected failure. */
+function isExecutedResult(row: Row): boolean {
+	return (
+		row.evidence === "executed" &&
+		row.result !== "skipped" &&
+		row.result !== "not-run"
+	);
 }
 
 function gapRows(
@@ -177,7 +195,7 @@ function gapRows(
 	return declared
 		.filter((t) => !executed.has(key(t)))
 		.map((t) => ({
-			id: rowId("NAT", `none|${key(t)}`),
+			id: rowId("NTD", `none|${key(t)}`),
 			owner: OWNER,
 			evidence: "source-inspected",
 			lane: null,
@@ -190,7 +208,7 @@ function gapRows(
 			cases: null,
 			result: "not-run",
 			reason: unrun.has(key(t))
-				? `selected only by ${(unrun.get(key(t)) ?? []).sort().join(", ")}, which did not run`
+				? (unrun.get(key(t)) ?? []).sort().join("; ")
 				: "no lane selects it",
 			compiled: t.compiled,
 			...sourceFields(t),
@@ -204,6 +222,41 @@ function tally(rows: Row[], field: string): Record<string, number> {
 		out[value] = (out[value] ?? 0) + 1;
 	}
 	return out;
+}
+
+/**
+ * What the window sampler saw of the lane's app host: one line per sample
+ * (`<seconds> pid=… layer=… onscreen=…` per window, then
+ * `<seconds> frontmost_is_host=…`), taken about every half second.
+ */
+function windowStats(log: string): Row {
+	const shown = new Set<string>();
+	const front = new Set<string>();
+	const samples = new Set<string>();
+	const perSample = new Map<string, number>();
+	for (const line of log.split("\n")) {
+		const [time = "", ...rest] = line.split(" ");
+		if (!time) continue;
+		samples.add(time);
+		if (rest.includes("frontmost_is_host=true")) front.add(time);
+		if (rest.includes("onscreen=true")) {
+			shown.add(time);
+			perSample.set(time, (perSample.get(time) ?? 0) + 1);
+		}
+	}
+	const half = (n: number) => Math.round(n * 5) / 10;
+	return {
+		evidence: "executed",
+		samples: samples.size,
+		seconds_with_onscreen_window: half(shown.size),
+		seconds_host_frontmost: half(front.size),
+		max_onscreen_windows: Math.max(0, ...perSample.values()),
+	};
+}
+
+function readWindowStats(work: string, lane: string): Row | null {
+	const path = join(work, "logs", `windows-${lane}.log`);
+	return existsSync(path) ? windowStats(readFileSync(path, "utf8")) : null;
 }
 
 interface LaneOutcome {
@@ -268,7 +321,7 @@ function laneOutcome(
 	const rows = executedRows(lane.name, capture.tests, byKey);
 	return {
 		rows,
-		executed: rows.map((r) => String(r.identifier)),
+		executed: rows.filter(isExecutedResult).map((r) => String(r.identifier)),
 		summary: {
 			...base,
 			status: "executed",
@@ -276,6 +329,7 @@ function laneOutcome(
 			counts: tally(rows, "result"),
 			executed: rows.length,
 			seconds: receipt.seconds,
+			host_windows: readWindowStats(work, lane.name),
 			receipts: receipt.invocations,
 			operator_state: {
 				digest_before: receipt.operator_state.digest_before,
@@ -331,8 +385,11 @@ function main(): void {
 	const unrun = unrunSelections(laneRows);
 	const gaps = gapRows(declared, executed, unrun);
 	const rows = [...laneRows, ...gaps];
-	const text = canonicalJsonl(rows);
-	writeChecked(ROWS, text);
+	const written: [string, string][] = [
+		[EXECUTED, canonicalJsonl(rows.filter(isExecutedResult))],
+		[NOT_EXECUTED, canonicalJsonl(rows.filter((r) => !isExecutedResult(r)))],
+	];
+	for (const [path, text] of written) writeChecked(path, text);
 	const notCompiled = declared.filter((t) => t.compiled === false).length;
 	writeChecked(
 		SUMMARY,
@@ -364,7 +421,9 @@ function main(): void {
 				).length,
 				not_compiled: notCompiled,
 			},
-			sets: { [ROWS]: sha256(text) },
+			sets: Object.fromEntries(
+				written.map(([path, text]) => [path, sha256(text)]),
+			),
 		}),
 	);
 	console.log(
