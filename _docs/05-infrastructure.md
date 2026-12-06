@@ -279,6 +279,8 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   The preferences domain and the window restore state do not move.
   `UserDefaults.standard` still reads and writes the real `com.yenchat.yenverify` domain, and macOS restores the windows saved for the bundle identifier.
   Export the domain before the pass and restore it afterwards, and set `window-save-state = never` in the scratch config when the pass must start with no restored window.
+  The shell inside a pane does not move either, because `login(1)` sets `HOME` from the account.
+  CLI state then uses the account's home unless the launch sets each variable of the shared-Mac list, and that list cannot move every shell startup file ([State isolation](16-rebuild.md#state-isolation)).
 - A pass that starts a persistent pane always uses `CFFIXED_USER_HOME`, with a short home such as `/tmp/<name>`, because a socket path over 103 bytes keeps the pane ephemeral.
   Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`.
   Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.
