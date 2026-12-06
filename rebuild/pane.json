@@ -1,0 +1,102 @@
+{
+	"capabilities": {
+		"by_provider": {
+			"host-callback": 19,
+			"host-owned": 8,
+			"library": 20
+		},
+		"by_state": {
+			"missing": 4,
+			"not-attempted": 3,
+			"partial": 10,
+			"works": 30
+		},
+		"rows": 47,
+		"set_sha256": "a26a4d90d7ad9d6881e610598b419771252e9fe3e7eed5d602acb47c8825db9b"
+	},
+	"evidence": "executed",
+	"frames": [
+		{
+			"name": "frame-1-prompt.png",
+			"sha256": "8b4f61acee9d8e739b9e0030a0501a183690913bbe8be2384891aae89c96681e"
+		},
+		{
+			"name": "frame-2-scrollback.png",
+			"sha256": "1641368ca6e8ec62562eba437030a9db610221b0d983c0837590265fb869a11b"
+		},
+		{
+			"name": "frame-3-select-search.png",
+			"sha256": "60829f5912af65f6055a833f43c9af3eb5211aabf4e32775c65ac19537933903"
+		}
+	],
+	"headless": {
+		"checks": 42,
+		"checks_failed": 0,
+		"report_sha256": "efd887f472233f55959a0906b6a1014de25cfc430e238a88a31425c93a57fa74"
+	},
+	"library": {
+		"build_info": {
+			"feature_formatter": true,
+			"feature_input_encode": true,
+			"feature_render_state": true,
+			"feature_search": true,
+			"feature_selection": true,
+			"ghostty_version": "1.0.2",
+			"header_version": "1.0.2",
+			"kitty_graphics": true,
+			"optimize": 3,
+			"simd": true,
+			"tmux_control_mode": false,
+			"version_build": "",
+			"version_major": 1,
+			"version_minor": 0,
+			"version_patch": 2,
+			"version_pre": "",
+			"version_string": "1.0.2"
+		},
+		"header_version": "1.0.2",
+		"linked_version": "1.0.2",
+		"version": "1.0.2",
+		"versions_match": true,
+		"xcframework": {
+			"name": "ghostty-vt-1.0.2.xcframework.zip",
+			"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+		}
+	},
+	"measurements": {
+		"clean_build_seconds": 5.24,
+		"executable_bytes": 1911288,
+		"headless_peak_rss_bytes": 35913728,
+		"headless_wall_seconds": 1.65,
+		"load_average_1m": 7.31,
+		"print_10000_lines_per_second": 58774,
+		"print_10000_seconds": 0.17014193534851074,
+		"provisional": true,
+		"provisional_reason": "Taken on a machine loaded by other agents; final numbers come later from a quiet machine."
+	},
+	"owned_code": {
+		"by_role": {
+			"harness": 302,
+			"pane": 799
+		},
+		"counted_as": "Lines in .swift, .c and .h files that are neither blank nor only a // comment; harness files only drive the headless script.",
+		"files": {
+			"Package.swift": 14,
+			"Sources/Pane/Effects.swift": 122,
+			"Sources/Pane/Headless.swift": 76,
+			"Sources/Pane/Input.swift": 145,
+			"Sources/Pane/Pane.swift": 164,
+			"Sources/Pane/Queries.swift": 136,
+			"Sources/Pane/Renderer.swift": 192,
+			"Sources/Pane/Script.swift": 157,
+			"Sources/Pane/main.swift": 55,
+			"Sources/PanePTY/include/pane_pty.h": 9,
+			"Sources/PanePTY/pane_pty.c": 31
+		},
+		"total": 1101
+	},
+	"time": {
+		"box_minutes": 180,
+		"spent_minutes": 30
+	}
+}

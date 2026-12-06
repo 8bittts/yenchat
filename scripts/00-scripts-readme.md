@@ -168,6 +168,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/63-upgrade-acceptance.ts [--check]`                         | Writes the `UPG` upgrade acceptance rows from the `UPS` set and the fixture coverage                                                                       |
 | `rebuild/64-shipping-commits.ts [--check]`                           | Lists product commits after `app.commit` with their upgrade decisions; fails on a commit without one                                                       |
 | `rebuild/91-pane-run.ts --work <dir>`                                | Builds the throwaway pane on the pinned XCFramework, runs its headless script and copies the report, frames and provisional measurements into `evidence/`  |
+| `rebuild/92-pane-capabilities.ts`                                    | Writes the `PAN` capability set; fails on an unknown `ESR-` ID or an `executed` proof the committed report lacks (`tests/199`)                             |
+| `rebuild/90-pane-record.ts [--check]`                                | Writes `rebuild/pane.json` from the committed pane source, report, frames and capability set; `--check` fails on a stale record (`tests/199`)              |
 
 ## Shared Library (`scripts/lib/`)
 

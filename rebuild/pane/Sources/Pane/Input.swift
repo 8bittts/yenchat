@@ -133,6 +133,38 @@ func encodeMousePress(_ pane: Pane, x: Float, y: Float) throws -> [UInt8] {
     return Array(out[0..<written])
 }
 
+/// The text a paste offers; the pane never reads the system pasteboard.
+private final class PasteSource {
+    let bytes: [UInt8]
+    init(_ text: String) { bytes = Array(text.utf8) }
+}
+
+private let readPaste: GhosttyMimeReaderFn = { userdata, _, writer in
+    let source = Unmanaged<PasteSource>.fromOpaque(userdata!).takeUnretainedValue()
+    return source.bytes.withUnsafeBufferPointer { writer.write(writer.userdata, $0.baseAddress, $0.count) }
+}
+
+/// guide-input, Paste: the terminal frames the text for its current modes and
+/// writes it through the write_pty effect. Returns the library's result.
+func paste(_ pane: Pane, text: String) -> GhosttyResult {
+    let source = PasteSource(text)
+    let mime: StaticString = "text/plain"
+    var mimes = [GhosttyString(ptr: mime.utf8Start, len: mime.utf8CodeUnitCount)]
+    return withExtendedLifetime(source) {
+        mimes.withUnsafeMutableBufferPointer { buf in
+            var p = GhosttyPaste()
+            p.size = MemoryLayout<GhosttyPaste>.size
+            p.location = GHOSTTY_CLIPBOARD_LOCATION_STANDARD
+            p.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD
+            p.mimes = UnsafePointer(buf.baseAddress)
+            p.mimes_len = buf.count
+            p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
+            var pasted = false
+            return ghostty_terminal_paste(pane.terminal, &p, &pasted)
+        }
+    }
+}
+
 /// Focus has no encoder: check mode 1004 first (guide-input, Focus).
 func encodeFocusGained(_ pane: Pane) throws -> [UInt8] {
     guard pane.modeEnabled(ghostty_mode_new(1004, false)) else { return [] }

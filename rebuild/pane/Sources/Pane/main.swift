@@ -16,7 +16,7 @@ func runHeadless(home: URL, out: URL) throws -> Bool {
         ("start", h.stepStart), ("effects", h.stepEffects), ("title", h.stepTitle),
         ("throughput", h.stepThroughput), ("scroll", h.stepScroll), ("resize", h.stepResize),
         ("selection-search", h.stepSelectionAndSearch), ("encoders", h.stepEncoders),
-        ("findings", h.stepFindings),
+        ("paste", h.stepPaste), ("findings", h.stepFindings),
     ]
     for (name, step) in steps {
         do { try step() } catch { h.expect("step-\(name)", false, "\(error)") }

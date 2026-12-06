@@ -26,15 +26,14 @@ import {
 	mustRun,
 	REPO_ROOT,
 } from "./lib/host";
+import {
+	EVIDENCE_DIR,
+	FRAMES,
+	PANE_DIR,
+	REPORT_FILE,
+	RUN_FILE,
+} from "./lib/pane";
 import { fetchRelease } from "./lib/vt-release";
-
-export const PANE_DIR = "rebuild/pane";
-export const EVIDENCE_DIR = "rebuild/pane/evidence";
-export const FRAMES = [
-	"frame-1-prompt.png",
-	"frame-2-scrollback.png",
-	"frame-3-select-search.png",
-];
 
 // The pane binary itself runs from an empty environment; the shell it starts
 // gets only the variables the pane sets.
@@ -115,7 +114,7 @@ function main(): void {
 	};
 	if (report.checks_failed !== 0) throw new Error("the report has failures");
 	mkdirSync(join(REPO_ROOT, EVIDENCE_DIR), { recursive: true });
-	writeChecked(`${EVIDENCE_DIR}/report.json`, canonicalJson(report));
+	writeChecked(REPORT_FILE, canonicalJson(report));
 	for (const frame of FRAMES) {
 		copyFileSync(join(run.out, frame), join(REPO_ROOT, EVIDENCE_DIR, frame));
 	}
@@ -125,7 +124,7 @@ function main(): void {
 		.split("\n")
 		.find((line) => line.includes("Swift version"));
 	writeChecked(
-		`${EVIDENCE_DIR}/run.json`,
+		RUN_FILE,
 		canonicalJson({
 			clean_build_seconds: Number(build.seconds.toFixed(2)),
 			cpu_count: cpus().length,

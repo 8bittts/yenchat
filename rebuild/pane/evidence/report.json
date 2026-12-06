@@ -209,6 +209,26 @@
 			"ok": true
 		},
 		{
+			"detail": "result 0",
+			"name": "paste-result",
+			"ok": true
+		},
+		{
+			"detail": "1b5b3230307e6563686f207061737465642d746578741b5b3230317e",
+			"name": "paste-bracketed",
+			"ok": true
+		},
+		{
+			"detail": "the shell ran the pasted command",
+			"name": "paste-ran",
+			"ok": true
+		},
+		{
+			"detail": "a newline outside a bracketed paste is unsafe",
+			"name": "paste-unsafe-detected",
+			"ok": true
+		},
+		{
 			"detail": "wait status 0",
 			"name": "child-exit",
 			"ok": true
@@ -327,6 +347,10 @@
 		{
 			"detail": "",
 			"effect": "bell"
+		},
+		{
+			"detail": "1b5b3230307e6563686f207061737465642d746578741b5b3230317e",
+			"effect": "write_pty"
 		}
 	],
 	"frames": [
@@ -436,7 +460,7 @@
 			"selected_rows": 1
 		}
 	],
-	"key_events": 354,
+	"key_events": 355,
 	"measurements": {
 		"encoded": {
 			"arrow_up": "1b5b41",
@@ -455,9 +479,9 @@
 				"matches_before_resize": 1
 			}
 		},
-		"print_10000_lines_per_second": 58587,
+		"print_10000_lines_per_second": 58774,
 		"print_10000_pty_bytes": 59088,
-		"print_10000_seconds": 0.17068397998809814,
+		"print_10000_seconds": 0.17014193534851074,
 		"probe_replies": "cpr=^[[2;1 da=^[[?62;22 xv=^[P>|pane 0^[ sz=^[[8;24;80 cs=^[[?997;1 enq=pane-enq cb=^[]52;c;",
 		"scrollback_rows": 9986,
 		"search": [
@@ -497,7 +521,7 @@
 			"word": "bravo"
 		},
 		"total_rows": 10010,
-		"wall_seconds": 1.3520020246505737
+		"wall_seconds": 1.5201990604400635
 	},
 	"screen_text": [
 		"9979",

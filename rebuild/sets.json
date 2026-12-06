@@ -731,6 +731,55 @@
 			"id_prefix": "UPG",
 			"kind": "acceptance",
 			"name": "upgrade-acceptance"
+		},
+		{
+			"description": "One row per capability a terminal pane needs, from the throwaway pane on the released libghostty-vt (rebuild/pane): what provides it (library functions by ESR ID, a host callback or host code with its line count), its state, the proof in the committed headless report, the guide it follows and what the full app still owns (scripts/rebuild/92-pane-capabilities.ts).",
+			"enums": {
+				"area": [
+					"clipboard",
+					"configuration",
+					"diagnostics",
+					"effects",
+					"font",
+					"images",
+					"input",
+					"keybinding",
+					"pty-process",
+					"renderer",
+					"scrollback",
+					"search",
+					"selection",
+					"terminal-core",
+					"windowing"
+				],
+				"provider": [
+					"host-callback",
+					"host-owned",
+					"library"
+				],
+				"state": [
+					"missing",
+					"not-attempted",
+					"partial",
+					"works"
+				]
+			},
+			"fields": [
+				"area",
+				"capability",
+				"doc",
+				"esr",
+				"full_app_owns",
+				"host_code",
+				"host_lines",
+				"proof",
+				"provider",
+				"state"
+			],
+			"file": "rows/pane-capabilities.jsonl",
+			"id_prefix": "PAN",
+			"kind": "record",
+			"name": "pane-capabilities"
 		}
 	]
 }

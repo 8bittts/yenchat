@@ -135,6 +135,24 @@ extension Headless {
         expect("encode-focus", hex(focus) == "1b5b49", hex(focus))
     }
 
+    /// Paste a command at the zsh prompt, which has bracketed paste on, then
+    /// press Enter through the key encoder.
+    func stepPaste() throws {
+        let before = pane.effects.count
+        let result = paste(pane, text: "echo pasted-text")
+        let written = pane.effects[before...].filter { $0.effect == "write_pty" }.map(\.detail).joined()
+        expect("paste-result", result == GHOSTTY_SUCCESS, "result \(result.rawValue)")
+        expect("paste-bracketed", written.hasPrefix("1b5b3230307e") && written.hasSuffix("1b5b3230317e"), written)
+        pane.clearTail()
+        let enter = try keys.encode(pane, key: GHOSTTY_KEY_ENTER, mods: 0, unshifted: nil, text: "")
+        enter.withUnsafeBytes { pane.writePTY($0) }
+        let ran = pumpUntil(timeout: 5) { pane.tail.contains("\r\npasted-text\r\n") }
+        expect("paste-ran", ran, "the shell ran the pasted command")
+        let unsafeText = "echo a\necho b"
+        expect("paste-unsafe-detected", !ghostty_paste_is_safe(unsafeText, unsafeText.utf8.count),
+               "a newline outside a bracketed paste is unsafe")
+    }
+
     /// A library behavior the pane hit, reproduced on a terminal with no PTY
     /// and no callbacks: after a full reset (ESC c) and OSC 133;A, growing the
     /// terminal loses a scrollback match that was there before the resize.
