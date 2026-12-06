@@ -80,14 +80,14 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
   Mark each as provided by the library, provided through a host callback, or host-owned.
   Confirm each feature the app needs with `ghostty_build_info()` on the released XCFramework. [Optional features](https://lib.ghostty.org/vt/features.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Classification data](16-rebuild.md#engine-surface)
-- [ ] Enumerate every public and supported internal entry point from the manual, command catalog, owner docs, native suites and manual checks.
+- [x] Enumerate every public and supported internal entry point from the manual, command catalog, owner docs, native suites and manual checks.
   Give each matrix row a stable ID, owner, fixture, expected result, reference evidence, candidate evidence and status.
   Mark automated, signed-app, hardware and human checks separately.
   Record the identifier of every native test the reference executes, per lane.
   Add terminal identity rows: `TERM`, the terminfo path, `TERM_PROGRAM`, the XTVERSION and device-attribute replies, and each `YEN_*` variable a shell receives.
   Track new fixes that land on the shipping branch until cutover.
   Build synthetic fixtures from supported historical formats.
-  The synthetic fixture now has two homes: `current` holds the forms 1.313 writes, and `older-forms` holds the older forms a 1.313 install can keep, so eight of the eleven `UPG-floor` rows name a synthetic home.
+  The synthetic fixture has two homes: `current` holds the forms 1.313 writes, and `older-forms` holds the older forms a 1.313 install can keep, so eight of the eleven `UPG-floor` rows name a synthetic home.
   A delivered notification, a saved Shortcuts entity and a colorized icon record without a version wait for the Phase 2 capture.
   State that only a running 1.313 can produce, such as saved windows, a live session, the keychain item and system grants, has capture steps instead and waits for the Phase 2 disposable user.
   Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly. [Entry points](16-rebuild.md#entry-points) · [Native test record](16-rebuild.md#native-test-record) · [Upgrade data](16-rebuild.md#upgrade-from-1313)

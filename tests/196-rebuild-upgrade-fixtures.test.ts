@@ -474,6 +474,9 @@ describe("synthetic 1.313 home", () => {
 		]) {
 			expect(legacy).toMatch(new RegExp(`^${key} = `, "m"));
 		}
+		// Two keys convert by value: the old option name and the old boolean.
+		expect(legacy).toMatch(/^macos-dock-drop-behavior = window$/m);
+		expect(legacy).toMatch(/^copy-on-select = true$/m);
 		const prefs = preferencesOf(home);
 		// UPF-pref.expanded-services: General set, Build unset.
 		for (const kind of ["Delivery", "Sound", "Volume"]) {
