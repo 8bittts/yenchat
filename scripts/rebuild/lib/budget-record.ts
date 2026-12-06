@@ -24,6 +24,7 @@ import {
 	stageOf,
 	THRESHOLD_RULE,
 } from "./budget-model";
+import { RECOUNT_PATH, type Recount, recountRunFile } from "./budget-recount";
 import {
 	COLD_DEFINITION,
 	USER_CACHE_PATH,
@@ -45,8 +46,11 @@ export const FAMILY_SCRIPTS: Record<Family, string> = {
 export const HARNESS_FILES = [
 	...Object.values(FAMILY_SCRIPTS),
 	"scripts/rebuild/84-budget-user-cache.ts",
+	"scripts/rebuild/85-budget-build-recount.ts",
 	"scripts/rebuild/89-budget-record.ts",
+	"scripts/rebuild/lib/budget-build-limiters.ts",
 	"scripts/rebuild/lib/budget-model.ts",
+	"scripts/rebuild/lib/budget-recount.ts",
 	"scripts/rebuild/lib/budget-user-cache.ts",
 	"scripts/rebuild/lib/budget-host.ts",
 	"scripts/rebuild/lib/budget-record.ts",
@@ -108,9 +112,18 @@ export function runFileFindings(
 	digest: (path: string) => string,
 	read: (path: string) => string = () => "",
 	earlier: EarlierVersion = () => null,
+	declared: Map<string, string> = new Map(),
 ): string[] {
 	const out: string[] = [];
 	for (const [family, { file, path }] of files) {
+		// A recount record that names this run file and the digest of the
+		// committed script that took it keeps the runs after a later code change.
+		const sha = file.harness?.sha256;
+		if (
+			declared.get(path) === sha &&
+			earlier(file.harness.script, sha) !== null
+		)
+			continue;
 		if (file.family !== family)
 			out.push(`${path}: holds family ${file.family}`);
 		if (file.label !== "measured")
@@ -224,6 +237,46 @@ export function applySwiftCompiler(rows: Row[]): Row[] {
 		const field = swiftCompilerField(row);
 		return field ? { ...row, swift_compiler: field } : row;
 	});
+}
+
+function readRecount(
+	repoRoot: string,
+): { record: Recount; text: string } | null {
+	const full = join(repoRoot, RECOUNT_PATH);
+	if (!existsSync(full)) return null;
+	const text = readFileSync(full, "utf8");
+	return { record: JSON.parse(text) as Recount, text };
+}
+
+/** The build run file as the recount rule reads it; every other file as committed. */
+function viewOf(
+	family: Family,
+	file: RunFile,
+	recount: Recount | null,
+): RunFile {
+	return family === "build" && recount ? recountRunFile(file, recount) : file;
+}
+
+/** The recount must come from the current 85 and name the committed run file's exact bytes. */
+function recountFindings(
+	recount: Recount | null,
+	files: RunFiles,
+	digest: (path: string) => string,
+): string[] {
+	if (!recount) return [];
+	const out: string[] = [];
+	const build = files.get("build");
+	if (recount.harness.sha256 !== digest(recount.harness.script))
+		out.push(
+			`${RECOUNT_PATH}: its script changed after the recount; derive again`,
+		);
+	if (!build || sha256(build.text) !== recount.source.sha256)
+		out.push(`${RECOUNT_PATH}: names run file bytes that are not committed`);
+	if (build && build.file.harness.sha256 !== recount.source.harness_sha256)
+		out.push(
+			`${RECOUNT_PATH}: names a different harness digest than the run file`,
+		);
+	return out;
 }
 
 function readUserCache(
@@ -347,11 +400,15 @@ export function deriveBudgets(
 ): Derived {
 	const digest = fileDigest(repoRoot);
 	const userCache = readUserCache(repoRoot);
+	const recount = readRecount(repoRoot);
 	const rows = applyUserCache(
 		applySwiftCompiler(
 			deriveRows(
 				new Map(
-					[...files].map(([f, v]) => [f, { file: v.file, path: v.path }]),
+					[...files].map(([f, v]) => [
+						f,
+						{ file: viewOf(f, v.file, recount?.record ?? null), path: v.path },
+					]),
 				),
 			),
 		),
@@ -368,6 +425,14 @@ export function deriveBudgets(
 		stage,
 		counts: counts(rows),
 		cold_definition: COLD_DEFINITION,
+		recount: recount
+			? {
+					path: RECOUNT_PATH,
+					sha256: sha256(recount.text),
+					rule: recount.record.rule,
+					source: recount.record.source,
+				}
+			: null,
 		user_cache: userCache
 			? {
 					path: USER_CACHE_PATH,
@@ -406,8 +471,17 @@ export function deriveBudgets(
 				digest,
 				(p) => readFileSync(join(repoRoot, p), "utf8"),
 				gitEarlierVersion(repoRoot),
+				recount
+					? new Map([
+							[
+								recount.record.source.path,
+								recount.record.source.harness_sha256,
+							],
+						])
+					: new Map(),
 			),
 			...userCacheFindings(userCache?.scan ?? null, digest, files.has("build")),
+			...recountFindings(recount?.record ?? null, files, digest),
 			...rowFindings(rows, stage),
 		],
 	};

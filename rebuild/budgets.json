@@ -17,8 +17,8 @@
 	"counts": {
 		"blocked": 0,
 		"inconclusive": 1,
-		"measured": 34,
-		"pending": 16
+		"measured": 44,
+		"pending": 6
 	},
 	"harness": {
 		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
@@ -26,11 +26,14 @@
 		"scripts/rebuild/82-budget-build.ts": "b9e39d37c0d6bcb9965f04f9477310f225724459dd386478acb90ce99f4990b0",
 		"scripts/rebuild/83-budget-runtime.ts": "7fafaaef7f87909b7fada15176a54ebdebea0fbc5eb0490adc25110c685f94c7",
 		"scripts/rebuild/84-budget-user-cache.ts": "6c98cb8360d877e0cefa0a28fa507d033c75ff58e041223c7cc95572b8e57597",
+		"scripts/rebuild/85-budget-build-recount.ts": "5fbcbd321da89e711b069f182bf7ae0b59bad9a7274f323c44becc5381af833a",
 		"scripts/rebuild/89-budget-record.ts": "593a671b516f6923cb3cc48f3a615b6d121e1dee64c68d6c58d6686d91ce8af0",
-		"scripts/rebuild/lib/budget-host.ts": "e5e890babc68b2c7b4b54f2d7c2a81514a6b8299e6c0051662c3adb5eb8975bf",
-		"scripts/rebuild/lib/budget-model.ts": "2c3ed8e96ba0831c4243b691bbea8bf71d93fc546b56cfeea3b02d181830fcb4",
+		"scripts/rebuild/lib/budget-build-limiters.ts": "09b3ba39b1ea0d1051c86c0d8578cf2fa08aa93beb6ef2bd0bf62800403d95fe",
+		"scripts/rebuild/lib/budget-host.ts": "6c3eaf1ab4e98a22ebec0402cb48ef5780110fcbc4e6b3cbc195dfb2f66c3f19",
+		"scripts/rebuild/lib/budget-model.ts": "e65c140b07cdd3e21465f756c7d1c3da1eb99b3cf2cf1321ba974650f1582ab0",
 		"scripts/rebuild/lib/budget-probe.swift": "3f5321608a71948a1282b65ae2c679c0fae12416d2293e1a18977781a7d44552",
-		"scripts/rebuild/lib/budget-record.ts": "3e15d8edbffe124303f06ca7bc596e4cf95123245910adfadf4d1df60f0ca1ba",
+		"scripts/rebuild/lib/budget-record.ts": "fcc6aee6b5d72670ba5de1fc8df70bc576c58bfe094f5b5b965e340161d13147",
+		"scripts/rebuild/lib/budget-recount.ts": "34758e156f74963deb087e9d63967015909f07934ce6ca1ff5787af170523e9c",
 		"scripts/rebuild/lib/budget-user-cache.ts": "d77c648815365b726e38f8d685a267f7d3ac712fbda7c35070c54635443abe5b"
 	},
 	"machine": {
@@ -56,6 +59,22 @@
 		},
 		"memory_bytes": 38654705664,
 		"model": "Mac17,6"
+	},
+	"recount": {
+		"path": "rebuild/budget-runs/build-recount.json",
+		"rule": {
+			"counted_under": "other work is recorded, not judged: run 0 stays the probe and is never reported; every later run is reported, none selected out; a run with any other error still does not count; noise is judged only by a timing row's range against its tolerated regression",
+			"name": "other-work-recorded",
+			"probe_index": 0,
+			"reason": "On the reference Mac the 400% peak was passed in every run, even with every agent idle: system storage and indexing services, media and on-device inference services and one operator process, much of it in reaction to the build's own file churn. Nothing may stop them, so the peak rule measured nothing.",
+			"taken_under": "other-work peak rule: a run during which processes outside the step's own process tree used more than 400% of one core at any 3 s poll was dropped (errors 1, receipt ending dropped=other-work-<n>pct-above-400pct)"
+		},
+		"sha256": "b36869d354e148499e0ba45c0953f1ea99661a87a184d695fdf688667528b811",
+		"source": {
+			"harness_sha256": "4dbda196bd7d0f63477c96abe8ec72a35ba32bc7d24bb829253541cbbad95ec6",
+			"path": "rebuild/budget-runs/build.json",
+			"sha256": "043e76482da00eb6817283dccbfbd0c53142e0c8161136b64d942813b5aa44e9"
+		}
 	},
 	"reference": {
 		"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
@@ -119,7 +138,7 @@
 	"row_set": {
 		"file": "rebuild/rows/budgets.jsonl",
 		"rows": 51,
-		"sha256": "b7c967558821bafb02ac8a20cc8378fab99d002164e7b00a7349b8c6cc04bd00"
+		"sha256": "2c69ff15902031f33da3fa53accd5b401dafd6a0089c4d43e4481018a925030d"
 	},
 	"runs": {
 		"build": {
@@ -142,7 +161,7 @@
 		}
 	},
 	"schema": 1,
-	"stage": "harness",
+	"stage": "partial",
 	"threshold_rule": "lower is better: stop = worst run + max(relative x worst run, absolute); higher is better: stop = worst run - max(relative x worst run, absolute)",
 	"user_cache": {
 		"compiled_files": 0,

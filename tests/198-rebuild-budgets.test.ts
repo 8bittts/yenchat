@@ -44,6 +44,12 @@ import {
 	swiftCompilerField,
 } from "../scripts/rebuild/lib/budget-record";
 import {
+	countsUnderRecount,
+	RECOUNT_RULE,
+	type Recount,
+	recountRunFile,
+} from "../scripts/rebuild/lib/budget-recount";
+import {
 	type UserCacheRecord,
 	userCacheSummary,
 } from "../scripts/rebuild/lib/budget-user-cache";
@@ -650,5 +656,72 @@ describe("rebuild acceptance budgets: negative controls", () => {
 			files: 2,
 			folders: ["org.llvm.clang", "other"],
 		});
+	});
+
+	test("the recount forgives only the peak-rule drop, and never counts the probe", () => {
+		const drop = " dropped=other-work-677pct-above-400pct";
+		const r = (index: number, errors: number, receipt: string) => ({
+			...run(index, 300),
+			reported: false,
+			errors,
+			receipt,
+		});
+		expect(countsUnderRecount(r(1, 1, `RAN|x${drop}`))).toBe(true);
+		expect(countsUnderRecount(r(1, 0, "RAN|x"))).toBe(true);
+		// The probe never counts, whatever its errors.
+		expect(countsUnderRecount(r(0, 0, "RAN|x"))).toBe(false);
+		// Any other error still does not count: another marker, a second
+		// error beside the drop, or the drop marker not at the end.
+		expect(
+			countsUnderRecount(r(1, 1, "RAN|x dropped=no-other-work-sample")),
+		).toBe(false);
+		expect(countsUnderRecount(r(1, 2, `RAN|x${drop}`))).toBe(false);
+		expect(countsUnderRecount(r(1, 1, `RAN|x${drop} failed=step`))).toBe(false);
+	});
+
+	test("a recounted row whose range exceeds its tolerance is inconclusive with no threshold", () => {
+		const drop = " dropped=other-work-900pct-above-400pct";
+		// Run 0 is the probe; runs 1 to 6 carry values 300..400 (spread 100 ms,
+		// wider than the tolerated 20% of 400 = 80 ms).
+		const runs = [0, 300, 310, 320, 330, 350, 400].map((v, i) => ({
+			...run(i, v),
+			reported: false,
+			errors: 1,
+			receipt: `RAN|x${drop}`,
+		}));
+		const recount = {
+			rule: RECOUNT_RULE,
+			runs: runs.map((x) => ({
+				index: x.index,
+				other_cpu_start: 200,
+				other_cpu_mean: 300,
+				other_cpu_peak: 900,
+				polls: 10,
+			})),
+			limiters: {
+				"launch-first-window": { limiter: "CPU", evidence: "probe" },
+			},
+		} as unknown as Recount;
+		const view = recountRunFile(runFile(runs), recount);
+		expect(view.runs.map((x) => x.reported)).toEqual([
+			false,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+		]);
+		const row = budgetRow(launchDef, measurementFor(launchDef, view, "f"));
+		expect(row.runs).toBe(6);
+		expect(row.status).toBe("inconclusive");
+		expect(row.stop_threshold).toBeNull();
+		expect(String(row.status_reason)).toContain(
+			"wider than the tolerated regression",
+		);
+		expect(
+			(row.host_load as Record<string, unknown>)
+				.other_work_cpu_percent_mean_range,
+		).toEqual([300, 300]);
 	});
 });

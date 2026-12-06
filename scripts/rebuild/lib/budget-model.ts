@@ -85,6 +85,8 @@ export interface BudgetRun {
 	load_max?: number;
 	/** The most CPU (percent of one core) outside the step's own process tree at any 3 s poll: other work. */
 	other_cpu_max?: number;
+	/** Other work, mean over every 3 s poll of the run's timed steps. */
+	other_cpu_mean?: number;
 	/** Other work, mean over the 15 s before the run, which gated its start. */
 	other_cpu_start?: number;
 	/** The disk floor the watchdog held, free disk when the run started, and the lowest free disk any poll saw. */
@@ -700,8 +702,9 @@ export interface Measurement {
 	values: number[];
 	/** The 1-minute load at the start and the end of each counted run. */
 	loads: number[];
-	/** Other work during each counted run, when the family samples it. */
+	/** Other work during each counted run, when the family samples it: the peak and the mean. */
 	otherCpu: number[];
+	otherCpuMean: number[];
 	cores: number;
 	limiter: Limiter | null;
 	file: string;
@@ -730,6 +733,9 @@ export function measurementFor(
 		]),
 		otherCpu: runs.flatMap((run) =>
 			run.other_cpu_max === undefined ? [] : [run.other_cpu_max],
+		),
+		otherCpuMean: runs.flatMap((run) =>
+			run.other_cpu_mean === undefined ? [] : [run.other_cpu_mean],
 		),
 		cores: file.cores,
 		limiter: file.limiters[def.key] ?? null,
@@ -851,7 +857,21 @@ function measuredRow(def: BudgetDef, m: Measurement): Row {
 			one_minute_max: Math.max(...m.loads),
 			one_minute_min: Math.min(...m.loads),
 			...(m.otherCpu.length > 0
-				? { other_work_cpu_percent_max: Math.max(...m.otherCpu) }
+				? {
+						other_work_cpu_percent_max: Math.max(...m.otherCpu),
+						other_work_cpu_percent_peak_range: [
+							Math.min(...m.otherCpu),
+							Math.max(...m.otherCpu),
+						],
+					}
+				: {}),
+			...(m.otherCpuMean.length > 0
+				? {
+						other_work_cpu_percent_mean_range: [
+							Math.min(...m.otherCpuMean),
+							Math.max(...m.otherCpuMean),
+						],
+					}
 				: {}),
 		},
 		cores: m.cores,

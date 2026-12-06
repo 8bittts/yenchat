@@ -1,0 +1,130 @@
+{
+	"evidence": "executed",
+	"harness": {
+		"script": "scripts/rebuild/85-budget-build-recount.ts",
+		"sha256": "5fbcbd321da89e711b069f182bf7ae0b59bad9a7274f323c44becc5381af833a"
+	},
+	"inputs": {
+		"files": 70,
+		"sha256": "94e66b5fc0a34d7c53c787758d25777671312a61f40be06e4af3f119cd9907db"
+	},
+	"limiters": {
+		"build-cold-app": {
+			"evidence": "probe run, not reported: 191 samples over 198.8 s; host CPU mean 412.3% peak 1722% of 1800%; top zig 122.7%, swift-frontend 36.5%, 8 other processes 183%; disk mean 50.8 MB/s peak 944.9 MB/s",
+			"limiter": "CPU in zig, swift-frontend: about 2 core(s) busy (159%) while the host is 23% used; background: 1 process(es) outside the build at about a full core and 3 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-cold-tools": {
+			"evidence": "probe run, not reported: 3 samples over 2.6 s; host CPU mean 275.8% peak 480.8% of 1800%; top bun 23.3%, swift-driver 7%, swift-frontend 3.3%, 7 other processes 229%; disk mean 16.4 MB/s peak 44.2 MB/s",
+			"limiter": "serial work and waiting: host 15% used, busiest own process bun at 23.3%; background: 2 process(es) outside the build at about a full core and 2 more above 10%, so the build had 4 of the 6 top-tier performance cores free"
+		},
+		"build-cold-total": {
+			"evidence": "probe run, not reported: 191 samples over 198.8 s; host CPU mean 412.3% peak 1722% of 1800%; top zig 122.7%, swift-frontend 36.5%, 8 other processes 183%; disk mean 50.8 MB/s peak 944.9 MB/s | probe run, not reported: 60 samples over 61.8 s; host CPU mean 329% peak 741% of 1800%; top zig 127.9%, bun 6.8%, 8 other processes 166%; disk mean 31.1 MB/s peak 134.4 MB/s",
+			"limiter": "the sum of its parts: build-cold-app: CPU in zig, swift-frontend: about 2 core(s) busy (159%) while the host is 23% used; background: 1 process(es) outside the build at about a full core and 3 more above 10%, so the build had 5 of the 6 top-tier performance cores free; build-cold-zmx: CPU in zig, bun: about 1 core(s) busy (135%) while the host is 18% used; background: 1 process(es) outside the build at about a full core and 3 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-cold-zmx": {
+			"evidence": "probe run, not reported: 60 samples over 61.8 s; host CPU mean 329% peak 741% of 1800%; top zig 127.9%, bun 6.8%, 8 other processes 166%; disk mean 31.1 MB/s peak 134.4 MB/s",
+			"limiter": "CPU in zig, bun: about 1 core(s) busy (135%) while the host is 18% used; background: 1 process(es) outside the build at about a full core and 3 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-edit-app": {
+			"evidence": "probe run, not reported: 65 samples over 67.6 s; host CPU mean 258% peak 434.6% of 1800%; top swift-frontend 58.7%, grep 5.3%, 8 other processes 153%; disk mean 39.2 MB/s peak 244.9 MB/s",
+			"limiter": "serial work and waiting: host 14% used, busiest own process swift-frontend at 58.7%; background: 1 process(es) outside the build at about a full core and 1 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-warm-app": {
+			"evidence": "probe run, not reported: 67 samples over 69 s; host CPU mean 291.5% peak 844.4% of 1800%; top swift-frontend 59.1%, grep 4.3%, 8 other processes 183%; disk mean 42.9 MB/s peak 209.6 MB/s",
+			"limiter": "serial work and waiting: host 16% used, busiest own process swift-frontend at 59.1%; background: 1 process(es) outside the build at about a full core and 4 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-warm-total": {
+			"evidence": "probe run, not reported: 67 samples over 69 s; host CPU mean 291.5% peak 844.4% of 1800%; top swift-frontend 59.1%, grep 4.3%, 8 other processes 183%; disk mean 42.9 MB/s peak 209.6 MB/s | probe run, not reported: 1 samples over 0.2 s; host CPU mean 165.9% peak 165.9% of 1800%; top bun 7.1%, 9 other processes 150%; disk mean 10.8 MB/s peak 10.8 MB/s",
+			"limiter": "the sum of its parts: build-warm-app: serial work and waiting: host 16% used, busiest own process swift-frontend at 59.1%; background: 1 process(es) outside the build at about a full core and 4 more above 10%, so the build had 5 of the 6 top-tier performance cores free; build-warm-zmx: serial work and waiting: host 9% used, busiest own process bun at 7.1%; background: 1 process(es) outside the build at about a full core and 1 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"build-warm-zmx": {
+			"evidence": "probe run, not reported: 1 samples over 0.2 s; host CPU mean 165.9% peak 165.9% of 1800%; top bun 7.1%, 9 other processes 150%; disk mean 10.8 MB/s peak 10.8 MB/s",
+			"limiter": "serial work and waiting: host 9% used, busiest own process bun at 7.1%; background: 1 process(es) outside the build at about a full core and 1 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"bump-engine-steps": {
+			"evidence": "probe run, not reported: 6 samples over 5.3 s; host CPU mean 152.3% peak 198.8% of 1800%; top bash 3%, sed 2.7%, 8 other processes 140%; disk mean 46.6 MB/s peak 162.8 MB/s",
+			"limiter": "serial work and waiting: host 8% used, busiest own process bash at 3%; background: 1 process(es) outside the build at about a full core and 1 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		},
+		"bump-total": {
+			"evidence": "probe run, not reported: 6 samples over 5.3 s; host CPU mean 152.3% peak 198.8% of 1800%; top bash 3%, sed 2.7%, 8 other processes 140%; disk mean 46.6 MB/s peak 162.8 MB/s | probe run, not reported: 60 samples over 61.8 s; host CPU mean 329% peak 741% of 1800%; top zig 127.9%, bun 6.8%, 8 other processes 166%; disk mean 31.1 MB/s peak 134.4 MB/s",
+			"limiter": "the sum of its parts: bump-engine-steps: serial work and waiting: host 8% used, busiest own process bash at 3%; background: 1 process(es) outside the build at about a full core and 1 more above 10%, so the build had 5 of the 6 top-tier performance cores free; build-cold-zmx: CPU in zig, bun: about 1 core(s) busy (135%) while the host is 18% used; background: 1 process(es) outside the build at about a full core and 3 more above 10%, so the build had 5 of the 6 top-tier performance cores free"
+		}
+	},
+	"rule": {
+		"counted_under": "other work is recorded, not judged: run 0 stays the probe and is never reported; every later run is reported, none selected out; a run with any other error still does not count; noise is judged only by a timing row's range against its tolerated regression",
+		"name": "other-work-recorded",
+		"probe_index": 0,
+		"reason": "On the reference Mac the 400% peak was passed in every run, even with every agent idle: system storage and indexing services, media and on-device inference services and one operator process, much of it in reaction to the build's own file churn. Nothing may stop them, so the peak rule measured nothing.",
+		"taken_under": "other-work peak rule: a run during which processes outside the step's own process tree used more than 400% of one core at any 3 s poll was dropped (errors 1, receipt ending dropped=other-work-<n>pct-above-400pct)"
+	},
+	"runs": [
+		{
+			"index": 0,
+			"other_cpu_mean": 222,
+			"other_cpu_peak": 677,
+			"other_cpu_start": 190,
+			"polls": 137
+		},
+		{
+			"index": 1,
+			"other_cpu_mean": 277,
+			"other_cpu_peak": 1682,
+			"other_cpu_start": 210,
+			"polls": 132
+		},
+		{
+			"index": 2,
+			"other_cpu_mean": 236,
+			"other_cpu_peak": 594,
+			"other_cpu_start": 204,
+			"polls": 131
+		},
+		{
+			"index": 3,
+			"other_cpu_mean": 211,
+			"other_cpu_peak": 529,
+			"other_cpu_start": 206,
+			"polls": 132
+		},
+		{
+			"index": 4,
+			"other_cpu_mean": 197,
+			"other_cpu_peak": 527,
+			"other_cpu_start": 208,
+			"polls": 130
+		},
+		{
+			"index": 5,
+			"other_cpu_mean": 234,
+			"other_cpu_peak": 674,
+			"other_cpu_start": 235,
+			"polls": 129
+		},
+		{
+			"index": 6,
+			"other_cpu_mean": 253,
+			"other_cpu_peak": 606,
+			"other_cpu_start": 284,
+			"polls": 131
+		},
+		{
+			"index": 7,
+			"other_cpu_mean": 320,
+			"other_cpu_peak": 1106,
+			"other_cpu_start": 213,
+			"polls": 128
+		},
+		{
+			"index": 8,
+			"other_cpu_mean": 340,
+			"other_cpu_peak": 1125,
+			"other_cpu_start": 202,
+			"polls": 132
+		}
+	],
+	"source": {
+		"harness_sha256": "4dbda196bd7d0f63477c96abe8ec72a35ba32bc7d24bb829253541cbbad95ec6",
+		"path": "rebuild/budget-runs/build.json",
+		"sha256": "043e76482da00eb6817283dccbfbd0c53142e0c8161136b64d942813b5aa44e9"
+	}
+}

@@ -174,7 +174,8 @@ export function startSampler(dir: string, label: string): Sampler {
 	};
 }
 
-function summarize(text: string, seconds: number): SamplerSummary {
+/** Summarize a sampler file: per-command mean CPU, host CPU and disk throughput per tick. */
+export function summarize(text: string, seconds: number): SamplerSummary {
 	const ticks: { total: number; byCmd: Map<string, number>; disk: number }[] =
 		[];
 	for (const line of text.split("\n")) {

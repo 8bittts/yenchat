@@ -818,6 +818,11 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - The build family (`82`) gates on other work instead of the load: a run starts when the processes outside the script's own process tree average at most 300% of one core over 15 s, and is dropped and repeated when they pass 400% at any 3 s poll.
   The 1-minute load is recorded at the start and end of each run but not gated, because the build alone drives it past 12 and light work by others keeps it near 4.
   A run that cannot start within 10 minutes stops the family; rows short of 5 valid runs then stay `pending` with the stop reason.
+- The committed build run file was taken under that 400% peak rule, and the rule dropped all 9 runs: on this Mac system storage and indexing services, media and on-device inference services and one operator process pass 400% in every run, much of it in reaction to the build's own file churn, and nothing may stop them.
+  The record counts those runs under a second, named rule, `other-work-recorded` (`lib/budget-recount.ts`), without editing the run file: other work is recorded, not judged; run 0 stays the probe; every later run is reported, none selected out; a run with any other error still does not count.
+  Noise is then judged only by the range rule below, and each row's `host_load` carries the other-work mean and peak range of its runs.
+  `85-budget-build-recount.ts` derives the per-run other-work mean and peak from the step logs and the probe's limiters from its sampler files, and writes `rebuild/budget-runs/build-recount.json`, which names the run file's digest and the digest of the `82` that took it.
+  Later runs of `82` record other work and drop no run for it.
 - Build steps that do not depend on each other swap order on odd runs, and the family starts no new run 75 minutes after its first run starts (`TIME_BOX_MS`); a run in progress then finishes.
 - A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; so is a timing row whose range is wider than its tolerated regression; a `blocked` row names what blocked it.
 - Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
