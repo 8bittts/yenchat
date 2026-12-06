@@ -21,6 +21,81 @@
 			"id_prefix": "VTC",
 			"kind": "acceptance",
 			"name": "upstream-vt"
+		},
+		{
+			"description": "One row per generated-tree file the reference build compiled or read as a project input, per non-inherited file, per upstream file the pipeline removed, per thumbnailer source, and per zmx source file the vendor patch changes (scripts/rebuild/05-source-inventory.ts).",
+			"enums": {
+				"origin": [
+					"inherited",
+					"patched",
+					"removed",
+					"yen-owned"
+				],
+				"root": [
+					"mirror",
+					"repo",
+					"zmx"
+				]
+			},
+			"fields": [
+				"kind",
+				"mechanisms",
+				"origin",
+				"path",
+				"root",
+				"sha256",
+				"units",
+				"upstream_path",
+				"upstream_sha256"
+			],
+			"file": "rows/source-files.jsonl",
+			"id_prefix": "SRC",
+			"kind": "record",
+			"name": "source-files"
+		},
+		{
+			"description": "One row per fetched Zig package the reference engine build read (scripts/rebuild/05-source-inventory.ts).",
+			"enums": {},
+			"fields": [
+				"declared_in",
+				"files",
+				"files_sha256",
+				"origin",
+				"package",
+				"units"
+			],
+			"file": "rows/source-dependencies.jsonl",
+			"id_prefix": "DEP",
+			"kind": "record",
+			"name": "source-dependencies"
+		},
+		{
+			"description": "One row per pipeline input that can change the build: overlay file, replacement pair, patch-plan entry, overlay phase, inline edit, vendor step, Xcode target, CLI file, customization file, bundle-resource phase, helper, vendored binary and zmx source edit (scripts/rebuild/05-source-inventory.ts).",
+			"enums": {
+				"kind": [
+					"bundle-phase",
+					"cli-file",
+					"customization-file",
+					"helper",
+					"inline-edit",
+					"overlay-file",
+					"overlay-phase",
+					"patch-plan",
+					"replacement-pair",
+					"vendor-step",
+					"vendored-binary",
+					"xcode-target",
+					"zmx-patch"
+				]
+			},
+			"fields": [
+				"key",
+				"kind"
+			],
+			"file": "rows/change-inputs.jsonl",
+			"id_prefix": "CHG",
+			"kind": "record",
+			"name": "change-inputs"
 		}
 	]
 }

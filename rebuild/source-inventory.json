@@ -1,0 +1,96 @@
+{
+	"build_graph": {
+		"compiled_mirror_files": 1470,
+		"xcode_configuration": "ReleaseLocal",
+		"xcode_description": "macos/build/XCBuildData/fa82f3a63419859fa527616ac3283c77.xcbuilddata",
+		"xcode_generated_sources": [
+			"macos/build/YEN.build/ReleaseLocal/DockTilePlugin.build/DerivedSources/GeneratedAssetSymbols.swift",
+			"macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
+		],
+		"xcode_outside_inputs": 0,
+		"xcode_targets": [
+			"DockTilePlugin",
+			"YEN"
+		],
+		"zig_generated_inputs": 421,
+		"zig_manifests": 454,
+		"zig_system_inputs": 47358,
+		"zig_toolchain_inputs": 61492,
+		"zig_unfinalized_manifests": 1,
+		"zig_verified_files": 2488
+	},
+	"counts": {
+		"changes_by_kind": {
+			"bundle-phase": 6,
+			"cli-file": 70,
+			"customization-file": 74,
+			"helper": 3,
+			"inline-edit": 62,
+			"overlay-file": 415,
+			"overlay-phase": 8,
+			"patch-plan": 75,
+			"replacement-pair": 40,
+			"vendor-step": 2,
+			"vendored-binary": 7,
+			"xcode-target": 4,
+			"zmx-patch": 9
+		},
+		"sources_by_origin": {
+			"mirror:inherited": 621,
+			"mirror:patched": 674,
+			"mirror:removed": 12,
+			"mirror:yen-owned": 378,
+			"repo:yen-owned": 5,
+			"zmx:patched": 5
+		}
+	},
+	"evidence": "executed",
+	"reference": {
+		"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+		"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49"
+	},
+	"script": "scripts/rebuild/05-source-inventory.ts",
+	"sets": {
+		"rebuild/rows/change-inputs.jsonl": "b2ea3d8012753165fed9a2438ed6a4327cf58e6df84ede4b8fcbc6f92413b341",
+		"rebuild/rows/source-dependencies.jsonl": "a2bf97c4b7c5efcb0638eb8c20e2e7869c87b666ad07b13418f77a6ebbbffc27",
+		"rebuild/rows/source-files.jsonl": "cd4ea696e84f45bc22e44b04b400d9e4ae80d7b6f363916faa6fadc5529a47b9"
+	},
+	"trace": {
+		"changing_steps": 161,
+		"events": 1488,
+		"steps": 502
+	},
+	"tree": {
+		"build_outputs_excluded": [
+			".yen-zig-global-cache",
+			".zig-cache",
+			"macos/YENKit.xcframework",
+			"macos/build",
+			"zig-out",
+			"zig-pkg"
+		],
+		"files": 6387,
+		"inherited_not_compiled": 4714,
+		"listing_sha256": "26d4906de8fec791df9d58b71ed3f3325e33a8c143356fa71626ce8ad2f563ed",
+		"pristine_files": 6021
+	},
+	"unattributed": [],
+	"unused": {
+		"overlay_files": [
+			"overlay:macos/YEN.sdef"
+		],
+		"patch_plan": [
+			"patch:ghosttypackage-sendable-retrofit-removal",
+			"patch:opinionated-clipboard-image-readability-check",
+			"patch:opinionated-clipboard-image-retention-hardening",
+			"patch:opinionated-clipboard-image-temp-file-permissions",
+			"patch:opinionated-clipboard-image-temp-root-hardening",
+			"patch:performable-clipboard-selector-fixed-shortcut-upgrade",
+			"patch:performable-clipboard-shortcut-fixed-shortcut-upgrade",
+			"patch:right-click-context-menu-stale-block-self-heal",
+			"patch:surfaceview-async-notification-callback",
+			"patch:undo-timeout-default-preservation"
+		],
+		"replacement_pairs": []
+	}
+}
