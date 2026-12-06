@@ -406,3 +406,77 @@ bun scripts/rebuild/50-native-lanes.ts --work "$W" --derived-data "$W/dd" --lane
 bun scripts/rebuild/51-native-test-record.ts --work "$W"
 bun scripts/rebuild/52-compare-native-lane.ts --lane native-fast --result "$W/lanes/native-fast/capture.json"
 ```
+
+## Upgrade from 1.313
+
+The floor: an upgrade accepts the state, config and live sessions of 1.313 and every later release, and nothing older.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `rebuild/rows/upgrade-state.jsonl` | `upgrade-state` (`UPS`): one row per persisted location or preference key of the reference release | `scripts/rebuild/60-persisted-state.ts` |
+| `rebuild/upgrade/state-tokens.json` | Every extracted state token with the files that name it, the readers and writers of each preference key, corpus counts and the `UPS` digest | `60` |
+| `rebuild/rows/upgrade-below-floor.jsonl` | `upgrade-below-floor` (`UPF`): one row per migration, compatibility reader or legacy path | `scripts/rebuild/61-below-floor.ts` |
+| `rebuild/upgrade/below-floor.json` | `UPF` counts and digest | `61` |
+| `rebuild/upgrade/fixture-manifest.json` | The synthetic home's digest manifest and the fixture coverage of each must-carry and must-not-touch `UPS` row | `scripts/rebuild/62-fixture-home.ts` |
+| `rebuild/rows/upgrade-acceptance.jsonl` | `upgrade-acceptance` (`UPG`): the upgrade acceptance rows | `scripts/rebuild/63-upgrade-acceptance.ts` |
+| `rebuild/upgrade/acceptance.json` | `UPG` counts and digest | `63` |
+| `rebuild/upgrade/shipping-commits.json` | Every product commit after `app.commit` with its upgrade decision | `scripts/rebuild/64-shipping-commits.ts` |
+
+### Persisted state
+
+`60` reads the tracked files at `app.commit` (`git show`, so main moving on does not change the inventory) and the generated mirror's Swift and Zig files the reference build compiled, each checked against its `source-files` digest.
+The extraction (`scripts/rebuild/lib/upgrade-extract.ts`) turns each preference key, preference domain, keychain service, AppKit autosave name, namespaced literal and path fragment into a token such as `pref:<key>` or `path:<fragment>`; a Swift interpolation becomes `*`.
+A key argument that resolves to no literal becomes `pref-dynamic:<file>#<expression>`, so it needs a decision instead of vanishing.
+`scripts/rebuild/lib/upgrade-inventory.ts` holds the reviewed classification: one entry per location, one decision per preference key, and one reason per excluded token.
+The generator fails when a token has no row or exclusion, when two entries claim one token, when an entry claims a token the sources no longer name, and when an `entry-preferences` defaults key has no row.
+A preference row that an `entry-preferences` row names cites that `EPR` ID and leaves `key` null instead of repeating it.
+`provenance` is `extracted` when the row covers extracted tokens and `authored` for a location no token names, such as saved application state or a system grant.
+
+`carry` has three values:
+
+- `must-carry`: the candidate reads it as 1.313 did and changes it only where 1.313 would.
+- `may-rebuild`: a cache or derived value; losing it costs time or one repeated notice, never user data.
+- `must-not-touch`: the user's or another tool's data, or a system record; the upgrade writes nothing there.
+
+`identity` says whether the name depends on the bundle identifier: the engine derives Application Support and Caches folders from the running build's identifier, while Settings and the CLI hard-code `com.yenchat.yen`, so a Debug or verify copy reads one folder and writes another.
+
+### Below the floor
+
+`UPF` rows are authored in `61`; each names the files and one anchor string per file that must still hold at `app.commit` or in the mirror.
+`reach: below-floor` means the code acts only on state no release from v1.271 (the oldest public tag) to 1.313 writes; `reaches-floor` means a 1.313 install can still hold the state it reads, so the rebuild keeps the behavior.
+Nothing listed here is removed by the inventory.
+
+### Synthetic home
+
+```bash
+bun scripts/rebuild/62-fixture-home.ts --work <empty scratch directory outside the home folder>
+```
+
+`62` builds the home twice, fails unless both builds give the same manifest, prints one line per file and folder, and writes the record.
+Every value is invented; trusted roots use `/Users/dev/...`, hosts use the documentation range `192.0.2.0/24`, and the statusline block is copied from `TokenClaudeLimits.swift` at `app.commit`.
+A file that holds the fixture's absolute home path is digested with that path written as `$HOME`.
+Preferences are an XML property list to load with `defaults import`, because CFPreferences ignores `$HOME`.
+Each guarded `UPS` row has a coverage status: `written`, `partial` (files plus Phase 2 steps) or `phase2` (exact capture steps only); saved application state, sockets and live sessions, the zmx copies, the keychain item, system grants, delivered notifications and `TerminalDefaultLevel` need a Phase 2 capture.
+
+### Acceptance rows
+
+`63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update) and `UPG-downgrade` (1.313 reinstalled over the candidate).
+`check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants, `hardware` for the remote terminfo, and `signed-app` otherwise.
+
+### Shipping branch
+
+`64` lists each commit in `app.commit..HEAD` that touches `yen-terminal/`, `yen-cli/`, `scripts/lib/` (except `rebuild-*.ts`) or the three replay scripts, and the record keeps the range, the paths and the count even when no commit qualifies.
+After a product commit lands, add its full SHA to `DECISIONS` in `scripts/rebuild/lib/upgrade-shipping.ts` with the `UPG` rows it changes or the reason it changes no upgrade contract, then run `64`.
+
+### Checks
+
+`tests/196-rebuild-upgrade-fixtures.test.ts` runs offline:
+
+- each committed set hashes to the digest its record holds, and `UPS`, `UPF` and `UPG` regenerate byte for byte;
+- with the mirror present, re-extraction gives exactly the committed tokens, and a missing mirror needs `YEN_ALLOW_MISSING_VENDOR_TREE=1`;
+- a key and a path added to a copy of a source file each fail as a token without a row;
+- the fixture builds twice to the committed manifest;
+- no upgrade file or fixture file holds a home path, user or host name, email address or credential shape;
+- a product commit without a decision fails, shown in a temporary repository.
+
+After a source change, run `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.

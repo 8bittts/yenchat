@@ -162,6 +162,11 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/52-compare-native-lane.ts --lane <name> --result <f>`       | Fails when a later lane run misses, skips or fails a recorded identifier, fails or skips a new one, or is empty (`tests/195`)                              |
 | `rebuild/70-inventory-coverage.ts [--write] [--format]`              | Fails unless each source and bundle fact row is in exactly one inventory group with a valid disposition and acceptance (`tests/197`)                       |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
+| `rebuild/60-persisted-state.ts [--check]`                            | Extracts every persisted key and path of 1.313 and writes the `UPS` set; fails on a token without a row (`tests/196`)                                      |
+| `rebuild/61-below-floor.ts [--check]`                                | Writes the `UPF` set of migrations and legacy readers; fails when a cited file loses its anchor                                                            |
+| `rebuild/62-fixture-home.ts --work <dir> [--check]`                  | Builds the synthetic 1.313 home twice, prints its digest manifest and writes the record with each row's coverage                                           |
+| `rebuild/63-upgrade-acceptance.ts [--check]`                         | Writes the `UPG` upgrade acceptance rows from the `UPS` set and the fixture coverage                                                                       |
+| `rebuild/64-shipping-commits.ts [--check]`                           | Lists product commits after `app.commit` with their upgrade decisions; fails on a commit without one                                                       |
 
 ## Shared Library (`scripts/lib/`)
 
