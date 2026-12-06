@@ -50,7 +50,7 @@ Any other row needs a non-empty `fixture` and `expected` and a `check`.
 A `pass` or `fail` needs `candidate_evidence`.
 `reference_evidence` and `candidate_evidence` are a path or receipt, or `null` while nothing has run.
 
-The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle facts are `record` sets, and the dispositions that follow them an `inventory` set; the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
+The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle inventory as `inventory`, the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
 
 ## IDs
 
