@@ -167,6 +167,7 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/62-fixture-home.ts --work <dir> [--check]`                  | Builds the synthetic 1.313 home twice, prints its digest manifest and writes the record with each row's coverage                                           |
 | `rebuild/63-upgrade-acceptance.ts [--check]`                         | Writes the `UPG` upgrade acceptance rows from the `UPS` set and the fixture coverage                                                                       |
 | `rebuild/64-shipping-commits.ts [--check]`                           | Lists product commits after `app.commit` with their upgrade decisions; fails on a commit without one                                                       |
+| `rebuild/91-pane-run.ts --work <dir>`                                | Builds the throwaway pane on the pinned XCFramework, runs its headless script and copies the report, frames and provisional measurements into `evidence/`  |
 
 ## Shared Library (`scripts/lib/`)
 

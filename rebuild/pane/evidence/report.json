@@ -1,0 +1,535 @@
+{
+	"build_info": {
+		"feature_formatter": true,
+		"feature_input_encode": true,
+		"feature_render_state": true,
+		"feature_search": true,
+		"feature_selection": true,
+		"ghostty_version": "1.0.2",
+		"header_version": "1.0.2",
+		"kitty_graphics": true,
+		"optimize": 3,
+		"simd": true,
+		"tmux_control_mode": false,
+		"version_build": "",
+		"version_major": 1,
+		"version_minor": 0,
+		"version_patch": 2,
+		"version_pre": "",
+		"version_string": "1.0.2"
+	},
+	"cell_px": [
+		8,
+		16
+	],
+	"checks": [
+		{
+			"detail": "prompt seen before the first command",
+			"name": "shell-prompt",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-reset",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-pwd_changed",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-progress_report",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-desktop_notification",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-clipboard_write",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-clipboard_read",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-unknown_sequence",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-resize_window",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-semantic_prompt",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-render_hold",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-write_pty",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-device_attributes",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-xtversion",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-size",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-color_scheme",
+			"ok": true
+		},
+		{
+			"detail": "callback received",
+			"name": "effect-enquiry",
+			"ok": true
+		},
+		{
+			"detail": "cpr=^[[2;1 da=^[[?62;22 xv=^[P>|pane 0^[ sz=^[[8;24;80 cs=^[[?997;1 enq=pane-enq cb=^[]52;c;",
+			"name": "replies-read-by-shell",
+			"ok": true
+		},
+		{
+			"detail": "pane-title",
+			"name": "title",
+			"ok": true
+		},
+		{
+			"detail": "BEL after the title",
+			"name": "effect-bell",
+			"ok": true
+		},
+		{
+			"detail": "render state row text holds the output",
+			"name": "frame-1-text",
+			"ok": true
+		},
+		{
+			"detail": "marker after seq 1 10000",
+			"name": "print-10000",
+			"ok": true
+		},
+		{
+			"detail": "total rows 10010, scrollback rows 9986",
+			"name": "scrollback-kept",
+			"ok": true
+		},
+		{
+			"detail": "offset 9986 -> 4986, first row 4979",
+			"name": "scroll-viewport",
+			"ok": true
+		},
+		{
+			"detail": "back to the active area",
+			"name": "scroll-bottom",
+			"ok": true
+		},
+		{
+			"detail": "stty size after resize",
+			"name": "resize-pty",
+			"ok": true
+		},
+		{
+			"detail": "terminal cols 100",
+			"name": "resize-terminal",
+			"ok": true
+		},
+		{
+			"detail": "bravo",
+			"name": "select-word",
+			"ok": true
+		},
+		{
+			"detail": "alpha bravo charlie",
+			"name": "select-range",
+			"ok": true
+		},
+		{
+			"detail": "bravo",
+			"name": "terminal-selection",
+			"ok": true
+		},
+		{
+			"detail": "charlie total 2 selected charlie",
+			"name": "search-visible",
+			"ok": true
+		},
+		{
+			"detail": "9999 total 1 selected 9999",
+			"name": "search-scrollback",
+			"ok": true
+		},
+		{
+			"detail": "rows with a selection range 1",
+			"name": "frame-3-selection",
+			"ok": true
+		},
+		{
+			"detail": "03",
+			"name": "encode-ctrl-c",
+			"ok": true
+		},
+		{
+			"detail": "1b5b41 1b4f41",
+			"name": "encode-arrow-modes",
+			"ok": true
+		},
+		{
+			"detail": "1b5b3c303b333b344d",
+			"name": "encode-mouse-sgr",
+			"ok": true
+		},
+		{
+			"detail": "1b5b49",
+			"name": "encode-focus",
+			"ok": true
+		},
+		{
+			"detail": "wait status 0",
+			"name": "child-exit",
+			"ok": true
+		}
+	],
+	"checks_failed": 0,
+	"cursor": {
+		"x": 6,
+		"y": 29
+	},
+	"effects": [
+		{
+			"detail": "kind=1",
+			"effect": "semantic_prompt"
+		},
+		{
+			"detail": "state=0 progress=-1",
+			"effect": "progress_report"
+		},
+		{
+			"detail": "",
+			"effect": "program_status"
+		},
+		{
+			"detail": "",
+			"effect": "reset"
+		},
+		{
+			"detail": "file:///pane/probe",
+			"effect": "pwd_changed"
+		},
+		{
+			"detail": "state=1 progress=40",
+			"effect": "progress_report"
+		},
+		{
+			"detail": "pane|probe-body",
+			"effect": "desktop_notification"
+		},
+		{
+			"detail": "contents=1 denied",
+			"effect": "clipboard_write"
+		},
+		{
+			"detail": "mimes=1 denied",
+			"effect": "clipboard_read"
+		},
+		{
+			"detail": "1b5d35323b633b07",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "tag=0",
+			"effect": "unknown_sequence"
+		},
+		{
+			"detail": "tag=0",
+			"effect": "resize_window"
+		},
+		{
+			"detail": "begin",
+			"effect": "render_hold"
+		},
+		{
+			"detail": "end",
+			"effect": "render_hold"
+		},
+		{
+			"detail": "1b5b323b3152",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "library default",
+			"effect": "device_attributes"
+		},
+		{
+			"detail": "1b5b3f36323b323263",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "",
+			"effect": "xtversion"
+		},
+		{
+			"detail": "1b503e7c70616e6520301b5c",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "80x24",
+			"effect": "size"
+		},
+		{
+			"detail": "1b5b383b32343b383074",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "dark",
+			"effect": "color_scheme"
+		},
+		{
+			"detail": "1b5b3f3939373b316e",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "",
+			"effect": "enquiry"
+		},
+		{
+			"detail": "70616e652d656e71",
+			"effect": "write_pty"
+		},
+		{
+			"detail": "pane-title",
+			"effect": "title_changed"
+		},
+		{
+			"detail": "",
+			"effect": "bell"
+		}
+	],
+	"frames": [
+		{
+			"cols": 80,
+			"dirty": "full",
+			"lines": [
+				"held-frame",
+				"pane-enqcpr=^[[2;1 da=^[[?62;22 xv=^[P>|pane 0^[ sz=^[[8;24;80 cs=^[[?997;1 enq=",
+				"pane-enq cb=^[]52;c;",
+				"__done_1__",
+				"pane$ printf '\\033]0;pane-title\\007\\a'; echo hello-pane; echo __do''ne_2__",
+				"hello-pane",
+				"__done_2__",
+				"pane$",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				"",
+				""
+			],
+			"name": "frame-1-prompt.png",
+			"rows": 24,
+			"selected_rows": 0
+		},
+		{
+			"cols": 80,
+			"dirty": "full",
+			"lines": [
+				"4979",
+				"4980",
+				"4981",
+				"4982",
+				"4983",
+				"4984",
+				"4985",
+				"4986",
+				"4987",
+				"4988",
+				"4989",
+				"4990",
+				"4991",
+				"4992",
+				"4993",
+				"4994",
+				"4995",
+				"4996",
+				"4997",
+				"4998",
+				"4999",
+				"5000",
+				"5001",
+				"5002"
+			],
+			"name": "frame-2-scrollback.png",
+			"rows": 24,
+			"selected_rows": 0
+		},
+		{
+			"cols": 100,
+			"dirty": "full",
+			"lines": [
+				"9979",
+				"9980",
+				"9981",
+				"9982",
+				"9983",
+				"9984",
+				"9985",
+				"9986",
+				"9987",
+				"9988",
+				"9989",
+				"9990",
+				"9991",
+				"9992",
+				"9993",
+				"9994",
+				"9995",
+				"9996",
+				"9997",
+				"9998",
+				"9999",
+				"10000",
+				"__done_3__",
+				"pane$ stty size; echo __do''ne_4__",
+				"30 100",
+				"__done_4__",
+				"pane$ echo alpha bravo charlie; echo __do''ne_5__",
+				"alpha bravo charlie",
+				"__done_5__",
+				"pane$"
+			],
+			"name": "frame-3-select-search.png",
+			"rows": 30,
+			"selected_rows": 1
+		}
+	],
+	"key_events": 354,
+	"measurements": {
+		"encoded": {
+			"arrow_up": "1b5b41",
+			"arrow_up_app": "1b4f41",
+			"ctrl_c": "03",
+			"focus_gained": "1b5b49",
+			"mouse_left_press_cell_2_3": "1b5b3c303b333b344d"
+		},
+		"finding_reset_osc133_resize": {
+			"osc133-only": {
+				"matches_after_resize": 1,
+				"matches_before_resize": 1
+			},
+			"reset-then-osc133": {
+				"matches_after_resize": 0,
+				"matches_before_resize": 1
+			}
+		},
+		"print_10000_lines_per_second": 58587,
+		"print_10000_pty_bytes": 59088,
+		"print_10000_seconds": 0.17068397998809814,
+		"probe_replies": "cpr=^[[2;1 da=^[[?62;22 xv=^[P>|pane 0^[ sz=^[[8;24;80 cs=^[[?997;1 enq=pane-enq cb=^[]52;c;",
+		"scrollback_rows": 9986,
+		"search": [
+			{
+				"needle": "charlie",
+				"selected": "charlie",
+				"total": 2,
+				"viewport_matches": [
+					[
+						26,
+						23,
+						29
+					],
+					[
+						27,
+						12,
+						18
+					]
+				]
+			},
+			{
+				"needle": "9999",
+				"selected": "9999",
+				"total": 1,
+				"viewport_matches": [
+					[
+						20,
+						0,
+						3
+					]
+				]
+			}
+		],
+		"selection": {
+			"installed": "bravo",
+			"range": "alpha bravo charlie",
+			"word": "bravo"
+		},
+		"total_rows": 10010,
+		"wall_seconds": 1.3520020246505737
+	},
+	"screen_text": [
+		"9979",
+		"9980",
+		"9981",
+		"9982",
+		"9983",
+		"9984",
+		"9985",
+		"9986",
+		"9987",
+		"9988",
+		"9989",
+		"9990",
+		"9991",
+		"9992",
+		"9993",
+		"9994",
+		"9995",
+		"9996",
+		"9997",
+		"9998",
+		"9999",
+		"10000",
+		"__done_3__",
+		"pane$ stty size; echo __do''ne_4__",
+		"30 100",
+		"__done_4__",
+		"pane$ echo alpha bravo charlie; echo __do''ne_5__",
+		"alpha bravo charlie",
+		"__done_5__",
+		"pane$"
+	],
+	"title": "pane-title"
+}
