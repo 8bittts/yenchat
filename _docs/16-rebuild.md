@@ -282,9 +282,14 @@ Each generated row names its source file.
 The engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are in the Ghostty feature baseline sets and are not part of this universe.
 
 Five authored `acceptance` sets hold one row per contract, grouped by the Phase 5 areas: `entry-sessions` (`ESS`), `entry-workspace` (`EWS`), `entry-shell-cli` (`ECA`), `entry-privacy` (`EPV`) and `entry-identity` (`EID`).
+A sixth, `entry-ide-flags` (`EIF`), covers the flags and enum words of `yen ide`, one row per subcommand or flag family and reference test.
 Each row adds `contract` and `cites`, the universe IDs it covers, to the acceptance fields, and `notes` where the code and an owner doc disagree or a fixture is still owed.
 Rows start `pending` with `source-inspected` evidence; `reference_evidence` names a tracked test, check script or capture, or is `null`.
 The `entry-identity` rows come from `rebuild/captures/reference-runtime.json` and are provisional, because that capture ran with persistent sessions off.
+
+An `EIF` row's `reference_evidence` names the test file under `tests/` that passes or asserts every cited flag or word as a literal token.
+A token ends at whitespace, a double quote, a backtick or the punctuation of usage text, so a word inside a shell stub, a path or an escape does not count; comments, regular expressions and `test` and `describe` titles never count.
+Where no related test names an item, the row's `reference_evidence` is `null` and `notes` says so; a literal that holds the same word for another contract is not counted.
 
 `entry-exemptions` (`EXM`, a `record` set) holds one row per universe item no acceptance row cites, with `item`, `exemption` and `reason`.
 `no-contract` means the item states no runtime contract of its own, such as an index heading or a surface another slice enumerates; `uncovered` means it has a contract and still needs a row.
@@ -294,9 +299,11 @@ The `entry-identity` rows come from `rebuild/captures/reference-runtime.json` an
 - every universe item is cited by an acceptance row or named by exactly one exemption;
 - every citation and every exemption names an item that exists, and no exemption names a cited item;
 - every exemption has a reason;
-- every `reference_evidence` path exists.
+- every `reference_evidence` path exists;
+- every `EIF` row's reference test names each item it cites, and an `EIF` row with no reference test gives the reason in `notes`.
 
 `tests/194-rebuild-entry-points.test.ts` runs both checks and their negative controls.
+Its receipt line reports `uncovered` (items neither cited nor exempt) and how many `EIF` items have a reference test.
 After a source change, run `bun scripts/rebuild/40-entry-universe.ts`, then cite or exempt each new item; after a hand edit of an authored set, run `bun scripts/rebuild/41-entry-coverage.ts --format`.
 
 ## Authored inventory

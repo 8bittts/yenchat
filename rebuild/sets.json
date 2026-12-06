@@ -632,6 +632,17 @@
 			"id_prefix": "NTD",
 			"kind": "record",
 			"name": "native-tests-not-executed"
+		},
+		{
+			"description": "Authored entry-point acceptance rows for the yen ide flags and enum words; each cites universe items (cites) and states one contract; reference_evidence names the test file that passes or asserts every cited item as a literal, or is null with the reason in notes; checked by scripts/rebuild/41-entry-coverage.ts.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-ide-flags.jsonl",
+			"id_prefix": "EIF",
+			"kind": "acceptance",
+			"name": "entry-ide-flags"
 		}
 	]
 }

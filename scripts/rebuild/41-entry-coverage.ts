@@ -2,9 +2,12 @@
 // (`_docs/16-rebuild.md` → Entry points), and format the authored sets.
 //
 // Every universe item must be cited by at least one acceptance row or carry
-// one exemption with a reason; every citation and every exemption must name
-// an item that exists; an exempt item must not also be cited. The check fails
-// closed: an empty universe or an empty matrix is a finding, not a pass.
+// one exemption with a reason; every citation and every
+// exemption must name an item that exists; an exempt item must not also be
+// cited. An `entry-ide-flags` row that names a test file must cite only flags
+// and words that file passes or asserts as a literal, and a row that names no
+// test must say why in `notes`. The check fails closed: an empty universe or
+// an empty matrix is a finding, not a pass.
 // `tests/194-rebuild-entry-points.test.ts` runs the same check.
 //
 // Usage: bun scripts/rebuild/41-entry-coverage.ts [--format]
@@ -19,6 +22,7 @@ import {
 	type Row,
 	readRegistry,
 } from "../lib/rebuild-data";
+import { mentions, stringLiterals } from "../lib/rebuild-literals";
 import { UNIVERSE_SETS } from "./40-entry-universe";
 
 /** The authored acceptance sets, one per Phase 5 area plus terminal identity. */
@@ -28,8 +32,13 @@ export const ACCEPTANCE_SETS = [
 	"entry-shell-cli",
 	"entry-privacy",
 	"entry-identity",
+	"entry-ide-flags",
 ];
 export const EXEMPTION_SET = "entry-exemptions";
+/** The only exemption category: the item states no runtime contract. */
+export const EXEMPTION_CATEGORY = "no-contract";
+/** Rows whose cited flags and words must occur in their reference test. */
+export const LITERAL_PREFIX = "EIF-";
 
 export interface EntryData {
 	universe: Row[];
@@ -119,6 +128,91 @@ export function evidenceFindings(root: string, acceptance: Row[]): Finding[] {
 		}));
 }
 
+function untestedFindings(row: Row): Finding[] {
+	if (typeof row.notes === "string" && row.notes.trim().length >= 20) return [];
+	return [
+		{
+			where: String(row.id),
+			problem: "names no reference test and gives no reason in notes",
+		},
+	];
+}
+
+function literalFindings(
+	row: Row,
+	file: string,
+	literals: string[],
+	names: Map<string, string>,
+): Finding[] {
+	const where = String(row.id);
+	if (!file.startsWith("tests/")) {
+		return [
+			{ where, problem: `reference evidence ${file} is not under tests/` },
+		];
+	}
+	return (row.cites as unknown[])
+		.map(String)
+		.filter((item) => !mentions(literals, names.get(item) ?? item))
+		.map((item) => ({
+			where,
+			problem: `cites ${item} but ${file} never names ${names.get(item) ?? item}`,
+		}));
+}
+
+/**
+ * An `EIF` row's reference test must pass or assert each cited flag or word
+ * as a literal token; a row with no reference test must explain why.
+ */
+export function referenceLiteralFindings(
+	root: string,
+	data: EntryData,
+): Finding[] {
+	const names = new Map(
+		data.universe.map((row) => [String(row.id), String(row.name)]),
+	);
+	const literalRows = data.acceptance.filter((row) =>
+		String(row.id).startsWith(LITERAL_PREFIX),
+	);
+	return literalRows.flatMap((row) => {
+		if (row.reference_evidence === null) return untestedFindings(row);
+		const file = String(row.reference_evidence);
+		const path = join(root, file);
+		if (!existsSync(path)) return [];
+		const literals = stringLiterals(readFileSync(path, "utf8"));
+		return literalFindings(row, file, literals, names);
+	});
+}
+
+/** Counts for the receipt line. */
+export function coverageCounts(data: EntryData): Record<string, number> {
+	const cited = new Set(
+		data.acceptance.flatMap((row) => (row.cites as unknown[]).map(String)),
+	);
+	const exempt = new Set(
+		data.exemptions
+			.filter((row) => row.exemption === EXEMPTION_CATEGORY)
+			.map((row) => String(row.item)),
+	);
+	const literalRows = data.acceptance.filter((row) =>
+		String(row.id).startsWith(LITERAL_PREFIX),
+	);
+	const literalItems = (tested: boolean) =>
+		literalRows
+			.filter((row) => (row.reference_evidence !== null) === tested)
+			.reduce((sum, row) => sum + (row.cites as unknown[]).length, 0);
+	return {
+		items: data.universe.length,
+		rows: data.acceptance.length,
+		exemptions: data.exemptions.length,
+		uncovered: data.universe.filter(
+			(row) => !cited.has(String(row.id)) && !exempt.has(String(row.id)),
+		).length,
+		ide_flag_rows: literalRows.length,
+		ide_flags_tested: literalItems(true),
+		ide_flags_untested: literalItems(false),
+	};
+}
+
 function readRows(root: string, file: string): Row[] {
 	const path = join(root, "rebuild", file);
 	if (!existsSync(path)) return [];
@@ -164,14 +258,15 @@ function main(): void {
 	const findings = [
 		...coverageFindings(data),
 		...evidenceFindings(root, data.acceptance),
+		...referenceLiteralFindings(root, data),
 	];
 	for (const finding of findings) {
 		console.error(`FAIL ${finding.where}: ${finding.problem}`);
 	}
-	const uncovered = data.exemptions.filter(
-		(row) => row.exemption === "uncovered",
-	).length;
-	const receipt = `items=${data.universe.length} rows=${data.acceptance.length} exemptions=${data.exemptions.length} uncovered=${uncovered} findings=${findings.length}`;
+	const counts = Object.entries(coverageCounts(data))
+		.map(([key, value]) => `${key}=${value}`)
+		.join(" ");
+	const receipt = `${counts} findings=${findings.length}`;
 	if (findings.length > 0) {
 		console.error(`FAIL|entry-coverage|${receipt}`);
 		process.exit(1);
