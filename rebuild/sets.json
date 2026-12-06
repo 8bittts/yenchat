@@ -434,6 +434,79 @@
 			"id_prefix": "EDH",
 			"kind": "record",
 			"name": "entry-doc-headings"
+		},
+		{
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area sessions and remote attach.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-sessions.jsonl",
+			"id_prefix": "ESS",
+			"kind": "acceptance",
+			"name": "entry-sessions"
+		},
+		{
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area native workspace.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-workspace.jsonl",
+			"id_prefix": "EWS",
+			"kind": "acceptance",
+			"name": "entry-workspace"
+		},
+		{
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area shell, CLI and automation.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-shell-cli.jsonl",
+			"id_prefix": "ECA",
+			"kind": "acceptance",
+			"name": "entry-shell-cli"
+		},
+		{
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area privacy and reliability.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-privacy.jsonl",
+			"id_prefix": "EPV",
+			"kind": "acceptance",
+			"name": "entry-privacy"
+		},
+		{
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area terminal identity, from rebuild/captures/reference-runtime.json; provisional.",
+			"fields": [
+				"cites",
+				"contract"
+			],
+			"file": "rows/entry-identity.jsonl",
+			"id_prefix": "EID",
+			"kind": "acceptance",
+			"name": "entry-identity"
+		},
+		{
+			"description": "One row per universe item no acceptance row cites, with the reason it needs none (no-contract) or is not yet covered (uncovered); checked by scripts/rebuild/41-entry-coverage.ts.",
+			"enums": {
+				"exemption": [
+					"no-contract",
+					"uncovered"
+				]
+			},
+			"fields": [
+				"exemption",
+				"item",
+				"reason"
+			],
+			"file": "rows/entry-exemptions.jsonl",
+			"id_prefix": "EXM",
+			"kind": "record",
+			"name": "entry-exemptions"
 		}
 	]
 }
