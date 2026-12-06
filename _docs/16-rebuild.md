@@ -9,6 +9,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 - `scripts/lib/rebuild-reference.ts`: the offline drift check of the reference record and the upstream coverage check.
 - `scripts/rebuild/`: the generators, numbered in the order they run, and `validate.ts`.
 - `tests/190-rebuild-acceptance-data.test.ts`: proves the validator passes and fails as this doc says, and runs both offline checks on the committed data.
+- `scripts/rebuild/lib/inventory-checks.ts` and `tests/191-rebuild-source-inventory.test.ts`: the source and bundle inventory reconciliation, with a negative control per check.
 
 ## Layout
 
@@ -20,6 +21,9 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/upstream-vt-commits.json` | Every upstream commit between the latest `libghostty-vt` tag and the engine pin that touches the VT paths, with its endpoints and count | `scripts/rebuild/03-upstream-vt-commits.ts` |
 | `rebuild/captures/reference-artifact.json` | Facts of the released DMG: `Info.plist`, entitlements, designated requirement, nested signatures, Mach-O facts and linked libraries | `scripts/rebuild/01-capture-artifact.ts` |
 | `rebuild/captures/reference-artifact-files.jsonl` | One line per bundle path, with type, mode, size and SHA-256 | `scripts/rebuild/01-capture-artifact.ts` |
+| `rebuild/source-inventory.json` | Counts, build-graph receipts, the generated-tree listing digest, unused inputs, unattributed files and the digest of each source-inventory set | `scripts/rebuild/05-source-inventory.ts` |
+| `rebuild/rows/source-files.jsonl`, `source-dependencies.jsonl`, `change-inputs.jsonl` | The source inventory sets | `scripts/rebuild/05-source-inventory.ts` |
+| `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
 
 Every file is canonical: a single record is JSON with keys sorted at every level, tab indent and a final newline; a row set is JSON Lines with sorted keys, no spaces, and rows sorted by `id`.
@@ -46,7 +50,7 @@ Any other row needs a non-empty `fixture` and `expected` and a `check`.
 A `pass` or `fail` needs `candidate_evidence`.
 `reference_evidence` and `candidate_evidence` are a path or receipt, or `null` while nothing has run.
 
-The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle inventory as `inventory`, the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
+The later Phase 1 checkboxes fit as new sets with no validator change: the source and bundle facts are `record` sets, and the dispositions that follow them an `inventory` set; the Ghostty comparison and the entry-point matrix as `acceptance` with their own `enums` (for example an adopt or opt-out decision), the engine-surface classification as `record` with a provider enum, and the budgets as `record` with numeric fields.
 
 ## IDs
 
@@ -103,6 +107,39 @@ It hashes the operator's `config.yen` folder, Application Support, preferences, 
 
 The verify copy keeps sessions only when its preference is set, so the runtime capture records ephemeral panes; a persistent-session capture needs that preference and the short fixture home together.
 
+## Source inventory
+
+`05-source-inventory.ts` explains every file of the generated tree (`yen-terminal/ghostty`) by replaying the overlay pipeline, not by reading a directory.
+It extracts the verified engine archive twice, once as the pristine upstream tree and once into a scratch copy of the pipeline at `app.commit` with `version.json` from `release.record_commit`.
+`scripts/rebuild/lib/trace-overlays.sh` then runs the vendor step that removes upstream agent files, `apply-overlays.sh` and `02-sync-versions.sh` from an empty environment, with a bash `DEBUG` trap that snapshots the tree after each top-level line of a phase file.
+The replay must equal the generated tree byte for byte outside its build outputs (`.zig-cache`, `.yen-zig-global-cache`, `macos/build`, `macos/YENKit.xcframework`, `zig-out`, `zig-pkg`), or the generator fails.
+
+What the build read comes from the build's own records:
+
+- Xcode: the build description `macos/build/XCBuildData/<id>.xcbuilddata/manifest.json`, each target's `SwiftFileList` and the compilers' `.d` files; an engine header copied into `macos/build/ReleaseLocal/include` maps to the `include/` file it is a byte copy of.
+- Zig: every manifest in `.zig-cache/h` and `.yen-zig-global-cache/h`; each input's content digest (SipHash-128-1-3, `scripts/rebuild/lib/zig-cache.ts`) is recomputed from the file on disk and must match.
+
+`source-files` (`SRC`) has a row for each compiled or project-input file, each file that is not byte-identical to upstream, each upstream file the pipeline removed, each thumbnailer source (`root` `repo`) and each zmx source file the vendor patch changes (`root` `zmx`).
+`origin` is `inherited` (same bytes as the pristine upstream file it descends from, possibly renamed), `patched`, `yen-owned` (no upstream ancestor) or `removed`.
+`mechanisms` names the change inputs that touched the file: `overlay:<path>`, `patch:<plan key>`, `step:<phase file>:<line>` for an inline edit, `vendor:neutralize-agent-files`, `vendor:version-sync`, `helper:<tool>` or `zmx-patch:<file>#<n>`.
+A row for a test-target file the release build does not compile is `source-inspected`, from the target's synchronized folder.
+
+`change-inputs` (`CHG`) has a row for each overlay file, replacement pair, patch-plan key, overlay phase, changing inline edit, vendor step, Xcode target, CLI file, customization file, bundle-resource phase, thumbnailer, vendored binary and zmx patch anchor, counted from the source at `app.commit`.
+`files` on a row is the number of source rows that name it, so an input with `files` 0 did nothing at the reference pin; `source-inventory.json` lists those under `unused`.
+The zmx anchors are applied, from the tracked `patch_zmx_source`, to the pinned zmx archive in scratch; a file changed without an anchor, or an anchor file left unchanged, fails the generator.
+`source-dependencies` (`DEP`) has a row per fetched Zig package the build read.
+
+## Bundle inventory
+
+`06-bundle-inventory.ts` first requires `zig-out/YEN.app` in the generated tree to hold the captured release files byte for byte.
+A path the Xcode product (`macos/build/ReleaseLocal/YEN.app`) holds unchanged is produced by the Xcode task that lists it as an output.
+A path Xcode did not produce, or one that changed after Xcode, is produced by the bundle-resource phase whose destination covers it, else by signing; those rows are `source-inspected`.
+`bundle-paths` (`BND`) also records each Mach-O file's architectures and whether the release arm64-only gate (`scripts/lib/required-app-bins.sh`) covers it.
+`bundle-info-plist` (`PLK`) and `bundle-entitlements` (`ENT`) hold a value digest per key, never the value, compared with the source plist, the Xcode build settings and the pristine upstream file; a key upstream has and the release lacks is `removed`.
+
+`tests/191` checks the committed sets offline against git objects at `app.commit` and the captures.
+When `yen-terminal/ghostty` exists, `.ghostty-baseline` names the engine pin and the pipeline inputs at `HEAD` equal `app.commit`, it also requires the tree to match every source row and the listing digest, so a drifted tree fails instead of skipping.
+
 ## Regenerate
 
 ```bash
@@ -111,8 +148,12 @@ bun scripts/rebuild/01-capture-artifact.ts --work "$W"
 bun scripts/rebuild/02-reference-record.ts --work "$W" --ghostty-repo <blobless clone of ghostty-org/ghostty>
 bun scripts/rebuild/03-upstream-vt-commits.ts --ghostty-repo <the same clone>
 bun scripts/rebuild/04-capture-runtime.ts --work "$W"
+bun scripts/rebuild/05-source-inventory.ts --work "$W" [--engine-archive <verified archive>]
+bun scripts/rebuild/06-bundle-inventory.ts --work "$W" [--engine-archive <verified archive>]
 bun scripts/rebuild/validate.ts
 ```
+
+`05` and `06` need the generated tree as the reference build left it, with its build outputs; `06` reads the rows `05` writes.
 
 `02` needs `zig` on `PATH` and verifies the `SHA256SUMS` signature with `minisign` when it is installed; without it the record says `unverified`, never verified.
 Every download goes into its own new folder under the work directory, and each pinned digest is required before use.

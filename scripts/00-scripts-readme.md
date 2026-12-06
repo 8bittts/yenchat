@@ -145,6 +145,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/02-reference-record.ts --work <dir> --ghostty-repo <clone>` | Writes `rebuild/reference.json` from git at the reference commits, the verified engine archive, the latest `libghostty-vt` release and the local toolchain |
 | `rebuild/03-upstream-vt-commits.ts --ghostty-repo <clone>`           | Lists upstream commits between the `libghostty-vt` tag and the engine pin that touch the VT paths                                                          |
 | `rebuild/04-capture-runtime.ts --work <dir>`                         | Provisional runtime capture of the signed verify copy against a synthetic fixture; `--control <seconds>` only hashes the operator state twice              |
+| `rebuild/05-source-inventory.ts --work <dir>`                        | Replays the overlay pipeline with a line trace and reads the Xcode and Zig build records; writes the source inventory sets                                 |
+| `rebuild/06-bundle-inventory.ts --work <dir>`                        | Traces each release bundle path, `Info.plist` key and entitlement to its producer and origin                                                               |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
 
 ## Shared Library (`scripts/lib/`)
