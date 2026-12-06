@@ -7,8 +7,8 @@
 //   `--derived-data`, a result bundle per invocation, and an empty environment
 //   plus only the `TEST_RUNNER_*` variables the lane sets. It hashes the
 //   operator's YEN state before and after and fails on any difference.
-//   A lane whose suites open windows runs only with --dedicated-session, on a
-//   login session nobody is using, because the app host can take focus.
+//   A lane whose suites open windows runs only with --dedicated-session,
+//   which accepts that the app host shows windows and can take focus.
 //   Identifiers come from `xcresulttool`, never from the log or the source.
 // --listing: writes the Swift Testing generators compiled into the built
 //   YENTests bundle, read with `nm`; it launches nothing.
@@ -17,8 +17,15 @@
 //   bun scripts/rebuild/50-native-lanes.ts --work <scratch> --derived-data <dir> --lane <name>
 //     [--project <YEN.xcodeproj>] [--dedicated-session]
 //   bun scripts/rebuild/50-native-lanes.ts --work <scratch> --derived-data <dir> --listing
+//   bun scripts/rebuild/50-native-lanes.ts --work <scratch> --derived-data <dir> --recapture <name>
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
@@ -66,10 +73,12 @@ export function sanitizeReason(text: string): string {
 		.slice(0, 300);
 }
 
+const REASON_NODES = new Set(["Failure Message", "Skip Message"]);
+
 function reasonOf(node: XcNode): string | null {
 	const messages: string[] = [];
 	const visit = (n: XcNode) => {
-		if (n.nodeType === "Failure Message" && n.name) messages.push(n.name);
+		if (REASON_NODES.has(n.nodeType ?? "") && n.name) messages.push(n.name);
 		for (const c of n.children ?? []) visit(c);
 	};
 	visit(node);
@@ -225,6 +234,51 @@ function runInvocation(
 	};
 }
 
+/**
+ * Start lib/host-windows.swift beside a lane; the returned function stops it
+ * and waits for it, so `logs/windows-<lane>.log` is complete.
+ */
+function startWindowSampler(
+	work: string,
+	lane: string,
+	derived: string,
+): () => void {
+	const binary = join(work, "host-windows");
+	if (!existsSync(binary))
+		mustRun("xcrun", [
+			"swiftc",
+			"-O",
+			join(REPO_ROOT, "scripts/rebuild/lib/host-windows.swift"),
+			"-o",
+			binary,
+		]);
+	mkdirSync(join(work, "logs"), { recursive: true });
+	const stop = join(work, `stop-${lane}`);
+	const done = join(work, `done-${lane}`);
+	// A blocking wait cannot see a Bun child exit, so the shell marks it.
+	Bun.spawn(
+		[
+			"/bin/sh",
+			"-c",
+			'"$0" "$1" "$2" "$3"; : > "$4"',
+			binary,
+			`${derived}/`,
+			stop,
+			join(work, "logs", `windows-${lane}.log`),
+			done,
+		],
+		{ env: cleanEnv({}) },
+	);
+	return () => {
+		writeFileSync(stop, "");
+		const deadline = Date.now() + 15_000;
+		while (!existsSync(done)) {
+			if (Date.now() > deadline) throw new Error("window sampler did not stop");
+			Bun.sleepSync(100);
+		}
+	};
+}
+
 function runLane(name: string, work: string, derived: string): void {
 	const lane = LANES.find((l) => l.name === name);
 	if (!lane) throw new Error(`unknown lane ${name}`);
@@ -238,15 +292,20 @@ function runLane(name: string, work: string, derived: string): void {
 	const invocations = laneInvocations(lane, (p) =>
 		readFileSync(join(REPO_ROOT, p), "utf8"),
 	);
+	const sampler = startWindowSampler(work, name, derived);
 	const before = snapshotOperatorState();
 	const started = Date.now();
 	const receipts: InvocationReceipt[] = [];
 	const tests: Executed[] = [];
-	invocations.forEach((inv, index) => {
-		const done = runInvocation(inv, index, dir, project, derived);
-		receipts.push(done.receipt);
-		tests.push(...done.tests);
-	});
+	try {
+		invocations.forEach((inv, index) => {
+			const done = runInvocation(inv, index, dir, project, derived);
+			receipts.push(done.receipt);
+			tests.push(...done.tests);
+		});
+	} finally {
+		sampler();
+	}
 	const after = snapshotOperatorState();
 	const changed = diffSnapshots(before, after);
 	const receipt = {
@@ -326,6 +385,26 @@ function listing(work: string, derived: string): void {
 	);
 }
 
+/**
+ * Rewrite a lane's capture from the test results it saved, without running
+ * anything, so a reader fix applies to a run that already happened.
+ */
+function recapture(name: string, work: string): void {
+	const dir = join(work, "lanes", name);
+	const files = readdirSync(dir)
+		.filter((f) => f.endsWith(".tests.json"))
+		.sort();
+	if (files.length === 0) throw new Error(`${dir} holds no saved results`);
+	const tests = files.flatMap((f) =>
+		testsFromResults(JSON.parse(readFileSync(join(dir, f), "utf8"))),
+	);
+	writeFileSync(
+		join(dir, "capture.json"),
+		canonicalJson({ lane: name, tests }),
+	);
+	console.log(`RAN|native-recapture|lane=${name} tests=${tests.length}`);
+}
+
 function main(): void {
 	const work = checkWorkDir(argValue("--work"));
 	const derived = argValue("--derived-data");
@@ -335,6 +414,11 @@ function main(): void {
 		);
 	if (process.argv.includes("--listing")) {
 		listing(work, derived);
+		return;
+	}
+	const again = argValue("--recapture");
+	if (again) {
+		recapture(again, work);
 		return;
 	}
 	const lane = argValue("--lane");

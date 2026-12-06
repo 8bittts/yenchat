@@ -59,7 +59,7 @@ const SMOKE = "scripts/native/01-macos-smoke.sh";
 // create Settings, utility, onboarding, browser and terminal windows and
 // desktop-level wallpaper panels, some made key.
 const WINDOWS =
-	"its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)";
+	"its YENTests suites open windows and panels in the Debug app host and make some key, so a run passes --dedicated-session to accept that the host shows windows while it runs";
 const SLICE = "scripts/lib/component-xcode-regression.sh";
 
 /** The lanes and where each one is defined; the arguments come from the scripts. */

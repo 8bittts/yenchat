@@ -19,7 +19,7 @@ import {
 	type LaneCapture,
 } from "./lib/native-lanes";
 
-const ROWS = "rebuild/rows/native-tests.jsonl";
+const ROWS = "rebuild/rows/native-tests-executed.jsonl";
 
 /** The executed identifiers the record holds for one lane. */
 export function recordedTests(rowsText: string, lane: string): CapturedTest[] {
