@@ -3,6 +3,7 @@
 // Acceptance budgets). scripts/rebuild/89-budget-record.ts writes them, and
 // tests/198 derives them again and compares bytes.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -23,6 +24,12 @@ import {
 	stageOf,
 	THRESHOLD_RULE,
 } from "./budget-model";
+import {
+	COLD_DEFINITION,
+	USER_CACHE_PATH,
+	type UserCacheRecord,
+	userCacheReason,
+} from "./budget-user-cache";
 
 export const ROWS_PATH = `rebuild/${SET_FILE}`;
 
@@ -37,8 +44,10 @@ export const FAMILY_SCRIPTS: Record<Family, string> = {
 /** Every file whose bytes decide a measurement or a row. */
 export const HARNESS_FILES = [
 	...Object.values(FAMILY_SCRIPTS),
+	"scripts/rebuild/84-budget-user-cache.ts",
 	"scripts/rebuild/89-budget-record.ts",
 	"scripts/rebuild/lib/budget-model.ts",
+	"scripts/rebuild/lib/budget-user-cache.ts",
 	"scripts/rebuild/lib/budget-host.ts",
 	"scripts/rebuild/lib/budget-record.ts",
 	"scripts/rebuild/lib/budget-probe.swift",
@@ -61,10 +70,44 @@ export function readRunFiles(repoRoot: string): RunFiles {
 	return files;
 }
 
+/**
+ * The text of `script` at a committed version whose digest is `sha`, or null.
+ * Content-addressed, so it still finds the version after a rebase.
+ */
+export type EarlierVersion = (script: string, sha: string) => string | null;
+
+/** The lines of a TypeScript file that are code: no blank line and no line comment. */
+export function codeLines(text: string): string {
+	return text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "" && !line.startsWith("//"))
+		.join("\n");
+}
+
+/**
+ * A run file's harness digest must be the script's current digest, or the
+ * digest of a committed earlier version whose code is the same as now: a
+ * later change to comments only, such as a corrected header, keeps the runs.
+ */
+function scriptStillRan(
+	script: string,
+	sha: string,
+	digest: (path: string) => string,
+	read: (path: string) => string,
+	earlier: EarlierVersion,
+): boolean {
+	if (sha === digest(script)) return true;
+	const then = earlier(script, sha);
+	return then !== null && codeLines(then) === codeLines(read(script));
+}
+
 /** A committed run file must be a measured run of its own family's script. */
 export function runFileFindings(
 	files: RunFiles,
 	digest: (path: string) => string,
+	read: (path: string) => string = () => "",
+	earlier: EarlierVersion = () => null,
 ): string[] {
 	const out: string[] = [];
 	for (const [family, { file, path }] of files) {
@@ -76,10 +119,120 @@ export function runFileFindings(
 			out.push(
 				`${path}: written by ${file.harness?.script}, not ${FAMILY_SCRIPTS[family]}`,
 			);
-		else if (file.harness.sha256 !== digest(file.harness.script))
+		else if (
+			!scriptStillRan(
+				file.harness.script,
+				file.harness.sha256,
+				digest,
+				read,
+				earlier,
+			)
+		)
 			out.push(`${path}: its script changed after the runs; measure again`);
 	}
 	return out;
+}
+
+/** Search the script's committed versions for one with digest `sha`. */
+export function gitEarlierVersion(repoRoot: string): EarlierVersion {
+	return (script, sha) => {
+		const log = spawnSync(
+			"git",
+			["log", "--format=%H", "-n", "50", "--", script],
+			{ cwd: repoRoot, encoding: "utf8", env: gitEnv() },
+		);
+		if (log.status !== 0) return null;
+		for (const commit of log.stdout.split("\n").filter(Boolean)) {
+			const shown = spawnSync("git", ["show", `${commit}:${script}`], {
+				cwd: repoRoot,
+				encoding: "utf8",
+				env: gitEnv(),
+			});
+			if (shown.status === 0 && sha256(shown.stdout) === sha)
+				return shown.stdout;
+		}
+		return null;
+	};
+}
+
+function gitEnv(): NodeJS.ProcessEnv {
+	return { ...process.env, NODE_ENV: process.env.NODE_ENV ?? "production" };
+}
+
+/** Cold rows lose their threshold when the shared per-user cache scan is missing or holds a compiled cache. */
+export function applyUserCache(
+	rows: Row[],
+	scan: UserCacheRecord | null,
+	buildRan: boolean,
+): Row[] {
+	if (!buildRan) return rows;
+	return rows.map((row) => {
+		if (row.status !== "measured") return row;
+		const reason = userCacheReason(String(row.id).replace(/^BUD-/, ""), scan);
+		if (!reason) return row;
+		return {
+			...row,
+			status: "inconclusive",
+			status_reason: reason,
+			stop_threshold: null,
+		};
+	});
+}
+
+/** The scan must come from the current 84 and cover a window when the build family ran. */
+function userCacheFindings(
+	scan: UserCacheRecord | null,
+	digest: (path: string) => string,
+	buildRan: boolean,
+): string[] {
+	if (!scan) return [];
+	const out: string[] = [];
+	if (scan.harness.sha256 !== digest(scan.harness.script))
+		out.push(
+			`${USER_CACHE_PATH}: its script changed after the scan; scan again`,
+		);
+	if (!buildRan) out.push(`${USER_CACHE_PATH}: a scan with no build run file`);
+	return out;
+}
+
+/** The rows whose probe-run evidence must show the Swift compiler at work. */
+export const SWIFT_COMPILE_KEYS = ["build-warm-app", "build-edit-app"];
+
+/**
+ * A positive field from the probe run's sampled processes: swift-frontend's
+ * mean CPU during the step, read from the limiter evidence. Null when the
+ * row has no evidence yet; ran is false when swift-frontend is absent.
+ */
+export function swiftCompilerField(
+	row: Row,
+): { ran: boolean; cpu_percent_mean: number | null; source: string } | null {
+	const key = String(row.id).replace(/^BUD-/, "");
+	if (!SWIFT_COMPILE_KEYS.includes(key)) return null;
+	const evidence = row.limiter_evidence;
+	if (typeof evidence !== "string") return null;
+	const match = /\bswift-frontend ([\d.]+)%/.exec(evidence);
+	const cpu = match ? Number(match[1]) : null;
+	return {
+		ran: cpu !== null && cpu > 0,
+		cpu_percent_mean: cpu,
+		source: "probe-run sampler, mean CPU of swift-frontend during the step",
+	};
+}
+
+export function applySwiftCompiler(rows: Row[]): Row[] {
+	return rows.map((row) => {
+		const field = swiftCompilerField(row);
+		return field ? { ...row, swift_compiler: field } : row;
+	});
+}
+
+function readUserCache(
+	repoRoot: string,
+): { scan: UserCacheRecord; text: string } | null {
+	const full = join(repoRoot, USER_CACHE_PATH);
+	if (!existsSync(full)) return null;
+	const text = readFileSync(full, "utf8");
+	return { scan: JSON.parse(text) as UserCacheRecord, text };
 }
 
 interface Reference {
@@ -193,8 +346,17 @@ export function deriveBudgets(
 	files: RunFiles = readRunFiles(repoRoot),
 ): Derived {
 	const digest = fileDigest(repoRoot);
-	const rows = deriveRows(
-		new Map([...files].map(([f, v]) => [f, { file: v.file, path: v.path }])),
+	const userCache = readUserCache(repoRoot);
+	const rows = applyUserCache(
+		applySwiftCompiler(
+			deriveRows(
+				new Map(
+					[...files].map(([f, v]) => [f, { file: v.file, path: v.path }]),
+				),
+			),
+		),
+		userCache?.scan ?? null,
+		files.has("build"),
 	);
 	const rowsText = canonicalJsonl(rows);
 	const stage = stageOf(rows);
@@ -205,6 +367,17 @@ export function deriveBudgets(
 		schema: 1,
 		stage,
 		counts: counts(rows),
+		cold_definition: COLD_DEFINITION,
+		user_cache: userCache
+			? {
+					path: USER_CACHE_PATH,
+					sha256: sha256(userCache.text),
+					compiled_files: userCache.scan.compiled.files,
+					tool_folders: userCache.scan.tool_folders,
+					other: userCache.scan.other,
+					window: userCache.scan.window,
+				}
+			: null,
 		harness: Object.fromEntries(HARNESS_FILES.map((p) => [p, digest(p)])),
 		machine: reference.machine,
 		reference: referenceFacts(reference),
@@ -227,7 +400,16 @@ export function deriveBudgets(
 		rows,
 		rowsText,
 		recordText: canonicalJson(record),
-		findings: [...runFileFindings(files, digest), ...rowFindings(rows, stage)],
+		findings: [
+			...runFileFindings(
+				files,
+				digest,
+				(p) => readFileSync(join(repoRoot, p), "utf8"),
+				gitEarlierVersion(repoRoot),
+			),
+			...userCacheFindings(userCache?.scan ?? null, digest, files.has("build")),
+			...rowFindings(rows, stage),
+		],
 	};
 }
 

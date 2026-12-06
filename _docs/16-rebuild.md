@@ -764,8 +764,9 @@ The Phase 1 budgets: what the reference release costs to build, update, ship and
 |------|---------|------------|
 | `scripts/rebuild/lib/budget-model.ts` | The budget definitions (metric, unit, scope, workload, tolerated regression, owner), the statistics, the stop-threshold rule and the row checks | Hand, reviewed |
 | `rebuild/budget-runs/<family>.json` | Every run of one family: its values, the 1, 5 and 15 minute load before and after, the core count, the receipt, and the limiter named from the probe run | `80` to `83` |
+| `rebuild/budget-runs/build-user-cache.json` | The per-user tool-cache files the build family changed: count and bytes per developer-tool folder, other folders only counted, and any compiled file | `84` |
 | `rebuild/rows/budgets.jsonl` (`BUD`, kind `record`) | One row per budget, with every reported value, the median, the range, the host load, the limiter and the stop threshold | `scripts/rebuild/89-budget-record.ts` |
-| `rebuild/budgets.json` | The stage, the counts by status, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback observation window | `89` |
+| `rebuild/budgets.json` | The stage, the counts by status, the cold definition, the per-user cache scan, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback observation window | `89` |
 
 ### Families
 
@@ -785,8 +786,16 @@ The clone lives under `<work>/DerivedData/budget-build` with its own `HOME`, `TM
 The scratch `HOME` has no keychain, so the clone's `generate_keys -p` prints the `SUPublicEDKey` the released `Info.plist` carries (`rebuild/captures/reference-artifact.json`), and the build's key checks still compare the app against it.
 The build runs with `YEN_ZIP_NOTIFY=off`, because a build milestone otherwise posts a notification that the operator's running YEN shows.
 A cold run first rebuilds the generated tree from the verified archive, untimed, keeps only `zig-pkg`, and runs `zig build --fetch=all`, so no reported run times a download.
+Cold is defined as data in `rebuild/budgets.json` (`cold_definition`, from `lib/budget-user-cache.ts`).
+Fresh in each cold run: the engine tree, the Zig local and global caches, Xcode DerivedData with its module cache, and the zmx caches.
+Shared and warm: Xcode's per-user plug-in caches and SDK stat cache in the per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`, which follows neither `HOME` nor `TMPDIR`), clang's module-validation session file there, the file-system cache, and the installed toolchains.
+`84-budget-user-cache.ts` checks this after the family: it lists the files in that folder changed inside the family's window and records file count and bytes per developer-tool folder, and only counts other folders (`rebuild/budget-runs/build-user-cache.json`).
+A compiled module, precompiled header or object file there, or no scan at all, makes the cold rows `inconclusive`.
+This shared state is equal for the reference and the candidate only when both run in one session on the same host, alternating, which the comparison rule below requires.
 Plain `--fetch` skips lazy dependencies, and Zig 0.17.0 crashed at address `0xaaaaaaaaaaaaaaaa` when the build's own on-demand fetch of one failed.
 The one-file edit appends a comment line to `SettingsStudioPanes.swift`, requires it in the generated tree after the build, and restores the file.
+On the reference the edit row costs the same as the warm row: a local build compiles the Swift module whole with and without the edit, and `swift-frontend` does about the same work in both steps.
+So the warm row is not a no-op build, the cost of the edit alone cannot be separated on the reference, and each of the two rows carries this as its `note`; the record also adds a `swift_compiler` field from the probe run's sampled processes.
 Other agents share the disk, so a run starts only when its measured peak (about 4 GiB) fits above a 10 GiB free floor.
 Each timed step runs under `DISK_WATCHDOG` (`lib/budget-host.ts`), which ends that step's own process group below the floor; the family then fails and deletes the clone, as it does on any failure.
 
@@ -806,14 +815,19 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - A measured family refuses to start above `--max-load` (default 2 for the 1-minute load) and waits for the load to fall again before each reported run.
 - Run 0 is a probe run: a sampler records CPU per command and disk throughput each second, the run is never reported, and a fixed rule in `lib/budget-host.ts` turns its summary into the limiter sentence.
 - At least 5 reported runs; the row keeps every value, the median and the range, and a difference inside the range is no difference.
-- The build family (`82 --max-load 4`) also drops and repeats a run that started above the limit, or during which the processes outside the step's own process tree used more than that many cores at any 3 s poll; the 1-minute load during a build is recorded but not judged, because the build alone drives it past 12.
-- Build steps that do not depend on each other swap order on odd runs, and the family stops after 60 minutes of valid runs.
+- The build family (`82`) gates on other work instead of the load: a run starts when the processes outside the script's own process tree average at most 300% of one core over 15 s, and is dropped and repeated when they pass 400% at any 3 s poll.
+  The 1-minute load is recorded at the start and end of each run but not gated, because the build alone drives it past 12 and light work by others keeps it near 4.
+  A run that cannot start within 10 minutes stops the family; rows short of 5 valid runs then stay `pending` with the stop reason.
+- Build steps that do not depend on each other swap order on odd runs, and the family starts no new run 75 minutes after its first run starts (`TIME_BOX_MS`); a run in progress then finishes.
 - A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; so is a timing row whose range is wider than its tolerated regression; a `blocked` row names what blocked it.
 - Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
 - A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
 - `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
 
-The record's `stage` is `harness` before any build or runtime row has run, `partial` while some rows still are `pending`, and `measured` once every row is `measured`, `inconclusive` or `blocked`; only `measured` closes the Phase 1 checkbox.
+The record's `stage` is `harness` before any build or runtime row has run, and `partial` while some rows still are `pending`.
+It is `incomplete` when nothing is pending but at least one row is `inconclusive` or `blocked`, or lacks an owner or a numeric stop threshold.
+It is `measured` only when every row is `measured` with an owner and a numeric stop threshold, which is what the plan item asks; only `measured` closes the Phase 1 checkbox.
+A row whose data cannot give a threshold, such as one with fewer than 5 runs that history cannot supply, needs an operator decision; the harness never invents one.
 Each pending row's `status_reason` says what it waits for; the runtime rows wait for the operator, because the window probe needs an unlocked screen.
 `tests/198-rebuild-budgets.test.ts` derives the set and the record again from the run files and compares bytes, requires each run file to come from its own unchanged script, checks every plan budget, the bundled-tool and zmx rows and each measured row, and holds a negative control for each check.
 A harness change therefore needs the families it affects measured again.
@@ -840,13 +854,17 @@ Data loss, a failed reattach, permission drift, a crash record for the new relea
 W=<scratch directory outside the repository>
 bun scripts/rebuild/80-budget-sizes.ts --work "$W" --dmg <yen-1313.dmg>
 bun scripts/rebuild/81-budget-history.ts --work "$W" --ghostty-repo <blobless ghostty clone> --zmx-repo <blobless zmx clone>
-bun scripts/rebuild/82-budget-build.ts --work "$W" --engine-archive <verified engine archive>
+since=$(date +%s)
+bun scripts/rebuild/82-budget-build.ts --work "$W" --engine-archive <verified engine archive> --disk-floor-gib 8
+bun scripts/rebuild/84-budget-user-cache.ts --since "$since" --until "$(date +%s)"
 bun scripts/rebuild/83-budget-runtime.ts --work "$W" --dmg <yen-1313.dmg>
 bun scripts/rebuild/89-budget-record.ts
 bun scripts/rebuild/validate.ts
 ```
 
-The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` needs about 16 GiB of free disk (about 2 GiB of setup and a 4 GiB peak per run above the 10 GiB floor) and deletes its clone at the end unless `--keep` is given.
+The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` holds a disk floor of 8 GiB (`--disk-floor-gib 8`; it refuses less, and the default is 10).
+A run starts only when free disk plus the clone's own size is at least the floor, the 4 GiB peak (measured from before the clone) and 0.5 GiB; the watchdog stops a step that reaches the floor, the family keeps its runs, marks short rows `pending` with the reason `host disk`, and deletes its clone unless `--keep` is given.
+Each run records the floor, free disk at its start and at its lowest point.
 
 The runtime rows need the operator at the Mac, signed in with the screen unlocked and the 1-minute load below 2.
 From the repository root, this one line downloads and verifies the release DMG, measures, and rewrites the record; it takes about 15 minutes, and the Mac should stay idle meanwhile:

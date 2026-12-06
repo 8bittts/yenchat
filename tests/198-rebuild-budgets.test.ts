@@ -31,14 +31,22 @@ import {
 	stopThreshold,
 } from "../scripts/rebuild/lib/budget-model";
 import {
+	applyUserCache,
+	codeLines,
 	committedFindings,
 	deriveBudgets,
 	fileDigest,
+	gitEarlierVersion,
 	HARNESS_FILES,
 	ROWS_PATH,
 	readRunFiles,
 	runFileFindings,
+	swiftCompilerField,
 } from "../scripts/rebuild/lib/budget-record";
+import {
+	type UserCacheRecord,
+	userCacheSummary,
+} from "../scripts/rebuild/lib/budget-user-cache";
 
 // Phase 1 of the rebuild plan (_docs/todos.md, "Build YEN directly on
 // libghostty") sets acceptance budgets before the engine changes: cold and warm
@@ -151,9 +159,14 @@ describe("rebuild acceptance budgets: committed data", () => {
 			expect(sum).toBe(digest(path));
 	});
 
-	test("every committed run file is a measured run of its own unchanged script", () => {
+	test("every committed run file is a measured run of its own script, unchanged in code", () => {
 		expect(
-			runFileFindings(readRunFiles(repoRoot), fileDigest(repoRoot)),
+			runFileFindings(
+				readRunFiles(repoRoot),
+				fileDigest(repoRoot),
+				(p) => readFileSync(join(repoRoot, p), "utf8"),
+				gitEarlierVersion(repoRoot),
+			),
 		).toEqual([]);
 	});
 
@@ -188,7 +201,7 @@ describe("rebuild acceptance budgets: committed data", () => {
 		);
 	});
 
-	test("the stage names what ran: harness, partial or measured", () => {
+	test("the stage names what ran: harness, partial, incomplete or measured", () => {
 		const rows = committedRows();
 		const timing = (status: string) =>
 			rows.map((r) =>
@@ -206,7 +219,34 @@ describe("rebuild acceptance budgets: committed data", () => {
 		const none = rows.map((r) =>
 			r.status === "pending" ? { ...r, status: "blocked" } : r,
 		);
-		expect(stageOf(none)).toBe("measured");
+		// Nothing pending is not enough: blocked rows have no threshold.
+		expect(stageOf(none)).toBe("incomplete");
+		// The reviewer's forgery: every pending row turned inconclusive with no
+		// threshold. It must not read as measured, and claiming so must fail.
+		const forged = rows.map((r) =>
+			r.status === "pending"
+				? { ...r, status: "inconclusive", stop_threshold: null }
+				: r,
+		);
+		expect(stageOf(forged)).toBe("incomplete");
+		const claimed = rowFindings(forged, "measured");
+		expect(claimed.some((f) => f.includes("rows say incomplete"))).toBe(true);
+		expect(
+			claimed.some((f) =>
+				f.includes("without an owner and a numeric stop threshold"),
+			),
+		).toBe(true);
+		// Only every row measured, owned and with a threshold is measured.
+		const all = rows.map((r) => ({
+			...r,
+			status: "measured",
+			owner: "o",
+			stop_threshold: 1,
+		}));
+		expect(stageOf(all)).toBe("measured");
+		expect(stageOf([...all.slice(1), { ...all[0], owner: "" } as Row])).toBe(
+			"incomplete",
+		);
 		// Pending rows are allowed in partial and refused in measured.
 		expect(
 			rowFindings(runtimePending, "partial").some((f) =>
@@ -507,5 +547,108 @@ describe("rebuild acceptance budgets: negative controls", () => {
 		expect(otherCpuMaxFrom(stderr)).toBe(410);
 		expect(loadMaxFrom("")).toBeNaN();
 		expect(otherCpuMaxFrom("BUDGET_LOAD 2")).toBeNaN();
+	});
+
+	test("a run file survives a comment-only change to its script and fails on a code change", () => {
+		const script = "scripts/rebuild/82-budget-build.ts";
+		const ran = "// old header\nconst a = 1;\n";
+		const ranSha = "sha-of-ran";
+		const files = new Map([
+			[
+				"build" as const,
+				{
+					file: {
+						family: "build",
+						label: "measured",
+						harness: { script, sha256: ranSha },
+						runs: [],
+					} as unknown as RunFile,
+					path: "rebuild/budget-runs/build.json",
+					text: "",
+				},
+			],
+		]);
+		const digest = () => "sha-of-now";
+		const earlier = (_: string, sha: string) => (sha === ranSha ? ran : null);
+		const check = (now: string) =>
+			runFileFindings(files, digest, () => now, earlier);
+		expect(check("// corrected header\n\nconst a = 1;\n")).toEqual([]);
+		expect(check("// old header\nconst a = 2;\n")[0]).toContain(
+			"changed after the runs",
+		);
+		// No committed version with the recorded digest: never accepted.
+		expect(
+			runFileFindings(
+				files,
+				digest,
+				() => ran,
+				() => null,
+			)[0],
+		).toContain("changed after the runs");
+		expect(codeLines("  // c\n\nx;\n")).toBe("x;");
+	});
+
+	test("the Swift compiler field reads swift-frontend from the probe evidence", () => {
+		const row = (key: string, evidence: string | null) =>
+			({ id: `BUD-${key}`, limiter_evidence: evidence }) as Row;
+		expect(
+			swiftCompilerField(
+				row(
+					"build-edit-app",
+					"top swift-frontend 3813%, 4 other processes 90%",
+				),
+			),
+		).toEqual({
+			ran: true,
+			cpu_percent_mean: 3813,
+			source: "probe-run sampler, mean CPU of swift-frontend during the step",
+		});
+		expect(swiftCompilerField(row("build-warm-app", "top zig 100%"))?.ran).toBe(
+			false,
+		);
+		expect(
+			swiftCompilerField(row("build-cold-app", "swift-frontend 10%")),
+		).toBeNull();
+		expect(swiftCompilerField(row("build-edit-app", null))).toBeNull();
+	});
+
+	test("cold rows need a clean per-user cache scan; other rows do not", () => {
+		const row = (key: string) =>
+			({ id: `BUD-${key}`, status: "measured", stop_threshold: 10 }) as Row;
+		const clean = {
+			compiled: { files: 0, folders: [] },
+		} as unknown as UserCacheRecord;
+		const dirty = {
+			compiled: { files: 2, folders: ["org.llvm.clang"] },
+		} as unknown as UserCacheRecord;
+		const rows = [row("build-cold-app"), row("build-warm-app")];
+		expect(applyUserCache(rows, clean, true).map((r) => r.status)).toEqual([
+			"measured",
+			"measured",
+		]);
+		const flagged = applyUserCache(rows, dirty, true);
+		expect(flagged.map((r) => r.status)).toEqual(["inconclusive", "measured"]);
+		expect(flagged[0]?.stop_threshold).toBeNull();
+		expect(applyUserCache(rows, null, true)[0]?.status).toBe("inconclusive");
+		expect(applyUserCache(rows, null, false)[0]?.status).toBe("measured");
+	});
+
+	test("the cache scan names only developer-tool folders and finds compiled files", () => {
+		const s = userCacheSummary([
+			{ top: "com.apple.DeveloperTools", name: "x.sdkstatcache", bytes: 10 },
+			{ top: "org.llvm.clang", name: "Foo-1.pcm", bytes: 5 },
+			{ top: "com.example.someapp", name: "a.db", bytes: 7 },
+			{ top: "com.example.other", name: "b.o", bytes: 1 },
+		]);
+		expect(s.tool_folders.map((f) => f.name)).toEqual([
+			"com.apple.DeveloperTools",
+			"org.llvm.clang",
+		]);
+		expect(JSON.stringify(s)).not.toContain("example");
+		expect(s.other).toEqual({ folders: 2, files: 2, bytes: 8 });
+		expect(s.compiled).toEqual({
+			files: 2,
+			folders: ["org.llvm.clang", "other"],
+		});
 	});
 });

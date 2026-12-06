@@ -3,7 +3,10 @@
 // warm zmx builds, the YEN-owned compiled helpers, a one-file UI edit, and the
 // engine update steps of one upstream bump. Everything runs in a clone of
 // app.commit under <work>/DerivedData with its own HOME, TMPDIR, Zig caches and
-// Xcode DerivedData, so the operator's caches are neither read nor written.
+// Xcode DerivedData with its module cache. Xcode still reads and writes its
+// per-user plug-in and SDK stat caches in the per-user cache folder, which
+// follows neither HOME nor TMPDIR; 84-budget-user-cache.ts records what changed
+// there, and lib/budget-user-cache.ts states what cold means.
 // The documented local build is build-release.sh (via its smoke wrapper's
 // arguments); no release, signing, notarization or upload step runs.
 //

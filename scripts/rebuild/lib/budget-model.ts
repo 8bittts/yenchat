@@ -754,8 +754,17 @@ function baseRow(def: BudgetDef): Row {
 		measured_by: def.measured_by,
 		tolerated_regression: { ...def.tolerance },
 		threshold_rule: THRESHOLD_RULE,
+		note: ROW_NOTES[def.key] ?? null,
 	};
 }
+
+/** Facts a reader of one row needs that its numbers do not show. */
+export const ROW_NOTES: Record<string, string> = {
+	"build-warm-app":
+		"The warm build is not a no-op: a local build of the reference compiles the Swift module whole each time, so swift-frontend does about the same work as in the one-file edit.",
+	"build-edit-app":
+		"On the reference the one-file edit costs the same as the warm build: the local build compiles the Swift module whole with and without the edit, so the cost of the edit alone cannot be separated here. The edit is applied and required in the generated tree each run.",
+};
 
 const EMPTY_MEASUREMENT = {
 	runs: null,
@@ -886,19 +895,34 @@ export function deriveRows(
 
 /**
  * harness: no timing row has run; partial: some timing rows ran and others are
- * still pending; measured: no row is pending. Only measured closes Phase 1.
+ * still pending; incomplete: nothing is pending, but at least one row has no
+ * numeric stop threshold or no owner (inconclusive, blocked, or a gap);
+ * measured: every row is measured with an owner and a numeric stop threshold,
+ * which is what the plan item asks. Only measured closes Phase 1.
  */
-export const STAGES = ["harness", "partial", "measured"] as const;
+export const STAGES = ["harness", "partial", "incomplete", "measured"] as const;
 export type Stage = (typeof STAGES)[number];
 
 export function stageOf(rows: Row[]): Stage {
-	if (!rows.some((row) => row.status === "pending")) return "measured";
+	if (!rows.some((row) => row.status === "pending"))
+		return rows.every(closesBudget) ? "measured" : "incomplete";
 	const timing = rows.filter(
 		(row) => row.family === "build" || row.family === "runtime",
 	);
 	return timing.every((row) => row.status === "pending")
 		? "harness"
 		: "partial";
+}
+
+/** A row that meets the plan item: measured, owned, with a numeric stop threshold. */
+export function closesBudget(row: Row): boolean {
+	return (
+		row.status === "measured" &&
+		typeof row.owner === "string" &&
+		row.owner.trim().length > 0 &&
+		typeof row.stop_threshold === "number" &&
+		Number.isFinite(row.stop_threshold)
+	);
 }
 
 // ---------------------------------------------------------------- checks
@@ -1015,6 +1039,12 @@ export function rowFindings(rows: Row[], stage: string): string[] {
 	const out = [...coverageFindings(rows)];
 	if (stageOf(rows) !== stage)
 		out.push(`stage is ${stage} but the rows say ${stageOf(rows)}`);
+	if (stage === "measured")
+		for (const row of rows)
+			if (!closesBudget(row))
+				out.push(
+					`${String(row.id)}: ${String(row.status)} without an owner and a numeric stop threshold in the measured stage`,
+				);
 	for (const row of rows) {
 		if (row.status === "measured") out.push(...measuredRowFindings(row));
 		else out.push(...unmeasuredRowFindings(row, stage));

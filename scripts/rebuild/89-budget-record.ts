@@ -4,7 +4,7 @@
 // committed files differ from the derivation.
 //
 // Usage: bun scripts/rebuild/89-budget-record.ts [--check]
-// Prints RAN|budget-record|stage=<harness|measured> rows=<n> measured=<n> inconclusive=<n> blocked=<n> pending=<n> findings=0,
+// Prints RAN|budget-record|stage=<harness|partial|incomplete|measured> rows=<n> measured=<n> inconclusive=<n> blocked=<n> pending=<n> findings=0,
 // or one FAIL line per finding and exit 1.
 
 import { RECORD_PATH } from "./lib/budget-model";

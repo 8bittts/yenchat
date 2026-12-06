@@ -268,6 +268,18 @@ function alive(pid: number): boolean {
 	}
 }
 
+/**
+ * The verify copy's config file. Without YEN_CONFIG_PATH the engine and
+ * Settings use the fixed folder `Application Support/com.yenchat.yen`, which
+ * is the operator's own, whatever the bundle identifier: the copy would load
+ * the operator's config, and Settings removes the whole-window background
+ * runtime file beside it at launch. The reference release honors this variable
+ * in AppDelegate and SettingsController.
+ */
+function fixtureConfigPath(fixture: Fixture): string {
+	return join(fixture.home, "config.yen");
+}
+
 function launch(
 	ctx: Ctx,
 	fixture: Fixture,
@@ -287,6 +299,8 @@ function launch(
 		`CFFIXED_USER_HOME=${fixture.home}`,
 		"--env",
 		`ZDOTDIR=${fixture.zdotdir}`,
+		"--env",
+		`YEN_CONFIG_PATH=${fixtureConfigPath(fixture)}`,
 		"--env",
 		`BUD_OUT=${fixture.out}`,
 		"--env",
@@ -525,6 +539,8 @@ async function oneRun(
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
+	// An empty config in the fixture: see fixtureConfigPath.
+	writeFileSync(fixtureConfigPath(fixture), "");
 	const repeat = reported && !ctx.opts.smoke ? 1 : PROBE_SCROLL_REPEAT;
 	let observed: Awaited<ReturnType<typeof observe>> | null = null;
 	let failure: unknown = null;
