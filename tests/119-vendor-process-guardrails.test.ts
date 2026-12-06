@@ -223,6 +223,8 @@ describe("vendor process guardrails", () => {
 			"cd $home/documents/yenchat",
 			"same commit",
 			"tests/119-vendor-process-guardrails.test.ts",
+			"ghostty feature baseline",
+			"`baseline:` receipt",
 		]) {
 			expect(skill).toContain(needle);
 		}
@@ -806,10 +808,45 @@ describe("unknown-status fail-closed gates", () => {
 			"LAYER 1: overlays applied clean, 0 patched\nLAYER 3: no branding residue found\n",
 			"utf8",
 		);
-		const fullLog = join(dir, "full.log");
-		writeFileSync(
-			fullLog,
+		// Layer 4 of a Ghostty audit carries the feature-baseline receipt: every
+		// upstream addition has exactly one disposition.
+		const layersWith = (layer4: string) =>
 			[1, 2, 3, 4, 5, 6]
+				.map((n) =>
+					n === 4
+						? `LAYER 4: ${layer4}`
+						: `LAYER ${n}: recorded finding for layer ${n}`,
+				)
+				.join("\n");
+		const writeLog = (name: string, layer4: string) => {
+			const path = join(dir, name);
+			writeFileSync(path, layersWith(layer4), "utf8");
+			return path;
+		};
+		const fullLog = writeLog(
+			"full.log",
+			"no config or keybind conflict; baseline: added=3 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 vt=1.0.2",
+		);
+		const noReceiptLog = writeLog(
+			"no-receipt.log",
+			"recorded finding for layer 4",
+		);
+		const badSumLog = writeLog(
+			"bad-sum.log",
+			"reviewed the range; baseline: added=4 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 vt=1.0.2",
+		);
+		const missingFieldLog = writeLog(
+			"missing-field.log",
+			"reviewed the range; baseline: added=3 inherited=2 adopted=1 pending=0 not-applicable=0 vt=1.0.2",
+		);
+		const noVtLog = writeLog(
+			"no-vt.log",
+			"reviewed the range; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0",
+		);
+		const binaryLog = join(dir, "binary.log");
+		writeFileSync(
+			binaryLog,
+			[3, 4, 5, 6]
 				.map((n) => `LAYER ${n}: recorded finding for layer ${n}`)
 				.join("\n"),
 			"utf8",
@@ -840,6 +877,30 @@ describe("unknown-status fail-closed gates", () => {
 			encoding: "utf8",
 		});
 		expect(full.status).toBe(0);
+		expect(full.stdout).toContain(
+			"baseline receipt: 3 additions, 3 dispositions, libghostty-vt 1.0.2 reviewed",
+		);
+
+		// An upstream addition with no disposition is the gap the receipt closes.
+		for (const [log, reason] of [
+			[noReceiptLog, "no 'baseline:' receipt"],
+			[badSumLog, "4 upstream additions but 3 dispositions"],
+			[missingFieldLog, "baseline receipt is missing: opted-out"],
+			[noVtLog, "baseline receipt is missing vt="],
+		] as const) {
+			const run = spawnSync("bash", [auditLayersPath, "ghostty", log], {
+				encoding: "utf8",
+			});
+			expect(run.status).not.toBe(0);
+			expect(run.stdout).toContain(reason);
+		}
+
+		// A binary vendor has no feature baseline, so it needs no receipt.
+		const binary = spawnSync("bash", [auditLayersPath, "yazi", binaryLog], {
+			encoding: "utf8",
+		});
+		expect(binary.status).toBe(0);
+		expect(binary.stdout).not.toContain("baseline receipt");
 
 		rmSync(dir, { recursive: true, force: true });
 	});

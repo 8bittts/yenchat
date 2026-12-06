@@ -52,7 +52,7 @@ bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh
 
 Read the receipt: `RECEIPT gate=04-verify-branding ... result=PASS` with `guarded-subjects present=N/N` and `upstream-path-manifest resolved=N/N`. Accepted residues are listed in `_docs/04-security.md` → Upstream Branding Residues.
 
-## Layer 4: Config and Feature Audit
+## Layer 4: Config, Feature and Baseline Audit
 
 Review the compare range for new config keys (map in `config.yen`), changed defaults, removed features, and new keybind defaults. Then confirm the anchors YEN overrides are still present:
 
@@ -72,6 +72,47 @@ Confirm before continuing: every `NSPoint` is used in the coordinate space it wa
 
 New command-palette actions merge into `TerminalCommandPaletteCatalog.swift`; preserve the overlay's `actionCatalog` / `PaletteActionDescriptor` groupings.
 
+### Feature baseline (both upstream projects)
+
+Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature on macOS unless `_docs/04-security.md` → Ghostty Feature Baseline records an opt-out.
+An upstream addition is never informational. Give each one exactly one disposition before the layer closes.
+
+Read both projects:
+
+```bash
+cd $HOME/Documents/yenchat && source scripts/lib/upstream.sh
+# Ghostty: the range this run vendored (app, engine and library source)
+echo "$(upstream_compare_url <baseline> <new>)"
+# libghostty-vt: release tags live in the same repository, so a new release arrives with a Ghostty bump
+git ls-remote --tags "$(upstream_git_url)" 'refs/tags/vt-*' | /usr/bin/sed 's|.*refs/tags/||' | /usr/bin/grep -v '\^{}' | sort -V
+```
+
+- **Ghostty.** In the compare range, list every addition a user can reach: config keys and values, keybind actions, menu and palette items, App Intents, AppleScript commands, CLI actions, shell-integration features, and terminal protocol support. When the range crosses a Ghostty release, read its notes at `https://ghostty.org/docs/install/release-notes` as a second list.
+- **libghostty-vt.** For every release newer than the one `_docs/04-security.md` → Ghostty Feature Baseline names, read `https://lib.ghostty.org/vt/release-notes.html` and the changed guides. List new functions and options, deprecations, and every documented practice that differs from what YEN or zmx does today. The guides for one release are in `libghostty-vt-<version>-docs.zip` in its release directory; check the archive against that directory's `SHA256SUMS`.
+
+Dispositions:
+
+| Disposition | Use when | Record |
+|-------------|----------|--------|
+| inherited | The mirror delivers it and no overlay, patch or config default override hides it | The receipt count |
+| adopted | YEN had to port it and this run did, or YEN already has an equal or better form | The receipt count; name the port in the vendor commit body |
+| pending | YEN lacks it and the port does not fit this run, or the operator has not decided | An item in `_docs/todos.md` |
+| opted out | The operator decided YEN does not carry it | A row in the Ghostty Feature Baseline table; never choose this without the operator |
+| not applicable | It cannot run in YEN: another platform, or a surface YEN does not ship | The receipt count |
+
+A feature in a file that a whole-file overlay replaces is not inherited: the `[3a/5]` pair receipt names the changed upstream file, and the port is the adoption.
+A removed upstream feature that YEN still uses follows the decision matrix; it is not a baseline addition.
+
+End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, and `vt` is the newest `libghostty-vt` release read:
+
+```
+LAYER 4: <finding>; baseline: added=<n> inherited=<n> adopted=<n> pending=<n> opted-out=<n> not-applicable=<n> vt=<x.y.z>
+```
+
+`verify-audit-layers.sh` fails a Ghostty audit whose Layer 4 line has no receipt, lacks a field, or has counts that do not sum.
+The receipt proves each listed addition has a disposition; it cannot prove the list is complete, so build the list from the range and the release notes, not from memory.
+Update the release named in Ghostty Feature Baseline when `vt` moves (Layer 6).
+
 ## Layer 5: Compile Risk
 
 **Question:** what in the range can break the compile?
@@ -81,7 +122,7 @@ The vendor phase runs no build. Release Step 5's clean build is the one compile 
 
 ## Layer 6: Decision and Documentation
 
-1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Source Patches table and overlap notes only when a patch, risk, or watch item changed.
+1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Source Patches table and overlap notes only when a patch, risk, or watch item changed. In Ghostty Feature Baseline, add a row for each opt-out the operator decided and update the `libghostty-vt` release reviewed.
 2. Skill docs — if upstream-source, forge-adapter, parity-harness, or vendor-gate behavior changed, update the `/update-yen` `SKILL.md` and the affected `references/vendor-*.md` in the same commit.
 3. Memory — a new pattern (anchor shape, API shift, retirement) goes into the `vendor-workflow` memory file, not the `MEMORY.md` index.
 4. Baselines — already written by the vendor scripts.

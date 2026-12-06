@@ -28,6 +28,8 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-11-29: the operator restores two plan sources JP the Cat had and the token menu lacked.
   The Cursor key connection, removed on 2026-11-22 so that the menu held no credential and made no request, returns for the Cursor and Grok Bot pools, because no local file records them.
   The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
+- 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
+  Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
 
 ## Remote session validation
 
@@ -72,6 +74,9 @@ Dates are the evidence in this doc; the owner docs carry none.
 - **YEN is open source under MIT.** The repository starts from a fresh root commit; the pre-open-source history is private and never pushed to the public repository (`AGENTS.md` → Public Repository).
   Ghostty's MIT notice stays in `LICENSE` because the overlays carry Ghostty-derived code.
 - **No account, no telemetry.** The desktop app requires no YEN account and sends no terminal content or usage telemetry; dictation runs on-device through Apple's `SpeechAnalyzer` when available ([11-speech-to-text.md](11-speech-to-text.md)).
+- **Ghostty is the feature baseline.** YEN keeps every user-facing Ghostty feature on macOS unless the operator opts out, so a feature YEN lacks is in maintenance scope (Timeline, 2026-12-06).
+  Each vendor audit gives every upstream Ghostty and `libghostty-vt` addition a disposition, and one table lists the opt-outs ([04-security.md](04-security.md#ghostty-feature-baseline)).
+- **The rebuild admits code; it does not port legacy.** The tracked app starts empty and takes one acceptance row at a time: code with a passing test moves unchanged, and a workaround, shim or path with no user contract stays behind ([todos.md](todos.md)).
 - **Ghostty is a generated upstream mirror.** YEN changes live in overlays, customizations and the patch pipeline, never in the mirror ([01-architecture.md](01-architecture.md), [04-security.md](04-security.md)).
 - **Native frameworks before bundled binaries.** Every bundled binary is pinned, inventoried and verified by the vendor audit ([04-security.md](04-security.md)).
 - **Deploy by subject marker.** Vercel builds only `[deploy]` in the commit subject; a marker written in a commit body once launched an unintended build ([05-infrastructure.md](05-infrastructure.md)).

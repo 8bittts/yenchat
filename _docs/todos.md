@@ -28,11 +28,17 @@ That API provides terminal state, render state, input encoding, selection, searc
 It has no PTY, window, renderer, font shaping, configuration file or keybinding layer, so the host owns those. [Upstream reference host](https://github.com/ghostty-org/ghostling)
 The current `YENKit` uses Ghostty’s internal macOS surface API for rendering, input composition and process integration.
 The target stays a hypothesis until the Phase 1 single-pane result; the fallback is the tracked host on the pinned engine.
+Upstream plans public rendering and terminal-view libraries and has released neither, so prefer the pinned engine to a renderer YEN writes. [Upstream roadmap](https://mitchellh.com/writing/libghostty-is-coming)
 Keep the shipping build available as the reference while proving each replacement. [Public API](https://lib.ghostty.org/vt/index.html) · [Stability promise](https://lib.ghostty.org/vt/stability.html) · [Current build](../yen-terminal/overlays/build.zig)
 
 Use the approach the released documentation describes wherever it differs from the approach YEN used before.
 At the start of each phase, read the release notes for the latest release and the guides in the documentation archive of the pinned release, so the text matches the headers YEN compiles against.
 Record the reason in the owner doc when YEN keeps its own approach. [Guides](https://lib.ghostty.org/vt/guides.html) · [Release notes](https://lib.ghostty.org/vt/release-notes.html) · [Examples](https://lib.ghostty.org/vt/example-programs.html)
+
+Three rules hold in every phase.
+Ghostty is the feature baseline: YEN keeps every user-facing Ghostty feature unless the baseline table records an opt-out. [Feature baseline](04-security.md#ghostty-feature-baseline)
+The tracked host starts empty and admits code one matrix row at a time: move code that has a keep disposition and a passing test, and rewrite only what the public library replaces.
+Nothing with a retire disposition crosses over, and no shim, fallback or wrapper enters without a row that names the user contract it protects.
 
 Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
@@ -42,6 +48,9 @@ The declared gates do not launch the app, so each phase exit from Phase 3 on als
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
+
+This phase makes YEN worse if a behavior gets no matrix row, because later phases test only what has a row.
+The counter is an inventory that starts from the built bundle and from a pristine Ghostty build, not from YEN’s changes.
 
 - [ ] Pin the reference release, app and engine commits, zmx build ID, dependency hashes, compiler, SDK and test machine.
   Record the latest released `libghostty-vt` version beside the engine pin.
@@ -53,7 +62,14 @@ A native lane passes only when it executes every test identifier in the Phase 1 
   Start from the reference build as well as from YEN’s changes: list every compiled source file, `Info.plist` key, entitlement and bundle resource path, and mark each as YEN-owned, patched or inherited unchanged.
   An inherited item with no caller, test or doc still needs a behavior and an acceptance case, or a recorded decision to drop it.
   Map each to its upstream origin, YEN caller, behavior, owner, proposed disposition and acceptance case.
+  The disposition is keep, replace with the documented library pattern, or retire.
+  Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code or a duplicate path.
+  Set the upgrade floor, the oldest release whose state, config and live sessions an upgrade must accept, and get the operator’s approval for it.
   Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
+- [ ] Compare the reference app with a pristine Ghostty build at the same pin.
+  List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
+  Give every Ghostty feature that YEN lacks, hides or changes a matrix row, bring each to the operator as adopt or opt out, and record the result in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline)
+  Removing one keybind action from the YEN list must make the comparison report it.
 - [ ] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
   Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
   Mark each as provided by the library, provided through a host callback, or host-owned.
@@ -83,6 +99,9 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
+This phase makes YEN worse if a comparison passes because both builds share an input, or if a run writes the operator’s real state.
+The counter is a negative control for each case: a wrong dependency, a wrong target process and an unintended write must each fail.
+
 - [ ] Build the reference and candidate from separate clean roots.
   Isolate dependency versions, Zig and Xcode caches, DerivedData, Swift packages, generated headers, module maps, resources and output directories.
   Reject absolute checkout references, symlinks into the other tree and unexpected search paths.
@@ -111,7 +130,11 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 
 #### Phase 3 — Give the native app one source tree
 
-- [ ] Create a tracked Xcode project and move YEN-owned sources, tests, assets, menus, settings, entitlements and target memberships into it.
+This phase makes YEN worse if the tracked host stops receiving upstream fixes and features, or if legacy code crosses over because it compiled.
+The counter is a pinned upstream hash for every inherited file, a disposition for every upstream change, and admission by matrix row.
+
+- [ ] Create an empty tracked Xcode project and admit YEN-owned sources, tests, assets, menus, settings, entitlements and target memberships one matrix row at a time, in dependency order.
+  Move a file unchanged with its tests; a file whose row says retire stays out, and the build must pass without it.
   Compile each file from one authoritative path.
   Identify inherited Swift by upstream path, revision and license.
   Preserve useful upstream fixes and document who reviews subsequent changes.
@@ -128,16 +151,24 @@ A native lane passes only when it executes every test identifier in the Phase 1 
   Update path-dependent gates as their inputs move.
   Keep a negative test for each guard that changes.
   State which pipeline produces public releases until cutover, and how a vendor bump or a shipping fix reaches both pipelines in one commit.
+  Keep the `/update-yen` baseline review working for the tracked host, where no upstream feature arrives without work.
+  Generate the upstream surface list from upstream source at two revisions: config keys, keybind actions, action tags, CLI actions and library functions.
+  Fail a bump on an addition with no disposition, and prove it with one added key.
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
   Demonstrate both changes in a running verify copy without applying app overlays or rebuilding the engine.
   Run every matrix row that does not depend on the VT backend against both builds on the same engine.
   Diff the two signed bundles: `Info.plist` keys, entitlements, designated requirement, linked libraries, resource paths and App Intents metadata.
   Removing one test file from the target, or one `Info.plist` key, must fail this exit.
+  Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
   Align architecture, build instructions and affected public docs, then run the declared gates.
 
 #### Phase 4 — Prove the direct VT backend
 
+This phase makes YEN worse if YEN owns a renderer, font stack or configuration layer that falls behind Ghostty.
+The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.
+
 - [ ] Assign one implementation to each capability the Phase 1 classification marks as host-owned.
+  Define the terminal adapter from what product code calls, and recreate no embedder function or action tag the product does not use.
   Prefer existing maintained components or licensed upstream code with a documented update path.
   Upstream’s renderer, font and process code import engine internals, so record their reuse as the extracted host, not as direct VT.
   Evaluate renderer, font shaping and accessibility reuse against a real pane before committing to their long-term maintenance.
@@ -192,6 +223,9 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
+This phase makes YEN worse if a user loses a live session, saved state or a granted permission.
+The counter is proof of the same shell, not a similar one, across upgrade, crash and rollback.
+
 - [ ] **Sessions and remote attach.** Exercise login shells, explicit ephemeral commands, inherited environment, cwd, pane UUIDs, undo-close, quit, crash, restart, orphan recovery and intentional end.
   Restore old split trees and a live old-version zmx session using its recorded client.
   Verify scrollback, wrapped rows, password detection on the inner PTY and rollback after the candidate writes state.
@@ -221,6 +255,9 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 
 #### Phase 6 — Rehearse release, rollback and retirement
 
+This phase makes YEN worse if a bad release cannot be recovered, or if retired inputs stay and leave two ways to build.
+The counter is a rehearsal on the byte-identical artifact, a rollback build, and deletion of every item marked retire.
+
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
   Prove the replacement vendor and license checks fail on missing inputs, bad hashes or undeclared binaries.
@@ -249,6 +286,7 @@ A native lane passes only when it executes every test identifier in the Phase 1 
   Use voluntary support reports and local diagnostics to assess the observation window without adding desktop telemetry.
 - [ ] Retire the old app-generation pipeline after the agreed observation window and recovery sign-off.
   Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
+  Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
   Migrate the release workflow, native test discovery, vendor audit and fingerprint checks before deleting the inputs they inspect.
   Replace obsolete checks with checks on the new build.
   Verify clean and incremental rebuilds, run one more upstream update, and retain only dependencies with a demonstrated consumer.
@@ -258,6 +296,7 @@ A native lane passes only when it executes every test identifier in the Phase 1 
 
 #### Phase 7 — Sweep public surfaces and documentation, then ship
 
+This phase makes YEN worse if a public page or a document describes an app that no longer exists.
 Run this phase last.
 Phases 1 to 6 align the document each change touches; this phase reads every surface end to end for a statement no change flagged.
 It applies to the architecture that shipped, direct VT or the extracted host.
@@ -275,9 +314,8 @@ It applies to the architecture that shipped, direct VT or the extracted host.
   Remove or rewrite every statement about a retired input: the generated mirror, overlay phases, brand rewrite, patch plan, vendor steps, toolchain rules and each rule-enforcement row whose guard is gone.
   Search every tracked file for each retired path, script name, environment variable and identifier, and require zero references.
   Review Claude project memory for entries about the retired pipeline.
-- [ ] **SEO and PSEO.** Update `lib/seo.ts`, the layout metadata and structured data, `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts`, the social preview images, and the blog sitemap, feed and post descriptions.
+- [ ] **SEO.** Update `lib/seo.ts`, the layout metadata and structured data, `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts`, the social preview images, and the blog sitemap, feed and post descriptions.
   Remove each title, description, keyword and structured-data claim that names the old architecture, and search `tests/` for each phrase removed.
-  The comparison and use-case pages are retired: confirm every path in `lib/http/retired-pages.ts` still redirects, and restore a page only if the operator asks.
   Correct a published post that describes the engine, or label it historical.
   Keep the canonical URL, Open Graph and Twitter metadata and `index,follow` directives on every indexable page. [Public discovery](08-growth.md#public-discovery)
 - [ ] **Phase exit.** Run the declared gates, then `/ship-it` with a deploy.

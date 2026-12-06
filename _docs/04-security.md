@@ -135,6 +135,25 @@ Upstream's only border behavior is per-surface `bell-features = border`, so the 
 Merge new upstream palette actions into `TerminalCommandPaletteCatalog.swift` groupings each bump.
 `move_tab_to_new_window` stays out of the palette because upstream marks it GTK-only.
 
+### Ghostty Feature Baseline
+
+Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature on macOS unless this section records an opt-out ([00-foundation.md](00-foundation.md) → Decisions).
+The mirror delivers an upstream feature with no work unless a whole-file overlay, a source patch or a config default override hides it.
+Each `/update-yen` vendor audit therefore gives every upstream addition one disposition: inherited, adopted, pending, opted out or not applicable (`.agents/skills/update-yen/references/vendor-audit.md` → Layer 4).
+The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release.
+`verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions and their dispositions; whether the list is complete is a manual review.
+A pending adoption is an item in [todos.md](todos.md), and an opt-out is the operator's decision and a row below.
+The last `libghostty-vt` release reviewed is `1.0.2`.
+
+| Upstream feature | Disposition | Reason |
+|------------------|-------------|--------|
+| `move_tab_to_new_window` palette action | Not applicable | Upstream marks it GTK-only |
+| `+show-config`, `+crash-report` and `+boo` as plain CLI actions | Opted out | The `+action` tiers hide or block them ([12-commands.md](12-commands.md)) |
+| Every keybind action through AppleScript `perform action` and App Intents | Opted out | YEN's action policy accepts only its allowlist ([12-commands.md](12-commands.md)) |
+
+Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
+The table holds the deviations this document already records; the rebuild's Phase 1 inventory compares YEN with a pristine Ghostty build to complete it ([todos.md](todos.md)).
+
 ### AppleScript Vendor Posture
 
 YEN keeps upstream's AppleScript surface branded (`YEN.sdef`, `YENScript*`) and enabled (`macos-applescript = true`), with no Settings toggle.

@@ -30,6 +30,18 @@
 # Layers 2, 4 and 6 remain human-judgment layers. This gate cannot check that
 # the judgment was *good*; it enforces that it was recorded, which is the part
 # a script can honestly assert.
+#
+# For Ghostty, the Layer 4 finding must also carry the feature-baseline receipt
+# (_docs/04-security.md -> Ghostty Feature Baseline):
+#
+#   LAYER 4: <finding>; baseline: added=3 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 vt=1.0.2
+#
+# `added` counts the upstream additions the review found in the Ghostty range
+# and in the libghostty-vt releases since the last one reviewed. Every addition
+# has exactly one disposition, so the five disposition counts must sum to
+# `added`; `vt` names the newest libghostty-vt release the review read. A line
+# with no receipt, a missing field or a sum that does not match fails: an
+# addition with no disposition is the gap this check exists to catch.
 
 set -euo pipefail
 
@@ -154,6 +166,46 @@ else
     for layer_id in $required_layer_ids; do
         note_error "Layer ${layer_id}: not verifiable without a readable audit log"
     done
+fi
+
+# --- Ghostty only: the Layer 4 finding carries the feature-baseline receipt ----
+# Print the integer after "<key>=" in the receipt text, or nothing.
+baseline_field() {
+    printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9][0-9]*\).*/\1/p" | head -1
+}
+
+if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
+    echo ""
+    echo "Feature baseline receipt (Layer 4)"
+    layer4=$(grep -E "^[[:space:]]*LAYER[[:space:]]+4[[:space:]]*:" "$audit_log" 2>/dev/null | head -1 || true)
+    case "$layer4" in
+        *baseline:*)
+            receipt="${layer4#*baseline:}"
+            missing_fields=""
+            for key in added inherited adopted pending opted-out not-applicable; do
+                if [ -z "$(baseline_field "$receipt" "$key")" ]; then
+                    missing_fields="${missing_fields} ${key}"
+                fi
+            done
+            vt_version=$(printf ' %s\n' "$receipt" | sed -n 's/.*[[:space:]]vt=\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
+            if [ -n "$missing_fields" ]; then
+                note_error "baseline receipt is missing:${missing_fields}"
+            elif [ -z "$vt_version" ]; then
+                note_error "baseline receipt is missing vt=<libghostty-vt version reviewed>"
+            else
+                added=$(baseline_field "$receipt" added)
+                disposed=$(( $(baseline_field "$receipt" inherited) + $(baseline_field "$receipt" adopted) + $(baseline_field "$receipt" pending) + $(baseline_field "$receipt" opted-out) + $(baseline_field "$receipt" not-applicable) ))
+                if [ "$disposed" -ne "$added" ]; then
+                    note_error "baseline receipt: ${added} upstream additions but ${disposed} dispositions; every addition needs exactly one"
+                else
+                    note_pass "baseline receipt: ${added} additions, ${disposed} dispositions, libghostty-vt ${vt_version} reviewed"
+                fi
+            fi
+            ;;
+        *)
+            note_error "Layer 4: no 'baseline:' receipt; record a disposition for every upstream addition"
+            ;;
+    esac
 fi
 
 echo ""

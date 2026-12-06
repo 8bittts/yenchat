@@ -10,6 +10,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - In scope: dependency updates, vendor updates and desktop releases through `/update-yen` (`/update-projs` does not cover this repo), and fixes for bugs, crashes, security issues and broken builds.
 - Also in scope: the always-on sessions feature (persistent panes, Tailscale remote attach, and its window-chrome and split design pass).
 - The opt-in token menu, the built-in experimental moving wallpaper and the window border effects (Spark and Aura) are also operator-approved; see `_docs/13-desktop-features.md`.
+- Also in scope: the rebuild of the native app on libghostty (`_docs/todos.md`), and adopting a Ghostty feature YEN lacks, because Ghostty is the feature baseline ([_docs/04-security.md](_docs/04-security.md) → Ghostty Feature Baseline).
 - Out of scope unless the operator asks: other new features, redesigns, refactors, performance work, and growth or SEO work.
 - `_docs/todos.md` holds only in-scope work; record an out-of-scope finding in the final report, not the backlog.
 - Maintenance mode covers the desktop app and the yen.chat website.
@@ -127,6 +128,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 | Keep work and backlog entries within the approved maintenance scope | none (prose) |
 | Preserve the MIT notices and the desktop account, privacy and dictation boundaries | none (prose) |
 | Remote sessions use only the system `ssh`, with fixed options and no relaxed host-key check, and discover Macs only on request | `tests/176-cli-sessions-remote-contract.test.ts` (ssh options), `RemoteHostsPaletteContractTests` and `TabSidebarHostsSectionTests` (discovery), `tests/154-documentation-contracts.policy.ts` (public statements) |
+| Give every upstream Ghostty and `libghostty-vt` addition a disposition in the vendor audit | `.agents/skills/update-yen/scripts/verify-audit-layers.sh` (the Layer 4 `baseline:` receipt), proven by `tests/119-vendor-process-guardrails.test.ts`. Whether the list of additions is complete is a manual review. |
 | Serve the current GitHub DMG from the download route | `tests/10-production.prod.ts` |
 | Keep owner documents current, use one backlog, and align public documentation and legal copy | `tests/154-documentation-contracts.policy.ts` covers named public contracts. Other changes require manual review. |
 | Ship a license notice for the engine, each vendored tool, and each library or font the engine links | `scripts/lib/third-party-notices.sh` in `scripts/03-verify-components.sh` and `scripts/05-detect-failures.sh`; `tests/171-third-party-notices.test.ts` proves both and fails when an engine dependency is unlisted or its pin drifts from `ThirdPartyComponents.txt` |
