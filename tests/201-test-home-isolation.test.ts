@@ -111,7 +111,18 @@ describe("test processes leave the home directory untouched", () => {
 				.join(delimiter),
 		});
 		if (!real) return;
-		const result = spawnSync(real, ["auth", "status"], { encoding: "utf8" });
+		// HOME stays real, so only GH_CONFIG_DIR hides the login. gh keeps a
+		// device id under its state folder, so that one moves to a scratch one.
+		const state = ideTemp("yen-home-isolation-gh-state-");
+		const result = spawnSync(real, ["auth", "status"], {
+			encoding: "utf8",
+			env: {
+				...process.env,
+				XDG_CACHE_HOME: state,
+				XDG_DATA_HOME: state,
+				XDG_STATE_HOME: state,
+			},
+		});
 		expect(result.status).toBe(1);
 		expect(`${result.stdout}${result.stderr}`).toContain("not logged in");
 	});
