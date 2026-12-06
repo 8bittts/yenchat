@@ -1,9 +1,9 @@
 # Ghostty Baseline Tracking
 upstream_repo=https://github.com/ghostty-org/ghostty.git
-upstream_commit=11fc1fbb488a6b2e463e9553ba1a6d81ba01f9e2
-upstream_version=11fc1fbb488a6b2e463e9553ba1a6d81ba01f9e2
+upstream_commit=9564c9eda70cfff47542c78a53f4cfaeff635c49
+upstream_version=9564c9eda70cfff47542c78a53f4cfaeff635c49
 last_sync=2026-12-05
-source_archive_url=https://github.com/ghostty-org/ghostty/archive/11fc1fbb488a6b2e463e9553ba1a6d81ba01f9e2.tar.gz
-source_archive_sha256=2773b0e415be5331143e66a33a4eedffd2a18030f68540f3c7eab37dde365232
+source_archive_url=https://github.com/ghostty-org/ghostty/archive/9564c9eda70cfff47542c78a53f4cfaeff635c49.tar.gz
+source_archive_sha256=c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938
 provenance_verification=github-verified-commit
-provenance_recorded_at_utc=2026-12-05T22:04:21Z
+provenance_recorded_at_utc=2026-12-06T04:51:37Z
