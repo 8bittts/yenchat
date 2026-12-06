@@ -16,6 +16,7 @@ import {
 	canonicalJsonl,
 	type Finding,
 	type PrivacyContext,
+	privacyContextFrom,
 	type Row,
 	sha256,
 	validateRebuildData,
@@ -241,6 +242,38 @@ describe("rebuild data validator", () => {
 		expect(
 			validateRebuildData(fixtureRepo([locale]), NO_NAMES).findings,
 		).toEqual([]);
+		// A mailbox at a domain that looks like an image scale is still a mailbox.
+		for (const address of ["someone@2x.com", "someone@10x.dev"]) {
+			const scale = { ...validRow("SMP-0001"), expected: `Mails ${address}` };
+			expect(
+				problems(validateRebuildData(fixtureRepo([scale]), NO_NAMES).findings),
+			).toContain("email address");
+		}
+	});
+
+	test("the machine names come from the login, the login variables and the home folder", () => {
+		const facts = {
+			username: "fixtureuser",
+			home: "/Users/fixtureuser",
+			host: "fixturehost.local",
+		};
+		expect(privacyContextFrom(facts)).toEqual({
+			userNames: ["fixtureuser"],
+			hostNames: ["fixturehost.local", "fixturehost"],
+		});
+		// Started from an empty environment, the runtime reports a placeholder
+		// login. It names no one, and the home folder still gives the real name.
+		expect(
+			privacyContextFrom({ ...facts, username: "unknown" }).userNames,
+		).toEqual(["fixtureuser"]);
+		expect(
+			privacyContextFrom({
+				username: "unknown",
+				envLogname: "otheruser",
+				home: "/Users/Shared",
+				host: "",
+			}),
+		).toEqual({ userNames: ["otheruser"], hostNames: [] });
 	});
 
 	test("a committed user name or host name fails", () => {

@@ -11,7 +11,7 @@ import {
 	realpathSync,
 	statSync,
 } from "node:fs";
-import { hostname, userInfo } from "node:os";
+import { homedir, hostname, userInfo } from "node:os";
 import { join, relative } from "node:path";
 
 export const REBUILD_DIR = "rebuild";
@@ -101,20 +101,48 @@ export function sha256(data: string | Uint8Array): string {
 	return createHash("sha256").update(data).digest("hex");
 }
 
-/** The machine's own names, which no committed rebuild file may contain. */
-export function machinePrivacyContext(): PrivacyContext {
+/** What a machine reports about itself. */
+export interface MachineFacts {
+	username: string;
+	envUser?: string;
+	envLogname?: string;
+	home: string;
+	host: string;
+}
+
+// Bun reports this login when no login variable is set; it names no one, and
+// it is also a file name in the engine source.
+const NO_LOGIN = "unknown";
+
+/**
+ * The names a machine must not leave in a committed rebuild file. The home
+ * folder's name counts, so a generator started from an empty environment still
+ * checks the real login.
+ */
+export function privacyContextFrom(facts: MachineFacts): PrivacyContext {
 	const users = new Set<string>();
-	for (const name of [userInfo().username, process.env.USER]) {
-		if (name) users.add(name);
+	const home = /^\/(?:Users|home)\/([^/]+)/.exec(facts.home)?.[1];
+	for (const name of [facts.username, facts.envUser, facts.envLogname, home]) {
+		if (name && name !== NO_LOGIN && name !== "Shared") users.add(name);
 	}
 	const hosts = new Set<string>();
-	const host = hostname();
-	if (host) {
-		hosts.add(host);
-		const label = host.split(".")[0];
+	if (facts.host) {
+		hosts.add(facts.host);
+		const label = facts.host.split(".")[0];
 		if (label && label.length >= 4) hosts.add(label);
 	}
 	return { userNames: [...users], hostNames: [...hosts] };
+}
+
+/** The machine's own names, which no committed rebuild file may contain. */
+export function machinePrivacyContext(): PrivacyContext {
+	return privacyContextFrom({
+		username: userInfo().username,
+		envUser: process.env.USER,
+		envLogname: process.env.LOGNAME,
+		home: homedir(),
+		host: hostname(),
+	});
 }
 
 function escapeRegExp(text: string): string {
@@ -126,9 +154,10 @@ const PRIVATE_PATTERNS: [RegExp, string][] = [
 	[/\/home\/[^/\s"']+/, "home path"],
 	[/\/(?:private\/)?var\/folders\//, "machine temporary path"],
 	// An image scale suffix (`icon_16@2x.png`) and a gettext catalog
-	// (`po/sr@latin.po`) are file names, not mailboxes.
+	// (`po/sr@latin.po`) are file names, not mailboxes. Only an image
+	// extension after the scale is exempt, so `name@2x.com` still fails.
 	[
-		/[A-Za-z0-9._%+-]+@(?![0-9]+x\.)[A-Za-z0-9-]+\.(?!po\b)[A-Za-z]{2,}/,
+		/[A-Za-z0-9._%+-]+@(?![0-9]+x\.(?:png|jpe?g|gif|tiff?|pdf|icns|heic|webp|svg)\b)[A-Za-z0-9-]+\.(?!po\b)[A-Za-z]{2,}/,
 		"email address",
 	],
 ];
