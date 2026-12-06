@@ -53,6 +53,7 @@ For Ghostty, also state: commits ahead; whether overlays applied cleanly and wha
 
 Then report every upstream change in the range, per commit for Ghostty (`https://api.github.com/repos/ghostty-org/ghostty/compare/<old>...<new>`) and per release for binary vendors (GitHub release notes): a table with Commit/Version, Summary, Impact on YEN (NONE / LOW / MEDIUM / HIGH with one clause), and for each user-facing addition its Layer 4 disposition, followed by counts of fixes, features, and refactors and a list of anything touching an overlay anchor or customization.
 Add one row per `libghostty-vt` release reviewed, and quote the Layer 4 `baseline:` receipt under the table.
+List each feature put to the operator with the answer, and each decision still open.
 
 ## Eval Summary
 

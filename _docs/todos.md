@@ -69,7 +69,9 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
 - [ ] Compare the reference app with a pristine Ghostty build at the same pin.
   List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
-  Give every Ghostty feature that YEN lacks, hides or changes a matrix row, bring each to the operator as adopt or opt out, and record the result in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline)
+  Give every Ghostty feature that YEN lacks, hides or changes a matrix row and a recommendation.
+  Record each as an item in this backlog marked `Decision: open`; `/update-yen` asks the operator to adopt or opt out of each one when it runs, and the answer goes in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline)
+  An open decision does not hold the rebuild, which keeps what YEN ships today.
   Removing one keybind action from the YEN list must make the comparison report it.
 - [ ] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
   Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
@@ -113,6 +115,8 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
+  Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
+  The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
   Use the documented signed verify copy for native interaction.
   Isolate preferences, saved windows, configuration, Keychain, clipboard, notifications, shell startup, token stores, session sockets, SSH configuration and updater feed.
   A second macOS user does not isolate fixed `/tmp` paths, system-scope privacy grants, `/Applications/YEN.app` lookups or the update feed, so give each a virtual machine or an explicit override.
@@ -282,6 +286,8 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Use a reversible schema or a tested recovery path before shipping a state change.
   Hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions until the observation window ends, because an older app rejects a newer version.
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
+  The operator starts the release by typing `/update-yen`, and that run is the first of the updated skill.
+  Treat it as a test: stop on a skipped step, an empty receipt or a warning with no explanation, and confirm it asked every open baseline decision.
   Follow the existing desktop release process for signing, notarization, DMG, appcast and download checks.
   Keep the previous signed artifact and compatible session clients available.
   Archive the reference build inputs and rebuild the rollback once with no network.
@@ -309,11 +315,12 @@ It applies to the architecture that shipped, direct VT or the extracted host.
 - [ ] **Homepage and manual.** Read `app/home-client.tsx`, the manual at `/#guide`, `public/llms.txt`, `app/manifest.ts` and the social previews against the shipped build.
   Correct every engine, renderer, build, toolchain and performance statement, including "Ghostty engine · Metal renderer" and "Ghostty renders the terminal with Metal" if the renderer changed owner.
   Recount every public count from its manifest, and replace each screenshot and recording that shows changed UI.
-  The hero and taglines stay locked: bring the operator the proposed wording before changing one. [Public accuracy](10-gtm.md#public-accuracy-and-legal-copy)
+  The hero and taglines stay locked: propose wording for each one the shipped build makes inaccurate, with a recommendation and its reason, and change one only after the operator picks. [Public accuracy](10-gtm.md#public-accuracy-and-legal-copy)
   Verify each changed section at desktop and mobile widths in a real browser.
 - [ ] **Legal copy and notices.** Compare the combined terms, privacy and cookie policy, `LICENSE` and the bundled notices with the shipped service map, data flows, dependencies and licenses.
   Update the engine statement, the derived-code clause and the third-party list wherever a dependency, license, provider or data flow changed.
   Change nothing where the comparison finds no difference, and name the surfaces compared in the commit message.
+  Keep the update minimal: edit only a sentence the comparison proves wrong, and add no new clause.
   Keep the operator’s recorded legal decisions.
 - [ ] **Documentation.** Run `/docs` across `_docs/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, the script, test and CLI readmes, and the skill and command procedures.
   Remove or rewrite every statement about a retired input: the generated mirror, overlay phases, brand rewrite, patch plan, vendor steps, toolchain rules and each rule-enforcement row whose guard is gone.

@@ -96,20 +96,38 @@ Dispositions:
 |-------------|----------|--------|
 | inherited | The mirror delivers it and no overlay, patch or config default override hides it | The receipt count |
 | adopted | YEN had to port it and this run did, or YEN already has an equal or better form | The receipt count; name the port in the vendor commit body |
-| pending | YEN lacks it and the port does not fit this run, or the operator has not decided | An item in `_docs/todos.md` |
+| pending | YEN lacks it and the port does not fit this run, or the operator has not decided | An item in `_docs/todos.md`, marked `Decision: adopt` or `Decision: open` |
 | opted out | The operator decided YEN does not carry it | A row in the Ghostty Feature Baseline table; never choose this without the operator |
 | not applicable | It cannot run in YEN: another platform, or a surface YEN does not ship | The receipt count |
 
 A feature in a file that a whole-file overlay replaces is not inherited: the `[3a/5]` pair receipt names the changed upstream file, and the port is the adoption.
 A removed upstream feature that YEN still uses follows the decision matrix; it is not a baseline addition.
 
-End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, and `vt` is the newest `libghostty-vt` release read:
+#### Ask the operator during the run
+
+The run notes every addition and asks about each one that needs a decision.
+It never adopts or opts out for the operator.
+
+1. Note every addition in the audit log and in the Upstream Changelog, the inherited ones included.
+2. Collect the decisions: each addition YEN lacks, hides or changes, and each item in `_docs/todos.md` marked `Decision: open` by an earlier run.
+   An addition needs no question when it arrives with no work, cannot run in YEN, or YEN already has an equal or better form.
+3. Ask before Layer 4 closes, one question per feature and at most four per prompt.
+   State what the feature gives a user, what the port touches, and a recommendation.
+   The answers are adopt, opt out and decide later.
+   Claude Code uses `AskUserQuestion`; Codex asks in its reply and waits.
+4. Record each answer.
+   - **Adopt.** Port it in this run when the port is small and the run's gates cover it, and count it `adopted`; otherwise count it `pending` and write the `_docs/todos.md` item with `Decision: adopt`.
+   - **Opt out.** Add the row to the Ghostty Feature Baseline table with the operator's reason, and remove an open item for it.
+   - **Decide later, or no answer.** Count it `pending`, write the item with `Decision: open`, and the next run asks again.
+5. An open decision does not hold the release, because YEN keeps what it ships today.
+
+End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, `asked` is the number of features put to the operator in this run, and `vt` is the newest `libghostty-vt` release read:
 
 ```
-LAYER 4: <finding>; baseline: added=<n> inherited=<n> adopted=<n> pending=<n> opted-out=<n> not-applicable=<n> vt=<x.y.z>
+LAYER 4: <finding>; baseline: added=<n> inherited=<n> adopted=<n> pending=<n> opted-out=<n> not-applicable=<n> asked=<n> vt=<x.y.z>
 ```
 
-`verify-audit-layers.sh` fails a Ghostty audit whose Layer 4 line has no receipt, lacks a field, or has counts that do not sum.
+`verify-audit-layers.sh` fails a Ghostty audit whose Layer 4 line has no receipt, lacks a field, has counts that do not sum, or opts out of more features than it put to the operator.
 The receipt proves each listed addition has a disposition; it cannot prove the list is complete, so build the list from the range and the release notes, not from memory.
 Update the release named in Ghostty Feature Baseline when `vt` moves (Layer 6).
 

@@ -141,8 +141,10 @@ Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature o
 The mirror delivers an upstream feature with no work unless a whole-file overlay, a source patch or a config default override hides it.
 Each `/update-yen` vendor audit therefore gives every upstream addition one disposition: inherited, adopted, pending, opted out or not applicable (`.agents/skills/update-yen/references/vendor-audit.md` → Layer 4).
 The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release.
-`verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions and their dispositions; whether the list is complete is a manual review.
-A pending adoption is an item in [todos.md](todos.md), and an opt-out is the operator's decision and a row below.
+`verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions, their dispositions and the features put to the operator; whether the list is complete is a manual review.
+The audit asks the operator, during the run, to adopt or opt out of each addition YEN lacks, hides or changes.
+A pending adoption or an open decision is an item in [todos.md](todos.md), and the next run asks an open decision again.
+An opt-out is the operator's answer and a row below.
 The last `libghostty-vt` release reviewed is `1.0.2`.
 
 | Upstream feature | Disposition | Reason |

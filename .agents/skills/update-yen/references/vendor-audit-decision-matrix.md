@@ -16,7 +16,7 @@ Conflict resolution patterns for vendor update audits. Default to the smallest c
 | Upstream changed hit-testing / responder-chain / event monitor code | Audit coordinate spaces and pane ownership; add or update targeted regression coverage before shipping | P1 — blocks functionality |
 | Upstream added new "Ghostty" references | Add a branding rule or exclusion in `apply-overlays.sh` | P1 — blocks branding check |
 | Upstream changed a config default we override | Confirm the override still applies; update `config.yen` mapping if needed | P2 — may affect UX |
-| Upstream added a user-facing feature | Give it one disposition in the Layer 4 baseline review: inherited, adopted, pending, opted out or not applicable. Port it when an overlay, patch or default override hides it | P1 — blocks the audit until it has a disposition |
+| Upstream added a user-facing feature | Give it one disposition in the Layer 4 baseline review: inherited, adopted, pending, opted out or not applicable. Ask the operator before an adoption or an opt-out, and port it when an overlay, patch or default override hides it | P1 — blocks the audit until it has a disposition |
 | `libghostty-vt` released a new version | Read its release notes and changed guides in Layer 4; list new API, deprecations and changed practice | P1 — blocks the audit until reviewed |
 | Upstream removed a feature we use | Assess impact; defensive guard or overlay | P1 — blocks functionality |
 

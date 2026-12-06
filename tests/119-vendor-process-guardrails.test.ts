@@ -225,6 +225,7 @@ describe("vendor process guardrails", () => {
 			"tests/119-vendor-process-guardrails.test.ts",
 			"ghostty feature baseline",
 			"`baseline:` receipt",
+			"asks the operator",
 		]) {
 			expect(skill).toContain(needle);
 		}
@@ -825,7 +826,7 @@ describe("unknown-status fail-closed gates", () => {
 		};
 		const fullLog = writeLog(
 			"full.log",
-			"no config or keybind conflict; baseline: added=3 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 vt=1.0.2",
+			"no config or keybind conflict; baseline: added=3 inherited=1 adopted=0 pending=0 opted-out=1 not-applicable=1 asked=2 vt=1.0.2",
 		);
 		const noReceiptLog = writeLog(
 			"no-receipt.log",
@@ -833,15 +834,25 @@ describe("unknown-status fail-closed gates", () => {
 		);
 		const badSumLog = writeLog(
 			"bad-sum.log",
-			"reviewed the range; baseline: added=4 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 vt=1.0.2",
+			"reviewed the range; baseline: added=4 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 asked=0 vt=1.0.2",
 		);
 		const missingFieldLog = writeLog(
 			"missing-field.log",
-			"reviewed the range; baseline: added=3 inherited=2 adopted=1 pending=0 not-applicable=0 vt=1.0.2",
+			"reviewed the range; baseline: added=3 inherited=2 adopted=1 pending=0 not-applicable=0 asked=0 vt=1.0.2",
 		);
 		const noVtLog = writeLog(
 			"no-vt.log",
-			"reviewed the range; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0",
+			"reviewed the range; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0 asked=0",
+		);
+		// The run asks the operator; a receipt that omits the count, or that opts
+		// out of more features than it asked about, skipped that step.
+		const noAskedLog = writeLog(
+			"no-asked.log",
+			"reviewed the range; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0 vt=1.0.2",
+		);
+		const unaskedOptOutLog = writeLog(
+			"unasked-opt-out.log",
+			"reviewed the range; baseline: added=3 inherited=1 adopted=0 pending=0 opted-out=2 not-applicable=0 asked=1 vt=1.0.2",
 		);
 		const binaryLog = join(dir, "binary.log");
 		writeFileSync(
@@ -878,7 +889,7 @@ describe("unknown-status fail-closed gates", () => {
 		});
 		expect(full.status).toBe(0);
 		expect(full.stdout).toContain(
-			"baseline receipt: 3 additions, 3 dispositions, libghostty-vt 1.0.2 reviewed",
+			"baseline receipt: 3 additions, 3 dispositions, 2 put to the operator, libghostty-vt 1.0.2 reviewed",
 		);
 
 		// An upstream addition with no disposition is the gap the receipt closes.
@@ -887,6 +898,8 @@ describe("unknown-status fail-closed gates", () => {
 			[badSumLog, "4 upstream additions but 3 dispositions"],
 			[missingFieldLog, "baseline receipt is missing: opted-out"],
 			[noVtLog, "baseline receipt is missing vt="],
+			[noAskedLog, "baseline receipt is missing: asked"],
+			[unaskedOptOutLog, "2 opted out but only 1 put to the operator"],
 		] as const) {
 			const run = spawnSync("bash", [auditLayersPath, "ghostty", log], {
 				encoding: "utf8",

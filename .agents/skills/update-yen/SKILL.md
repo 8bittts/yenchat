@@ -21,7 +21,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 
 **Process:**
 - 6-layer audit for Ghostty; layers 3-6 for binary and source-built vendors, with an audit log handed to `verify-audit-layers.sh`
-- Layer 4 reads both upstream projects, the Ghostty compare range and every `libghostty-vt` release since the last one reviewed, and gives each upstream addition one disposition; its finding carries the `baseline:` receipt, and `verify-audit-layers.sh` fails without it (`_docs/04-security.md` → Ghostty Feature Baseline)
+- Layer 4 reads both upstream projects, the Ghostty compare range and every `libghostty-vt` release since the last one reviewed, gives each upstream addition one disposition, and asks the operator to adopt or opt out of each one YEN lacks, hides or changes; its finding carries the `baseline:` receipt, and `verify-audit-layers.sh` fails without it (`_docs/04-security.md` → Ghostty Feature Baseline)
 - Every hard gate must pass before the next phase begins
 - Eval checks run after each phase; any FAIL stops the workflow
 - `verify-agent-work.sh` confirms the staged release set and the published, clean result
@@ -144,7 +144,7 @@ Ghostty requires layers 1-6; binary and source-built vendors require 3-6.
 1. **Overlay health** — did every `apply-overlays.sh` patch apply, and does it re-apply idempotently?
 2. **Structural changes** — did upstream rename, split, or move files overlays depend on? Read the `[3a/5]` receipts.
 3. **Branding residue** — `04-verify-branding.sh` passes with its subject and manifest counts intact.
-4. **Config, feature and baseline audit** — new keys, changed defaults, removed features, keybind conflicts, and every AppKit hit-test / coordinate / responder-chain / local-monitor change (P1 until reviewed). Ghostty is YEN's feature baseline: every user-facing addition in the Ghostty range and in each new `libghostty-vt` release gets one disposition (inherited, adopted, pending, opted out, not applicable), and the finding ends with the `baseline:` receipt.
+4. **Config, feature and baseline audit** — new keys, changed defaults, removed features, keybind conflicts, and every AppKit hit-test / coordinate / responder-chain / local-monitor change (P1 until reviewed). Ghostty is YEN's feature baseline: every user-facing addition in the Ghostty range and in each new `libghostty-vt` release gets one disposition (inherited, adopted, pending, opted out, not applicable), the run asks the operator to adopt or opt out of each one YEN lacks, hides or changes, and the finding ends with the `baseline:` receipt.
 5. **Compile risk** — name what in the range can break the compile (Swift isolation, renamed APIs, Zig std renames, bool-to-enum migrations). The vendor phase runs no build; release Step 5's clean build is the compile gate.
 6. **Decision and documentation** — `_docs/04-security.md` (snapshot metadata and overlap header auto-sync through `11-sync-vendor-audit.sh`; confirm with `12-verify-vendor-audit.sh`; hand-edit the patch table and overlap notes), memory files, and the retirement checklist when a patch retires.
 
