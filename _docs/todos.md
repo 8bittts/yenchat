@@ -100,6 +100,7 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Report bundled tools separately from the engine.
 - [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
   Mark baseline defects and manual prerequisites explicitly.
+  The reconciliation, defect and prerequisite records are in [Phase 1 exit records](16-rebuild.md#phase-1-exit-records).
   Build one throwaway pane on the released XCFramework in a scratch Swift package, within a fixed time box, from the upstream Swift example and reference host.
   The reference host draws with a 2D library and does no text shaping, so it answers the wiring question only.
   Record the pane’s owned code, missing capabilities and budget results.

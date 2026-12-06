@@ -55,6 +55,7 @@ Missing, empty, unreadable, or changed fixture inputs fail the gate.
 
 **A green exit is not evidence.** `xcodebuild` prints `** TEST EXECUTE SUCCEEDED **` for a run that executed zero cases (empty target, self-skipping suite, or an `-only-testing` filter that matched nothing).
 `--fast` fails closed on `RECEIPT gate=native-fast executed=<n>`; quote that number.
+That number comes only from Swift Testing's `Test run with <n> tests` line, so XCTest cases are not in it: the 1.313 record read 1592 where the result bundle held 1594 (`rebuild/native-tests.json`, `BDF-test.fast-receipt-undercount`).
 `--fast` runs only the suites named in `scripts/native/01-macos-smoke.sh`'s `-only-testing` list, so a new suite compiles there but never runs until its type name joins that list; compare `executed=<n>` before and after adding tests.
 Swift Testing single-case filters need the display name with trailing parentheses, such as `-only-testing:'YENTests/TabSidebarBehaviorTests/toggleHotkeyMatchesCommandShiftB()'`, and target suite type names, not file names.
 The one or two `Executed 0 tests` lines `test-without-building` prints before Swift Testing output are a preamble, not the result.

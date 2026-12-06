@@ -534,3 +534,29 @@ bun scripts/rebuild/91-pane-run.ts --work "$W"
 bun scripts/rebuild/92-pane-capabilities.ts
 bun scripts/rebuild/90-pane-record.ts
 ```
+
+## Phase 1 exit records
+
+Three generators close the Phase 1 exit of the plan in `_docs/todos.md`; each writes a row set and a record under `rebuild/exit/`, and each fails closed.
+`tests/202` regenerates all three byte for byte and runs a negative control for every failure below.
+
+`71-reconciliation.ts` writes `rebuild/exit/reconciliation.json`, whose `definitions` say what reconciled means and what it does not prove.
+A source is reconciled when its fact row belongs to exactly one covered or exempt inventory group, and a tracked file at `app.commit` under the product paths is named by such a fact row or matched by exactly one attribution rule.
+A group is reconciled when it cites an acceptance row that is not `not-applicable`, or records a drop.
+A feature is reconciled when its baseline item has a gap row or the `REC` parity row of its surface, or when its documented heading has an entry row or an exemption.
+Coverage is derived from the existing links; the attribution rules and the exemptions (`archived-code`, `not-in-product`) are the only authored exceptions, and each has a reason.
+Reconciled means listed, not tested: every acceptance row is still pending.
+
+`72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
+Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row) or of the checkout; a mirror search; a row count; or a field of a committed record.
+A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
+`BDF-app.copies-share-release-folder` shows that `build_config.bundle_id` is the fixed `com.yenchat.yen`, so the Persisted state statement that the engine derives its folders from the running build's identifier does not hold for 1.313.
+
+`73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
+It fails when a `human` or `hardware` acceptance row or a skipped test names no prerequisite, and when a prerequisite is needed by no row.
+
+```bash
+bun scripts/rebuild/71-reconciliation.ts --check
+bun scripts/rebuild/72-baseline-defects.ts --check
+bun scripts/rebuild/73-manual-prerequisites.ts --check
+```
