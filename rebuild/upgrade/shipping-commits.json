@@ -1,0 +1,19 @@
+{
+	"commits": [],
+	"count": 0,
+	"excluded": [
+		"scripts/lib/rebuild-*.ts"
+	],
+	"paths": [
+		"yen-terminal/",
+		"yen-cli/",
+		"scripts/lib/",
+		"scripts/02-sync-versions.sh",
+		"scripts/10-update-ghostty.sh",
+		"scripts/48-vendor-zmx.sh"
+	],
+	"range": {
+		"from": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+		"to": "HEAD"
+	}
+}
