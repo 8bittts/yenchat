@@ -256,12 +256,13 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   therefore fight for the global hotkey (`.headInsertEventTap`, newest-at-head
   wins, and either can re-steal head on a tap-disable rebuild) — non-deterministic
   and unfit for a rigorous run.
-- **The test build is ad-hoc signed.** `--build-only` skips Developer ID signing,
-  so `zig-out/YEN.app` carries the bundle id of `/Applications/YEN.app`
-  (`com.yenchat.yen`) under a different code requirement; confirm with
-  `codesign -dvv yen-terminal/ghostty/zig-out/YEN.app` (`Signature=adhoc`).
-  Do not assume it inherits the installed app's Accessibility, Microphone or
-  Speech Recognition grants.
+- **The test build's signature depends on what built it.** `--build-only` skips
+  Developer ID signing and leaves an ad-hoc build (`Signature=adhoc`); a release
+  run leaves the Developer ID signed build.
+  Both carry the bundle id of `/Applications/YEN.app` (`com.yenchat.yen`);
+  confirm with `codesign -dvv yen-terminal/ghostty/zig-out/YEN.app`.
+  Do not assume an ad-hoc build inherits the installed app's Accessibility,
+  Microphone or Speech Recognition grants.
   Record each prompt on first capture, and whether macOS names YEN or the
   terminal app that launched the binary.
 - **`/Applications/YEN.app` frequently hosts the Claude Code / Codex session.**
@@ -309,6 +310,7 @@ bash scripts/native/02-dictation-live-matrix.sh capture
 
 Drive the matrix below while it streams.
 Press **Ctrl-C** when done (kills the test instance).
+The harness starts the test build with `NSUnbufferedIO=YES`, because stdio block-buffers a file: without it a short run shows no live line and leaves an empty log.
 Then produce the per-session evidence table:
 
 ```
@@ -403,10 +405,12 @@ Expected log: idle revocation flips menu to blocked with NO `force_stop_reset` (
 | A | Non-YEN app | Focus TextEdit / Notes / Safari field, dictate a phrase | `remote-command-v-paste`; text appears at cursor | | |
 | B | In-YEN terminal | Focus a YEN terminal surface, dictate | `direct-surface-paste` (not responder-chain into a palette/field) | | |
 | C | Cross-app process-only OR readable-focused-element | Dictate into an app that exposes no readable focused element (process-only path) or one that does | process-only allowed on same-PID/frontmost only; readable-field mismatch is fail-closed to recovery | | |
-| D | Secure Input / password field | Focus a password field (login window, `sudo` in a terminal, 1Password), dictate | `insert_manual_recovery_required` / `manual-recovery-required`; NO clipboard write; "Blocked by Secure Input" notification; **clipboard unchanged** | | |
+| D | Secure Input / password field | Start in a normal field and let a password field take focus between the key release and the insertion | `insert_manual_recovery_required` / `manual-recovery-required`; NO clipboard write; "Blocked by Secure Input" notification; **clipboard unchanged** | | |
 | E | Failure-sensitive | Reuse Case 4 or Case 5 | fallback-eligible stop; clean return to idle | | |
 
-For D, confirm the pre-dictation clipboard is intact afterward (copy a sentinel string first, dictate into the secure field, verify the sentinel still pastes elsewhere).
+For D, a password field that already has focus proves nothing: Secure Input hides the hotkey from the tap, so no session starts (`11-speech-to-text.md` → Hotkey, Overlay and Menu).
+The window between the release and the insertion is about 100 ms, too short for a hand; use a window whose password field takes focus about 20 ms after it posts the key release itself.
+Confirm the pre-dictation clipboard is intact afterward (copy a sentinel string first, run the case, verify the sentinel still pastes elsewhere).
 
 ---
 

@@ -21,7 +21,7 @@
 Maintenance scope and approved exceptions are in [AGENTS.md](../AGENTS.md#maintenance-mode).
 Routine releases and vendor updates run through `/update-yen`.
 
-- [ ] Run the Dictation live matrix ([09-quality.md](09-quality.md)) before the next desktop release: `DictationAudioEngineTap` moved to `installAudioTap` and `DictationInputDeviceBinder` to `withAUAudioUnit`, and the test host cannot open a microphone.
+- [ ] Finish the Dictation live matrix ([09-quality.md](09-quality.md)) at the keyboard: the in-terminal target, permission revocation (Cases 5 and 6, which also cover the failure-sensitive target) and the overlay visuals. Microphone capture after the `installAudioTap` and `withAUAudioUnit` moves, Cases 1 to 3 and the non-YEN, process-only and Secure Input targets passed against the 1.311 build with a synthetic voice and a posted hotkey.
 
 ---
 ## WATCH

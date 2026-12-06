@@ -74,6 +74,8 @@ After cross-app paste the transcript stays on the clipboard, because delivery ca
 `DictationHotKey` uses a session-level `CGEventTap`, not Carbon hot keys, so it consumes the event before any app sees it.
 It requires exact Option + Space, consumes every keyDown including repeats (otherwise the terminal bell rings), stops when Option is released first, and re-enables the tap if the system disables it.
 "Pause Dictation" does not release the tap.
+macOS delivers no key event to the tap while Secure Input is on, so the hotkey starts nothing when a password field already has focus, and that field receives Option + Space as a character.
+The Secure Input rule in Insertion therefore runs only when Secure Input turns on after the session starts.
 
 The overlay is a non-activating, click-through `NSPanel` at `.statusBar` level that joins all spaces, centered on the display under the pointer.
 It shows `Listening...` with a live waveform (amplitude at most 15 Hz, redraw at most 30 fps, phase frozen under Reduce Motion), then `Processing...` from the moment stop begins until insertion ends.
