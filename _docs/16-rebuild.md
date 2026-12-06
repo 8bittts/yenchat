@@ -669,9 +669,12 @@ bun scripts/rebuild/14-state-isolation.ts --check
 
 ## Disposable macOS guest
 
-`rebuild/guest/evaluation.json` records what a Lima macOS guest on the operator's second Mac can do as the disposable system of Phase 2: the template defaults, the image size, the host's disk, memory, swap and load before, during and after, the time of each stage, and each capability as worked, partly, failed or not tried.
+`rebuild/guest/evaluation.json` records what a Lima macOS guest on the operator's second Mac can do as the disposable system of Phase 2: the template defaults, the image size, the host's disk, memory, swap and load before, during, idle and after, the time and run count of each stage, each capability as worked, partly, failed or not tried, and a `baseline` block that says for each thing the isolation plan asks of a guest whether it is met, not met or not tested.
+Every time and size comes from one evaluation on one host, recorded as `runs`; no threshold is derived from one run.
 The record names hosts only as `second-mac` and `main-mac`, and holds no host name, user name, home path, IP address or password.
-`17-guest-evaluation.ts` validates it, fails on a missing capability, a result that contradicts its evidence label and any private token, and writes one `GST` row per capability; `tests/205` runs a negative control for each failure.
+`17-guest-evaluation.ts` validates it and writes one `GST` row per capability; `tests/205` runs a negative control for each failure.
+It fails on a missing capability, baseline item or run count, on a result that contradicts its evidence label, on any private token, and on a verdict the results do not give.
+The verdict rule: `cannot` when `shell-access`, `macos-version` or `yen-install` did not work, `can` when every capability worked, `can-partly` otherwise.
 Pass the SSH user and host names with `--forbid`, so the check refuses them without storing them.
 
 ```bash
@@ -710,18 +713,36 @@ The password never leaves the guest: no command prints it, copies it to the host
 Write the LaunchAgent before the first login: one display sleep locks the session, and loginwindow then starts every later auto-login locked until a person types the password.
 With auto-login on, `limactl start` often times out waiting for the boot scripts, because Lima's boot daemon runs before the user session has mounted its `cidata` disk; the guest still works, and `sudo launchctl kickstart -k system/io.lima-vm.lima-macos-init` inside the guest finishes the boot.
 
+### Reset between runs
+
+Keep one stopped baseline instance and run each capture in a clone of it, one guest at a time on an 8 GiB host.
+`limactl clone` of the stopped instance takes about 1 second and no host disk, because the disk is an APFS clone; the clone gets its own machine identifier and boots to the same logged-in state.
+A run grows the clone by about 250 MiB, and `limactl delete` of the clone gives the space back in under a second.
+The other path is `delete` and `create` from the cached image, about 4 minutes plus the login setup.
+
+```bash
+limactl clone --tty=false yen-rebuild yen-rebuild-run
+limactl start --tty=false --timeout 1m yen-rebuild-run
+limactl stop --tty=false yen-rebuild-run
+limactl delete --tty=false yen-rebuild-run
+```
+
+Make the baseline before any YEN install; the evaluated instance had YEN installed and removed, and the removed bundle is still in the guest user's Trash.
+
 ### What works
 
 - `limactl shell` reaches macOS 27.2 about 30 seconds after `start`, with network access and about 35 GiB free in a 64 GiB disk.
-- Auto-login gives a GUI session in which `open` launches TextEdit and YEN 1.313, and the guest's own window list shows each window on screen.
+- Nothing from the host is mounted at or under the guest home, `/tmp` or `/Applications`: `mount` lists only the guest's own volumes, Lima's read-only `cidata` disk and an empty `My Shared Files` volume.
+- Auto-login set inside the guest gives a GUI session in which `open` launches TextEdit and YEN 1.313, and the guest's own window list shows each window on screen.
 - The released DMG downloads in the guest, matches the SHA-256 in `public/stable/version.json`, passes Gatekeeper as notarized Developer ID, and installs into `/Applications` without `sudo`.
 - YEN writes its preferences domain, `config.yen` in Application Support and its state folder, which the guest can list.
-- `limactl screenshot` captures the guest display from the host.
+- `limactl screenshot` captures the guest display from the host, and a clone resets the guest in seconds.
 
 ### What does not
 
 - At every login Setup Assistant asks the user to sign in to an Apple Account and covers every app window; the `DidSee` keys do not stop it, quitting it ends the session, and clearing it needs a click.
 - YEN's first launch shows the Accessibility permission prompt, and an Install Command Line Developer Tools dialog also appeared; no script answers either.
 - `screencapture` inside the guest fails without a Screen Recording grant, so a capture comes only from the host.
-- The run shows a window on the host screen, and the hostagent comes to the front when it starts.
+- The run shows a window on the host screen, and the hostagent comes to the front when it starts; with `video.display: none` the guest never logs in.
+- Clipboard sharing with the host is not tested: the guest has no SPICE agent port, but `limactl` can attach one.
 - With 4 GiB for the guest, the 8 GiB host stays at the warning memory-pressure level with about 28 percent of memory free while the guest idles logged in; it stays usable over SSH.

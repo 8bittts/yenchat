@@ -144,7 +144,8 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   `YEN_CONFIG_PATH` redirects the engine's config load, and the shared-Mac hash list covers every root the rows name.
   No host is chosen and no run has used these rows yet.
   A Lima `macos-27` guest on the second Mac is evaluated: with 3 CPUs, 4 GiB and no host mounts it uses about 53 GiB of host disk with the image cache, and boots to a shell in 30 seconds.
-  An agent turns on auto-login from inside the guest, and the guest then downloads, verifies, installs and launches the signed 1.313 app, which shows a window and writes its state without a person.
+  An agent turns on auto-login from inside the guest with the guest's own password, which never leaves it; the guest then downloads, verifies, installs and launches the signed 1.313 app, which shows a window and writes its state without a person.
+  A clone of a stopped baseline instance resets the guest in about a second with no host disk; the baseline must be made before any YEN install.
   A person is still needed: Setup Assistant covers every window at each login, YEN's first launch shows the Accessibility prompt, and the guest cannot capture its own screen without a grant.
   A run shows a window on the host screen, and the 8 GiB host idles at the warning memory-pressure level while the guest is logged in. [Guest evaluation](16-rebuild.md#disposable-macos-guest)
 - [ ] Prove the isolation checks catch mistakes.
