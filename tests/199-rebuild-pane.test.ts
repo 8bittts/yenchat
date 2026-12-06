@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -19,6 +20,7 @@ import {
 	type PaneReport,
 	proofHolds,
 	REPORT_FILE,
+	unexpectedPaneFiles,
 } from "../scripts/rebuild/lib/pane";
 
 // The throwaway pane answers whether one terminal pane works on the released
@@ -186,6 +188,41 @@ describe("pane record", () => {
 		const changed = text(REPORT_FILE).replace('"title": "', '"title": "x');
 		expect(changed).not.toBe(text(REPORT_FILE));
 		expect(sha256(changed)).not.toBe(record.headless.report_sha256);
+	});
+
+	test("the package folder tracks only its sources, README and evidence", () => {
+		const listed = spawnSync(
+			"git",
+			["-C", repoRoot, "ls-files", "-z", "--", PANE_DIR],
+			{ encoding: "utf8" },
+		);
+		expect(listed.status).toBe(0);
+		const tracked = listed.stdout
+			.split("\0")
+			.filter(Boolean)
+			.map((path) => path.slice(PANE_DIR.length + 1));
+		expect(tracked).toContain("Sources/Pane/Pane.swift");
+		expect(unexpectedPaneFiles(tracked)).toEqual([]);
+	});
+
+	test("a committed build folder, framework or stray file is reported", () => {
+		const stray = [
+			".build/index-build/arm64-apple-macosx/debug/index/db/v13/data.mdb",
+			"GhosttyVt.xcframework/Info.plist",
+			"Sources/Pane/notes.txt",
+			"evidence/frame-9.png",
+		];
+		expect(unexpectedPaneFiles(["Sources/Pane/Pane.swift", ...stray])).toEqual(
+			stray,
+		);
+	});
+
+	test("build output in the package folder does not change the owned-code count", () => {
+		const counted = Object.keys(code);
+		expect(counted.some((file) => file.startsWith(".build/"))).toBe(false);
+		expect(
+			counted.some((file) => file.startsWith("GhosttyVt.xcframework/")),
+		).toBe(false);
 	});
 
 	test("the committed record is what the generator writes now", () => {

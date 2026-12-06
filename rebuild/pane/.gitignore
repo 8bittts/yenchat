@@ -1,0 +1,3 @@
+# SwiftPM and editor index output, and the XCFramework link a local build adds.
+.build/
+GhosttyVt.xcframework

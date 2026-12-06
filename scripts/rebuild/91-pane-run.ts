@@ -16,7 +16,7 @@ import {
 	symlinkSync,
 } from "node:fs";
 import { cpus, loadavg } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import {
@@ -30,6 +30,7 @@ import {
 	EVIDENCE_DIR,
 	FRAMES,
 	PANE_DIR,
+	PANE_LOCAL_ONLY,
 	REPORT_FILE,
 	RUN_FILE,
 } from "./lib/pane";
@@ -46,9 +47,16 @@ const BUILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "production" };
 /** Copy the package sources into a fresh folder and link the framework. */
 function stagePackage(work: string, xcframework: string): string {
 	const pkg = join(freshDir(work, "pane-build"), "pkg");
+	// Leave out the evidence and anything a local build left in the package
+	// folder, so the build starts clean.
 	cpSync(join(REPO_ROOT, PANE_DIR), pkg, {
 		recursive: true,
-		filter: (src) => !src.includes("/evidence"),
+		filter: (src) => {
+			const rel = relative(join(REPO_ROOT, PANE_DIR), src);
+			return !PANE_LOCAL_ONLY.some(
+				(name) => rel === name || rel.startsWith(`${name}/`),
+			);
+		},
 	});
 	symlinkSync(xcframework, join(pkg, "GhosttyVt.xcframework"));
 	return pkg;

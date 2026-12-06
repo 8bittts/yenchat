@@ -19,6 +19,14 @@ export const FRAMES = [
 
 const CODE_EXTENSIONS = [".swift", ".c", ".h"];
 
+/**
+ * Top-level names in the package folder that are never source: the evidence,
+ * SwiftPM and editor index output, and the XCFramework link of a local build.
+ * `rebuild/pane/.gitignore` keeps the last two out of a commit.
+ */
+export const PANE_LOCAL_ONLY = ["evidence", ".build", "GhosttyVt.xcframework"];
+const NOT_SOURCE = PANE_LOCAL_ONLY.filter((name) => name !== "evidence");
+
 /** Files that only drive the headless script; the rest is the pane itself. */
 export const HARNESS_FILES = [
 	"Package.swift",
@@ -45,11 +53,28 @@ function listFiles(root: string, dir = ""): string[] {
 	const out: string[] = [];
 	for (const name of readdirSync(join(root, dir))) {
 		const rel = dir ? `${dir}/${name}` : name;
+		if (NOT_SOURCE.includes(rel)) continue;
 		if (statSync(join(root, rel)).isDirectory())
 			out.push(...listFiles(root, rel));
 		else out.push(rel);
 	}
 	return out.sort();
+}
+
+/**
+ * Tracked paths under the package folder that are not its sources, its README
+ * or its evidence. A committed build folder or framework shows up here.
+ */
+export function unexpectedPaneFiles(paths: string[]): string[] {
+	const evidence = new Set(
+		["report.json", "run.json", ...FRAMES].map((name) => `evidence/${name}`),
+	);
+	return paths.filter(
+		(rel) =>
+			![".gitignore", "Package.swift", "README.md"].includes(rel) &&
+			!evidence.has(rel) &&
+			!/^Sources\/[\w/]+\.(swift|c|h)$/.test(rel),
+	);
 }
 
 /** Lines that are neither blank nor only a `//` comment. */
