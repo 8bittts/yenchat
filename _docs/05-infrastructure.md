@@ -72,6 +72,7 @@ A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored an
 To run `xcodebuild` there without a Zig build, copy the canonical tree in as real files: `yen-terminal/ghostty/` without `.zig-cache`, `.yen-zig-global-cache`, `zig-out` and `macos/build`, then `zig-out/` without `YEN.app`.
 Without `zig-out/share`, the build fails on missing `terminfo`, `zsh` and `yen` folder references.
 The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodeproj`, each synchronized-group source folder, and the vendored `zmx` (`tests/164`, `tests/165`).
+`tests/203` also needs `minisign` on `PATH` (`brew install minisign`).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
 ## Overlay Rules

@@ -580,14 +580,26 @@ The offline rebuild from the dependency tarball needs a Zig build in the clean r
 `tests/203` repeats every negative control on a fixture release signed with throwaway keys, with no network.
 
 `11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
-`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/` and `.agents/skills/update-yen/scripts/`.
+`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/`, `.agents/skills/update-yen/scripts/` and `yen-terminal/customizations/`, and in `yen-terminal/apply-overlays.sh`.
 A predicate is an existence test (`existsSync`, `skipIf`, `[ -d ... ]`, `test -f`, `os.path.exists`, `requireGeneratedPath` and similar) on a statement that names a tree path or a variable assigned from one, in the same file or through an exported constant.
-A path built any other way, such as a string assembled at run time or a path passed in from another file's function, is not found.
+In a shell file, a call to a function whose body tests one of its arguments, such as `subject_present f "ghostty/..."` in `04-verify-branding.sh`, is a predicate on that argument.
+A shell path may be relative to the working folder: `ghostty/...` from `yen-terminal/`, or `macos/...` after `cd ghostty`.
+`scripts/rebuild/lib/shell-cwd.ts` knows a line's working folder from three sources only.
+- A top-level `cd` line whose target resolves, such as `cd "$REPO_ROOT/yen-terminal"` in `04-verify-branding.sh`.
+- A phase driver: `apply-overlays.sh`, `build-release.sh`, `finalize-build.sh` and `bundle-yen-resources.sh` source their phases in order in one shell, so each phase starts in the folder where the driver's source line runs, or where the previous phase ended.
+- A function body runs in the folder of its call sites, when every call site with a known folder agrees, as `verify_overlay_renames` does from `02-renames.sh`.
+
+A relative tree path on a line whose working folder is unknown fails the generator, instead of being resolved or dropped.
+A path built any other way, such as a string assembled at run time, a path passed to a function in another file, or a relative path in a `.ts` or `.py` file, is not found.
 Each site must match exactly one authored rule, and every rule must match a site, so a new predicate without a rule fails the generator.
-A rule's behavior is what the gate does when the path is absent: `fails`, `fails-unless-opt-out`, `absence-required`, `guarded` (an earlier check that fails is named and must stay in the file), `records`, `skips-recorded`, `not-a-gate` or `not-tree`.
+A rule's behavior is what the gate does when the path is absent: `fails`, `fails-unless-opt-out`, `absence-required`, `guarded`, `records`, `skips-recorded`, `not-a-gate` or `not-tree`.
+A `guarded` rule names the check that fails in its place, and the generator requires that check to exist.
+The check is either a cited text in a named file, or an entry of `GHOSTTY_REQUIRED_PATHS` in `scripts/lib/ghostty-paths.sh`, which `04-verify-branding.sh` resolves after the build, so a listed path that is absent fails the release.
+An overlay step that renames, rewrites or patches a file only when it exists is `guarded` by the manifest entry for the file it produces, so an upstream file that moved fails the release instead of leaving the step silently undone.
 A rule that `skips` or `passes` fails the generator.
 `YEN_ALLOW_MISSING_VENDOR_TREE=1` is the only opt-out, and a gate honors it only by printing a `SKIP|generated-tree|<check>|<path>` line; tests do this through `requireGeneratedPath` in `scripts/rebuild/lib/generated-tree.ts`.
 `component-xcode-regression.sh` is the one `skips-recorded` site: in its default `auto` mode a missing YENKit.xcframework writes `SKIP|xcode-regression` to the gate receipt, because the release build makes the framework later.
+`.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh` then reruns the slice with `YEN_COMPONENT_XCODE_REGRESSION_MODE=always` unless the earlier run printed a passing `RAN|xcode-regression` receipt, and `always` fails on a missing framework.
 Row keys hash the predicate text, so `tests/203` compares the committed rows with line numbers ignored, and `--check` compares them exactly.
 
 ```bash

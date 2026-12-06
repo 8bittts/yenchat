@@ -124,7 +124,9 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
   The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
   The offline rebuild from the dependency tarball and the version comparison at app start are pending `OFD` rows.
-  Every generated-tree predicate has a `GTP` row, and each one fails when its path is absent or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
+  Every generated-tree predicate found by `11-gate-predicates.ts` has a `GTP` row, including paths relative to `yen-terminal/` and the mirror; a predicate whose path is absent never passes or skips silently.
+  A `fails` or `fails-unless-opt-out` row fails at the predicate, or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
+  A `guarded` row names the later check that fails instead, often a `GHOSTTY_REQUIRED_PATHS` entry; an `absence-required` row fails when a retired path is present; `records`, `skips-recorded`, `not-a-gate` and `not-tree` rows state why the predicate is not a pass.
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
   Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
   The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
