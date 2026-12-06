@@ -296,3 +296,67 @@ The `entry-identity` rows come from `rebuild/captures/reference-runtime.json` an
 
 `tests/194-rebuild-entry-points.test.ts` runs both checks and their negative controls.
 After a source change, run `bun scripts/rebuild/40-entry-universe.ts`, then cite or exempt each new item; after a hand edit of an authored set, run `bun scripts/rebuild/41-entry-coverage.ts --format`.
+
+## Authored inventory
+
+The authored half of the Phase 1 source and bundle inventory: each generated fact row gets a behavior, a caller, an owner, a disposition and an acceptance case through the group it belongs to.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `rebuild/rows/inventory-groups.jsonl` (`INV`, kind `inventory`) | One row per group of fact rows, with its membership rules and the fields below | Hand, reviewed |
+| `rebuild/rows/inventory-acceptance.jsonl` (`IAC`, kind `acceptance`) | Acceptance rows for keep groups that no entry-point, baseline or upstream row covers, each with one `contract`; all start `pending` with `source-inspected` evidence | Hand, reviewed |
+| `rebuild/inventory-summary.json` | Members per group, per fact set and per origin, and totals by disposition | `scripts/rebuild/70-inventory-coverage.ts --write` |
+
+The fact sets are the six the source and bundle generators write: `source-files`, `source-dependencies`, `change-inputs`, `bundle-paths`, `bundle-info-plist` and `bundle-entitlements`.
+Origin stays on each fact row, so a group never restates it; the summary counts it per group.
+
+### Group fields
+
+- `rules`: a list of membership rules; a fact row belongs to the group when any rule matches it.
+- `behavior`: what a user or the build gets from the members.
+- `caller`: the YEN code, script or bundle consumer that needs them, or `none`.
+- `owner`: the owner doc of that behavior.
+- `disposition`: `keep`, `replace` or `retire`.
+- `acceptance`: IDs of acceptance rows that prove the behavior, from `entry-sessions`, `entry-workspace`, `entry-shell-cli`, `entry-privacy`, `entry-identity`, `ghostty-baseline`, `upstream-vt` or `inventory-acceptance`.
+- `drop`: the recorded decision to drop the members and its reason; required when `acceptance` is empty.
+- `pattern`: on a `replace` group only, the documented library pattern as `ESR-` release IDs or `ESC-` classification IDs whose provider is `library` or `host-callback`.
+- `retire_reason`: on a `retire` group only, one of `build-workaround`, `brand-rewrite`, `below-upgrade-floor`, `archived-code` or `duplicate-path`.
+- `notes`: free text, used for a review finding the group records.
+
+An inherited group with no caller still gets a disposition: `replace` when the released library provides it, `keep` when the host must own it, or `retire` with a `drop` when the rebuild does not build it.
+
+### Rule syntax
+
+A rule is `{"set": <fact set>, "where": <clause>, "except": [<clause>, ...]}`, and it matches a row of that set when `where` matches and no `except` clause does.
+A clause maps field names to patterns, and every field must match.
+A list of patterns matches when any one does.
+A string with `*` is a glob: `**` matches any characters and `*` matches any characters except a slash; a string without `*` must be equal.
+`null` and `true` or `false` match those values, and `{"empty": true}` matches an empty list.
+On a list field, such as `mechanisms` or `archs`, a pattern matches when any element matches.
+Match source rows by `root` and `path`, change inputs by `key`, bundle paths by `path`, plist keys and entitlements by `key`, and dependencies by `package`.
+
+### Coverage check
+
+`scripts/rebuild/70-inventory-coverage.ts` prints `RAN|inventory-coverage|groups=<n> rows=<n> keep=<n> replace=<n> retire=<n> findings=0`, or one `FAIL` line per finding and a non-zero exit.
+It fails closed unless:
+
+- every fact set and the group set hold rows;
+- every fact row belongs to exactly one group, and every group matches at least one row;
+- every rule names a fact set and has well-formed clauses;
+- every group has a behavior, a caller, and acceptance IDs that exist or a `drop`;
+- every `retire` names an allowed reason and every `replace` names a library pattern that exists;
+- every `inventory-acceptance` row is cited by a group and its `reference_evidence`, when set, is a file in the checkout;
+- `inventory-summary.json` equals the counts the rules give.
+
+`tests/197-rebuild-inventory.test.ts` runs the check on the committed data, requires a group of its own for each pipeline input `source-inventory.json` lists as unused, and has a negative control for an unmatched row, a row two groups match, a group that matches nothing, a retire without an allowed reason, a cited ID that does not exist, a replace without a library pattern, a missing drop, an empty set, a stale summary and missing reference evidence.
+
+### Regenerate and check
+
+After `05` or `06` regenerates a fact set, run the check; a new row that no group matches is a finding, so give it a group or widen a rule, then rewrite the summary.
+
+```bash
+bun scripts/rebuild/70-inventory-coverage.ts --format --write
+bun scripts/rebuild/validate.ts
+```
+
+`--format` rewrites both authored sets in canonical form after a hand edit, and `--write` rewrites the summary from the rules; without either flag the script only checks.

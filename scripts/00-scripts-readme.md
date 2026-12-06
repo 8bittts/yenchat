@@ -157,6 +157,7 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/33-engine-classification.ts`                                | Classifies each used engine item as `library`, `host-callback` or `host-owned` from the committed sets (`tests/193`)                                       |
 | `rebuild/40-entry-universe.ts [--check]`                             | Writes the six entry-point universe sets from tracked files only; `--check` fails on a stale set (`tests/194`)                                             |
 | `rebuild/41-entry-coverage.ts [--format]`                            | Fails unless every universe item is cited by an entry-point acceptance row or exempted with a reason; `--format` rewrites the authored sets canonically    |
+| `rebuild/70-inventory-coverage.ts [--write] [--format]`              | Fails unless each source and bundle fact row is in exactly one inventory group with a valid disposition and acceptance (`tests/197`)                       |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
 
 ## Shared Library (`scripts/lib/`)
