@@ -292,13 +292,14 @@ A token ends at whitespace, a double quote, a backtick or the punctuation of usa
 Where no related test names an item, the row's `reference_evidence` is `null` and `notes` says so; a literal that holds the same word for another contract is not counted.
 
 `entry-exemptions` (`EXM`, a `record` set) holds one row per universe item no acceptance row cites, with `item`, `exemption` and `reason`.
-`no-contract` means the item states no runtime contract of its own, such as an index heading or a surface another slice enumerates; `uncovered` means it has a contract and still needs a row.
+The only `exemption` is `no-contract`: the item states no runtime contract of its own, such as an index heading or a surface another slice enumerates.
+An item that has a contract needs an acceptance row, even when no test pins it yet.
 
 `scripts/rebuild/41-entry-coverage.ts` fails closed unless:
 
 - every universe item is cited by an acceptance row or named by exactly one exemption;
 - every citation and every exemption names an item that exists, and no exemption names a cited item;
-- every exemption has a reason;
+- every exemption is `no-contract` and has a reason;
 - every `reference_evidence` path exists;
 - every `EIF` row's reference test names each item it cites, and an `EIF` row with no reference test gives the reason in `notes`.
 

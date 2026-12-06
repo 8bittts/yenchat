@@ -2,7 +2,7 @@
 // (`_docs/16-rebuild.md` → Entry points), and format the authored sets.
 //
 // Every universe item must be cited by at least one acceptance row or carry
-// one exemption with a reason; every citation and every
+// one `no-contract` exemption with a reason; every citation and every
 // exemption must name an item that exists; an exempt item must not also be
 // cited. An `entry-ide-flags` row that names a test file must cite only flags
 // and words that file passes or asserts as a literal, and a row that names no
@@ -84,6 +84,12 @@ function exemptionFindings(
 			findings.push({ where, problem: `exempts unknown item ${item}` });
 		} else if (cited.has(item)) {
 			findings.push({ where, problem: `exempts cited item ${item}` });
+		}
+		if (row.exemption !== EXEMPTION_CATEGORY) {
+			findings.push({
+				where,
+				problem: `exemption category ${row.exemption} is not ${EXEMPTION_CATEGORY}`,
+			});
 		}
 		if (typeof row.reason !== "string" || row.reason.trim().length < 20) {
 			findings.push({ where, problem: "exemption without a reason" });

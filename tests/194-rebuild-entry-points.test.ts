@@ -8,7 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Row } from "../scripts/lib/rebuild-data";
+import {
+	type Row,
+	readRegistry,
+	validateRow,
+} from "../scripts/lib/rebuild-data";
 import {
 	directoryTree,
 	gitTree,
@@ -20,6 +24,7 @@ import {
 	coverageCounts,
 	coverageFindings,
 	type EntryData,
+	EXEMPTION_SET,
 	evidenceFindings,
 	readEntryData,
 	referenceLiteralFindings,
@@ -375,6 +380,29 @@ describe("entry-point coverage negative controls", () => {
 				problem: "reference evidence fake.ts is not under tests/",
 			},
 		]);
+	});
+
+	test("an exemption with the removed uncovered category fails the coverage check and the registry enum", () => {
+		const data = readEntryData(repoRoot);
+		const exemption = first(data.exemptions);
+		const removed = { ...exemption, exemption: "uncovered" };
+		expect(
+			problemsFor({
+				...data,
+				exemptions: data.exemptions.map((row) =>
+					row === exemption ? removed : row,
+				),
+			}),
+		).toEqual([
+			`${exemption.id}: exemption category uncovered is not no-contract`,
+		]);
+		const spec = readRegistry(repoRoot).sets.find(
+			(set) => set.name === EXEMPTION_SET,
+		);
+		if (!spec) throw new Error("exemption set is not registered");
+		const findings = validateRow(removed, spec, "fixture", repoRoot);
+		expect(findings.map((f) => f.problem).join("\n")).toContain("uncovered");
+		expect(validateRow(exemption, spec, "fixture", repoRoot)).toEqual([]);
 	});
 
 	test("a subcommand added to a fixture copy of the command table is a stale set and an uncovered item", () => {

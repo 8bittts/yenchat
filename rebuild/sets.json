@@ -493,11 +493,10 @@
 			"name": "entry-identity"
 		},
 		{
-			"description": "One row per universe item no acceptance row cites, with the reason it needs none (no-contract) or is not yet covered (uncovered); checked by scripts/rebuild/41-entry-coverage.ts.",
+			"description": "One row per universe item no acceptance row cites, with the reason it needs none (no-contract); checked by scripts/rebuild/41-entry-coverage.ts.",
 			"enums": {
 				"exemption": [
-					"no-contract",
-					"uncovered"
+					"no-contract"
 				]
 			},
 			"fields": [
