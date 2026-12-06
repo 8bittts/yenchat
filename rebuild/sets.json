@@ -96,6 +96,88 @@
 			"id_prefix": "CHG",
 			"kind": "record",
 			"name": "change-inputs"
+		},
+		{
+			"description": "One row per path of the captured release bundle, with the step that produced it and its origin (scripts/rebuild/06-bundle-inventory.ts).",
+			"enums": {
+				"origin": [
+					"inherited",
+					"patched",
+					"yen-owned"
+				],
+				"type": [
+					"dir",
+					"file",
+					"symlink"
+				]
+			},
+			"fields": [
+				"archs",
+				"arm64_only_gate",
+				"changed_after_xcode",
+				"earlier_producer",
+				"origin",
+				"origin_basis",
+				"path",
+				"producer",
+				"producer_input",
+				"sha256",
+				"type"
+			],
+			"file": "rows/bundle-paths.jsonl",
+			"id_prefix": "BND",
+			"kind": "record",
+			"name": "bundle-paths"
+		},
+		{
+			"description": "One row per Info.plist key of the release bundle or of the upstream source plist, with value digests (scripts/rebuild/06-bundle-inventory.ts).",
+			"enums": {
+				"origin": [
+					"inherited",
+					"patched",
+					"removed",
+					"yen-owned"
+				]
+			},
+			"fields": [
+				"defined_in",
+				"key",
+				"mechanisms",
+				"origin",
+				"producer",
+				"upstream_path",
+				"upstream_value_sha256",
+				"value_sha256"
+			],
+			"file": "rows/bundle-info-plist.jsonl",
+			"id_prefix": "PLK",
+			"kind": "record",
+			"name": "bundle-info-plist"
+		},
+		{
+			"description": "One row per entitlement of the release signature or of the upstream entitlements file (scripts/rebuild/06-bundle-inventory.ts).",
+			"enums": {
+				"origin": [
+					"inherited",
+					"patched",
+					"removed",
+					"yen-owned"
+				]
+			},
+			"fields": [
+				"defined_in",
+				"key",
+				"mechanisms",
+				"origin",
+				"producer",
+				"upstream_path",
+				"upstream_value_sha256",
+				"value_sha256"
+			],
+			"file": "rows/bundle-entitlements.jsonl",
+			"id_prefix": "ENT",
+			"kind": "record",
+			"name": "bundle-entitlements"
 		}
 	]
 }
