@@ -39,6 +39,7 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
+import { isolatedOpenEnv, sharedMacTemplate } from "./lib/isolated-launch";
 import {
 	diffSnapshots,
 	type Snapshot,
@@ -211,6 +212,18 @@ function launch(
 	// open passes its own environment to the app, so start it from an empty
 	// one: the harness runs inside an agent shell whose variables (credentials,
 	// another YEN's TERMINFO and ZMX_DIR) must never reach the fixture shell.
+	// The app gets every shared-Mac redirect of the isolation record, and the
+	// launch is refused unless each points inside the fixture home
+	// (_docs/16-rebuild.md → State isolation).
+	const redirects = isolatedOpenEnv(
+		sharedMacTemplate(REPO_ROOT),
+		fixture.home,
+		{
+			P1_OUT: fixture.out,
+			YEN_P1_RUN: token,
+			ZDOTDIR: fixture.zdotdir,
+		},
+	);
 	mustRun("/usr/bin/env", [
 		"-i",
 		...CLEAN_ENV,
@@ -219,14 +232,7 @@ function launch(
 		"-n",
 		"-a",
 		app,
-		"--env",
-		`CFFIXED_USER_HOME=${fixture.home}`,
-		"--env",
-		`ZDOTDIR=${fixture.zdotdir}`,
-		"--env",
-		`P1_OUT=${fixture.out}`,
-		"--env",
-		`YEN_P1_RUN=${token}`,
+		...redirects,
 		"--stdout",
 		join(runDir, "app-stdout.log"),
 		"--stderr",
@@ -436,7 +442,7 @@ function captureRecord(
 		},
 		fixture: {
 			config: ["confirm-close-surface = false", "window-save-state = never"],
-			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp)",
+			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
 			persistent_sessions:
 				"off: the verify copy keeps sessions only when its preference is set, and this run sets none",
 			zdotdir: "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc",
