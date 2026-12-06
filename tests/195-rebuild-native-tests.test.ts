@@ -10,6 +10,7 @@ import {
 } from "../scripts/lib/rebuild-data";
 import { testsFromResults } from "../scripts/rebuild/50-native-lanes";
 import {
+	recordedSkips,
 	recordedTests,
 	report,
 } from "../scripts/rebuild/52-compare-native-lane";
@@ -27,7 +28,8 @@ import { declaredTests } from "../scripts/rebuild/lib/swift-tests";
 // committed files and git objects: the set is canonical and matches the
 // digest its generator wrote, each lane is defined by its script at the
 // reference app commit, every executed identifier traces to a declaration,
-// and the lane comparison fails on a missing, skipped, failed or empty run.
+// and the lane comparison fails on a missing, skipped, failed or empty run,
+// including a failure or skip of a test the record does not hold.
 
 const repoRoot = process.cwd();
 const SETS = {
@@ -53,6 +55,7 @@ interface LaneSummary {
 	status: "executed" | "blocked";
 	blocked_reason: string | null;
 	executed?: number;
+	counts: Record<string, number>;
 	invocations: { script: string; array: string; args: string[] }[];
 }
 
@@ -496,5 +499,84 @@ describe("the lane comparison", () => {
 		const c = compareLane(recorded, capture, lane);
 		expect(c.added).toEqual(["YENTests/New/z()"]);
 		expect(comparisonFails(c)).toBe(false);
+	});
+
+	// The plan lets a native lane pass only with zero skips, so a test the
+	// record does not hold must not fail or skip either.
+	const unrecorded = (
+		result: "failed" | "skipped",
+		reason: string,
+	): LaneCapture => {
+		const capture = passing();
+		capture.tests.push({
+			framework: "swift-testing",
+			target: "YENTests",
+			suite: "New",
+			test: "z()",
+			identifier: "YENTests/New/z()",
+			result,
+			cases: null,
+			reason,
+		});
+		return capture;
+	};
+
+	test("a new test that fails fails the lane and is named", () => {
+		const c = compareLane(recorded, unrecorded("failed", "Expectation"), lane);
+		expect(c.failed).toEqual(["YENTests/New/z()"]);
+		expect(comparisonFails(c)).toBe(true);
+	});
+
+	test("a new test that skips fails the lane and is named", () => {
+		const c = compareLane(recorded, unrecorded("skipped", "not ready"), lane);
+		expect(c.skipped).toEqual(["YENTests/New/z()"]);
+		expect(comparisonFails(c)).toBe(true);
+	});
+
+	describe("a test the reference run skipped", () => {
+		const id = "YENTests/New/z()";
+		const skips = new Map([[id, "Microphone not granted"]]);
+
+		test("may skip again for the recorded reason", () => {
+			const capture = unrecorded("skipped", "Microphone not granted");
+			const c = compareLane(recorded, capture, lane, skips);
+			expect(comparisonFails(c)).toBe(false);
+			expect(c.added).toEqual([]);
+		});
+
+		test("may pass", () => {
+			const capture = unrecorded("skipped", "Microphone not granted");
+			const last = capture.tests[capture.tests.length - 1];
+			if (last) Object.assign(last, { result: "passed", reason: null });
+			expect(comparisonFails(compareLane(recorded, capture, lane, skips))).toBe(
+				false,
+			);
+		});
+
+		test("fails when it skips for another reason", () => {
+			const capture = unrecorded("skipped", "disabled by a later change");
+			const c = compareLane(recorded, capture, lane, skips);
+			expect(c.skipped).toEqual([id]);
+			expect(comparisonFails(c)).toBe(true);
+		});
+
+		test("fails when the lane no longer holds it", () => {
+			const c = compareLane(recorded, passing(), lane, skips);
+			expect(c.missing).toEqual([id]);
+			expect(comparisonFails(c)).toBe(true);
+		});
+	});
+
+	test("the record names every reference skip of each executed lane with its reason", () => {
+		const executed = summary.lanes.filter((l) => l.status === "executed");
+		expect(executed.length).toBeGreaterThan(0);
+		for (const l of executed) {
+			const skips = recordedSkips(
+				setTexts["native-tests-not-executed"] ?? "",
+				l.name,
+			);
+			expect(skips.size).toBe(l.counts.skipped ?? 0);
+			for (const reason of skips.values()) expect(reason).toBeTruthy();
+		}
 	});
 });

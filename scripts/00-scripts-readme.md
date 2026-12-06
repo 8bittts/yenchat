@@ -159,7 +159,7 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/41-entry-coverage.ts [--format]`                            | Fails unless every universe item is cited by an acceptance row or exempted as `no-contract`, and each `EIF` row's test names what it cites                 |
 | `rebuild/50-native-lanes.ts --work <dir> --lane <name>`              | Runs one native lane on a prebuilt test bundle and reads each identifier from the result bundle; `--listing` launches nothing                              |
 | `rebuild/51-native-test-record.ts --work <dir>`                      | Writes the native test record: lanes, executed identifiers, unrun lanes and declared tests no lane ran                                                     |
-| `rebuild/52-compare-native-lane.ts --lane <name> --result <f>`       | Fails when a later lane run misses, skips or fails a recorded identifier, or is empty (`tests/195`)                                                        |
+| `rebuild/52-compare-native-lane.ts --lane <name> --result <f>`       | Fails when a later lane run misses, skips or fails a recorded identifier, fails or skips a new one, or is empty (`tests/195`)                              |
 | `rebuild/70-inventory-coverage.ts [--write] [--format]`              | Fails unless each source and bundle fact row is in exactly one inventory group with a valid disposition and acceptance (`tests/197`)                       |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
 

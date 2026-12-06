@@ -59,6 +59,7 @@ export const RETIRE_REASONS = [
 	"below-upgrade-floor",
 	"archived-code",
 	"duplicate-path",
+	"not-in-product",
 ];
 
 /** A classification row names a library pattern only when the library provides it. */

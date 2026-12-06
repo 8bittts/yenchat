@@ -517,7 +517,8 @@
 					"below-upgrade-floor",
 					"brand-rewrite",
 					"build-workaround",
-					"duplicate-path"
+					"duplicate-path",
+					"not-in-product"
 				]
 			},
 			"fields": [

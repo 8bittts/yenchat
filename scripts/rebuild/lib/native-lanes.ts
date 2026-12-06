@@ -220,14 +220,35 @@ function shortfall(
 }
 
 /**
- * Compare a later lane capture with the recorded identifiers of that lane.
+ * Where a candidate test the record does not hold as executed falls short, or
+ * null. It may pass. It may skip only where the reference run skipped the same
+ * identifier for the same reason; any other skip, and any failure, fails.
+ */
+function unrecordedShortfall(
+	got: CapturedTest,
+	referenceSkips: Map<string, string | null>,
+): keyof Comparison | null {
+	if (got.result === "passed") return null;
+	if (got.result !== "skipped") return "failed";
+	const sameSkip =
+		referenceSkips.has(got.identifier) &&
+		referenceSkips.get(got.identifier) === got.reason;
+	return sameSkip ? null : "skipped";
+}
+
+/**
+ * Compare a later lane capture with the reference record of that lane.
  * Every recorded identifier must be present and pass, with at least as many
- * parameterized cases; an empty capture or a different lane fails outright.
+ * parameterized cases. A test the reference run skipped must be present and
+ * either pass or skip for the recorded reason. A test the record does not
+ * hold may pass, and fails the lane when it fails or skips. An empty capture
+ * or a different lane fails outright.
  */
 export function compareLane(
 	recorded: CapturedTest[],
 	candidate: LaneCapture,
 	lane: string,
+	referenceSkips: Map<string, string | null> = new Map(),
 ): Comparison {
 	const out = emptyComparison();
 	out.problems.push(...captureProblems(recorded, candidate, lane));
@@ -244,9 +265,31 @@ export function compareLane(
 		if (gap) out[gap].push(want.identifier);
 	}
 	const known = new Set(recorded.map((t) => t.identifier));
-	out.added = [...seen.keys()].filter((id) => !known.has(id));
+	addUnrecorded(out, seen, known, referenceSkips);
 	for (const list of Object.values(out)) list.sort();
 	return out;
+}
+
+/** Judge the reference skips and the candidate tests the record does not hold. */
+function addUnrecorded(
+	out: Comparison,
+	seen: Map<string, CapturedTest>,
+	known: Set<string>,
+	referenceSkips: Map<string, string | null>,
+): void {
+	const unrecorded = [...seen].filter(([id]) => !known.has(id));
+	out.missing.push(
+		...[...referenceSkips.keys()].filter(
+			(id) => !known.has(id) && !seen.has(id),
+		),
+	);
+	for (const [id, got] of unrecorded) {
+		const gap = unrecordedShortfall(got, referenceSkips);
+		if (gap) out[gap].push(id);
+	}
+	out.added = unrecorded
+		.map(([id]) => id)
+		.filter((id) => !referenceSkips.has(id));
 }
 
 export function comparisonFails(c: Comparison): boolean {

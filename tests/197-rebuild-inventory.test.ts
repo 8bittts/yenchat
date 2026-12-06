@@ -114,6 +114,7 @@ describe("authored inventory on the committed data", () => {
 				"below-upgrade-floor",
 				"archived-code",
 				"duplicate-path",
+				"not-in-product",
 			].sort(),
 		);
 		const data = readInventoryData(repoRoot);
@@ -156,6 +157,29 @@ describe("authored inventory negative controls", () => {
 		expect(problems(data)).toEqual([
 			"source-files:SRC-ffffffffffff: no group matches this row",
 		]);
+	});
+
+	// A rule that names only a source root would claim every later file of
+	// that root. The mirror and the repository hold many features, so a new
+	// file there must be reported, not join the nearest group.
+	test("a new source of another tool in the repository gets no group", () => {
+		for (const [root, path] of [
+			["repo", "yen-newtool/main.swift"],
+			["mirror", "macos/Sources/Features/NewThing/New.swift"],
+		]) {
+			const data = copy(readInventoryData(repoRoot));
+			data.facts.get("source-files")?.push({
+				id: "SRC-eeeeeeeeeeee",
+				root,
+				path,
+				origin: "yen-owned",
+				mechanisms: [],
+				units: ["tool:yen-newtool:swift"],
+			});
+			expect(problems(data)).toEqual([
+				"source-files:SRC-eeeeeeeeeeee: no group matches this row",
+			]);
+		}
 	});
 
 	test("a row that two groups match is reported once per row", () => {

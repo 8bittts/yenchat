@@ -330,7 +330,8 @@ Origin stays on each fact row, so a group never restates it; the summary counts 
 - `acceptance`: IDs of acceptance rows that prove the behavior, from `entry-sessions`, `entry-workspace`, `entry-shell-cli`, `entry-privacy`, `entry-identity`, `ghostty-baseline`, `upstream-vt` or `inventory-acceptance`.
 - `drop`: the recorded decision to drop the members and its reason; required when `acceptance` is empty.
 - `pattern`: on a `replace` group only, the documented library pattern as `ESR-` release IDs or `ESC-` classification IDs whose provider is `library` or `host-callback`.
-- `retire_reason`: on a `retire` group only, one of `build-workaround`, `brand-rewrite`, `below-upgrade-floor`, `archived-code` or `duplicate-path`.
+- `retire_reason`: on a `retire` group only, one of `build-workaround`, `brand-rewrite`, `below-upgrade-floor`, `archived-code`, `duplicate-path` or `not-in-product`.
+  `not-in-product` is source the compiler reads but the shipped macOS app never runs: another platform's code or a development harness.
 - `notes`: free text, used for a review finding the group records.
 
 An inherited group with no caller still gets a disposition: `replace` when the released library provides it, `keep` when the host must own it, or `retire` with a `drop` when the rebuild does not build it.
@@ -394,6 +395,7 @@ Declarations come from the compiled mirror file, read by `lib/swift-tests.ts`; `
 A failed or skipped reference test is a baseline defect and stays in the record as it ran.
 
 `52-compare-native-lane.ts` is the Phase 3 lane gate: given a later capture of one lane, it prints one `FAIL` line per recorded `executed` identifier that is missing, skipped, failed or ran fewer parameterized cases, and fails on an empty capture or one of another lane.
+It also fails when a test the record does not hold fails or skips, and when a test the reference run skipped is missing or skips for another reason, so a lane passes with no skip the reference did not have.
 `tests/195` checks the set against its digest, the lane arguments against the scripts at `app.commit`, each `tracked` row against its overlay file at `app.commit`, and the comparison's negative controls.
 
 ```bash
