@@ -125,7 +125,12 @@ const PRIVATE_PATTERNS: [RegExp, string][] = [
 	[/\/Users\/(?!Shared\b|dev\b)[^/\s"']+/, "home path"],
 	[/\/home\/[^/\s"']+/, "home path"],
 	[/\/(?:private\/)?var\/folders\//, "machine temporary path"],
-	[/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/, "email address"],
+	// An image scale suffix (`icon_16@2x.png`) and a gettext catalog
+	// (`po/sr@latin.po`) are file names, not mailboxes.
+	[
+		/[A-Za-z0-9._%+-]+@(?![0-9]+x\.)[A-Za-z0-9-]+\.(?!po\b)[A-Za-z]{2,}/,
+		"email address",
+	],
 ];
 
 /** Home paths, temporary paths and email addresses: the same on every machine. */

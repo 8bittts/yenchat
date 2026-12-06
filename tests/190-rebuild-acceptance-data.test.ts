@@ -226,6 +226,23 @@ describe("rebuild data validator", () => {
 		).toContain("home path");
 	});
 
+	test("a committed email address fails, and a locale or image scale file name does not", () => {
+		const mail = {
+			...validRow("SMP-0001"),
+			expected: "Mails someone@example.com",
+		};
+		expect(
+			problems(validateRebuildData(fixtureRepo([mail]), NO_NAMES).findings),
+		).toContain("email address");
+		const locale = {
+			...validRow("SMP-0001"),
+			expected: "Reads po/sr@latin.po and icon_16@2x.png",
+		};
+		expect(
+			validateRebuildData(fixtureRepo([locale]), NO_NAMES).findings,
+		).toEqual([]);
+	});
+
 	test("a committed user name or host name fails", () => {
 		const ctx: PrivacyContext = {
 			userNames: ["fixtureuser"],
