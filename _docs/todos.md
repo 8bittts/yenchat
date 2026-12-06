@@ -24,35 +24,62 @@ Routine releases and vendor updates run through `/update-yen`.
 ### Build YEN directly on libghostty
 
 The target is one tracked YEN macOS app that consumes the released `libghostty-vt` C API and has one owner for each behavior.
-That API provides terminal state and input encoding.
+That API provides terminal state, render state, input encoding, selection, search and snapshots.
+It has no PTY, window, renderer, font shaping, configuration file or keybinding layer, so the host owns those. [Upstream reference host](https://github.com/ghostty-org/ghostling)
 The current `YENKit` uses Ghostty’s internal macOS surface API for rendering, input composition and process integration.
+The target stays a hypothesis until the Phase 1 single-pane result; the fallback is the tracked host on the pinned engine.
 Keep the shipping build available as the reference while proving each replacement. [Public API](https://lib.ghostty.org/vt/index.html) · [Stability promise](https://lib.ghostty.org/vt/stability.html) · [Current build](../yen-terminal/overlays/build.zig)
+
+Use the approach the released documentation describes wherever it differs from the approach YEN used before.
+At the start of each phase, read the release notes for the latest release and the guides in the documentation archive of the pinned release, so the text matches the headers YEN compiles against.
+Record the reason in the owner doc when YEN keeps its own approach. [Guides](https://lib.ghostty.org/vt/guides.html) · [Release notes](https://lib.ghostty.org/vt/release-notes.html) · [Examples](https://lib.ghostty.org/vt/example-programs.html)
 
 Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
+The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
+A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
 - [ ] Pin the reference release, app and engine commits, zmx build ID, dependency hashes, compiler, SDK and test machine.
+  Record the latest released `libghostty-vt` version beside the engine pin.
+  List every upstream commit between that release tag and the pin that touches `src/terminal`, `src/input`, `src/simd`, `src/unicode` or `include/ghostty/vt`, and give each a matrix row.
   Capture the old app running against disposable fixtures.
+  Treat a capture taken before the Phase 2 isolation proof as provisional, and repeat it after that proof.
 - [ ] Inventory the tracked overlays, whole-file replacements, patch plan, branding phases, generated Xcode targets and resources, CLI, helpers and zmx patches.
+  Include every overlay phase and its inline edits outside the patch plan.
+  Start from the reference build as well as from YEN’s changes: list every compiled source file, `Info.plist` key, entitlement and bundle resource path, and mark each as YEN-owned, patched or inherited unchanged.
+  An inherited item with no caller, test or doc still needs a behavior and an acceptance case, or a recorded decision to drop it.
   Map each to its upstream origin, YEN caller, behavior, owner, proposed disposition and acceptance case.
   Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
+- [ ] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
+  Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
+  Mark each as provided by the library, provided through a host callback, or host-owned.
+  Confirm each feature the app needs with `ghostty_build_info()` on the released XCFramework. [Optional features](https://lib.ghostty.org/vt/features.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html)
 - [ ] Enumerate every public and supported internal entry point from the manual, command catalog, owner docs, native suites and manual checks.
   Give each matrix row a stable ID, owner, fixture, expected result, reference evidence, candidate evidence and status.
   Mark automated, signed-app, hardware and human checks separately.
+  Record the identifier of every native test the reference executes, per lane.
+  Add terminal identity rows: `TERM`, the terminfo path, `TERM_PROGRAM`, the XTVERSION and device-attribute replies, and each `YEN_*` variable a shell receives.
   Track new fixes that land on the shipping branch until cutover.
   Build synthetic fixtures from supported historical formats.
   Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly.
 - [ ] Set acceptance budgets and the rollback observation window before changing the engine.
   Record cold and warm builds, a one-file UI edit, an upstream bump, patch interventions, app and DMG sizes, launch, key latency, scrolling, memory and idle CPU.
+  Add owned lines of non-product code and upstream commits triaged per bump.
+  Count the zmx build, its toolchain and its upstream source pin inside every total.
   Define repeatable workloads, host load, run counts, ranges and tolerated regressions.
+  Give each budget an owner and a numeric stop threshold.
   Report bundled tools separately from the engine.
 - [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
   Mark baseline defects and manual prerequisites explicitly.
-  Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates.
+  Build one throwaway pane on the released XCFramework in a scratch Swift package, within a fixed time box, from the upstream Swift example and reference host.
+  The reference host draws with a 2D library and does no text shaping, so it answers the wiring question only.
+  Record the pane’s owned code, missing capabilities and budget results.
+  Stop at the extracted host when a threshold fails, and record the decision here.
+  Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
@@ -60,15 +87,24 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Isolate dependency versions, Zig and Xcode caches, DerivedData, Swift packages, generated headers, module maps, resources and output directories.
   Reject absolute checkout references, symlinks into the other tree and unexpected search paths.
   For the direct build, pin the official release artifact, verify its signed checksum and record its license and architecture. [Official distribution](https://lib.ghostty.org/vt/installing.html)
+  Verify `SHA256SUMS` with minisign against upstream’s published key, then verify each file against `SHA256SUMS`, and fail closed when the signature tool is missing.
+  Use the release XCFramework and the release source tarball: never a tip build, and never the archive GitHub generates for a tag.
+  Pin the dependency tarball as well, so the library rebuilds with no network.
+  Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.
+  List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
   Use the documented signed verify copy for native interaction.
   Isolate preferences, saved windows, configuration, Keychain, clipboard, notifications, shell startup, token stores, session sockets, SSH configuration and updater feed.
+  A second macOS user does not isolate fixed `/tmp` paths, system-scope privacy grants, `/Applications/YEN.app` lookups or the update feed, so give each a virtual machine or an explicit override.
+  On a shared Mac, hash the operator’s config, Application Support and session directory before and after every run.
   Target the intended bundle and PID for automation.
   Never attach both backends as writers to one PTY or read real provider logs during a comparison.
   Compare the untouched control fixture and inspect running processes and sockets after each run.
 - [ ] Prove the isolation checks catch mistakes.
   Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
-  Require each build or audit to fail for the expected reason.
+  Aim automation at a decoy bundle and PID.
+  Write one byte to the control fixture and one to a canary outside it.
+  Require each build, audit or harness run to fail for the expected reason.
   Use fresh and incremental builds to catch stale files after a source is removed.
 - [ ] **Phase exit.** Rebuild on a clean checkout from declared inputs, record dependency and link maps, and verify that only the intended app and fixtures changed.
   Align [infrastructure](05-infrastructure.md) and [security](04-security.md), check public contracts, and run the declared gates.
@@ -79,6 +115,8 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Compile each file from one authoritative path.
   Identify inherited Swift by upstream path, revision and license.
   Preserve useful upstream fixes and document who reviews subsequent changes.
+  Pin the upstream hash of every inherited file, as the replacement manifest does for replaced files, and fail a vendor bump until each changed file has a recorded disposition.
+  Keep the Swift module name, executable name, restored class names and nib module references identical to the reference, or add a tested migration.
   Share product code between candidate backends and keep the pinned reference artifact independent.
   Update the project’s source-editing rule when the tracked host becomes authoritative.
 - [ ] Initially link the exact same arm64 engine as the reference.
@@ -89,16 +127,19 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
   Update path-dependent gates as their inputs move.
   Keep a negative test for each guard that changes.
+  State which pipeline produces public releases until cutover, and how a vendor bump or a shipping fix reaches both pipelines in one commit.
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
   Demonstrate both changes in a running verify copy without applying app overlays or rebuilding the engine.
-  Compare reference and candidate on the same engine.
+  Run every matrix row that does not depend on the VT backend against both builds on the same engine.
+  Diff the two signed bundles: `Info.plist` keys, entitlements, designated requirement, linked libraries, resource paths and App Intents metadata.
+  Removing one test file from the target, or one `Info.plist` key, must fail this exit.
   Align architecture, build instructions and affected public docs, then run the declared gates.
 
 #### Phase 4 — Prove the direct VT backend
 
-- [ ] Classify each adapter operation against the released C headers.
-  Assign one implementation to each missing capability.
+- [ ] Assign one implementation to each capability the Phase 1 classification marks as host-owned.
   Prefer existing maintained components or licensed upstream code with a documented update path.
+  Upstream’s renderer, font and process code import engine internals, so record their reuse as the extracted host, not as direct VT.
   Evaluate renderer, font shaping and accessibility reuse against a real pane before committing to their long-term maintenance.
   Assign config parsing, defaults, aliases, keybindings, reload and error reporting explicitly.
   Record the tradeoff if direct VT requires more owned code than the extracted host.
@@ -106,16 +147,42 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
   Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
   Keep parser, cell state, scrollback and protocol encoding in libghostty.
+- [ ] Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
+  **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
+  **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
+  A callback runs inside the write call on the calling thread: never write to the same terminal from one, never block, copy borrowed data, and move UI work to the main actor.
+  Set the XTVERSION, device-attribute and terminfo answers to the Phase 1 identity rows, because the library defaults differ.
+  **Rendering.** Draw from a render state in the order update, draw, clean.
+  Hold the terminal lock only for `ghostty_render_state_begin_update()`, and call `ghostty_render_state_end_update()` outside it.
+  Honor synchronized output through the render-hold callback with a host timeout, not by polling the mode.
+  Key the shaped-text cache on row identity and dirty flags, and the texture cache on image generation.
+  Read image placements from the render state only, and install the PNG decoder once at startup before another thread uses the library.
+  **Input.** Sync the key and mouse encoders from the terminal before each encode, and set the option-as-alt option again after every sync.
+  Give the mouse encoder the real surface geometry and button state, and send focus reports only while the program has enabled them.
+  Paste through `ghostty_terminal_paste()` with its reject, confirm and retry flow, and use the selection gesture API for click counts and drags.
+  **Memory and search.** Set the scrollback limits explicitly, because the default keeps about one page.
+  Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.
+  Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.
+  Tick search off the terminal lock and take the lock only to feed it. [Conventions](https://lib.ghostty.org/vt/conventions.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Rendering](https://lib.ghostty.org/vt/guide-rendering.html) · [Input](https://lib.ghostty.org/vt/guide-input.html) · [Selection](https://lib.ghostty.org/vt/guide-selection.html) · [Scrollback](https://lib.ghostty.org/vt/guide-scrollback.html) · [Images](https://lib.ghostty.org/vt/guide-images.html)
 - [ ] Compare the same workloads on both backends.
   Cover alternate screen, reflow, cursor and selection, search, links, colors, graphics, font fallback, ligatures, wide and combining characters, emoji, display scale and theme changes.
   Exercise real shell and full-screen TUI input, mouse capture, bracketed paste, keyboard layouts, dead keys, IME marked text and VoiceOver.
   Replay identical synthetic byte streams at varying chunk boundaries and compare screen, scrollback, outbound bytes and exit status.
   Verify the comparison fails on a deliberately changed cell or missing reply.
+  Replay exercises the same parser on both sides, so add host comparisons.
+  Compare captured frames at a fixed font and scale, and fail when ligatures are disabled.
+  Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
+  Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
+  Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
 - [ ] Verify which library each final executable links.
   The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
+  Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
   Reject duplicate terminal engines in the app or accidental private imports.
   Trace the zmx build from its branded Zig module and engine input digest to the bundled binary.
   Choose a supported dependency for that separate process, preserve its PTY and replay fixes, and reconcile its VT behavior with the app. [zmx build recipe](../scripts/48-vendor-zmx.sh)
+  Build zmx from the signed release source tarball at the app’s library version.
+  The stability promise covers the C ABI only, so record the Zig module and the Zig toolchain as unstable inputs with an owner.
+  A session daemon outlives the app that started it: never pass snapshot bytes between a daemon and an app unless both check the snapshot format version and fall back to replay. [Snapshots](https://lib.ghostty.org/vt/guide-snapshots.html)
   Build zmx without the generated app tree and test replay against the app’s pinned VT release.
   Exercise an upstream library update without editing product features.
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
@@ -129,8 +196,15 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Restore old split trees and a live old-version zmx session using its recorded client.
   Verify scrollback, wrapped rows, password detection on the inner PTY and rollback after the candidate writes state.
   Cover old and new zmx protocol versions, missing or unreadable client records, stale sockets, and interrupted recovery without killing a recoverable daemon.
+  Prove survival with the shell PID, the daemon PID, an unexported shell variable set before the transition, and a counter that kept counting.
+  A new shell in the same directory is not evidence.
+  Use more live sessions than the orphan adoption limit, across two windows with splits.
+  Shorten the reaper interval and grace through their preference keys, so the adoption limit and the timed end both run.
+  Killing one daemon before relaunch must fail that session’s check.
+  In a session that predates the upgrade, start a full-screen program and query XTVERSION.
   Exercise local and remote failures, mixed tabs and host discovery only on request.
-  Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
+  Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
+  Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
@@ -155,13 +229,20 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Keep engine attribution and the upstream MIT notices intact.
 - [ ] Rehearse fresh install, in-place upgrade from supported releases, Sparkle full and delta updates, interrupted update and rollback on a disposable system.
   Use separate staging assets and the real release identity there to verify macOS grants and state continuity.
+  The update delegate returns the production feed in code, so serve the staging assets by redirecting `yen.chat` inside the disposable system, and build no variant with another feed.
+  The rehearsed bundle must be byte-identical to the release candidate.
+  Start from the real previous release and quote the delta file Sparkle applied; a fallback to the full DMG is not a delta pass.
+  An archive signed with another EdDSA key must be refused.
   Exercise the installed app on the minimum supported OS without checkout resources, developer tools or a development PATH.
   Keep the check-only verify copy installer-free.
   Prove the older app can reopen user state and reattach to the same live shell.
+  Install the rollback build from the candidate, then repeat the Phase 5 survival proof.
   Use a reversible schema or a tested recovery path before shipping a state change.
+  Hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions until the observation window ends, because an older app rejects a newer version.
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
   Follow the existing desktop release process for signing, notarization, DMG, appcast and download checks.
   Keep the previous signed artifact and compatible session clients available.
+  Archive the reference build inputs and rebuild the rollback once with no network.
   For Sparkle recovery, rehearse shipping the last known-good code with a higher build number through the staging feed.
   Halt rollout on data loss, failed reattach, permission drift or a missed acceptance budget.
   Name the recovery owner and verify the restored app and state.
@@ -175,7 +256,36 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
   Update project rules, the docs map and public release surfaces to match what shipped.
   Run the declared gates and release checks, record the resulting measurements, and remove completed items from this backlog.
 
+#### Phase 7 — Sweep public surfaces and documentation, then ship
+
+Run this phase last.
+Phases 1 to 6 align the document each change touches; this phase reads every surface end to end for a statement no change flagged.
+It applies to the architecture that shipped, direct VT or the extracted host.
+
+- [ ] **Homepage and manual.** Read `app/home-client.tsx`, the manual at `/#guide`, `public/llms.txt`, `app/manifest.ts` and the social previews against the shipped build.
+  Correct every engine, renderer, build, toolchain and performance statement, including "Ghostty engine · Metal renderer" and "Ghostty renders the terminal with Metal" if the renderer changed owner.
+  Recount every public count from its manifest, and replace each screenshot and recording that shows changed UI.
+  The hero and taglines stay locked: bring the operator the proposed wording before changing one. [Public accuracy](10-gtm.md#public-accuracy-and-legal-copy)
+  Verify each changed section at desktop and mobile widths in a real browser.
+- [ ] **Legal copy and notices.** Compare the combined terms, privacy and cookie policy, `LICENSE` and the bundled notices with the shipped service map, data flows, dependencies and licenses.
+  Update the engine statement, the derived-code clause and the third-party list wherever a dependency, license, provider or data flow changed.
+  Change nothing where the comparison finds no difference, and name the surfaces compared in the commit message.
+  Keep the operator’s recorded legal decisions.
+- [ ] **Documentation.** Run `/docs` across `_docs/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, the script, test and CLI readmes, and the skill and command procedures.
+  Remove or rewrite every statement about a retired input: the generated mirror, overlay phases, brand rewrite, patch plan, vendor steps, toolchain rules and each rule-enforcement row whose guard is gone.
+  Search every tracked file for each retired path, script name, environment variable and identifier, and require zero references.
+  Review Claude project memory for entries about the retired pipeline.
+- [ ] **SEO and PSEO.** Update `lib/seo.ts`, the layout metadata and structured data, `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts`, the social preview images, and the blog sitemap, feed and post descriptions.
+  Remove each title, description, keyword and structured-data claim that names the old architecture, and search `tests/` for each phrase removed.
+  The comparison and use-case pages are retired: confirm every path in `lib/http/retired-pages.ts` still redirects, and restore a page only if the operator asks.
+  Correct a published post that describes the engine, or label it historical.
+  Keep the canonical URL, Open Graph and Twitter metadata and `index,follow` directives on every indexable page. [Public discovery](08-growth.md#public-discovery)
+- [ ] **Phase exit.** Run the declared gates, then `/ship-it` with a deploy.
+  Verify the production target by the pushed commit SHA and `READY` state.
+  Run `bun run test:prod`, check the live pages at desktop and mobile widths, and remove this plan from the backlog.
+
 ---
 ## WATCH
 
 - Check on occasion whether Ghostty has left GitHub (https://mitchellh.com/writing/ghostty-leaving-github); the `/update-yen` vendor phase breaks when it does, and `scripts/lib/upstream.sh` holds the forge plumbing.
+- Check each new `libghostty-vt` release for a renderer, font or configuration library with a stability promise; one reopens direct VT if the migration stopped at the extracted host.
