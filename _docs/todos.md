@@ -143,6 +143,10 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   The rows show that only a guest isolates the install location, system privacy grants and the clipboard, and that a shared Mac is also unsafe for the keychain item, ssh configuration and the release preference domain.
   `YEN_CONFIG_PATH` redirects the engine's config load, and the shared-Mac hash list covers every root the rows name.
   No host is chosen and no run has used these rows yet.
+  A Lima `macos-27` guest on the second Mac is evaluated: with 3 CPUs, 4 GiB and no host mounts it uses about 50 GiB of host disk with the image cache, and boots to a shell in 30 seconds.
+  It downloads, verifies and installs the signed 1.313 app without a person, and the host captures its display with `limactl screenshot`.
+  It boots to the login window with no GUI session, so no app shows a window until the guest password is typed by a person or used inside the guest to turn on auto-login; that decision is open.
+  With the template display it opens a window on the host screen, and the 8 GiB host reached the warning memory-pressure level. [Guest evaluation](16-rebuild.md#disposable-macos-guest)
 - [ ] Prove the isolation checks catch mistakes.
   Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
   Aim automation at a decoy bundle and PID.

@@ -666,3 +666,46 @@ What the rows show:
 ```bash
 bun scripts/rebuild/14-state-isolation.ts --check
 ```
+
+## Disposable macOS guest
+
+`rebuild/guest/evaluation.json` records what a Lima macOS guest on the operator's second Mac can do as the disposable system of Phase 2: the template defaults, the image size, the host's disk, memory, swap and load before, during and after, the time of each stage, and each capability as worked, partly, failed or not tried.
+The record names hosts only as `second-mac` and `main-mac`, and holds no host name, user name, home path, IP address or password.
+`17-guest-evaluation.ts` validates it, fails on a missing capability, a result that contradicts its evidence label and any private token, and writes one `GST` row per capability; `tests/205` runs a negative control for each failure.
+Pass the SSH user and host names with `--forbid`, so the check refuses them without storing them.
+
+```bash
+bun scripts/rebuild/17-guest-evaluation.ts --check --forbid <ssh-user>,<host>
+```
+
+### Create, start, stop and delete
+
+Run each command on the guest's host; a non-interactive SSH shell has no Homebrew `PATH`, so call `/opt/homebrew/bin/limactl`.
+`create` downloads the 25.6 GB restore image named by the `macos-27` template into Lima's cache and runs the macOS installer, which took about 12 minutes on the second Mac.
+
+```bash
+limactl create --name yen-rebuild --cpus 3 --memory 4 --disk 64 --mount-none --tty=false template:macos-27
+limactl start --tty=false yen-rebuild
+limactl shell --workdir / yen-rebuild <command>
+limactl screenshot yen-rebuild -o shot.png
+limactl stop --tty=false yen-rebuild
+limactl delete --tty=false yen-rebuild
+```
+
+`--mount-none` keeps every host folder out of the guest; the template otherwise mounts the host home read-only.
+`delete` removes the instance and its disk; the image stays in Lima's cache until `limactl prune`.
+The guest user's generated password is in a file in the guest home; it stays in the guest and never enters a log, a record or this repository.
+
+### What works
+
+- `limactl shell` reaches macOS 27.2 about 30 seconds after `start`, with network access and about 35 GiB free in a 64 GiB disk.
+- The released DMG downloads in the guest, matches the SHA-256 in `public/stable/version.json`, passes Gatekeeper as notarized Developer ID, and installs into `/Applications` without `sudo`.
+- `limactl screenshot` captures the guest display from the host while the template display is on.
+
+### What does not
+
+- The guest boots to the login window with no auto-login, so no GUI session exists: `open` fails with launchd error 125, no app window appears, and in-guest `screencapture` fails.
+  Starting a session needs the guest password, typed by a person or used inside the guest to turn on auto-login.
+- With the template display, the hostagent opens a window on the host screen and comes to the front; `video.display: none` avoids the window but leaves nothing to capture.
+- With 4 GiB for the guest, the 8 GiB host reached the warning memory-pressure level and grew its swap; the host stayed usable over SSH.
+- The first-launch dialogs and privacy prompts of YEN 1.313 are not measured, because they need a GUI session.
