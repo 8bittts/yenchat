@@ -158,7 +158,7 @@ ssh runs `LocalCommand` only after it authenticates, so the CLI passes `PermitLo
   It writes it again before every retry and at least every 10 seconds of a wait, because the engine clears a report after 15 seconds.
 - The `LocalCommand` that ssh runs after it signs in also writes `ESC ] 9;4;0 BEL` (`/usr/bin/printf`, with the same strict scratch-path rule as the marker), so the mark clears the moment the session is back, while the CLI itself is still blocked on ssh.
   The CLI's exit trap clears it on every other way out: Ctrl-C, a hang-up, a failure class that stops, the session gone.
-- While ssh waits before sign-in after a mark, as under a Tailscale `check` that holds sign-in for up to 30 minutes, `lib/sessions-remote-watch.sh` writes the mark again every 10 seconds until the `LocalCommand` marker appears, and clears it once more if sign-in came while it wrote.
+- While ssh waits before sign-in after a mark, as under a Tailscale `check` that holds sign-in for up to 30 minutes, `yen-cli/lib/sessions-remote-watch.sh` writes the mark again every 10 seconds until the `LocalCommand` marker appears, and clears it once more if sign-in came while it wrote.
   A denied check (17) stops like any other failure class, so the exit trap clears the mark.
 - The app reads the report only for a remote pane.
   The tab accessory recomputes when the tree or a pane's `$progressReport` changes, and the sidebar row on its existing progress-report refresh; nothing polls or reads processes.

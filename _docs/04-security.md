@@ -342,7 +342,7 @@ The mechanics live in [01-architecture.md](01-architecture.md) → Persistent se
   A blocked connection fails ssh's `ConnectTimeout=10` and shows as unreachable (exit 10).
 - With Tailscale SSH on the peer, the policy's `ssh` rules (`accept`, or `check` with periodic reauthentication) decide who signs in as which user ([Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh)).
   Tailscale SSH on a macOS peer runs each command under macOS `login`, which exits 0 whatever the command's status was (Tailscale issue 18256), so the peer reports its status in-band ([01-architecture.md](01-architecture.md) → Remote attach).
-- Under a `check` rule whose approval is due, Tailscale SSH holds sign-in for up to 30 minutes and sends an approval link in an auth banner; `yen sessions list --host` stops at that banner with exit 17 (`REMOTE_EXIT_CHECK_REQUIRED`, `lib/sessions-remote-watch.sh`) and never prints the link, and an attach shows it only in the user's own pane.
+- Under a `check` rule whose approval is due, Tailscale SSH holds sign-in for up to 30 minutes and sends an approval link in an auth banner; `yen sessions list --host` stops at that banner with exit 17 (`REMOTE_EXIT_CHECK_REQUIRED`, `yen-cli/lib/sessions-remote-watch.sh`) and never prints the link, and an attach shows it only in the user's own pane.
   YEN never opens the link and never answers the server: the user approves in a browser after running `ssh <target>`, and a denied or expired check fails sign-in like any refusal.
 - The Tailscale app can open its own approval page in the connecting Mac's default browser.
 - SSH checks the host key before authentication, but the authenticated server still controls the banner text and link destination.

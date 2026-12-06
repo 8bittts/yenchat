@@ -91,8 +91,9 @@ function GetStartedSection() {
 				<li>Open YEN from Applications.</li>
 				<li>
 					Choose YEN &gt; Check for Updates. If YEN is up to date, a brief
-					notice appears beside the window buttons in the title bar. If the
-					check fails, click Retry. Automatic checks are optional.
+					notice appears beside the window buttons. When there is no visible
+					terminal title bar, look in the macOS menu bar. If the check fails,
+					click Retry. Automatic checks are optional.
 				</li>
 			</Steps>
 			<p id="requirements" className="text-body">
