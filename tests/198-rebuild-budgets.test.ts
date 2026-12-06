@@ -34,6 +34,7 @@ import {
 	applyUserCache,
 	codeLines,
 	committedFindings,
+	declaredHarness,
 	deriveBudgets,
 	fileDigest,
 	gitEarlierVersion,
@@ -172,8 +173,18 @@ describe("rebuild acceptance budgets: committed data", () => {
 				fileDigest(repoRoot),
 				(p) => readFileSync(join(repoRoot, p), "utf8"),
 				gitEarlierVersion(repoRoot),
+				declaredHarness(repoRoot),
 			),
 		).toEqual([]);
+		// Without the recount's declaration a code change to 82 fails the file.
+		expect(
+			runFileFindings(
+				readRunFiles(repoRoot),
+				fileDigest(repoRoot),
+				(p) => readFileSync(join(repoRoot, p), "utf8"),
+				gitEarlierVersion(repoRoot),
+			).some((f) => f.includes("changed after the runs")),
+		).toBe(true);
 	});
 
 	test("every budget the plan sentence names has a row, and tools and zmx have their own", () => {

@@ -359,6 +359,11 @@ export function otherCpuMaxFrom(stderr: string): number {
 	return values.length > 0 ? Math.max(...values) : Number.NaN;
 }
 
+/** Every other-work value the watchdog printed, in percent of one core. */
+export function otherCpuPollsFrom(stderr: string): number[] {
+	return [...stderr.matchAll(/^BUDGET_OTHER (\d+)/gm)].map((m) => Number(m[1]));
+}
+
 /** The lowest free disk (KiB) the watchdog printed, or NaN when it printed none. */
 export function diskTroughFrom(stderr: string): number {
 	const values = [...stderr.matchAll(/^BUDGET_FREE_KB (\d+)$/gm)].map((m) =>

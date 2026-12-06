@@ -30,6 +30,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
+import { limitersFrom, type Summaries } from "./lib/budget-build-limiters";
 import {
 	DISK_FLOOR_EXIT,
 	DISK_FLOOR_KB,
@@ -37,13 +38,13 @@ import {
 	diskFreeKb,
 	diskTroughFrom,
 	finishRun,
-	limiterFrom,
 	loadMaxFrom,
 	mustSpawn,
 	newRun,
 	nowMs,
 	type Options,
 	otherCpuMaxFrom,
+	otherCpuPollsFrom,
 	parseOptions,
 	type Sampler,
 	type SamplerSummary,
@@ -51,7 +52,7 @@ import {
 	startSampler,
 	writeRunFile,
 } from "./lib/budget-host";
-import { type BudgetRun, EDIT_FILE, type Limiter } from "./lib/budget-model";
+import { type BudgetRun, EDIT_FILE } from "./lib/budget-model";
 import {
 	argValue,
 	checkWorkDir,
@@ -113,15 +114,14 @@ interface Ctx {
 /**
  * The build family's host gates. The 1-minute load is recorded, not gated:
  * on a shared Mac other light work keeps it near 4, and a build alone drives
- * it past 12. Other work (CPU outside this script's process tree) gates
- * instead. The disk floor may go down to 8 GiB for this family only.
+ * it past 12. Other work (CPU outside this script's process tree) gates the
+ * start instead, and is only recorded during a run. The disk floor may go
+ * down to 8 GiB for this family only.
  */
 interface Gate {
 	floorKb: number;
 	/** Other work, mean over 15 s, at most this before a run starts. */
 	startOtherMax: number;
-	/** Other work at any 3 s poll during a run above this drops the run. */
-	dropOtherMax: number;
 }
 
 const MIN_FLOOR_GIB = 8;
@@ -140,44 +140,11 @@ function gateFrom(args: string[]): Gate {
 	return {
 		floorKb: Math.round(floorGib * GIB_KB),
 		startOtherMax: num("--start-other-cpu", 300),
-		dropOtherMax: num("--max-other-cpu", 400),
 	};
 }
 
 /** The watchdog stopped a step at the disk floor; the family stops and keeps its runs. */
 class DiskFloorStop extends Error {}
-
-/** Commands the build steps start, so a limiter never names another program on the host. */
-const BUILD_PROCESSES = [
-	"zig",
-	"build",
-	"swift-frontend",
-	"swift-driver",
-	"swiftc",
-	"xcodebuild",
-	"XCBBuildService",
-	"clang",
-	"ld",
-	"libtool",
-	"lipo",
-	"ibtool",
-	"actool",
-	"codesign",
-	"bash",
-	"perl",
-	"python3",
-	"git",
-	"tar",
-	"rsync",
-	"ditto",
-	"cp",
-	"sed",
-	"awk",
-	"grep",
-	"find",
-	"msgfmt",
-	"bun",
-];
 
 /** The rows that need a zmx build, blocked together when zmx cannot fetch. */
 const ZMX_KEYS = [
@@ -374,6 +341,8 @@ interface StepResult {
 	loadMax: number;
 	/** The most CPU outside the step's own process tree at any poll. */
 	otherMax: number;
+	/** Every other-work poll of the step, for the run's mean. */
+	otherPolls: number[];
 	/** The lowest free disk (KiB) at any poll. */
 	freeMin: number;
 }
@@ -413,6 +382,7 @@ function timed(
 		summary,
 		loadMax: loadMaxFrom(result.stderr),
 		otherMax: otherCpuMaxFrom(result.stderr),
+		otherPolls: otherCpuPollsFrom(result.stderr),
 		freeMin: diskTroughFrom(result.stderr),
 	};
 }
@@ -686,8 +656,6 @@ function bumpSteps(ctx: Ctx, i: number, sample: boolean): StepResult {
 
 // ---------------------------------------------------------------- runs
 
-type Summaries = Record<string, SamplerSummary | null>;
-
 /** Run two independent steps, in the given order on even runs and reversed on odd ones. */
 function pair<A, B>(i: number, a: () => A, b: () => B): [A, B] {
 	if (i % 2 === 0) {
@@ -742,6 +710,11 @@ function oneRun(
 	);
 	r.load_max = Math.max(...steps.map((x) => x.loadMax));
 	r.other_cpu_max = Math.max(...steps.map((x) => x.otherMax));
+	const polls = steps.flatMap((x) => x.otherPolls);
+	r.other_cpu_mean =
+		polls.length > 0
+			? Math.round(polls.reduce((s, v) => s + v, 0) / polls.length)
+			: Number.NaN;
 	r.disk_free_trough_kb = Math.min(...steps.map((x) => x.freeMin));
 	const s = (x: StepResult) => Math.round(x.seconds * 1000) / 1000;
 	r.values = {
@@ -780,49 +753,6 @@ function oneRun(
 	return { run: r, summaries };
 }
 
-/** Top-tier (performance) cores of the reference Mac, from reference.json. */
-const PERFORMANCE_CORES = 6;
-
-/**
- * The background beside a step, in generic words: how many processes outside
- * the build held about a full core, and how many top-tier cores that left.
- * No process name is recorded, because the repository is public.
- */
-function backgroundNote(summary: SamplerSummary): string {
-	const outside = summary.top.filter(
-		(t) => !BUILD_PROCESSES.includes(t.command),
-	);
-	const full = outside.filter((t) => t.cpu_percent_mean >= 80).length;
-	const some = outside.filter(
-		(t) => t.cpu_percent_mean >= 10 && t.cpu_percent_mean < 80,
-	).length;
-	return `background: ${full} process(es) outside the build at about a full core and ${some} more above 10%, so the build had ${Math.max(0, PERFORMANCE_CORES - full)} of the ${PERFORMANCE_CORES} top-tier performance cores free`;
-}
-
-function limitersFrom(summaries: Summaries): Record<string, Limiter> {
-	const out: Record<string, Limiter> = {};
-	for (const [key, summary] of Object.entries(summaries)) {
-		if (!summary) continue;
-		const l = limiterFrom(summary, BUILD_PROCESSES);
-		out[key] = {
-			limiter: `${l.limiter}; ${backgroundNote(summary)}`,
-			evidence: l.evidence,
-		};
-	}
-	const total = (key: string, parts: string[]) => {
-		const named = parts.map((p) => out[p]).filter((l): l is Limiter => !!l);
-		if (named.length !== parts.length) return;
-		out[key] = {
-			limiter: `the sum of its parts: ${parts.map((p, n) => `${p}: ${named[n]?.limiter}`).join("; ")}`,
-			evidence: named.map((l) => l.evidence).join(" | "),
-		};
-	};
-	total("build-cold-total", ["build-cold-app", "build-cold-zmx"]);
-	total("build-warm-total", ["build-warm-app", "build-warm-zmx"]);
-	total("bump-total", ["bump-engine-steps", "build-cold-zmx"]);
-	return out;
-}
-
 /** The probe run (unreported, sampled) first, then the reported runs; a smoke run samples its one run. */
 function allRuns(
 	ctx: Ctx,
@@ -837,12 +767,14 @@ function allRuns(
 	const runs: BudgetRun[] = [];
 	let summaries: Summaries = {};
 	let lowestFree = freeBefore;
-	let counted = 0;
 	let stopped: string | null = null;
 	const wanted = ctx.opts.runs + (probe ? 1 : 0);
 	const deadline = Date.now() + TIME_BOX_MS;
-	for (let i = 0; counted < wanted && Date.now() < deadline; i++) {
-		const reported = !(probe && counted === 0);
+	// Run 0 is the probe by position. Other work is recorded, not judged
+	// (lib/budget-recount.ts, rule other-work-recorded): no run is dropped for
+	// it, so a row's noise shows in its range against its tolerance.
+	for (let i = 0; i < wanted && Date.now() < deadline; i++) {
+		const reported = !(probe && i === 0);
 		const sample = !reported || ctx.opts.smoke;
 		const attempt = gatedRun(ctx, i, reported, sample);
 		if ("stop" in attempt) {
@@ -851,10 +783,7 @@ function allRuns(
 		}
 		runs.push(attempt.run);
 		lowestFree = Math.min(lowestFree, diskFreeKb(ctx.root));
-		if (keepsRun(ctx, attempt.run)) {
-			if (sample) summaries = attempt.summaries;
-			counted++;
-		}
+		if (sample) summaries = attempt.summaries;
 	}
 	return { runs, summaries, lowestFree, stopped };
 }
@@ -886,15 +815,6 @@ function gatedRun(
 	}
 }
 
-/** Count a run, or keep it for the record with errors=1 so it repeats. */
-function keepsRun(ctx: Ctx, run: BudgetRun): boolean {
-	const noise = otherWork(run, ctx.gate.dropOtherMax);
-	if (ctx.opts.smoke || !noise) return true;
-	run.errors += 1;
-	run.receipt += ` dropped=${noise}`;
-	return false;
-}
-
 /** The time box from the first run; rows short of 5 runs then become inconclusive. */
 const TIME_BOX_MS = 75 * 60 * 1000;
 
@@ -917,20 +837,6 @@ function startGate(ctx: Ctx): { other: number; stop: string | null } {
 		other = sampleOtherWork(15);
 	}
 	return { other, stop: null };
-}
-
-/**
- * Why a run must be dropped, or null: other work (the CPU outside the step's
- * process tree) above the limit at any 3 s poll. The 1-minute load is kept
- * at the start and end of every run but not judged, because the build alone
- * drives it past 12 and other light work keeps it near 4.
- */
-function otherWork(run: BudgetRun, limit: number): string | null {
-	const other = run.other_cpu_max;
-	if (other === undefined || !Number.isFinite(other))
-		return "no-other-work-sample";
-	if (other > limit) return `other-work-${other}pct-above-${limit}pct`;
-	return null;
 }
 
 function main(): void {
@@ -986,7 +892,7 @@ function main(): void {
 	const usedKb = freeBefore - lowestFree;
 	const notes = [
 		`Disk floor ${gib(gate.floorKb)} GiB for this family; a run starts only with ${gib(diskNeededKb(ctx))} GiB free (floor, a ${gib(RUN_PEAK_KB)} GiB peak and 0.5 GiB), and each run records free disk at its start and its lowest point.`,
-		`Start gate: other work (CPU outside this script's process tree) at most ${gate.startOtherMax}% of one core over 15 s; a run with more than ${gate.dropOtherMax}% at any 3 s poll is dropped and repeated. The 1-minute load is recorded at the start and end of each run, not gated.`,
+		`Start gate: other work (CPU outside this script's process tree) at most ${gate.startOtherMax}% of one core over 15 s. During a run other work is recorded every 3 s (mean and peak) and drops no run. The 1-minute load is recorded at the start and end of each run, not gated.`,
 		`Peak scratch disk use about ${Math.round(usedKb / 1024)} MiB (df free space before minus the lowest after any run).`,
 		"The first run fetches the engine's Zig packages; later runs keep zig-pkg, so no reported run times a download.",
 		"zmx is built in a scratch path, not the fixed path 48-vendor-zmx.sh uses for a reproducible output digest, so its output digest is not compared with the pin.",

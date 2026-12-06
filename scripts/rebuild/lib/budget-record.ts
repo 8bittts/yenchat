@@ -239,6 +239,16 @@ export function applySwiftCompiler(rows: Row[]): Row[] {
 	});
 }
 
+/** Run file path → the harness digest a committed recount declares it was taken with. */
+export function declaredHarness(repoRoot: string): Map<string, string> {
+	const recount = readRecount(repoRoot);
+	return recount
+		? new Map([
+				[recount.record.source.path, recount.record.source.harness_sha256],
+			])
+		: new Map();
+}
+
 function readRecount(
 	repoRoot: string,
 ): { record: Recount; text: string } | null {
@@ -471,14 +481,7 @@ export function deriveBudgets(
 				digest,
 				(p) => readFileSync(join(repoRoot, p), "utf8"),
 				gitEarlierVersion(repoRoot),
-				recount
-					? new Map([
-							[
-								recount.record.source.path,
-								recount.record.source.harness_sha256,
-							],
-						])
-					: new Map(),
+				declaredHarness(repoRoot),
 			),
 			...userCacheFindings(userCache?.scan ?? null, digest, files.has("build")),
 			...recountFindings(recount?.record ?? null, files, digest),
