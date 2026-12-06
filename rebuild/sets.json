@@ -409,7 +409,7 @@
 				"suite"
 			],
 			"file": "rows/entry-native-suites.jsonl",
-			"id_prefix": "ENT",
+			"id_prefix": "ENS",
 			"kind": "record",
 			"name": "entry-native-suites"
 		},

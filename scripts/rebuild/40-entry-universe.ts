@@ -481,7 +481,7 @@ function extractSuites(tree: SourceTree): Row[] {
 		.list(SWIFT_TESTS)
 		.filter((p) => p.endsWith(".swift"))) {
 		for (const suite of suiteNames(tree.read(path))) {
-			const id = `ENT-${idKey(suite)}`;
+			const id = `ENS-${idKey(suite)}`;
 			if (seen.has(id)) throw new Error(`suite ${suite} declared twice`);
 			seen.add(id);
 			rows.push({
@@ -592,7 +592,7 @@ export const UNIVERSE_SETS: UniverseSet[] = [
 	{
 		name: "entry-native-suites",
 		file: "rows/entry-native-suites.jsonl",
-		prefix: "ENT",
+		prefix: "ENS",
 		extract: extractSuites,
 	},
 	{
