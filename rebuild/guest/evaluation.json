@@ -4,7 +4,7 @@
 			"evidence": "executed",
 			"id": "shell-access",
 			"needs_person": false,
-			"observed": "limactl shell reached the guest 30 s after limactl start; SSH answered at 29 s with a host key Lima pinned itself",
+			"observed": "limactl shell reached the guest 30 s after the first limactl start; SSH answered at 29 s with a host key Lima pinned itself",
 			"result": "worked"
 		},
 		{
@@ -18,7 +18,7 @@
 			"evidence": "executed",
 			"id": "isolated-from-host",
 			"needs_person": false,
-			"observed": "created with --mount-none: lima.yaml has mounts null, so the guest sees no host folder; the guest user and home are the guest's own",
+			"observed": "created with --mount-none: lima.yaml has mounts null; the guest shows a My Shared Files virtiofs volume that lists 0 entries; the guest user and home are the guest's own",
 			"result": "worked"
 		},
 		{
@@ -37,51 +37,72 @@
 		},
 		{
 			"evidence": "executed",
+			"id": "lima-ready-with-login",
+			"needs_person": false,
+			"observed": "with auto-login on, 5 of 7 boots failed limactl start at its timeout (did not receive an event with the running status): Lima's boot daemon found /Volumes/cidata before the user session finished mounting it and could not exec lima-guestagent; the VM and limactl shell still worked, and launchctl kickstart -k system/io.lima-vm.lima-macos-init through guest sudo (scripts/rebuild/18-guest-setup.ts --kickstart) finished the boot scripts",
+			"result": "partly"
+		},
+		{
+			"evidence": "executed",
 			"id": "gui-session",
+			"needs_person": false,
+			"observed": "a guest-side script turned on auto-login with the guest's generated password, which never left the guest: sysadminctl -autologin set takes it only as an argument and returned SACSetAutoLoginPassword error 22 with no /etc/kcpassword, so the script wrote the encoded /etc/kcpassword (root, mode 600) and autoLoginUser itself; after a restart /dev/console belongs to the guest user and launchctl print gui/501 reports a login session",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "session-stays-unlocked",
+			"needs_person": false,
+			"observed": "display sleep (10 min) locked the first session (kLWLockFromDisplayDim) and loginwindow then kept autoLoginUserScreenLocked, so every later auto-login came up locked; a guest built with a RunAtLoad LaunchAgent holding caffeinate -dimsu before its first login stayed unlocked across two restarts (CGSSessionScreenIsLocked absent)",
+			"result": "worked"
+		},
+		{
+			"evidence": "executed",
+			"id": "first-login-setup-cleared",
 			"needs_person": true,
-			"observed": "the guest boots to the login window with no auto-login: /dev/console owned by root, launchctl print gui/501 returns 125 (domain does not support specified action), sudo -n asks for a password",
+			"observed": "at every auto-login UserAccountUpdater's MiniBuddyLauncher opens Setup Assistant (launch reason 13, Sign In to Your Apple Account) over the desktop, even with 16 com.apple.SetupAssistant DidSee keys set before the first login; quitting its process ended the login session; clearing it needs a click",
 			"result": "failed"
 		},
 		{
 			"evidence": "executed",
 			"id": "app-window",
-			"needs_person": true,
-			"observed": "open -a TextEdit from limactl shell fails: Launch failed, OSLaunchdErrorDomain 125, because no GUI session exists; no TextEdit process",
-			"result": "failed"
+			"needs_person": false,
+			"observed": "open -a TextEdit from limactl shell in a logged-in guest started TextEdit, and CGWindowListCopyWindowInfo inside the guest listed a 586x488 on-screen TextEdit window; the host screenshot showed Setup Assistant in front of it",
+			"result": "worked"
 		},
 		{
 			"evidence": "executed",
 			"id": "host-screen-capture",
 			"needs_person": false,
-			"observed": "limactl screenshot yen-rebuild -o shot.png on the host wrote a 3840x2480 PNG of the guest display showing the login window; it fails with display none (VM has no display configured)",
+			"observed": "limactl screenshot yen-rebuild -o shot.png on the host wrote a 3840x2480 PNG of the guest display (login window, lock screen or Setup Assistant); it fails with display none (VM has no display configured)",
 			"result": "worked"
 		},
 		{
 			"evidence": "executed",
 			"id": "guest-screen-capture",
 			"needs_person": true,
-			"observed": "screencapture -x inside the guest from limactl shell: could not create image from display (no GUI session, and a session would need a Screen Recording grant)",
+			"observed": "screencapture -x inside the guest fails with could not create image from display, from limactl shell and from a LaunchAgent inside the GUI session; no Screen Recording grant was given and none was forced",
 			"result": "failed"
 		},
 		{
 			"evidence": "executed",
 			"id": "headless-host",
 			"needs_person": false,
-			"observed": "with the template display the hostagent registers as a foreground app and opens a window on the host screen; with video.display none the guest boots in 13 s with SSH and no host window, but has no display to capture",
-			"result": "partly"
+			"observed": "with the template display the hostagent opens a Lima: yen-rebuild window on the host screen and becomes the front app; with video.display none the guest boots in 12 s with SSH but auto-login does not happen (console owned by _windowserver), open fails with launchd error 125 and limactl screenshot has no display",
+			"result": "failed"
 		},
 		{
 			"evidence": "executed",
 			"id": "yen-download-verified",
 			"needs_person": false,
-			"observed": "curl in the guest fetched yen-1313.dmg (53019249 bytes); shasum -a 256 equals public/stable/version.json; curl set no quarantine attribute",
+			"observed": "curl in the guest fetched yen-1313.dmg (53019249 bytes) in 1 s; shasum -a 256 equals public/stable/version.json; curl set no quarantine attribute",
 			"result": "worked"
 		},
 		{
 			"evidence": "executed",
 			"id": "yen-gatekeeper",
 			"needs_person": false,
-			"observed": "spctl -a -vv -t exec on the installed app: accepted, source=Notarized Developer ID; codesign --verify --deep --strict exit 0; no quarantine attribute on the app",
+			"observed": "spctl -a -vv -t exec on the installed app: accepted, source=Notarized Developer ID; codesign --verify --deep --strict exit 0; no Gatekeeper dialog because the download had no quarantine attribute",
 			"result": "worked"
 		},
 		{
@@ -94,23 +115,23 @@
 		{
 			"evidence": "executed",
 			"id": "yen-launch-window",
-			"needs_person": true,
-			"observed": "open -a YEN.app fails with Launch failed (launchd 125); the executable run directly stays alive 10 s but logs an NSXPCSharedListener endpoint error and shows no window without a GUI session",
-			"result": "failed"
+			"needs_person": false,
+			"observed": "open -a /Applications/YEN.app in the logged-in guest started yen with a login child process, and the guest window list showed an 800x698 on-screen YEN window; the host screenshot showed Setup Assistant in front of it",
+			"result": "worked"
 		},
 		{
 			"evidence": "executed",
 			"id": "yen-state-written",
 			"needs_person": false,
-			"observed": "the direct run wrote Application Support/com.yenchat.yen/config.yen (4 KB) and no com.yenchat.yen preferences domain; a run inside a GUI session is not measured",
-			"result": "partly"
+			"observed": "after launch: com.yenchat.yen.plist (229 bytes; keys CustomYENIconBuild, NSQuitAlwaysKeepsWindows, SUHasLaunchedBefore, dictationTranslateTargetLanguage), Application Support/com.yenchat.yen/config.yen (4 KB) and the .local/state/yen folder",
+			"result": "worked"
 		},
 		{
-			"evidence": "unverified",
+			"evidence": "executed",
 			"id": "first-launch-dialogs",
 			"needs_person": true,
-			"observed": "no GUI session existed, so no first-launch dialog, onboarding window or privacy prompt could appear; Gatekeeper raised no prompt because the download carried no quarantine attribute",
-			"result": "not-tried"
+			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window whose requester was not identified; no script answers either, and no TCC change was made",
+			"result": "failed"
 		}
 	],
 	"hosts": {
@@ -127,9 +148,10 @@
 	},
 	"instance": {
 		"cpus": 3,
-		"disk_actual_gib": 26.1,
+		"disk_actual_gib": 28.5,
 		"disk_gib": 64,
 		"display": "default",
+		"guest_setup": "before the first login a guest-side script writes the Setup Assistant DidSee keys, a caffeinate LaunchAgent, the encoded kcpassword and autoLoginUser; the guest password is read and used only inside the guest",
 		"image_cache_gib": 23.8,
 		"memory_gib": 4,
 		"mounts": "none",
@@ -150,11 +172,11 @@
 	},
 	"measurements": {
 		"after": {
-			"disk_free_gib": 109,
-			"load_1m": 3.86,
-			"memory_free_percent": 68,
+			"disk_free_gib": 107,
+			"load_1m": 6.99,
+			"memory_free_percent": 70,
 			"pressure_level": 1,
-			"swap_used_mib": 3616
+			"swap_used_mib": 2846
 		},
 		"before": {
 			"disk_free_gib": 162,
@@ -175,7 +197,15 @@
 			"macos": "27.2.1",
 			"memory_gib": 8
 		},
-		"note": "memory_free_percent during is the lowest 15-second sample while the guest ran; pressure_level is kern.memorystatus_vm_pressure_level (1 normal, 2 warning, 4 critical)"
+		"idle": {
+			"disk_free_gib": 107,
+			"load_1m": 3.42,
+			"memory_free_percent": 28,
+			"pressure_level": 2,
+			"swap_used_mib": 2976,
+			"vm_cpu_percent": "21-61"
+		},
+		"note": "during is the lowest 15-second sample while the guest booted; idle is the median of four 30-second samples with the guest logged in and YEN running; pressure_level is kern.memorystatus_vm_pressure_level (1 normal, 2 warning, 4 critical)"
 	},
 	"stages": [
 		{
@@ -217,8 +247,20 @@
 		{
 			"name": "dmg-download-in-guest",
 			"seconds": 1
+		},
+		{
+			"name": "recreate-from-cached-image",
+			"seconds": 254
+		},
+		{
+			"name": "start-with-auto-login-ready",
+			"seconds": 41
+		},
+		{
+			"name": "start-with-auto-login-boot-race-timeout",
+			"seconds": 120
 		}
 	],
 	"verdict": "can-partly",
-	"verdict_reason": "The guest installs, boots, reaches the network, verifies and installs the signed 1.313 app without a person, keeps host folders out and lets the host capture its display; it cannot launch an app or show a window without a GUI session, which needs the guest password typed by a person or used inside the guest to turn on auto-login, and with the template display it opens a window on the host screen."
+	"verdict_reason": "Without a person the guest installs, boots, keeps host folders out, verifies and installs the signed 1.313 app, logs in with auto-login set from the guest password inside the guest, launches YEN with a window and records its state; a person is still needed to clear Setup Assistant, which covers every window at each login, and to answer the Accessibility prompt, the guest cannot capture its own screen without a grant, and the run needs a window on the host screen"
 }
