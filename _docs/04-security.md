@@ -68,6 +68,7 @@ Per-bump assessments live in the vendor commit messages, not here.
 | `window-save-state` | `always` | `default` | [SAFE] Idempotent patch |
 | `copy-on-select` (macOS) | `both`; Settings can write `false`; the legacy value `true` also resolves to `both` | `primary`, and `true` resolves to `primary` | [SAFE] `05-detect-failures.sh` asks the built binary what `true` resolves to |
 | `scrollbar` (macOS) | `system`; Settings can write `never` | `system` | [SAFE] Visibility policy only, never a scroller-style control |
+| `macos-titlebar-style` (macOS 14 and later) | `tabs` | `transparent` | [SAFE] Idempotent patch (`workspace-titlebar-default`); an explicit value overrides it |
 | `notify-on-command-finish` | `never`; Settings can write `unfocused` or `always` | `never` | [WATCH] `.claude/hooks/notify-complete.sh` self-suppresses only on `always` above threshold, so `unfocused` needs physical smoke for build-like workflows |
 | Quick Terminal keybind | `Ctrl + Backtick` (global) | none | [WATCH] Conflicts if upstream adds a default `toggle_quick_terminal` bind |
 | Shift + Enter | sends `\r` | raw escape sequence | [WATCH] Remove the injection if upstream adds first-class behavior |
@@ -154,7 +155,8 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | Every keybind action through AppleScript `perform action` and App Intents | Opted out | YEN's action policy accepts only its allowlist ([12-commands.md](12-commands.md)) |
 
 Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
-The table holds the deviations this document already records; the rebuild's Phase 1 inventory compares YEN with a pristine Ghostty build to complete it ([todos.md](todos.md)).
+The table holds the operator's recorded answers.
+The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build lists every other gap as an open decision ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
 
 ### AppleScript Vendor Posture
 
