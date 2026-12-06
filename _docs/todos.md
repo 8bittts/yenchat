@@ -42,6 +42,7 @@ Nothing with a retire disposition crosses over, and no shim, fallback or wrapper
 
 Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
+The rebuild ships as the next major release; until then the current line gets routine updates and fixes only.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
@@ -64,7 +65,7 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Map each to its upstream origin, YEN caller, behavior, owner, proposed disposition and acceptance case.
   The disposition is keep, replace with the documented library pattern, or retire.
   Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code or a duplicate path.
-  Set the upgrade floor, the oldest release whose state, config and live sessions an upgrade must accept, and get the operator’s approval for it.
+  The upgrade floor is 1.313, the most recent release when the operator approved the plan: an upgrade accepts state, config and live sessions from 1.313 and every later release, and from nothing older.
   Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
 - [ ] Compare the reference app with a pristine Ghostty build at the same pin.
   List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
@@ -259,12 +260,15 @@ This phase makes YEN worse if a bad release cannot be recovered, or if retired i
 The counter is a rehearsal on the byte-identical artifact, a rollback build, and deletion of every item marked retire.
 
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
+  Confirm the major version number with the operator before building it.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
   Prove the replacement vendor and license checks fail on missing inputs, bad hashes or undeclared binaries.
   Use upstream modules under their published names.
   Verify approved dependency identifiers against the existing artifact fingerprint policy while retaining checks for user-facing branding, paths and secret values.
   Keep engine attribution and the upstream MIT notices intact.
 - [ ] Rehearse fresh install, in-place upgrade from supported releases, Sparkle full and delta updates, interrupted update and rollback on a disposable system.
+  A supported release is the upgrade floor or later.
+  Update an install older than the floor straight to the candidate as well, and require a tested outcome: a step through a supported release, or a recovery that ends no live session without telling the user.
   Use separate staging assets and the real release identity there to verify macOS grants and state continuity.
   The update delegate returns the production feed in code, so serve the staging assets by redirecting `yen.chat` inside the disposable system, and build no variant with another feed.
   The rehearsed bundle must be byte-identical to the release candidate.

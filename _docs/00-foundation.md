@@ -30,6 +30,7 @@ Dates are the evidence in this doc; the owner docs carry none.
   The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
 - 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
   Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
+  It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 
 ## Remote session validation
 
