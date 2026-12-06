@@ -26,6 +26,8 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
+| `rebuild/rows/native-tests.jsonl` | The native test record: each identifier per lane with its result, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
+| `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
 
 Every file is canonical: a single record is JSON with keys sorted at every level, tab indent and a final newline; a row set is JSON Lines with sorted keys, no spaces, and rows sorted by `id`.
 The site build does not read `rebuild/`: `app/globals.css` excludes it from the Tailwind source scan, because its rows hold engine action names that are also utility class names.
@@ -360,3 +362,33 @@ bun scripts/rebuild/validate.ts
 ```
 
 `--format` rewrites both authored sets in canonical form after a hand edit, and `--write` rewrites the summary from the rules; without either flag the script only checks.
+
+## Native test record
+
+`scripts/rebuild/lib/native-lanes.ts` names each native lane and the script that defines it; the `xcodebuild` arguments, including each `-only-testing` allowlist, are read from that script at `app.commit`, and the record fails to generate when the working-tree script differs.
+The lanes are `native-fast` (`01-macos-smoke.sh --fast`), `native-browser` (`--browser`), `native-component-slice` (`03-verify-components.sh --native-slice-only`, which `/update-yen` runs) and `native-ui` (YENUITests, retired).
+No Zig, Go or CLI test lane runs native tests; the CLI and zmx probes run inside `bun run test`.
+
+`50-native-lanes.ts --lane` runs each invocation of a lane with `test-without-building` against a prebuilt `-derivedDataPath`, from an empty environment plus the `TEST_RUNNER_*` variables the lane sets, and writes a result bundle per invocation.
+It reads the identifiers with `xcresulttool get test-results tests`, never from the log or a source grep, and also records the count the lane's own receipt reads, so the two can be compared.
+It hashes the operator's YEN state (`lib/operator-state.ts`) before and after and fails on any difference.
+YENTests runs inside the Debug app host, and its suites open windows and panels and make some key, so the three YENTests lanes run only with `--dedicated-session`, in a login session nobody is using.
+`native-ui` never runs here, because it posts input to the real desktop.
+`--listing` launches nothing: it reads the `@Test` generator symbols compiled into the YENTests bundle with `nm` and `swift-demangle`, as build-only proof of what the bundle holds.
+
+`native-tests` (`NAT`) has a row per identifier and lane: `executed` with the run's result, parameterized case count and the reason the output gives for a failure or skip, or `source-inspected` with result `not-run` for a lane that did not run, which names why.
+A declared test that no executed lane ran gets a row with `lane` null, which names the lanes that select it or says that none does; this is the gap a later phase closes or accepts.
+Declarations come from the compiled mirror file, read by `lib/swift-tests.ts`; `source_kind` is `tracked` when the overlay file at `app.commit` declares the same test, `tracked-branded` when the generated tree renamed it, and `upstream-mirror` for an upstream file, whose source-inventory row is the recorded reason.
+A failed or skipped reference test is a baseline defect and stays in the record as it ran.
+
+`52-compare-native-lane.ts` is the Phase 3 lane gate: given a later capture of one lane, it prints one `FAIL` line per recorded `executed` identifier that is missing, skipped, failed or ran fewer parameterized cases, and fails on an empty capture or one of another lane.
+`tests/195` checks the set against its digest, the lane arguments against the scripts at `app.commit`, each `tracked` row against its overlay file at `app.commit`, and the comparison's negative controls.
+
+```bash
+W=<scratch directory outside the repository>
+(cd yen-terminal/ghostty/macos && xcodebuild -project YEN.xcodeproj -scheme YEN -configuration Debug -sdk macosx -parallel-testing-enabled NO -derivedDataPath "$W/dd" build-for-testing)
+bun scripts/rebuild/50-native-lanes.ts --work "$W" --derived-data "$W/dd" --listing
+bun scripts/rebuild/50-native-lanes.ts --work "$W" --derived-data "$W/dd" --lane native-fast --dedicated-session
+bun scripts/rebuild/51-native-test-record.ts --work "$W"
+bun scripts/rebuild/52-compare-native-lane.ts --lane native-fast --result "$W/lanes/native-fast/capture.json"
+```

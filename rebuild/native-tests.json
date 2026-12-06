@@ -1,0 +1,364 @@
+{
+	"compiled_listing": {
+		"evidence": "executed",
+		"swift_testing_generators": 1705,
+		"test_binary_sha256": "60f01e7ef30fb375f99ced334081aad1965f010d70922d515b1430a7b481b0da"
+	},
+	"counts": {
+		"declared": 1729,
+		"declared_by_framework": {
+			"swift-testing": 1705,
+			"xctest": 24
+		},
+		"declared_by_source_kind": {
+			"tracked": 1639,
+			"upstream-mirror": 90
+		},
+		"declared_by_target": {
+			"YENTests": 1707,
+			"YENUITests": 22
+		},
+		"executed_distinct": 0,
+		"not_compiled": 0,
+		"not_executed": 1729,
+		"not_selected_by_any_lane": 75
+	},
+	"evidence": "executed",
+	"lanes": [
+		{
+			"allowlist_duplicates": [
+				"YENTests/DictationAudioEngineTapConfigurationTests"
+			],
+			"allowlist_unmatched": [],
+			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"command": "bash scripts/native/01-macos-smoke.sh --fast",
+			"counts": {
+				"not-run": 1594
+			},
+			"invocations": [
+				{
+					"args": [
+						"-project",
+						"yen-terminal/ghostty/macos/YEN.xcodeproj",
+						"-scheme",
+						"YEN",
+						"-configuration",
+						"Debug",
+						"-sdk",
+						"macosx",
+						"-parallel-testing-enabled",
+						"NO",
+						"-only-testing:YENTests/SettingsCommandPaletteDeepLinkTests",
+						"-only-testing:YENTests/SettingsLoadConfigNotificationTests",
+						"-only-testing:YENTests/SettingsConfigMergeTests",
+						"-only-testing:YENTests/SettingsConfigPathTests",
+						"-only-testing:YENTests/SettingsThemeCatalogTests",
+						"-only-testing:YENTests/WindowBorderPreferencesTests",
+						"-only-testing:YENTests/StoredPreferenceTableTests",
+						"-only-testing:YENTests/WindowBorderRenderingPolicyTests",
+						"-only-testing:YENTests/WebPreviewURLPolicyTests",
+						"-only-testing:YENTests/WebPreviewModelTests",
+						"-only-testing:YENTests/ServiceNotificationResponseRoutingTests",
+						"-only-testing:YENTests/ScreenshotNotificationStatusTests",
+						"-only-testing:YENTests/TerminalBackgroundImageLoaderTests",
+						"-only-testing:YENTests/SettingsShortcutsCatalogTests",
+						"-only-testing:YENTests/IntentPermissionTests",
+						"-only-testing:YENTests/CommandEntityIdentityTests",
+						"-only-testing:YENTests/CommandPaletteViewTests",
+						"-only-testing:YENTests/TerminalCommandPalettePresentationTests",
+						"-only-testing:YENTests/TerminalCommandPaletteJumpTargetsModelTests",
+						"-only-testing:YENTests/TerminalCommandPaletteAuditEdgeCaseTests",
+						"-only-testing:YENTests/TerminalCommandPaletteSearchTests",
+						"-only-testing:YENTests/ReviewWorkingDirectoryTests",
+						"-only-testing:YENTests/PullRequestReviewDiffParserTests",
+						"-only-testing:YENTests/PullRequestReviewModelTests",
+						"-only-testing:YENTests/IDEEditorNavigatorTests",
+						"-only-testing:YENTests/GitDrawerPresentationTests",
+						"-only-testing:YENTests/SplitPaneLabelRulesTests",
+						"-only-testing:YENTests/SplitPaneWorktreeLabelRulesTests",
+						"-only-testing:YENTests/SplitPaneWorktreeLabelStoreTests",
+						"-only-testing:YENTests/AgentWorkingDirectoryTests",
+						"-only-testing:YENTests/MergeConflictParserTests",
+						"-only-testing:YENTests/MergeConflictResolutionModelTests",
+						"-only-testing:YENTests/IDEBlockingProcessRunnerTests",
+						"-only-testing:YENTests/SettingsGeneralStateTests",
+						"-only-testing:YENTests/TokenPlanUsageTests",
+						"-only-testing:YENTests/TokenClaudeLimitsTests",
+						"-only-testing:YENTests/TokenUsageIndexTests",
+						"-only-testing:YENTests/TokenProjectUsageTests",
+						"-only-testing:YENTests/TokenLimitAlertsTests",
+						"-only-testing:YENTests/JPTheCatSoundTests",
+						"-only-testing:YENTests/WallpaperStateTests",
+						"-only-testing:YENTests/WallpaperToggleTests",
+						"-only-testing:YENTests/WallpaperDisplayReplugTests",
+						"-only-testing:YENTests/WallpaperControlsTests",
+						"-only-testing:YENTests/YouTubeDownloaderTests",
+						"-only-testing:YENTests/SettingsKeyboardStateTests",
+						"-only-testing:YENTests/SettingsSoundsStateTests",
+						"-only-testing:YENTests/SettingsThemeStateTests",
+						"-only-testing:YENTests/SettingsWorkspaceStateTests",
+						"-only-testing:YENTests/SplitFocusClickHitTestingTests",
+						"-only-testing:YENTests/AppMenuShortcutControllerTests",
+						"-only-testing:YENTests/DirectionalSplitShortcutTests",
+						"-only-testing:YENTests/ScratchpadControllerTests",
+						"-only-testing:YENTests/ScratchpadStorageTests",
+						"-only-testing:YENTests/UtilityWindowLifecycleTests",
+						"-only-testing:YENTests/TabSidebarBehaviorTests",
+						"-only-testing:YENTests/DisabledFeatureToastTests",
+						"-only-testing:YENTests/DictationPermissionStateTests",
+						"-only-testing:YENTests/DictationPasteEventTests",
+						"-only-testing:YENTests/DictationAudioDeviceTests",
+						"-only-testing:YENTests/DictationAudioDeviceMonitorTests",
+						"-only-testing:YENTests/DictationInputDeviceOptionsTests",
+						"-only-testing:YENTests/DictationTwoDeviceSwitchTests",
+						"-only-testing:YENTests/DictationAudioEngineTapConfigurationTests",
+						"-only-testing:YENTests/DictationAudioEngineTapConfigurationTests",
+						"-only-testing:YENTests/OverlayTokenLintTests",
+						"-only-testing:YENTests/AppDelegateIconTests",
+						"-only-testing:YENTests/BackgroundImageScopePreferencesTests",
+						"-only-testing:YENTests/BackgroundImageStoreTests",
+						"-only-testing:YENTests/ColorizedYENIconTests",
+						"-only-testing:YENTests/ConfigTests",
+						"-only-testing:YENTests/ConflictShortcutCacheTests",
+						"-only-testing:YENTests/CopyOnSelectClipboardTests",
+						"-only-testing:YENTests/DictationTranslationPreferencesTests",
+						"-only-testing:YENTests/FixedShortcutCatalogTests",
+						"-only-testing:YENTests/GitDrawerDiffAttributedStringTests",
+						"-only-testing:YENTests/GitDrawerDiffCopyOnSelectIntegrationTests",
+						"-only-testing:YENTests/GitDrawerDiffFocusProbeTests",
+						"-only-testing:YENTests/GitDrawerSnapshotParserTests",
+						"-only-testing:YENTests/KeyRecorderBehaviorTests",
+						"-only-testing:YENTests/LayoutPresetTests",
+						"-only-testing:YENTests/MenuShortcutManagerTests",
+						"-only-testing:YENTests/NSPasteboardTypeExtensionTests",
+						"-only-testing:YENTests/NSScreenExtensionTests",
+						"-only-testing:YENTests/NativeFullscreenTransitionTests",
+						"-only-testing:YENTests/NormalizedMenuShortcutKeyTests",
+						"-only-testing:YENTests/NotificationSoundImportTests",
+						"-only-testing:YENTests/OnboardingWindowLifecycleTests",
+						"-only-testing:YENTests/ReleaseNotesTests",
+						"-only-testing:YENTests/ServiceNotificationPayloadTests",
+						"-only-testing:YENTests/SettingsAppearanceControlsTests",
+						"-only-testing:YENTests/SettingsBackgroundImageControlsTests",
+						"-only-testing:YENTests/SettingsBehaviorControlsTests",
+						"-only-testing:YENTests/SettingsCursorControlsTests",
+						"-only-testing:YENTests/SettingsDictationControlsTests",
+						"-only-testing:YENTests/SettingsMenuShortcutTests",
+						"-only-testing:YENTests/SettingsNotificationSoundControlsTests",
+						"-only-testing:YENTests/SettingsPaddingControlsTests",
+						"-only-testing:YENTests/SettingsShellControlsTests",
+						"-only-testing:YENTests/SettingsPaneTests",
+						"-only-testing:YENTests/SettingsTypographyControlsTests",
+						"-only-testing:YENTests/SettingsWindowLifecycleTests",
+						"-only-testing:YENTests/PersistentSessionReaperTests",
+						"-only-testing:YENTests/PersistentSessionsTests",
+						"-only-testing:YENTests/RemoteSessionsTests",
+						"-only-testing:YENTests/TailscaleDiscoveryTests",
+						"-only-testing:YENTests/RemoteHostsStoreTests",
+						"-only-testing:YENTests/RemotePanesTests",
+						"-only-testing:YENTests/RemoteCloseConfirmationTests",
+						"-only-testing:YENTests/RemoteHostsPaletteRowsTests",
+						"-only-testing:YENTests/SessionStateTests",
+						"-only-testing:YENTests/TabSidebarHostsSectionTests",
+						"-only-testing:YENTests/SessionDirectoryRepairTests",
+						"-only-testing:YENTests/RemoteDiscoveryContractTests",
+						"-only-testing:YENTests/TailscaleEmbeddedNodeTests",
+						"-only-testing:YENTests/TailscaleNameResolutionTests",
+						"-only-testing:YENTests/RemoteHostsStoreContractTests",
+						"-only-testing:YENTests/RemotePanesContractTests",
+						"-only-testing:YENTests/RemoteHostsPaletteContractTests",
+						"-only-testing:YENTests/ShellTests",
+						"-only-testing:YENTests/SplitTreeTests",
+						"-only-testing:YENTests/SplitTreeTransitionTests",
+						"-only-testing:YENTests/SurfaceRouteEnvironmentTests",
+						"-only-testing:YENTests/SystemSettingsOpenerTests",
+						"-only-testing:YENTests/TabSidebarMetadataTests",
+						"-only-testing:YENTests/TerminalChromeAppearanceTests",
+						"-only-testing:YENTests/WorkspaceTabPillTests",
+						"-only-testing:YENTests/TerminalClipboardImagePasteboardTests",
+						"-only-testing:YENTests/TerminalClipboardShortcutTests",
+						"-only-testing:YENTests/TerminalCommandPaletteJumpTitleTests",
+						"-only-testing:YENTests/TerminalPresentationSettingsTests",
+						"-only-testing:YENTests/TerminalRestorableVersionTests",
+						"-only-testing:YENTests/TerminalSplitDropZoneTests",
+						"-only-testing:YENTests/TerminalSurfaceCommandLauncherTests",
+						"-only-testing:YENTests/TerminalViewContainerTests",
+						"-only-testing:YENTests/WholeWindowBackgroundConfigChangeTests",
+						"-only-testing:YENTests/WholeWindowBackgroundLayerTests",
+						"-only-testing:YENTests/ThemeConfigRepairTests",
+						"-only-testing:YENTests/ThemePreviewCacheTests",
+						"-only-testing:YENTests/TransferablePasteboardTests",
+						"-only-testing:YENTests/UpdateStateTests",
+						"-only-testing:YENTests/UpdateSheetInstallTests",
+						"-only-testing:YENTests/UpdateViewModelTests"
+					],
+					"array": "XCODE_TEST_ARGS",
+					"script": "scripts/native/01-macos-smoke.sh",
+					"test_runner_env": [
+						"TEST_RUNNER_YEN_NATIVE_TEST_SOURCE_ROOT"
+					]
+				}
+			],
+			"name": "native-fast",
+			"run_by": [
+				"_docs/05-infrastructure.md#local-build-loops",
+				"_docs/09-quality.md#native-test-suite"
+			],
+			"status": "blocked",
+			"targets": [
+				"YENTests"
+			]
+		},
+		{
+			"allowlist_duplicates": [],
+			"allowlist_unmatched": [],
+			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"command": "bash scripts/native/01-macos-smoke.sh --browser",
+			"counts": {
+				"not-run": 41
+			},
+			"invocations": [
+				{
+					"args": [
+						"-project",
+						"yen-terminal/ghostty/macos/YEN.xcodeproj",
+						"-scheme",
+						"YEN",
+						"-configuration",
+						"Debug",
+						"-sdk",
+						"macosx",
+						"-parallel-testing-enabled",
+						"NO",
+						"-only-testing:YENTests/WebPreviewCommandTests",
+						"-only-testing:YENTests/BrowserSplitWindowTests"
+					],
+					"array": "XCODE_BROWSER_TEST_ARGS",
+					"script": "scripts/native/01-macos-smoke.sh",
+					"test_runner_env": []
+				},
+				{
+					"args": [
+						"-project",
+						"yen-terminal/ghostty/macos/YEN.xcodeproj",
+						"-scheme",
+						"YEN",
+						"-configuration",
+						"Debug",
+						"-sdk",
+						"macosx",
+						"-parallel-testing-enabled",
+						"NO",
+						"-only-testing:YENTests/TabSidebarPreferencesTests",
+						"-only-testing:YENTests/SettingsWorkspaceStateTests"
+					],
+					"array": "XCODE_BROWSER_SETTINGS_TEST_ARGS",
+					"script": "scripts/native/01-macos-smoke.sh",
+					"test_runner_env": []
+				}
+			],
+			"name": "native-browser",
+			"run_by": [
+				"_docs/15-browser.md"
+			],
+			"status": "blocked",
+			"targets": [
+				"YENTests"
+			]
+		},
+		{
+			"allowlist_duplicates": [],
+			"allowlist_unmatched": [],
+			"blocked_reason": "not run: its YENTests suites open windows and panels in the Debug app host and make some key, so it runs only in a dedicated login session (--dedicated-session)",
+			"command": "YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash scripts/03-verify-components.sh --native-slice-only",
+			"counts": {
+				"not-run": 247
+			},
+			"invocations": [
+				{
+					"args": [
+						"-project",
+						"yen-terminal/ghostty/macos/YEN.xcodeproj",
+						"-scheme",
+						"YEN",
+						"-configuration",
+						"Debug",
+						"-sdk",
+						"macosx",
+						"-parallel-testing-enabled",
+						"NO",
+						"-only-testing:YENTests/SettingsCommandPaletteDeepLinkTests",
+						"-only-testing:YENTests/SettingsConfigMergeTests",
+						"-only-testing:YENTests/SettingsConfigPathTests",
+						"-only-testing:YENTests/SettingsPaneTests",
+						"-only-testing:YENTests/SettingsThemeCatalogTests",
+						"-only-testing:YENTests/WebPreviewURLPolicyTests",
+						"-only-testing:YENTests/WebPreviewModelTests",
+						"-only-testing:YENTests/SettingsShortcutsCatalogTests",
+						"-only-testing:YENTests/CommandPaletteViewTests",
+						"-only-testing:YENTests/TerminalCommandPalettePresentationTests",
+						"-only-testing:YENTests/TerminalCommandPaletteJumpTargetsModelTests",
+						"-only-testing:YENTests/TerminalCommandPaletteAuditEdgeCaseTests",
+						"-only-testing:YENTests/UtilityWindowLifecycleTests"
+					],
+					"array": "XCODE_TEST_ARGS",
+					"script": "scripts/lib/component-xcode-regression.sh",
+					"test_runner_env": []
+				},
+				{
+					"args": [
+						"-project",
+						"yen-terminal/ghostty/macos/YEN.xcodeproj",
+						"-scheme",
+						"YEN",
+						"-configuration",
+						"Debug",
+						"-sdk",
+						"macosx",
+						"-parallel-testing-enabled",
+						"NO",
+						"-only-testing:YENTests/WebPreviewCommandTests",
+						"-only-testing:YENTests/BrowserSplitWindowTests"
+					],
+					"array": "WEBPREVIEW_COMMAND_TEST_ARGS",
+					"script": "scripts/lib/component-xcode-regression.sh",
+					"test_runner_env": []
+				}
+			],
+			"name": "native-component-slice",
+			"run_by": [
+				".agents/skills/update-yen/SKILL.md (Step 4 pre-build gate, Step 6a)",
+				"scripts/03-verify-components.sh"
+			],
+			"status": "blocked",
+			"targets": [
+				"YENTests"
+			]
+		},
+		{
+			"allowlist_duplicates": [],
+			"allowlist_unmatched": [],
+			"blocked_reason": "YENUITests drives the real desktop with synthetic input and needs an exclusive session and runner grants; YEN.xctestplan disables it (_docs/09-quality.md).",
+			"command": "TEST_RUNNER_IDE_DISABLED_OS_ACTIVITY_DT_MODE=1 xcodebuild -scheme YEN -only-testing:YENUITests test",
+			"counts": {
+				"not-run": 22
+			},
+			"invocations": [],
+			"name": "native-ui",
+			"run_by": [
+				"_docs/09-quality.md#native-test-suite (retired, by hand only)"
+			],
+			"status": "blocked",
+			"targets": [
+				"YENUITests"
+			]
+		}
+	],
+	"reference": {
+		"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+	},
+	"script": "scripts/rebuild/51-native-test-record.ts",
+	"sets": {
+		"rebuild/rows/native-tests.jsonl": "5661fda986508b0820f0f8f7a06f1ba9f46422fa49e0abbf44e6a82462a3a4d1"
+	}
+}

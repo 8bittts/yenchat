@@ -542,6 +542,51 @@
 			"id_prefix": "IAC",
 			"kind": "acceptance",
 			"name": "inventory-acceptance"
+		},
+		{
+			"description": "One row per native test identifier and lane the reference executed, per identifier of a lane that did not run, and per declared YENTests or YENUITests test no executed lane ran (scripts/rebuild/51-native-test-record.ts).",
+			"enums": {
+				"framework": [
+					"swift-testing",
+					"xctest"
+				],
+				"result": [
+					"expected-failure",
+					"failed",
+					"not-run",
+					"passed",
+					"skipped"
+				],
+				"source_kind": [
+					"tracked",
+					"tracked-branded",
+					"upstream-mirror"
+				],
+				"target": [
+					"YENTests",
+					"YENUITests"
+				]
+			},
+			"fields": [
+				"cases",
+				"compiled",
+				"framework",
+				"identifier",
+				"lane",
+				"parameterized",
+				"reason",
+				"result",
+				"source",
+				"source_kind",
+				"source_reason",
+				"suite",
+				"target",
+				"test"
+			],
+			"file": "rows/native-tests.jsonl",
+			"id_prefix": "NAT",
+			"kind": "record",
+			"name": "native-tests"
 		}
 	]
 }
