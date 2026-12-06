@@ -42,7 +42,10 @@ export const REQUIRED_CAPABILITIES = [
 	"isolated-from-host",
 	"guest-disk",
 	"guest-network",
+	"lima-ready-with-login",
 	"gui-session",
+	"session-stays-unlocked",
+	"first-login-setup-cleared",
 	"app-window",
 	"host-screen-capture",
 	"guest-screen-capture",
@@ -66,6 +69,9 @@ const TOP_FIELDS = [
 	"verdict",
 	"verdict_reason",
 ] as const;
+
+/** Host snapshots: before the guest, while it boots, while it idles logged in, after it stops. */
+export const SNAPSHOT_PHASES = ["before", "during", "idle", "after"] as const;
 
 const SNAPSHOT_FIELDS = [
 	"disk_free_gib",
@@ -137,7 +143,7 @@ function snapshotFindings(record: GuestRecord): Finding[] {
 	if (!isObject(measurements))
 		return [{ where: "measurements", problem: "missing" }];
 	const findings: Finding[] = [];
-	for (const phase of ["before", "during", "after"]) {
+	for (const phase of SNAPSHOT_PHASES) {
 		const snap = measurements[phase];
 		if (!isObject(snap)) {
 			findings.push({ where: `measurements.${phase}`, problem: "missing" });

@@ -11,6 +11,10 @@ import {
 	guestRows,
 	REQUIRED_CAPABILITIES,
 } from "../scripts/rebuild/17-guest-evaluation";
+import {
+	kickstartScript,
+	setupScript,
+} from "../scripts/rebuild/18-guest-setup";
 
 // The disposable macOS guest evaluation (_docs/16-rebuild.md → Disposable
 // macOS guest) is a hand-measured record. It must pass its validator, derive
@@ -153,6 +157,44 @@ describe("negative controls", () => {
 	test("a non-canonical file fails", () => {
 		expect(problems(JSON.stringify(record))).toContain(
 			`${GUEST_RECORD}: not canonical JSON`,
+		);
+	});
+});
+
+describe("guest setup scripts keep the guest password inside the guest", () => {
+	// A line that could send the password to output: an echo or printf of the
+	// variable that is not piped straight into sudo, or the file read to stdout.
+	function leaks(script: string): string[] {
+		return script.split("\n").filter((line) => {
+			const printsVar =
+				/(echo|printf)[^|]*\$p\b/.test(line) && !/\|\s*sudo -S/.test(line);
+			const catsFile = /cat\s+"?\$HOME\/password"?\s*($|[;|>])/.test(
+				line.replace(/\$\(cat "\$HOME\/password"\)/, ""),
+			);
+			return printsVar || catsFile || /set -x/.test(line);
+		});
+	}
+
+	test("both scripts turn off tracing and never print the password", () => {
+		for (const script of [setupScript(), kickstartScript()]) {
+			expect(script.startsWith("set +x\n")).toBe(true);
+			expect(leaks(script)).toEqual([]);
+		}
+	});
+
+	test("the leak check catches a script that prints the password", () => {
+		expect(leaks('echo "$p"')).toEqual(['echo "$p"']);
+		expect(leaks('cat "$HOME/password"')).toEqual(['cat "$HOME/password"']);
+		expect(leaks("set -x")).toEqual(["set -x"]);
+	});
+
+	test("setup writes auto-login and the keep-awake agent", () => {
+		const script = setupScript();
+		expect(script).toContain("sudo tee /etc/kcpassword");
+		expect(script).toContain("autoLoginUser");
+		expect(script).toContain("caffeinate</string><string>-dimsu");
+		expect(kickstartScript()).toContain(
+			"launchctl kickstart -k system/io.lima-vm.lima-macos-init",
 		);
 	});
 });
