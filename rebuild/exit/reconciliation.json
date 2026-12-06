@@ -1,0 +1,197 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"definitions": {
+		"feature": "Every item of the Ghostty and YEN baseline captures (config keys, config values, keybind actions, default keybinds, menu and palette items, App Intents, AppleScript, engine CLI actions and themes) has a ghostty-baseline gap row or the parity row of its surface and class; every heading of the owner docs, the public manual and public/llms.txt is cited by an entry acceptance row or exempt as no-contract.",
+		"group": "Every inventory group cites at least one acceptance row whose status is not not-applicable, or records a decision to drop its members.",
+		"not_proven": [
+			"That any acceptance row passes: every row is still pending, so reconciled means listed, not tested.",
+			"That a row's contract fully describes its members: a group with one live row covers every member, and a parity row covers a whole surface.",
+			"That an exempt or dropped item is safe to lose: the drop reasons and exemptions are reviewed text, not checks.",
+			"Engine behavior that no fact row, baseline item or heading names, such as an engine code path the inventory reads only as a compiled file.",
+			"Untracked inputs other than the generated mirror's compiled files and the six fact sets: for example the vendored binaries' own sources."
+		],
+		"source": "Every row of the six source and bundle fact sets belongs to exactly one inventory group that is covered or exempt, and every file tracked at app.commit under the product paths and the thumbnail helpers is named by such a fact row or matched by exactly one attribution rule that names a group or an exemption with its reason."
+	},
+	"exemptions": {
+		"archived-code": "Archived source that no build, script or test reads; the plan retires archived code.",
+		"not-in-product": "Read by no build of the app and run by no shipped code: repository metadata or the website."
+	},
+	"features": {
+		"documented": {
+			"covered": 188,
+			"exempt": 43,
+			"items": 231,
+			"uncovered": 0
+		},
+		"ghostty": {
+			"gap_row": 1251,
+			"items": 2112,
+			"parity_row": 861,
+			"uncovered": 0
+		},
+		"yen": {
+			"gap_row": 41,
+			"items": 922,
+			"parity_row": 881,
+			"uncovered": 0
+		}
+	},
+	"groups": {
+		"covered": 52,
+		"exempt": 15,
+		"exempt_ids": [
+			"INV-agent-files",
+			"INV-dev-benchmarks",
+			"INV-gtk-runtime",
+			"INV-other-platform",
+			"INV-overlay-pipeline",
+			"INV-patch-unused.ghosttypackage-sendable-retrofit-removal",
+			"INV-patch-unused.opinionated-clipboard-image-readability-check",
+			"INV-patch-unused.opinionated-clipboard-image-retention-hardening",
+			"INV-patch-unused.opinionated-clipboard-image-temp-file-permissions",
+			"INV-patch-unused.opinionated-clipboard-image-temp-root-hardening",
+			"INV-patch-unused.performable-clipboard-selector-fixed-shortcut-upgrade",
+			"INV-patch-unused.performable-clipboard-shortcut-fixed-shortcut-upgrade",
+			"INV-patch-unused.right-click-context-menu-stale-block-self-heal",
+			"INV-patch-unused.surfaceview-async-notification-callback",
+			"INV-ui-test-disable"
+		],
+		"groups": 67,
+		"uncovered": 0
+	},
+	"set_digest": "ddf3863871583f896f67793114d5285fb94d78bfc9750260d6a149d0f6f01e43",
+	"sources": {
+		"fact_rows": {
+			"by_set": {
+				"bundle-entitlements": {
+					"covered": 8,
+					"exempt": 0,
+					"rows": 8,
+					"uncovered": 0
+				},
+				"bundle-info-plist": {
+					"covered": 54,
+					"exempt": 0,
+					"rows": 54,
+					"uncovered": 0
+				},
+				"bundle-paths": {
+					"covered": 484,
+					"exempt": 0,
+					"rows": 484,
+					"uncovered": 0
+				},
+				"change-inputs": {
+					"covered": 716,
+					"exempt": 59,
+					"rows": 775,
+					"uncovered": 0
+				},
+				"source-dependencies": {
+					"covered": 24,
+					"exempt": 0,
+					"rows": 24,
+					"uncovered": 0
+				},
+				"source-files": {
+					"covered": 1542,
+					"exempt": 160,
+					"rows": 1702,
+					"uncovered": 0
+				}
+			},
+			"total": {
+				"covered": 2828,
+				"exempt": 219,
+				"uncovered": 0
+			}
+		},
+		"tracked_files": {
+			"attributions": [
+				{
+					"files": 24,
+					"id": "overlay-tooling",
+					"reason": "The overlay driver, its patch runner, patch helpers, preflights and allowlists: the machinery that rewrites the mirror.",
+					"target": "INV-overlay-pipeline"
+				},
+				{
+					"files": 3,
+					"id": "branding-tooling",
+					"reason": "The branding helpers and the URL rewrite tables the branding phase reads.",
+					"target": "INV-branding-steps"
+				},
+				{
+					"files": 6,
+					"id": "engine-pin",
+					"reason": "The engine source pin, its upstream coordinates and the Zig toolchain checks the engine build needs.",
+					"target": "INV-engine-build-graph"
+				},
+				{
+					"files": 7,
+					"id": "vendored-tool-pins",
+					"reason": "The pins and the vendor library of the bundled tools.",
+					"target": "INV-vendored-tools"
+				},
+				{
+					"files": 34,
+					"id": "file-browser-pins-and-helper-tests",
+					"reason": "The yazi pin, the thumbnail helper build script, and the helpers' fixtures, fixture generators and notes, which the helper tests read.",
+					"target": "INV-file-browser"
+				},
+				{
+					"files": 1,
+					"id": "zmx-pin",
+					"reason": "The zmx source pin that scripts/48-vendor-zmx.sh builds from.",
+					"target": "INV-zmx-sessions-binary"
+				},
+				{
+					"files": 2,
+					"id": "license-tooling",
+					"reason": "The generator and the release check of the shipped notices.",
+					"target": "INV-license-notices"
+				},
+				{
+					"files": 58,
+					"id": "release-tooling",
+					"reason": "The release build, finalize, sign, verify and gate scripts with their allowlists and unit lists.",
+					"target": "INV-release-pipeline"
+				},
+				{
+					"files": 16,
+					"id": "archived-settings",
+					"reason": "The archived 2025 Settings implementation; only the docs map names the folder.",
+					"target": "archived-code"
+				},
+				{
+					"files": 24,
+					"id": "upstream-repository-metadata",
+					"reason": "Upstream repository metadata kept in the tracked folder: CI workflows, issue templates and editor settings that no build, vendor step or test reads.",
+					"target": "not-in-product"
+				},
+				{
+					"files": 1,
+					"id": "website-build-id",
+					"reason": "The website build identifier that next.config.ts reads; the desktop app never runs it.",
+					"target": "not-in-product"
+				}
+			],
+			"covered": 851,
+			"exempt": 80,
+			"files": 931,
+			"named_by_fact_rows": 755,
+			"roots": [
+				"yen-terminal/",
+				"yen-cli/",
+				"scripts/lib/",
+				"scripts/02-sync-versions.sh",
+				"scripts/10-update-ghostty.sh",
+				"scripts/48-vendor-zmx.sh",
+				"yen-pdfthumb/",
+				"yen-svgthumb/",
+				"yen-thumbcommon/",
+				"yen-vidthumb/"
+			],
+			"uncovered": 0
+		}
+	}
+}

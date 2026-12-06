@@ -780,6 +780,74 @@
 			"id_prefix": "PAN",
 			"kind": "record",
 			"name": "pane-capabilities"
+		},
+		{
+			"description": "One parity acceptance row per baseline surface and class (shared with Ghostty, or YEN-only) that no gap row names, from the authored contracts in scripts/rebuild/71-reconciliation.ts; the record rebuild/exit/reconciliation.json holds the source, group and feature reconciliation.",
+			"enums": {
+				"comparison": [
+					"shared",
+					"yen-only"
+				]
+			},
+			"fields": [
+				"comparison",
+				"contract",
+				"items",
+				"surface"
+			],
+			"file": "rows/reconciliation.jsonl",
+			"id_prefix": "REC",
+			"kind": "acceptance",
+			"name": "reconciliation"
+		},
+		{
+			"description": "One row per baseline defect: a wrong behavior of the 1.313 reference, its engine library or its test record, with the proof, the rows it touches and what the candidate must do (scripts/rebuild/72-baseline-defects.ts).",
+			"enums": {
+				"action": [
+					"fix",
+					"keep",
+					"operator"
+				],
+				"subject": [
+					"app",
+					"library",
+					"release-pipeline",
+					"test-record"
+				]
+			},
+			"fields": [
+				"action",
+				"defect",
+				"links",
+				"shown_by",
+				"subject",
+				"touches"
+			],
+			"file": "rows/baseline-defects.jsonl",
+			"id_prefix": "BDF",
+			"kind": "record",
+			"name": "baseline-defects"
+		},
+		{
+			"description": "One row per distinct manual prerequisite of the acceptance matrix and the native test record: who provides it, whether an agent can, and the rows that need it (scripts/rebuild/73-manual-prerequisites.ts).",
+			"enums": {
+				"agent": [
+					"no",
+					"yes"
+				]
+			},
+			"fields": [
+				"agent",
+				"agent_reason",
+				"match",
+				"needed_for",
+				"prerequisite",
+				"providers"
+			],
+			"file": "rows/manual-prerequisites.jsonl",
+			"id_prefix": "MPR",
+			"kind": "record",
+			"name": "manual-prerequisites"
 		}
 	]
 }
