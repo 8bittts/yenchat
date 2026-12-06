@@ -29,7 +29,10 @@ import {
 } from "../scripts/rebuild/lib/isolation-data";
 import {
 	diffSnapshots,
+	NATIVE_LANE_OWN_ROOTS,
+	NATIVE_LANE_ROOTS,
 	OPERATOR_ROOTS,
+	snapshotLaneState,
 	snapshotOperatorState,
 } from "../scripts/rebuild/lib/operator-state";
 
@@ -248,6 +251,67 @@ describe("the operator-state snapshot hashes the extended roots", () => {
 		} finally {
 			rmSync(home, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("a native lane does not fail on its own Debug domain", () => {
+	const DEBUG_PLIST = "Library/Preferences/com.yenchat.yen.debug.plist";
+
+	test("the lane roots are every operator root but the Debug domain", () => {
+		expect(NATIVE_LANE_OWN_ROOTS).toEqual([DEBUG_PLIST]);
+		expect([...NATIVE_LANE_ROOTS, ...NATIVE_LANE_OWN_ROOTS].sort()).toEqual(
+			[...OPERATOR_ROOTS].sort(),
+		);
+		expect(NATIVE_LANE_ROOTS).not.toContain(DEBUG_PLIST);
+	});
+
+	test("a Debug-domain change fails the capture's diff, is only recorded by the lane's, and any other root still fails the lane's", () => {
+		const home = mkdtempSync(join(tmpdir(), "iso-lane-home-"));
+		try {
+			for (const rel of OPERATOR_ROOTS) {
+				mkdirSync(join(home, rel, ".."), { recursive: true });
+				writeFileSync(join(home, rel), "fixture\n");
+			}
+			const touch = (rel: string, text: string) =>
+				writeFileSync(join(home, rel), text);
+
+			const capture = snapshotOperatorState(home);
+			const lane = snapshotLaneState(home);
+			touch(DEBUG_PLIST, "fixture!\n");
+			expect(diffSnapshots(capture, snapshotOperatorState(home))).toEqual([
+				DEBUG_PLIST,
+			]);
+			const after = snapshotLaneState(home);
+			expect(diffSnapshots(lane.foreign, after.foreign)).toEqual([]);
+			expect(diffSnapshots(lane.own, after.own)).toEqual([DEBUG_PLIST]);
+			touch(DEBUG_PLIST, "fixture\n");
+
+			for (const rel of NATIVE_LANE_ROOTS) {
+				const before = snapshotLaneState(home);
+				touch(rel, "fixture!\n");
+				const changed = snapshotLaneState(home);
+				expect(diffSnapshots(before.foreign, changed.foreign)).toEqual([rel]);
+				expect(diffSnapshots(before.own, changed.own)).toEqual([]);
+				touch(rel, "fixture\n");
+			}
+		} finally {
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
+
+	test("the lane tool fails on the foreign roots only and records its own domain", () => {
+		const source = committed("scripts/rebuild/50-native-lanes.ts").replace(
+			/\s+/g,
+			"",
+		);
+		expect(source).not.toContain("snapshotOperatorState(");
+		expect(source).toContain(
+			"constchanged=diffSnapshots(before.foreign,after.foreign);",
+		);
+		expect(source).toContain(
+			"own_state:{roots:NATIVE_LANE_OWN_ROOTS,changed:ownChanged}",
+		);
+		expect(source).toContain("if(changed.length>0){");
 	});
 });
 
