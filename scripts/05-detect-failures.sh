@@ -458,6 +458,10 @@ else
         fi
     fi
 
+    # App Intents metadata. The build phase only reports its absence unless
+    # YEN_APP_INTENTS_GATE_MODE=enforce, so the post-build gate requires it.
+    [ -d "$RESOURCES/Metadata.appintents" ] || fail "App Intents metadata bundle missing (Contents/Resources/Metadata.appintents)"
+
     # Info.plist checks
     if [ -f "$INFO_PLIST" ] && command -v /usr/libexec/PlistBuddy &>/dev/null; then
         # SUEnableInstallerLauncherService

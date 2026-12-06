@@ -87,6 +87,35 @@ GHOSTTY_REQUIRED_PATHS=(
     "f|ghostty/src/extra/bash.zig"
     "f|ghostty/src/extra/vim.zig"
     "f|ghostty/src/termio/stream_handler.zig"
+    # Files the overlay pipeline renames, rewrites or patches only when they
+    # exist (scripts/lib/overlay-phases, overlay-branding.sh). Listing the
+    # result makes a moved upstream file fail the release instead of leaving
+    # its step silently undone (_docs/16-rebuild.md, Generated-tree predicates).
+    "f|ghostty/build.zig.zon"
+    "f|ghostty/dist/cmake/yen-vt-config.cmake.in"
+    "d|ghostty/include/yen"
+    "f|ghostty/include/yen.h"
+    "f|ghostty/include/module.modulemap"
+    "f|ghostty/macos/YEN.entitlements"
+    "f|ghostty/macos/YENDebug.entitlements"
+    "f|ghostty/macos/YENReleaseLocal.entitlements"
+    "f|ghostty/macos/YEN.xctestplan"
+    "f|ghostty/macos/YEN.xcodeproj/xcshareddata/xcschemes/YEN.xcscheme"
+    "d|ghostty/macos/YENUITests"
+    "f|ghostty/macos/Sources/App/yen-bridging-header.h"
+    "f|ghostty/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift"
+    "f|ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift"
+    "f|ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIconImage.swift"
+    "f|ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIconView.swift"
+    "f|ghostty/macos/Sources/YEN/Ghostty.MenuShortcutManager.swift"
+    "d|ghostty/src/build"
+    "d|ghostty/src/build/mdgen"
+    "f|ghostty/src/cli/version.zig"
+    "f|ghostty/src/config/config-template"
+    "f|ghostty/src/input/helpgen_actions.zig"
+    "f|ghostty/src/main_yen.zig"
+    "f|ghostty/src/renderer/shaders/shadertoy_prefix.glsl"
+    "f|ghostty/src/terminfo/yen.zig"
 )
 
 # Emits one unresolved path per line on stdout. Returns 0 when every declared

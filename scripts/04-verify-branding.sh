@@ -570,6 +570,8 @@ fi
 LAZYGIT_VENDOR_BIN="customizations/vendor/lazygit/lazygit"
 if subject_present f "$LAZYGIT_VENDOR_BIN"; then
     LC_ALL=C grep -aFq "YEN loves:" "$LAZYGIT_VENDOR_BIN" && add_issue "Lazygit binary contains retired YEN branding patch (must be pure vendor; re-vendor with ./scripts/14-vendor.sh lazygit --force)"
+else
+    add_issue "Lazygit vendor binary missing at $LAZYGIT_VENDOR_BIN (re-vendor with ./scripts/14-vendor.sh lazygit)"
 fi
 
 # Check 36: Lazygit startup popup + bottom-line prompt overrides

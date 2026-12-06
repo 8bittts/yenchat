@@ -724,6 +724,21 @@ describe("branding gate upstream-path coverage", () => {
 				.map((m) => m[1])
 				.filter((v): v is string => v !== undefined),
 		);
+		// An entry may also be the guard a generated-tree predicate row cites:
+		// an overlay step that renames, rewrites or patches a file only when it
+		// exists relies on the manifest to fail the release when it is absent
+		// (_docs/16-rebuild.md, Generated-tree predicates).
+		const prefix = "GHOSTTY_REQUIRED_PATHS: ";
+		for (const line of readFileSync(
+			join(repoRoot, "rebuild/rows/gate-predicates.jsonl"),
+			"utf8",
+		)
+			.trim()
+			.split("\n")) {
+			const guard = String(JSON.parse(line).guard ?? "");
+			if (!guard.startsWith(prefix)) continue;
+			for (const p of guard.slice(prefix.length).split(", ")) referenced.add(p);
+		}
 		const stale = [...declaredRequiredPaths()].filter(
 			(p) => !referenced.has(p),
 		);

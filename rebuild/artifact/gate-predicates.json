@@ -1,7 +1,7 @@
 {
 	"by_behavior": {
 		"absence-required": 37,
-		"fails": 93,
+		"fails": 94,
 		"fails-unless-opt-out": 16,
 		"guarded": 183,
 		"not-a-gate": 23,
@@ -11,6 +11,6 @@
 	},
 	"files": 59,
 	"rules": 132,
-	"set_digest": "567a1b9be2b5cee0cc2d46db91aaf70c797e769630fe03ae02c1bd93e05c5f8a",
-	"sites": 361
+	"set_digest": "37ad7c15b2bb58138cacc9e71337f0fd1d070c913131dcca0396367787ee29e4",
+	"sites": 362
 }

@@ -649,9 +649,10 @@ describe("generated-tree predicates: each negative control fails", () => {
 			`[ -f "${"ghostty"}/src/x.zig" ] && echo found\n`,
 		);
 		expect(found.length).toBe(1);
-		expect(found[0]?.problem).toContain("working folder is unknown");
+		const problem = String(found[0]?.problem);
+		expect(problem).toContain("working folder is unknown");
 		const problems = classify([...sites, ...found], RULES, read).findings;
-		expect(problems.map((p) => p.problem)).toContain(found[0]?.problem);
+		expect(problems.map((p) => p.problem)).toContain(problem);
 	});
 
 	test("a call to a path-testing function is a predicate", () => {
@@ -865,4 +866,24 @@ describe("generated-tree predicates: scratch copies with no generated tree", () 
 		}
 		expect(run.out).toContain("Lazygit vendor binary missing");
 	}, 60_000);
+
+	test("05-detect-failures fails on a built app without App Intents metadata", () => {
+		const message = "App Intents metadata bundle missing";
+		const dir = scratchCopy(["scripts", "public/stable/version.json"]);
+		const resources = join(dir, MIRROR, "zig-out/YEN.app/Contents/Resources");
+		mkdirSync(resources, { recursive: true });
+		const absent = runIn(dir, "bash", ["scripts/05-detect-failures.sh"], false);
+		expect(absent.status).not.toBe(0);
+		expect(absent.out).toContain(message);
+		// The stub app fails other checks too, so the control is the message.
+		mkdirSync(join(resources, "Metadata.appintents"));
+		const present = runIn(
+			dir,
+			"bash",
+			["scripts/05-detect-failures.sh"],
+			false,
+		);
+		expect(present.out).toContain("RECEIPT gate=05-detect-failures");
+		expect(present.out).not.toContain(message);
+	}, 120_000);
 });
