@@ -480,3 +480,32 @@ After a product commit lands, add its full SHA to `DECISIONS` in `scripts/rebuil
 - a product commit without a decision fails, shown in a temporary repository.
 
 After a source change, run `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.
+
+## Throwaway pane
+
+`rebuild/pane` is a throwaway Swift package that builds one terminal pane on the released `libghostty-vt` 1.0.2 XCFramework, pinned by digest in the release record.
+It answers whether the documented approach runs one pane, what the library provides and what a host must own; it is not the start of the rebuilt app.
+`rebuild/pane/README.md` gives the build and run commands.
+
+The pane starts `zsh -f` on a PTY it owns (a C `forkpty` shim), feeds the output to the terminal and answers all 19 effect callbacks.
+It draws the render state per cell with CoreGraphics and CoreText, encodes keys, mouse and focus with the library encoders, and pastes through `ghostty_terminal_paste`.
+Its headless script types commands, prints 10,000 lines, scrolls, resizes, selects, searches and pastes, then writes `evidence/report.json` and three PNG frames.
+The script exits non-zero when a check fails; the shell runs from a scratch home with a fixed environment, so the committed screen text is synthetic.
+Clipboard reads and writes are always denied, and no window is shown.
+
+`pane-capabilities` (`PAN`) has a row per capability a pane needs: the provider (library functions by `ESR-` ID, a host callback or host code with its line count), the state, the proof in the committed report, the guide it follows and what the full app still owns.
+A row is `executed` only when each proof (`check:`, `field:` or `frame:`) holds in the committed report; a row with no proof is `source-inspected`.
+`rebuild/pane.json` records the build info read at run time, the header version against the linked version, owned code lines by file, the digests of the report, frames and set, counts by state, the time spent and the measurements.
+Every measurement is provisional, because it was taken on a machine loaded by other work.
+`tests/199` checks the set against its digest, each proof against the report, each `ESR-` ID against the release surface and the line counts against the source, each with a negative control.
+
+What the pane does not answer: a GPU renderer, the IO and render threads, the input method, windows and splits, configuration, keybindings, images and selection gestures are missing or not attempted, and their rows say so.
+In 1.0.2, after a full reset (`ESC c`) followed by OSC 133, growing the terminal loses a scrollback search match that the same output without the reset keeps; `measurements.finding_reset_osc133_resize` in the report reproduces it on a terminal with no PTY.
+The reference host Ghostling pins an engine commit after 1.0.2 and uses mouse-encoder, render-state color and key-text function names that 1.0.2 does not declare, so it is not a 1.0.2 example.
+
+```bash
+W=<scratch directory outside the repository>
+bun scripts/rebuild/91-pane-run.ts --work "$W"
+bun scripts/rebuild/92-pane-capabilities.ts
+bun scripts/rebuild/90-pane-record.ts
+```
