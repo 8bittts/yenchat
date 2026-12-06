@@ -2,8 +2,15 @@
 // fail-closed validator. `_docs/16-rebuild.md` owns the layout and schema;
 // `tests/190-rebuild-acceptance-data.test.ts` proves each failure.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { hostname, userInfo } from "node:os";
 import { join, relative } from "node:path";
 
@@ -121,16 +128,22 @@ const PRIVATE_PATTERNS: [RegExp, string][] = [
 	[/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/, "email address"],
 ];
 
-/** Home paths, user names, host names and email addresses in one text. */
-export function privacyFindings(
+/** Home paths, temporary paths and email addresses: the same on every machine. */
+function patternFindings(text: string, where: string): Finding[] {
+	const findings: Finding[] = [];
+	for (const [pattern, label] of PRIVATE_PATTERNS) {
+		if (pattern.test(text)) findings.push({ where, problem: label });
+	}
+	return findings;
+}
+
+/** The machine's own user and host names as whole words. */
+function nameFindings(
 	text: string,
 	where: string,
 	ctx: PrivacyContext,
 ): Finding[] {
 	const findings: Finding[] = [];
-	for (const [pattern, label] of PRIVATE_PATTERNS) {
-		if (pattern.test(text)) findings.push({ where, problem: label });
-	}
 	for (const name of ctx.userNames) {
 		const re = new RegExp(
 			`(^|[^A-Za-z0-9])${escapeRegExp(name)}($|[^A-Za-z0-9])`,
@@ -145,6 +158,54 @@ export function privacyFindings(
 		if (re.test(text)) findings.push({ where, problem: "host name" });
 	}
 	return findings;
+}
+
+/**
+ * Home paths, user names, host names and email addresses in one text.
+ * A generator calls this on its whole output before it writes a file.
+ */
+export function privacyFindings(
+	text: string,
+	where: string,
+	ctx: PrivacyContext,
+): Finding[] {
+	return [...patternFindings(text, where), ...nameFindings(text, where, ctx)];
+}
+
+/** A file as it is on the default branch, or null when it is not there. */
+export type BaseReader = (path: string) => string | null;
+
+function gitOutput(repoRoot: string, args: string[]): string | null {
+	const result = spawnSync("git", ["-C", repoRoot, ...args], {
+		encoding: "utf8",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	return result.status === 0 ? result.stdout : null;
+}
+
+/**
+ * Reads each file as it was where this checkout left `origin/main`.
+ * When `repoRoot` is not the top of a git checkout, or has no `origin/main`,
+ * every file reads as absent, so every line counts as added.
+ */
+export function gitBaseReader(repoRoot: string): BaseReader {
+	const top = gitOutput(repoRoot, ["rev-parse", "--show-toplevel"])?.trim();
+	const base =
+		top && realpathSync(top) === realpathSync(repoRoot)
+			? gitOutput(repoRoot, ["merge-base", "HEAD", "origin/main"])?.trim()
+			: undefined;
+	if (!base) return () => null;
+	return (path) => gitOutput(repoRoot, ["show", `${base}:${path}`]);
+}
+
+/** The lines of `text` that `base` does not already hold. */
+function addedLines(text: string, base: string | null): string {
+	if (base === null) return text;
+	const known = new Set(base.split("\n"));
+	return text
+		.split("\n")
+		.filter((line) => !known.has(line))
+		.join("\n");
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -384,12 +445,26 @@ function checkRegistry(repoRoot: string, registry: Registry): Finding[] {
 	return findings;
 }
 
-function checkPrivacy(repoRoot: string, ctx: PrivacyContext): Finding[] {
+/**
+ * The fixed patterns apply to every line. The machine's names apply only to
+ * lines the checkout adds to the default branch: a word that is already
+ * public there is not this machine's leak, and a suite that failed on it
+ * would depend on who runs it.
+ */
+function checkPrivacy(
+	repoRoot: string,
+	ctx: PrivacyContext,
+	readBase: BaseReader,
+): Finding[] {
 	const findings: Finding[] = [];
 	const files = listFiles(join(repoRoot, REBUILD_DIR));
 	for (const path of files) {
 		const where = relative(repoRoot, path);
-		findings.push(...privacyFindings(readFileSync(path, "utf8"), where, ctx));
+		const text = readFileSync(path, "utf8");
+		findings.push(...patternFindings(text, where));
+		findings.push(
+			...nameFindings(addedLines(text, readBase(where)), where, ctx),
+		);
 	}
 	return findings;
 }
@@ -398,6 +473,7 @@ function checkPrivacy(repoRoot: string, ctx: PrivacyContext): Finding[] {
 export function validateRebuildData(
 	repoRoot: string,
 	ctx: PrivacyContext = machinePrivacyContext(),
+	readBase: BaseReader = gitBaseReader(repoRoot),
 ): { sets: Map<string, Row[]>; findings: Finding[] } {
 	const sets = new Map<string, Row[]>();
 	if (!existsSync(join(repoRoot, REGISTRY_PATH))) {
@@ -413,6 +489,6 @@ export function validateRebuildData(
 		sets.set(spec.name, result.rows);
 		findings.push(...result.findings);
 	}
-	findings.push(...checkPrivacy(repoRoot, ctx));
+	findings.push(...checkPrivacy(repoRoot, ctx, readBase));
 	return { sets, findings };
 }

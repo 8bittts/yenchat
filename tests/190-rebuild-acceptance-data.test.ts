@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	type BaseReader,
 	canonicalJson,
 	canonicalJsonl,
 	type Finding,
@@ -241,6 +242,73 @@ describe("rebuild data validator", () => {
 		expect(text).toContain("host name");
 	});
 
+	// The machine's names are checked only in lines a checkout adds to the
+	// default branch. Checking every line made the suite fail on a clean
+	// checkout for any login name the public data already holds as a word.
+	test("a machine name the default branch already holds is not a finding, and one a checkout adds is", () => {
+		const ctx: PrivacyContext = { userNames: ["fixtureuser"], hostNames: [] };
+		const note = '{\n\t"version": "1.4.1-fixtureuser"\n}\n';
+		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
+			writeFileSync(join(dir, "rebuild/note.json"), note);
+		});
+		const onMain: BaseReader = (path) =>
+			path === "rebuild/note.json" ? note : null;
+		expect(
+			problems(validateRebuildData(root, ctx, onMain).findings),
+		).not.toContain("user name");
+
+		writeFileSync(
+			join(root, "rebuild/note.json"),
+			`${note}{"by":"fixtureuser"}\n`,
+		);
+		expect(problems(validateRebuildData(root, ctx, onMain).findings)).toContain(
+			"user name",
+		);
+	});
+
+	test("the default-branch reader exempts only what origin/main holds", () => {
+		const ctx: PrivacyContext = { userNames: ["fixtureuser"], hostNames: [] };
+		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
+			writeFileSync(join(dir, "rebuild/note.json"), '{"by":"fixtureuser"}\n');
+		});
+		const names = () => problems(validateRebuildData(root, ctx).findings);
+		const fixtureGit = (args: string[]) => {
+			const result = spawnSync("git", args, {
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test" as const,
+					PATH: process.env.PATH ?? "",
+					HOME: root,
+					GIT_CONFIG_NOSYSTEM: "1",
+					GIT_CONFIG_GLOBAL: "/dev/null",
+					GIT_AUTHOR_NAME: "YEN Test",
+					GIT_AUTHOR_EMAIL: "test@example.invalid",
+					GIT_COMMITTER_NAME: "YEN Test",
+					GIT_COMMITTER_EMAIL: "test@example.invalid",
+				},
+			});
+			if (result.status !== 0) throw new Error(result.stderr);
+		};
+
+		// Not a git checkout: nothing is known to be public, so every line counts.
+		expect(names()).toContain("user name");
+
+		fixtureGit(["init", "-q"]);
+		fixtureGit(["add", "-A"]);
+		fixtureGit(["commit", "-q", "-m", "fixture"]);
+		// No origin/main yet: still nothing known to be public.
+		expect(names()).toContain("user name");
+
+		fixtureGit(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+		// A clean checkout of the default branch passes for any login name.
+		expect(names()).not.toContain("user name");
+
+		// A file the checkout adds after that point is checked in full.
+		writeFileSync(join(root, "rebuild/added.json"), '{"by":"fixtureuser"}\n');
+		expect(names()).toContain("user name");
+	});
+
 	test("a row set file the registry does not list fails", () => {
 		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
 			writeFileSync(
@@ -304,6 +372,28 @@ describe("rebuild reference record", () => {
 			`${app.tag}^{commit}`,
 		]);
 		if (tag.status === 0) expect(tag.stdout.trim()).toBe(app.commit);
+	});
+
+	test("the release toolchain keys are the ones the released app reports", () => {
+		const artifact = readJson("rebuild/captures/reference-artifact.json");
+		const plist =
+			(artifact.app as Record<string, Record<string, string>>).info_plist ?? {};
+		const toolchain = record.toolchain as {
+			release_info_plist: Record<string, string>;
+			xcode: { build: string; matches_release: boolean };
+			sdk: { build: string; matches_release: boolean };
+		};
+		const recorded = Object.entries(toolchain.release_info_plist);
+		expect(recorded.length).toBeGreaterThan(0);
+		for (const [key, value] of recorded) {
+			expect(`${key} ${plist[key]}`).toBe(`${key} ${value}`);
+		}
+		expect(toolchain.xcode.matches_release).toBe(
+			toolchain.xcode.build === plist.DTXcodeBuild,
+		);
+		expect(toolchain.sdk.matches_release).toBe(
+			toolchain.sdk.build === plist.DTSDKBuild,
+		);
 	});
 
 	test("the engine manifests match the mirror while it is at the pinned commit", () => {

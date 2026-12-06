@@ -65,11 +65,15 @@ Never reuse a retired ID for another thing.
 ## Validation
 
 `bun scripts/rebuild/validate.ts` prints `RAN|rebuild-data|sets=<n> rows=<n> findings=0` or one `FAIL` line per finding, and `bun run test` runs the same checks through `tests/190`.
-It fails on a missing registry, a missing or empty set, a non-canonical or out-of-order line, a duplicate ID, an unknown kind, label or enum value, a missing field, an owner that is not an existing owner doc, and any file under `rebuild/` that holds a home path, a temporary-folder path, an email address, or the machine's user or host name.
+It fails on a missing registry, a missing or empty set, a non-canonical or out-of-order line, a duplicate ID, an unknown kind, label or enum value, a missing field, an owner that is not an existing owner doc, and any file under `rebuild/` that holds a home path, a temporary-folder path or an email address.
+It also fails on the machine's user or host name in a line the checkout adds to `origin/main`.
+A line the default branch already holds is exempt, so a clean checkout passes for any login name; a generator checks its whole output for those names before it writes a file.
+A checkout with no `origin/main` has every line checked.
 
 ## The reference record
 
 `reference.json` is a pin: regenerating it is a deliberate change, never part of a vendor bump.
+The secret scan reads the Sparkle public key and the vendor digests in it as keys, and `.gitleaksignore` names them by commit and line, so a regeneration needs new entries.
 `tests/190` reads the release record at `release.record_commit` and every vendor baseline at `app.commit` with `git show`, so a routine bump of the working tree never moves it, and a hand edit of a release, engine, zmx or vendor pin fails.
 The app commit must start with the `YENCommit` the released `Info.plist` reports.
 The engine dependency hashes come from the verified upstream source archive; while the mirror is at the pinned commit, the test also requires its manifests to match byte for byte.
