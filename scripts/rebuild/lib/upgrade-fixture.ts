@@ -449,6 +449,282 @@ export const LOCATION_COVERAGE: Record<string, Coverage> = {
 	},
 };
 
+/**
+ * The homes the builder writes. `current` holds the forms 1.313 itself writes.
+ * `older-forms` is the same home with the older forms a 1.313 install can
+ * still hold (the `reaches-floor` UPF rows): it differs only in the App
+ * Support `config.yen`, the XDG config files and the preference domain.
+ */
+export type HomeVariant = "current" | "older-forms";
+export const HOME_VARIANTS: HomeVariant[] = ["current", "older-forms"];
+
+const Y = "com.yenchat.yen.";
+const BUILD_STREAM_KEYS = ["Delivery", "Sound", "Volume"].map(
+	(kind) => `YENNotification${kind}Build`,
+);
+const GENERAL_STREAM_KEYS = ["Delivery", "Sound", "Volume"].map(
+	(kind) => `YENNotification${kind}General`,
+);
+
+/** Preference values that differ in the older-forms home. */
+function olderFormPreferences(home: string): Record<string, PlistValue> {
+	const media = `${home}/${SUPPORT}/MovingWallpaper/YouTube/fixture.1080p.mp4`;
+	return {
+		// AppDelegate.updateAppIcon caches `config.macosIcon.rawValue` here.
+		CustomYENIcon: s("blueprint"),
+		// Schema 1: displayID, spaceID, path, optional youtubeURL.
+		// Schema 2 adds optional displayUUID (and bookmark for a non-YouTube file).
+		[`${Y}movingWallpaper.desktopFiles`]: {
+			array: [
+				{
+					dict: {
+						displayID: { integer: 1 },
+						path: s(media),
+						spaceID: { integer: 3 },
+						youtubeURL: s("https://www.youtube.com/watch?v=fixture0001"),
+					},
+				},
+				{
+					dict: {
+						displayID: { integer: 2 },
+						displayUUID: s("00000000-0000-4000-8000-000000000002"),
+						path: s(media),
+						spaceID: { integer: 5 },
+						youtubeURL: s("https://www.youtube.com/watch?v=fixture0002"),
+					},
+				},
+			],
+		},
+		[`${Y}movingWallpaper.persistenceSchemaVersion`]: { integer: 2 },
+		// Not one of the Thin (1), Regular (2) and Thick (4) segments.
+		[`${Y}windowBorder.width`]: r(6),
+	};
+}
+
+/** The flat preference domain one home holds. */
+export function homePreferences(
+	home: string,
+	variant: HomeVariant,
+): Record<string, PlistValue> {
+	const prefs: Record<string, PlistValue> = Object.assign(
+		{},
+		...Object.values(preferenceValues(home)),
+	);
+	if (variant === "current") return prefs;
+	// Saved before the Build stream existed: General set, Build unset.
+	for (const key of BUILD_STREAM_KEYS) delete prefs[key];
+	return { ...prefs, ...olderFormPreferences(home) };
+}
+
+/** One home's part of a `reaches-floor` row's synthetic fixture. */
+export interface FloorFixture {
+	home: HomeVariant;
+	files: string[];
+	keys: string[];
+	/** Files and keys the form needs to be missing from that home. */
+	absent_files: string[];
+	absent_keys: string[];
+}
+
+/** The fixture decision for one `reaches-floor` UPF row. */
+export interface FloorCoverage {
+	status: "written" | "phase2";
+	/** The older form, as the cited sources read it. */
+	form: string;
+	fixtures: FloorFixture[];
+	/** For `phase2`: why no file or preference value can hold the form. */
+	reason: string;
+}
+
+const fixture = (
+	home: HomeVariant,
+	parts: Partial<Omit<FloorFixture, "home">>,
+): FloorFixture => ({
+	home,
+	files: parts.files ?? [],
+	keys: parts.keys ?? [],
+	absent_files: parts.absent_files ?? [],
+	absent_keys: parts.absent_keys ?? [],
+});
+
+const written = (form: string, fixtures: FloorFixture[]): FloorCoverage => ({
+	status: "written",
+	form,
+	fixtures,
+	reason: "",
+});
+
+const captureOnly = (reason: string): FloorCoverage => ({
+	status: "phase2",
+	form: "",
+	fixtures: [],
+	reason,
+});
+
+const XDG_CONFIG = ".config/yen/config.yen";
+const XDG_LEGACY = ".config/yen/config";
+const SUPPORT_CONFIG = `${SUPPORT}/config.yen`;
+
+/**
+ * Every `reaches-floor` UPF row: the homes and the files or preference keys
+ * that hold its older form, or why only a Phase 2 capture can produce it.
+ */
+export const FLOOR_COVERAGE: Record<string, FloorCoverage> = {
+	"UPF-config.legacy-name": written(
+		"A config file named `config` without the .yen extension. The engine loads it before config.yen when both exist (Config.loadDefaultFiles), and alone when config.yen is missing.",
+		[
+			fixture("current", { files: [`${SUPPORT}/config`, XDG_LEGACY] }),
+			fixture("older-forms", {
+				files: [XDG_LEGACY],
+				absent_files: [XDG_CONFIG],
+			}),
+		],
+	),
+	"UPF-config.renamed-keys": written(
+		"Keys the engine's `compatibility` map renames or converts: `background-blur-radius`, `scrollback-limit`, `bold-is-bright`, `cursor-invert-fg-bg`, `macos-dock-drop-behavior = window` and `copy-on-select = true`.",
+		[fixture("older-forms", { files: [XDG_LEGACY] })],
+	),
+	"UPF-config.split-opacity-drop": written(
+		"An `unfocused-split-opacity` line in the config file Settings writes.",
+		[fixture("older-forms", { files: [SUPPORT_CONFIG] })],
+	),
+	"UPF-config.prefixed-unbinds": written(
+		"`keybind = global:ctrl+backquote=unbind`, the Quick Terminal default unbound with the `global:` prefix, beside its paired `global:` bind line.",
+		[fixture("older-forms", { files: [SUPPORT_CONFIG] })],
+	),
+	"UPF-pref.expanded-services": written(
+		"Notification sound, volume and delivery set for the General stream and unset for the Build stream.",
+		[
+			fixture("older-forms", {
+				files: [PREFS],
+				keys: GENERAL_STREAM_KEYS,
+				absent_keys: BUILD_STREAM_KEYS,
+			}),
+		],
+	),
+	"UPF-settings.border-width-nearest": written(
+		"A window border width (a real) that is not one of the Thin (1), Regular (2) and Thick (4) segments: 3, equally near Regular and Thick, in the current home and 6 in the older-forms home.",
+		[
+			fixture("current", {
+				files: [PREFS],
+				keys: [`${Y}windowBorder.width`],
+			}),
+			fixture("older-forms", {
+				files: [PREFS],
+				keys: [`${Y}windowBorder.width`],
+			}),
+		],
+	),
+	"UPF-wallpaper.schema-1-2": written(
+		"Schema version 2 with one schema 1 record (displayID, spaceID, path, youtubeURL) and one schema 2 record (adds displayUUID), neither with spaceIndex.",
+		[
+			fixture("older-forms", {
+				files: [PREFS],
+				keys: [
+					`${Y}movingWallpaper.desktopFiles`,
+					`${Y}movingWallpaper.persistenceSchemaVersion`,
+				],
+			}),
+		],
+	),
+	"UPF-pref.custom-icon-v1": written(
+		"An icon name string under `CustomYENIcon`, as AppDelegate caches `macos-icon`.",
+		[fixture("older-forms", { files: [PREFS], keys: ["CustomYENIcon"] })],
+	),
+	"UPF-icon.colorized-v0": captureOnly(
+		"`CustomYENIcon2` holds the JSON of the `AppIcon` enum, whose outer shape the Swift compiler synthesizes, so the sources prove only the inner ColorizedYENIcon fields; and no source proves a build stored a record without a version.",
+	),
+	"UPF-notification.legacy-userinfo": captureOnly(
+		"A delivered notification lives in Notification Center, which only a running app can fill.",
+	),
+	"UPF-intents.action-key-fallback": captureOnly(
+		"A saved Shortcuts entity lives in the user's Shortcuts library, which only Shortcuts can write.",
+	),
+};
+
+/** What one built home holds, for checking floor coverage. */
+export interface HomeContents {
+	paths: Set<string>;
+	keys: Set<string>;
+}
+
+function fixtureFindings(
+	id: string,
+	part: FloorFixture,
+	homes: Partial<Record<HomeVariant, HomeContents>>,
+): { where: string; problem: string }[] {
+	const home = homes[part.home];
+	if (!home) return [{ where: id, problem: `unknown home ${part.home}` }];
+	const where = `${id} (${part.home})`;
+	const problems = [
+		...part.files
+			.filter((file) => !home.paths.has(file))
+			.map((file) => `home lacks ${file}`),
+		...part.keys
+			.filter((key) => !home.keys.has(key))
+			.map((key) => `home lacks key ${key}`),
+		...part.absent_files
+			.filter((file) => home.paths.has(file))
+			.map((file) => `home holds ${file}`),
+		...part.absent_keys
+			.filter((key) => home.keys.has(key))
+			.map((key) => `home holds key ${key}`),
+	];
+	if (part.files.length + part.keys.length === 0)
+		problems.push("names no file or key");
+	return problems.map((problem) => ({ where, problem }));
+}
+
+function entryFindings(
+	id: string,
+	entry: FloorCoverage,
+	homes: Partial<Record<HomeVariant, HomeContents>>,
+): { where: string; problem: string }[] {
+	if (entry.status === "phase2") {
+		return entry.reason.trim() && entry.fixtures.length === 0
+			? []
+			: [{ where: id, problem: "capture-only row needs a reason only" }];
+	}
+	if (entry.fixtures.length === 0 || !entry.form.trim()) {
+		return [{ where: id, problem: "synthetic row needs a form and a home" }];
+	}
+	return entry.fixtures.flatMap((part) => fixtureFindings(id, part, homes));
+}
+
+/**
+ * Check the floor coverage against the UPF rows and the built homes: every
+ * `reaches-floor` row has one entry, no entry names another row, and every
+ * named file and key is present (and every absent one missing) in its home.
+ */
+export function floorCoverageFindings(
+	rows: { id: string; reach: string }[],
+	homes: Partial<Record<HomeVariant, HomeContents>>,
+	coverage: Record<string, FloorCoverage> = FLOOR_COVERAGE,
+): { where: string; problem: string }[] {
+	const reaching = new Set(
+		rows.filter((row) => row.reach === "reaches-floor").map((row) => row.id),
+	);
+	const findings: { where: string; problem: string }[] = [];
+	for (const id of reaching) {
+		if (!coverage[id])
+			findings.push({
+				where: id,
+				problem: "reaches-floor row without coverage",
+			});
+	}
+	for (const [id, entry] of Object.entries(coverage)) {
+		if (!reaching.has(id)) {
+			findings.push({
+				where: id,
+				problem: "coverage for no reaches-floor row",
+			});
+			continue;
+		}
+		findings.push(...entryFindings(id, entry, homes));
+	}
+	return findings;
+}
+
 // A 1x1 transparent PNG.
 const PNG = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==",
@@ -483,16 +759,56 @@ export function statuslineBlock(swiftSource: string, variable: string): string {
 		.replaceAll("\\#(variable)", variable);
 }
 
-/** Relative path → content and mode for every fixture file. */
+type FileMap = Map<string, { bytes: Buffer; mode: number }>;
+
+/**
+ * The older-forms home's config files, each line in the form the cited UPF
+ * sources read: Settings writes App Support `config.yen`, so the lines older
+ * Settings builds wrote go there; the XDG folder holds only a legacy-named
+ * `config`, with keys the engine renames.
+ */
+function putOlderFormConfig(
+	files: FileMap,
+	put: (path: string, content: string) => void,
+): void {
+	const settings = files.get(SUPPORT_CONFIG)?.bytes.toString("utf8");
+	if (settings === undefined) throw new Error(`${SUPPORT_CONFIG} missing`);
+	put(
+		SUPPORT_CONFIG,
+		[
+			settings.trimEnd(),
+			"unfocused-split-opacity = 0.85",
+			"keybind = global:ctrl+backquote=unbind",
+			"keybind = global:ctrl+alt+backquote=toggle_quick_terminal",
+			"",
+		].join("\n"),
+	);
+	files.delete(XDG_CONFIG);
+	put(
+		XDG_LEGACY,
+		[
+			"# YEN upgrade fixture: keys the engine renames or converts",
+			"background-blur-radius = 20",
+			"scrollback-limit = 10000000",
+			"bold-is-bright = true",
+			"cursor-invert-fg-bg = true",
+			"macos-dock-drop-behavior = window",
+			"copy-on-select = true",
+			"",
+		].join("\n"),
+	);
+}
+
+/** Relative path → content and mode for every fixture file of one home. */
 function fixtureFiles(
 	home: string,
 	blockSwift: string,
-): Map<string, { bytes: Buffer; mode: number }> {
-	const files = new Map<string, { bytes: Buffer; mode: number }>();
+	variant: HomeVariant,
+): FileMap {
+	const files: FileMap = new Map();
 	const put = (path: string, content: string | Buffer, mode = 0o644) =>
 		files.set(path, { bytes: Buffer.from(content), mode });
-	const prefs = Object.assign({}, ...Object.values(preferenceValues(home)));
-	put(PREFS, xmlPlist(prefs), 0o600);
+	put(PREFS, xmlPlist(homePreferences(home, variant)), 0o600);
 	put(
 		"Library/Preferences/com.yenchat.yen.debug.plist",
 		xmlPlist({ "com.yenchat.yen.paneStyle": s("comfortable") }),
@@ -575,6 +891,7 @@ function fixtureFiles(
 		"fixture crash envelope\n",
 		0o600,
 	);
+	if (variant === "older-forms") putOlderFormConfig(files, put);
 	return files;
 }
 
@@ -589,10 +906,14 @@ export interface ManifestEntry {
 }
 
 /** Write the fixture into `home`, which must be empty or absent. */
-export function buildFixture(home: string, blockSwift: string): void {
+export function buildFixture(
+	home: string,
+	blockSwift: string,
+	variant: HomeVariant = "current",
+): void {
 	mkdirSync(home, { recursive: true });
 	if (readdirSync(home).length > 0) throw new Error(`${home} is not empty`);
-	for (const [path, file] of fixtureFiles(home, blockSwift)) {
+	for (const [path, file] of fixtureFiles(home, blockSwift, variant)) {
 		const full = join(home, path);
 		mkdirSync(dirname(full), { recursive: true, mode: 0o755 });
 		writeFileSync(full, file.bytes);

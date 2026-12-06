@@ -47,6 +47,7 @@ import {
 	acceptanceOutput,
 	acceptanceRows,
 	readCoverage,
+	readFloorCoverage,
 } from "../scripts/rebuild/63-upgrade-acceptance";
 import {
 	SHIPPING_RECORD,
@@ -60,7 +61,13 @@ import {
 import { extractState } from "../scripts/rebuild/lib/upgrade-extract";
 import {
 	buildFixture,
+	FLOOR_COVERAGE,
+	type FloorCoverage,
 	fixtureCoverage,
+	floorCoverageFindings,
+	HOME_VARIANTS,
+	type HomeContents,
+	type HomeVariant,
 	type ManifestEntry,
 	manifestOf,
 } from "../scripts/rebuild/lib/upgrade-fixture";
@@ -145,6 +152,18 @@ interface StateRecord {
 interface FixtureRecordFile {
 	entries: ManifestEntry[];
 	manifest_digest: string;
+	preference_keys: string[];
+	floor_coverage: Record<string, FloorCoverage>;
+	variants: Partial<
+		Record<
+			HomeVariant,
+			{
+				entries: ManifestEntry[];
+				manifest_digest: string;
+				preference_keys: string[];
+			}
+		>
+	>;
 }
 
 const mirrorPresent = () =>
@@ -296,7 +315,13 @@ describe("committed upgrade sets", () => {
 	test("the UPG set regenerates and covers each must-carry and must-not-touch row once", () => {
 		const ups = readRows(repoRoot, STATE_ROWS);
 		const coverage = readCoverage(repoRoot);
-		const output = acceptanceOutput(appCommit(repoRoot), ups, coverage);
+		const floorCoverage = readFloorCoverage(repoRoot);
+		const output = acceptanceOutput(
+			appCommit(repoRoot),
+			ups,
+			coverage,
+			floorCoverage,
+		);
 		expect(output.rowsText).toBe(text(ACCEPTANCE_ROWS));
 		expect(output.recordText).toBe(text(ACCEPTANCE_RECORD));
 		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
@@ -317,7 +342,7 @@ describe("committed upgrade sets", () => {
 		// Negative control: a guarded row without fixture coverage stops the generator.
 		const partial = { ...coverage };
 		delete partial[String(guarded[0]?.id)];
-		expect(() => acceptanceRows(ups, partial)).toThrow(
+		expect(() => acceptanceRows(ups, partial, floorCoverage)).toThrow(
 			"has no fixture coverage",
 		);
 	});
@@ -325,6 +350,7 @@ describe("committed upgrade sets", () => {
 	test("each compatibility path that reaches the floor has one acceptance row, and a below-floor path has none", () => {
 		const ups = readRows(repoRoot, STATE_ROWS);
 		const coverage = readCoverage(repoRoot);
+		const floorCoverage = readFloorCoverage(repoRoot);
 		const upf = readRows(repoRoot, FLOOR_ROWS);
 		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
 		const reaching = upf.filter((row) => row.reach === "reaches-floor");
@@ -348,37 +374,261 @@ describe("committed upgrade sets", () => {
 		const flipped = upf.map((row) =>
 			row.id === first.id ? { ...row, reach: "reaches-floor" } : row,
 		);
-		const withFlip = acceptanceRows(ups, coverage, flipped);
+		// A newly reaching row needs a floor coverage entry before it gets a row.
+		expect(() => acceptanceRows(ups, coverage, floorCoverage, flipped)).toThrow(
+			`${String(first.id)} has no floor coverage`,
+		);
+		const withEntry = {
+			...floorCoverage,
+			[String(first.id)]: {
+				status: "phase2",
+				form: "",
+				fixtures: [],
+				reason: "fixture",
+			},
+		};
+		const withFlip = acceptanceRows(ups, coverage, withEntry, flipped);
 		expect(withFlip.length).toBe(upg.length + 1);
 		expect(withFlip.map((u) => u.id)).toContain(
 			`UPG-floor.${String(first.id).slice("UPF-".length)}`,
 		);
-		expect(acceptanceRows(ups, coverage, below).length).toBe(
+		expect(acceptanceRows(ups, coverage, floorCoverage, below).length).toBe(
 			upg.length - reaching.length,
 		);
 	});
 });
 
 describe("synthetic 1.313 home", () => {
-	function build(): { home: string; entries: ManifestEntry[] } {
+	function build(variant: HomeVariant = "current"): {
+		home: string;
+		entries: ManifestEntry[];
+	} {
 		const home = join(tempDir("yen-upgrade-home-"), "home");
-		buildFixture(home, blockSwift(repoRoot));
+		buildFixture(home, blockSwift(repoRoot), variant);
 		return { home, entries: manifestOf(home) };
 	}
 
-	test("two builds give the committed manifest and coverage", () => {
-		const a = build();
-		const b = build();
-		expect(a.entries.length).toBeGreaterThan(0);
-		expect(a.entries).toEqual(b.entries);
+	test("two builds of each home give the committed manifests and coverage", () => {
 		const committed = json<FixtureRecordFile>(FIXTURE_RECORD);
-		expect(a.entries).toEqual(committed.entries);
+		const homes = {} as Record<HomeVariant, ManifestEntry[]>;
+		for (const variant of HOME_VARIANTS) {
+			const a = build(variant);
+			const b = build(variant);
+			expect(a.entries.length).toBeGreaterThan(0);
+			expect(a.entries).toEqual(b.entries);
+			expect(manifestDigest(a.entries)).toBe(manifestDigest(b.entries));
+			homes[variant] = a.entries;
+		}
+		expect(homes.current).toEqual(committed.entries);
+		const older = committed.variants["older-forms"];
+		expect(older).toBeDefined();
+		expect(homes["older-forms"]).toEqual(older?.entries as ManifestEntry[]);
+		expect(manifestDigest(homes["older-forms"])).toBe(
+			older?.manifest_digest as string,
+		);
+		// The older forms change the home, so the two manifests differ.
+		expect(older?.manifest_digest).not.toBe(committed.manifest_digest);
 		const record = fixtureRecord(
 			appCommit(repoRoot),
-			a.entries,
+			homes,
 			readRows(repoRoot, STATE_ROWS),
 		);
 		expect(record).toBe(text(FIXTURE_RECORD));
+	});
+
+	/** A built home's preference domain, read by macOS's own plist parser. */
+	function preferencesOf(home: string): Record<string, unknown> {
+		const result = spawnSync(
+			"plutil",
+			[
+				"-convert",
+				"json",
+				"-o",
+				"-",
+				join(home, "Library/Preferences/com.yenchat.yen.plist"),
+			],
+			{ encoding: "utf8" },
+		);
+		expect(result.status).toBe(0);
+		return JSON.parse(result.stdout) as Record<string, unknown>;
+	}
+
+	test("the older-forms home holds each older form the UPF rows describe", () => {
+		const { home } = build("older-forms");
+		const read = (path: string) => readFileSync(join(home, path), "utf8");
+		const settings = read(
+			"Library/Application Support/com.yenchat.yen/config.yen",
+		);
+		// UPF-config.prefixed-unbinds and UPF-config.split-opacity-drop.
+		expect(settings).toMatch(/^keybind = global:[^=\n]+=unbind$/m);
+		expect(settings).toMatch(/^unfocused-split-opacity = /m);
+		// UPF-config.legacy-name: the XDG folder holds only the legacy name.
+		expect(existsSync(join(home, ".config/yen/config.yen"))).toBe(false);
+		const legacy = read(".config/yen/config");
+		// UPF-config.renamed-keys: keys in the engine's compatibility map.
+		for (const key of [
+			"background-blur-radius",
+			"scrollback-limit",
+			"bold-is-bright",
+			"cursor-invert-fg-bg",
+		]) {
+			expect(legacy).toMatch(new RegExp(`^${key} = `, "m"));
+		}
+		const prefs = preferencesOf(home);
+		// UPF-pref.expanded-services: General set, Build unset.
+		for (const kind of ["Delivery", "Sound", "Volume"]) {
+			expect(prefs[`YENNotification${kind}General`]).toBeDefined();
+			expect(prefs[`YENNotification${kind}Build`]).toBeUndefined();
+		}
+		// UPF-settings.border-width-nearest: not a Thin, Regular or Thick segment.
+		const width = prefs["com.yenchat.yen.windowBorder.width"];
+		expect(typeof width).toBe("number");
+		expect([1, 2, 4]).not.toContain(width);
+		// UPF-pref.custom-icon-v1: a name string under the old key.
+		expect(typeof prefs.CustomYENIcon).toBe("string");
+		// UPF-wallpaper.schema-1-2: a v1 and a v2 record, neither with spaceIndex.
+		const records = prefs["com.yenchat.yen.movingWallpaper.desktopFiles"] as
+			| Record<string, unknown>[]
+			| undefined;
+		expect(
+			prefs["com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"],
+		).toBe(2);
+		expect(records?.length).toBe(2);
+		for (const record of records ?? []) {
+			expect(record.spaceIndex).toBeUndefined();
+			expect(typeof record.path).toBe("string");
+		}
+		expect(records?.some((r) => r.displayUUID === undefined)).toBe(true);
+		expect(records?.some((r) => typeof r.displayUUID === "string")).toBe(true);
+		// The current home holds none of the older-forms-only changes.
+		const current = preferencesOf(build("current").home);
+		expect(current.YENNotificationVolumeBuild).toBeDefined();
+		expect(current.CustomYENIcon).toBeUndefined();
+	});
+
+	function homeContents(
+		record: FixtureRecordFile,
+	): Record<HomeVariant, HomeContents> {
+		const homes = {} as Record<HomeVariant, HomeContents>;
+		for (const variant of HOME_VARIANTS) {
+			const part = variant === "current" ? record : record.variants[variant];
+			expect(part).toBeDefined();
+			homes[variant] = {
+				paths: new Set(part?.entries.map((e) => e.path)),
+				keys: new Set(part?.preference_keys),
+			};
+		}
+		return homes;
+	}
+
+	/** The home holds each named file and key, lacks each absent one, and the UPG text names them. */
+	function expectHomeHolds(
+		home: HomeContents,
+		part: FloorCoverage["fixtures"][number],
+		fixture: string,
+	): void {
+		expect(fixture).toContain(`Home ${part.home}:`);
+		for (const file of part.files) expect(home.paths.has(file)).toBe(true);
+		for (const key of part.keys) expect(home.keys.has(key)).toBe(true);
+		for (const file of part.absent_files)
+			expect(home.paths.has(file)).toBe(false);
+		for (const key of part.absent_keys) expect(home.keys.has(key)).toBe(false);
+		for (const name of [...part.files, ...part.keys])
+			expect(fixture).toContain(name);
+	}
+
+	test("every UPG-floor row names a synthetic home it holds or carries capture steps", () => {
+		const record = json<FixtureRecordFile>(FIXTURE_RECORD);
+		const homes = homeContents(record);
+		const reaching = readRows(repoRoot, FLOOR_ROWS).filter(
+			(row) => row.reach === "reaches-floor",
+		);
+		const upg = new Map(
+			readRows(repoRoot, ACCEPTANCE_ROWS).map((row) => [row.id, row]),
+		);
+		expect(reaching.length).toBeGreaterThan(0);
+		let synthetic = 0;
+		for (const row of reaching) {
+			const id = String(row.id);
+			const entry = record.floor_coverage[id];
+			const fixture = String(
+				upg.get(`UPG-floor.${id.slice("UPF-".length)}`)?.fixture,
+			);
+			expect(entry).toBeDefined();
+			if (entry?.status !== "written") {
+				expect(entry?.reason.length).toBeGreaterThan(0);
+				expect(fixture.startsWith("Phase 2 capture: ")).toBe(true);
+				continue;
+			}
+			synthetic += 1;
+			expect(
+				fixture.startsWith(`${FIXTURE_RECORD} floor_coverage ${id}:`),
+			).toBe(true);
+			for (const part of entry.fixtures) {
+				expectHomeHolds(homes[part.home], part, fixture);
+			}
+		}
+		expect(synthetic).toBeGreaterThan(0);
+		expect(
+			floorCoverageFindings(
+				reaching.map((r) => ({ id: String(r.id), reach: String(r.reach) })),
+				homes,
+			),
+		).toEqual([]);
+	});
+
+	test("negative control: a dropped file, a present absent key, and an uncovered or stray row each fail", () => {
+		const record = json<FixtureRecordFile>(FIXTURE_RECORD);
+		const rows = readRows(repoRoot, FLOOR_ROWS).map((r) => ({
+			id: String(r.id),
+			reach: String(r.reach),
+		}));
+		const legacy = ".config/yen/config";
+		const dropped = homeContents(record);
+		dropped["older-forms"].paths.delete(legacy);
+		expect(floorCoverageFindings(rows, dropped)).toContainEqual({
+			where: "UPF-config.renamed-keys (older-forms)",
+			problem: `home lacks ${legacy}`,
+		});
+		const built = homeContents(record);
+		built["older-forms"].keys.add("YENNotificationSoundBuild");
+		expect(floorCoverageFindings(rows, built)).toContainEqual({
+			where: "UPF-pref.expanded-services (older-forms)",
+			problem: "home holds key YENNotificationSoundBuild",
+		});
+		const homes = homeContents(record);
+		const missing = Object.fromEntries(
+			Object.entries(FLOOR_COVERAGE).filter(
+				([id]) => id !== "UPF-config.renamed-keys",
+			),
+		);
+		expect(floorCoverageFindings(rows, homes, missing)).toEqual([
+			{
+				where: "UPF-config.renamed-keys",
+				problem: "reaches-floor row without coverage",
+			},
+		]);
+		const below = rows.find((r) => r.reach === "below-floor")?.id as string;
+		const stray = {
+			...FLOOR_COVERAGE,
+			[below]: FLOOR_COVERAGE["UPF-config.renamed-keys"] as FloorCoverage,
+		};
+		expect(floorCoverageFindings(rows, homes, stray)).toEqual([
+			{ where: below, problem: "coverage for no reaches-floor row" },
+		]);
+		// A built home missing a file fails the generator's record step too.
+		const current = record.entries;
+		const older = record.variants["older-forms"]?.entries ?? [];
+		expect(() =>
+			fixtureRecord(
+				appCommit(repoRoot),
+				{
+					current,
+					"older-forms": older.filter((e) => e.path !== legacy),
+				},
+				readRows(repoRoot, STATE_ROWS),
+			),
+		).toThrow(`home lacks ${legacy}`);
 	});
 
 	test("negative control: a guarded row without coverage or a missing file fails", () => {
@@ -439,16 +689,18 @@ describe("privacy", () => {
 			SHIPPING_RECORD,
 		];
 		const found = files.flatMap((path) => leaks(text(path), path));
-		const home = join(tempDir("yen-upgrade-privacy-"), "home");
-		buildFixture(home, blockSwift(repoRoot));
-		const entries = manifestOf(home).filter((e) => e.kind === "file");
-		expect(entries.length).toBeGreaterThan(0);
-		for (const entry of entries) {
-			const content = readFileSync(join(home, entry.path), "latin1").replaceAll(
-				home,
-				"$HOME",
-			);
-			found.push(...leaks(content, entry.path));
+		for (const variant of HOME_VARIANTS) {
+			const home = join(tempDir("yen-upgrade-privacy-"), "home");
+			buildFixture(home, blockSwift(repoRoot), variant);
+			const entries = manifestOf(home).filter((e) => e.kind === "file");
+			expect(entries.length).toBeGreaterThan(0);
+			for (const entry of entries) {
+				const content = readFileSync(
+					join(home, entry.path),
+					"latin1",
+				).replaceAll(home, "$HOME");
+				found.push(...leaks(content, `${variant}:${entry.path}`));
+			}
 		}
 		expect(found).toEqual([]);
 	});

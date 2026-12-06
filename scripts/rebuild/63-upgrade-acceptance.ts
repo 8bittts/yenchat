@@ -3,7 +3,8 @@
 // row, one per compatibility path that still acts on 1.313 state (a
 // `reaches-floor` UPF row), one for a live session started under 1.313, and
 // one for a downgrade back to 1.313. Each row names its fixture from
-// `rebuild/upgrade/fixture-manifest.json`, the expected result, the check
+// `rebuild/upgrade/fixture-manifest.json` (a UPF row's comes from its
+// `floor_coverage`: a synthetic home or capture steps), the expected result, the check
 // kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
 //
 // Usage: bun scripts/rebuild/63-upgrade-acceptance.ts [--check]
@@ -30,6 +31,22 @@ interface CoverageEntry {
 	files: string[];
 	steps: string[];
 	keys: string[];
+}
+
+interface FloorFixtureEntry {
+	home: string;
+	files: string[];
+	keys: string[];
+	absent_files: string[];
+	absent_keys: string[];
+}
+
+/** One `floor_coverage` entry of the fixture record (`FloorCoverage` in the builder). */
+interface FloorCoverageEntry {
+	status: string;
+	form: string;
+	fixtures: FloorFixtureEntry[];
+	reason: string;
 }
 
 const UPGRADE =
@@ -152,9 +169,29 @@ const FLOOR_EXPECTED =
 const FLOOR_DISPUTED =
 	" 1.313 may be wrong here: if the operator rules its behavior a defect, record the decision in this row and expect the corrected result.";
 
-function floorRow(row: Row): Row {
+function homeText(part: FloorFixtureEntry): string {
+	const parts = [
+		part.files.length > 0 ? `files ${part.files.join(", ")}` : "",
+		part.keys.length > 0 ? `keys ${part.keys.join(", ")}` : "",
+		part.absent_files.length + part.absent_keys.length > 0
+			? `without ${[...part.absent_files, ...part.absent_keys].join(", ")}`
+			: "",
+	];
+	return `Home ${part.home}: ${parts.filter(Boolean).join("; ")}.`;
+}
+
+function floorFixtureText(row: Row, entry: FloorCoverageEntry): string {
 	const id = String(row.id);
+	if (entry.status === "written") {
+		const homes = entry.fixtures.map(homeText).join(" ");
+		return `${FIXTURE_RECORD} floor_coverage ${id}: ${entry.form} ${homes}`;
+	}
 	const sources = (row.sources as string[]).join(", ");
+	return `Phase 2 capture: on a disposable user, put in place ${row.handles}, in the form ${sources} reads at app.commit, and record the state 1.313 leaves as the reference. Not synthetic: ${entry.reason}`;
+}
+
+function floorRow(row: Row, entry: FloorCoverageEntry): Row {
+	const id = String(row.id);
 	const notes = String(row.notes);
 	const disputed = notes.startsWith("Reported as a disagreement");
 	return {
@@ -164,7 +201,7 @@ function floorRow(row: Row): Row {
 		cites: [id, ...(row.cites as string[])],
 		evidence: row.evidence,
 		expected: disputed ? FLOOR_EXPECTED + FLOOR_DISPUTED : FLOOR_EXPECTED,
-		fixture: `Phase 2 capture: on a disposable user, put in place ${row.handles}, in the form ${sources} reads at app.commit, and record the state 1.313 leaves as the reference.`,
+		fixture: floorFixtureText(row, entry),
 		id: `UPG-floor.${id.slice("UPF-".length)}`,
 		owner: row.owner,
 		reference_evidence: [`${id} (${row.evidence}): ${row.proof}`, notes]
@@ -224,6 +261,7 @@ const EXTRA_ROWS: Row[] = [
 export function acceptanceRows(
 	stateRows: Row[],
 	coverage: Record<string, CoverageEntry>,
+	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
 ): Row[] {
 	const rows: Row[] = [];
@@ -238,7 +276,10 @@ export function acceptanceRows(
 		);
 	}
 	for (const row of floor) {
-		if (row.reach === "reaches-floor") rows.push(floorRow(row));
+		if (row.reach !== "reaches-floor") continue;
+		const entry = floorCoverage[String(row.id)];
+		if (!entry) throw new Error(`${String(row.id)} has no floor coverage`);
+		rows.push(floorRow(row, entry));
 	}
 	rows.push(...EXTRA_ROWS);
 	return rows;
@@ -248,9 +289,10 @@ export function acceptanceOutput(
 	commit: string,
 	stateRows: Row[],
 	coverage: Record<string, CoverageEntry>,
+	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
 ): { rowsText: string; recordText: string } {
-	const rows = acceptanceRows(stateRows, coverage, floor);
+	const rows = acceptanceRows(stateRows, coverage, floorCoverage, floor);
 	const rowsText = canonicalJsonl(rows);
 	const count = (field: string) => {
 		const out: Record<string, number> = {};
@@ -270,13 +312,26 @@ export function acceptanceOutput(
 	return { rowsText, recordText: canonicalJson(record) };
 }
 
-export function readCoverage(repoRoot: string): Record<string, CoverageEntry> {
-	const record = JSON.parse(
+interface FixtureRecordCoverage {
+	coverage: Record<string, CoverageEntry>;
+	floor_coverage: Record<string, FloorCoverageEntry>;
+}
+
+function readFixtureRecord(repoRoot: string): FixtureRecordCoverage {
+	return JSON.parse(
 		readFileSync(join(repoRoot, FIXTURE_RECORD), "utf8"),
-	) as {
-		coverage: Record<string, CoverageEntry>;
-	};
-	return record.coverage;
+	) as FixtureRecordCoverage;
+}
+
+export function readCoverage(repoRoot: string): Record<string, CoverageEntry> {
+	return readFixtureRecord(repoRoot).coverage;
+}
+
+/** The `reaches-floor` UPF coverage the fixture builder wrote. */
+export function readFloorCoverage(
+	repoRoot: string,
+): Record<string, FloorCoverageEntry> {
+	return readFixtureRecord(repoRoot).floor_coverage;
 }
 
 function main(): void {
@@ -285,6 +340,7 @@ function main(): void {
 		appCommit(REPO_ROOT),
 		readRows(REPO_ROOT, STATE_ROWS),
 		readCoverage(REPO_ROOT),
+		readFloorCoverage(REPO_ROOT),
 	);
 	let stale = 0;
 	for (const [path, text] of [

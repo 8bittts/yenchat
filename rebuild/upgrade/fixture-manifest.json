@@ -4,6 +4,8 @@
 	"counts": {
 		"covered_rows": 85,
 		"entries": 53,
+		"floor_phase2": 3,
+		"floor_written": 8,
 		"partial": 4,
 		"phase2": 14,
 		"written": 67
@@ -1303,5 +1305,678 @@
 			"size": 4695
 		}
 	],
-	"manifest_digest": "b18250d47208f662b5c09a3902a1d5635050903e7c106740ee1a3f2c5670b26d"
+	"floor_coverage": {
+		"UPF-config.legacy-name": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Application Support/com.yenchat.yen/config",
+						".config/yen/config"
+					],
+					"home": "current",
+					"keys": []
+				},
+				{
+					"absent_files": [
+						".config/yen/config.yen"
+					],
+					"absent_keys": [],
+					"files": [
+						".config/yen/config"
+					],
+					"home": "older-forms",
+					"keys": []
+				}
+			],
+			"form": "A config file named `config` without the .yen extension. The engine loads it before config.yen when both exist (Config.loadDefaultFiles), and alone when config.yen is missing.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-config.prefixed-unbinds": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Application Support/com.yenchat.yen/config.yen"
+					],
+					"home": "older-forms",
+					"keys": []
+				}
+			],
+			"form": "`keybind = global:ctrl+backquote=unbind`, the Quick Terminal default unbound with the `global:` prefix, beside its paired `global:` bind line.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-config.renamed-keys": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						".config/yen/config"
+					],
+					"home": "older-forms",
+					"keys": []
+				}
+			],
+			"form": "Keys the engine's `compatibility` map renames or converts: `background-blur-radius`, `scrollback-limit`, `bold-is-bright`, `cursor-invert-fg-bg`, `macos-dock-drop-behavior = window` and `copy-on-select = true`.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-config.split-opacity-drop": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Application Support/com.yenchat.yen/config.yen"
+					],
+					"home": "older-forms",
+					"keys": []
+				}
+			],
+			"form": "An `unfocused-split-opacity` line in the config file Settings writes.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-icon.colorized-v0": {
+			"fixtures": [],
+			"form": "",
+			"reason": "`CustomYENIcon2` holds the JSON of the `AppIcon` enum, whose outer shape the Swift compiler synthesizes, so the sources prove only the inner ColorizedYENIcon fields; and no source proves a build stored a record without a version.",
+			"status": "phase2"
+		},
+		"UPF-intents.action-key-fallback": {
+			"fixtures": [],
+			"form": "",
+			"reason": "A saved Shortcuts entity lives in the user's Shortcuts library, which only Shortcuts can write.",
+			"status": "phase2"
+		},
+		"UPF-notification.legacy-userinfo": {
+			"fixtures": [],
+			"form": "",
+			"reason": "A delivered notification lives in Notification Center, which only a running app can fill.",
+			"status": "phase2"
+		},
+		"UPF-pref.custom-icon-v1": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Preferences/com.yenchat.yen.plist"
+					],
+					"home": "older-forms",
+					"keys": [
+						"CustomYENIcon"
+					]
+				}
+			],
+			"form": "An icon name string under `CustomYENIcon`, as AppDelegate caches `macos-icon`.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-pref.expanded-services": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [
+						"YENNotificationDeliveryBuild",
+						"YENNotificationSoundBuild",
+						"YENNotificationVolumeBuild"
+					],
+					"files": [
+						"Library/Preferences/com.yenchat.yen.plist"
+					],
+					"home": "older-forms",
+					"keys": [
+						"YENNotificationDeliveryGeneral",
+						"YENNotificationSoundGeneral",
+						"YENNotificationVolumeGeneral"
+					]
+				}
+			],
+			"form": "Notification sound, volume and delivery set for the General stream and unset for the Build stream.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-settings.border-width-nearest": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Preferences/com.yenchat.yen.plist"
+					],
+					"home": "current",
+					"keys": [
+						"com.yenchat.yen.windowBorder.width"
+					]
+				},
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Preferences/com.yenchat.yen.plist"
+					],
+					"home": "older-forms",
+					"keys": [
+						"com.yenchat.yen.windowBorder.width"
+					]
+				}
+			],
+			"form": "A window border width (a real) that is not one of the Thin (1), Regular (2) and Thick (4) segments: 3, equally near Regular and Thick, in the current home and 6 in the older-forms home.",
+			"reason": "",
+			"status": "written"
+		},
+		"UPF-wallpaper.schema-1-2": {
+			"fixtures": [
+				{
+					"absent_files": [],
+					"absent_keys": [],
+					"files": [
+						"Library/Preferences/com.yenchat.yen.plist"
+					],
+					"home": "older-forms",
+					"keys": [
+						"com.yenchat.yen.movingWallpaper.desktopFiles",
+						"com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"
+					]
+				}
+			],
+			"form": "Schema version 2 with one schema 1 record (displayID, spaceID, path, youtubeURL) and one schema 2 record (adds displayUUID), neither with spaceIndex.",
+			"reason": "",
+			"status": "written"
+		}
+	},
+	"manifest_digest": "b18250d47208f662b5c09a3902a1d5635050903e7c106740ee1a3f2c5670b26d",
+	"preference_keys": [
+		"NSWindowLastPosition",
+		"SecureInput",
+		"YENNotificationBannerWhenFocused",
+		"YENNotificationDeliveryBuild",
+		"YENNotificationDeliveryGeneral",
+		"YENNotificationDeliveryUsage",
+		"YENNotificationSoundBuild",
+		"YENNotificationSoundGeneral",
+		"YENNotificationSoundUsage",
+		"YENNotificationSoundWhenFocused",
+		"YENNotificationVolumeBuild",
+		"YENNotificationVolumeGeneral",
+		"YENNotificationVolumeUsage",
+		"com.yenchat.yen.backgroundImage.scope",
+		"com.yenchat.yen.browser.splitEnabled",
+		"com.yenchat.yen.browser.terminalLinkCaptureEnabled",
+		"com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+		"com.yenchat.yen.dictationPaused",
+		"com.yenchat.yen.dictationSelectedInputDeviceUID",
+		"com.yenchat.yen.dictationTranslateTargetLanguage",
+		"com.yenchat.yen.hasCompletedSetup",
+		"com.yenchat.yen.hasDismissedSetup",
+		"com.yenchat.yen.movingWallpaper.desktopFiles",
+		"com.yenchat.yen.movingWallpaper.enabled",
+		"com.yenchat.yen.movingWallpaper.isMuted",
+		"com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",
+		"com.yenchat.yen.movingWallpaper.wallpaperMode",
+		"com.yenchat.yen.paneStyle",
+		"com.yenchat.yen.persistentSessionOrphanGraceSeconds",
+		"com.yenchat.yen.persistentSessionReaperIntervalSeconds",
+		"com.yenchat.yen.persistentSessions",
+		"com.yenchat.yen.scratchpadEnabled",
+		"com.yenchat.yen.scratchpadSize",
+		"com.yenchat.yen.showTokenUsage",
+		"com.yenchat.yen.splitPaneLabelsEnabled",
+		"com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled",
+		"com.yenchat.yen.tabSidebarEnabled",
+		"com.yenchat.yen.tabSidebarPersistentVisible",
+		"com.yenchat.yen.tabSidebarPresentationMode",
+		"com.yenchat.yen.tokenUsage.cursorPlan",
+		"com.yenchat.yen.tokenUsage.display",
+		"com.yenchat.yen.tokenUsage.firedLimitAlerts",
+		"com.yenchat.yen.tokenUsage.limitAlerts",
+		"com.yenchat.yen.tokenUsage.twoColumns",
+		"com.yenchat.yen.translateOnDictateEnabled",
+		"com.yenchat.yen.windowBorder.aura",
+		"com.yenchat.yen.windowBorder.auraColor",
+		"com.yenchat.yen.windowBorder.auraPulse",
+		"com.yenchat.yen.windowBorder.colorMode",
+		"com.yenchat.yen.windowBorder.enabled",
+		"com.yenchat.yen.windowBorder.focusedPalette",
+		"com.yenchat.yen.windowBorder.radius",
+		"com.yenchat.yen.windowBorder.scope",
+		"com.yenchat.yen.windowBorder.spark",
+		"com.yenchat.yen.windowBorder.sparkSpeed",
+		"com.yenchat.yen.windowBorder.unfocusedPalette",
+		"com.yenchat.yen.windowBorder.width"
+	],
+	"variants": {
+		"older-forms": {
+			"entries": [
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".bashrc",
+					"sha256": "268fd3772e7d3b8acf0c8333fa502b149c436f332964a93be02ef4e1f69ca211",
+					"size": 39
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".claude",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".claude/projects",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".claude/projects/fixture-project",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".claude/projects/fixture-project/fixture-session.jsonl",
+					"sha256": "ca865ede499b333da0e35d04567b7e372714ad00d5f6445b5259da2b81ffed0b",
+					"size": 46
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".claude/settings.json",
+					"sha256": "132a82c76b2a0a3faf79af80b52898978096482b98aca169c068909cbec49fbc",
+					"size": 95
+				},
+				{
+					"kind": "file",
+					"mode": "0755",
+					"path": ".claude/statusline.sh",
+					"sha256": "a26fe28d665111c94717bee9004f2423f2a86fead849b58ea2ed315aa1eafd58",
+					"size": 1192
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".codex",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".codex/sessions",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".codex/sessions/fixture.jsonl",
+					"sha256": "2b9b8e8c7748cfc6cb39a84aa6c514dffe95258f9b7d729818dcd85005f048fd",
+					"size": 19
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".config",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".config/yen",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/YEN.icns",
+					"sha256": "c49e021aab41a6af737c4c27183777779bcbb6376dcc50a11b09bde5958ff691",
+					"size": 86
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".config/yen/agents",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/agents/timeline.log",
+					"sha256": "62768f767cff2503d85d03e02934662a8f7852b6542b322b9837c1992ebb92e3",
+					"size": 71
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/config",
+					"sha256": "be24145fc15fc9b0600bdbc15c1ef4739276a18686b29327323b381147ac2c76",
+					"size": 220
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".config/yen/ide",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/timeline.log",
+					"sha256": "9a0f889273b8886a488fb45ad9210422a8181107d769f4df12a79240e8e86388",
+					"size": 70
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-debug-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-devcontainer-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-env-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-lsp-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-share-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/ide/trusted-workflow-projects",
+					"sha256": "5d69d65e996a979d6c6fbc7387215d32936f1117a6a7bd13f330ca939705020d",
+					"size": 31
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".config/yen/themes",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".config/yen/themes/fixture-theme",
+					"sha256": "a668d012fa5b1bb983c232916fb0a72eef2f65d618577fd82e5b9a138fb885da",
+					"size": 105
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".local",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".local/state",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".local/state/yen",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": ".local/state/yen/crash",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": ".local/state/yen/crash/fixture.yencrash",
+					"sha256": "bc996873e00dcf8c4547daad89db398d8ce13596d72e58f7fc21da8937243930",
+					"size": 23
+				},
+				{
+					"kind": "directory",
+					"mode": "0700",
+					"path": ".local/state/yen/zmx",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
+					"sha256": "fa2920f9d7d4f4f692eafbc6a3019d72d6593ce587a884c1d35bd0c41c28e521",
+					"size": 43
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
+					"sha256": "02611f0a1f305f93becea967ce71c947dcf941c03f1fa1ad22230a516a669f8d",
+					"size": 99
+				},
+				{
+					"kind": "directory",
+					"mode": "0700",
+					"path": ".ssh",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": ".ssh/config",
+					"sha256": "559b3e8b6a3274ea539641ff01293086a095a6e6a06d1636e7d2a611cb9eb745",
+					"size": 51
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": ".zshrc",
+					"sha256": "eec9d2cb24c2ea90cceefc73a5027d352610f18e62882440c12b4200086af6c6",
+					"size": 37
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Application Support",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Application Support/com.yenchat.yen",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+					"sha256": "e243abcb9fbff67e3bd6d5c90ed19761cf8bbd6d99d720422d4617978b2c9b4b",
+					"size": 25
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Application Support/com.yenchat.yen/backgrounds",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
+					"sha256": "8cf8513dd0fb04730604640ba5a61a5277b0bb0f3f446b5047b7ad17438e0732",
+					"size": 70
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/config",
+					"sha256": "8af10cda1d0cd12c54e9a7e54050bd9b85a4ee4dc5ce277531431c97977d3fc9",
+					"size": 72
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/config.yen",
+					"sha256": "016b1e97b641344936ed36e0377a2583c975fa982e88e8fd6d1513db24ebdaa0",
+					"size": 453
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/fixture-extra.yen",
+					"sha256": "381de21ca5925682827374b9d91c43b8a1a55080addea26939ee135a562d4f2f",
+					"size": 19
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
+					"path": "Library/Application Support/com.yenchat.yen/scratchpad.txt",
+					"sha256": "cffebb68937596f18dd68631dedd646eb5e299d43dab6b8405cf5dd4c1ca6b77",
+					"size": 35
+				},
+				{
+					"kind": "directory",
+					"mode": "0755",
+					"path": "Library/Preferences",
+					"sha256": "",
+					"size": 0
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": "Library/Preferences/com.yenchat.yen.debug.plist",
+					"sha256": "697af18f419b8d8df320181fd3577f1ea483a205eae843d9edaf2b819d470689",
+					"size": 256
+				},
+				{
+					"kind": "file",
+					"mode": "0600",
+					"path": "Library/Preferences/com.yenchat.yen.plist",
+					"sha256": "d4ae1513013200ffce0975a8c51f0f05dc4d2ace3783271f8e46a7ffdc9b3909",
+					"size": 4835
+				}
+			],
+			"manifest_digest": "f41b40c3f91767edbcb81fbd537cc25e242b54521dcb8b43adcc1651fded7c9a",
+			"preference_keys": [
+				"CustomYENIcon",
+				"NSWindowLastPosition",
+				"SecureInput",
+				"YENNotificationBannerWhenFocused",
+				"YENNotificationDeliveryGeneral",
+				"YENNotificationDeliveryUsage",
+				"YENNotificationSoundGeneral",
+				"YENNotificationSoundUsage",
+				"YENNotificationSoundWhenFocused",
+				"YENNotificationVolumeGeneral",
+				"YENNotificationVolumeUsage",
+				"com.yenchat.yen.backgroundImage.scope",
+				"com.yenchat.yen.browser.splitEnabled",
+				"com.yenchat.yen.browser.terminalLinkCaptureEnabled",
+				"com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+				"com.yenchat.yen.dictationPaused",
+				"com.yenchat.yen.dictationSelectedInputDeviceUID",
+				"com.yenchat.yen.dictationTranslateTargetLanguage",
+				"com.yenchat.yen.hasCompletedSetup",
+				"com.yenchat.yen.hasDismissedSetup",
+				"com.yenchat.yen.movingWallpaper.desktopFiles",
+				"com.yenchat.yen.movingWallpaper.enabled",
+				"com.yenchat.yen.movingWallpaper.isMuted",
+				"com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",
+				"com.yenchat.yen.movingWallpaper.wallpaperMode",
+				"com.yenchat.yen.paneStyle",
+				"com.yenchat.yen.persistentSessionOrphanGraceSeconds",
+				"com.yenchat.yen.persistentSessionReaperIntervalSeconds",
+				"com.yenchat.yen.persistentSessions",
+				"com.yenchat.yen.scratchpadEnabled",
+				"com.yenchat.yen.scratchpadSize",
+				"com.yenchat.yen.showTokenUsage",
+				"com.yenchat.yen.splitPaneLabelsEnabled",
+				"com.yenchat.yen.splitPaneLabelsWorktreeNamingEnabled",
+				"com.yenchat.yen.tabSidebarEnabled",
+				"com.yenchat.yen.tabSidebarPersistentVisible",
+				"com.yenchat.yen.tabSidebarPresentationMode",
+				"com.yenchat.yen.tokenUsage.cursorPlan",
+				"com.yenchat.yen.tokenUsage.display",
+				"com.yenchat.yen.tokenUsage.firedLimitAlerts",
+				"com.yenchat.yen.tokenUsage.limitAlerts",
+				"com.yenchat.yen.tokenUsage.twoColumns",
+				"com.yenchat.yen.translateOnDictateEnabled",
+				"com.yenchat.yen.windowBorder.aura",
+				"com.yenchat.yen.windowBorder.auraColor",
+				"com.yenchat.yen.windowBorder.auraPulse",
+				"com.yenchat.yen.windowBorder.colorMode",
+				"com.yenchat.yen.windowBorder.enabled",
+				"com.yenchat.yen.windowBorder.focusedPalette",
+				"com.yenchat.yen.windowBorder.radius",
+				"com.yenchat.yen.windowBorder.scope",
+				"com.yenchat.yen.windowBorder.spark",
+				"com.yenchat.yen.windowBorder.sparkSpeed",
+				"com.yenchat.yen.windowBorder.unfocusedPalette",
+				"com.yenchat.yen.windowBorder.width"
+			]
+		}
+	}
 }
