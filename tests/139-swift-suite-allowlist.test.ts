@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { bashArray } from "../scripts/rebuild/lib/native-lanes";
 
 // The macOS test target compiles every Swift file under overlays/macos/Tests via a
 // PBXFileSystemSynchronizedRootGroup, but the scripts that RUN tests name suites
@@ -18,8 +19,6 @@ const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // Adding a name here is a review decision, not a default — an unlisted suite that
 // is not in this map fails the gate.
 const DOCUMENTED_EXCLUSIONS: Record<string, string> = {
-	WebPreviewRepresentableTests:
-		"WKWebView-backed. In a whole-target run the WebKit networking process fails to start ('Could not signal service com.apple.WebKit.Networking: Operation not permitted') and a different test in the suite fails on each run. Passes in isolation; run it with -only-testing on its own when touching the browser surface.",
 	BenchmarkTests:
 		"Upstream-mirrored benchmark harness, declared .enabled(if: false). Nothing to execute.",
 };
@@ -126,6 +125,31 @@ describe("Swift suite allowlist drift", () => {
 			dangling,
 			`-only-testing targets naming suites that do not exist: ${dangling.join(", ")}`,
 		).toEqual([]);
+	});
+
+	test("the browser isolation guard runs alone in the browser lane and the release slice", () => {
+		// AGENTS.md names WebPreviewRepresentableTests as the guard for
+		// "Isolate browser preview state". It creates real web views, and in a
+		// batched run the WebKit networking process can fail to start, so each
+		// lane gives it an invocation of its own.
+		const suite = "-only-testing:YENTests/WebPreviewRepresentableTests";
+		for (const [script, array] of [
+			[smokeScript, "XCODE_BROWSER_REPRESENTABLE_TEST_ARGS"],
+			[
+				join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
+				"WEBPREVIEW_REPRESENTABLE_TEST_ARGS",
+			],
+		] as const) {
+			const source = readFileSync(script, "utf8");
+			const args = bashArray(source, array);
+			expect(args.filter((a) => a.startsWith("-only-testing:"))).toEqual([
+				suite,
+			]);
+			// Declared and also executed, not just declared.
+			expect(source).toMatch(
+				new RegExp(`xcodebuild "\\$\\{${array}\\[@\\]\\}" test`),
+			);
+		}
 	});
 
 	test("documented exclusions stay honest", () => {

@@ -240,6 +240,30 @@ run_component_xcode_regression() {
                 fi
             fi
 
+            # The browser preview isolation guard named in AGENTS.md. It creates
+            # real web views, and in a batched run the WebKit networking process
+            # can fail to start, so it runs alone.
+            WEBPREVIEW_REPRESENTABLE_TEST_ARGS=(
+                -project "$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
+                -scheme YEN
+                -configuration Debug
+                -sdk macosx
+                -parallel-testing-enabled NO
+                -only-testing:YENTests/WebPreviewRepresentableTests
+            )
+            if ! xcodebuild "${WEBPREVIEW_REPRESENTABLE_TEST_ARGS[@]}" build-for-testing >/dev/null 2>&1; then
+                fail "Browser isolation build failed (isolated xcodebuild build-for-testing)"
+            else
+                REPRESENTABLE_OUT=$(xcodebuild "${WEBPREVIEW_REPRESENTABLE_TEST_ARGS[@]}" test-without-building 2>&1) || true
+                if ! printf '%s\n' "$REPRESENTABLE_OUT" | grep -q "TEST EXECUTE SUCCEEDED"; then
+                    fail "Browser isolation tests failed (WebPreviewRepresentableTests, isolated xcodebuild test-without-building)"
+                    DETAILS="$DETAILS\n$(printf '%s\n' "$REPRESENTABLE_OUT" | grep -E 'Failing tests|error:' | head -10)"
+                else
+                    XCODE_EXECUTED=$((XCODE_EXECUTED + $(count_executed_tests "$REPRESENTABLE_OUT")))
+                    XCODE_SUITES=$((XCODE_SUITES + $(count_executed_suites "$REPRESENTABLE_OUT")))
+                fi
+            fi
+
             # A slice that built and reported success but executed zero tests has
             # not covered anything. Fail rather than record a hollow RAN.
             if [ "$XCODE_EXECUTED" -eq 0 ]; then

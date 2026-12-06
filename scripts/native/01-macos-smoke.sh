@@ -137,10 +137,22 @@ case "$MODE" in
                 -only-testing:YENTests/TabSidebarPreferencesTests
                 -only-testing:YENTests/SettingsWorkspaceStateTests
             )
+            # The browser preview isolation guard (AGENTS.md). It creates real
+            # web views, and in a batched run the WebKit networking process can
+            # fail to start, so it runs as its own invocation.
+            XCODE_BROWSER_REPRESENTABLE_TEST_ARGS=(
+                -project "$XCODE_PROJECT"
+                -scheme YEN
+                -configuration Debug
+                -sdk macosx
+                -parallel-testing-enabled NO
+                -only-testing:YENTests/WebPreviewRepresentableTests
+            )
 
             echo "YEN macOS browser smoke"
             xcodebuild "${XCODE_BROWSER_TEST_ARGS[@]}" test
             xcodebuild "${XCODE_BROWSER_SETTINGS_TEST_ARGS[@]}" test
+            xcodebuild "${XCODE_BROWSER_REPRESENTABLE_TEST_ARGS[@]}" test
         else
             XCODE_TEST_ARGS=(
                 -project "$XCODE_PROJECT"

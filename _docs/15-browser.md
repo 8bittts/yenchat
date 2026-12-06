@@ -88,7 +88,7 @@ bun run test:prod
 ```
 
 `--browser-live` targets the exact rebuilt `zig-out` executable and, when any YEN is running, only checks `yen web status`.
-`WebPreviewRepresentableTests` runs as its own `-only-testing` invocation because it creates real web views.
+`WebPreviewRepresentableTests` runs as its own `-only-testing` invocation, in `--browser` and in the release component slice, because it creates real web views.
 `test:prod` covers the deployed browser copy on `/docs`, `/llms.txt` and `/manifest.webmanifest`.
 Manually check `Cmd + W`, `Cmd + Shift + P`, `Cmd + ,`, copy and paste, reload, back and forward.
 

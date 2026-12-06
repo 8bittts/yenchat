@@ -46,7 +46,7 @@ Quick Terminal has no suite, so open and close it by hand.
 | Command | Use |
 |---------|-----|
 | `scripts/native/01-macos-smoke.sh` (`--fast`, default) | Reapplies overlays, then runs the targeted `xcodebuild` regression slice; needs a complete `YENKit.xcframework` |
-| `scripts/native/01-macos-smoke.sh --browser` | Focused browser command and settings suites |
+| `scripts/native/01-macos-smoke.sh --browser` | Focused browser command and settings suites, then `WebPreviewRepresentableTests` alone |
 | `scripts/native/01-macos-smoke.sh --browser-live` | Launches `zig-out/YEN.app` and checks the live `yen web` bridge; non-mutating when any YEN is already running |
 | `scripts/native/01-macos-smoke.sh --local` | `build-release.sh --local --skip-vendor` |
 | `scripts/native/01-macos-smoke.sh --build-only` | `build-release.sh --build-only --skip-vendor` |
@@ -119,6 +119,7 @@ The patch phases call named operations in their required order, and `overlay-pat
 - `overlays/src/build/LibtoolStep.zig` extracts `.o` members from input archives before `libtool -static`; passing archives directly drops `vt.o`, `zig_macos.o` and `spirv_cross_c.o`.
 - `WebPreviewCommandTests` runs as its own single `xcodebuild` invocation after the combined suites.
   Re-merging it causes an order-dependent host crash; never add a retry, because the past launch crash was a deterministic over-release fixed in `BrowserTestSupport`.
+- `WebPreviewRepresentableTests`, the browser preview isolation guard, runs alone after it in the slice and in `--browser`, because in a batched run the WebKit networking process can fail to start (`tests/139-swift-suite-allowlist.test.ts`).
 - `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock.
   Remove a lock only when it is stale and no workflow PID is alive.
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.
