@@ -67,16 +67,16 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code or a duplicate path.
   The upgrade floor is 1.313, the most recent release when the operator approved the plan: an upgrade accepts state, config and live sessions from 1.313 and every later release, and from nothing older.
   Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md)
-- [ ] Compare the reference app with a pristine Ghostty build at the same pin.
+- [x] Compare the reference app with a pristine Ghostty build at the same pin.
   List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
   Give every Ghostty feature that YEN lacks, hides or changes a matrix row and a recommendation.
   Record each as an item in this backlog marked `Decision: open`; `/update-yen` asks the operator to adopt or opt out of each one when it runs, and the answer goes in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline)
   An open decision does not hold the rebuild, which keeps what YEN ships today.
-  Removing one keybind action from the YEN list must make the comparison report it.
-- [ ] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
+  Removing one keybind action from the YEN list must make the comparison report it. [Comparison data](16-rebuild.md#ghostty-feature-baseline)
+- [x] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
   Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
   Mark each as provided by the library, provided through a host callback, or host-owned.
-  Confirm each feature the app needs with `ghostty_build_info()` on the released XCFramework. [Optional features](https://lib.ghostty.org/vt/features.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html)
+  Confirm each feature the app needs with `ghostty_build_info()` on the released XCFramework. [Optional features](https://lib.ghostty.org/vt/features.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Classification data](16-rebuild.md#engine-surface)
 - [ ] Enumerate every public and supported internal entry point from the manual, command catalog, owner docs, native suites and manual checks.
   Give each matrix row a stable ID, owner, fixture, expected result, reference evidence, candidate evidence and status.
   Mark automated, signed-app, hardware and human checks separately.
