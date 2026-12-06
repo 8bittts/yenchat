@@ -17,7 +17,7 @@ import {
 	type RunFile,
 } from "./budget-model";
 import { writeChecked } from "./checked-write";
-import { REPO_ROOT, run } from "./host";
+import { mustRun, REPO_ROOT, run } from "./host";
 
 /** The 1, 5 and 15 minute load averages. */
 export function loadAverage(): number[] {
@@ -64,6 +64,39 @@ export function parseOptions(argv: string[], work: string): Options {
 			`a measured run needs --runs ${MIN_RUNS} or more; use --smoke for a shorter proof`,
 		);
 	return { runs, smoke, work, maxLoad: Number(value("--max-load") ?? 2) };
+}
+
+/** CPU (percent of one core) of every process outside `root`'s process tree, from one ps. */
+export function otherWorkCpu(root = process.pid): number {
+	const out = mustRun("/bin/ps", ["-A", "-o", "pid=,ppid=,%cpu="]);
+	const parent = new Map<number, number>();
+	const cpu = new Map<number, number>();
+	for (const line of out.split("\n")) {
+		const [pid, ppid, pct] = line.trim().split(/\s+/).map(Number);
+		if (pid === undefined || !Number.isFinite(pid)) continue;
+		parent.set(pid, ppid ?? 0);
+		cpu.set(pid, pct ?? 0);
+	}
+	const own = (pid: number) => {
+		for (let x = pid, hops = 0; x > 1 && hops < 64; hops++) {
+			if (x === root) return true;
+			x = parent.get(x) ?? 0;
+		}
+		return false;
+	};
+	let total = 0;
+	for (const [pid, pct] of cpu) if (!own(pid)) total += pct;
+	return Math.round(total);
+}
+
+/** The mean of otherWorkCpu over `seconds`, polled every 3 s. */
+export function sampleOtherWork(seconds = 15): number {
+	const values: number[] = [];
+	for (let t = 0; t < seconds; t += 3) {
+		values.push(otherWorkCpu());
+		Bun.sleepSync(3000);
+	}
+	return Math.round(values.reduce((s, v) => s + v, 0) / values.length);
 }
 
 /** A measured family refuses to start on a busy host; a smoke run only records the load. */
@@ -265,8 +298,9 @@ export const DISK_FLOOR_EXIT = 75;
 /**
  * bash -c DISK_WATCHDOG watchdog <floor KiB> <cmd> [args...]: runs the command
  * in its own process group while a background watcher polls every 3 s. Each
- * poll prints `BUDGET_LOAD <1-minute load>` and `BUDGET_OTHER <percent>` (the
- * CPU of every process outside the command's tree) on stderr and checks df; below the floor the watcher ends that group, the
+ * poll prints `BUDGET_LOAD <1-minute load>`, `BUDGET_OTHER <percent>` (the
+ * CPU of every process outside the command's tree) and `BUDGET_FREE_KB` on
+ * stderr and checks df; below the floor the watcher ends that group, the
  * only processes it started, and the script exits 75. The script returns as
  * soon as the command does, so the poll adds no time to a step, and a sysctl
  * and a df every 3 s are the same load in every run. Otherwise it exits with
@@ -293,6 +327,7 @@ set +m
         printf "BUDGET_OTHER %.0f%s\\n", t, top
       }' >&2
     free=$(/bin/df -k . | /usr/bin/awk 'NR==2{print $4}')
+    echo "BUDGET_FREE_KB $free" >&2
     if [ "$free" -lt "$floor" ]; then
       echo "DISK_FLOOR free_kb=$free floor_kb=$floor" >&2
       echo stopped > "$flag"
@@ -321,6 +356,14 @@ export function otherCpuMaxFrom(stderr: string): number {
 		Number(m[1]),
 	);
 	return values.length > 0 ? Math.max(...values) : Number.NaN;
+}
+
+/** The lowest free disk (KiB) the watchdog printed, or NaN when it printed none. */
+export function diskTroughFrom(stderr: string): number {
+	const values = [...stderr.matchAll(/^BUDGET_FREE_KB (\d+)$/gm)].map((m) =>
+		Number(m[1]),
+	);
+	return values.length > 0 ? Math.min(...values) : Number.NaN;
 }
 
 /** The highest load the watchdog printed, or NaN when it printed none. */
@@ -364,6 +407,7 @@ export function writeRunFile(
 	limiters: Record<string, Limiter>,
 	blocked: Record<string, string>,
 	notes: string[],
+	stopped?: string,
 ): string {
 	const file: RunFile = {
 		family,
@@ -375,6 +419,7 @@ export function writeRunFile(
 		limiters,
 		blocked,
 		notes,
+		...(stopped ? { stopped } : {}),
 	};
 	const text = canonicalJson(file);
 	const scratch = join(opts.work, `budget-${family}.json`);

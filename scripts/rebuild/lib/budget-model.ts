@@ -85,6 +85,12 @@ export interface BudgetRun {
 	load_max?: number;
 	/** The most CPU (percent of one core) outside the step's own process tree at any 3 s poll: other work. */
 	other_cpu_max?: number;
+	/** Other work, mean over the 15 s before the run, which gated its start. */
+	other_cpu_start?: number;
+	/** The disk floor the watchdog held, free disk when the run started, and the lowest free disk any poll saw. */
+	disk_floor_kb?: number;
+	disk_free_start_kb?: number;
+	disk_free_trough_kb?: number;
 	values: Record<string, number>;
 	errors: number;
 	receipt: string;
@@ -106,6 +112,8 @@ export interface RunFile {
 	limiters: Record<string, Limiter>;
 	blocked: Record<string, string>;
 	notes: string[];
+	/** Why the family stopped before every row had its runs; such a short row stays pending with this reason. */
+	stopped?: string;
 }
 
 // Bundled tools in Contents/Resources/bin of the reference release, apart
@@ -698,6 +706,8 @@ export interface Measurement {
 	limiter: Limiter | null;
 	file: string;
 	blocked: string | null;
+	/** The family's stop reason, when it stopped early. */
+	stopped: string | null;
 }
 
 /** The reported values of one budget across a run file, with their loads. */
@@ -725,6 +735,7 @@ export function measurementFor(
 		limiter: file.limiters[def.key] ?? null,
 		file: path,
 		blocked,
+		stopped: file.stopped ?? null,
 	};
 }
 
@@ -767,13 +778,13 @@ export const PENDING_REASONS: Record<Family, string> = {
 	runtime: "screen locked; needs the operator at the Mac",
 };
 
-function pendingRow(def: BudgetDef): Row {
+function pendingRow(def: BudgetDef, reason?: string): Row {
 	return {
 		...baseRow(def),
 		...EMPTY_MEASUREMENT,
 		evidence: "unverified",
 		status: "pending",
-		status_reason: PENDING_REASONS[def.family],
+		status_reason: reason ?? PENDING_REASONS[def.family],
 	};
 }
 
@@ -851,6 +862,13 @@ function measuredRow(def: BudgetDef, m: Measurement): Row {
 export function budgetRow(def: BudgetDef, m: Measurement | null): Row {
 	if (!m) return pendingRow(def);
 	if (m.blocked) return blockedRow(def, m);
+	// A family stopped by the host keeps its short rows pending, with the
+	// runs it has in the run file, rather than calling them inconclusive.
+	if (m.stopped && m.values.length < MIN_RUNS)
+		return pendingRow(
+			def,
+			`${m.stopped}; ${m.values.length} valid runs of ${MIN_RUNS} in ${m.file}`,
+		);
 	return measuredRow(def, m);
 }
 
@@ -866,7 +884,6 @@ export function deriveRows(
 	});
 }
 
-/** `harness` while any row is pending, `measured` once every row has a result. */
 /**
  * harness: no timing row has run; partial: some timing rows ran and others are
  * still pending; measured: no row is pending. Only measured closes Phase 1.

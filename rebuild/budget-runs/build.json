@@ -1,0 +1,327 @@
+{
+	"blocked": {},
+	"cores": 18,
+	"evidence": "executed",
+	"family": "build",
+	"harness": {
+		"script": "scripts/rebuild/82-budget-build.ts",
+		"sha256": "4dbda196bd7d0f63477c96abe8ec72a35ba32bc7d24bb829253541cbbad95ec6"
+	},
+	"label": "measured",
+	"limiters": {},
+	"notes": [
+		"Disk floor 8 GiB for this family; a run starts only with 12.5 GiB free (floor, a 4 GiB peak and 0.5 GiB), and each run records free disk at its start and its lowest point.",
+		"Start gate: other work (CPU outside this script's process tree) at most 300% of one core over 15 s; a run with more than 400% at any 3 s poll is dropped and repeated. The 1-minute load is recorded at the start and end of each run, not gated.",
+		"Peak scratch disk use about 657 MiB (df free space before minus the lowest after any run).",
+		"The first run fetches the engine's Zig packages; later runs keep zig-pkg, so no reported run times a download.",
+		"zmx is built in a scratch path, not the fixed path 48-vendor-zmx.sh uses for a reproducible output digest, so its output digest is not compared with the pin."
+	],
+	"runs": [
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 13109580,
+			"disk_free_trough_kb": 12051836,
+			"errors": 1,
+			"index": 0,
+			"load_after": [
+				4.71,
+				5.17,
+				4.92
+			],
+			"load_before": [
+				3.65,
+				3.82,
+				4.22
+			],
+			"load_max": 11.14,
+			"other_cpu_max": 677,
+			"other_cpu_start": 190,
+			"receipt": "RAN|budget-build-run|index=0 reported=false order=a steps=8 zmx=built load_max=11.14 other_cpu_max=677 TIMING|build-release|01-preflight=2s 02-prepare=0s 03-overlays=5s 04-build=191s 05-verify=1s 06-package=0s total=199s dropped=other-work-677pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 198.767,
+				"build-cold-tools": 2.604,
+				"build-cold-total": 260.53,
+				"build-cold-zmx": 61.763,
+				"build-edit-app": 67.621,
+				"build-warm-app": 69.012,
+				"build-warm-total": 69.24,
+				"build-warm-zmx": 0.228,
+				"bump-engine-steps": 5.349,
+				"bump-total": 67.112
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 14067588,
+			"disk_free_trough_kb": 13077096,
+			"errors": 1,
+			"index": 1,
+			"load_after": [
+				4.7,
+				6.09,
+				5.65
+			],
+			"load_before": [
+				4.25,
+				5.05,
+				4.88
+			],
+			"load_max": 13.9,
+			"other_cpu_max": 1682,
+			"other_cpu_start": 210,
+			"receipt": "RAN|budget-build-run|index=1 reported=false order=b steps=8 zmx=built load_max=13.9 other_cpu_max=1682 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=187s 05-verify=1s 06-package=0s total=194s dropped=other-work-1682pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 194.46,
+				"build-cold-tools": 2.56,
+				"build-cold-total": 253.876,
+				"build-cold-zmx": 59.416,
+				"build-edit-app": 65.327,
+				"build-warm-app": 66.989,
+				"build-warm-total": 67.286,
+				"build-warm-zmx": 0.297,
+				"bump-engine-steps": 5.384,
+				"bump-total": 64.8
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 14009804,
+			"disk_free_trough_kb": 11822520,
+			"errors": 1,
+			"index": 2,
+			"load_after": [
+				5.01,
+				5.45,
+				5.51
+			],
+			"load_before": [
+				4.17,
+				5.91,
+				5.59
+			],
+			"load_max": 8.27,
+			"other_cpu_max": 594,
+			"other_cpu_start": 204,
+			"receipt": "RAN|budget-build-run|index=2 reported=false order=a steps=8 zmx=built load_max=8.27 other_cpu_max=594 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=176s 05-verify=2s 06-package=0s total=184s dropped=other-work-594pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 184.09,
+				"build-cold-tools": 2.541,
+				"build-cold-total": 245.866,
+				"build-cold-zmx": 61.776,
+				"build-edit-app": 66.722,
+				"build-warm-app": 67.726,
+				"build-warm-total": 68.019,
+				"build-warm-zmx": 0.293,
+				"bump-engine-steps": 5.147,
+				"bump-total": 66.923
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18026404,
+			"disk_free_trough_kb": 17457864,
+			"errors": 1,
+			"index": 3,
+			"load_after": [
+				4.17,
+				5.54,
+				5.65
+			],
+			"load_before": [
+				4.28,
+				5.23,
+				5.43
+			],
+			"load_max": 14.42,
+			"other_cpu_max": 529,
+			"other_cpu_start": 206,
+			"receipt": "RAN|budget-build-run|index=3 reported=false order=b steps=8 zmx=built load_max=14.42 other_cpu_max=529 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=180s 05-verify=1s 06-package=0s total=187s dropped=other-work-529pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 186.896,
+				"build-cold-tools": 2.547,
+				"build-cold-total": 247.48999999999998,
+				"build-cold-zmx": 60.594,
+				"build-edit-app": 67.895,
+				"build-warm-app": 67.69,
+				"build-warm-total": 67.99,
+				"build-warm-zmx": 0.3,
+				"bump-engine-steps": 5.42,
+				"bump-total": 66.014
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18351964,
+			"disk_free_trough_kb": 17308716,
+			"errors": 1,
+			"index": 4,
+			"load_after": [
+				3.67,
+				4.83,
+				5.41
+			],
+			"load_before": [
+				3.53,
+				5.34,
+				5.57
+			],
+			"load_max": 16.24,
+			"other_cpu_max": 527,
+			"other_cpu_start": 208,
+			"receipt": "RAN|budget-build-run|index=4 reported=false order=a steps=8 zmx=built load_max=16.24 other_cpu_max=527 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=176s 05-verify=2s 06-package=0s total=184s dropped=other-work-527pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 183.396,
+				"build-cold-tools": 2.539,
+				"build-cold-total": 245.97199999999998,
+				"build-cold-zmx": 62.576,
+				"build-edit-app": 66.51,
+				"build-warm-app": 66.576,
+				"build-warm-total": 66.797,
+				"build-warm-zmx": 0.221,
+				"bump-engine-steps": 5.167,
+				"bump-total": 67.743
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18262412,
+			"disk_free_trough_kb": 17343760,
+			"errors": 1,
+			"index": 5,
+			"load_after": [
+				4.15,
+				5.29,
+				5.49
+			],
+			"load_before": [
+				3.46,
+				4.72,
+				5.36
+			],
+			"load_max": 11.44,
+			"other_cpu_max": 674,
+			"other_cpu_start": 235,
+			"receipt": "RAN|budget-build-run|index=5 reported=false order=b steps=8 zmx=built load_max=11.44 other_cpu_max=674 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=177s 05-verify=1s 06-package=0s total=184s dropped=other-work-674pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 183.96,
+				"build-cold-tools": 2.652,
+				"build-cold-total": 243.54500000000002,
+				"build-cold-zmx": 59.585,
+				"build-edit-app": 65.397,
+				"build-warm-app": 64.462,
+				"build-warm-total": 64.757,
+				"build-warm-zmx": 0.295,
+				"bump-engine-steps": 5.204,
+				"bump-total": 64.789
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18303728,
+			"disk_free_trough_kb": 12158140,
+			"errors": 1,
+			"index": 6,
+			"load_after": [
+				3.46,
+				5.19,
+				5.53
+			],
+			"load_before": [
+				3.72,
+				5.15,
+				5.43
+			],
+			"load_max": 12.59,
+			"other_cpu_max": 606,
+			"other_cpu_start": 284,
+			"receipt": "RAN|budget-build-run|index=6 reported=false order=a steps=8 zmx=built load_max=12.59 other_cpu_max=606 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=176s 05-verify=1s 06-package=0s total=183s dropped=other-work-606pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 183.123,
+				"build-cold-tools": 2.563,
+				"build-cold-total": 244.136,
+				"build-cold-zmx": 61.013,
+				"build-edit-app": 65.752,
+				"build-warm-app": 69.203,
+				"build-warm-total": 69.494,
+				"build-warm-zmx": 0.291,
+				"bump-engine-steps": 5.193,
+				"bump-total": 66.206
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18200152,
+			"disk_free_trough_kb": 17139828,
+			"errors": 1,
+			"index": 7,
+			"load_after": [
+				6.31,
+				6.62,
+				6.04
+			],
+			"load_before": [
+				3.06,
+				4.98,
+				5.44
+			],
+			"load_max": 11.24,
+			"other_cpu_max": 1106,
+			"other_cpu_start": 213,
+			"receipt": "RAN|budget-build-run|index=7 reported=false order=b steps=8 zmx=built load_max=11.24 other_cpu_max=1106 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=175s 05-verify=1s 06-package=0s total=182s dropped=other-work-1106pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 182.015,
+				"build-cold-tools": 2.549,
+				"build-cold-total": 240.909,
+				"build-cold-zmx": 58.894,
+				"build-edit-app": 64.595,
+				"build-warm-app": 66.803,
+				"build-warm-total": 67.02199999999999,
+				"build-warm-zmx": 0.219,
+				"bump-engine-steps": 5.329,
+				"bump-total": 64.223
+			}
+		},
+		{
+			"disk_floor_kb": 8388608,
+			"disk_free_start_kb": 18144520,
+			"disk_free_trough_kb": 17096220,
+			"errors": 1,
+			"index": 8,
+			"load_after": [
+				10,
+				7.04,
+				6.36
+			],
+			"load_before": [
+				5.43,
+				6.41,
+				5.97
+			],
+			"load_max": 8.68,
+			"other_cpu_max": 1125,
+			"other_cpu_start": 202,
+			"receipt": "RAN|budget-build-run|index=8 reported=false order=a steps=8 zmx=built load_max=8.68 other_cpu_max=1125 TIMING|build-release|01-preflight=1s 02-prepare=0s 03-overlays=5s 04-build=174s 05-verify=1s 06-package=0s total=181s dropped=other-work-1125pct-above-400pct",
+			"reported": false,
+			"values": {
+				"build-cold-app": 181.077,
+				"build-cold-tools": 4.284,
+				"build-cold-total": 240.561,
+				"build-cold-zmx": 59.484,
+				"build-edit-app": 70.562,
+				"build-warm-app": 66.6,
+				"build-warm-total": 66.893,
+				"build-warm-zmx": 0.293,
+				"bump-engine-steps": 6.716,
+				"bump-total": 66.2
+			}
+		}
+	]
+}

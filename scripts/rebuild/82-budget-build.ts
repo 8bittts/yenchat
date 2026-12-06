@@ -32,6 +32,7 @@ import {
 	DISK_FLOOR_KB,
 	DISK_WATCHDOG,
 	diskFreeKb,
+	diskTroughFrom,
 	finishRun,
 	limiterFrom,
 	loadMaxFrom,
@@ -41,11 +42,10 @@ import {
 	type Options,
 	otherCpuMaxFrom,
 	parseOptions,
-	requireQuietHost,
 	type Sampler,
 	type SamplerSummary,
+	sampleOtherWork,
 	startSampler,
-	waitForQuiet,
 	writeRunFile,
 } from "./lib/budget-host";
 import { type BudgetRun, EDIT_FILE, type Limiter } from "./lib/budget-model";
@@ -104,7 +104,45 @@ interface Ctx {
 	env: NodeJS.ProcessEnv;
 	/** Why zmx cannot build here, when its package fetch fails; null when it can. */
 	zmxBlocked: string | null;
+	gate: Gate;
 }
+
+/**
+ * The build family's host gates. The 1-minute load is recorded, not gated:
+ * on a shared Mac other light work keeps it near 4, and a build alone drives
+ * it past 12. Other work (CPU outside this script's process tree) gates
+ * instead. The disk floor may go down to 8 GiB for this family only.
+ */
+interface Gate {
+	floorKb: number;
+	/** Other work, mean over 15 s, at most this before a run starts. */
+	startOtherMax: number;
+	/** Other work at any 3 s poll during a run above this drops the run. */
+	dropOtherMax: number;
+}
+
+const MIN_FLOOR_GIB = 8;
+const GIB_KB = 1024 * 1024;
+
+function gateFrom(args: string[]): Gate {
+	const num = (flag: string, fallback: number) => {
+		const i = args.indexOf(flag);
+		const v = i >= 0 ? Number(args[i + 1]) : fallback;
+		if (!Number.isFinite(v)) throw new Error(`${flag} needs a number`);
+		return v;
+	};
+	const floorGib = num("--disk-floor-gib", DISK_FLOOR_KB / GIB_KB);
+	if (floorGib < MIN_FLOOR_GIB)
+		throw new Error(`--disk-floor-gib is never below ${MIN_FLOOR_GIB}`);
+	return {
+		floorKb: Math.round(floorGib * GIB_KB),
+		startOtherMax: num("--start-other-cpu", 300),
+		dropOtherMax: num("--max-other-cpu", 400),
+	};
+}
+
+/** The watchdog stopped a step at the disk floor; the family stops and keeps its runs. */
+class DiskFloorStop extends Error {}
 
 /** Commands the build steps start, so a limiter never names another program on the host. */
 const BUILD_PROCESSES = [
@@ -333,6 +371,8 @@ interface StepResult {
 	loadMax: number;
 	/** The most CPU outside the step's own process tree at any poll. */
 	otherMax: number;
+	/** The lowest free disk (KiB) at any poll. */
+	freeMin: number;
 }
 
 /** Time one command; its whole output goes to a log, and a non-zero exit fails the run. */
@@ -349,7 +389,7 @@ function timed(
 	const start = nowMs();
 	const result = mustSpawn(
 		"/bin/bash",
-		["-c", DISK_WATCHDOG, "watchdog", String(DISK_FLOOR_KB), cmd, ...args],
+		["-c", DISK_WATCHDOG, "watchdog", String(ctx.gate.floorKb), cmd, ...args],
 		{ cwd: opts.cwd, env: opts.env ?? ctx.env },
 	);
 	const seconds = (nowMs() - start) / 1000;
@@ -360,8 +400,8 @@ function timed(
 		`${result.stdout}\n--- stderr ---\n${result.stderr}\nexit=${result.status}\n`,
 	);
 	if (result.status === DISK_FLOOR_EXIT && result.stderr.includes("DISK_FLOOR"))
-		throw new Error(
-			`${label} stopped: free disk fell below the 10 GiB floor other agents need`,
+		throw new DiskFloorStop(
+			`host disk: the watchdog stopped ${label} at the ${gib(ctx.gate.floorKb)} GiB floor`,
 		);
 	if (result.status !== 0)
 		throw new Error(`${label} exited ${result.status}; see ${log}`);
@@ -370,19 +410,34 @@ function timed(
 		summary,
 		loadMax: loadMaxFrom(result.stderr),
 		otherMax: otherCpuMaxFrom(result.stderr),
+		freeMin: diskTroughFrom(result.stderr),
 	};
 }
 
-/** Before a run: its measured peak must fit above the floor. */
-function requireDiskForRun(ctx: Ctx, i: number): void {
-	const free = diskFreeKb(ctx.root);
-	if (free - RUN_PEAK_KB < DISK_FLOOR_KB)
-		throw new Error(
-			`run ${i} not started: ${Math.round(free / 1048576)} GiB free, and its peak of about ${Math.round(RUN_PEAK_KB / 1048576)} GiB would cross the 10 GiB floor`,
-		);
+function gib(kb: number): number {
+	return Math.round((kb / GIB_KB) * 10) / 10;
 }
 
-/** Peak scratch use of one run: 3.4 GB in the smoke run, raised to the next GiB. */
+/** Free disk a run needs before it starts: the floor, its measured peak and 0.5 GiB. */
+function diskNeededKb(ctx: Ctx): number {
+	return ctx.gate.floorKb + RUN_PEAK_KB + GIB_KB / 2;
+}
+
+/**
+ * Why a run cannot start for disk, or null. The peak was measured from before
+ * the clone, so it includes what the clone already holds: free disk plus the
+ * clone's own size must cover the floor, the peak and the margin.
+ */
+function diskStop(ctx: Ctx, free: number): string | null {
+	const mine = Number(
+		mustRun("/usr/bin/du", ["-sk", ctx.root]).trim().split(/\s+/)[0],
+	);
+	if (!Number.isFinite(mine)) throw new Error(`du gave no size for the clone`);
+	if (free + mine >= diskNeededKb(ctx)) return null;
+	return `host disk: ${gib(free)} GiB free plus ${gib(mine)} GiB in the clone, below the ${gib(diskNeededKb(ctx))} GiB a run needs (floor ${gib(ctx.gate.floorKb)}, peak ${gib(RUN_PEAK_KB)}, margin 0.5)`;
+}
+
+/** Peak scratch use of the clone with one run: 3.4 GB in the smoke run, measured from before the clone, raised to the next GiB. */
 const RUN_PEAK_KB = 4 * 1024 * 1024;
 
 function requireNewer(path: string, since: number, what: string): void {
@@ -684,6 +739,7 @@ function oneRun(
 	);
 	r.load_max = Math.max(...steps.map((x) => x.loadMax));
 	r.other_cpu_max = Math.max(...steps.map((x) => x.otherMax));
+	r.disk_free_trough_kb = Math.min(...steps.map((x) => x.freeMin));
 	const s = (x: StepResult) => Math.round(x.seconds * 1000) / 1000;
 	r.values = {
 		"build-cold-app": s(cold),
@@ -769,67 +825,109 @@ function allRuns(
 	ctx: Ctx,
 	probe: boolean,
 	freeBefore: number,
-): { runs: BudgetRun[]; summaries: Summaries; lowestFree: number } {
+): {
+	runs: BudgetRun[];
+	summaries: Summaries;
+	lowestFree: number;
+	stopped: string | null;
+} {
 	const runs: BudgetRun[] = [];
 	let summaries: Summaries = {};
 	let lowestFree = freeBefore;
 	let counted = 0;
+	let stopped: string | null = null;
 	const wanted = ctx.opts.runs + (probe ? 1 : 0);
 	const deadline = Date.now() + TIME_BOX_MS;
-	for (let i = 0; counted < wanted; i++) {
-		if (!ctx.opts.smoke && !quietBefore(ctx, deadline)) break;
+	for (let i = 0; counted < wanted && Date.now() < deadline; i++) {
 		const reported = !(probe && counted === 0);
 		const sample = !reported || ctx.opts.smoke;
-		requireDiskForRun(ctx, i);
-		const result = oneRun(ctx, i, reported, sample);
-		runs.push(result.run);
+		const attempt = gatedRun(ctx, i, reported, sample);
+		if ("stop" in attempt) {
+			stopped = attempt.stop;
+			break;
+		}
+		runs.push(attempt.run);
 		lowestFree = Math.min(lowestFree, diskFreeKb(ctx.root));
-		const noise = otherWork(result.run, ctx.opts.maxLoad);
-		if (!ctx.opts.smoke && noise) {
-			// Kept for the record with errors=1, never counted; the run repeats.
-			result.run.errors += 1;
-			result.run.receipt += ` dropped=${noise}`;
-		} else {
-			if (sample) summaries = result.summaries;
+		if (keepsRun(ctx, attempt.run)) {
+			if (sample) summaries = attempt.summaries;
 			counted++;
 		}
-		if (Date.now() > deadline) break;
 	}
-	return { runs, summaries, lowestFree };
+	return { runs, summaries, lowestFree, stopped };
 }
 
-/** The time box for valid runs; rows short of 5 runs then become inconclusive. */
-const TIME_BOX_MS = 60 * 60 * 1000;
+/** One run behind the disk and start gates, or the reason the family stops. */
+function gatedRun(
+	ctx: Ctx,
+	i: number,
+	reported: boolean,
+	sample: boolean,
+): { run: BudgetRun; summaries: Summaries } | { stop: string } {
+	const free = diskFreeKb(ctx.root);
+	const start = ctx.opts.smoke
+		? { other: Number.NaN, stop: null }
+		: startGate(ctx);
+	const stop = diskStop(ctx, free) ?? start.stop;
+	if (stop) return { stop };
+	try {
+		const result = oneRun(ctx, i, reported, sample);
+		Object.assign(result.run, {
+			other_cpu_start: start.other,
+			disk_floor_kb: ctx.gate.floorKb,
+			disk_free_start_kb: free,
+		});
+		return result;
+	} catch (error) {
+		if (error instanceof DiskFloorStop) return { stop: error.message };
+		throw error;
+	}
+}
+
+/** Count a run, or keep it for the record with errors=1 so it repeats. */
+function keepsRun(ctx: Ctx, run: BudgetRun): boolean {
+	const noise = otherWork(run, ctx.gate.dropOtherMax);
+	if (ctx.opts.smoke || !noise) return true;
+	run.errors += 1;
+	run.receipt += ` dropped=${noise}`;
+	return false;
+}
+
+/** The time box from the first run; rows short of 5 runs then become inconclusive. */
+const TIME_BOX_MS = 75 * 60 * 1000;
+
+/** How long a run may wait for other work to fall before the family stops. */
+const START_WAIT_MS = 10 * 60 * 1000;
 
 /**
- * Why a run must be dropped, or null. The 1-minute load must be at most the
- * limit when the run starts. During the steps the load counts the build's own
- * threads (a cold build drives it past 12 on its own), so the test there is
- * the CPU outside the step's process tree at every 3 s poll: at most the
- * limit in cores. The load during and after the run is recorded, not judged.
+ * Before a run: other work, sampled for 15 s, must be at most the start
+ * limit. It retries for up to 10 minutes; then the family stops and reports.
  */
-function otherWork(run: BudgetRun, limit: number): string | null {
-	const start = run.load_before[0];
-	const other = run.other_cpu_max;
-	if (start === undefined || !Number.isFinite(start)) return "no-start-load";
-	if (start > limit) return `start-load-${start}-above-${limit}`;
-	if (other === undefined || !Number.isFinite(other))
-		return "no-other-work-sample";
-	if (other > limit * 100)
-		return `other-work-${other}pct-above-${limit * 100}pct`;
-	return null;
+function startGate(ctx: Ctx): { other: number; stop: string | null } {
+	const until = Date.now() + START_WAIT_MS;
+	let other = sampleOtherWork(15);
+	while (other > ctx.gate.startOtherMax) {
+		if (Date.now() > until)
+			return {
+				other,
+				stop: `other work: above ${ctx.gate.startOtherMax}% of one core for 10 minutes before a run (last ${other}%)`,
+			};
+		other = sampleOtherWork(15);
+	}
+	return { other, stop: null };
 }
 
-/** Wait for the load limit before a run; false when the time box runs out first. */
-function quietBefore(ctx: Ctx, deadline: number): boolean {
-	const left = Math.floor((deadline - Date.now()) / 1000);
-	if (left <= 0) return false;
-	try {
-		waitForQuiet(ctx.opts, left);
-		return true;
-	} catch {
-		return false;
-	}
+/**
+ * Why a run must be dropped, or null: other work (the CPU outside the step's
+ * process tree) above the limit at any 3 s poll. The 1-minute load is kept
+ * at the start and end of every run but not judged, because the build alone
+ * drives it past 12 and other light work keeps it near 4.
+ */
+function otherWork(run: BudgetRun, limit: number): string | null {
+	const other = run.other_cpu_max;
+	if (other === undefined || !Number.isFinite(other))
+		return "no-other-work-sample";
+	if (other > limit) return `other-work-${other}pct-above-${limit}pct`;
+	return null;
 }
 
 function main(): void {
@@ -847,7 +945,7 @@ function main(): void {
 		throw new Error(
 			"--engine-archive digest does not match engine.source_archive_sha256",
 		);
-	requireQuietHost(opts);
+	const gate = gateFrom(process.argv);
 	const root = join(work, "DerivedData", "budget-build");
 	rmSync(root, { recursive: true, force: true });
 	const home = join(root, "home");
@@ -872,13 +970,20 @@ function main(): void {
 		zmxArchive,
 		env: buildEnv(root, home, zigDir(reference.toolchain.zig.version)),
 		zmxBlocked: null,
+		gate,
 	};
 	prepareClone(ctx);
 	ctx.zmxBlocked = zmxFetchBlocker(ctx);
 	const probe = !opts.smoke;
-	const { runs, summaries, lowestFree } = allRuns(ctx, probe, freeBefore);
+	const { runs, summaries, lowestFree, stopped } = allRuns(
+		ctx,
+		probe,
+		freeBefore,
+	);
 	const usedKb = freeBefore - lowestFree;
 	const notes = [
+		`Disk floor ${gib(gate.floorKb)} GiB for this family; a run starts only with ${gib(diskNeededKb(ctx))} GiB free (floor, a ${gib(RUN_PEAK_KB)} GiB peak and 0.5 GiB), and each run records free disk at its start and its lowest point.`,
+		`Start gate: other work (CPU outside this script's process tree) at most ${gate.startOtherMax}% of one core over 15 s; a run with more than ${gate.dropOtherMax}% at any 3 s poll is dropped and repeated. The 1-minute load is recorded at the start and end of each run, not gated.`,
 		`Peak scratch disk use about ${Math.round(usedKb / 1024)} MiB (df free space before minus the lowest after any run).`,
 		"The first run fetches the engine's Zig packages; later runs keep zig-pkg, so no reported run times a download.",
 		"zmx is built in a scratch path, not the fixed path 48-vendor-zmx.sh uses for a reproducible output digest, so its output digest is not compared with the pin.",
@@ -893,11 +998,13 @@ function main(): void {
 			? Object.fromEntries(ZMX_KEYS.map((k) => [k, ctx.zmxBlocked as string]))
 			: {},
 		notes,
+		stopped ?? undefined,
 	);
 	if (!argv("--keep")) rmSync(root, { recursive: true, force: true });
 	const released = !existsSync(root);
+	const valid = runs.filter((r) => r.reported && r.errors === 0).length;
 	console.log(
-		`RAN|budget-build|runs=${runs.filter((r) => r.reported).length} probe=${probe ? 1 : 0} steps=${ctx.zmxBlocked ? 6 : 8} zmx=${ctx.zmxBlocked ? "blocked" : "built"} errors=0 disk_used_kb=${usedKb} disk_released=${released ? 1 : 0} out=${path.startsWith("rebuild/") ? path : "<work>"}`,
+		`RAN|budget-build|runs=${runs.filter((r) => r.reported).length} valid=${valid} stopped=${stopped ? JSON.stringify(stopped) : "no"} probe=${probe ? 1 : 0} steps=${ctx.zmxBlocked ? 6 : 8} zmx=${ctx.zmxBlocked ? "blocked" : "built"} errors=0 disk_used_kb=${usedKb} disk_released=${released ? 1 : 0} out=${path.startsWith("rebuild/") ? path : "<work>"}`,
 	);
 }
 

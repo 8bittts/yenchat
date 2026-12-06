@@ -8,11 +8,11 @@
 	"harness": {
 		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
 		"scripts/rebuild/81-budget-history.ts": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b",
-		"scripts/rebuild/82-budget-build.ts": "976dfe9bd022c0acab77c4560e24d060a9b42ba06454014ca5f1c2c44a0562cf",
+		"scripts/rebuild/82-budget-build.ts": "4dbda196bd7d0f63477c96abe8ec72a35ba32bc7d24bb829253541cbbad95ec6",
 		"scripts/rebuild/83-budget-runtime.ts": "0073ee468c45f5b8dce867f72a058dbcd4d5a21771f3d85b5b00d543fafb7eec",
 		"scripts/rebuild/89-budget-record.ts": "76abec07f8ca7ee8ddcfbc80da4a9ac605e064d0623dfe27402dd3021ee28165",
-		"scripts/rebuild/lib/budget-host.ts": "01642f71a4f10e35bf3b2f4cb6e967ce6539bdeab704728b5dba3840029ad007",
-		"scripts/rebuild/lib/budget-model.ts": "708c610b6a0ff23ea14db9174b71e758b4b164a309b55a70b51db155bf0fc7a9",
+		"scripts/rebuild/lib/budget-host.ts": "e5e890babc68b2c7b4b54f2d7c2a81514a6b8299e6c0051662c3adb5eb8975bf",
+		"scripts/rebuild/lib/budget-model.ts": "a0cc2961e248cb8b297410ceb317c11ef830d722eaa1aec0f1863448b48ad389",
 		"scripts/rebuild/lib/budget-probe.swift": "3f5321608a71948a1282b65ae2c679c0fae12416d2293e1a18977781a7d44552",
 		"scripts/rebuild/lib/budget-record.ts": "b32eeef62571c1147d5eb55e367070387740ac9e4d96bcbf0aaaa0af2a9b31b2"
 	},
@@ -105,6 +105,12 @@
 		"sha256": "9dc3ae11be93a947aa3c59bc345b5d4adc64217198464b2f475304bd77363cde"
 	},
 	"runs": {
+		"build": {
+			"label": "measured",
+			"path": "rebuild/budget-runs/build.json",
+			"runs": 9,
+			"sha256": "043e76482da00eb6817283dccbfbd0c53142e0c8161136b64d942813b5aa44e9"
+		},
 		"history": {
 			"label": "measured",
 			"path": "rebuild/budget-runs/history.json",
