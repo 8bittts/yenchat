@@ -292,7 +292,7 @@ export const LOCATION_COVERAGE: Record<string, Coverage> = {
 		status: "partial",
 		files: [".config/yen/agents/timeline.log"],
 		steps: [
-			"With HOME set to the fixture home, run the 1.313 bundle's `Contents/Resources/bin/yen agents` session and note commands once in a scratch repository.",
+			"With HOME set to the fixture home, run the 1.313 bundle's `Contents/Resources/bin/yen agents start` and `yen agents note` once in a scratch repository.",
 			"Copy the files it writes under .config/yen/agents/{sessions,notes,workspaces} into the fixture with invented names.",
 		],
 	},

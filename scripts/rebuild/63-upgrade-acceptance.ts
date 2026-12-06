@@ -1,0 +1,266 @@
+// Upgrade acceptance rows (`_docs/16-rebuild.md` → Upgrade from 1.313): one
+// `upgrade-acceptance` row (UPG) per must-carry and per must-not-touch UPS
+// row, one for a live session started under 1.313, and one for a downgrade
+// back to 1.313. Each row names its fixture from
+// `rebuild/upgrade/fixture-manifest.json`, the expected result, the check
+// kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
+//
+// Usage: bun scripts/rebuild/63-upgrade-acceptance.ts [--check]
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	type Row,
+	sha256,
+} from "../lib/rebuild-data";
+import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
+import { FIXTURE_RECORD } from "./62-fixture-home";
+import { writeChecked } from "./lib/checked-write";
+import { REPO_ROOT } from "./lib/host";
+
+export const ACCEPTANCE_ROWS = "rebuild/rows/upgrade-acceptance.jsonl";
+export const ACCEPTANCE_RECORD = "rebuild/upgrade/acceptance.json";
+
+interface CoverageEntry {
+	status: string;
+	files: string[];
+	steps: string[];
+	keys: string[];
+}
+
+const UPGRADE =
+	"Install 1.313 on a disposable macOS user, place the fixture, run 1.313 once and quit, then update to the candidate through Sparkle and launch it once.";
+
+/** What a must-carry row of each kind must show after the upgrade. */
+const CARRY_EXPECTED: Record<string, string> = {
+	"app-support":
+		"The candidate reads the file at the same path, shows its content, and leaves its bytes unchanged until the user edits it.",
+	config:
+		"The candidate loads the same effective values from the file (compare `yen config` output before and after), and its bytes are unchanged after launch.",
+	"home-file":
+		"The candidate and its CLI read the file as 1.313 did, and its bytes are unchanged after launch.",
+	keychain:
+		"The candidate reads the saved item without a keychain prompt and shows the plan as connected.",
+	preference:
+		"After launch, `defaults export com.yenchat.yen -` still holds each fixture key with the same type and value, and the matching setting shows that value.",
+	"preference-domain":
+		"The candidate uses the same preference domain, so every fixture key is still read from com.yenchat.yen.",
+	restoration:
+		"Every window, tab, split, pane label, Quick Terminal and remote pane 1.313 saved reopens, and each pane keeps its surface UUID.",
+	session:
+		"The candidate keeps the session folder, its 0700 mode and each record, and reattaches the recorded sessions instead of reaping them.",
+	"system-grant":
+		"Each grant and the delivered notifications still apply to the candidate without a new prompt, because the bundle identifier and team are unchanged.",
+};
+
+const CHECK_BY_KIND: Record<string, string> = {
+	"system-grant": "human",
+};
+
+/** CLI-owned state needs no app: the candidate's CLI runs against the fixture home. */
+const CLI_ROWS = new Set([
+	"UPS-home.agents",
+	"UPS-home.ide-records",
+	"UPS-home.ide-trust",
+]);
+const CLI_EXPECTED =
+	"Run the candidate bundle's `Contents/Resources/bin/yen` with HOME set to a copy of the fixture home: `yen ide list-trusted`, `yen ide history` and `yen agents timeline` report the fixture project and records as 1.313's CLI does on the same copy, and the fixture files' digests are unchanged.";
+
+const CHECK_BY_ID: Record<string, string> = {
+	"UPS-home.remote-terminfo": "hardware",
+};
+
+function checkFor(row: Row): string {
+	const id = String(row.id);
+	if (CLI_ROWS.has(id)) return "automated";
+	return CHECK_BY_ID[id] ?? CHECK_BY_KIND[String(row.kind)] ?? "signed-app";
+}
+
+function fixtureText(id: string, entry: CoverageEntry): string {
+	const files = entry.files.length > 0 ? `files ${entry.files.join(", ")}` : "";
+	const keys = entry.keys.length > 0 ? `keys ${entry.keys.join(", ")}` : "";
+	const written = [files, keys].filter(Boolean).join("; ");
+	if (entry.status === "written") {
+		return `${FIXTURE_RECORD} coverage ${id}: ${written}.`;
+	}
+	const prefix =
+		entry.status === "partial"
+			? `${FIXTURE_RECORD} coverage ${id}: ${written}. `
+			: "";
+	return `${prefix}Phase 2 capture: ${entry.steps.join(" ")}`;
+}
+
+function carryRow(row: Row, entry: CoverageEntry): Row {
+	const kind = String(row.kind);
+	const id = String(row.id);
+	const expected = CLI_ROWS.has(id)
+		? CLI_EXPECTED
+		: `${UPGRADE} ${CARRY_EXPECTED[kind] ?? "The candidate reads the location as 1.313 did."}`;
+	return {
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: checkFor(row),
+		cites: [id],
+		evidence: "source-inspected",
+		expected,
+		fixture: fixtureText(id, entry),
+		id: `UPG-${id.slice("UPS-".length)}`,
+		owner: row.owner,
+		reference_evidence: `${id} (${row.evidence}): ${row.format}`,
+		status: "pending",
+	};
+}
+
+function untouchedRow(row: Row, entry: CoverageEntry): Row {
+	const id = String(row.id);
+	const files = entry.files;
+	const expected =
+		files.length > 0
+			? `${UPGRADE} The digests of ${files.join(", ")} equal the fixture manifest after the upgrade and the first launch, and nothing new appears beside them.`
+			: `${UPGRADE} The location is unchanged: nothing written, moved or removed, as the Phase 2 steps record before and after.`;
+	return {
+		candidate_evidence: null,
+		carry: "must-not-touch",
+		check: checkFor(row),
+		cites: [id],
+		evidence: "source-inspected",
+		expected,
+		fixture: fixtureText(id, entry),
+		id: `UPG-${id.slice("UPS-".length)}`,
+		owner: row.owner,
+		reference_evidence: `${id} (${row.evidence}): ${row.format}`,
+		status: "pending",
+	};
+}
+
+const SESSION_ROWS = [
+	"UPS-session.binaries",
+	"UPS-session.records",
+	"UPS-session.socket-dir",
+	"UPS-pref.com.yenchat.yen.persistentSessions",
+];
+
+const EXTRA_ROWS: Row[] = [
+	{
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: "signed-app",
+		cites: SESSION_ROWS,
+		evidence: "source-inspected",
+		expected:
+			"After Sparkle replaces 1.313 with the candidate and the candidate launches, the pane reattaches to the same zmx session: the daemon pid and socket are the same, the `.zmx` record still names the 1.313 zmx copy, the `.owner` record names com.yenchat.yen at /Applications/YEN.app with the new pid, the marker line is still in the scrollback, and a second `printf` lands in the same shell.",
+		fixture:
+			"1.313 on a disposable user with Keep Sessions Running on: one window, one pane whose shell prints a marker line and records `echo $$`, and the Phase 2 steps of UPS-session.socket-dir and UPS-session.binaries.",
+		id: "UPG-live-session",
+		owner: "_docs/01-architecture.md",
+		reference_evidence:
+			"UPS-session.records (source-inspected): the reaper keeps a session whose owner has the same bundle identifier and path (PersistentSessions.Owner.isSameCopy).",
+		status: "pending",
+	},
+	{
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: "signed-app",
+		cites: [
+			"UPS-config.app-support",
+			"UPS-prefs.domain",
+			"UPS-restoration.saved-state",
+			"UPS-session.records",
+		],
+		evidence: "unverified",
+		expected:
+			"Reinstalling 1.313 over the candidate after the candidate has run once on the fixture: 1.313 launches without a crash record, loads config.yen, keeps every fixture preference, ignores keys the candidate added, reopens or cleanly skips the candidate's saved windows, and reattaches or leaves running every session the candidate started.",
+		fixture:
+			"The UPG-live-session state after the candidate has run once and quit, then the signed 1.313 DMG copied over /Applications/YEN.app.",
+		id: "UPG-downgrade",
+		owner: "_docs/05-infrastructure.md",
+		reference_evidence:
+			"UPF-restoration.terminal-versions (source-inspected): 1.313 rejects a terminal state version above 9, so a candidate that raises it loses the windows on downgrade.",
+		status: "pending",
+	},
+];
+
+export function acceptanceRows(
+	stateRows: Row[],
+	coverage: Record<string, CoverageEntry>,
+): Row[] {
+	const rows: Row[] = [];
+	for (const row of stateRows) {
+		const entry = coverage[String(row.id)];
+		if (row.carry === "may-rebuild") continue;
+		if (!entry) throw new Error(`${String(row.id)} has no fixture coverage`);
+		rows.push(
+			row.carry === "must-carry"
+				? carryRow(row, entry)
+				: untouchedRow(row, entry),
+		);
+	}
+	rows.push(...EXTRA_ROWS);
+	return rows;
+}
+
+export function acceptanceOutput(
+	commit: string,
+	stateRows: Row[],
+	coverage: Record<string, CoverageEntry>,
+): { rowsText: string; recordText: string } {
+	const rows = acceptanceRows(stateRows, coverage);
+	const rowsText = canonicalJsonl(rows);
+	const count = (field: string) => {
+		const out: Record<string, number> = {};
+		for (const row of rows)
+			out[String(row[field])] = (out[String(row[field])] ?? 0) + 1;
+		return out;
+	};
+	const record = {
+		app_commit: commit,
+		counts: {
+			by_carry: count("carry"),
+			by_check: count("check"),
+			rows: rows.length,
+		},
+		set_digest: sha256(rowsText),
+	};
+	return { rowsText, recordText: canonicalJson(record) };
+}
+
+export function readCoverage(repoRoot: string): Record<string, CoverageEntry> {
+	const record = JSON.parse(
+		readFileSync(join(repoRoot, FIXTURE_RECORD), "utf8"),
+	) as {
+		coverage: Record<string, CoverageEntry>;
+	};
+	return record.coverage;
+}
+
+function main(): void {
+	const check = process.argv.includes("--check");
+	const output = acceptanceOutput(
+		appCommit(REPO_ROOT),
+		readRows(REPO_ROOT, STATE_ROWS),
+		readCoverage(REPO_ROOT),
+	);
+	let stale = 0;
+	for (const [path, text] of [
+		[ACCEPTANCE_ROWS, output.rowsText],
+		[ACCEPTANCE_RECORD, output.recordText],
+	] as const) {
+		const full = join(REPO_ROOT, path);
+		if (existsSync(full) && readFileSync(full, "utf8") === text) continue;
+		stale += 1;
+		if (check) console.error(`STALE ${path}`);
+		else writeChecked(path, text);
+	}
+	const rows = output.rowsText.split("\n").length - 1;
+	if (check && stale > 0) {
+		console.error(`FAIL|upgrade-acceptance|rows=${rows} stale=${stale}`);
+		process.exit(1);
+	}
+	console.log(
+		`RAN|upgrade-acceptance|rows=${rows} ${check ? "stale=0" : `written=${stale}`}`,
+	);
+}
+
+if (import.meta.main) main();
