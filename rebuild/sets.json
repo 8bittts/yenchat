@@ -509,6 +509,39 @@
 			"id_prefix": "EXM",
 			"kind": "record",
 			"name": "entry-exemptions"
+		},
+		{
+			"description": "Authored inventory: one row per group of source and bundle facts, with a mechanical membership rule over the six fact sets, the behavior, the YEN caller, the proposed disposition and its acceptance or recorded drop; checked by scripts/rebuild/70-inventory-coverage.ts.",
+			"enums": {
+				"retire_reason": [
+					"archived-code",
+					"below-upgrade-floor",
+					"brand-rewrite",
+					"build-workaround",
+					"duplicate-path"
+				]
+			},
+			"fields": [
+				"acceptance",
+				"behavior",
+				"caller",
+				"rules"
+			],
+			"file": "rows/inventory-groups.jsonl",
+			"id_prefix": "INV",
+			"kind": "inventory",
+			"name": "inventory-groups"
+		},
+		{
+			"description": "Acceptance rows the authored inventory adds for keep groups no entry-point, baseline or upstream row covers; each states one contract; cited by inventory-groups.",
+			"enums": {},
+			"fields": [
+				"contract"
+			],
+			"file": "rows/inventory-acceptance.jsonl",
+			"id_prefix": "IAC",
+			"kind": "acceptance",
+			"name": "inventory-acceptance"
 		}
 	]
 }

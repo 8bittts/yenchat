@@ -1,0 +1,769 @@
+{
+	"groups": {
+		"INV-agent-files": {
+			"by_origin": {
+				"none": 1,
+				"patched": 1,
+				"removed": 9
+			},
+			"by_set": {
+				"change-inputs": 1,
+				"source-files": 10
+			},
+			"members": 11
+		},
+		"INV-branding-steps": {
+			"by_origin": {
+				"none": 39
+			},
+			"by_set": {
+				"change-inputs": 39
+			},
+			"members": 39
+		},
+		"INV-bundle-sparkle-universal": {
+			"by_origin": {
+				"inherited": 5
+			},
+			"by_set": {
+				"bundle-paths": 5
+			},
+			"members": 5
+		},
+		"INV-bundle-ungated-executables": {
+			"by_origin": {
+				"patched": 2
+			},
+			"by_set": {
+				"bundle-paths": 2
+			},
+			"members": 2
+		},
+		"INV-bundled-themes": {
+			"by_origin": {
+				"none": 6,
+				"patched": 5,
+				"yen-owned": 18
+			},
+			"by_set": {
+				"bundle-paths": 23,
+				"change-inputs": 6
+			},
+			"members": 29
+		},
+		"INV-config-defaults": {
+			"by_origin": {
+				"none": 10
+			},
+			"by_set": {
+				"change-inputs": 10
+			},
+			"members": 10
+		},
+		"INV-crash-reports": {
+			"by_origin": {
+				"inherited": 13,
+				"patched": 2
+			},
+			"by_set": {
+				"source-dependencies": 2,
+				"source-files": 13
+			},
+			"members": 15
+		},
+		"INV-dev-benchmarks": {
+			"by_origin": {
+				"inherited": 22,
+				"patched": 14
+			},
+			"by_set": {
+				"source-files": 36
+			},
+			"members": 36
+		},
+		"INV-dock-tile": {
+			"by_origin": {
+				"inherited": 1,
+				"none": 1,
+				"patched": 8
+			},
+			"by_set": {
+				"bundle-info-plist": 1,
+				"bundle-paths": 8,
+				"change-inputs": 1
+			},
+			"members": 10
+		},
+		"INV-embedder-runtime": {
+			"by_origin": {
+				"inherited": 4,
+				"patched": 12
+			},
+			"by_set": {
+				"source-files": 16
+			},
+			"members": 16
+		},
+		"INV-engine-build-graph": {
+			"by_origin": {
+				"inherited": 24,
+				"none": 4,
+				"patched": 37,
+				"yen-owned": 1
+			},
+			"by_set": {
+				"change-inputs": 4,
+				"source-dependencies": 2,
+				"source-files": 60
+			},
+			"members": 66
+		},
+		"INV-engine-cli": {
+			"by_origin": {
+				"inherited": 7,
+				"none": 2,
+				"patched": 29
+			},
+			"by_set": {
+				"change-inputs": 2,
+				"source-dependencies": 3,
+				"source-files": 33
+			},
+			"members": 38
+		},
+		"INV-engine-config": {
+			"by_origin": {
+				"inherited": 11,
+				"patched": 10
+			},
+			"by_set": {
+				"source-files": 21
+			},
+			"members": 21
+		},
+		"INV-engine-shell-resources": {
+			"by_origin": {
+				"patched": 51
+			},
+			"by_set": {
+				"bundle-paths": 39,
+				"source-files": 12
+			},
+			"members": 51
+		},
+		"INV-file-browser": {
+			"by_origin": {
+				"none": 29,
+				"yen-owned": 46
+			},
+			"by_set": {
+				"bundle-paths": 41,
+				"change-inputs": 29,
+				"source-files": 5
+			},
+			"members": 75
+		},
+		"INV-gtk-runtime": {
+			"by_origin": {
+				"inherited": 16,
+				"patched": 66
+			},
+			"by_set": {
+				"source-files": 82
+			},
+			"members": 82
+		},
+		"INV-keybinding-layer": {
+			"by_origin": {
+				"inherited": 3,
+				"none": 1,
+				"patched": 6
+			},
+			"by_set": {
+				"change-inputs": 1,
+				"source-files": 9
+			},
+			"members": 10
+		},
+		"INV-license-notices": {
+			"by_origin": {
+				"none": 11,
+				"yen-owned": 11
+			},
+			"by_set": {
+				"bundle-paths": 11,
+				"change-inputs": 11
+			},
+			"members": 22
+		},
+		"INV-locale": {
+			"by_origin": {
+				"inherited": 38,
+				"none": 1,
+				"patched": 70,
+				"yen-owned": 34
+			},
+			"by_set": {
+				"bundle-paths": 103,
+				"change-inputs": 1,
+				"source-dependencies": 1,
+				"source-files": 38
+			},
+			"members": 143
+		},
+		"INV-macos-app-shell": {
+			"by_origin": {
+				"inherited": 42,
+				"none": 35,
+				"patched": 39,
+				"yen-owned": 29
+			},
+			"by_set": {
+				"bundle-paths": 4,
+				"change-inputs": 35,
+				"source-files": 106
+			},
+			"members": 145
+		},
+		"INV-macos-browser": {
+			"by_origin": {
+				"none": 11,
+				"yen-owned": 11
+			},
+			"by_set": {
+				"change-inputs": 11,
+				"source-files": 11
+			},
+			"members": 22
+		},
+		"INV-macos-command-palette": {
+			"by_origin": {
+				"none": 21,
+				"patched": 2,
+				"yen-owned": 19
+			},
+			"by_set": {
+				"change-inputs": 21,
+				"source-files": 21
+			},
+			"members": 42
+		},
+		"INV-macos-dictation": {
+			"by_origin": {
+				"inherited": 1,
+				"none": 23,
+				"yen-owned": 24
+			},
+			"by_set": {
+				"bundle-entitlements": 2,
+				"bundle-info-plist": 2,
+				"change-inputs": 23,
+				"source-files": 21
+			},
+			"members": 48
+		},
+		"INV-macos-engine-bridge": {
+			"by_origin": {
+				"none": 2,
+				"patched": 30,
+				"yen-owned": 3
+			},
+			"by_set": {
+				"change-inputs": 2,
+				"source-files": 33
+			},
+			"members": 35
+		},
+		"INV-macos-git-review": {
+			"by_origin": {
+				"none": 22,
+				"yen-owned": 22
+			},
+			"by_set": {
+				"change-inputs": 22,
+				"source-files": 22
+			},
+			"members": 44
+		},
+		"INV-macos-intents-scripting": {
+			"by_origin": {
+				"inherited": 2,
+				"none": 9,
+				"patched": 27,
+				"yen-owned": 2
+			},
+			"by_set": {
+				"bundle-info-plist": 2,
+				"bundle-paths": 4,
+				"change-inputs": 9,
+				"source-files": 25
+			},
+			"members": 40
+		},
+		"INV-macos-scratchpad": {
+			"by_origin": {
+				"none": 8,
+				"yen-owned": 8
+			},
+			"by_set": {
+				"change-inputs": 8,
+				"source-files": 8
+			},
+			"members": 16
+		},
+		"INV-macos-sessions": {
+			"by_origin": {
+				"none": 32,
+				"yen-owned": 18
+			},
+			"by_set": {
+				"change-inputs": 32,
+				"source-files": 18
+			},
+			"members": 50
+		},
+		"INV-macos-settings": {
+			"by_origin": {
+				"inherited": 2,
+				"none": 39,
+				"patched": 1,
+				"yen-owned": 39
+			},
+			"by_set": {
+				"change-inputs": 39,
+				"source-files": 42
+			},
+			"members": 81
+		},
+		"INV-macos-terminal-windows": {
+			"by_origin": {
+				"inherited": 6,
+				"none": 58,
+				"patched": 31,
+				"yen-owned": 29
+			},
+			"by_set": {
+				"bundle-paths": 6,
+				"change-inputs": 58,
+				"source-files": 60
+			},
+			"members": 124
+		},
+		"INV-macos-token-usage": {
+			"by_origin": {
+				"none": 15,
+				"yen-owned": 15
+			},
+			"by_set": {
+				"change-inputs": 15,
+				"source-files": 15
+			},
+			"members": 30
+		},
+		"INV-macos-update": {
+			"by_origin": {
+				"inherited": 116,
+				"none": 8,
+				"patched": 6,
+				"removed": 1,
+				"yen-owned": 3
+			},
+			"by_set": {
+				"bundle-info-plist": 4,
+				"bundle-paths": 113,
+				"change-inputs": 8,
+				"source-files": 9
+			},
+			"members": 134
+		},
+		"INV-macos-wallpaper": {
+			"by_origin": {
+				"inherited": 1,
+				"none": 30,
+				"yen-owned": 30
+			},
+			"by_set": {
+				"bundle-entitlements": 1,
+				"bundle-info-plist": 1,
+				"change-inputs": 30,
+				"source-files": 29
+			},
+			"members": 61
+		},
+		"INV-native-tests": {
+			"by_origin": {
+				"none": 146,
+				"patched": 36,
+				"yen-owned": 128
+			},
+			"by_set": {
+				"change-inputs": 146,
+				"source-files": 164
+			},
+			"members": 310
+		},
+		"INV-other-platform": {
+			"by_origin": {
+				"inherited": 27,
+				"patched": 5
+			},
+			"by_set": {
+				"source-files": 32
+			},
+			"members": 32
+		},
+		"INV-overlay-colorized-icon-unpaired": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-overlay-pipeline": {
+			"by_origin": {
+				"none": 47
+			},
+			"by_set": {
+				"change-inputs": 47
+			},
+			"members": 47
+		},
+		"INV-overlay-sdef-noop": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-clipboard-selection": {
+			"by_origin": {
+				"none": 7
+			},
+			"by_set": {
+				"change-inputs": 7
+			},
+			"members": 7
+		},
+		"INV-patch-notify-links": {
+			"by_origin": {
+				"none": 4
+			},
+			"by_set": {
+				"change-inputs": 4
+			},
+			"members": 4
+		},
+		"INV-patch-unused.ghosttypackage-sendable-retrofit-removal": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.opinionated-clipboard-image-readability-check": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.opinionated-clipboard-image-retention-hardening": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.opinionated-clipboard-image-temp-file-permissions": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.opinionated-clipboard-image-temp-root-hardening": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.performable-clipboard-selector-fixed-shortcut-upgrade": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.performable-clipboard-shortcut-fixed-shortcut-upgrade": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.right-click-context-menu-stale-block-self-heal": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.surfaceview-async-notification-callback": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-patch-unused.undo-timeout-default-preservation": {
+			"by_origin": {
+				"none": 1
+			},
+			"by_set": {
+				"change-inputs": 1
+			},
+			"members": 1
+		},
+		"INV-plist-documents-services": {
+			"by_origin": {
+				"inherited": 2,
+				"patched": 1
+			},
+			"by_set": {
+				"bundle-info-plist": 3
+			},
+			"members": 3
+		},
+		"INV-plist-identity": {
+			"by_origin": {
+				"inherited": 21,
+				"patched": 7,
+				"yen-owned": 3
+			},
+			"by_set": {
+				"bundle-info-plist": 31
+			},
+			"members": 31
+		},
+		"INV-plist-upstream-brand": {
+			"by_origin": {
+				"removed": 2
+			},
+			"by_set": {
+				"bundle-info-plist": 2
+			},
+			"members": 2
+		},
+		"INV-privacy-declarations": {
+			"by_origin": {
+				"inherited": 1,
+				"none": 2,
+				"patched": 8,
+				"removed": 4
+			},
+			"by_set": {
+				"bundle-entitlements": 5,
+				"bundle-info-plist": 8,
+				"change-inputs": 2
+			},
+			"members": 15
+		},
+		"INV-project-assets": {
+			"by_origin": {
+				"inherited": 48,
+				"none": 7,
+				"patched": 20,
+				"yen-owned": 7
+			},
+			"by_set": {
+				"bundle-paths": 12,
+				"change-inputs": 7,
+				"source-files": 63
+			},
+			"members": 82
+		},
+		"INV-pty-termio": {
+			"by_origin": {
+				"inherited": 24,
+				"none": 1,
+				"patched": 15
+			},
+			"by_set": {
+				"change-inputs": 1,
+				"source-dependencies": 1,
+				"source-files": 38
+			},
+			"members": 40
+		},
+		"INV-release-pipeline": {
+			"by_origin": {
+				"none": 28
+			},
+			"by_set": {
+				"change-inputs": 28
+			},
+			"members": 28
+		},
+		"INV-renderer-font": {
+			"by_origin": {
+				"inherited": 191,
+				"none": 2,
+				"patched": 24
+			},
+			"by_set": {
+				"change-inputs": 2,
+				"source-dependencies": 11,
+				"source-files": 204
+			},
+			"members": 217
+		},
+		"INV-shell-integration": {
+			"by_origin": {
+				"none": 5,
+				"patched": 11,
+				"yen-owned": 7
+			},
+			"by_set": {
+				"bundle-paths": 18,
+				"change-inputs": 5
+			},
+			"members": 23
+		},
+		"INV-superseded-upstream-files": {
+			"by_origin": {
+				"none": 2,
+				"removed": 2
+			},
+			"by_set": {
+				"change-inputs": 2,
+				"source-files": 2
+			},
+			"members": 4
+		},
+		"INV-terminal-inspector": {
+			"by_origin": {
+				"inherited": 17,
+				"patched": 1
+			},
+			"by_set": {
+				"source-dependencies": 2,
+				"source-files": 16
+			},
+			"members": 18
+		},
+		"INV-ui-test-disable": {
+			"by_origin": {
+				"none": 2
+			},
+			"by_set": {
+				"change-inputs": 2
+			},
+			"members": 2
+		},
+		"INV-upstream-project-files": {
+			"by_origin": {
+				"none": 3,
+				"patched": 114,
+				"removed": 1,
+				"yen-owned": 1
+			},
+			"by_set": {
+				"change-inputs": 3,
+				"source-files": 116
+			},
+			"members": 119
+		},
+		"INV-vendored-tools": {
+			"by_origin": {
+				"none": 7,
+				"yen-owned": 7
+			},
+			"by_set": {
+				"bundle-paths": 7,
+				"change-inputs": 7
+			},
+			"members": 14
+		},
+		"INV-vt-library-source": {
+			"by_origin": {
+				"inherited": 153,
+				"patched": 156
+			},
+			"by_set": {
+				"source-dependencies": 2,
+				"source-files": 307
+			},
+			"members": 309
+		},
+		"INV-yen-cli": {
+			"by_origin": {
+				"none": 72,
+				"patched": 1,
+				"yen-owned": 86
+			},
+			"by_set": {
+				"bundle-paths": 87,
+				"change-inputs": 72
+			},
+			"members": 159
+		},
+		"INV-zmx-sessions-binary": {
+			"by_origin": {
+				"none": 10,
+				"patched": 5,
+				"yen-owned": 1
+			},
+			"by_set": {
+				"bundle-paths": 1,
+				"change-inputs": 10,
+				"source-files": 5
+			},
+			"members": 16
+		}
+	},
+	"totals": {
+		"groups": 67,
+		"groups_by_disposition": {
+			"keep": 42,
+			"replace": 4,
+			"retire": 21
+		},
+		"rows": 3047,
+		"rows_by_disposition": {
+			"keep": 2295,
+			"replace": 367,
+			"retire": 385
+		},
+		"rows_by_set": {
+			"bundle-entitlements": 8,
+			"bundle-info-plist": 54,
+			"bundle-paths": 484,
+			"change-inputs": 775,
+			"source-dependencies": 24,
+			"source-files": 1702
+		}
+	}
+}
