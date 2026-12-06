@@ -798,7 +798,7 @@ A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or
 That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
 `lib/budget-probe.swift` takes the launch time from the kernel's process start to the first on-screen window of that pid, polled every 2 ms.
 It refuses to start while the screen is locked or any `yenverify` runs, signals only the recorded pid, restores the `com.yenchat.yenverify` domain after each run, and hashes the operator's state (`lib/operator-state.ts`) before and after each run and the family; a difference fails.
-The one exception is a difference made only of the paths `bun run test` in any session writes under `~/.config/yen/ide/` (`onlyTestWrittenPaths`): that run is kept as inconclusive with the paths listed, not counted, and run again, at most three times per family.
+The one exception is a difference made only of the paths the IDE tests once wrote under `~/.config/yen/ide/` (`onlyTestWrittenPaths`): `tests/01-preload.ts` now gives the suite its own home, so the rule is a cheap guard against an old checkout or another tool, and such a run is kept as inconclusive with the paths listed, not counted, and run again, at most three times per family.
 Persistent sessions are off in the copy, so no zmx daemon runs and the runtime rows cover the engine and app only.
 
 ### Rules for a number
@@ -811,7 +811,8 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
 - `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
 
-The record's `stage` is `harness` while any row is `pending` and `measured` once every row is `measured`, `inconclusive` or `blocked`; only `measured` closes the Phase 1 checkbox.
+The record's `stage` is `harness` before any build or runtime row has run, `partial` while some rows still are `pending`, and `measured` once every row is `measured`, `inconclusive` or `blocked`; only `measured` closes the Phase 1 checkbox.
+Each pending row's `status_reason` says what it waits for; the runtime rows wait for the operator, because the window probe needs an unlocked screen.
 `tests/198-rebuild-budgets.test.ts` derives the set and the record again from the run files and compares bytes, requires each run file to come from its own unchanged script, checks every plan budget, the bundled-tool and zmx rows and each measured row, and holds a negative control for each check.
 A harness change therefore needs the families it affects measured again.
 
@@ -844,4 +845,11 @@ bun scripts/rebuild/validate.ts
 ```
 
 The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` needs about 15 GB of free disk and deletes its clone at the end unless `--keep` is given.
+
+The runtime rows need the operator at the Mac, signed in with the screen unlocked and the 1-minute load below 2.
+From the repository root, this one line downloads and verifies the release DMG, measures, and rewrites the record; it takes about 15 minutes, and the Mac should stay idle meanwhile:
+
+```bash
+bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/validate.ts
+```
 A later phase measures the candidate with the same workloads and compares each median with the row's stop threshold; the candidate's harness must keep the workload text of each row, or the comparison is not like for like.

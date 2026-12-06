@@ -9,10 +9,10 @@
 		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
 		"scripts/rebuild/81-budget-history.ts": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b",
 		"scripts/rebuild/82-budget-build.ts": "3b4c5895ea549aa2a8dc743528cccf2ffd180d3975246e0cd877dedef9fd1ef9",
-		"scripts/rebuild/83-budget-runtime.ts": "0f64daec7605d94de749d5fef991a30b15dbfcbe42b88975c5297a0665bb9f66",
+		"scripts/rebuild/83-budget-runtime.ts": "0073ee468c45f5b8dce867f72a058dbcd4d5a21771f3d85b5b00d543fafb7eec",
 		"scripts/rebuild/89-budget-record.ts": "76abec07f8ca7ee8ddcfbc80da4a9ac605e064d0623dfe27402dd3021ee28165",
-		"scripts/rebuild/lib/budget-host.ts": "a4611974d8046323d0b4b7e056522ae846bb84e22fe538d953562ac645f61440",
-		"scripts/rebuild/lib/budget-model.ts": "0230a0518b198ae0bfdff3477ede1adcc3ccc2706e75bf978ab8000fd181e9e3",
+		"scripts/rebuild/lib/budget-host.ts": "204c7b5ea24d5f678b65cafc744528cd046d2aaeda83b784d0cf7475d99b2915",
+		"scripts/rebuild/lib/budget-model.ts": "ab194f848c0cf242fc1eaa0677573c857e5b9c629a36d8872d42c18cf7311211",
 		"scripts/rebuild/lib/budget-probe.swift": "3f5321608a71948a1282b65ae2c679c0fae12416d2293e1a18977781a7d44552",
 		"scripts/rebuild/lib/budget-record.ts": "b32eeef62571c1147d5eb55e367070387740ac9e4d96bcbf0aaaa0af2a9b31b2"
 	},
@@ -102,7 +102,7 @@
 	"row_set": {
 		"file": "rebuild/rows/budgets.jsonl",
 		"rows": 51,
-		"sha256": "1a3865e58c56a9abcbec81e9c52b6bb4bfca985d060e6b019c16f1fb54f9ff2b"
+		"sha256": "9dc3ae11be93a947aa3c59bc345b5d4adc64217198464b2f475304bd77363cde"
 	},
 	"runs": {
 		"history": {

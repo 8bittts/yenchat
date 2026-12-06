@@ -752,14 +752,21 @@ const EMPTY_MEASUREMENT = {
 	measurement: null,
 };
 
+/** Why a family's rows are still pending; the runtime family needs the operator. */
+export const PENDING_REASONS: Record<Family, string> = {
+	sizes: "not measured yet: run 80-budget-sizes.ts",
+	history: "not measured yet: run 81-budget-history.ts",
+	build: "not measured yet: the build family runs on a quiet machine",
+	runtime: "screen locked; needs the operator at the Mac",
+};
+
 function pendingRow(def: BudgetDef): Row {
 	return {
 		...baseRow(def),
 		...EMPTY_MEASUREMENT,
 		evidence: "unverified",
 		status: "pending",
-		status_reason:
-			"not measured yet: the timing families run on a quiet machine",
+		status_reason: PENDING_REASONS[def.family],
 	};
 }
 
@@ -832,8 +839,21 @@ export function deriveRows(
 }
 
 /** `harness` while any row is pending, `measured` once every row has a result. */
-export function stageOf(rows: Row[]): "harness" | "measured" {
-	return rows.some((row) => row.status === "pending") ? "harness" : "measured";
+/**
+ * harness: no timing row has run; partial: some timing rows ran and others are
+ * still pending; measured: no row is pending. Only measured closes Phase 1.
+ */
+export const STAGES = ["harness", "partial", "measured"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export function stageOf(rows: Row[]): Stage {
+	if (!rows.some((row) => row.status === "pending")) return "measured";
+	const timing = rows.filter(
+		(row) => row.family === "build" || row.family === "runtime",
+	);
+	return timing.every((row) => row.status === "pending")
+		? "harness"
+		: "partial";
 }
 
 // ---------------------------------------------------------------- checks

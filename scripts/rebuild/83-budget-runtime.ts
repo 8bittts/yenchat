@@ -12,7 +12,8 @@
 // signaled. The operator's YEN state is hashed before and after every run, and
 // any difference, stranded process or unrestored preference domain fails.
 //
-// Usage: bun scripts/rebuild/83-budget-runtime.ts --work <scratch> --dmg <yen-1313.dmg> [--runs 5] [--smoke] [--max-load 2]
+// Usage: bun scripts/rebuild/83-budget-runtime.ts --work <scratch> [--dmg <yen-1313.dmg>] [--runs 5] [--smoke] [--max-load 2]
+// Without --dmg it downloads release.url and requires release.sha256.
 // Prints RAN|budget-runtime|runs=<n> probe=<0|1> operator_changed=0 stranded=0 errors=0, or FAIL and exit 1.
 
 import { type ChildProcess, spawn } from "node:child_process";
@@ -46,6 +47,7 @@ import { type Fixture, makeFixture } from "./lib/fixture-shell";
 import {
 	argValue,
 	checkWorkDir,
+	download,
 	freshDir,
 	mustRun,
 	REPO_ROOT,
@@ -671,11 +673,13 @@ async function allRuns(
 async function main(): Promise<void> {
 	const work = checkWorkDir(argValue("--work"));
 	const opts = parseOptions(process.argv, work);
-	const dmg = argValue("--dmg");
-	if (!dmg) throw new Error("--dmg <release DMG> is required");
 	const reference = JSON.parse(
 		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { release: { sha256: string } };
+	) as { release: { sha256: string; url: string } };
+	// Without --dmg, download the release DMG and require its pinned digest.
+	const dmg =
+		argValue("--dmg") ??
+		download(reference.release.url, work, "dmg", reference.release.sha256).path;
 	if (sha256(readFileSync(dmg)) !== reference.release.sha256)
 		throw new Error("--dmg digest does not match release.sha256");
 	requireQuietHost(opts);
@@ -702,7 +706,7 @@ async function main(): Promise<void> {
 	const notes = [
 		...(changedPaths.length > 0
 			? [
-					`Across the family only test-written paths under .config/yen/ide changed, which another session's bun run test writes: ${changedPaths.join(", ")}.`,
+					`Across the family only paths the IDE tests once wrote under .config/yen/ide changed, so another process wrote them, not this copy: ${changedPaths.join(", ")}.`,
 				]
 			: []),
 		...(reruns > 0

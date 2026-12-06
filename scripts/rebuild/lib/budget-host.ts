@@ -212,12 +212,14 @@ export function limiterFrom(
 // ---------------------------------------------------------------- operator state
 
 /**
- * Paths, taken from the home folder, that `bun run test` in any session writes
- * under the real ~/.config/yen/ide/ until a repair lands: trust lists, the
- * evidence files for pull request 123, timeline.log and profile logs, and the folders that hold
- * them. A runtime run whose operator-state difference is only these paths may
- * have met another session's test run, so it is inconclusive and runs again;
- * any other changed path is a real failure.
+ * Paths, taken from the home folder, under the real ~/.config/yen/ide/ that the
+ * IDE tests once wrote: trust lists, the evidence files for pull request 123,
+ * timeline.log and profile logs, and the folders that hold them.
+ * tests/01-preload.ts now gives the suite its own home (tests/201), so this is
+ * a cheap guard for an old checkout or another tool writing the same files: a
+ * runtime run whose operator-state difference is only these paths cannot be
+ * told apart from such a write, so it is inconclusive and runs again; any
+ * other changed path is a real failure.
  */
 const TEST_WRITTEN_PATHS = [
 	/^\.config\/yen\/ide$/,

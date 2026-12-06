@@ -46,9 +46,10 @@ import {
 // reported apart from the engine and zmx counted in every total. Each budget
 // needs a repeatable workload, host load, run count, range, a named limiter and
 // a numeric stop threshold on the regress side. _docs/16-rebuild.md →
-// Acceptance budgets owns the rules. The record says `harness` until every
-// timing family has run on a quiet machine; only `measured` closes the
-// checkbox, and this suite says which one it saw.
+// Acceptance budgets owns the rules. The record says `harness` before any
+// timing row has run, `partial` while some rows are still pending (the runtime
+// rows wait for the operator to unlock the screen), and `measured` when none
+// is; only `measured` closes the checkbox, and this suite says which it saw.
 
 const repoRoot = process.cwd();
 const PLAN_SENTENCE_ITEMS = [
@@ -171,17 +172,50 @@ describe("rebuild acceptance budgets: committed data", () => {
 		const rec = record();
 		expect(rec.stage).toBe(stageOf(rows));
 		expect(rowFindings(rows, rec.stage)).toEqual([]);
-		const pending = rows.filter((r) => r.status === "pending").length;
-		if (rec.stage === "harness") {
-			// Not a result: the timing families have not run on a quiet machine.
-			expect(pending).toBeGreaterThan(0);
-			process.stdout.write(
-				`RAN|budgets|stage=harness pending=${pending} measured=${rows.filter((r) => r.status === "measured").length} (measurements empty; the Phase 1 checkbox stays open)\n`,
-			);
-		} else {
-			expect(pending).toBe(0);
-			process.stdout.write(`RAN|budgets|stage=measured rows=${rows.length}\n`);
+		const count = (status: string) =>
+			rows.filter((r) => r.status === status).length;
+		const pending = rows.filter((r) => r.status === "pending");
+		if (rec.stage === "measured") expect(pending).toEqual([]);
+		else {
+			// Not a closed budget set: some rows still have no measurement.
+			expect(pending.length).toBeGreaterThan(0);
+			for (const r of pending) expect(String(r.status_reason)).not.toBe("");
 		}
+		process.stdout.write(
+			`RAN|budgets|stage=${rec.stage} rows=${rows.length} measured=${count("measured")} blocked=${count("blocked")} inconclusive=${count("inconclusive")} pending=${pending.length}${rec.stage === "measured" ? "" : " (measurements incomplete; the Phase 1 checkbox stays open)"}\n`,
+		);
+	});
+
+	test("the stage names what ran: harness, partial or measured", () => {
+		const rows = committedRows();
+		const timing = (status: string) =>
+			rows.map((r) =>
+				r.family === "build" || r.family === "runtime" ? { ...r, status } : r,
+			);
+		expect(stageOf(timing("pending"))).toBe("harness");
+		const runtimePending = rows.map((r) =>
+			r.family === "build"
+				? { ...r, status: "measured" }
+				: r.family === "runtime"
+					? { ...r, status: "pending" }
+					: r,
+		);
+		expect(stageOf(runtimePending)).toBe("partial");
+		const none = rows.map((r) =>
+			r.status === "pending" ? { ...r, status: "blocked" } : r,
+		);
+		expect(stageOf(none)).toBe("measured");
+		// Pending rows are allowed in partial and refused in measured.
+		expect(
+			rowFindings(runtimePending, "partial").some((f) =>
+				f.includes("pending in the measured stage"),
+			),
+		).toBe(false);
+		expect(
+			rowFindings(runtimePending, "measured").some((f) =>
+				f.includes("pending in the measured stage"),
+			),
+		).toBe(true);
 	});
 
 	test("every measured row has runs, a range, a load, a limiter and a threshold on the regress side", () => {
