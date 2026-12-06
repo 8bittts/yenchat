@@ -755,3 +755,90 @@ Make the baseline before any YEN install; the evaluated instance had YEN install
 - The run shows a window on the host screen, and the hostagent comes to the front when it starts; with `video.display: none` the guest never logs in.
 - Clipboard sharing with the host is not tested: the guest has no SPICE agent port, but `limactl` can attach one.
 - With 4 GiB for the guest, the 8 GiB host stays at the warning memory-pressure level with about 28 percent of memory free while the guest idles logged in; it stays usable over SSH.
+
+## Acceptance budgets
+
+The Phase 1 budgets: what the reference release costs to build, update, ship and run, so a later phase can say with a number whether the rebuild made YEN worse.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `scripts/rebuild/lib/budget-model.ts` | The budget definitions (metric, unit, scope, workload, tolerated regression, owner), the statistics, the stop-threshold rule and the row checks | Hand, reviewed |
+| `rebuild/budget-runs/<family>.json` | Every run of one family: its values, the 1, 5 and 15 minute load before and after, the core count, the receipt, and the limiter named from the probe run | `80` to `83` |
+| `rebuild/rows/budgets.jsonl` (`BUD`, kind `record`) | One row per budget, with every reported value, the median, the range, the host load, the limiter and the stop threshold | `scripts/rebuild/89-budget-record.ts` |
+| `rebuild/budgets.json` | The stage, the counts by status, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback observation window | `89` |
+
+### Families
+
+- `sizes` (`80`): logical bytes of the DMG, the app, the app without `Contents/Resources/bin`, the executable, the frameworks, the plug-ins, the other resources, each bundled tool, the vendored tools and the YEN helpers as two sums, zmx, the pinned zmx source archive and the Zig toolchain.
+  The engine is statically linked into `Contents/MacOS/yen`, so no size separates it from the app.
+  The harness fails when `Contents/Resources/bin` holds a tool the definitions lack, or lacks one they name.
+- `history` (`81`): owned non-product lines at `app.commit` by group (overlay pipeline, build and release, vendor, the zmx recipe, total), and per engine bump the upstream commits, the VT-path commits and the patch-pipeline files the bump commit changed, over the latest 20 bumps; per zmx pin bump, the upstream zmx commits.
+  The repository's history starts at the open-source import, so only the bumps since then are countable.
+- `build` (`82`): cold, warm and one-file-edit builds of the engine and app, cold and warm zmx builds, the YEN-owned compiled helpers, and the engine steps of one bump, in a clone of `app.commit`.
+  The totals add zmx to the app (`build-cold-total`, `build-warm-total`) and to the engine steps (`bump-total`); the vendored tools have no build step, because they enter as digest-pinned release assets.
+- `runtime` (`83`): launch to the first window, a key-latency proxy, scrolling throughput, memory after the workload and idle CPU of the signed verify copy.
+
+### How the build family stays isolated
+
+The clone lives under `<work>/DerivedData/budget-build` with its own `HOME`, `TMPDIR`, both Zig caches and Xcode DerivedData.
+`zig build` starts `xcodebuild` with `PATH` alone, so a shim first on `PATH` sets `HOME` and `CFFIXED_USER_HOME` for it; without the shim Xcode would use the account's shared module cache, and a cold build would not be cold.
+The scratch `HOME` has no keychain, so the clone's `generate_keys -p` prints the `SUPublicEDKey` the released `Info.plist` carries (`rebuild/captures/reference-artifact.json`), and the build's key checks still compare the app against it.
+The build runs with `YEN_ZIP_NOTIFY=off`, because a build milestone otherwise posts a notification that the operator's running YEN shows.
+A cold run first rebuilds the generated tree from the verified archive, untimed, keeps only `zig-pkg`, and runs `zig build --fetch=all`, so no reported run times a download.
+Plain `--fetch` skips lazy dependencies, and Zig 0.17.0 crashed at address `0xaaaaaaaaaaaaaaaa` when the build's own on-demand fetch of one failed.
+The one-file edit appends a comment line to `SettingsStudioPanes.swift`, requires it in the generated tree after the build, and restores the file.
+
+### How the runtime family stays isolated
+
+It builds the verify copy from the verified DMG in its own `YEN_VERIFY_DIR`, launches it with `open -g` from an empty environment against the short fixture home of `04-capture-runtime.ts`, and replaces that fixture's `.zshrc`.
+The shell prints a 32 MiB file, reads 40 keys, and then sleeps.
+A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or mouse event reaches the desktop; the latency runs from the send to the shell's `$EPOCHREALTIME` after `read -k 1`.
+That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
+`lib/budget-probe.swift` takes the launch time from the kernel's process start to the first on-screen window of that pid, polled every 2 ms.
+It refuses to start while the screen is locked or any `yenverify` runs, signals only the recorded pid, restores the `com.yenchat.yenverify` domain after each run, and hashes the operator's state (`lib/operator-state.ts`) before and after each run and the family; a difference fails.
+Persistent sessions are off in the copy, so no zmx daemon runs and the runtime rows cover the engine and app only.
+
+### Rules for a number
+
+- A measured family refuses to start above `--max-load` (default 2 for the 1-minute load) and waits for the load to fall again before each reported run.
+- Run 0 is a probe run: a sampler records CPU per command and disk throughput each second, the run is never reported, and a fixed rule in `lib/budget-host.ts` turns its summary into the limiter sentence.
+- At least 5 reported runs; the row keeps every value, the median and the range, and a difference inside the range is no difference.
+- A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; a `blocked` row names what blocked it.
+- Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
+- A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
+- `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
+
+The record's `stage` is `harness` while any row is `pending` and `measured` once every row is `measured`, `inconclusive` or `blocked`; only `measured` closes the Phase 1 checkbox.
+`tests/198-rebuild-budgets.test.ts` derives the set and the record again from the run files and compares bytes, requires each run file to come from its own unchanged script, checks every plan budget, the bundled-tool and zmx rows and each measured row, and holds a negative control for each check.
+A harness change therefore needs the families it affects measured again.
+
+### Rollback observation window
+
+Decision, a proposal the operator confirms or changes before Phase 6: the window lasts at least 14 days after the rebuild release ships, and until each signal below has met its condition.
+YEN collects no desktop telemetry and its download route records nothing, so the window rests on slow signals; two weeks covers two weekly use cycles and the long tail of Sparkle updates, and the conditions keep a quiet but unused release from closing it early.
+
+| Signal | Source | Needs |
+|--------|--------|-------|
+| Local crash records | YEN and zmx crash records on the operator's Macs, read by `scripts/manual/12-check-recent-crashes.sh` | 7 consecutive days of daily use with no new record for the new release |
+| GitHub issues | Issues and discussions on the public repository that name the release | 14 days from release, every report triaged and none open as a regression |
+| Update feed | `download_count` of the release's DMG and delta assets on its GitHub Release, which Sparkle fetches | At least half the previous release's count at the same age |
+| The operator's own use | Daily sessions with persistent sessions, remote attach and the upgrade from 1.313 with live sessions | 7 days with one sleep and wake cycle and one app restart with live sessions |
+
+Until the window ends, the restorable-state versions hold, the previous signed artifact and its session clients stay downloadable, and the old pipeline is not retired.
+Data loss, a failed reattach, permission drift, a crash record for the new release or a missed acceptance budget halts the rollout.
+`rebuild/budgets.json` carries the same proposal as `rollback_window`.
+
+### Rerun
+
+```bash
+W=<scratch directory outside the repository>
+bun scripts/rebuild/80-budget-sizes.ts --work "$W" --dmg <yen-1313.dmg>
+bun scripts/rebuild/81-budget-history.ts --work "$W" --ghostty-repo <blobless ghostty clone> --zmx-repo <blobless zmx clone>
+bun scripts/rebuild/82-budget-build.ts --work "$W" --engine-archive <verified engine archive>
+bun scripts/rebuild/83-budget-runtime.ts --work "$W" --dmg <yen-1313.dmg>
+bun scripts/rebuild/89-budget-record.ts
+bun scripts/rebuild/validate.ts
+```
+
+The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` needs about 15 GB of free disk and deletes its clone at the end unless `--keep` is given.
+A later phase measures the candidate with the same workloads and compares each median with the row's stop threshold; the candidate's harness must keep the workload text of each row, or the comparison is not like for like.

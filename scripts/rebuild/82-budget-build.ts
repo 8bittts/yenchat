@@ -1,0 +1,780 @@
+// Build budgets of the reference app commit (`_docs/16-rebuild.md` →
+// Acceptance budgets): cold and warm builds of the engine and app, cold and
+// warm zmx builds, the YEN-owned compiled helpers, a one-file UI edit, and the
+// engine update steps of one upstream bump. Everything runs in a clone of
+// app.commit under <work>/DerivedData with its own HOME, TMPDIR, Zig caches and
+// Xcode DerivedData, so the operator's caches are neither read nor written.
+// The documented local build is build-release.sh (via its smoke wrapper's
+// arguments); no release, signing, notarization or upload step runs.
+//
+// A measured invocation runs one probe run first, with a CPU and disk sampler,
+// that is never reported; its summary names each limiter. A --smoke run samples
+// its single run instead and writes only to the work directory.
+//
+// Usage: bun scripts/rebuild/82-budget-build.ts --work <scratch> --engine-archive <verified archive> [--runs 5] [--smoke] [--max-load 2] [--keep]
+// Prints RAN|budget-build|runs=<n> probe=<0|1> steps=<n> errors=0 disk_used_kb=<n> disk_released=<0|1>, or FAIL and exit 1.
+
+import {
+	appendFileSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { sha256 } from "../lib/rebuild-data";
+import {
+	finishRun,
+	limiterFrom,
+	mustSpawn,
+	newRun,
+	nowMs,
+	type Options,
+	parseOptions,
+	requireQuietHost,
+	type Sampler,
+	type SamplerSummary,
+	startSampler,
+	waitForQuiet,
+	writeRunFile,
+} from "./lib/budget-host";
+import { type BudgetRun, EDIT_FILE, type Limiter } from "./lib/budget-model";
+import {
+	argValue,
+	checkWorkDir,
+	download,
+	gitShow,
+	mustRun,
+	REPO_ROOT,
+} from "./lib/host";
+
+const SCRIPT = "scripts/rebuild/82-budget-build.ts";
+const HELPERS = ["yen-pdfthumb", "yen-svgthumb", "yen-vidthumb"];
+const REPLICA_PATHS = [
+	"scripts",
+	"yen-cli",
+	"yen-pdfthumb",
+	"yen-svgthumb",
+	"yen-terminal",
+	"yen-thumbcommon",
+	"yen-vidthumb",
+];
+const VENDOR_FILES: [
+	string,
+	string,
+	"output_sha256" | "companion_output_sha256",
+][] = [
+	["btop", "btop/btop", "output_sha256"],
+	["fastfetch", "fastfetch/fastfetch", "output_sha256"],
+	["fd", "fd/fd", "output_sha256"],
+	["lazygit", "lazygit/lazygit", "output_sha256"],
+	["ripgrep", "ripgrep/rg", "output_sha256"],
+	["yazi", "yazi/yazi", "output_sha256"],
+	["yazi", "yazi/ya", "companion_output_sha256"],
+	["zmx", "zmx/zmx", "output_sha256"],
+];
+
+interface Reference {
+	app: { commit: string };
+	engine: { commit: string; source_archive_sha256: string };
+	release: { record_commit: string; record_path: string };
+	toolchain: { zig: { version: string } };
+	vendors: Record<string, Record<string, string>>;
+}
+
+interface Ctx {
+	opts: Options;
+	reference: Reference;
+	root: string;
+	src: string;
+	home: string;
+	logs: string;
+	archive: string;
+	zmxArchive: string;
+	env: NodeJS.ProcessEnv;
+	/** Why zmx cannot build here, when its package fetch fails; null when it can. */
+	zmxBlocked: string | null;
+}
+
+/** Commands the build steps start, so a limiter never names another program on the host. */
+const BUILD_PROCESSES = [
+	"zig",
+	"build",
+	"swift-frontend",
+	"swift-driver",
+	"swiftc",
+	"xcodebuild",
+	"XCBBuildService",
+	"clang",
+	"ld",
+	"libtool",
+	"lipo",
+	"ibtool",
+	"actool",
+	"codesign",
+	"bash",
+	"perl",
+	"python3",
+	"git",
+	"tar",
+	"rsync",
+	"ditto",
+	"cp",
+	"sed",
+	"awk",
+	"grep",
+	"find",
+	"msgfmt",
+	"bun",
+];
+
+/** The rows that need a zmx build, blocked together when zmx cannot fetch. */
+const ZMX_KEYS = [
+	"build-cold-zmx",
+	"build-warm-zmx",
+	"build-cold-total",
+	"build-warm-total",
+	"bump-total",
+];
+
+// ---------------------------------------------------------------- setup
+
+function zigDir(expected: string): string {
+	const exe = mustRun("/bin/sh", ["-c", "command -v zig"]).trim();
+	const version = mustRun(exe, ["version"]).trim();
+	if (version !== expected)
+		throw new Error(
+			`zig on PATH is ${version}; the reference pins ${expected} (scripts/lib/zig-toolchain.sh names the recovery)`,
+		);
+	return dirname(exe);
+}
+
+/** The build environment: scratch HOME, TMPDIR and Xcode home, no operator variables. */
+function buildEnv(root: string, home: string, zig: string): NodeJS.ProcessEnv {
+	const shim = join(root, "shim");
+	mkdirSync(shim, { recursive: true });
+	// zig build starts xcodebuild with PATH alone, so HOME would fall back to the
+	// account's home and its shared DerivedData; the shim pins the scratch home.
+	writeFileSync(
+		join(shim, "xcodebuild"),
+		`#!/bin/bash\nexport HOME=${JSON.stringify(home)} CFFIXED_USER_HOME=${JSON.stringify(home)}\nexec /usr/bin/xcodebuild "$@"\n`,
+		{ mode: 0o755 },
+	);
+	const tmp = join(root, "tmp");
+	mkdirSync(tmp, { recursive: true });
+	return {
+		NODE_ENV: "production",
+		HOME: home,
+		CFFIXED_USER_HOME: home,
+		TMPDIR: `${tmp}/`,
+		PATH: [
+			shim,
+			zig,
+			dirname(process.execPath),
+			"/opt/homebrew/bin",
+			"/usr/bin",
+			"/bin",
+			"/usr/sbin",
+			"/sbin",
+		].join(":"),
+		LANG: "en_US.UTF-8",
+		SHELL: "/bin/bash",
+		YEN_ZIP_NOTIFY: "off",
+		YEN_PREBUILD_COMPONENT_GATE_MODE: "off",
+	};
+}
+
+function checkVendors(src: string, reference: Reference): void {
+	const vendor = join(src, "yen-terminal/customizations/vendor");
+	for (const [name, file, field] of VENDOR_FILES) {
+		const expected = reference.vendors[name]?.[field];
+		const actual = sha256(readFileSync(join(vendor, file)));
+		if (actual !== expected)
+			throw new Error(
+				`vendored ${file} does not match its ${field} pin in rebuild/reference.json`,
+			);
+	}
+}
+
+function prepareClone(ctx: Ctx): void {
+	const { src, reference } = ctx;
+	mustRun("git", ["clone", "-q", "--shared", "--no-checkout", REPO_ROOT, src]);
+	mustRun("git", [
+		"-C",
+		src,
+		"checkout",
+		"-q",
+		"--detach",
+		reference.app.commit,
+	]);
+	writeFileSync(
+		join(src, reference.release.record_path),
+		gitShow(reference.release.record_commit, reference.release.record_path),
+	);
+	// Ignored vendored tools, as a worktree gets them: copied in as real files.
+	mustRun("/bin/cp", [
+		"-cRp",
+		join(REPO_ROOT, "yen-terminal/customizations/vendor"),
+		join(src, "yen-terminal/customizations/vendor"),
+	]);
+	checkVendors(src, reference);
+	pinSparkleKey(src);
+}
+
+/**
+ * The scratch HOME has no keychain, so the clone's generate_keys -p prints the
+ * SUPublicEDKey the released Info.plist carries instead; the build's pre- and
+ * post-build key checks still compare the app against it.
+ */
+function pinSparkleKey(src: string): void {
+	const artifact = JSON.parse(
+		readFileSync(
+			join(REPO_ROOT, "rebuild/captures/reference-artifact.json"),
+			"utf8",
+		),
+	) as { app: { info_plist: { SUPublicEDKey: string } } };
+	const key = artifact.app.info_plist.SUPublicEDKey;
+	if (!/^[A-Za-z0-9+/=]{40,}$/.test(key))
+		throw new Error("the reference artifact has no SUPublicEDKey");
+	writeFileSync(
+		join(src, "tools/sparkle/bin/generate_keys"),
+		`#!/bin/bash\n[ "$1" = "-p" ] || exit 1\necho ${key}\n`,
+		{ mode: 0o755 },
+	);
+}
+
+const NEUTRALIZE = `set -euo pipefail
+export YEN_TERMINAL="$1/yen-terminal"
+for fn in write_atomic_text_file neutralize_vendored_agent_files; do
+  body="$(/usr/bin/sed -n "/^$fn() {/,/^}/p" "$1/scripts/10-update-ghostty.sh")"
+  [ -n "$body" ] || { echo "ERROR: $fn not found" >&2; exit 1; }
+  eval "$body"
+done
+neutralize_vendored_agent_files
+`;
+
+/** Extract the verified engine archive as yen-terminal/ghostty of a tree and strip the upstream agent files. */
+function engineSteps(): string {
+	return `${NEUTRALIZE.replace("neutralize_vendored_agent_files\n", "")}
+mkdir -p "$1/.extract"
+tar -xzf "$2" -C "$1/.extract"
+mv "$1/.extract/ghostty-$3" "$1/yen-terminal/ghostty"
+rmdir "$1/.extract"
+neutralize_vendored_agent_files
+`;
+}
+
+/** The engine update steps: extract, strip agent files, apply the overlays, stamp the version. */
+function bumpScript(root: string): string {
+	const script = join(root, "bump-steps.sh");
+	writeFileSync(
+		script,
+		`${engineSteps()}(cd "$1/yen-terminal" && bash apply-overlays.sh)\n(cd "$1" && bash scripts/02-sync-versions.sh)\n`,
+	);
+	return script;
+}
+
+/**
+ * The generated tree as a vendor update leaves it, rebuilt from the verified
+ * archive (the build's clean step needs the overlay-made YEN project). The
+ * fetched Zig packages survive, so no download is timed.
+ */
+function freshEngine(ctx: Ctx): void {
+	const tree = join(ctx.src, "yen-terminal/ghostty");
+	const keep = join(ctx.root, "zig-pkg-keep");
+	if (existsSync(join(tree, "zig-pkg")) && !existsSync(keep))
+		renameSync(join(tree, "zig-pkg"), keep);
+	rmSync(tree, { recursive: true, force: true });
+	const result = mustSpawn(
+		"/bin/bash",
+		[bumpScript(ctx.root), ctx.src, ctx.archive, ctx.reference.engine.commit],
+		{ cwd: ctx.src, env: ctx.env },
+	);
+	writeFileSync(
+		join(ctx.logs, "fresh-engine.log"),
+		result.stdout + result.stderr,
+	);
+	check(result, "fresh engine tree");
+	if (existsSync(keep)) renameSync(keep, join(tree, "zig-pkg"));
+	// The build empties this cache itself before it compiles.
+	fetchAllPackages(
+		tree,
+		{ ...ctx.env, ZIG_GLOBAL_CACHE_DIR: join(tree, ".yen-zig-global-cache") },
+		"engine fetch",
+	);
+}
+
+function check(
+	result: { status: number | null; stderr: string },
+	what: string,
+): void {
+	if (result.status !== 0)
+		throw new Error(
+			`${what} exited ${result.status}: ${result.stderr.slice(-600)}`,
+		);
+}
+
+// ---------------------------------------------------------------- timed steps
+
+interface StepResult {
+	seconds: number;
+	summary: SamplerSummary | null;
+}
+
+/** Time one command; its whole output goes to a log, and a non-zero exit fails the run. */
+function timed(
+	ctx: Ctx,
+	label: string,
+	cmd: string,
+	args: string[],
+	opts: { cwd: string; env?: NodeJS.ProcessEnv; sample: boolean },
+): StepResult {
+	const sampler: Sampler | null = opts.sample
+		? startSampler(ctx.logs, label)
+		: null;
+	const start = nowMs();
+	const result = mustSpawn(cmd, args, {
+		cwd: opts.cwd,
+		env: opts.env ?? ctx.env,
+	});
+	const seconds = (nowMs() - start) / 1000;
+	const summary = sampler ? sampler.stop() : null;
+	const log = join(ctx.logs, `${label}.log`);
+	writeFileSync(
+		log,
+		`${result.stdout}\n--- stderr ---\n${result.stderr}\nexit=${result.status}\n`,
+	);
+	if (result.status !== 0)
+		throw new Error(`${label} exited ${result.status}; see ${log}`);
+	return { seconds, summary };
+}
+
+function requireNewer(path: string, since: number, what: string): void {
+	if (!existsSync(path) || statSync(path).mtimeMs < since - 1000)
+		throw new Error(`${what}: ${path} was not produced by this step`);
+}
+
+const APP_EXE = "yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen";
+
+function appBuild(
+	ctx: Ctx,
+	label: string,
+	flag: string,
+	sample: boolean,
+): StepResult {
+	const start = Date.now();
+	const step = timed(
+		ctx,
+		label,
+		"/bin/bash",
+		[
+			join(ctx.src, "yen-terminal/customizations/build-release.sh"),
+			flag,
+			"--skip-vendor",
+		],
+		{ cwd: ctx.src, sample },
+	);
+	requireNewer(join(ctx.src, APP_EXE), start, label);
+	const log = readFileSync(join(ctx.logs, `${label}.log`), "utf8");
+	if (!log.includes("BUILD COMPLETE"))
+		throw new Error(`${label}: no BUILD COMPLETE line`);
+	return step;
+}
+
+function coldApp(ctx: Ctx, i: number, sample: boolean): StepResult {
+	freshEngine(ctx);
+	rmSync(join(ctx.home, "Library/Developer/Xcode/DerivedData"), {
+		recursive: true,
+		force: true,
+	});
+	return appBuild(ctx, `cold-app-${i}`, "--build-only", sample);
+}
+
+function prepareZmx(ctx: Ctx, i: number): string {
+	const dir = join(ctx.root, `zmx-${i}`);
+	rmSync(dir, { recursive: true, force: true });
+	mkdirSync(dir, { recursive: true });
+	mustRun("tar", ["-xzf", ctx.zmxArchive, "-C", dir]);
+	const tree = join(dir, `zmx-${ctx.reference.vendors.zmx?.source_commit}`);
+	const text = readFileSync(join(ctx.src, "scripts/48-vendor-zmx.sh"), "utf8");
+	const fn = /^patch_zmx_source\(\) \{[\s\S]*?^\}/m.exec(text)?.[0];
+	const anchor = /^patch_anchor\(\) \{[\s\S]*?^\}/m.exec(text)?.[0];
+	if (!fn || !anchor)
+		throw new Error(
+			"48-vendor-zmx.sh no longer defines patch_zmx_source and patch_anchor",
+		);
+	const script = join(ctx.root, "zmx-patch.sh");
+	writeFileSync(
+		script,
+		`set -euo pipefail\nENGINE_ID=${JSON.stringify(ctx.reference.vendors.zmx?.build_input_id)}\n${anchor}\n${fn}\npatch_zmx_source "$1"\n`,
+	);
+	check(mustSpawn("/bin/bash", [script, tree], { env: ctx.env }), "zmx patch");
+	// As 48-vendor-zmx.sh does: clone the overlay-applied engine in, without its build outputs.
+	mustRun("/bin/cp", [
+		"-cRp",
+		join(ctx.src, "yen-terminal/ghostty"),
+		join(tree, "yen-engine"),
+	]);
+	for (const out of [
+		".zig-cache",
+		"zig-out",
+		"macos/build",
+		".yen-zig-global-cache",
+	])
+		rmSync(join(tree, "yen-engine", out), { recursive: true, force: true });
+	fetchAllPackages(tree, zmxEnv(ctx), "zmx fetch");
+	return tree;
+}
+
+/**
+ * Untimed, so no reported run times a download. --fetch=all also fetches lazy
+ * dependencies: plain --fetch leaves them to the build, and Zig 0.17.0 then
+ * crashed at address 0xaaaaaaaaaaaaaaaa when an on-demand fetch failed. One
+ * package host sometimes answers with ProtocolError, so try three times, 10 s
+ * apart. A tree that already holds every package fetches nothing.
+ */
+function fetchAllPackages(
+	tree: string,
+	env: NodeJS.ProcessEnv,
+	what: string,
+): void {
+	const fetch = () =>
+		mustSpawn("zig", ["build", "--fetch=all"], { cwd: tree, env });
+	let result = fetch();
+	for (let attempt = 2; attempt <= 3 && result.status !== 0; attempt++) {
+		Bun.sleepSync(10000);
+		result = fetch();
+	}
+	check(result, what);
+}
+
+/**
+ * Untimed, once: zmx fetches its translate-c package from a host outside this
+ * Mac's control. When that host refuses after three tries, the zmx rows and the
+ * totals that add zmx are recorded as blocked with Zig's own message, and the
+ * other steps still run. Any other failure stops the family.
+ */
+function zmxFetchBlocker(ctx: Ctx): string | null {
+	try {
+		freshEngine(ctx);
+		prepareZmx(ctx, -1);
+		return null;
+	} catch (error) {
+		const text = (error as Error).message;
+		if (!text.startsWith("zmx fetch")) throw error;
+		const lines = text.split("\n").map((l) => l.trim());
+		const why = lines.find((l) => l.includes("error:")) ?? lines[0] ?? "";
+		const url = lines.find((l) => l.startsWith(".url")) ?? "";
+		return `zmx could not fetch its packages after three tries: ${why.replace(/^.*error: /, "")} ${url}`.trim();
+	} finally {
+		rmSync(join(ctx.root, "zmx--1"), { recursive: true, force: true });
+	}
+}
+
+function zmxEnv(ctx: Ctx): NodeJS.ProcessEnv {
+	return {
+		...ctx.env,
+		ZIG_GLOBAL_CACHE_DIR: join(ctx.root, "zmx-global-cache"),
+	};
+}
+
+function zmxBuild(
+	ctx: Ctx,
+	tree: string,
+	label: string,
+	sample: boolean,
+): StepResult {
+	const start = Date.now();
+	const step = timed(
+		ctx,
+		label,
+		"zig",
+		[
+			"build",
+			"-Doptimize=ReleaseSafe",
+			"-Dtarget=aarch64-macos",
+			"--prefix",
+			join(tree, "out-arm64"),
+		],
+		{ cwd: tree, env: zmxEnv(ctx), sample },
+	);
+	const exe = join(tree, "out-arm64/bin/zmx");
+	requireNewer(exe, start, label);
+	if (mustRun("lipo", ["-archs", exe]).trim() !== "arm64")
+		throw new Error(`${label}: zmx is not arm64-only`);
+	return step;
+}
+
+function helpers(ctx: Ctx, i: number, sample: boolean): StepResult {
+	const start = Date.now();
+	const script = HELPERS.map(
+		(h) => `(cd ${JSON.stringify(join(ctx.src, h))} && ./build.sh)`,
+	).join(" && ");
+	const step = timed(
+		ctx,
+		`tools-${i}`,
+		"/bin/bash",
+		["-c", `set -e; ${script}`],
+		{ cwd: ctx.src, sample },
+	);
+	for (const h of HELPERS)
+		requireNewer(join(ctx.src, h, h), start, `tools-${i}`);
+	return step;
+}
+
+function editApp(ctx: Ctx, i: number, sample: boolean): StepResult {
+	const marker = `// budget one-file UI edit ${i}`;
+	appendFileSync(join(ctx.src, EDIT_FILE), `${marker}\n`);
+	try {
+		const step = appBuild(ctx, `edit-app-${i}`, "--local", sample);
+		const mirror = join(
+			ctx.src,
+			EDIT_FILE.replace("yen-terminal/overlays/", "yen-terminal/ghostty/"),
+		);
+		if (!readFileSync(mirror, "utf8").includes(marker))
+			throw new Error(`edit-app-${i}: the edit did not reach the build tree`);
+		return step;
+	} finally {
+		mustRun("git", ["-C", ctx.src, "checkout", "--", EDIT_FILE]);
+	}
+}
+
+function bumpSteps(ctx: Ctx, i: number, sample: boolean): StepResult {
+	const replica = join(ctx.root, `bump-${i}`);
+	rmSync(replica, { recursive: true, force: true });
+	mkdirSync(replica, { recursive: true });
+	const tar = join(ctx.root, "replica.tar");
+	mustRun("git", [
+		"-C",
+		ctx.src,
+		"archive",
+		"-o",
+		tar,
+		ctx.reference.app.commit,
+		...REPLICA_PATHS,
+	]);
+	mustRun("tar", ["-xf", tar, "-C", replica]);
+	mkdirSync(join(replica, "public/stable"), { recursive: true });
+	cpSync(
+		join(ctx.src, ctx.reference.release.record_path),
+		join(replica, ctx.reference.release.record_path),
+	);
+	const step = timed(
+		ctx,
+		`bump-${i}`,
+		"/bin/bash",
+		[bumpScript(ctx.root), replica, ctx.archive, ctx.reference.engine.commit],
+		{ cwd: replica, sample },
+	);
+	const log = readFileSync(join(ctx.logs, `bump-${i}.log`), "utf8");
+	if (
+		!/Overlays applied \(/.test(log) ||
+		!existsSync(
+			join(replica, "yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj"),
+		)
+	)
+		throw new Error(
+			`bump-${i}: the overlay pipeline printed no tally or left no YEN project`,
+		);
+	rmSync(replica, { recursive: true, force: true });
+	return step;
+}
+
+// ---------------------------------------------------------------- runs
+
+type Summaries = Record<string, SamplerSummary | null>;
+
+function oneRun(
+	ctx: Ctx,
+	i: number,
+	reported: boolean,
+	sample: boolean,
+): { run: BudgetRun; summaries: Summaries } {
+	if (reported) waitForQuiet(ctx.opts);
+	const r = newRun(i, reported);
+	const cold = coldApp(ctx, i, sample);
+	const zmxTree = ctx.zmxBlocked ? null : prepareZmx(ctx, i);
+	rmSync(join(ctx.root, "zmx-global-cache"), { recursive: true, force: true });
+	const coldZmx = zmxTree
+		? zmxBuild(ctx, zmxTree, `cold-zmx-${i}`, sample)
+		: null;
+	const tools = helpers(ctx, i, sample);
+	const warm = appBuild(ctx, `warm-app-${i}`, "--local", sample);
+	const warmZmx = zmxTree
+		? zmxBuild(ctx, zmxTree, `warm-zmx-${i}`, sample)
+		: null;
+	const edit = editApp(ctx, i, sample);
+	const bump = bumpSteps(ctx, i, sample);
+	rmSync(join(ctx.root, `zmx-${i}`), { recursive: true, force: true });
+	const s = (x: StepResult) => Math.round(x.seconds * 1000) / 1000;
+	r.values = {
+		"build-cold-app": s(cold),
+		"build-cold-tools": s(tools),
+		"build-warm-app": s(warm),
+		"build-edit-app": s(edit),
+		"bump-engine-steps": s(bump),
+		...(coldZmx && warmZmx
+			? {
+					"build-cold-zmx": s(coldZmx),
+					"build-cold-total": s(cold) + s(coldZmx),
+					"build-warm-zmx": s(warmZmx),
+					"build-warm-total": s(warm) + s(warmZmx),
+					"bump-total": s(bump) + s(coldZmx),
+				}
+			: {}),
+	};
+	const timing =
+		/^TIMING\|build-release\|.*$/m.exec(
+			readFileSync(join(ctx.logs, `cold-app-${i}.log`), "utf8"),
+		)?.[0] ?? "TIMING missing";
+	finishRun(
+		r,
+		`RAN|budget-build-run|index=${i} reported=${reported} steps=${coldZmx ? 8 : 6} zmx=${coldZmx ? "built" : "blocked"} ${timing}`,
+	);
+	const summaries: Summaries = {
+		"build-cold-app": cold.summary,
+		"build-cold-zmx": coldZmx?.summary ?? null,
+		"build-cold-tools": tools.summary,
+		"build-warm-app": warm.summary,
+		"build-warm-zmx": warmZmx?.summary ?? null,
+		"build-edit-app": edit.summary,
+		"bump-engine-steps": bump.summary,
+	};
+	return { run: r, summaries };
+}
+
+function limitersFrom(summaries: Summaries): Record<string, Limiter> {
+	const out: Record<string, Limiter> = {};
+	for (const [key, summary] of Object.entries(summaries))
+		if (summary) out[key] = limiterFrom(summary, BUILD_PROCESSES);
+	const total = (key: string, parts: string[]) => {
+		const named = parts.map((p) => out[p]).filter((l): l is Limiter => !!l);
+		if (named.length !== parts.length) return;
+		out[key] = {
+			limiter: `the sum of its parts: ${parts.map((p, n) => `${p}: ${named[n]?.limiter}`).join("; ")}`,
+			evidence: named.map((l) => l.evidence).join(" | "),
+		};
+	};
+	total("build-cold-total", ["build-cold-app", "build-cold-zmx"]);
+	total("build-warm-total", ["build-warm-app", "build-warm-zmx"]);
+	total("bump-total", ["bump-engine-steps", "build-cold-zmx"]);
+	return out;
+}
+
+/** The probe run (unreported, sampled) first, then the reported runs; a smoke run samples its one run. */
+function allRuns(
+	ctx: Ctx,
+	probe: boolean,
+	freeBefore: number,
+): { runs: BudgetRun[]; summaries: Summaries; lowestFree: number } {
+	const runs: BudgetRun[] = [];
+	let summaries: Summaries = {};
+	let lowestFree = freeBefore;
+	for (let i = 0; i < ctx.opts.runs + (probe ? 1 : 0); i++) {
+		const reported = !(probe && i === 0);
+		const sample = !reported || ctx.opts.smoke;
+		const result = oneRun(ctx, i, reported, sample);
+		if (sample) summaries = result.summaries;
+		runs.push(result.run);
+		lowestFree = Math.min(lowestFree, diskFreeKb(ctx.root));
+	}
+	return { runs, summaries, lowestFree };
+}
+
+function diskFreeKb(path: string): number {
+	const line = mustRun("/bin/df", ["-k", path]).trim().split("\n").at(-1) ?? "";
+	return Number(line.split(/\s+/)[3]);
+}
+
+function main(): void {
+	const work = checkWorkDir(argValue("--work"));
+	const opts = parseOptions(process.argv, work);
+	const archivePath = argValue("--engine-archive");
+	if (!archivePath)
+		throw new Error("--engine-archive <verified engine archive> is required");
+	const reference = JSON.parse(
+		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
+	) as Reference;
+	if (
+		sha256(readFileSync(archivePath)) !== reference.engine.source_archive_sha256
+	)
+		throw new Error(
+			"--engine-archive digest does not match engine.source_archive_sha256",
+		);
+	requireQuietHost(opts);
+	const root = join(work, "DerivedData", "budget-build");
+	rmSync(root, { recursive: true, force: true });
+	const home = join(root, "home");
+	const logs = join(work, "budget-build-logs");
+	for (const d of [home, logs]) mkdirSync(d, { recursive: true });
+	const zmx = reference.vendors.zmx ?? {};
+	const zmxArchive = download(
+		String(zmx.source_archive_url),
+		work,
+		"zmx-src",
+		String(zmx.source_tarball_sha256),
+	).path;
+	const freeBefore = diskFreeKb(work);
+	const ctx: Ctx = {
+		opts,
+		reference,
+		root,
+		src: join(root, "src"),
+		home,
+		logs,
+		archive: archivePath,
+		zmxArchive,
+		env: buildEnv(root, home, zigDir(reference.toolchain.zig.version)),
+		zmxBlocked: null,
+	};
+	prepareClone(ctx);
+	ctx.zmxBlocked = zmxFetchBlocker(ctx);
+	const probe = !opts.smoke;
+	const { runs, summaries, lowestFree } = allRuns(ctx, probe, freeBefore);
+	const usedKb = freeBefore - lowestFree;
+	const notes = [
+		`Peak scratch disk use about ${Math.round(usedKb / 1024)} MiB (df free space before minus the lowest after any run).`,
+		"The first run fetches the engine's Zig packages; later runs keep zig-pkg, so no reported run times a download.",
+		"zmx is built in a scratch path, not the fixed path 48-vendor-zmx.sh uses for a reproducible output digest, so its output digest is not compared with the pin.",
+	];
+	const path = writeRunFile(
+		"build",
+		SCRIPT,
+		opts,
+		runs,
+		limitersFrom(summaries),
+		ctx.zmxBlocked
+			? Object.fromEntries(ZMX_KEYS.map((k) => [k, ctx.zmxBlocked as string]))
+			: {},
+		notes,
+	);
+	if (!argv("--keep")) rmSync(root, { recursive: true, force: true });
+	const released = !existsSync(root);
+	console.log(
+		`RAN|budget-build|runs=${runs.filter((r) => r.reported).length} probe=${probe ? 1 : 0} steps=${ctx.zmxBlocked ? 6 : 8} zmx=${ctx.zmxBlocked ? "blocked" : "built"} errors=0 disk_used_kb=${usedKb} disk_released=${released ? 1 : 0} out=${path.startsWith("rebuild/") ? path : "<work>"}`,
+	);
+}
+
+function argv(flag: string): boolean {
+	return process.argv.includes(flag);
+}
+
+if (import.meta.main) {
+	try {
+		main();
+	} catch (error) {
+		// The clone holds gigabytes on a shared disk: release it on failure too.
+		const work = argValue("--work");
+		if (work && !argv("--keep"))
+			rmSync(join(work, "DerivedData", "budget-build"), {
+				recursive: true,
+				force: true,
+			});
+		console.error(`FAIL|budget-build|${(error as Error).message}`);
+		process.exit(1);
+	}
+}

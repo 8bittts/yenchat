@@ -1,0 +1,343 @@
+{
+	"blocked": {},
+	"cores": 18,
+	"evidence": "executed",
+	"family": "sizes",
+	"harness": {
+		"script": "scripts/rebuild/80-budget-sizes.ts",
+		"sha256": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e"
+	},
+	"label": "measured",
+	"limiters": {
+		"size-app": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-app-executable": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-app-without-tools": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-dmg": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-frameworks": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-plugins": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-resources-other": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-browse": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-btop": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-fastfetch": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-fd": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-lazygit": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-rg": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-ya": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yazi": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen-pdfthumb": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen-quicklook": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen-svgthumb": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen-vidthumb": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tool-yen-yazi-edit": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tools-vendored": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-tools-yen-helpers": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-zig-toolchain": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-zmx": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		},
+		"size-zmx-source-archive": {
+			"evidence": "5 runs of mount, sum and detach gave identical values for all 26 sizes",
+			"limiter": "none: a byte count of fixed release files, not a timing"
+		}
+	},
+	"notes": [
+		"Logical bytes of regular files; symlinks inside Sparkle.framework count zero.",
+		"The engine is statically linked into Contents/MacOS/yen, so the engine and the app share one binary."
+	],
+	"runs": [
+		{
+			"errors": 0,
+			"index": 0,
+			"load_after": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"load_before": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"receipt": "RAN|budget-sizes-run|index=0 values=26 missing=0",
+			"reported": true,
+			"values": {
+				"size-app": 114187915,
+				"size-app-executable": 32729088,
+				"size-app-without-tools": 54705555,
+				"size-dmg": 53019249,
+				"size-frameworks": 2777878,
+				"size-plugins": 6419806,
+				"size-resources-other": 12713905,
+				"size-tool-browse": 815,
+				"size-tool-btop": 2081040,
+				"size-tool-fastfetch": 1836656,
+				"size-tool-fd": 3004528,
+				"size-tool-lazygit": 20282512,
+				"size-tool-rg": 3829520,
+				"size-tool-ya": 7160832,
+				"size-tool-yazi": 18753104,
+				"size-tool-yen": 19787,
+				"size-tool-yen-pdfthumb": 87696,
+				"size-tool-yen-quicklook": 1351,
+				"size-tool-yen-svgthumb": 120768,
+				"size-tool-yen-vidthumb": 109840,
+				"size-tool-yen-yazi-edit": 2087,
+				"size-tools-vendored": 56948192,
+				"size-tools-yen-helpers": 342344,
+				"size-zig-toolchain": 388028117,
+				"size-zmx": 2191824,
+				"size-zmx-source-archive": 1240809
+			}
+		},
+		{
+			"errors": 0,
+			"index": 1,
+			"load_after": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"load_before": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"receipt": "RAN|budget-sizes-run|index=1 values=26 missing=0",
+			"reported": true,
+			"values": {
+				"size-app": 114187915,
+				"size-app-executable": 32729088,
+				"size-app-without-tools": 54705555,
+				"size-dmg": 53019249,
+				"size-frameworks": 2777878,
+				"size-plugins": 6419806,
+				"size-resources-other": 12713905,
+				"size-tool-browse": 815,
+				"size-tool-btop": 2081040,
+				"size-tool-fastfetch": 1836656,
+				"size-tool-fd": 3004528,
+				"size-tool-lazygit": 20282512,
+				"size-tool-rg": 3829520,
+				"size-tool-ya": 7160832,
+				"size-tool-yazi": 18753104,
+				"size-tool-yen": 19787,
+				"size-tool-yen-pdfthumb": 87696,
+				"size-tool-yen-quicklook": 1351,
+				"size-tool-yen-svgthumb": 120768,
+				"size-tool-yen-vidthumb": 109840,
+				"size-tool-yen-yazi-edit": 2087,
+				"size-tools-vendored": 56948192,
+				"size-tools-yen-helpers": 342344,
+				"size-zig-toolchain": 388028117,
+				"size-zmx": 2191824,
+				"size-zmx-source-archive": 1240809
+			}
+		},
+		{
+			"errors": 0,
+			"index": 2,
+			"load_after": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"load_before": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"receipt": "RAN|budget-sizes-run|index=2 values=26 missing=0",
+			"reported": true,
+			"values": {
+				"size-app": 114187915,
+				"size-app-executable": 32729088,
+				"size-app-without-tools": 54705555,
+				"size-dmg": 53019249,
+				"size-frameworks": 2777878,
+				"size-plugins": 6419806,
+				"size-resources-other": 12713905,
+				"size-tool-browse": 815,
+				"size-tool-btop": 2081040,
+				"size-tool-fastfetch": 1836656,
+				"size-tool-fd": 3004528,
+				"size-tool-lazygit": 20282512,
+				"size-tool-rg": 3829520,
+				"size-tool-ya": 7160832,
+				"size-tool-yazi": 18753104,
+				"size-tool-yen": 19787,
+				"size-tool-yen-pdfthumb": 87696,
+				"size-tool-yen-quicklook": 1351,
+				"size-tool-yen-svgthumb": 120768,
+				"size-tool-yen-vidthumb": 109840,
+				"size-tool-yen-yazi-edit": 2087,
+				"size-tools-vendored": 56948192,
+				"size-tools-yen-helpers": 342344,
+				"size-zig-toolchain": 388028117,
+				"size-zmx": 2191824,
+				"size-zmx-source-archive": 1240809
+			}
+		},
+		{
+			"errors": 0,
+			"index": 3,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				5.78,
+				6.62,
+				7.57
+			],
+			"receipt": "RAN|budget-sizes-run|index=3 values=26 missing=0",
+			"reported": true,
+			"values": {
+				"size-app": 114187915,
+				"size-app-executable": 32729088,
+				"size-app-without-tools": 54705555,
+				"size-dmg": 53019249,
+				"size-frameworks": 2777878,
+				"size-plugins": 6419806,
+				"size-resources-other": 12713905,
+				"size-tool-browse": 815,
+				"size-tool-btop": 2081040,
+				"size-tool-fastfetch": 1836656,
+				"size-tool-fd": 3004528,
+				"size-tool-lazygit": 20282512,
+				"size-tool-rg": 3829520,
+				"size-tool-ya": 7160832,
+				"size-tool-yazi": 18753104,
+				"size-tool-yen": 19787,
+				"size-tool-yen-pdfthumb": 87696,
+				"size-tool-yen-quicklook": 1351,
+				"size-tool-yen-svgthumb": 120768,
+				"size-tool-yen-vidthumb": 109840,
+				"size-tool-yen-yazi-edit": 2087,
+				"size-tools-vendored": 56948192,
+				"size-tools-yen-helpers": 342344,
+				"size-zig-toolchain": 388028117,
+				"size-zmx": 2191824,
+				"size-zmx-source-archive": 1240809
+			}
+		},
+		{
+			"errors": 0,
+			"index": 4,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "RAN|budget-sizes-run|index=4 values=26 missing=0",
+			"reported": true,
+			"values": {
+				"size-app": 114187915,
+				"size-app-executable": 32729088,
+				"size-app-without-tools": 54705555,
+				"size-dmg": 53019249,
+				"size-frameworks": 2777878,
+				"size-plugins": 6419806,
+				"size-resources-other": 12713905,
+				"size-tool-browse": 815,
+				"size-tool-btop": 2081040,
+				"size-tool-fastfetch": 1836656,
+				"size-tool-fd": 3004528,
+				"size-tool-lazygit": 20282512,
+				"size-tool-rg": 3829520,
+				"size-tool-ya": 7160832,
+				"size-tool-yazi": 18753104,
+				"size-tool-yen": 19787,
+				"size-tool-yen-pdfthumb": 87696,
+				"size-tool-yen-quicklook": 1351,
+				"size-tool-yen-svgthumb": 120768,
+				"size-tool-yen-vidthumb": 109840,
+				"size-tool-yen-yazi-edit": 2087,
+				"size-tools-vendored": 56948192,
+				"size-tools-yen-helpers": 342344,
+				"size-zig-toolchain": 388028117,
+				"size-zmx": 2191824,
+				"size-zmx-source-archive": 1240809
+			}
+		}
+	]
+}

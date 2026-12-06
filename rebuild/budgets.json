@@ -1,0 +1,124 @@
+{
+	"counts": {
+		"blocked": 0,
+		"inconclusive": 1,
+		"measured": 34,
+		"pending": 16
+	},
+	"harness": {
+		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
+		"scripts/rebuild/81-budget-history.ts": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b",
+		"scripts/rebuild/82-budget-build.ts": "eada3bc58ffca41cab47506ffe64f2cb28bf1b49fb7c926941a4feeb2679d205",
+		"scripts/rebuild/83-budget-runtime.ts": "a49317ba1dfda862922b4a8bbdb3148996a13aa5e51e23a1aa25abf26181af1e",
+		"scripts/rebuild/89-budget-record.ts": "76abec07f8ca7ee8ddcfbc80da4a9ac605e064d0623dfe27402dd3021ee28165",
+		"scripts/rebuild/lib/budget-host.ts": "e1ae7e7aba284937141590d9f9de64c2f515adc5ec89c01add4857c9797299d8",
+		"scripts/rebuild/lib/budget-model.ts": "0230a0518b198ae0bfdff3477ede1adcc3ccc2706e75bf978ab8000fd181e9e3",
+		"scripts/rebuild/lib/budget-probe.swift": "3f5321608a71948a1282b65ae2c679c0fae12416d2293e1a18977781a7d44552",
+		"scripts/rebuild/lib/budget-record.ts": "b32eeef62571c1147d5eb55e367070387740ac9e4d96bcbf0aaaa0af2a9b31b2"
+	},
+	"machine": {
+		"chip": "Apple M5 Max",
+		"cores": {
+			"levels": [
+				{
+					"name": "Super",
+					"physical_cpus": 6
+				},
+				{
+					"name": "Performance",
+					"physical_cpus": 12
+				}
+			],
+			"total": 18
+		},
+		"evidence": "executed",
+		"macos": {
+			"build": "26B131",
+			"matches_release_build_machine": true,
+			"version": "27.2.1"
+		},
+		"memory_bytes": 38654705664,
+		"model": "Mac17,6"
+	},
+	"reference": {
+		"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+		"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+		"release": {
+			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+			"tag": "v1.313",
+			"version": "1.313"
+		},
+		"toolchain": {
+			"sdk": {
+				"build": "26B118",
+				"matches_release": true,
+				"version": "27.2"
+			},
+			"swift": "6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+			"xcode": {
+				"build": "27B52",
+				"matches_release": true,
+				"version": "27.2"
+			},
+			"zig": "0.17.0"
+		},
+		"zmx": {
+			"build_input_id": "engine-9564c9eda70c-f68d81def9874536",
+			"output_sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
+			"source_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40",
+			"source_tarball_sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7",
+			"upstream_version": "v1.0.2"
+		}
+	},
+	"rollback_window": {
+		"duration": "at least 14 days after the rebuild release ships, and until every signal below has met its condition",
+		"halt_on": "data loss, a failed reattach, permission drift, a crash record for the new release, or a missed acceptance budget",
+		"holds": "until the window ends: the TerminalRestorableState and QuickTerminalRestorableState versions stay, the previous signed artifact and its session clients stay downloadable, and the old app-generation pipeline is not retired",
+		"reason": "YEN collects no desktop telemetry and its download route records nothing, so recovery rests on slow signals: issue reports arrive days after an update, Sparkle reaches most users within a few days of a release, and a session or crash regression shows only across sleep, wake and restart cycles. Two weeks covers two weekly use cycles and the long tail of updates, and the signal conditions keep a quiet but unused release from closing the window early.",
+		"signals": [
+			{
+				"name": "local crash records",
+				"needs": "7 consecutive days of daily use with no new record for the new release",
+				"source": "YEN and zmx crash records on the operator's Macs (.yencrash files and macOS .ips reports), read by scripts/manual/12-check-recent-crashes.sh"
+			},
+			{
+				"name": "GitHub issues",
+				"needs": "14 days from release, with every report triaged and none open as a regression",
+				"source": "issues and discussions on the public repository that name the new release"
+			},
+			{
+				"name": "update feed",
+				"needs": "at least half the previous release's count at the same age, so enough installs have updated to surface a regression",
+				"source": "download_count of the DMG and delta assets on the release's GitHub Release, which Sparkle fetches; YEN itself records nothing"
+			},
+			{
+				"name": "the operator's own use",
+				"needs": "7 days that include one sleep and wake cycle and one app restart with live sessions",
+				"source": "daily sessions on the operator's Macs: persistent sessions, remote attach, and the upgrade from 1.313 with live sessions"
+			}
+		],
+		"status": "proposal: the operator confirms or changes it before Phase 6"
+	},
+	"row_set": {
+		"file": "rebuild/rows/budgets.jsonl",
+		"rows": 51,
+		"sha256": "1a3865e58c56a9abcbec81e9c52b6bb4bfca985d060e6b019c16f1fb54f9ff2b"
+	},
+	"runs": {
+		"history": {
+			"label": "measured",
+			"path": "rebuild/budget-runs/history.json",
+			"runs": 26,
+			"sha256": "0cf0b9fa8e5313ad967ff65d4f79afe2b3090788c766a5b154aa98030f45dd7d"
+		},
+		"sizes": {
+			"label": "measured",
+			"path": "rebuild/budget-runs/sizes.json",
+			"runs": 5,
+			"sha256": "93df6387710906ff83f736e1780746f0b0fa6629cca02695dcabe654edd46109"
+		}
+	},
+	"schema": 1,
+	"stage": "harness",
+	"threshold_rule": "lower is better: stop = worst run + max(relative x worst run, absolute); higher is better: stop = worst run - max(relative x worst run, absolute)"
+}

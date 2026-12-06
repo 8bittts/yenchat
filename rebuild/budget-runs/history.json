@@ -1,0 +1,609 @@
+{
+	"blocked": {},
+	"cores": 18,
+	"evidence": "executed",
+	"family": "history",
+	"harness": {
+		"script": "scripts/rebuild/81-budget-history.ts",
+		"sha256": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b"
+	},
+	"label": "measured",
+	"limiters": {
+		"bump-patch-interventions": {
+			"evidence": "3 of 20 bump commits changed a patch-pipeline file",
+			"limiter": "upstream changes that move an overlay anchor, a replaced file or a zmx patch anchor"
+		},
+		"bump-upstream-commits": {
+			"evidence": "20 bumps; median 0.6 days between bumps; counted with git rev-list in the upstream clone",
+			"limiter": "upstream commit volume between pins, set by the bump cadence"
+		},
+		"bump-vt-commits": {
+			"evidence": "20 bumps; median 0.6 days between bumps; counted with git rev-list in the upstream clone",
+			"limiter": "upstream commit volume between pins, set by the bump cadence"
+		},
+		"bump-zmx-upstream-commits": {
+			"evidence": "counted with git rev-list in the zmx clone for every zmx pin bump reachable from app.commit",
+			"limiter": "upstream zmx releases, which YEN adopts by hand"
+		},
+		"lines-build-release": {
+			"evidence": "repeated counts from git objects at app.commit were identical",
+			"limiter": "none: a count of tracked files at app.commit, not a timing"
+		},
+		"lines-overlay-pipeline": {
+			"evidence": "repeated counts from git objects at app.commit were identical",
+			"limiter": "none: a count of tracked files at app.commit, not a timing"
+		},
+		"lines-total": {
+			"evidence": "repeated counts from git objects at app.commit were identical",
+			"limiter": "none: a count of tracked files at app.commit, not a timing"
+		},
+		"lines-vendor": {
+			"evidence": "repeated counts from git objects at app.commit were identical",
+			"limiter": "none: a count of tracked files at app.commit, not a timing"
+		},
+		"lines-zmx-recipe": {
+			"evidence": "repeated counts from git objects at app.commit were identical",
+			"limiter": "none: a count of tracked files at app.commit, not a timing"
+		}
+	},
+	"notes": [
+		"Engine bumps are the latest 20 reachable from app.commit; this repository's history starts at the open-source import, so older bumps are not countable.",
+		"Each bump is one run; its load is the host load when it was counted, not when it happened."
+	],
+	"runs": [
+		{
+			"errors": 0,
+			"index": 0,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump db606ab55d06 2026-12-05 engine 11fc1fbb488a..9564c9eda70c zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 2,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 1,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 8a456e1857bf 2026-12-05 engine 55d44cc15c30..11fc1fbb488a zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 11,
+				"bump-vt-commits": 2
+			}
+		},
+		{
+			"errors": 0,
+			"index": 2,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump b77458e34c9c 2026-12-04 engine 8f4c3b61853a..55d44cc15c30 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 15,
+				"bump-vt-commits": 6
+			}
+		},
+		{
+			"errors": 0,
+			"index": 3,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump c5f282bb2308 2026-12-04 engine 5207048aea7d..8f4c3b61853a zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 14,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 4,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 391569e0c74b 2026-12-03 engine 6956bc6a0996..5207048aea7d zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 1,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 5,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 893750815984 2026-12-02 engine 7c727a2563c0..6956bc6a0996 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 12,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 6,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 03bbe56560fd 2026-12-01 engine a3d8530d2fb3..7c727a2563c0 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 4,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 7,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 1f1ccd029554 2026-11-30 engine 4344d66ff2b8..a3d8530d2fb3 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 24,
+				"bump-vt-commits": 5
+			}
+		},
+		{
+			"errors": 0,
+			"index": 8,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump a37b69ca9965 2026-11-30 engine 1d15433c6fc0..4344d66ff2b8 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 2,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 9,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 6223da46be5d 2026-11-29 engine 0d43d5910931..1d15433c6fc0 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 2,
+				"bump-upstream-commits": 25,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 10,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 7242f7e4b73a 2026-11-29 engine c4b980bff796..0d43d5910931 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 1,
+				"bump-upstream-commits": 25,
+				"bump-vt-commits": 4
+			}
+		},
+		{
+			"errors": 0,
+			"index": 11,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump b8ddb96a1468 2026-11-28 engine d5521378d867..c4b980bff796 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 1,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 12,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump fc2157356e50 2026-11-27 engine 4ebafeb70b3d..d5521378d867 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 8,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 13,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump c445b4d58e23 2026-11-26 engine 0cc1fc64e1e7..4ebafeb70b3d zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 3,
+				"bump-upstream-commits": 34,
+				"bump-vt-commits": 3
+			}
+		},
+		{
+			"errors": 0,
+			"index": 14,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump da8f33d0766d 2026-11-23 engine 24741298a984..0cc1fc64e1e7 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 2,
+				"bump-vt-commits": 0
+			}
+		},
+		{
+			"errors": 0,
+			"index": 15,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 12f2a90f62ff 2026-11-23 engine e50c178007eb..24741298a984 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 5,
+				"bump-vt-commits": 1
+			}
+		},
+		{
+			"errors": 0,
+			"index": 16,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 0861ab4cfe80 2026-11-23 engine 3e9b1cca3775..e50c178007eb zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 5,
+				"bump-vt-commits": 5
+			}
+		},
+		{
+			"errors": 0,
+			"index": 17,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 3362c112cb3d 2026-11-23 engine 74241405fe45..3e9b1cca3775 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 13,
+				"bump-vt-commits": 2
+			}
+		},
+		{
+			"errors": 0,
+			"index": 18,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump a1f9d22f321f 2026-11-23 engine 6d244209978e..74241405fe45 zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 14,
+				"bump-vt-commits": 5
+			}
+		},
+		{
+			"errors": 0,
+			"index": 19,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "bump 98450bd5ff3d 2026-11-21 engine 9ad3c422222e..6d244209978e zmx_rebuilt=true",
+			"reported": true,
+			"values": {
+				"bump-patch-interventions": 0,
+				"bump-upstream-commits": 4,
+				"bump-vt-commits": 4
+			}
+		},
+		{
+			"errors": 0,
+			"index": 20,
+			"load_after": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "zmx pin c445b4d58e23 a35f00a2118b..89bced5a36a3",
+			"reported": true,
+			"values": {
+				"bump-zmx-upstream-commits": 18
+			}
+		},
+		{
+			"errors": 0,
+			"index": 21,
+			"load_after": [
+				6.11,
+				6.67,
+				7.57
+			],
+			"load_before": [
+				6.12,
+				6.68,
+				7.58
+			],
+			"receipt": "owned lines at 44849a16b55a: files=272",
+			"reported": true,
+			"values": {
+				"lines-build-release": 8125,
+				"lines-overlay-pipeline": 4393,
+				"lines-total": 17624,
+				"lines-vendor": 4893,
+				"lines-zmx-recipe": 213
+			}
+		},
+		{
+			"errors": 0,
+			"index": 22,
+			"load_after": [
+				6.18,
+				6.67,
+				7.57
+			],
+			"load_before": [
+				6.11,
+				6.67,
+				7.57
+			],
+			"receipt": "owned lines at 44849a16b55a: files=272",
+			"reported": true,
+			"values": {
+				"lines-build-release": 8125,
+				"lines-overlay-pipeline": 4393,
+				"lines-total": 17624,
+				"lines-vendor": 4893,
+				"lines-zmx-recipe": 213
+			}
+		},
+		{
+			"errors": 0,
+			"index": 23,
+			"load_after": [
+				6.18,
+				6.67,
+				7.57
+			],
+			"load_before": [
+				6.18,
+				6.67,
+				7.57
+			],
+			"receipt": "owned lines at 44849a16b55a: files=272",
+			"reported": true,
+			"values": {
+				"lines-build-release": 8125,
+				"lines-overlay-pipeline": 4393,
+				"lines-total": 17624,
+				"lines-vendor": 4893,
+				"lines-zmx-recipe": 213
+			}
+		},
+		{
+			"errors": 0,
+			"index": 24,
+			"load_after": [
+				6.41,
+				6.71,
+				7.58
+			],
+			"load_before": [
+				6.18,
+				6.67,
+				7.57
+			],
+			"receipt": "owned lines at 44849a16b55a: files=272",
+			"reported": true,
+			"values": {
+				"lines-build-release": 8125,
+				"lines-overlay-pipeline": 4393,
+				"lines-total": 17624,
+				"lines-vendor": 4893,
+				"lines-zmx-recipe": 213
+			}
+		},
+		{
+			"errors": 0,
+			"index": 25,
+			"load_after": [
+				6.41,
+				6.71,
+				7.58
+			],
+			"load_before": [
+				6.41,
+				6.71,
+				7.58
+			],
+			"receipt": "owned lines at 44849a16b55a: files=272",
+			"reported": true,
+			"values": {
+				"lines-build-release": 8125,
+				"lines-overlay-pipeline": 4393,
+				"lines-total": 17624,
+				"lines-vendor": 4893,
+				"lines-zmx-recipe": 213
+			}
+		}
+	]
+}

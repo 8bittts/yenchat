@@ -1,0 +1,373 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJsonl,
+	type Row,
+	readRegistry,
+	sha256,
+	validateRowSetFile,
+} from "../scripts/lib/rebuild-data";
+import { limiterFrom } from "../scripts/rebuild/lib/budget-host";
+import {
+	BUDGETS,
+	type BudgetRun,
+	budgetRow,
+	coverageFindings,
+	measuredRowFindings,
+	measurementFor,
+	RECORD_PATH,
+	type RunFile,
+	rowFindings,
+	stageOf,
+	stopThreshold,
+} from "../scripts/rebuild/lib/budget-model";
+import {
+	committedFindings,
+	deriveBudgets,
+	fileDigest,
+	HARNESS_FILES,
+	ROWS_PATH,
+	readRunFiles,
+	runFileFindings,
+} from "../scripts/rebuild/lib/budget-record";
+
+// Phase 1 of the rebuild plan (_docs/todos.md, "Build YEN directly on
+// libghostty") sets acceptance budgets before the engine changes: cold and warm
+// builds, a one-file UI edit, an upstream bump, patch interventions, app and
+// DMG sizes, launch, key latency, scrolling, memory, idle CPU, owned lines of
+// non-product code and upstream commits triaged per bump, with bundled tools
+// reported apart from the engine and zmx counted in every total. Each budget
+// needs a repeatable workload, host load, run count, range, a named limiter and
+// a numeric stop threshold on the regress side. _docs/16-rebuild.md →
+// Acceptance budgets owns the rules. The record says `harness` until every
+// timing family has run on a quiet machine; only `measured` closes the
+// checkbox, and this suite says which one it saw.
+
+const repoRoot = process.cwd();
+const PLAN_SENTENCE_ITEMS = [
+	"cold build",
+	"warm build",
+	"one-file UI edit",
+	"upstream bump",
+	"patch interventions",
+	"app size",
+	"DMG size",
+	"launch",
+	"key latency",
+	"scrolling",
+	"memory",
+	"idle CPU",
+	"owned lines of non-product code",
+	"upstream commits triaged per bump",
+];
+
+function committedRows(): Row[] {
+	return readFileSync(join(repoRoot, ROWS_PATH), "utf8")
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line) as Row);
+}
+
+function record(): {
+	stage: string;
+	row_set: { sha256: string; rows: number };
+	harness: Record<string, string>;
+	runs: Record<string, { sha256: string; path: string }>;
+} {
+	return JSON.parse(readFileSync(join(repoRoot, RECORD_PATH), "utf8"));
+}
+
+/** A measured row edited in a copy, for the negative controls. */
+function measured(rows: Row[], patch: Partial<Row>): Row {
+	const base = rows.find((r) => r.status === "measured");
+	if (!base) throw new Error("no measured row");
+	return { ...base, ...patch };
+}
+
+function run(index: number, value: number, load = 1): BudgetRun {
+	return {
+		index,
+		reported: true,
+		load_before: [load, 1, 1],
+		load_after: [load, 1, 1],
+		values: { "launch-first-window": value },
+		errors: 0,
+		receipt: "",
+	};
+}
+
+function runFile(runs: BudgetRun[], limiter = true): RunFile {
+	return {
+		family: "runtime",
+		label: "measured",
+		evidence: "executed",
+		harness: { script: "scripts/rebuild/83-budget-runtime.ts", sha256: "x" },
+		cores: 18,
+		runs,
+		limiters: limiter
+			? { "launch-first-window": { limiter: "CPU", evidence: "probe" } }
+			: {},
+		blocked: {},
+		notes: [],
+	};
+}
+
+const launchDef = BUDGETS.find((d) => d.key === "launch-first-window");
+if (!launchDef) throw new Error("no launch budget");
+
+describe("rebuild acceptance budgets: committed data", () => {
+	test("the set is registered and valid", () => {
+		const spec = readRegistry(repoRoot).sets.find((s) => s.name === "budgets");
+		expect(spec?.id_prefix).toBe("BUD");
+		if (!spec) return;
+		expect(validateRowSetFile(repoRoot, spec).findings).toEqual([]);
+	});
+
+	test("the rows and record are exactly what the run files derive", () => {
+		const derived = deriveBudgets(repoRoot);
+		expect(derived.findings).toEqual([]);
+		expect(committedFindings(repoRoot, derived)).toEqual([]);
+	});
+
+	test("the record holds the digest of the set, each run file and each harness file", () => {
+		const rec = record();
+		const text = readFileSync(join(repoRoot, ROWS_PATH), "utf8");
+		expect(rec.row_set.sha256).toBe(sha256(text));
+		expect(rec.row_set.rows).toBe(committedRows().length);
+		const digest = fileDigest(repoRoot);
+		for (const path of HARNESS_FILES)
+			expect(rec.harness[path]).toBe(digest(path));
+		for (const { path, sha256: sum } of Object.values(rec.runs))
+			expect(sum).toBe(digest(path));
+	});
+
+	test("every committed run file is a measured run of its own unchanged script", () => {
+		expect(
+			runFileFindings(readRunFiles(repoRoot), fileDigest(repoRoot)),
+		).toEqual([]);
+	});
+
+	test("every budget the plan sentence names has a row, and tools and zmx have their own", () => {
+		const rows = committedRows();
+		for (const item of PLAN_SENTENCE_ITEMS)
+			expect(rows.some((r) => r.plan_item === item)).toBe(true);
+		expect(coverageFindings(rows)).toEqual([]);
+		for (const family of ["sizes", "build"])
+			for (const scope of ["bundled-tools", "zmx"])
+				expect(rows.some((r) => r.family === family && r.scope === scope)).toBe(
+					true,
+				);
+	});
+
+	test("the stage is honest about which rows hold results", () => {
+		const rows = committedRows();
+		const rec = record();
+		expect(rec.stage).toBe(stageOf(rows));
+		expect(rowFindings(rows, rec.stage)).toEqual([]);
+		const pending = rows.filter((r) => r.status === "pending").length;
+		if (rec.stage === "harness") {
+			// Not a result: the timing families have not run on a quiet machine.
+			expect(pending).toBeGreaterThan(0);
+			process.stdout.write(
+				`RAN|budgets|stage=harness pending=${pending} measured=${rows.filter((r) => r.status === "measured").length} (measurements empty; the Phase 1 checkbox stays open)\n`,
+			);
+		} else {
+			expect(pending).toBe(0);
+			process.stdout.write(`RAN|budgets|stage=measured rows=${rows.length}\n`);
+		}
+	});
+
+	test("every measured row has runs, a range, a load, a limiter and a threshold on the regress side", () => {
+		for (const r of committedRows().filter((x) => x.status === "measured"))
+			expect(measuredRowFindings(r)).toEqual([]);
+	});
+});
+
+describe("rebuild acceptance budgets: negative controls", () => {
+	const rows = committedRows();
+
+	test("a plan budget without a row fails", () => {
+		const without = rows.filter((r) => r.plan_item !== "idle CPU");
+		expect(coverageFindings(without)).toContain(
+			'no row for the plan budget "idle CPU"',
+		);
+	});
+
+	test("missing bundled-tools or zmx rows fail", () => {
+		expect(
+			coverageFindings(rows.filter((r) => r.scope !== "bundled-tools")).some(
+				(f) => f.includes("bundled-tools"),
+			),
+		).toBe(true);
+		expect(
+			coverageFindings(rows.filter((r) => r.scope !== "zmx")).some((f) =>
+				f.includes("zmx"),
+			),
+		).toBe(true);
+	});
+
+	test("a measured row with four runs fails", () => {
+		const r = measured(rows, { runs: 4, values: [1, 2, 3, 4] });
+		expect(measuredRowFindings(r).some((f) => f.includes("runs below 5"))).toBe(
+			true,
+		);
+	});
+
+	test("a measured row without a range, a load or a limiter fails", () => {
+		expect(
+			measuredRowFindings(measured(rows, { range: null })).some((f) =>
+				f.includes("no range"),
+			),
+		).toBe(true);
+		expect(
+			measuredRowFindings(measured(rows, { host_load: null })).some((f) =>
+				f.includes("host load"),
+			),
+		).toBe(true);
+		expect(
+			measuredRowFindings(measured(rows, { limiter: "" })).some((f) =>
+				f.includes("no limiter"),
+			),
+		).toBe(true);
+	});
+
+	test("a stop threshold on the improving side of the median fails", () => {
+		const r = measured(rows, {});
+		const wrong =
+			r.direction === "lower"
+				? (r.median as number) - 1
+				: (r.median as number) + 1;
+		expect(
+			measuredRowFindings({ ...r, stop_threshold: wrong }).some((f) =>
+				f.includes("regress side"),
+			),
+		).toBe(true);
+	});
+
+	test("a pending row in the measured stage fails, and so does a pending row with a threshold", () => {
+		const pending: Row = {
+			...measured(rows, {}),
+			status: "pending",
+			stop_threshold: null,
+			evidence: "unverified",
+			status_reason: "x",
+		};
+		expect(
+			rowFindings([...rows, pending], "measured").some((f) =>
+				f.includes("pending in the measured stage"),
+			),
+		).toBe(true);
+		expect(
+			rowFindings([{ ...pending, stop_threshold: 3 }], "harness").some((f) =>
+				f.includes("has a stop threshold"),
+			),
+		).toBe(true);
+	});
+
+	test("a hand-edited median makes the committed set differ from the derivation", () => {
+		const derived = deriveBudgets(repoRoot);
+		const edited = derived.rows.map((r) =>
+			r.status === "measured" ? { ...r, median: 1 } : r,
+		);
+		expect(canonicalJsonl(edited)).not.toBe(derived.rowsText);
+	});
+
+	test("a smoke run file, or one whose script changed, is refused", () => {
+		const files = readRunFiles(repoRoot);
+		const [family, entry] = [...files][0] ?? [];
+		if (!family || !entry) throw new Error("no run file committed");
+		const smoke = new Map([
+			[family, { ...entry, file: { ...entry.file, label: "smoke" as const } }],
+		]);
+		expect(
+			runFileFindings(smoke, fileDigest(repoRoot)).some((f) =>
+				f.includes("smoke"),
+			),
+		).toBe(true);
+		expect(
+			runFileFindings(files, () => "changed").some((f) =>
+				f.includes("measure again"),
+			),
+		).toBe(true);
+	});
+
+	test("fewer than five runs, or no limiter, gives an inconclusive row with no threshold", () => {
+		const four = budgetRow(
+			launchDef,
+			measurementFor(
+				launchDef,
+				runFile([1, 2, 3, 4].map((v, i) => run(i, v))),
+				"f",
+			),
+		);
+		expect(four.status).toBe("inconclusive");
+		expect(four.stop_threshold).toBeNull();
+		const noLimiter = budgetRow(
+			launchDef,
+			measurementFor(
+				launchDef,
+				runFile(
+					[1, 2, 3, 4, 5].map((v, i) => run(i, v)),
+					false,
+				),
+				"f",
+			),
+		);
+		expect(noLimiter.status).toBe("inconclusive");
+	});
+
+	test("five clean runs give the threshold the stated rule computes", () => {
+		const r = budgetRow(
+			launchDef,
+			measurementFor(
+				launchDef,
+				runFile([300, 310, 320, 330, 400].map((v, i) => run(i, v))),
+				"f",
+			),
+		);
+		expect(r.status).toBe("measured");
+		expect(r.median).toBe(320);
+		expect(r.range).toEqual([300, 400]);
+		// launch tolerates 20% or 50 ms, whichever is larger, beyond the worst run.
+		expect(r.stop_threshold).toBe(480);
+		expect(stopThreshold("higher", 100, { relative: 0.2, absolute: 1 })).toBe(
+			80,
+		);
+	});
+
+	test("a run with errors is not counted", () => {
+		const runs = [1, 2, 3, 4, 5].map((v, i) => run(i, v));
+		(runs[0] as BudgetRun).errors = 1;
+		expect(measurementFor(launchDef, runFile(runs), "f")?.values.length).toBe(
+			4,
+		);
+	});
+
+	test("a limiter names the step's own process, never another program on the host", () => {
+		const summary = {
+			samples: 10,
+			seconds: 10,
+			cpu_percent_mean: 300,
+			cpu_percent_peak: 400,
+			cores: 18,
+			top: [
+				{ command: "btop", cpu_percent_mean: 99 },
+				{ command: "zig", cpu_percent_mean: 60 },
+			],
+			disk_mb_per_s_mean: 5,
+			disk_mb_per_s_peak: 9,
+		};
+		const own = limiterFrom(summary, ["zig"]);
+		expect(own.limiter).toContain("zig");
+		expect(own.limiter).not.toContain("btop");
+		expect(own.evidence.startsWith("probe run, not reported")).toBe(true);
+		const busy = limiterFrom(
+			{ ...summary, top: [{ command: "zig", cpu_percent_mean: 120 }] },
+			["zig"],
+		);
+		expect(busy.limiter.startsWith("CPU in zig")).toBe(true);
+		const cores = limiterFrom({ ...summary, cpu_percent_mean: 1500 }, ["zig"]);
+		expect(cores.limiter.startsWith("CPU across cores")).toBe(true);
+	});
+});

@@ -962,6 +962,79 @@
 			"id_prefix": "GST",
 			"kind": "record",
 			"name": "guest-capabilities"
+		},
+		{
+			"description": "One row per acceptance budget of the reference release: metric, unit, scope, workload, run count, median, range, host load, limiter, tolerated regression and stop threshold; derived from scripts/rebuild/lib/budget-model.ts and rebuild/budget-runs/ by scripts/rebuild/89-budget-record.ts and checked by tests/198.",
+			"enums": {
+				"direction": [
+					"higher",
+					"lower"
+				],
+				"family": [
+					"build",
+					"history",
+					"runtime",
+					"sizes"
+				],
+				"plan_item": [
+					"DMG size",
+					"app size",
+					"cold build",
+					"idle CPU",
+					"key latency",
+					"launch",
+					"memory",
+					"one-file UI edit",
+					"owned lines of non-product code",
+					"patch interventions",
+					"scrolling",
+					"upstream bump",
+					"upstream commits triaged per bump",
+					"warm build"
+				],
+				"scope": [
+					"bundled-tools",
+					"engine-and-app",
+					"pipeline",
+					"total",
+					"zmx"
+				],
+				"status": [
+					"blocked",
+					"inconclusive",
+					"measured",
+					"pending"
+				]
+			},
+			"fields": [
+				"cores",
+				"direction",
+				"family",
+				"fixture",
+				"host_load",
+				"limiter",
+				"limiter_evidence",
+				"measured_by",
+				"measurement",
+				"median",
+				"metric",
+				"plan_item",
+				"range",
+				"runs",
+				"scope",
+				"status",
+				"status_reason",
+				"stop_threshold",
+				"threshold_rule",
+				"tolerated_regression",
+				"unit",
+				"values",
+				"workload"
+			],
+			"file": "rows/budgets.jsonl",
+			"id_prefix": "BUD",
+			"kind": "record",
+			"name": "budgets"
 		}
 	]
 }
