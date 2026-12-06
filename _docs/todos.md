@@ -48,6 +48,7 @@ An unknown result, an empty suite or an untested exception keeps the correspondi
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
+The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
@@ -339,13 +340,21 @@ It applies to the architecture that shipped, direct VT or the extracted host.
 
 The Phase 1 inventory found these gaps in the gates of the current line, which ships until cutover. [Authored inventory](16-rebuild.md#authored-inventory) · [Native test record](16-rebuild.md#native-test-record)
 
-- [ ] Add the colorized icon file to the replacement manifest.
-  The overlay `ColorizedYENIcon.swift` replaces upstream's `ColorizedGhosttyIcon.swift`, and it is the only one of 41 replaced files with no pair, so a vendor bump that edits the upstream file reports nothing (`INV-overlay-colorized-icon-unpaired`). [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt)
-- [ ] Run `WebPreviewRepresentableTests` in a native lane.
-  `AGENTS.md` names that suite as the guard for browser preview isolation, and no lane script selects it, so its six tests never run (`rebuild/rows/native-tests-not-executed.jsonl`). [Native test suite](09-quality.md#native-test-suite)
-- [ ] Make the arm64-only rule and its gate agree with the bundle.
-  `AGENTS.md` says every bundled binary is arm64-only, and the release gate checks only the 11 tools in `Resources/bin`.
-  Check `Contents/MacOS/yen` and the Dock tile plug-in in the gate, and record Sparkle's five universal binaries as an exemption in the security doc and in the `AGENTS.md` rule (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`). [Bundled binary inventory](04-security.md)
+- [x] Add the colorized icon file to the replacement manifest.
+  The overlay `ColorizedYENIcon.swift` replaces upstream's `ColorizedGhosttyIcon.swift`, and it was the only one of 41 replaced files with no pair (`INV-overlay-colorized-icon-unpaired`).
+  A manifest row now names the upstream path of a renamed overlay, and the pair check fails on a changed hash or a missing path. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Pair check](../scripts/lib/overlay-upstream-pairs.sh)
+- [x] Run `WebPreviewRepresentableTests` in a native lane.
+  `AGENTS.md` names that suite as the guard for browser preview isolation, and no lane script selected it at the reference release (`rebuild/rows/native-tests-not-executed.jsonl`).
+  It now runs alone in the browser lane and in the release component slice, which fails when the suite fails or runs zero tests. [Local build loops](05-infrastructure.md#local-build-loops)
+- [x] Make the arm64-only rule and its gate agree with the bundle.
+  The release gate checked only the 11 tools in `Resources/bin` (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`).
+  It now checks every Mach-O file in the bundle, requires `Contents/MacOS/yen` and the Dock tile plug-in, and exempts Sparkle's five universal files by name. [Bundled binary inventory](04-security.md#bundled-binary-inventory-resourcesbin)
+
+### Test isolation
+
+- [ ] Stop the `yen ide` tests from writing into the real home directory.
+  Run with the real `HOME`, five test files leave trust lists, evidence files and logs in `~/.config/yen/ide`.
+  The rebuild's operator-state check reads those paths, so a test run in another session fails it falsely. [Quality](09-quality.md)
 
 ### Ghostty feature baseline decisions
 
