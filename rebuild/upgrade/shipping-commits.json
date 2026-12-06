@@ -1,6 +1,46 @@
 {
-	"commits": [],
-	"count": 0,
+	"commits": [
+		{
+			"commit": "3df0c2877af04152209844b107c3239013e00273",
+			"paths": [
+				"scripts/10-update-ghostty.sh",
+				"scripts/lib/overlay-upstream-pairs.sh",
+				"yen-terminal/.overlay-upstream-pairs.txt"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Pair the colorized icon overlay in the replacement manifest",
+			"upg": []
+		},
+		{
+			"commit": "f63c170efe7a40b0152a91f47d8d297f72081622",
+			"paths": [
+				"scripts/lib/component-xcode-regression.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Run the browser isolation suite in the native lanes",
+			"upg": []
+		},
+		{
+			"commit": "32a42cec70d89f4d0574226ee21dfef72cfb9382",
+			"paths": [
+				"scripts/lib/bundle-arch-policy.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Gate every bundled Mach-O file on the arm64-only rule",
+			"upg": []
+		},
+		{
+			"commit": "c415d490f4ead4268d4ce15171413b66d94b1946",
+			"paths": [
+				"scripts/lib/bundle-arch-policy.sh",
+				"scripts/lib/component-xcode-regression.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Fail the arm64 gate and the browser isolation slice closed",
+			"upg": []
+		}
+	],
+	"count": 4,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],

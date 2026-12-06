@@ -1,8 +1,16 @@
 // Shipping-branch tracking for the upgrade floor (`_docs/16-rebuild.md` →
 // Upgrade from 1.313): every commit after `app.commit` that touches product
 // code must say which upgrade acceptance rows it changes, or why it changes no
-// upgrade contract. `tests/196-rebuild-upgrade-fixtures.test.ts` fails when
-// a product commit has no decision here.
+// upgrade contract.
+//
+// A decision is keyed by a commit's SHA, so it can only be written after the
+// commit exists. The newest product commits may therefore stand without one:
+// a check that failed on them would fail the declared gates on every product
+// commit until a second commit landed. Two rules keep them from being lost.
+// A decision may not skip an earlier product commit, which
+// `tests/196-rebuild-upgrade-fixtures.test.ts` checks on every run. And the
+// strict check (`64-shipping-commits.ts --check`) fails on any product commit
+// without a decision; each phase exit runs it.
 
 import { spawnSync } from "node:child_process";
 import type { Finding } from "../../lib/rebuild-data";
@@ -37,7 +45,15 @@ export interface Decision {
 	reason: string;
 }
 
-export const DECISIONS: Record<string, Decision> = {};
+const GATE_ONLY =
+	"Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.";
+
+export const DECISIONS: Record<string, Decision> = {
+	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
+	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
+	"32a42cec70d89f4d0574226ee21dfef72cfb9382": { upg: [], reason: GATE_ONLY },
+	c415d490f4ead4268d4ce15171413b66d94b1946: { upg: [], reason: GATE_ONLY },
+};
 
 export interface ProductCommit {
 	commit: string;
@@ -87,34 +103,53 @@ export function productCommits(
 	return out;
 }
 
-/** Findings for product commits without a decision and decisions for no commit. */
+function decisionFindings(
+	commit: ProductCommit,
+	decision: Decision,
+	upgIds: Set<string>,
+): Finding[] {
+	const findings: Finding[] = [];
+	if (decision.upg.length === 0 && decision.reason.trim() === "") {
+		findings.push({
+			where: commit.commit,
+			problem: "decision names no row and no reason",
+		});
+	}
+	for (const id of decision.upg) {
+		if (!upgIds.has(id))
+			findings.push({ where: commit.commit, problem: `unknown ${id}` });
+	}
+	return findings;
+}
+
+/**
+ * Findings for product commits (oldest first) and their decisions. A product
+ * commit with no decision is a finding when a later product commit has one,
+ * and always when `strict` is set; the newest undecided commits pass otherwise.
+ */
 export function shippingFindings(
 	commits: ProductCommit[],
 	decisions: Record<string, Decision>,
 	upgIds: Set<string>,
+	strict = false,
 ): Finding[] {
 	const findings: Finding[] = [];
 	const seen = new Set(commits.map((c) => c.commit));
-	for (const commit of commits) {
+	const lastDecided = commits.reduce(
+		(last, commit, index) => (decisions[commit.commit] ? index : last),
+		-1,
+	);
+	commits.forEach((commit, index) => {
 		const decision = decisions[commit.commit];
-		if (!decision) {
+		if (decision) {
+			findings.push(...decisionFindings(commit, decision, upgIds));
+		} else if (strict || index < lastDecided) {
 			findings.push({
 				where: commit.commit,
 				problem: `product commit without an upgrade decision: ${commit.subject}`,
 			});
-			continue;
 		}
-		if (decision.upg.length === 0 && decision.reason.trim() === "") {
-			findings.push({
-				where: commit.commit,
-				problem: "decision names no row and no reason",
-			});
-		}
-		for (const id of decision.upg) {
-			if (!upgIds.has(id))
-				findings.push({ where: commit.commit, problem: `unknown ${id}` });
-		}
-	}
+	});
 	for (const commit of Object.keys(decisions)) {
 		if (!seen.has(commit)) {
 			findings.push({

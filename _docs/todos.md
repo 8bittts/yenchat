@@ -49,6 +49,7 @@ The declared gates do not launch the app, so each phase exit from Phase 3 on als
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
 The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
+Each phase exit also runs `bun scripts/rebuild/64-shipping-commits.ts --check`, which fails while a product commit after the reference has no upgrade decision. [Shipping branch](16-rebuild.md#shipping-branch)
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 

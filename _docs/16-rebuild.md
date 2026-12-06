@@ -465,8 +465,16 @@ Each guarded `UPS` row has a coverage status: `written`, `partial` (files plus P
 
 ### Shipping branch
 
-`64` lists each commit in `app.commit..HEAD` that touches `yen-terminal/`, `yen-cli/`, `scripts/lib/` (except `rebuild-*.ts`) or the three replay scripts, and the record keeps the range, the paths and the count even when no commit qualifies.
-After a product commit lands, add its full SHA to `DECISIONS` in `scripts/rebuild/lib/upgrade-shipping.ts` with the `UPG` rows it changes or the reason it changes no upgrade contract, then run `64`.
+A product commit is a commit in `app.commit..HEAD` that touches `yen-terminal/`, `yen-cli/`, `scripts/lib/` (except `rebuild-*.ts`) or the three replay scripts.
+Each one needs a decision: add its full SHA to `DECISIONS` in `scripts/rebuild/lib/upgrade-shipping.ts` with the `UPG` rows it changes or the reason it changes no upgrade contract, then run `64`.
+The record holds the decided commits, the range, the paths and the count, even when no commit qualifies.
+
+A decision is keyed by a SHA, so it can only be written after its commit exists.
+The newest product commits may therefore stand without one, and the declared gates still pass on them.
+Two rules keep such a commit from being lost:
+
+- a decision may not skip an earlier product commit, which `tests/196` checks on every run;
+- `64-shipping-commits.ts --check` fails on any product commit without a decision, and each phase exit runs it.
 
 ### Checks
 
@@ -477,7 +485,7 @@ After a product commit lands, add its full SHA to `DECISIONS` in `scripts/rebuil
 - a key and a path added to a copy of a source file each fail as a token without a row;
 - the fixture builds twice to the committed manifest;
 - no upgrade file or fixture file holds a home path, user or host name, email address or credential shape;
-- a product commit without a decision fails, shown in a temporary repository.
+- in a temporary repository, a product commit without a decision fails the phase-exit form, and a decision that skips an earlier product commit fails the every-run form.
 
 After a source change, run `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.
 

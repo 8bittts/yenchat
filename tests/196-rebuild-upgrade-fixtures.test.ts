@@ -425,10 +425,12 @@ describe("privacy", () => {
 });
 
 describe("shipping-branch tracking", () => {
-	test("the committed record lists every product commit after app.commit, each with a decision", () => {
+	test("the committed record lists each decided product commit after app.commit, and no decision skips an earlier one", () => {
+		// A decision is keyed by a commit SHA, so the newest product commits
+		// may stand without one; the strict form runs at each phase exit.
 		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
 		expect(upg.length).toBeGreaterThan(0);
-		const { text, findings } = shippingRecord(
+		const { text, findings, product, undecided } = shippingRecord(
 			repoRoot,
 			appCommit(repoRoot),
 			DECISIONS,
@@ -437,13 +439,20 @@ describe("shipping-branch tracking", () => {
 		expect(findings).toEqual([]);
 		expect(readFileSync(join(repoRoot, SHIPPING_RECORD), "utf8")).toBe(text);
 		const record = JSON.parse(text) as {
+			commits: { commit: string }[];
 			count: number;
 			paths: string[];
 			range: { from: string };
 		};
 		expect(record.range.from).toBe(appCommit(repoRoot));
 		expect(record.paths.length).toBeGreaterThan(0);
-		expect(typeof record.count).toBe("number");
+		// Every decision is for a product commit in the range, and the record
+		// holds exactly those; an undecided commit is counted, never recorded.
+		expect(record.commits.map((c) => c.commit).sort()).toEqual(
+			Object.keys(DECISIONS).sort(),
+		);
+		expect(record.count).toBe(Object.keys(DECISIONS).length);
+		expect(product).toBe(record.count + undecided.length);
 	});
 
 	test("product paths are the shipped code, not rebuild data or docs", () => {
@@ -475,9 +484,25 @@ describe("shipping-branch tracking", () => {
 		expect(commits[0]?.paths).toEqual(["yen-cli/bin/yen"]);
 		const upg = new Set(["UPG-config.app-support"]);
 
-		const missing = shippingFindings(commits, {}, upg);
+		// The phase-exit form fails on any product commit without a decision.
+		const missing = shippingFindings(commits, {}, upg, true);
 		expect(missing.map((f) => f.where)).toEqual([product]);
 		expect(missing[0]?.problem).toContain("without an upgrade decision");
+		// The every-run form lets the newest product commits stand...
+		expect(shippingFindings(commits, {}, upg)).toEqual([]);
+		// ...but a decision for a later commit may not skip an earlier one.
+		const later = commitFile(dir, "yen-cli/bin/yen", "#!/bin/sh\necho two\n");
+		const both = productCommits(dir, base);
+		expect(both.map((c) => c.commit)).toEqual([product, later]);
+		const skipping = { [later]: { upg: [], reason: "fixture" } };
+		expect(shippingFindings(both, skipping, upg).map((f) => f.where)).toEqual([
+			product,
+		]);
+		expect(shippingFindings(both, {}, upg)).toEqual([]);
+		expect(shippingFindings(both, {}, upg, true).map((f) => f.where)).toEqual([
+			product,
+			later,
+		]);
 
 		const decided = {
 			[product]: { upg: ["UPG-config.app-support"], reason: "" },

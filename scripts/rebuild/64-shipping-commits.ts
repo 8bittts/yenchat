@@ -1,11 +1,14 @@
-// List every commit after `app.commit` up to HEAD that touches product code,
-// with the upgrade acceptance rows it changes or the reason it changes no
-// upgrade contract (`lib/upgrade-shipping.ts` → DECISIONS), into
-// `rebuild/upgrade/shipping-commits.json` (`_docs/16-rebuild.md` → Upgrade
-// from 1.313). The record always holds the range, the product paths and the
-// count, so an empty range is still a written, checkable file.
+// List every commit after `app.commit` up to HEAD that touches product code
+// and has an upgrade decision (`lib/upgrade-shipping.ts` → DECISIONS: the
+// upgrade acceptance rows it changes, or the reason it changes no upgrade
+// contract), into `rebuild/upgrade/shipping-commits.json` (`_docs/16-rebuild.md`
+// → Upgrade from 1.313). The record always holds the range, the product paths
+// and the count, so an empty range is still a written, checkable file. It holds
+// decided commits only, so a new product commit does not make it stale.
 //
-// Usage: bun scripts/rebuild/64-shipping-commits.ts [--check]
+// Usage: bun scripts/rebuild/64-shipping-commits.ts            write the record
+//        bun scripts/rebuild/64-shipping-commits.ts --check    phase-exit check:
+//          fail on a stale record and on any product commit without a decision
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,59 +27,75 @@ import {
 
 export const SHIPPING_RECORD = "rebuild/upgrade/shipping-commits.json";
 
+export interface ShippingRecord {
+	text: string;
+	findings: { where: string; problem: string }[];
+	product: number;
+	undecided: string[];
+}
+
 export function shippingRecord(
 	repoRoot: string,
 	from: string,
 	decisions: Record<string, Decision>,
 	upgRows: Row[],
-): { text: string; findings: { where: string; problem: string }[] } {
+	strict = false,
+): ShippingRecord {
 	const commits = productCommits(repoRoot, from);
 	const findings = shippingFindings(
 		commits,
 		decisions,
 		new Set(upgRows.map((row) => String(row.id))),
+		strict,
 	);
+	const decided = commits.filter((c) => decisions[c.commit]);
 	const text = canonicalJson({
-		commits: commits.map((c) => ({
+		commits: decided.map((c) => ({
 			...c,
 			reason: decisions[c.commit]?.reason ?? null,
 			upg: decisions[c.commit]?.upg ?? null,
 		})),
-		count: commits.length,
+		count: decided.length,
 		excluded: ["scripts/lib/rebuild-*.ts"],
 		paths: PRODUCT_PATHS,
 		range: { from, to: "HEAD" },
 	});
-	return { text, findings };
+	return {
+		text,
+		findings,
+		product: commits.length,
+		undecided: commits.filter((c) => !decisions[c.commit]).map((c) => c.commit),
+	};
 }
 
 function main(): void {
 	const check = process.argv.includes("--check");
-	const { text, findings } = shippingRecord(
+	const { text, findings, product, undecided } = shippingRecord(
 		REPO_ROOT,
 		appCommit(REPO_ROOT),
 		DECISIONS,
 		readRows(REPO_ROOT, ACCEPTANCE_ROWS),
+		check,
 	);
 	for (const finding of findings) {
 		console.error(`FINDING ${finding.where}: ${finding.problem}`);
 	}
-	const count = (JSON.parse(text) as { count: number }).count;
+	const counts = `product=${product} decided=${product - undecided.length} undecided=${undecided.length}`;
 	if (findings.length > 0) {
 		console.error(
-			`FAIL|shipping-commits|product=${count} findings=${findings.length}`,
+			`FAIL|shipping-commits|${counts} findings=${findings.length}`,
 		);
 		process.exit(1);
 	}
 	const full = join(REPO_ROOT, SHIPPING_RECORD);
 	const same = existsSync(full) && readFileSync(full, "utf8") === text;
 	if (check && !same) {
-		console.error(`FAIL|shipping-commits|product=${count} stale=1`);
+		console.error(`FAIL|shipping-commits|${counts} stale=1`);
 		process.exit(1);
 	}
 	if (!check && !same) writeChecked(SHIPPING_RECORD, text);
 	console.log(
-		`RAN|shipping-commits|product=${count} findings=0 ${check ? "stale=0" : `written=${same ? 0 : 1}`}`,
+		`RAN|shipping-commits|${counts} findings=0 ${check ? "stale=0" : `written=${same ? 0 : 1}`}`,
 	);
 }
 
