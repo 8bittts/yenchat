@@ -185,6 +185,50 @@ describe("the generator fails closed", () => {
 		);
 	});
 
+	test("an env override that no citation in its cell names", () => {
+		const cell = profile("shell-startup").cells.shared_mac;
+		const withHome = {
+			...cell,
+			overrides: [
+				...(cell.overrides ?? []),
+				{ kind: "env" as const, name: "HOME", value: "<fixture-home>" },
+			],
+		};
+		expect(problems(data, withSharedMac("shell-startup", withHome))).toContain(
+			"ISO-home.shell-startup: shared_mac: no citation names the env override HOME",
+		);
+		expect(problems(data, withSharedMac("shell-startup", cell))).toEqual([]);
+	});
+
+	test("the bash half of shell startup is listed as unredirected, and a misplaced or empty note fails", () => {
+		const record = JSON.parse(isolate(data).recordText) as {
+			shared_mac_unredirected: { id: string; mode: string; reason: string }[];
+			harness: { shared_mac: { fixture: Record<string, string> } };
+		};
+		const shell = record.shared_mac_unredirected.find(
+			(entry) => entry.id === "ISO-home.shell-startup",
+		);
+		expect(shell?.mode).toBe("override");
+		expect(shell?.reason).toContain(".bashrc");
+		expect(record.harness.shared_mac.fixture.shell).toStartWith("zsh");
+		const cell = profile("shell-startup").cells.shared_mac;
+		expect(
+			problems(
+				data,
+				withSharedMac("shell-startup", { ...cell, unredirected: " " }),
+			),
+		).toContain("ISO-home.shell-startup: shared_mac: empty unredirected");
+		const keychain = profile("keychain").cells.shared_mac;
+		expect(
+			problems(
+				data,
+				withSharedMac("keychain", { ...keychain, unredirected: "Something." }),
+			),
+		).toContain(
+			`ISO-keychain.cursor-plan: shared_mac: unredirected on a ${keychain.mode} cell`,
+		);
+	});
+
 	test("a shared-Mac path missing from the operator-state hash list", () => {
 		const input = {
 			...data,
