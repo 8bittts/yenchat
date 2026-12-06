@@ -561,3 +561,55 @@ bun scripts/rebuild/71-reconciliation.ts --check
 bun scripts/rebuild/72-baseline-defects.ts --check
 bun scripts/rebuild/73-manual-prerequisites.ts --check
 ```
+
+## State isolation
+
+The Phase 2 plan asks for a disposable macOS user or guest with separate fixture state for each run.
+`14-state-isolation.ts` records, as checked data and before any host is chosen, how each candidate host keeps a run away from the operator's real state.
+
+| Path | Content |
+|------|---------|
+| `rebuild/rows/state-isolation.jsonl` | `state-isolation` (`ISO`): one row per `UPS` row, one `ISO-class.*` row per state class the plan names that has no `UPS` row, and one `ISO-rule.*` row per harness rule |
+| `rebuild/isolation/state-isolation.json` | Cell counts per host, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, and the set digest |
+| `scripts/rebuild/lib/isolation-data.ts` | The reviewed profiles, citations, overrides and rules the generator reads |
+
+Each state row has one cell per host: `vm` (a macOS guest), `second_user` (another account on the same Mac) and `shared_mac` (the operator's own account).
+A cell's `mode` is one of:
+
+- `host`: the host itself keeps the state apart, such as the guest's own disk or another account's own home;
+- `override`: a named environment variable, bundle identifier, config key or fixture rule moves it, and `cites` gives the line that reads the override;
+- `not-isolated`: the run reaches the operator's state, and `reason` says how;
+- `unverified`: neither the sources nor a run settle it, and `reason` says what is missing.
+
+A row's evidence is `unverified` when any cell is, `executed` only when every proof is a run's output, and `source-inspected` otherwise.
+`shared_mac_hash` lists the `$HOME`-relative roots the before-and-after check hashes, and each location a digest cannot judge with the reason.
+Every state row is a `pending` acceptance row; it passes when a run on the chosen host leaves the location unchanged outside the run's fixture.
+
+The generator fails when:
+
+- a `UPS` row has no `ISO` row, or a profile names a `UPS` row that does not exist;
+- a cell is missing or empty, an override names no override or cites no source, or a not-isolated or unverified cell has no reason;
+- a cited line at `app.commit`, in the mirror (whose digest must equal its `SRC` row) or in the checkout no longer holds the quoted text, or a cited record field changed;
+- a shared-Mac hash root is not covered by `OPERATOR_ROOTS` in `scripts/rebuild/lib/operator-state.ts`;
+- a folder named with the fixed `com.yenchat.yen` is isolated on a shared Mac by the bundle identifier alone;
+- a state class the plan names has no row, a rule has no negative control, or one override name gets two values.
+
+`tests/204` regenerates the set byte for byte and runs a negative control for each failure, and proves the snapshot detects one changed byte under each root added for these rows.
+
+What the rows show:
+
+- The engine's config load can be redirected: `AppDelegate` passes `YEN_CONFIG_PATH` to the app, which then loads that one file instead of the default files, and Settings reads and writes the same file.
+  `_docs/05-infrastructure.md` records that a `theme` line in such a file did not change the appearance where the same line under `CFFIXED_USER_HOME` did, so a harness sets both.
+- Foundation's home, Application Support and Caches folders follow `CFFIXED_USER_HOME`, and its temporary folder follows neither that nor `TMPDIR`; a recorded command shows both.
+- The engine starts the shell through `login(1)`, which sets `HOME` from the account's entry, so a CLI or tool in the fixture shell sees the account's real home; each CLI state folder needs its own variable (`YEN_UPDATE_STATE_FILE`, `YEN_SESSIONS_DIR`, `YEN_AGENTS_STATE_DIR`, `YEN_IDE_STATE_DIR`, `YEN_IDE_LSP_SOCKET_DIR`, `YEN_TOKEN_USAGE_REPORT`), and zsh needs `ZDOTDIR`.
+- Only a guest isolates the install location, system privacy grants and the clipboard; no host isolates the terminfo written on a remote Mac.
+- A shared Mac is unsafe for the reference capture of the keychain item, grants, clipboard, pasted-image files, ssh configuration, the file browser's tools, system settings, Launch Services, the install location and the release preference domain the Dock tile plug-in opens by name.
+- A second user is unsafe for the install location, the remote terminfo, and, until a run observes them, grants, the clipboard and an absolute config include.
+- The update feed URL is fixed in the app, so every host needs `auto-update = off`, and a guest update test must point the feed host at its own feed.
+
+`guest_baseline` and `guest_requirements` in the record state what a guest must provide, so a guest's own record can be joined with these rows.
+`harness` lists the overrides each host's harness must set; the `ISO-rule.*` rows list the harness rules of the plan, each with the negative control a later run must make fail.
+
+```bash
+bun scripts/rebuild/14-state-isolation.ts --check
+```

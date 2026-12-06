@@ -134,6 +134,10 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Compare the untouched control fixture and inspect running processes and sockets after each run.
   Run the 1.313 reference there on the synthetic home, and capture the state that home cannot hold: the `phase2` and `partial` entries of the fixture coverage.
   Reconcile every file, preference key and keychain item the reference writes with an `upgrade-state` row, because the source inventory cannot see a computed path. [Upgrade data](16-rebuild.md#upgrade-from-1313)
+  The isolation design is checked data: each `upgrade-state` row and each other state class has a cell per host, and each override cites the line that reads it. [State isolation](16-rebuild.md#state-isolation)
+  The rows show that only a guest isolates the install location, system privacy grants and the clipboard, and that a shared Mac is also unsafe for the keychain item, ssh configuration and the release preference domain.
+  `YEN_CONFIG_PATH` redirects the engine's config load, and the shared-Mac hash list now covers every root the rows name.
+  No host is chosen and no run has used these rows yet.
 - [ ] Prove the isolation checks catch mistakes.
   Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
   Aim automation at a decoy bundle and PID.
