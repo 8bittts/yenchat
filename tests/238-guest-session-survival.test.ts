@@ -18,12 +18,18 @@ import {
 } from "../scripts/rebuild/lib/guest-backing";
 import {
 	counterSeries,
+	endAppScript,
+	endDaemonScript,
 	FACTS_PL,
+	replaceScript,
 	type Sample,
 	sampleOf,
+	sampleScript,
+	stageCandidateScript,
 	stateOf,
 	survivalRcFragment,
 	trapOf,
+	trapScript,
 } from "../scripts/rebuild/lib/guest-survival";
 import {
 	COUNTER_GAP_SECONDS,
@@ -1354,5 +1360,155 @@ describe("the check's report of a tree", () => {
 		expect(report.receipt).toBe(
 			"FAIL|guest-survival|records=3 transitions=6 rows=48 findings=2",
 		);
+	});
+});
+
+describe("the facts reader says no where the table says no", () => {
+	const at = "Mon Dec  7 10:00:00 2026";
+	const table = join(temp, "ps-no.txt");
+	writeFileSync(
+		table,
+		[
+			`  100     1 ${at} /Applications/YEN.app/Contents/MacOS/yen`,
+			`  600     1 ${at} /Users/dev/.local/state/yen/zmx/bin/${ZMX} attach S1 /bin/bash`,
+			`  700   600 ${at} -zsh`,
+			`  900     1 ${at} /Users/dev/.local/state/yen/zmx/bin/zmx-fedcba9876543210 attach S3 /bin/bash`,
+			"",
+		].join("\n"),
+	);
+	const t0 = Date.UTC(2026, 11, 7, 10, 0, 0) / 1000;
+	const facts = (app: string, session: string): Sample => {
+		const r = spawnSync(
+			"perl",
+			["-e", FACTS_PL, table, app, "700", "0", session, String(t0)],
+			{ env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", TZ: "UTC" } },
+		);
+		const kv = new Map(
+			r.stdout
+				.toString()
+				.split("\n")
+				.filter((l) => l.includes("="))
+				.map((l): [string, string] => [
+					l.slice(0, l.indexOf("=")),
+					l.slice(l.indexOf("=") + 1),
+				]),
+		);
+		for (const [k, v] of [
+			["sample_t", "40"],
+			["counter_lines", "3"],
+			["counter_last", "3|39.90"],
+			["other_shells", "0"],
+			["app_exe_sha256", "not-a-digest"],
+		] as const)
+			kv.set(k, v);
+		return sampleOf(kv, "x", 700);
+	};
+	test("a client outside the app's process tree, from another zmx copy", () => {
+		const s = facts("100", "S3");
+		expect(s.client).toEqual({
+			count: 1,
+			pid: 900,
+			name: "zmx-fedcba9876543210",
+			under_app: false,
+			under_app_count: 0,
+			same_build: false,
+		});
+	});
+	test("an app PID that is not in the table, and a digest that is not one", () => {
+		const s = facts("999", "S1");
+		expect(s.app).toEqual({
+			pid: null,
+			alive: false,
+			start: null,
+			name: null,
+			exe_sha256: null,
+		});
+		expect(s.client.count).toBe(0);
+		expect(s.client.pid).toBeNull();
+		expect(s.daemon.alive).toBe(true);
+	});
+	test("a trap that did not answer, and an answer whose digest is not one", () => {
+		expect(
+			trapOf(
+				new Map([
+					["trap_answered", "no"],
+					["trap_reason", "no-answer"],
+				]),
+			),
+		).toEqual({
+			answered: false,
+			digest: null,
+			pid: null,
+			t: null,
+			reason: "no-answer",
+		});
+		expect(
+			trapOf(
+				new Map([
+					["trap_answered", "yes"],
+					["trap_digest", "short"],
+					["trap_pid", "7"],
+					["trap_t", "1.5"],
+				]),
+			).digest,
+		).toBeNull();
+	});
+});
+
+describe("a guest script signals or replaces only after it proved its target", () => {
+	const before = (script: string, guard: string, act: string) => {
+		const lines = script.split("\n");
+		const g = lines.findIndex((l) => l.includes(guard));
+		const a = lines.findIndex((l) => l.includes(act));
+		expect(g).toBeGreaterThanOrEqual(0);
+		expect(a).toBeGreaterThan(g);
+	};
+	test("the app ends only while its PID has the recorded start and runs the app's executable", () => {
+		for (const method of ["quit", "kill"] as const) {
+			const s = endAppScript(method, 12, "x");
+			before(
+				s,
+				`s/^app_start=//p')" = "12"`,
+				method === "kill" ? 'kill -KILL "$app"' : "quit.js",
+			);
+			before(
+				s,
+				'test "$(ps -o comm= -p "$app")" =',
+				method === "kill" ? 'kill -KILL "$app"' : "quit.js",
+			);
+		}
+	});
+	test("the daemon ends only while its PID has the recorded start and a zmx name", () => {
+		const s = endDaemonScript(600, 4);
+		before(s, `s/^daemon_start=//p')" = "4"`, "kill -KILL 600");
+		before(s, "grep -Eq '^daemon_name=zmx(-[0-9a-f]{16})?$'", "kill -KILL 600");
+	});
+	test("the trap signal goes only to the recorded shell", () => {
+		const s = trapScript("x", 5);
+		before(
+			s,
+			'if [ "$now_start" = "5" ] && [ "$now_name" = zsh ]; then',
+			'kill -USR1 "$spid"',
+		);
+	});
+	test("the bundle is replaced only while no app runs", () => {
+		const s = replaceScript("candidate");
+		before(
+			s,
+			'if pgrep -x yen > /dev/null; then echo "app_running=yes"; exit 1; fi',
+			"/bin/rm -R",
+		);
+	});
+	test("a script refuses a value that is not a label, a PID, a method, a digest or a folder", () => {
+		expect(() => sampleScript("a b")).toThrow("unsafe label");
+		expect(() => sampleScript("x", -1)).toThrow("unsafe daemon pid");
+		expect(() => endDaemonScript(0, 4)).toThrow("unsafe daemon pid");
+		expect(() => endAppScript("stop" as never, 1, "x")).toThrow(
+			"unsafe end method",
+		);
+		expect(() => stageCandidateScript("short")).toThrow(
+			"unsafe archive digest",
+		);
+		expect(() => survivalRcFragment("/tmp/$(id)")).toThrow("unsafe folder");
 	});
 });
