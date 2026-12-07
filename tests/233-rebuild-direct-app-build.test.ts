@@ -11,8 +11,8 @@ import {
 } from "../scripts/lib/rebuild-data";
 import {
 	BUILD_RECEIPT,
-	type BuildReceipt,
 	BUNDLE_ID,
+	type BuildReceipt,
 	EXECUTABLE_PATH,
 	NEGATIVE_HEADER_VERSION,
 	type PathScan,

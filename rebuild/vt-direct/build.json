@@ -1,0 +1,80 @@
+{
+	"app": {
+		"archive": {
+			"name": "yen-direct-app.tgz",
+			"sha256": "5495a00cf10305dd904f02b9cd60e1c8b5655850644256b1e83cc33125234fb1"
+		},
+		"bundle_id": "com.yenchat.yendirect",
+		"executable": "Contents/MacOS/YenDirect",
+		"files": [
+			{
+				"macho_archs": null,
+				"path": "Contents/Info.plist",
+				"sha256": "2869646d75046d9b085139106ce741cbafce3a54feffdd269ea15d83d11556a6",
+				"size": 926
+			},
+			{
+				"macho_archs": [
+					"arm64"
+				],
+				"path": "Contents/MacOS/YenDirect",
+				"sha256": "4810b5293621fc941d9d42e1fcfc89ce66fcc884f864b845d7b41659bea21bfc",
+				"size": 2506864
+			},
+			{
+				"macho_archs": null,
+				"path": "Contents/_CodeSignature/CodeResources",
+				"sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+				"size": 2200
+			}
+		],
+		"header_version": "1.0.2",
+		"signature": "adhoc"
+	},
+	"artifact": {
+		"header_version": "1.0.2",
+		"sha256sums_sha256": "1d898a3addba3e69014768eddbb3450eed242c87c563e2f43eaf573acc449f62",
+		"version": "1.0.2",
+		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
+		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+	},
+	"checks": {
+		"engine_files": 1,
+		"frameworks": [],
+		"linked_engines": {
+			"families": {
+				"Contents/MacOS/YenDirect": [
+					"release-static"
+				]
+			},
+			"files": 1,
+			"mode": "direct",
+			"problems": []
+		},
+		"non_arm64": [],
+		"paths": {
+			"findings": [],
+			"rules": {
+				"debug-map-object": 64,
+				"debug-map-source": 48,
+				"debug-map-swift-module": 2
+			}
+		}
+	},
+	"evidence": "executed",
+	"generator": "scripts/rebuild/78-direct-app.ts",
+	"negative": {
+		"archive": {
+			"name": "yen-direct-mismatch.tgz",
+			"sha256": "a43f39f5eb97229fa75ef7736ae0c8574cddc8b775bc6501ab232ae62c4594ef"
+		},
+		"executable_sha256": "ed390e77db6330ac9753fa585e5fa6375409359386b0cb39261d3c60dae03a5e",
+		"header_version": "1.0.3"
+	},
+	"swift": "Apple Swift version 6.4.2",
+	"timing_claims": "none",
+	"unregister": {
+		"remaining": 0,
+		"unregistered": 0
+	}
+}

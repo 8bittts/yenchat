@@ -54,7 +54,15 @@ export const DIRECT_FAMILY = "release-static";
  * header does not define the version the rule replaces.
  */
 export function patchHeaderVersion(text: string, version: string): string {
-	return text;
+	const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+	if (!m) throw new Error(`${version} is not major.minor.patch`);
+	const define = /#define\s+GHOSTTY_VT_VERSION\s+"[^"]*"/;
+	const patch = /#define\s+GHOSTTY_VT_VERSION_PATCH\s+\d+/;
+	if (!define.test(text) || !patch.test(text))
+		throw new Error("the header defines no GHOSTTY_VT_VERSION to replace");
+	return text
+		.replace(define, `#define GHOSTTY_VT_VERSION "${version}"`)
+		.replace(patch, `#define GHOSTTY_VT_VERSION_PATCH ${m[3]}`);
 }
 
 /** Debug-map stab kinds whose names may hold a local path, by rule name. */
@@ -69,7 +77,15 @@ export const SWIFT_MODULE_RULE = "debug-map-swift-module";
 
 /** `nm -ap` debug-map lines: each name with the rule its kind falls under. */
 export function stabNames(nmText: string): Map<string, string> {
-	return new Map<string, string>();
+	const out = new Map<string, string>();
+	for (const line of nmText.split("\n")) {
+		const m = /^[0-9a-f]+ - [0-9a-f]{2} [0-9a-f]{4}\s+(\S+) (.+)$/.exec(line);
+		const rule = m ? STAB_RULES[m[1] as string] : undefined;
+		if (m && rule) out.set(m[2] as string, rule);
+		const ast = /^0+ a (\/.+\.swiftmodule)$/.exec(line);
+		if (ast) out.set(ast[1] as string, SWIFT_MODULE_RULE);
+	}
+	return out;
 }
 
 export interface PathScan {
@@ -92,7 +108,30 @@ export function scanPaths(
 	stabs: Map<string, string>,
 	scan: PathScan,
 ): void {
-	return;
+	const buf = Buffer.from(bytes);
+	for (const { label, prefix } of prefixes) {
+		const needle = Buffer.from(prefix, "utf8");
+		let at = buf.indexOf(needle);
+		while (at >= 0) {
+			const { text, end } = enclosingString(buf, at);
+			const rule = stabs.get(text);
+			if (rule) scan.rules[rule] = (scan.rules[rule] ?? 0) + 1;
+			else scan.findings.push(`${file}: ${label}`);
+			at = buf.indexOf(needle, end);
+		}
+	}
+}
+
+/** The NUL-terminated string that holds byte `at`, and the offset of its end. */
+function enclosingString(
+	buf: Buffer,
+	at: number,
+): { text: string; end: number } {
+	let start = at;
+	while (start > 0 && buf[start - 1] !== 0) start -= 1;
+	let end = at;
+	while (end < buf.length && buf[end] !== 0) end += 1;
+	return { text: buf.subarray(start, end).toString("utf8"), end };
 }
 
 export interface BundleFile {
@@ -143,9 +182,78 @@ function executableSha(r: BuildReceipt): string | undefined {
 	return r.app.files.find((f) => f.path === r.app.executable)?.sha256;
 }
 
+function pinFindings(r: BuildReceipt, inputs: VtInputs): string[] {
+	const same =
+		r.artifact.version === inputs.version &&
+		r.artifact.xcframework_sha256 === inputs.xcframework.sha256 &&
+		r.artifact.header_version === inputs.version &&
+		r.app.header_version === inputs.version;
+	return same
+		? []
+		: ["the receipt is of another pin than yen-vt/vt-inputs.json"];
+}
+
+function bundleFindings(r: BuildReceipt): string[] {
+	const out: string[] = [];
+	if (r.app.bundle_id !== BUNDLE_ID) out.push(`bundle id ${r.app.bundle_id}`);
+	if (r.app.executable !== EXECUTABLE_PATH || !executableSha(r))
+		out.push("the receipt names no main executable");
+	if (r.app.signature !== "adhoc") out.push("the bundle is not ad hoc signed");
+	if (r.unregister.remaining !== 0)
+		out.push("LaunchServices records stay under the work folder");
+	return out;
+}
+
+function engineFindings(r: BuildReceipt): string[] {
+	const { checks } = r;
+	const out: string[] = [];
+	if (checks.linked_engines.mode !== "direct")
+		out.push("the linked-engine check did not run in direct mode");
+	for (const p of checks.linked_engines.problems)
+		out.push(`linked-engine finding: ${p}`);
+	const families = checks.linked_engines.families[EXECUTABLE_PATH] ?? [];
+	if (families.length !== 1 || families[0] !== DIRECT_FAMILY)
+		out.push(
+			`the executable's engine is ${families.join(",") || "none"}, not ${DIRECT_FAMILY}`,
+		);
+	if (checks.engine_files !== 1)
+		out.push(`${checks.engine_files} files hold an engine, not one`);
+	for (const f of checks.frameworks) out.push(`framework in the bundle: ${f}`);
+	return out;
+}
+
+function fileFindings(r: BuildReceipt): string[] {
+	const notArm = r.app.files
+		.filter(
+			(f) => f.macho_archs !== null && f.macho_archs.join(",") !== "arm64",
+		)
+		.map((f) => f.path);
+	return [
+		...[...r.checks.non_arm64, ...notArm].map(
+			(f) => `Mach-O file not arm64 only: ${f}`,
+		),
+		...r.checks.paths.findings.map((f) => `local path in ${f}`),
+	];
+}
+
+function negativeBuildFindings(r: BuildReceipt, inputs: VtInputs): string[] {
+	const out: string[] = [];
+	if (r.negative.header_version === inputs.version)
+		out.push("the negative control's header names the pinned version");
+	if (r.negative.executable_sha256 === executableSha(r))
+		out.push("the negative control is the same executable");
+	return out;
+}
+
 /** Why a build receipt does not show a direct bundle of the pinned release, or []. */
 export function receiptFindings(r: BuildReceipt, inputs: VtInputs): string[] {
-	return [];
+	return [
+		...pinFindings(r, inputs),
+		...bundleFindings(r),
+		...engineFindings(r),
+		...fileFindings(r),
+		...negativeBuildFindings(r, inputs),
+	];
 }
 
 // ------------------------------------------------------------------ guest
@@ -203,7 +311,9 @@ function negativeFindings(g: GuestRecord, r: BuildReceipt, pin: string) {
 	const n = g.negative;
 	const out: string[] = [];
 	if (n.exit !== VERSION_MISMATCH_EXIT)
-		out.push(`the negative control exited ${n.exit}, not ${VERSION_MISMATCH_EXIT}`);
+		out.push(
+			`the negative control exited ${n.exit}, not ${VERSION_MISMATCH_EXIT}`,
+		);
 	if (n.header !== r.negative.header_version || n.linked !== pin)
 		out.push("the negative control printed no refusal naming both versions");
 	if (n.open_header !== r.negative.header_version || n.open_linked !== pin)
@@ -237,7 +347,27 @@ export function guestFindings(
 	r: BuildReceipt,
 	inputs: VtInputs,
 ): string[] {
-	return [];
+	const out: string[] = [];
+	if (r.artifact.version !== inputs.version)
+		out.push("the build receipt is of another pin than yen-vt/vt-inputs.json");
+	if (
+		g.app.archive_sha256 !== r.app.archive.sha256 ||
+		g.app.executable_sha256 !== executableSha(r)
+	)
+		out.push("the app digest differs between the build receipt and the guest");
+	if (
+		g.negative.archive_sha256 !== r.negative.archive.sha256 ||
+		g.negative.executable_sha256 !== r.negative.executable_sha256
+	)
+		out.push(
+			"the negative control digest differs between the build receipt and the guest",
+		);
+	out.push(...negativeFindings(g, r, inputs.version));
+	out.push(...stepFindings(g.self_test.report, inputs.version));
+	if (!g.self_test.app_pid_recorded || g.self_test.app_windows_at_sample < 1)
+		out.push("the window list showed no window of the app");
+	if (!g.cleanup.deleted) out.push("the guest clone was not deleted");
+	return out;
 }
 
 /**
@@ -279,8 +409,10 @@ const step =
 		g.self_test.report?.steps.find((s) => s.name === name)?.pass === true;
 
 const STEP_CLAIMS: Record<(typeof STEP_NAMES)[number], string> = {
-	window: "The app shows its window, visible and key, with the pane as first responder and the shell's first prompt.",
-	resize: "A window resize changes the pane's cells and the pty's window size, and `stty size` in the shell reads both sizes.",
+	window:
+		"The app shows its window, visible and key, with the pane as first responder and the shell's first prompt.",
+	resize:
+		"A window resize changes the pane's cells and the pty's window size, and `stty size` in the shell reads both sizes.",
 	"typed-command":
 		"Key events sent through NSApplication.sendEvent reach the shell, and the command's output is read back from the screen.",
 	selection:
@@ -293,10 +425,8 @@ const STEP_CLAIMS: Record<(typeof STEP_NAMES)[number], string> = {
 		"The view's layer renders the drawn frame: a bitmap of the view holds pixels that differ from the background.",
 	"window-list":
 		"The guest's window list shows the app's window while the self-test holds it open.",
-	"shell-exit":
-		"The shell's exit closes the window.",
-	teardown:
-		"After teardown no child process and no terminal descriptor stays.",
+	"shell-exit": "The shell's exit closes the window.",
+	teardown: "After teardown no child process and no terminal descriptor stays.",
 };
 
 const CLAIMS: Claim[] = [
