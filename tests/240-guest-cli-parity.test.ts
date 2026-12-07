@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,6 +14,7 @@ import {
 	commandMarker,
 	commandsScript,
 	fixtureBytes,
+	fixtureManifest,
 	fixturesScript,
 	LAUNCHES,
 	type LaunchResult,
@@ -40,6 +42,8 @@ import {
 } from "../scripts/rebuild/lib/guest-cli-check";
 import type { StateSnapshot } from "../scripts/rebuild/lib/guest-survival";
 import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
+
+type RunStep = { name: string; markers: Record<string, string> };
 
 // Config and CLI parity in the guest (`_docs/16-rebuild.md` → Config and CLI
 // parity in the guest): the record of `98-guest-cli.ts --run` and the rules
@@ -70,6 +74,40 @@ function stream(n: number, text: string | null = null) {
 		text,
 		text_omitted: null,
 	};
+}
+
+/** A stream whose kept text is the one its normalized digest names. */
+function keptText(text: string) {
+	return {
+		...stream(text.length),
+		normalized_sha256: createHash("sha256").update(text).digest("hex"),
+		text,
+	};
+}
+
+/** The steps of a run that put `first` first: each bundle in place before its app's commands, config actions and launches. */
+function runSteps(first: App): RunStep[] {
+	return [
+		{
+			name: "cli-fixtures",
+			markers: {
+				fx_archive: "verified",
+				fx_files_checked: String(fixtureManifest().length),
+			},
+		},
+		...[first, ...APPS.filter((a) => a !== first)].flatMap((a) => [
+			{
+				name: `sv-replace-${a}`,
+				markers: {
+					codesign: "verified",
+					installed_exe_sha256: pins[a].executable_sha256,
+				},
+			},
+			{ name: `cli-commands-${a}`, markers: {} },
+			{ name: `cli-config-${a}`, markers: {} },
+			...LAUNCHES.map((id) => ({ name: `cli-launch-${a}-${id}`, markers: {} })),
+		]),
+	];
 }
 
 function result(n = 1, exit = 0): CommandResult {
@@ -140,9 +178,7 @@ function record(first: App = "release"): CliRecord {
 		cleanup: { deleted: true },
 		host_before: {},
 		idle_wait_seconds: 0,
-		steps: [first, ...APPS.filter((a) => a !== first)].map((a) => ({
-			name: `cli-commands-${a}`,
-		})),
+		steps: runSteps(first),
 		commands: Object.fromEntries(
 			COMMANDS.map((c, i) => [c.id, both(() => result(i + 1))]),
 		),
@@ -452,7 +488,17 @@ describe("a difference stands only with a named cause, and a cause must explain 
 		r.differences = differencesOf(r, () => null, []);
 		expectOnly(
 			findings(r),
-			/launch:wrong-type\/outcome: a difference with no named cause$/,
+			/launch:wrong-type\/(outcome|ended_by): a difference with no named cause$/,
+		);
+	});
+	test("an app that SIGTERM does not end is a difference", () => {
+		const r = record();
+		const e = r.launches.valid as Record<App, { result: LaunchResult }>;
+		e.candidate.result = launch({ ended_by: "kill" });
+		r.differences = differencesOf(r, () => null, []);
+		expectOnly(
+			findings(r),
+			/launch:valid\/ended_by: a difference with no named cause$/,
 		);
 	});
 	test("a preference key one app adds is a difference", () => {
@@ -555,6 +601,15 @@ describe("a difference that follows the run order needs a run in each order", ()
 			`${CLI_RECORD}: launch:valid/outside: a difference with no named cause`,
 		);
 	});
+	for (const app of APPS)
+		test(`a file the ${app} wrote that the stated difference leaves out`, () => {
+			const r = forward();
+			const e = r.launches.valid as Record<App, { result: LaunchResult }>;
+			e[app].result.outside = [...e[app].result.outside, "HOME/.cache/yen/new"];
+			expect(judge(r, reversed())).toContain(
+				`${CLI_RECORD}: launch:valid/outside: the stated values are not the facts'`,
+			);
+		});
 	test("the detect file in one order only", () => {
 		expect(judge(forward(), record("candidate"))).toEqual([
 			`${CLI_REVERSE}: cause detect-file-first-app follows the run order, and this run does not show it`,
@@ -562,7 +617,82 @@ describe("a difference that follows the run order needs a run in each order", ()
 	});
 });
 
+describe("each app's results come from its own bundle and the plan's fixtures", () => {
+	const stepOf = (r: CliRecord, name: string) =>
+		(r.steps as RunStep[]).find((s) => s.name === name) as RunStep;
+	const without = (r: CliRecord, name: string) => {
+		r.steps = (r.steps as RunStep[]).filter((s) => s.name !== name);
+	};
+	test("the other app's executable in place", () => {
+		const r = record();
+		stepOf(r, "sv-replace-candidate").markers.installed_exe_sha256 =
+			pins.release.executable_sha256;
+		expectOnly(findings(r), /ran without the pinned candidate in place$/);
+	});
+	test("a bundle whose signature did not verify", () => {
+		const r = record();
+		stepOf(r, "sv-replace-release").markers.codesign = "failed";
+		expectOnly(findings(r), /ran without the pinned release in place$/);
+	});
+	test("no replacement before the second app", () => {
+		const r = record();
+		without(r, "sv-replace-candidate");
+		expectOnly(findings(r), /ran without the pinned candidate in place$/);
+	});
+	for (const name of ["cli-config-candidate", "cli-launch-release-valid"])
+		test(`no step ${name}`, () => {
+			const r = record();
+			without(r, name);
+			expectOnly(findings(r), new RegExp(`no step ${name}$`));
+		});
+	const fixtureEdits: [string, (m: Record<string, string>) => void][] = [
+		["an unverified archive", (m) => Object.assign(m, { fx_archive: "no" })],
+		["fewer files", (m) => Object.assign(m, { fx_files_checked: "3" })],
+	];
+	for (const [name, edit] of fixtureEdits)
+		test(`fixtures with ${name}`, () => {
+			const r = record();
+			edit(stepOf(r, "cli-fixtures").markers);
+			expectOnly(findings(r), /the guest did not verify every fixture file$/);
+		});
+	test("a kept text its digest does not name", () => {
+		const r = record();
+		const c = r.commands["cli-help"] as Record<App, CommandResult>;
+		c.candidate.stdout.text = "other";
+		expectOnly(
+			findings(r),
+			/command cli-help \(candidate\): the kept stdout is not the one its digest names$/,
+		);
+	});
+	test("a kept error text its digest does not name", () => {
+		const r = record();
+		const f = r.fixtures.valid as Record<App, { show: CommandResult }>;
+		f.release.show.stderr.text = "other";
+		expectOnly(
+			findings(r),
+			/fixture valid show \(release\): the kept stderr is not the one its digest names$/,
+		);
+	});
+	for (const exit of [126, 127])
+		test(`a command neither app could start, exit ${exit}`, () => {
+			const r = record();
+			for (const app of APPS)
+				(r.commands["cli-help"] as Record<App, CommandResult>)[app] = result(
+					3,
+					exit,
+				);
+			expectOnly(findings(r), /command cli-help \(\w+\): did not start$/);
+		});
+});
+
 describe("a crash, a death or a timeout must be stated as such", () => {
+	test("a launch both apps ended before the declared time", () => {
+		const r = record();
+		for (const app of APPS)
+			(r.launches.valid as Record<App, { result: LaunchResult }>)[app].result =
+				launch({ alive_seconds: 19 });
+		expectOnly(findings(r), /says lived after 19 s of 20$/);
+	});
 	const cases: [string, Partial<LaunchResult>, RegExp][] = [
 		[
 			"a crash record stated as lived",
@@ -630,18 +760,16 @@ describe("a crash, a death or a timeout must be stated as such", () => {
 describe("a private token is refused", () => {
 	test("a home path in a kept text", () => {
 		const r = record();
-		(
-			r.commands["cli-config"] as Record<App, CommandResult>
-		).release.stdout.text = "/Users/someone/Library";
-		(
-			r.commands["cli-config"] as Record<App, CommandResult>
-		).candidate.stdout.text = "/Users/someone/Library";
+		for (const app of APPS)
+			(r.commands["cli-config"] as Record<App, CommandResult>)[app].stdout =
+				keptText("/Users/someone/Library");
 		expectOnly(findings(r), /home path$/);
 	});
 	test("a forbidden name", () => {
 		const r = record();
-		(r.commands["cli-help"] as Record<App, CommandResult>).release.stdout.text =
-			"guesthost was here";
+		for (const app of APPS)
+			(r.commands["cli-help"] as Record<App, CommandResult>)[app].stdout =
+				keptText("guesthost was here");
 		expectOnly(findings(r, undefined, ["guesthost"]), /forbidden name$/);
 	});
 });
