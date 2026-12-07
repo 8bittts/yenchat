@@ -67,6 +67,12 @@ import {
 	signDifferences,
 	signFindings,
 } from "../scripts/rebuild/lib/host-exit-sign";
+import {
+	hostInputs,
+	inputsDigest,
+	inputsProblem,
+	stampProblem,
+} from "../scripts/rebuild/lib/host-inputs";
 import { expectedSwift } from "../scripts/rebuild/lib/tracked-host";
 
 const root = join(import.meta.dir, "..");
@@ -561,6 +567,110 @@ describe("matrix rows and the VT backend", () => {
 			coverage(row("c", { reference_evidence: "rebuild/rows/x.jsonl" })),
 		).toBe("reference-record");
 		expect(coverage(row("d"))).toBe("none");
+	});
+});
+
+describe("a bundle record proves only the tree it was built from", () => {
+	const BUNDLE_ROWS = [
+		"HEX-diff-app-intents",
+		"HEX-diff-info-plist",
+		"HEX-diff-linked-libraries",
+		"HEX-diff-resource-paths",
+	];
+	const SIGNATURE_ROWS = [
+		"HEX-diff-designated-requirement",
+		"HEX-diff-entitlements",
+		"HEX-diff-signing-identity",
+	];
+
+	test("the digest follows each file's path and bytes, not their order", () => {
+		const a: [string, string][] = [
+			["x/a.swift", "1"],
+			["x/b.swift", "2"],
+		];
+		const base = inputsDigest(a);
+		expect(base.files).toBe(2);
+		expect(base.sha256).toMatch(/^sha256:[0-9a-f]{64}$/);
+		expect(inputsDigest([...a].reverse())).toEqual(base);
+		expect(
+			inputsDigest([
+				["x/a.swift", "1"],
+				["x/b.swift", "3"],
+			]).sha256,
+		).not.toBe(base.sha256);
+		expect(
+			inputsDigest([
+				["x/a.swift", "1"],
+				["x/c.swift", "2"],
+			]).sha256,
+		).not.toBe(base.sha256);
+		expect(inputsDigest([["x/a.swift", "1"]]).sha256).not.toBe(base.sha256);
+	});
+
+	test("this tree's host inputs are its tracked host files", () => {
+		const now = hostInputs(root);
+		expect(now.files).toBeGreaterThan(1000);
+		expect(hostInputs(root)).toEqual(now);
+	});
+
+	test("a work folder's stamp is refused when it is missing, a scratch build or from other inputs", () => {
+		const now = { files: 2, sha256: "sha256:a" };
+		expect(stampProblem({ ...now, scratch: null }, now)).toBeNull();
+		expect(stampProblem(null, now)).toContain("no host-input stamp");
+		expect(
+			stampProblem(
+				{ ...now, scratch: "--drop macos/Sources/App/X.swift" },
+				now,
+			),
+		).toContain("scratch build (--drop macos/Sources/App/X.swift)");
+		expect(
+			stampProblem({ files: 2, sha256: "sha256:b", scratch: null }, now),
+		).toContain("other host inputs");
+	});
+
+	test("with other host inputs in the tree, the bundle and signature rows are open and name the build to record", () => {
+		const { rows } = evaluate(root, {
+			current: { files: 1, sha256: "sha256:other" },
+		});
+		for (const id of [...BUNDLE_ROWS, ...SIGNATURE_ROWS]) {
+			const row = rows.find((r) => r.id === id);
+			expect(row?.status).toBe("open");
+			expect(row?.findings).toEqual([]);
+			expect(row?.open_run).toContain("record again");
+			expect(row?.who?.length ?? 0).toBeGreaterThan(0);
+		}
+		// A stale record is open, not a failure, and the rows that show a
+		// mechanism keep their status.
+		expect(verdict(rows, 0).ok).toBe(true);
+		for (const id of [
+			"HEX-admission-count",
+			"HEX-control-plist-key",
+			"HEX-control-test-file",
+			"HEX-menu-edit-build",
+			"HEX-source-removal-build",
+		])
+			expect(rows.find((r) => r.id === id)?.status).toBe("proven");
+	});
+
+	test("each bound row is proven exactly when its record names this tree's host inputs", () => {
+		const current = hostInputs(root);
+		const snap = json<Snapshot>("rebuild/tracked/bundle-snapshot.json");
+		const { rows } = evaluate(root);
+		const want = (recorded: Parameters<typeof inputsProblem>[0]) =>
+			inputsProblem(recorded, current) === null ? "proven" : "open";
+		for (const id of BUNDLE_ROWS)
+			expect(rows.find((r) => r.id === id)?.status).toBe(
+				want(snap.host_inputs),
+			);
+		for (const id of SIGNATURE_ROWS)
+			expect(rows.find((r) => r.id === id)?.status).toBe(
+				want(runs.signatures?.host_inputs),
+			);
+		expect(inputsProblem(undefined, current)).toContain("names no host inputs");
+		expect(inputsProblem({ files: 1, sha256: "sha256:0" }, current)).toContain(
+			"other host inputs",
+		);
+		expect(inputsProblem(current, current)).toBeNull();
 	});
 });
 
