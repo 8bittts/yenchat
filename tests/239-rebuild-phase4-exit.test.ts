@@ -276,6 +276,27 @@ describe("the judgments", () => {
 		);
 	});
 
+	test("a Phase 1 continue is met, on the measured pairs its rule needs", () => {
+		const path = "rebuild/exit/decision/decision.json";
+		const row = (outcome: unknown) =>
+			allExitRows({ ...real, phase1: { outcome } }).find(
+				(r) => r.input === path,
+			);
+		expect([row("continue")?.state, row("continue")?.evidence]).toEqual([
+			"met",
+			"executed",
+		]);
+		expect(row("stop")?.evidence).toBe("executed");
+		expect([row("undecided")?.state, row("undecided")?.evidence]).toEqual([
+			"pending",
+			"source-inspected",
+		]);
+		const unreadable = allExitRows({ ...real, phase1: null }).find(
+			(r) => r.input === path,
+		);
+		expect(unreadable?.evidence).toBe("unverified");
+	});
+
 	test("a Phase 1 stop is not met, and an unreadable Phase 1 record is pending", () => {
 		const path = "rebuild/exit/decision/decision.json";
 		expect(stateOfInput({ ...real, phase1: { outcome: "stop" } }, path)).toBe(
