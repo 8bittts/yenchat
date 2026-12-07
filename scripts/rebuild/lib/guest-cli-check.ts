@@ -107,7 +107,39 @@ export interface Cause {
 	id: string;
 	/** The fact that makes the difference expected, and where it is shown. */
 	fact: string;
-	explains: (d: Difference) => boolean;
+	/** The difference follows the run order, so each committed run must show it on the app it put first. */
+	order?: true;
+	explains: (d: Difference, first: App | null) => boolean;
+}
+
+/** The app whose commands ran first in the clone, read from the run's steps. */
+export function firstApp(record: CliRecord): App | null {
+	const steps = (record.steps ?? []) as { name?: string }[];
+	const names = steps.map((s) => s.name ?? "");
+	return (
+		APPS.find(
+			(a) =>
+				names.find((n) => n.startsWith("cli-commands-")) ===
+				`cli-commands-${a}`,
+		) ?? null
+	);
+}
+
+/** The first prompt's detect file, which the zsh integration removes at the next prompt or at the shell's exit. */
+const DETECT_FILE = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
+
+function onlyDetectFile(d: Difference, first: App | null): boolean {
+	if (first === null || d.field !== "outside") return false;
+	if (!d.subject.startsWith("launch:")) return false;
+	const split = (v: string) => v.split(",").filter(Boolean);
+	const r = split(d.release);
+	const c = split(d.candidate);
+	const mine = first === "release" ? r : c;
+	const other = first === "release" ? c : r;
+	return (
+		mine.filter((f) => !other.includes(f)).join() === DETECT_FILE &&
+		other.every((f) => mine.includes(f))
+	);
 }
 
 /**
@@ -115,7 +147,14 @@ export interface Cause {
  * Each holds only for the subject and field it names, and only when the
  * differing lines are the ones its fact gives.
  */
-export const CLI_CAUSES: Cause[] = [];
+export const CLI_CAUSES: Cause[] = [
+	{
+		id: "detect-file-first-app",
+		fact: "The first prompt's detect file stays in the temporary folder after some launches of the app that ran first in the clone, and after none of the app that ran second: cli-parity.json shows it on 1.313 and cli-reverse.json on the candidate. Why the first app's launches leave it is not established.",
+		order: true,
+		explains: onlyDetectFile,
+	},
+];
 
 const cmp = (r: CommandResult | undefined) =>
 	r
@@ -179,9 +218,10 @@ function onlyIn(a: string[], b: string[]): string[] {
 /** The first cause that explains a difference, or null. */
 export function causeOf(
 	d: Difference,
+	first: App | null,
 	causes: Cause[] = CLI_CAUSES,
 ): string | null {
-	return causes.find((c) => c.explains(d))?.id ?? null;
+	return causes.find((c) => c.explains(d, first))?.id ?? null;
 }
 
 function pairs(
@@ -253,7 +293,10 @@ export function differencesOf(
 			withLines.release_only = onlyIn(r, c);
 			withLines.candidate_only = onlyIn(c, r);
 		}
-		return { ...withLines, cause: causeOf(withLines, causes) };
+		return {
+			...withLines,
+			cause: causeOf(withLines, firstApp(record), causes),
+		};
 	});
 }
 
@@ -266,7 +309,7 @@ export function withCauses(
 		...record,
 		differences: record.differences.map((d) => ({
 			...d,
-			cause: causeOf(d, causes),
+			cause: causeOf(d, firstApp(record), causes),
 		})),
 	};
 }
@@ -292,18 +335,13 @@ export function differenceFindings(
 			out.push(`${key(d)}: a stated difference the facts do not show`);
 			continue;
 		}
-		const cause = causeOf(d, causes);
+		const cause = causeOf(d, firstApp(record), causes);
 		if (cause === null) out.push(`${key(d)}: a difference with no named cause`);
 		else if (d.cause !== cause)
 			out.push(
 				`${key(d)}: the record names ${d.cause ?? "no cause"}, the table ${cause}`,
 			);
 	}
-	for (const c of causes)
-		if (
-			!stored.some((d) => factKeys.has(key(d)) && causeOf(d, causes) === c.id)
-		)
-			out.push(`cause ${c.id} explains no difference`);
 	return out;
 }
 
@@ -400,6 +438,7 @@ function appFindings(record: CliRecord, pins: Pins): string[] {
 /** Why the record cannot stand: pins, plan, finish, coverage, stated results, differences and privacy. */
 export function recordFindings(
 	text: string,
+	plan: { path: string; first: App },
 	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
@@ -410,6 +449,8 @@ export function recordFindings(
 		out.push(`the record's kind is ${record.kind}, not ${CLI_KIND}`);
 	out.push(...appFindings(record, pins));
 	if (record.plan_sha256 !== planSha256()) out.push("a record of another plan");
+	if (firstApp(record) !== plan.first)
+		out.push(`the run did not put the ${plan.first} first`);
 	if (record.evidence !== "executed")
 		out.push("the record is not an executed run");
 	if (record.finished !== true || record.cleanup?.deleted !== true)
@@ -424,7 +465,7 @@ export function recordFindings(
 		forbid,
 	}))
 		out.push(f.problem);
-	return out.map((f) => `${CLI_RECORD}: ${f}`);
+	return out.map((f) => `${plan.path}: ${f}`);
 }
 
 // ---- the static part ----
@@ -776,6 +817,38 @@ export function readCliRecords(root: string): Record<string, CliRecord | null> {
 	);
 }
 
+/** A cause no record uses, and an order cause one of the two runs does not show. */
+function causeFindings(
+	records: Record<string, CliRecord | null>,
+	causes: Cause[],
+): string[] {
+	const out: string[] = [];
+	const held = Object.entries(records).flatMap(([path, r]) =>
+		r ? [{ path, used: usedCauses(r, causes) }] : [],
+	);
+	for (const c of causes) {
+		const idle = held.filter((h) => !h.used.has(c.id));
+		if (idle.length === held.length)
+			out.push(`cause ${c.id} explains no difference`);
+		else if (c.order)
+			for (const h of idle)
+				out.push(
+					`${h.path}: cause ${c.id} follows the run order, and this run does not show it`,
+				);
+	}
+	return out;
+}
+
+/** The causes that name a difference the record's facts show. */
+function usedCauses(record: CliRecord, causes: Cause[]): Set<string | null> {
+	const facts = new Set(differingFacts(record).map(key));
+	return new Set(
+		(record.differences ?? [])
+			.filter((d) => facts.has(key(d)))
+			.map((d) => causeOf(d, firstApp(record), causes)),
+	);
+}
+
 /** Every finding of the tree under `root`: the records, the static part, the fixture folder and the rows. */
 export function checkFindings(
 	root: string,
@@ -790,16 +863,19 @@ export function checkFindings(
 	const pins = readPins(root);
 	const records = readCliRecords(root);
 	const findings: string[] = [];
-	if (records[CLI_RECORD])
-		findings.push(
-			...recordFindings(
-				readFileSync(join(root, CLI_RECORD), "utf8"),
-				pins,
-				forbid,
-				causes,
-			),
-		);
-	else findings.push(`${CLI_RECORD}: no committed record`);
+	for (const [path, first] of Object.entries(CLI_RECORDS))
+		if (records[path])
+			findings.push(
+				...recordFindings(
+					readFileSync(join(root, path), "utf8"),
+					{ path, first },
+					pins,
+					forbid,
+					causes,
+				),
+			);
+		else findings.push(`${path}: no committed record`);
+	findings.push(...causeFindings(records, causes));
 	const statics = staticTable(root);
 	findings.push(...staticFindings(statics), ...folderFindings(root));
 	const rows = cliRows(records, statics);

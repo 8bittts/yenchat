@@ -649,13 +649,13 @@ describe("a private token is refused", () => {
 describe("stale rows and a stale fixture folder are refused", () => {
 	test("stale rows", () => {
 		expectOnly(
-			checkFindings(tree(record(), { staleRows: true }), []).findings,
+			checkFindings(tree(record(), { staleRows: true }), [], []).findings,
 			/guest-cli\.jsonl is stale$/,
 		);
 	});
 	test("a stale fixture file", () => {
 		expectOnly(
-			checkFindings(tree(record(), { staleFolder: true }), []).findings,
+			checkFindings(tree(record(), { staleFolder: true }), [], []).findings,
 			/valid\/config\.yen is stale$/,
 		);
 	});
