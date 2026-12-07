@@ -40,22 +40,23 @@ public struct PaneTheme: Sendable, Equatable {
 }
 
 extension TerminalCore {
-    /// Set the reset defaults of mode 2027 and DEC mode 12, as Termio.zig's
-    /// `default_modes` do, and the blink a cursor-style reset (CSI 0 q) uses.
-    /// The reference's `cursor-style-blink` is unset by default, which blinks.
+    /// Mode 2027 and DEC mode 12 from the start, as Termio.zig's
+    /// `default_modes` set them. Mode 2027 is a reset default
+    /// (GHOSTTY_TERMINAL_OPT_MODE_DEFAULT). The library refuses a reset
+    /// default for mode 12 and derives it from the default cursor blink
+    /// instead: setting that applies it now, while the cursor follows its
+    /// defaults, and again on each reset and each CSI 0 q, as the reference
+    /// does. The reference's `cursor-style-blink` is unset by default, which
+    /// blinks.
     func applyStartModes(graphemeClustering: Bool, cursorBlink: Bool?) throws {
-        let blink = cursorBlink ?? true
         try perform { t in
-            for (mode, value) in [(ghostty_mode_new(2027, false), graphemeClustering),
-                                  (ghostty_mode_new(12, false), blink)] {
-                var config = GhosttyTerminalModeConfig()
-                config.mode = mode
-                config.value = value
-                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &config),
-                       "ghostty_terminal_set(MODE_DEFAULT)")
-            }
-            var resetBlink = blink
-            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK, &resetBlink),
+            var config = GhosttyTerminalModeConfig()
+            config.mode = ghostty_mode_new(2027, false)
+            config.value = graphemeClustering
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &config),
+                   "ghostty_terminal_set(MODE_DEFAULT)")
+            var blink = cursorBlink ?? true
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK, &blink),
                    "ghostty_terminal_set(DEFAULT_CURSOR_BLINK)")
         }
     }
