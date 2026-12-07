@@ -97,9 +97,10 @@ export interface ProductCommit {
 	paths: string[];
 }
 
-function git(root: string, args: string[]): string {
+function git(root: string, args: string[], input?: string): string {
 	const result = spawnSync("git", ["-C", root, ...args], {
 		encoding: "utf8",
+		input,
 		maxBuffer: 64 * 1024 * 1024,
 	});
 	if (result.status !== 0) {
@@ -108,35 +109,45 @@ function git(root: string, args: string[]): string {
 	return result.stdout;
 }
 
+/** The first character of a commit line. Git quotes a path that starts with it, so no path line does. */
+const COMMIT_LINE = "\u0001";
+
 /** Product commits in `from..to`, oldest first; a merge counts by its own diff against its first parent. */
 export function productCommits(
 	root: string,
 	from: string,
 	to = "HEAD",
 ): ProductCommit[] {
-	const out: ProductCommit[] = [];
-	const list = git(root, ["rev-list", "--reverse", `${from}..${to}`])
-		.split("\n")
-		.filter(Boolean);
-	for (const commit of list) {
-		const paths = git(root, [
+	const list = git(root, ["rev-list", "--reverse", `${from}..${to}`]);
+	if (list.trim() === "") return [];
+	// One diff-tree process reads the whole list, so the cost is not one process
+	// for each commit. `--diff-merges=first-parent` gives a merge one diff;
+	// `-m --first-parent` prints its diff against each parent.
+	const lines = git(
+		root,
+		[
 			"diff-tree",
-			"--no-commit-id",
+			"--stdin",
+			`--format=${COMMIT_LINE}%H %s`,
 			"--name-only",
 			"-r",
-			"-m",
-			"--first-parent",
+			"--diff-merges=first-parent",
 			"--no-renames",
-			commit,
-		])
-			.split("\n")
-			.filter(Boolean)
-			.filter(isProductPath);
-		if (paths.length === 0) continue;
-		const subject = git(root, ["log", "-1", "--format=%s", commit]).trim();
-		out.push({ commit, subject, paths: [...new Set(paths)].sort() });
+		],
+		list,
+	).split("\n");
+	const out: ProductCommit[] = [];
+	let current: ProductCommit | null = null;
+	for (const line of lines) {
+		if (line.startsWith(COMMIT_LINE)) {
+			const [commit = "", ...subject] = line.slice(1).split(" ");
+			current = { commit, subject: subject.join(" ").trim(), paths: [] };
+			out.push(current);
+		} else if (current && isProductPath(line)) current.paths.push(line);
 	}
-	return out;
+	return out
+		.filter((c) => c.paths.length > 0)
+		.map((c) => ({ ...c, paths: [...new Set(c.paths)].sort() }));
 }
 
 function decisionFindings(
