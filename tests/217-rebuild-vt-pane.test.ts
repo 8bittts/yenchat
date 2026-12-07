@@ -728,6 +728,35 @@ describe("adapter operations need their tests in the run record", () => {
 		).toEqual(["fixtureTest names none of focus"]);
 	});
 
+	test("a symbol only in a block comment is not a call", () => {
+		const blocked = {
+			...bodies,
+			fixtureTest:
+				"{\n    /* focus is\n       reported */\n    #expect(true)\n}",
+		};
+		const withFixture = {
+			...report,
+			passed_tests: [...report.passed_tests, "fixtureTest"],
+			runs: report.runs.map((run) => ({
+				...run,
+				passed: (run.passed ?? 0) + 1,
+			})),
+		};
+		expect(
+			problems({ ...op, checks: ["fixtureTest"] }, withFixture, blocked),
+		).toEqual(["fixtureTest names none of focus"]);
+	});
+
+	test("a body that runs into the next test is left out", () => {
+		// A brace in a string shifts the count, so the body would end at the suite's last brace.
+		const found = testBodies({
+			"a.swift":
+				'@Suite struct S {\n    @Test func first() {\n        let s = "{"\n        #expect(s.count == 1)\n    }\n    @Test func second() { focus() }\n}\n',
+		});
+		expect(found.first).toBeUndefined();
+		expect(found.second).toBe("{ focus() }");
+	});
+
 	test("test bodies are the brace-balanced source of each @Test function", () => {
 		const found = testBodies({
 			"a.swift":
