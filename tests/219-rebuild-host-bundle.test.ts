@@ -464,6 +464,14 @@ describe("comparison rules", () => {
 				file("Contents/x.json", { sha256: "b" }),
 			).keys,
 		).toEqual(["content:Contents/x.json"]);
+		// The rule reads the path, not only the recorded digest: another JSON
+		// file with the same elements in another order is a difference.
+		expect(
+			outcome(
+				file("Contents/x.json", { order_free_sha256: "o" }),
+				file("Contents/x.json", { sha256: "b", order_free_sha256: "o" }),
+			).keys,
+		).toEqual(["content:Contents/x.json"]);
 	});
 
 	test("a property list differs per top-level key", () => {
