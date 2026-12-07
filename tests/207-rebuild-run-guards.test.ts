@@ -65,10 +65,14 @@ import {
 import {
 	afterWrites,
 	beforeWrites,
+	classPathsFrom,
+	mutateWatched,
 	quietWindow,
 	recordCanaryClasses,
+	recordClassPaths,
 	recordOperatorRoots,
 	removeWatched,
+	type WriteState,
 } from "../scripts/rebuild/lib/run-guard-writes";
 
 // The run guards every harness run goes through (_docs/16-rebuild.md → Run
@@ -324,7 +328,9 @@ describe("scripts address only the recorded pid", () => {
 		expect(jxaQuitScript(target)).toBe("Application(4242).quit()");
 		expect(lintJxa(jxaQuitScript(target), target)).toEqual([]);
 		const quit = appCommandScript(target, "quit");
-		expect(quit).toBe(`tell application "${target.bundle}" to quit`);
+		expect(quit).toBe(
+			`tell application "${target.bundle}" to if it is running then quit`,
+		);
 		expect(lintScript(quit, target)).toEqual([]);
 		expect(
 			lintScript(`-- process "yen" is never named\n${quit}`, target),
@@ -444,19 +450,21 @@ describe("the write guard names every changed path", () => {
 		mkdirSync(join(home, ".config/yen"), { recursive: true });
 		writeFileSync(join(home, ".config/yen/config.yen"), "# stand-in\n");
 		writeFileSync(join(home, ".zshrc"), "# stand-in\n");
-		const control = join(base, name, "fx-control");
+		const control = join(base, name, "fx-control-tok");
 		const canaryDirs = {
 			"fixed-paths": folder(name, "tmp"),
 			"temporary-files": folder(name, "T"),
 		};
+		const classPaths = recordClassPaths(root, canaryDirs);
 		const state = beforeWrites({
 			fixtures: [{ home: fixture, control }],
 			token: "tok",
 			canaryDirs,
+			classPaths,
 			operatorHome: home,
 			operatorRoots: roots,
 		});
-		return { fixture, home, control, canaryDirs, state };
+		return { fixture, home, control, canaryDirs, classPaths, state };
 	}
 
 	test("writes inside the run's own fixture pass, with every snapshot counted", () => {
@@ -1036,5 +1044,251 @@ describe("the RGD rows regenerate and fail closed", () => {
 		expect(() => parseJunit("<testsuites></testsuites>")).toThrow(
 			`the junit report holds no suite for ${TEST_FILE}`,
 		);
+	});
+});
+
+describe("the script lint is an allow-list", () => {
+	const target = { pid: 4242, bundle: "/Users/dev/verify/YENVerify.app" };
+	const se = 'tell application "System Events" to ';
+
+	function refused(text: string, reason: string): void {
+		expect(lintScript(text, target).join("; ")).toContain(reason);
+	}
+
+	test("refuses keystrokes and key codes sent to the frontmost app", () => {
+		refused(`${se}keystroke "a"`, "uses the global verb `keystroke`");
+		refused(`${se}key code 53`, "uses the global verb `key code`");
+		refused(`${se}key down shift`, "uses the global verb `key down`");
+		refused(`${se}key up shift`, "uses the global verb `key up`");
+	});
+
+	test("refuses a click at screen coordinates", () => {
+		refused(`${se}click at {10, 10}`, "uses the global verb `click at`");
+	});
+
+	test("refuses shell, script, URL and raw event escapes", () => {
+		refused('do shell script "true"', "uses the global verb `do shell script`");
+		refused('run script "1"', "uses the global verb `run script`");
+		refused(
+			'load script "/Users/dev/x.scpt"',
+			"uses the global verb `load script`",
+		);
+		refused(
+			'open location "https://example.com"',
+			"uses the global verb `open location`",
+		);
+		refused(`${se}«event aevtquit»`, "uses a raw Apple Event code");
+	});
+
+	test("refuses launch", () => {
+		refused(
+			`tell application "${target.bundle}" to launch`,
+			"uses the global verb `launch`",
+		);
+	});
+
+	test("refuses an application named by a variable or an expression", () => {
+		const reason = "addresses an application by a variable or an expression";
+		refused('set n to "YEN"\ntell application n to quit', reason);
+		refused(
+			"tell application (path to frontmost application as text) to quit",
+			reason,
+		);
+		refused(
+			"tell n to quit",
+			"tells something other than an application named by a literal",
+		);
+	});
+
+	test("refuses current application and me", () => {
+		refused(
+			"tell current application to quit",
+			"addresses `current application`",
+		);
+		refused("tell me to quit", "addresses `me`");
+	});
+
+	test("refuses a path tell that does not check that the copy is running", () => {
+		const reason = "tells the guarded bundle without `if it is running then`";
+		refused(`tell application "${target.bundle}" to quit`, reason);
+		refused(`tell application "${target.bundle}"\n\tquit\nend tell`, reason);
+		expect(
+			lintScript(
+				`tell application "${target.bundle}" to if it is running then quit`,
+				target,
+			),
+		).toEqual([]);
+	});
+
+	test("refuses a JXA Application alias, currentApplication, doShellScript and ObjC", () => {
+		expect(
+			lintJxa(
+				"const A = Application; A('YEN').quit(); Application(4242)",
+				target,
+			),
+		).toEqual(["uses Application without the target pid"]);
+		expect(
+			lintJxa("Application.currentApplication().quit()", target),
+		).toContain("uses `currentApplication`");
+		const app = "Application(4242)";
+		expect(lintJxa(`${app}.doShellScript("true")`, target)).toEqual([
+			"uses `doShellScript`",
+		]);
+		expect(lintJxa(`ObjC.import("AppKit"); ${app}.quit()`, target)).toEqual([
+			"uses `ObjC`",
+		]);
+	});
+});
+
+describe("the write guard watches the record's paths for each class", () => {
+	const roots = recordOperatorRoots(root);
+	const uid = process.getuid?.() ?? 0;
+
+	function setup(name: string) {
+		const fixture = folder(name, "fx");
+		const canaryDirs = {
+			"fixed-paths": folder(name, "tmp"),
+			"temporary-files": folder(name, "T"),
+		};
+		const classPaths = recordClassPaths(root, canaryDirs);
+		const state = beforeWrites({
+			fixtures: [
+				{ home: fixture, control: join(base, name, "fx-control-tok") },
+			],
+			token: "tok",
+			canaryDirs,
+			classPaths,
+			operatorHome: null,
+			operatorRoots: roots,
+		});
+		return { canaryDirs, classPaths, state };
+	}
+
+	test("the class paths come from the isolation record and a record without one fails", () => {
+		const dirs = {
+			"fixed-paths": "/stand-in/tmp",
+			"temporary-files": "/stand-in/T",
+		};
+		expect(recordClassPaths(root, dirs).map((c) => c.path)).toEqual([
+			`/stand-in/tmp/yen-lsp-${uid}`,
+			"/stand-in/T/com.yenchat.yen.clipboard-images",
+		]);
+		const record = JSON.parse(
+			readFileSync(
+				join(root, "rebuild/isolation/state-isolation.json"),
+				"utf8",
+			),
+		) as { hash_skipped: { row: string }[] };
+		const classes = new Map([
+			["ISO-class.fixed-tmp", "fixed-paths"],
+			["ISO-temp.clipboard-images", "temporary-files"],
+		]);
+		const without = {
+			...record,
+			hash_skipped: record.hash_skipped.filter(
+				(h) => h.row !== "ISO-class.fixed-tmp",
+			),
+		};
+		expect(() => classPathsFrom(without, classes, dirs, uid)).toThrow(
+			"the isolation record names no path for class fixed-paths",
+		);
+	});
+
+	test("a stray socket in a fixed path the record names fails", async () => {
+		const { canaryDirs, state } = setup("k-sock");
+		const lsp = join(canaryDirs["fixed-paths"], `yen-lsp-${uid}`);
+		mkdirSync(lsp);
+		const socket = join(lsp, "stray.sock");
+		const intended = app("Intended", "org.example.runguard.intended");
+		await start(intended.executable, ["--socket", socket]);
+		await end(started.pop() as Started);
+		expect(afterWrites(state).problems).toEqual([
+			`class path (ISO-class.fixed-tmp) changed: ${lsp}`,
+			`class path (ISO-class.fixed-tmp) changed: ${socket}`,
+		]);
+	});
+
+	test("a stray image in the clipboard-image folder fails", () => {
+		const { canaryDirs, state } = setup("k-image");
+		const images = join(
+			canaryDirs["temporary-files"],
+			"com.yenchat.yen.clipboard-images",
+		);
+		mkdirSync(images);
+		const image = join(images, "com.yenchat.yen.clipboard-image-1.png");
+		writeFileSync(image, "png");
+		expect(afterWrites(state).problems).toEqual([
+			`class path (ISO-temp.clipboard-images) changed: ${images}`,
+			`class path (ISO-temp.clipboard-images) changed: ${image}`,
+		]);
+	});
+});
+
+describe("the guard removes and writes only its own folders", () => {
+	const roots = recordOperatorRoots(root);
+
+	function session(name: string, token: string): WriteState {
+		const canaryDirs = {
+			"fixed-paths": folder(name, "tmp"),
+			"temporary-files": folder(name, "T"),
+		};
+		return beforeWrites({
+			fixtures: [
+				{
+					home: folder(name, "fx"),
+					control: join(base, name, `fx-control-${token}`),
+				},
+			],
+			token,
+			canaryDirs,
+			classPaths: recordClassPaths(root, canaryDirs),
+			operatorHome: null,
+			operatorRoots: roots,
+		});
+	}
+
+	test("removing refuses a folder that is not the guard's own control copy", () => {
+		const state = session("o-foreign", "tok");
+		const foreign = folder("o-foreign", "operator-data");
+		writeFileSync(join(foreign, "keep.txt"), "keep");
+		const forged = {
+			...state,
+			controls: [{ label: "control", path: foreign, entries: [] }],
+		};
+		expect(() => removeWatched(forged)).toThrow(
+			`refusing ${foreign}: it is not this session's control copy`,
+		);
+		expect(() => mutateWatched(forged, "control")).toThrow(
+			`refusing ${foreign}: it is not this session's control copy`,
+		);
+		expect(readFileSync(join(foreign, "keep.txt"), "utf8")).toBe("keep");
+	});
+
+	test("removing refuses a symlink to a foreign folder", () => {
+		const state = session("o-link", "tok");
+		const foreign = folder("o-link", "operator-data");
+		const named = join(base, "o-link", "linked-control-tok");
+		symlinkSync(foreign, named);
+		const forged = {
+			...state,
+			controls: [{ label: "control", path: named, entries: [] }],
+		};
+		expect(() => removeWatched(forged)).toThrow(
+			`refusing ${named}: it is a symlink`,
+		);
+		expect(existsSync(foreign)).toBe(true);
+	});
+
+	test("removing refuses a canary with another session's token", () => {
+		const mine = session("o-token", "tok");
+		const other = session("o-token-2", "other");
+		const foreign = other.canaries[0] as WriteState["canaries"][number];
+		const forged = { ...mine, canaries: [foreign] };
+		expect(() => removeWatched(forged)).toThrow(
+			`refusing ${foreign.path}: it is not this session's canary`,
+		);
+		expect(existsSync(foreign.path)).toBe(true);
+		removeWatched(other);
+		expect(existsSync(foreign.path)).toBe(false);
 	});
 });
