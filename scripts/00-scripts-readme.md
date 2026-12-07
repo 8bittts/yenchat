@@ -239,6 +239,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/39-guest-survival.ts [--check]`                             | Writes the `SSV` rows from the survival records; `--check` fails on a foreign app, a missing fact, a lost session or a negative control that passed        |
 | `rebuild/98-guest-cli.ts --run [--reverse] --ssh <t> --work <dir>`   | Runs one command list, 20 config fixtures and 21 launches for 1.313 and the candidate in one guest clone; writes a record in `rebuild/guest/cli/`          |
 | `rebuild/98-guest-cli.ts [--fixtures] [--check]`                     | Writes the fixture folder or the `GCL` rows; `--check` fails on a missing result, a difference with no named cause or an unstated crash (`tests/240`)      |
+| `rebuild/99-guest-sessions.ts --run <se-run> --ssh <t> --work <dir>` | Runs one plan of session contracts, faults, interrupted recovery or the adoption limit in a guest clone and records what it saw (`tests/241`)              |
+| `rebuild/99-guest-sessions.ts [--check]`                             | Writes the `SCF` rows from the session-case records; `--check` fails on a missing run, an unnamed failure or difference, or a control that held            |
 
 ## Shared Library (`scripts/lib/`)
 

@@ -1599,6 +1599,44 @@ bun scripts/rebuild/98-guest-cli.ts
 bun scripts/rebuild/98-guest-cli.ts --check
 ```
 
+#### Session contracts and faults in the guest
+
+`99-guest-sessions.ts --run <name>` runs one plan of `lib/guest-sessions-plan.ts` in one clone of the guest baseline and writes `rebuild/guest/sessions/<name>.json`.
+No record is committed, so this section describes the method and proves nothing about either app, and `99 --check` fails until each of the 19 runs has its record.
+Each family has a run of 1.313, a run of the candidate and a control, and every family but the contracts also runs 1.313 with the candidate in its place:
+
+- `contracts`: login shell, inherited environment, own session, folder, pane UUID, records, an explicit command with no session, and an intentional end.
+- `relaunch`: two windows with splits across a quit; `se-upgrade` goes to the candidate and back.
+- `faults`: a missing, an unreadable and a malformed client record, and a stale socket, each in its own session.
+- `interrupt`: the app is killed after the first and before the last of eight sessions is back.
+- `limit`: eleven sessions in two windows with splits, with a sweep each 10 s and a grace of 40 s.
+
+Each pane shell keeps the nonce, counter and `SIGUSR1` trap of the survival runs, and `SIGUSR2` runs one command of a fixed list inside it.
+Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
+The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.
+The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
+XTVERSION is asked by a full-screen program in the old session, and both apps give the same reply, so the reply does not tell which app answered.
+
+The expected values come from [Persistent sessions](01-architecture.md) or from 1.313, never from the candidate.
+A control breaks each fact of its family on purpose, and each must fail.
+`99 --check` replays each plan's steps, judges the facts again from the observations and fails on each of these (`tests/241-guest-session-cases.test.ts`):
+
+- a run with no record, an unfinished run, a clone left behind, another plan or another app than the pins;
+- a look, watch or command that is missing, or that was taken beside another bundle or process than the plan's;
+- a command that never started, a watch shorter than declared, or a privacy prompt;
+- a failing fact, a lost app, a crash record or a difference between the apps that no cause states with its values, and a cause that states none;
+- a control fact that holds, a private token, and rows that differ from the records.
+
+The tests judge records of a model that keeps the contract (`tests/fixtures/session-case-sim.ts`), which is evidence for the rules and not for an app.
+Remote attach, password detection and undo-close are outside these runs.
+
+```bash
+bun scripts/rebuild/99-guest-sessions.ts --run se-contracts-release --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/99-guest-sessions.ts --run se-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/99-guest-sessions.ts
+bun scripts/rebuild/99-guest-sessions.ts --check
+```
+
 ### Unregister runs
 
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).
