@@ -2142,3 +2142,65 @@ bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-off --run
 bun scripts/rebuild/96-app-replies.ts --direct --work <empty scratch dir>
 bun scripts/rebuild/96-app-replies.ts --check
 ```
+
+## Phase 4 exit decision
+
+`scripts/rebuild/97-phase4-exit.ts` states the exit rule of Phase 4 in `_docs/todos.md`, reads every committed record that answers it, and computes the outcome from the rows alone.
+It writes `rebuild/exit/phase4.json` and one `phase4-exit` (`PFE`) row per input; `tests/239-rebuild-phase4-exit.test.ts` regenerates both byte for byte and breaks each rule below on a fixture.
+The record states evidence; the operator makes the decision.
+
+### The rule
+
+The rule asks three questions, each answered by rows:
+
+| Question | Rows | Met when |
+|----------|------|----------|
+| Correctness and coverage | `VTP` requirement and pane rows, `ADP` coverage, `VRO`, `AQR`, `VDA`, `CAP`, and the `VTC` rows a replay cause names | `proven` or `works`, `provided`, `pass`, `equal` or `explained`, `observed`, a tested `CAP` status with an owner, `pass` |
+| Maintenance work | The library update rehearsal, the files an update edits, the zmx dependency, the zmx recipe's name check, the owned code | Final suites pass and replay states are equal, an update edits only pin files, the recommended zmx option builds and replays equal on the pinned release, the name check passes, the owned code is within a set limit |
+| Budgets | One row per `BUD` row through its `PXD` verdict, and the Phase 1 decision | `within`, and `continue` |
+
+A row is `not-met` only on a value the judgment declares a failure: `fail`, `finding`, `fails`, `stop`, a failed rehearsal, an update that edits another file, or a zmx build or replay that fails.
+Any other value is `pending`, so a row the generator cannot read is never `met`.
+`scripts/rebuild/lib/phase4-exit-rows.ts` holds each judgment, and `WHO_OVERRIDES` names the pending rows whose next step is the operator's or a person's.
+The owned-code row counts the non-blank lines of the Swift, C and header files under `yen-direct/Sources`, `yen-vt/Sources` and `yen-vt/Tests`, against the extracted-host total that `44-adapter-tradeoff.ts` computes from the tree.
+No owner doc sets a limit on that count, so `OWNED_CODE_LIMIT` is empty and the row stays pending.
+
+The outcome is `proceed` when every row is `met`, `keep-extracted-host` when a row is `not-met`, and `undecided` when no row is `not-met` and a row is `pending` or a question has no row.
+`held_by` names every row that holds the outcome, grouped by question, state and who can act.
+
+### What the generator refuses
+
+`97-phase4-exit.ts` fails, with or without `--check`, on:
+
+- A record that says `proceed` while a row is pending or not met, an outcome the rows do not give, or a `held_by` that names other rows (the committed record, with `--check`).
+- An input that fails its own generator's exported rules: `43`, `44`, `66` (the zmx records name the pinned release), `74`, `75`, `76`, `77`, `78`, `79`, `95` and `96`, each run against the tree, with the rows each writes regenerated offline.
+  A record of another pin or of other package sources than the tree's fails here as it fails its own generator.
+- A missing or empty input record, a row that cites a record that does not exist, and a row-backed input that is not a row of the file it cites.
+- A `WHO_OVERRIDES` entry whose input has no row that is not met, and a Phase 4 exit box in `_docs/todos.md` that no longer says a sentence of the rule.
+
+A check that throws is a finding, never a pass, and the receipt counts the generators it checked.
+
+### Outcome
+
+The outcome is `undecided`: of 268 rows, 87 are met, none is not met, and 181 are pending.
+No row is `not-met`, so no input shows the direct route failing; the pending rows below hold the decision.
+
+| Rows | Pending | Who | What closes them |
+|------|---------|-----|------------------|
+| `ADP` | 88 of 98 | An agent | `yen-vt` or the host that adopts it provides each operation with a test; 10 are partial and 78 are not provided |
+| `CAP` | 19 of 19 | An agent; a person for `CAP-accessibility` | Each recommended implementation built on the direct route and tested against the reference; the set's only status is `proposed`, and VoiceOver needs a person |
+| `VTP` | 10 of 38 | An agent for 6, a person for `VTP-input-3`, `VTP-pane-1` and `VTP-pane-5`, the operator for `VTP-memory-search-2` | The configuration, keybinding, key event, font, cell drawing and window rows need the host and a window run in the guest; paste, selection and typing need a person in a shown window; the memory row needs `BUD-memory-after-workload` |
+| `VRO` | 5 of 8 | An agent | Frames, the host key matrix, synchronized-output redraw, password prompts and the app's stream handler, each in a running app in the guest once the host adopts `yen-vt` |
+| `VDA` | 2 of 18 | A person | `VDA-guest.active-routing` needs the window to become key, which the guest's Setup Assistant prevents for an agent; `VDA-person.window-seen` needs a person who types and pastes |
+| `VTC` | 3 of 3 | The operator | `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-dd63f6986ebf`: the pinned release lacks each change, and no release the rehearsal found carries it; a release that does, or the operator's decision on the release's behavior |
+| Maintenance | 2 of 5 | An agent for the name check, the operator for owned code | `scripts/48-vendor-zmx.sh` rejects a release-module zmx, so the check changes and `67` runs again; the operator sets a limit on the 5,849 lines the direct route adds today against the extracted host's 97,163 |
+| `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
+| Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
+
+The met rows: 28 `VTP` rows, 10 `ADP` operations, all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
+
+```bash
+bun scripts/rebuild/97-phase4-exit.ts --check
+```
+
+After a generator this rule reads rewrites its records, run `97` without `--check`.
