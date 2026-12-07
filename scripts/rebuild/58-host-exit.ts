@@ -1,0 +1,989 @@
+// The Phase 3 exit check (`_docs/16-rebuild.md` → Phase 3 exit check): one
+// `HEX` row per requirement of the exit text, each proven from committed
+// records or open with the run it needs.
+//
+// Usage:
+//   bun scripts/rebuild/58-host-exit.ts [--check]
+//   bun scripts/rebuild/58-host-exit.ts --signatures --work <54 work folder>
+//   bun scripts/rebuild/58-host-exit.ts --control test-file --work <folder> --file <path> [--config Debug]
+//   bun scripts/rebuild/58-host-exit.ts --control plist-key --work <folder> --key <key>
+//   bun scripts/rebuild/58-host-exit.ts --menu-edit --work <folder> --from <title> --to <title>
+//
+// Without a mode flag the script reads committed data only, so --check runs
+// offline. --signatures reads the code signatures of the host bundle the work
+// folder holds and of the reference bundle with `codesign -d`. --control runs
+// one named removal and records the exit check's failure on it: test-file
+// reads the compiled test list of a `54 --drop-test` build, and plist-key
+// removes one key from the host's Info.plist authority for one incremental
+// ReleaseLocal build through 54 and restores the file. --menu-edit changes one
+// menu title in the overlay's main menu for one incremental ReleaseLocal
+// build through 54, restores it, and records what the bundle holds. No mode
+// launches or executes anything inside a bundle.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	type Row,
+	sha256,
+} from "../lib/rebuild-data";
+import { universeFiles } from "./37-admission-order";
+import { lastOrder, loadPlan } from "./53-tracked-host";
+import {
+	compiledSwift,
+	DROP_FILE,
+	type DropBuild,
+	type FullBuild,
+	HOST_BUILD_FILE,
+} from "./54-tracked-build";
+import {
+	DIFFERENCES_FILE,
+	evaluate as evaluateBundle,
+	type Recorded,
+	SNAPSHOT_FILE,
+	type Snapshot,
+} from "./57-host-bundle";
+import { writeChecked } from "./lib/checked-write";
+import { argValue, REPO_ROOT } from "./lib/host";
+import {
+	admissionCount,
+	INFO_PLIST,
+	MATRIX_SETS,
+	type MatrixRow,
+	matrixSummary,
+	plistFindings,
+	TEST_TARGETS,
+	testListFindings,
+	vtRuleFindings,
+} from "./lib/host-exit";
+import {
+	type CodeItem,
+	codeItems,
+	readBundle,
+	type SignCause,
+	signDifferences,
+	signFindings,
+} from "./lib/host-exit-sign";
+import {
+	ENGINE_FILE,
+	ENGINE_SHARE_FILE,
+	type EngineDecl,
+	engineFindings,
+	expectedSwift,
+	REF_TREE,
+} from "./lib/tracked-host";
+
+export const RUNS_FILE = "rebuild/tracked/host-exit-runs.json";
+export const CAUSES_FILE = "rebuild/tracked/signature-causes.json";
+export const RECORD_FILE = "rebuild/tracked/host-exit.json";
+export const ROWS_FILE = "rebuild/rows/host-exit.jsonl";
+const OWNER = "_docs/16-rebuild.md";
+const REFERENCE_BUNDLE = `${REF_TREE}/zig-out/YEN.app`;
+const HOST_APP = (config: string) => `dd/Build/Products/${config}/YEN.app`;
+/** The host's Info.plist authority (`rebuild/tracked/project-model.json`, INFOPLIST_FILE). */
+export const PLIST_AUTHORITY = "yen-app/inherited/macos/YEN-Info.plist";
+/** The overlay's main menu, compiled in place by the host. */
+export const MENU_SOURCE =
+	"yen-terminal/overlays/macos/Sources/App/MainMenu.xib";
+const MENU_GENERATED = `${REF_TREE}/macos/Sources/App/MainMenu.xib`;
+const MENU_NIB = "Contents/Resources/MainMenu.nib";
+
+export interface TestControl {
+	file: string;
+	configuration: string;
+	marker: string | null;
+	compiled: Record<string, number>;
+	exit_lines: string[];
+}
+
+export interface PlistControl {
+	key: string;
+	receipt: string[];
+	exit_lines: string[];
+	restored: boolean;
+}
+
+export interface MenuEdit {
+	file: string;
+	from: string;
+	to: string;
+	receipt: string[];
+	/** One run's wall time in seconds; a ballpark, its limiter not measured. */
+	wall_seconds: number;
+	runs: number;
+	timing_limiter: string;
+	nib_has_new_title: boolean;
+	nib_has_old_title: boolean;
+	generated_menu_unchanged: boolean;
+	engine_files_verified: number;
+	engine_unchanged: boolean;
+	restored: boolean;
+}
+
+export interface Runs {
+	signatures?: {
+		built_at: { host: string; reference: string };
+		host: CodeItem[];
+		reference: CodeItem[];
+	};
+	test_file?: TestControl;
+	plist_key?: PlistControl;
+	menu_edit?: MenuEdit;
+}
+
+function readJson<T>(root: string, path: string): T {
+	return JSON.parse(readFileSync(join(root, path), "utf8")) as T;
+}
+
+function readJsonl<T>(root: string, path: string): T[] {
+	return readFileSync(join(root, path), "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((l) => JSON.parse(l) as T);
+}
+
+function readRuns(root: string): Runs {
+	return existsSync(join(root, RUNS_FILE))
+		? readJson<Runs>(root, RUNS_FILE)
+		: {};
+}
+
+function writeRuns(update: Partial<Runs>): void {
+	const runs = { ...readRuns(REPO_ROOT), ...update };
+	writeChecked(RUNS_FILE, canonicalJson(runs));
+}
+
+// ---------------------------------------------------------------------------
+// Offline pieces the rows read
+
+/** The committed Debug build-for-testing lists. */
+function testBuild(root: string): Map<string, string[]> {
+	const builds = readJson<{ builds: FullBuild[] }>(
+		root,
+		HOST_BUILD_FILE,
+	).builds;
+	const b = builds.find(
+		(x) => x.configuration === "Debug" && x.action === "build-for-testing",
+	);
+	if (!b)
+		throw new Error(`${HOST_BUILD_FILE}: no Debug build-for-testing build`);
+	return new Map(Object.entries(b.compiled));
+}
+
+function expectedTests(root: string): Map<string, string[]> {
+	const loaded = loadPlan(root);
+	return expectedSwift(loaded.plan, lastOrder(loaded.admission));
+}
+
+/** The compiled lists with one file taken out, as a build without it would give. */
+export function withoutFile(
+	lists: Map<string, string[]>,
+	file: string,
+): Map<string, string[]> {
+	return new Map([...lists].map(([t, l]) => [t, l.filter((p) => p !== file)]));
+}
+
+function snapshotPlist(root: string): {
+	host: Record<string, string>;
+	reference: Record<string, string>;
+} {
+	const snap = readJson<Snapshot>(root, SNAPSHOT_FILE);
+	const keys = (list: Snapshot["host"]) =>
+		list.find((e) => e.path === INFO_PLIST)?.plist_keys ?? {};
+	return { host: keys(snap.host), reference: keys(snap.reference) };
+}
+
+function recordedDifferences(root: string): Recorded[] {
+	return readJson<{ differences: Recorded[] }>(root, DIFFERENCES_FILE)
+		.differences;
+}
+
+/** Each matrix set's rows, read as the fields the summary needs. */
+export function matrixSets(root: string): Map<string, MatrixRow[]> {
+	return new Map(
+		MATRIX_SETS.map((s) => [
+			s,
+			readJsonl<MatrixRow>(root, `rebuild/rows/${s}.jsonl`),
+		]),
+	);
+}
+
+// ---------------------------------------------------------------------------
+// Rows
+
+export interface HexRow extends Row {
+	id: string;
+	requirement: string;
+	status: "proven" | "open";
+	evidence: string;
+	checks: string[];
+	records: string[];
+	facts: Record<string, unknown>;
+	findings: string[];
+	open_run: string | null;
+	who: string | null;
+}
+
+function hex(
+	key: string,
+	requirement: string,
+	fields: Partial<HexRow> & { findings: string[] },
+): HexRow {
+	const proven = fields.open_run == null && fields.findings.length === 0;
+	return {
+		id: `HEX-${key}`,
+		owner: OWNER,
+		requirement,
+		status: proven ? "proven" : "open",
+		evidence: fields.evidence ?? "executed",
+		checks: fields.checks ?? [],
+		records: fields.records ?? [],
+		facts: fields.facts ?? {},
+		findings: fields.findings,
+		open_run: fields.open_run ?? null,
+		who: fields.who ?? null,
+	};
+}
+
+const CHECK = "scripts/rebuild/58-host-exit.ts --check";
+
+function menuRow(runs: Runs): HexRow {
+	const m = runs.menu_edit;
+	const findings: string[] = [];
+	if (!m) findings.push(`${RUNS_FILE}: no menu edit run`);
+	else {
+		if (
+			!m.receipt.some((l) =>
+				l.startsWith("RAN|tracked-build|ReleaseLocal build"),
+			)
+		)
+			findings.push("menu edit: no passing 54 receipt");
+		if (!m.nib_has_new_title)
+			findings.push("menu edit: the built nib lacks the new title");
+		if (!m.generated_menu_unchanged)
+			findings.push(
+				"menu edit: the generated tree's main menu changed, so an overlay step ran",
+			);
+		if (!m.engine_unchanged || m.engine_files_verified === 0)
+			findings.push(
+				"menu edit: the engine artifact was not verified unchanged",
+			);
+		if (!m.restored) findings.push("menu edit: the source was not restored");
+	}
+	return hex(
+		"menu-edit-build",
+		"Make a visible menu edit in the tracked host, built without applying app overlays or rebuilding the engine.",
+		{
+			findings,
+			checks: [CHECK],
+			records: [RUNS_FILE],
+			facts: m
+				? {
+						file: m.file,
+						from: m.from,
+						to: m.to,
+						wall_seconds: m.wall_seconds,
+						runs: m.runs,
+						timing_limiter: m.timing_limiter,
+					}
+				: {},
+		},
+	);
+}
+
+function dropRow(root: string): HexRow {
+	const builds = readJson<{ builds: DropBuild[] }>(root, DROP_FILE).builds;
+	const findings: string[] = [];
+	for (const mode of ["fresh", "incremental"]) {
+		const b = builds.find((x) => x.mode === mode);
+		if (!b) findings.push(`${DROP_FILE}: no ${mode} drop build`);
+		else if (b.compiled_in.length > 0 || !b.marker?.includes("SUCCEEDED"))
+			findings.push(
+				`${DROP_FILE}: the ${mode} build still compiled ${b.path} or failed`,
+			);
+	}
+	return hex(
+		"source-removal-build",
+		"Remove a Swift source in the tracked host, built without applying app overlays or rebuilding the engine.",
+		{
+			findings,
+			checks: [CHECK, "scripts/rebuild/54-tracked-build.ts --drop"],
+			records: [DROP_FILE],
+			facts: {
+				path: builds[0]?.path ?? null,
+				modes: builds.map((b) => b.mode),
+			},
+		},
+	);
+}
+
+function runningCopyRow(): HexRow {
+	return hex(
+		"running-verify-copy",
+		"Demonstrate the menu edit and the source removal in a running verify copy.",
+		{
+			findings: [],
+			evidence: "unverified",
+			open_run:
+				"Build the host ReleaseLocal bundle with the edit and with the removal (58 --menu-edit as recorded, 54 --drop), make each a com.yenchat.yenverify copy with scripts/manual/18-make-verify-copy.sh semantics, launch it with YEN_CONFIG_PATH and HOME redirected into a scratch fixture home, and observe the menu title and the removed Settings entry point.",
+			who: "The operator, on the operator's screen with the operator's agreement, or a guest run (17-guest-evaluation.ts) once a guest can show a window.",
+		},
+	);
+}
+
+function matrixRow(root: string): HexRow {
+	const sets = matrixSets(root);
+	const s = matrixSummary(sets);
+	return hex(
+		"matrix-non-vt-rows",
+		"Run every matrix row that does not depend on the VT backend against both builds on the same engine.",
+		{
+			findings: vtRuleFindings(sets),
+			evidence: "source-inspected",
+			checks: [CHECK],
+			records: MATRIX_SETS.map((x) => `rebuild/rows/${x}.jsonl`),
+			facts: { ...s },
+			open_run:
+				"Offline rows: point each cited tests/ file at the host bundle's CLI and resources and run it against both bundles. Native rows: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config Debug --action build-for-testing --clean, then xcodebuild test-without-building -project yen-app/YEN.xcodeproj -scheme YEN -destination platform=macOS,arch=arm64 -derivedDataPath <scratch>/dd with the 54 environment, and the reference lanes of 50-native-lanes.ts; signed-app, human and hardware rows run in the verify copy.",
+			who: "The operator: native tests start the test host on the operator's screen and need the operator's agreement; no agent ran them.",
+		},
+	);
+}
+
+/** Which bundle row a 57 finding belongs to; a finding no pattern names goes to the resource-path row. */
+const BUNDLE_PARTS: [string, RegExp][] = [
+	["diff-info-plist", /plist:/],
+	["diff-app-intents", /Metadata\.appintents/],
+	[
+		"diff-linked-libraries",
+		/content:.*(\/MacOS\/|\/bin\/|\.framework\/Versions\/)/,
+	],
+];
+
+export function bundlePart(finding: string): string {
+	return (
+		BUNDLE_PARTS.find(([, re]) => re.test(finding))?.[0] ??
+		"diff-resource-paths"
+	);
+}
+
+function bundleRows(root: string): HexRow[] {
+	const { record, findings } = evaluateBundle(root);
+	const snap = readJson<Snapshot>(root, SNAPSHOT_FILE);
+	const hbn = readJsonl<{ path: string; result: string; causes: string[] }>(
+		root,
+		"rebuild/rows/host-bundle.jsonl",
+	);
+	const results = new Map(hbn.map((r) => [r.path, r.result]));
+	const macho = snap.host.filter((e) => e.type === "macho").map((e) => e.path);
+	const intents = [...results.keys()].filter((p) =>
+		p.includes("/Metadata.appintents/"),
+	);
+	const own = (id: string) => findings.filter((f) => bundlePart(f) === id);
+	const unsettled = (paths: string[]) =>
+		paths
+			.filter((p) => results.get(p) !== "equal" && results.get(p) !== "rule")
+			.map((p) => `${p}: neither equal nor equal under a rule`);
+	const records = [
+		SNAPSHOT_FILE,
+		DIFFERENCES_FILE,
+		"rebuild/tracked/host-bundle.json",
+		"rebuild/rows/host-bundle.jsonl",
+	];
+	const checks = [CHECK, "scripts/rebuild/57-host-bundle.ts --check"];
+	const empty = (list: string[], what: string) =>
+		list.length === 0 ? [`no ${what} recorded`] : [];
+	return [
+		hex("diff-info-plist", "Diff the two bundles' Info.plist keys.", {
+			findings: own("diff-info-plist"),
+			checks,
+			records,
+			facts: {
+				recorded_key_differences: hbn
+					.flatMap((r) => r.causes)
+					.filter((c) => c.startsWith("plist:")).length,
+			},
+		}),
+		hex("diff-resource-paths", "Diff the two bundles' resource paths.", {
+			findings: own("diff-resource-paths"),
+			checks,
+			records,
+			facts: {
+				host_paths: record.host_paths,
+				reference_paths: record.reference_paths,
+				by_result: record.by_result,
+			},
+		}),
+		hex("diff-app-intents", "Diff the two bundles' App Intents metadata.", {
+			findings: [
+				...own("diff-app-intents"),
+				...unsettled(intents),
+				...empty(intents, "App Intents path"),
+			],
+			checks,
+			records,
+			facts: { app_intents_paths: intents.length },
+		}),
+		hex("diff-linked-libraries", "Diff the two bundles' linked libraries.", {
+			findings: [
+				...own("diff-linked-libraries"),
+				...unsettled(macho),
+				...empty(macho, "Mach-O path"),
+			],
+			checks: [...checks, "scripts/rebuild/56-tracked-ledger.ts --check"],
+			records: [
+				...records,
+				HOST_BUILD_FILE,
+				"rebuild/tracked/reference-build.json",
+			],
+			facts: { macho_paths: macho.length, by_rule: record.by_rule },
+		}),
+	];
+}
+
+function signatureRows(root: string, runs: Runs): HexRow[] {
+	const sig = runs.signatures;
+	const causes = readJson<{ causes: SignCause[] }>(root, CAUSES_FILE).causes;
+	const diffs = sig ? signDifferences(sig.host, sig.reference) : [];
+	const all = sig
+		? signFindings(diffs, causes)
+		: [`${RUNS_FILE}: no signature record`];
+	const empty =
+		sig && (sig.host.length === 0 || sig.reference.length === 0)
+			? ["signature record lists no code item"]
+			: [];
+	const part = (re: RegExp) => [
+		...empty,
+		...all.filter((f) => re.test(f) || !/(sig|ent|item):/.test(f)),
+	];
+	const count = (re: RegExp) => diffs.filter((d) => re.test(d.key)).length;
+	const records = [RUNS_FILE, CAUSES_FILE];
+	const facts = (re: RegExp) => ({
+		code_items: sig?.host.length ?? 0,
+		differences: count(re),
+		built_at: sig?.built_at ?? null,
+	});
+	return [
+		hex("diff-entitlements", "Diff the two signed bundles' entitlements.", {
+			findings: part(/ent:/),
+			checks: [CHECK],
+			records,
+			facts: facts(/^ent:/),
+		}),
+		hex(
+			"diff-designated-requirement",
+			"Diff the two signed bundles' designated requirements.",
+			{
+				findings: part(/#requirement/),
+				checks: [CHECK],
+				records,
+				facts: facts(/#requirement$/),
+			},
+		),
+		hex(
+			"diff-signing-identity",
+			"Diff the two signed bundles' signing identifiers, team identifiers, signature kinds and flags, and their code items.",
+			{
+				findings: part(/#(identifier|signature|team|flags)|item:/),
+				checks: [CHECK],
+				records,
+				facts: facts(/#(identifier|signature|team|flags)$|^item:/),
+			},
+		),
+	];
+}
+
+function testControlRow(root: string, runs: Runs): HexRow {
+	const c = runs.test_file;
+	const expected = expectedTests(root);
+	const committed = testBuild(root);
+	const findings = testListFindings(expected, committed).map(
+		(f) => `committed build: ${f}`,
+	);
+	if (!c) findings.push(`${RUNS_FILE}: no test-file control run`);
+	else {
+		if (!c.exit_lines.some((l) => l.includes(c.file)))
+			findings.push(
+				"test-file control: the recorded run did not fail naming the file",
+			);
+		const replay = testListFindings(expected, withoutFile(committed, c.file));
+		if (!replay.some((l) => l.includes(c.file)))
+			findings.push(
+				"test-file control: the check passes the committed build without the file",
+			);
+		if (!TEST_TARGETS.some((t) => (expected.get(t) ?? []).includes(c.file)))
+			findings.push(
+				`test-file control: ${c.file} is not an admitted test file`,
+			);
+	}
+	return hex(
+		"control-test-file",
+		"Removing one test file from the target fails this exit.",
+		{
+			findings,
+			checks: [CHECK, "tests/225-rebuild-host-exit.test.ts"],
+			records: [RUNS_FILE, HOST_BUILD_FILE],
+			facts: c
+				? {
+						file: c.file,
+						configuration: c.configuration,
+						marker: c.marker,
+						compiled: c.compiled,
+						exit_lines: c.exit_lines,
+					}
+				: {},
+		},
+	);
+}
+
+function plistControlRow(root: string, runs: Runs): HexRow {
+	const c = runs.plist_key;
+	const keys = snapshotPlist(root);
+	const recorded = recordedDifferences(root);
+	const findings = plistFindings(keys.host, keys.reference, recorded).map(
+		(f) => `committed snapshot: ${f}`,
+	);
+	if (!c) findings.push(`${RUNS_FILE}: no plist-key control run`);
+	else {
+		if (!c.exit_lines.some((l) => l.includes(`#${c.key}`)))
+			findings.push(
+				"plist-key control: the recorded run did not fail naming the key",
+			);
+		if (!c.restored)
+			findings.push("plist-key control: the authority was not restored");
+		const { [c.key]: _gone, ...rest } = keys.host;
+		if (
+			!plistFindings(rest, keys.reference, recorded).some((l) =>
+				l.includes(`#${c.key}`),
+			)
+		)
+			findings.push(
+				"plist-key control: the check passes the committed snapshot without the key",
+			);
+	}
+	return hex(
+		"control-plist-key",
+		"Removing one Info.plist key fails this exit.",
+		{
+			findings,
+			checks: [CHECK, "tests/225-rebuild-host-exit.test.ts"],
+			records: [RUNS_FILE, SNAPSHOT_FILE],
+			facts: c
+				? { key: c.key, receipt: c.receipt, exit_lines: c.exit_lines }
+				: {},
+		},
+	);
+}
+
+function admissionRow(root: string): HexRow {
+	const host = readJsonl<{ path: string; class: string; host: string | null }>(
+		root,
+		"rebuild/rows/tracked-host.jsonl",
+	);
+	const matrix = universeFiles(root, false).map((f) => ({
+		path: f.path,
+		label: f.label,
+		group: f.group,
+	}));
+	const c = admissionCount(host, matrix);
+	return hex(
+		"admission-count",
+		"Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.",
+		{
+			findings: c.findings,
+			evidence: "source-inspected",
+			checks: [CHECK],
+			records: [
+				"rebuild/rows/tracked-host.jsonl",
+				"rebuild/rows/source-files.jsonl",
+				"rebuild/rows/inventory-groups.jsonl",
+			],
+			facts: {
+				host_files: c.host_files,
+				by_label: c.by_label,
+				keep_rows: c.keep_rows,
+				retire_rows: c.retire_rows,
+			},
+		},
+	);
+}
+
+function alignRow(): HexRow {
+	return hex(
+		"align-docs-gates",
+		"Align architecture, build instructions and affected public docs, then run the declared gates.",
+		{
+			findings: [],
+			evidence: "unverified",
+			open_run:
+				"Review _docs/01-architecture.md and _docs/05-infrastructure.md against the tracked host once the running rows close, then run the AGENTS.md gates.",
+			who: "The orchestrator, after review.",
+		},
+	);
+}
+
+export function evaluate(root: string): {
+	rows: HexRow[];
+	record: Record<string, unknown>;
+} {
+	const runs = readRuns(root);
+	const rows = [
+		menuRow(runs),
+		dropRow(root),
+		runningCopyRow(),
+		matrixRow(root),
+		...bundleRows(root),
+		...signatureRows(root, runs),
+		testControlRow(root, runs),
+		plistControlRow(root, runs),
+		admissionRow(root),
+		alignRow(),
+	].sort((a, b) => a.id.localeCompare(b.id));
+	const by: Record<string, number> = {};
+	for (const r of rows) by[r.status] = (by[r.status] ?? 0) + 1;
+	const record = {
+		by_status: by,
+		open: rows.filter((r) => r.status === "open").map((r) => r.id),
+		rows: rows.length,
+		rows_sha256: sha256(canonicalJsonl(rows)),
+	};
+	return { rows, record };
+}
+
+// ---------------------------------------------------------------------------
+// Runs that read a build
+
+function hostApp(work: string, config = "ReleaseLocal"): string {
+	const app = join(work, HOST_APP(config));
+	if (!existsSync(app))
+		throw new Error(
+			`${app}: no host bundle; run 54-tracked-build.ts --config ${config} first`,
+		);
+	return app;
+}
+
+function plutilRaw(key: string, plist: string): string {
+	const r = spawnSync(
+		"/usr/bin/plutil",
+		["-extract", key, "raw", "-o", "-", plist],
+		{ encoding: "utf8" },
+	);
+	if (r.status !== 0) throw new Error(`plutil -extract ${key}: ${r.stderr}`);
+	return r.stdout.trim();
+}
+
+function recordSignatures(work: string): void {
+	const snap = readJson<Snapshot>(REPO_ROOT, SNAPSHOT_FILE);
+	const items = codeItems(
+		snap.reference.filter((e) => e.type === "macho").map((e) => e.path),
+	);
+	const app = hostApp(work);
+	const ref = join(REPO_ROOT, REFERENCE_BUNDLE);
+	const host = readBundle(app, items);
+	const reference = readBundle(ref, items);
+	if (host.length === 0) throw new Error("no code item read");
+	writeRuns({
+		signatures: {
+			built_at: {
+				host: plutilRaw("YENCommit", join(app, INFO_PLIST)),
+				reference: plutilRaw("YENCommit", join(ref, INFO_PLIST)),
+			},
+			host,
+			reference,
+		},
+	});
+	console.log(
+		`RAN|host-exit|signatures items=${host.length} differences=${signDifferences(host, reference).length}`,
+	);
+}
+
+function markerOf(log: string): string | null {
+	return (
+		/\*\* (?:TEST )?BUILD (?:SUCCEEDED|FAILED) \*\*/.exec(log)?.[0] ?? null
+	);
+}
+
+function controlTestFile(work: string): void {
+	const file = argValue("--file");
+	if (!file)
+		throw new Error("--control test-file needs --file <generated path>");
+	const config = argValue("--config") ?? "Debug";
+	const loaded = loadPlan(REPO_ROOT);
+	const last = lastOrder(loaded.admission);
+	const log = join(work, "logs", `${config}-build-for-testing-${last}.log`);
+	if (!existsSync(log))
+		throw new Error(
+			`${log}: no build-for-testing log; run 54 --drop-test first`,
+		);
+	const compiled = compiledSwift(work, config, loaded);
+	const lines = testListFindings(
+		expectedSwift(loaded.plan, last),
+		compiled,
+	).map((f) => `FAIL|host-exit|test list: ${f}`);
+	for (const l of lines) console.log(l);
+	if (!lines.some((l) => l.includes(file))) {
+		console.log(
+			`FAIL|host-exit|control test-file: the check did not fail naming ${file}`,
+		);
+		process.exit(1);
+	}
+	writeRuns({
+		test_file: {
+			file,
+			configuration: config,
+			marker: markerOf(readFileSync(log, "utf8")),
+			compiled: Object.fromEntries(
+				[...compiled].map(([t, l]) => [t, l.length]),
+			),
+			exit_lines: lines,
+		},
+	});
+	console.log(`RAN|host-exit|control test-file failed as required on ${file}`);
+}
+
+/** Replace a tracked file for one function call and restore its bytes, on success and on failure. */
+export function withScratchEdit<T>(
+	path: string,
+	edit: (text: string) => string,
+	fn: () => T,
+	root = REPO_ROOT,
+): { value: T; restored: boolean } {
+	const full = join(root, path);
+	const original = readFileSync(full);
+	const changed = edit(original.toString("utf8"));
+	if (changed === original.toString("utf8"))
+		throw new Error(`${path}: the scratch edit changes nothing`);
+	const restore = () => writeFileSync(full, original);
+	process.once("SIGINT", () => {
+		restore();
+		process.exit(130);
+	});
+	writeFileSync(full, changed);
+	let value: T;
+	try {
+		value = fn();
+	} finally {
+		restore();
+	}
+	const restored = sha256(readFileSync(full)) === sha256(original);
+	if (!restored) throw new Error(`${path}: not restored`);
+	return { value, restored };
+}
+
+function build54(work: string): { status: number; receipt: string[] } {
+	const r = spawnSync(
+		"bun",
+		[
+			join(REPO_ROOT, "scripts/rebuild/54-tracked-build.ts"),
+			"--work",
+			work,
+			"--through",
+			"all",
+			"--config",
+			"ReleaseLocal",
+			"--action",
+			"build",
+		],
+		{
+			cwd: REPO_ROOT,
+			encoding: "utf8",
+			env: { ...process.env, NODE_ENV: "production" },
+			maxBuffer: 256 * 1024 * 1024,
+		},
+	);
+	const receipt = `${r.stdout}`
+		.split("\n")
+		.filter((l) => /^(RAN|FAIL)\|/.test(l));
+	for (const l of receipt) console.log(l);
+	if (r.status !== 0) console.log(r.stderr);
+	return { status: r.status ?? -1, receipt };
+}
+
+function requireIncremental(work: string): void {
+	if (!existsSync(join(work, HOST_APP("ReleaseLocal"))))
+		throw new Error(
+			`${work}: no earlier ReleaseLocal build; the run must be incremental`,
+		);
+}
+
+/** Remove one top-level key from an XML property list's text. */
+export function removePlistKey(text: string, key: string): string {
+	const re = new RegExp(
+		`\\n\\s*<key>${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</key>\\s*\\n\\s*<(string|true|false)\\s*/?>(?:[^<]*</\\1>)?`,
+		"m",
+	);
+	if (!re.test(text))
+		throw new Error(`no simple key ${key} in the property list`);
+	return text.replace(re, "");
+}
+
+function plistKeysOf(app: string): Record<string, string> {
+	const r = spawnSync(
+		"/usr/bin/plutil",
+		["-convert", "json", "-o", "-", join(app, INFO_PLIST)],
+		{ encoding: "utf8" },
+	);
+	if (r.status !== 0) throw new Error(`plutil: ${r.stderr}`);
+	const plist = JSON.parse(r.stdout) as Record<string, unknown>;
+	return Object.fromEntries(
+		Object.keys(plist)
+			.sort()
+			.map((k) => [k, `sha256:${sha256(canonicalJson(plist[k]))}`]),
+	);
+}
+
+function controlPlistKey(work: string): void {
+	const key = argValue("--key");
+	if (!key) throw new Error("--control plist-key needs --key <key>");
+	requireIncremental(work);
+	const { value, restored } = withScratchEdit(
+		PLIST_AUTHORITY,
+		(t) => removePlistKey(t, key),
+		() => build54(work),
+	);
+	if (value.status !== 0) throw new Error("the 54 build failed");
+	const keys = snapshotPlist(REPO_ROOT);
+	const lines = plistFindings(
+		plistKeysOf(hostApp(work)),
+		keys.reference,
+		recordedDifferences(REPO_ROOT),
+	).map((f) => `FAIL|host-exit|info plist: ${f}`);
+	for (const l of lines) console.log(l);
+	if (!lines.some((l) => l.includes(`#${key}`))) {
+		console.log(
+			`FAIL|host-exit|control plist-key: the check did not fail naming ${key}`,
+		);
+		process.exit(1);
+	}
+	writeRuns({
+		plist_key: { key, receipt: value.receipt, exit_lines: lines, restored },
+	});
+	console.log(`RAN|host-exit|control plist-key failed as required on ${key}`);
+}
+
+function engineState(): { files: number; findings: string[]; stamp: string } {
+	const decls = [ENGINE_FILE, ENGINE_SHARE_FILE].map((f) =>
+		readJson<EngineDecl>(REPO_ROOT, f),
+	);
+	const findings = decls.flatMap((d) => engineFindings(REPO_ROOT, d));
+	const stamp = decls
+		.flatMap((d) => d.files.map((f) => `${d.artifact}/${f.path}`))
+		.map((p) => `${p}:${statSync(join(REPO_ROOT, p)).mtimeMs}`)
+		.join("\n");
+	return {
+		files: decls.reduce((n, d) => n + d.files.length, 0),
+		findings,
+		stamp: sha256(stamp),
+	};
+}
+
+function fileStamp(path: string): string {
+	const full = join(REPO_ROOT, path);
+	return `${sha256(readFileSync(full))}:${statSync(full).mtimeMs}`;
+}
+
+function menuEdit(work: string): void {
+	const from = argValue("--from");
+	const to = argValue("--to");
+	if (!from || !to || from === to)
+		throw new Error("--menu-edit needs --from <title> --to <another title>");
+	requireIncremental(work);
+	const attr = (t: string) => `title="${t}"`;
+	const edit = (text: string) => {
+		if (text.split(attr(from)).length !== 2)
+			throw new Error(`${MENU_SOURCE}: ${attr(from)} must occur once`);
+		return text.replace(attr(from), attr(to));
+	};
+	const engineBefore = engineState();
+	const menuBefore = fileStamp(MENU_GENERATED);
+	const started = performance.now();
+	const { value, restored } = withScratchEdit(MENU_SOURCE, edit, () =>
+		build54(work),
+	);
+	const wall = Math.round((performance.now() - started) / 1000);
+	if (value.status !== 0) throw new Error("the 54 build failed");
+	const nib = readFileSync(join(hostApp(work), MENU_NIB));
+	const engineAfter = engineState();
+	const entry: MenuEdit = {
+		file: MENU_SOURCE,
+		from,
+		to,
+		receipt: value.receipt,
+		wall_seconds: wall,
+		runs: 1,
+		timing_limiter: "not measured",
+		nib_has_new_title: nib.includes(Buffer.from(to)),
+		nib_has_old_title: nib.includes(Buffer.from(from)),
+		generated_menu_unchanged: fileStamp(MENU_GENERATED) === menuBefore,
+		engine_files_verified: engineAfter.files,
+		engine_unchanged:
+			engineAfter.findings.length === 0 &&
+			engineBefore.findings.length === 0 &&
+			engineAfter.stamp === engineBefore.stamp,
+		restored,
+	};
+	writeRuns({ menu_edit: entry });
+	console.log(
+		`RAN|host-exit|menu edit wall_seconds=${wall} nib_new_title=${entry.nib_has_new_title} generated_unchanged=${entry.generated_menu_unchanged} engine_unchanged=${entry.engine_unchanged}`,
+	);
+}
+
+// ---------------------------------------------------------------------------
+
+function staleOutputs(outputs: [string, string][]): [string, string][] {
+	return outputs.filter(
+		([p, t]) =>
+			!existsSync(join(REPO_ROOT, p)) ||
+			readFileSync(join(REPO_ROOT, p), "utf8") !== t,
+	);
+}
+
+function summary(rows: HexRow[], failing: number): string {
+	const proven = rows.filter((r) => r.status === "proven").length;
+	return `rows=${rows.length} proven=${proven} open=${rows.length - proven} failing=${failing}`;
+}
+
+function checkOrWrite(rows: HexRow[], record: Record<string, unknown>): void {
+	const outputs: [string, string][] = [
+		[ROWS_FILE, canonicalJsonl(rows)],
+		[RECORD_FILE, canonicalJson(record)],
+	];
+	const check = process.argv.includes("--check");
+	const stale = check ? staleOutputs(outputs) : [];
+	const failing = rows.filter((r) => r.findings.length > 0);
+	for (const r of failing)
+		for (const f of r.findings) console.log(`FAIL|host-exit|${r.id}|${f}`);
+	for (const [p] of stale) console.log(`FAIL|host-exit|${p}|stale`);
+	if (!check) for (const [p, t] of outputs) writeChecked(p, t);
+	const ok = failing.length === 0 && stale.length === 0 && rows.length > 0;
+	const tail = check ? ` stale=${stale.length}` : "";
+	console.log(
+		`${ok ? "RAN" : "FAIL"}|host-exit|${summary(rows, failing.length)}${tail}`,
+	);
+	if (!ok) process.exit(1);
+}
+
+function main(): void {
+	const work = argValue("--work");
+	const control = argValue("--control");
+	if (
+		process.argv.includes("--signatures") ||
+		control ||
+		process.argv.includes("--menu-edit")
+	) {
+		if (!work) throw new Error("this mode needs --work <54 work folder>");
+		if (process.argv.includes("--signatures")) recordSignatures(work);
+		else if (control === "test-file") controlTestFile(work);
+		else if (control === "plist-key") controlPlistKey(work);
+		else if (control)
+			throw new Error(`--control ${control}: use test-file or plist-key`);
+		else menuEdit(work);
+		return;
+	}
+	const { rows, record } = evaluate(REPO_ROOT);
+	checkOrWrite(rows, record);
+}
+
+if (import.meta.main) main();

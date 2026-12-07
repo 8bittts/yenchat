@@ -1,0 +1,57 @@
+{
+	"causes": [
+		{
+			"cause": "The host signs every code item ad hoc: Xcode's CodeSign with CODE_SIGN_IDENTITY \"-\" (rebuild/tracked/project-model.json), and the vendored tools keep the signature they were vendored with. The release signs each item with the Developer ID identity (scripts/lib/finalize-build-phases/03-sign.sh, through sign_with_retry in 02-services.sh); that signing is release-only.",
+			"host": "adhoc",
+			"key": "sig:*#signature",
+			"reference": "developer-id"
+		},
+		{
+			"cause": "An ad-hoc signature has no team; the Developer ID signature of 03-sign.sh carries the release team.",
+			"host": "none",
+			"key": "sig:*#team"
+		},
+		{
+			"cause": "An ad-hoc signature's designated requirement is its cdhash; a Developer ID signature's is its identifier, Apple's anchor and the release team (03-sign.sh).",
+			"key": "sig:*#requirement"
+		},
+		{
+			"cause": "Xcode signs the host's items ad hoc with the hardened runtime (ENABLE_HARDENED_RUNTIME in rebuild/tracked/project-model.json); 03-sign.sh signs with --options runtime and a real identity, so only the adhoc flag differs.",
+			"host": "adhoc,runtime",
+			"key": "sig:*#flags",
+			"reference": "runtime"
+		},
+		{
+			"cause": "The host copies each vendored tool with the signature it was built with (the linker's ad-hoc signature, or a plain ad-hoc one), through the unchanged bundle driver; 03-sign.sh re-signs every Mach-O file in Contents/Resources/bin with --options runtime.",
+			"key": "sig:Contents/Resources/bin/*#flags",
+			"reference": "runtime"
+		},
+		{
+			"cause": "A vendored tool keeps the identifier its linker or its build gave it (the file name with a hash, or a.out); 03-sign.sh re-signs it without --identifier, so codesign names it after the file.",
+			"key": "sig:Contents/Resources/bin/*#identifier"
+		},
+		{
+			"cause": "Sparkle's Autoupdate keeps the identifier of the ad-hoc signature it ships with (the name with a hash); 03-sign.sh re-signs it without --identifier, so codesign names it after the file.",
+			"key": "sig:Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate#identifier",
+			"reference": "Autoupdate"
+		},
+		{
+			"cause": "Sparkle's Autoupdate ships with an application-identifier entitlement in its ad-hoc signature, which the host keeps; 03-sign.sh re-signs it without --entitlements or --preserve-metadata, which drops it.",
+			"host": "present",
+			"key": "ent:Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate#com.apple.application-identifier",
+			"reference": "absent"
+		},
+		{
+			"cause": "The host's ReleaseLocal configuration signs the app with yen-app/inherited/macos/YENReleaseLocal.entitlements, the reference project's ReleaseLocal file, which allows unsigned libraries for a local build; 03-sign.sh re-signs the release with YEN.entitlements (01-preflight.sh ENTITLEMENTS_PATH), which does not.",
+			"host": "present",
+			"key": "ent:#com.apple.security.cs.disable-library-validation",
+			"reference": "absent"
+		},
+		{
+			"cause": "Xcode adds get-task-allow to an ad-hoc signature it makes to run locally (base entitlement injection, CODE_SIGN_IDENTITY \"-\"); 03-sign.sh re-signs with YEN.entitlements, which lacks it.",
+			"host": "present",
+			"key": "ent:#com.apple.security.get-task-allow",
+			"reference": "absent"
+		}
+	]
+}

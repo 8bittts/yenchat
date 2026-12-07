@@ -111,9 +111,12 @@ describe("committed tracked host", () => {
 			"drop-builds.json",
 			"host-build.json",
 			"host-bundle.json",
+			"host-exit-runs.json",
+			"host-exit.json",
 			"ledger.json",
 			"project-model.json",
 			"reference-build.json",
+			"signature-causes.json",
 		]);
 	});
 

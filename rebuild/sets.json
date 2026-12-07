@@ -1593,6 +1593,29 @@
 			"id_prefix": "HBN",
 			"kind": "record",
 			"name": "host-bundle"
+		},
+		{
+			"description": "One row per requirement of the Phase 3 exit text: proven from committed records by scripts/rebuild/58-host-exit.ts --check, or open with the run it needs and who can do it.",
+			"enums": {
+				"status": [
+					"open",
+					"proven"
+				]
+			},
+			"fields": [
+				"checks",
+				"facts",
+				"findings",
+				"open_run",
+				"records",
+				"requirement",
+				"status",
+				"who"
+			],
+			"file": "rows/host-exit.jsonl",
+			"id_prefix": "HEX",
+			"kind": "record",
+			"name": "host-exit"
 		}
 	]
 }

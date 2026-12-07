@@ -1,0 +1,13 @@
+{
+	"by_status": {
+		"open": 3,
+		"proven": 12
+	},
+	"open": [
+		"HEX-align-docs-gates",
+		"HEX-matrix-non-vt-rows",
+		"HEX-running-verify-copy"
+	],
+	"rows": 15,
+	"rows_sha256": "184857068a88750dbf5a251842c87fae8d8996b7717ba89b819f55a25a410dca"
+}

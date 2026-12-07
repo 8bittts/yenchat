@@ -1,0 +1,501 @@
+// The Phase 3 exit check (`_docs/16-rebuild.md` → Phase 3 exit check): the
+// committed HEX rows are what 58-host-exit.ts gives, and each check of the
+// exit fails on the mistake it exists to catch. Offline: no build, no
+// network, and no bundle is read; the controls replay the committed records
+// with one test file or one Info.plist key taken out.
+
+import { afterAll, describe, expect, test } from "bun:test";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
+import { loadPlan } from "../scripts/rebuild/53-tracked-host";
+import {
+	dropTestProblem,
+	type FullBuild,
+	HOST_BUILD_FILE,
+} from "../scripts/rebuild/54-tracked-build";
+import type { Recorded, Snapshot } from "../scripts/rebuild/57-host-bundle";
+import {
+	bundlePart,
+	evaluate,
+	PLIST_AUTHORITY,
+	RECORD_FILE,
+	ROWS_FILE,
+	RUNS_FILE,
+	type Runs,
+	removePlistKey,
+	withoutFile,
+	withScratchEdit,
+} from "../scripts/rebuild/58-host-exit";
+import {
+	admissionCount,
+	coverage,
+	type MatrixRow,
+	plistFindings,
+	testListFindings,
+	vtReason,
+	vtRuleFindings,
+} from "../scripts/rebuild/lib/host-exit";
+import {
+	type CodeItem,
+	codeItems,
+	parseDisplay,
+	requirementForm,
+	type SignCause,
+	signDifferences,
+	signFindings,
+} from "../scripts/rebuild/lib/host-exit-sign";
+import { expectedSwift } from "../scripts/rebuild/lib/tracked-host";
+
+const root = join(import.meta.dir, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+const json = <T>(p: string) => JSON.parse(read(p)) as T;
+const runs = json<Runs>(RUNS_FILE);
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const t of temps) rmSync(t, { recursive: true, force: true });
+});
+
+describe("committed exit rows", () => {
+	const { rows, record } = evaluate(root);
+
+	test("the committed rows and record are what 58 gives", () => {
+		expect(read(ROWS_FILE)).toBe(canonicalJsonl(rows));
+		expect(read(RECORD_FILE)).toBe(canonicalJson(record));
+	});
+
+	test("no row has a finding, and every open row names its run and who", () => {
+		for (const r of rows) {
+			expect(r.findings).toEqual([]);
+			if (r.status === "open") {
+				expect(r.open_run?.length ?? 0).toBeGreaterThan(0);
+				expect(r.who?.length ?? 0).toBeGreaterThan(0);
+			}
+		}
+	});
+
+	test("the rows the exit text names without a running app are proven", () => {
+		const proven = rows.filter((r) => r.status === "proven").map((r) => r.id);
+		expect(proven).toEqual(
+			expect.arrayContaining([
+				"HEX-admission-count",
+				"HEX-control-plist-key",
+				"HEX-control-test-file",
+				"HEX-diff-app-intents",
+				"HEX-diff-designated-requirement",
+				"HEX-diff-entitlements",
+				"HEX-diff-info-plist",
+				"HEX-diff-linked-libraries",
+				"HEX-diff-resource-paths",
+				"HEX-diff-signing-identity",
+				"HEX-menu-edit-build",
+				"HEX-source-removal-build",
+			]),
+		);
+		for (const id of ["HEX-running-verify-copy", "HEX-matrix-non-vt-rows"])
+			expect(rows.find((r) => r.id === id)?.status).toBe("open");
+	});
+});
+
+describe("removing one test file fails the exit", () => {
+	const loaded = loadPlan(root);
+	const last = Math.max(...loaded.admission.map((a) => a.order));
+	const expected = expectedSwift(loaded.plan, last);
+	const build = json<{ builds: FullBuild[] }>(HOST_BUILD_FILE).builds.find(
+		(b) => b.configuration === "Debug" && b.action === "build-for-testing",
+	) as FullBuild;
+	const committed = new Map(Object.entries(build.compiled));
+	const file = runs.test_file?.file as string;
+
+	test("the committed build-for-testing compiles every admitted test file", () => {
+		expect(testListFindings(expected, committed)).toEqual([]);
+	});
+
+	test("the recorded control removed an admitted test file and the run failed naming it", () => {
+		expect(expected.get("YENTests")).toContain(file);
+		expect(runs.test_file?.exit_lines.some((l) => l.includes(file))).toBe(true);
+		expect(runs.test_file?.marker).toBe("** TEST BUILD SUCCEEDED **");
+	});
+
+	test("the committed build without that file fails, naming it", () => {
+		const out = testListFindings(expected, withoutFile(committed, file));
+		expect(out).toEqual([`YENTests: ${file} is admitted but was not compiled`]);
+	});
+
+	test("a UI-test removal and an unadmitted extra fail too", () => {
+		const ui = expected.get("YENUITests")?.[0] as string;
+		expect(testListFindings(expected, withoutFile(committed, ui))).toEqual([
+			`YENUITests: ${ui} is admitted but was not compiled`,
+		]);
+		const extra = new Map(committed);
+		extra.set("YENTests", [...(committed.get("YENTests") ?? []), "x.swift"]);
+		expect(testListFindings(expected, extra)).toEqual([
+			"YENTests: x.swift was compiled but is not admitted",
+		]);
+		expect(testListFindings(new Map(), committed)).toContain(
+			"YENTests: no admitted test file",
+		);
+	});
+
+	test("54 --drop-test accepts only a test file with build-for-testing and no record", () => {
+		expect(dropTestProblem(loaded, file, "build-for-testing", [])).toBeNull();
+		expect(
+			dropTestProblem(
+				loaded,
+				"macos/Sources/App/main.swift",
+				"build-for-testing",
+				[],
+			),
+		).toContain("not a Swift file of a test target");
+		expect(dropTestProblem(loaded, file, "build", [])).toContain(
+			"needs --action build-for-testing",
+		);
+		expect(
+			dropTestProblem(loaded, file, "build-for-testing", ["--record"]),
+		).toContain("cannot be recorded");
+	});
+});
+
+describe("removing one Info.plist key fails the exit", () => {
+	const snap = json<Snapshot>("rebuild/tracked/bundle-snapshot.json");
+	const keys = (l: Snapshot["host"]) =>
+		l.find((e) => e.path === "Contents/Info.plist")?.plist_keys ?? {};
+	const host = keys(snap.host);
+	const reference = keys(snap.reference);
+	const recorded = json<{ differences: Recorded[] }>(
+		"rebuild/tracked/bundle-differences.json",
+	).differences;
+	const key = runs.plist_key?.key as string;
+
+	test("the committed snapshot passes", () => {
+		expect(plistFindings(host, reference, recorded)).toEqual([]);
+	});
+
+	test("the recorded control removed a reference key and failed naming it", () => {
+		expect(Object.keys(reference)).toContain(key);
+		expect(runs.plist_key?.restored).toBe(true);
+		expect(runs.plist_key?.exit_lines.some((l) => l.includes(`#${key}`))).toBe(
+			true,
+		);
+	});
+
+	test("the snapshot without that key fails, naming it", () => {
+		const { [key]: _gone, ...rest } = host;
+		expect(plistFindings(rest, reference, recorded)).toEqual([
+			`unrecorded difference plist:Contents/Info.plist#${key}`,
+		]);
+	});
+
+	test("an added or changed key fails, and a recorded cause still covers its key", () => {
+		expect(
+			plistFindings({ ...host, Extra: "sha256:0" }, reference, recorded),
+		).toEqual(["unrecorded difference plist:Contents/Info.plist#Extra"]);
+		const changed = { ...host, [key]: "sha256:0" };
+		expect(plistFindings(changed, reference, recorded)).toEqual([
+			`unrecorded difference plist:Contents/Info.plist#${key}`,
+		]);
+	});
+
+	test("the scratch removal takes out one key and nothing else", () => {
+		const text = read(PLIST_AUTHORITY);
+		const out = removePlistKey(text, key);
+		expect(out).not.toContain(`<key>${key}</key>`);
+		expect(text.split("<key>").length - out.split("<key>").length).toBe(1);
+		expect(() => removePlistKey(text, "NoSuchKey")).toThrow("no simple key");
+	});
+
+	test("a scratch edit is restored when the build fails", () => {
+		const dir = mkdtempSync(join(tmpdir(), "host-exit-"));
+		temps.push(dir);
+		mkdirSync(join(dir, "a"));
+		writeFileSync(join(dir, "a/f.txt"), "one\n");
+		expect(() =>
+			withScratchEdit(
+				"a/f.txt",
+				(t) => t.replace("one", "two"),
+				() => {
+					expect(readFileSync(join(dir, "a/f.txt"), "utf8")).toBe("two\n");
+					throw new Error("build failed");
+				},
+				dir,
+			),
+		).toThrow("build failed");
+		expect(readFileSync(join(dir, "a/f.txt"), "utf8")).toBe("one\n");
+		expect(() =>
+			withScratchEdit(
+				"a/f.txt",
+				(t) => t,
+				() => 0,
+				dir,
+			),
+		).toThrow("changes nothing");
+	});
+});
+
+describe("admission count against the matrix", () => {
+	const m = (path: string, label: string) => ({
+		path,
+		label,
+		group: `INV-${label}`,
+	});
+	const h = (path: string, host: string | null = `x/${path}`) => ({
+		path,
+		class: "overlay",
+		host,
+	});
+
+	test("a matching host passes and counts by label", () => {
+		const c = admissionCount(
+			[h("a"), h("b"), h("c", null)],
+			[m("a", "keep"), m("b", "replace"), m("c", "replace"), m("r", "retire")],
+		);
+		expect(c.findings).toEqual([]);
+		expect(c.host_files).toBe(2);
+		expect(c.by_label).toEqual({ keep: 1, replace: 1 });
+	});
+
+	test("a host file with no row or an unlabeled row fails", () => {
+		expect(admissionCount([h("a"), h("z")], [m("a", "keep")]).findings).toEqual(
+			["z: in the host with no matrix row"],
+		);
+		expect(admissionCount([h("u")], [m("u", "none")]).findings).toEqual([
+			"u: in the host with no matrix row",
+		]);
+	});
+
+	test("a retire row with a file in the host fails", () => {
+		expect(admissionCount([h("r")], [m("r", "retire")]).findings).toEqual([
+			"r: in the host, but its row INV-retire says retire",
+		]);
+	});
+
+	test("a keep row with no file in the host fails, and an alias without a host path is no file", () => {
+		expect(admissionCount([h("k", null)], [m("k", "keep")]).findings).toEqual([
+			"k: its row INV-keep says keep, but the host has no file",
+		]);
+	});
+});
+
+describe("signature comparison", () => {
+	const item = (path: string, over: Partial<CodeItem> = {}): CodeItem => ({
+		path,
+		identifier: "com.example.a",
+		signature: "adhoc",
+		team: "none",
+		flags: "adhoc,runtime",
+		requirement: 'cdhash H"<cdhash>"',
+		entitlements: { "com.apple.security.device.audio-input": "sha256:1" },
+		...over,
+	});
+	const dev = (path: string, over: Partial<CodeItem> = {}) =>
+		item(path, {
+			signature: "developer-id",
+			team: "sha256:t",
+			flags: "runtime",
+			requirement: 'identifier "com.example.a" and anchor apple generic',
+			...over,
+		});
+	const causes: SignCause[] = [
+		{
+			key: "sig:*#signature",
+			host: "adhoc",
+			reference: "developer-id",
+			cause: "c",
+		},
+		{ key: "sig:*#team", host: "none", cause: "c" },
+		{ key: "sig:*#requirement", cause: "c" },
+		{
+			key: "sig:*#flags",
+			host: "adhoc,runtime",
+			reference: "runtime",
+			cause: "c",
+		},
+	];
+
+	test("ad-hoc against Developer ID passes with the recorded causes", () => {
+		const d = signDifferences([item("")], [dev("")]);
+		expect(d.map((x) => x.key)).toEqual([
+			"sig:#signature",
+			"sig:#team",
+			"sig:#flags",
+			"sig:#requirement",
+		]);
+		expect(signFindings(d, causes)).toEqual([]);
+	});
+
+	test("an entitlement that differs with no cause is a finding", () => {
+		const host = item("", {
+			entitlements: {
+				"com.apple.security.device.audio-input": "sha256:1",
+				"com.apple.security.cs.allow-jit": "sha256:2",
+			},
+		});
+		expect(signFindings(signDifferences([host], [dev("")]), causes)).toEqual([
+			"unexplained signature difference ent:#com.apple.security.cs.allow-jit (host present, reference absent)",
+		]);
+		const lost = item("", { entitlements: {} });
+		expect(signFindings(signDifferences([lost], [dev("")]), causes)).toEqual([
+			"unexplained signature difference ent:#com.apple.security.device.audio-input (host absent, reference present)",
+		]);
+	});
+
+	test("a cause bound to values does not cover another change", () => {
+		const d = signDifferences(
+			[dev("", { flags: "runtime,restrict" })],
+			[dev("")],
+		);
+		expect(signFindings(d, causes)).toContain(
+			"unexplained signature difference sig:#flags (host runtime,restrict, reference runtime)",
+		);
+	});
+
+	test("a missing item, a stale cause, an empty cause and an entitlement glob fail", () => {
+		const d = signDifferences([item("")], [dev(""), dev("x.app")]);
+		expect(signFindings(d, causes)).toContain(
+			"unexplained signature difference item:x.app (host null, reference present)",
+		);
+		expect(signFindings([], [{ key: "sig:*#team", cause: "c" }])).toEqual([
+			"stale signature cause sig:*#team",
+		]);
+		const bad: SignCause[] = [{ key: "ent:*#com.apple.x", cause: " " }];
+		const diff = [
+			{ key: "ent:#com.apple.x", host: "present", reference: "absent" },
+		];
+		expect(signFindings(diff, bad)).toEqual([
+			"cause for ent:*#com.apple.x is empty",
+			"cause for ent:*#com.apple.x: an entitlement cause names one key",
+		]);
+	});
+
+	test("the display parser and the requirement form keep no private value", () => {
+		const text = [
+			"Identifier=com.example.a",
+			"CodeDirectory v=20500 size=1 flags=0x10000(runtime) hashes=1+1 location=embedded",
+			"Authority=Developer ID Application: Example (ABCDE12345)",
+			"TeamIdentifier=ABCDE12345",
+			'designated => identifier "com.example.a" and anchor apple generic and certificate leaf[subject.OU] = ABCDE12345',
+		].join("\n");
+		const p = parseDisplay(text);
+		expect(p.signature).toBe("developer-id");
+		expect(p.flags).toBe("runtime");
+		expect(p.team).toMatch(/^sha256:[0-9a-f]{64}$/);
+		expect(p.requirement).not.toContain("ABCDE12345");
+		expect(requirementForm('cdhash H"0123abcd" or cdhash H"ffff"')).toBe(
+			'cdhash H"<cdhash>" or cdhash H"<cdhash>"',
+		);
+		const adhoc = parseDisplay(
+			"Identifier=zmx\nflags=0x20002(adhoc,linker-signed)\nSignature=adhoc\nTeamIdentifier=not set\n",
+		);
+		expect(adhoc).toMatchObject({ signature: "adhoc", team: "none" });
+	});
+
+	test("code items are the bundle, each nested bundle and each loose Mach-O file", () => {
+		expect(
+			codeItems([
+				"Contents/MacOS/yen",
+				"Contents/Frameworks/S.framework/Versions/B/S",
+				"Contents/Frameworks/S.framework/Versions/B/Autoupdate",
+				"Contents/Frameworks/S.framework/Versions/B/X/D.xpc/Contents/MacOS/D",
+				"Contents/Resources/bin/zmx",
+			]),
+		).toEqual([
+			"",
+			"Contents/Frameworks/S.framework",
+			"Contents/Frameworks/S.framework/Versions/B/Autoupdate",
+			"Contents/Frameworks/S.framework/Versions/B/X/D.xpc",
+			"Contents/Resources/bin/zmx",
+		]);
+	});
+
+	test("the recorded signatures list the app, the plug-in and Sparkle's nested items", () => {
+		const paths = runs.signatures?.host.map((i) => i.path) ?? [];
+		expect(paths).toEqual(
+			expect.arrayContaining([
+				"",
+				"Contents/PlugIns/DockTilePlugin.plugin",
+				"Contents/Frameworks/Sparkle.framework",
+				"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+				"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+			]),
+		);
+		expect(runs.signatures?.reference.map((i) => i.path)).toEqual(paths);
+	});
+});
+
+describe("matrix rows and the VT backend", () => {
+	const row = (id: string, over: Partial<MatrixRow> = {}): MatrixRow => ({
+		id,
+		check: "automated",
+		reference_evidence: null,
+		...over,
+	});
+
+	test("engine-produced rows depend on the VT backend and app rows do not", () => {
+		expect(vtReason("upstream-vt", row("UPS-x"))).not.toBeNull();
+		expect(
+			vtReason("ghostty-baseline", row("GFB-a", { surface: "theme" })),
+		).not.toBeNull();
+		expect(
+			vtReason("ghostty-baseline", row("GFB-b", { surface: "menu" })),
+		).toBeNull();
+		expect(vtReason("entry-identity", row("EID-xtversion"))).not.toBeNull();
+		expect(vtReason("entry-identity", row("EID-yen-bin-dir"))).toBeNull();
+		expect(vtReason("entry-sessions", row("ESS-x"))).toBeNull();
+	});
+
+	test("a rule naming a row that does not exist fails", () => {
+		const sets = new Map<string, MatrixRow[]>([
+			["upstream-vt", [row("UPS-a")]],
+			["ghostty-baseline", [row("GFB-a", { surface: "theme" })]],
+			["entry-identity", [row("EID-da1")]],
+			["inventory-acceptance", [row("IAC-renderer-text")]],
+		]);
+		expect(vtRuleFindings(sets)).toContain(
+			"VT rule for entry-identity: EID-xtversion names no row",
+		);
+		sets.delete("upstream-vt");
+		expect(vtRuleFindings(sets)).toContain(
+			"VT rule for upstream-vt: no such matrix set",
+		);
+	});
+
+	test("coverage names the kind of test a row's evidence is", () => {
+		expect(
+			coverage(row("a", { reference_evidence: "tests/180-x.test.ts" })),
+		).toBe("offline-test");
+		expect(
+			coverage(
+				row("b", {
+					reference_evidence: "yen-terminal/overlays/macos/Tests/A.swift",
+				}),
+			),
+		).toBe("native-test");
+		expect(
+			coverage(row("c", { reference_evidence: "rebuild/rows/x.jsonl" })),
+		).toBe("reference-record");
+		expect(coverage(row("d"))).toBe("none");
+	});
+});
+
+test("every 57 finding lands in one bundle row", () => {
+	expect(bundlePart("unrecorded difference plist:Contents/Info.plist#A")).toBe(
+		"diff-info-plist",
+	);
+	expect(bundlePart("unrecorded difference content:Contents/MacOS/yen")).toBe(
+		"diff-linked-libraries",
+	);
+	expect(
+		bundlePart("unrecorded difference only-host:Contents/Resources/x"),
+	).toBe("diff-resource-paths");
+	expect(bundlePart("required resources: the host bundle did not pass")).toBe(
+		"diff-resource-paths",
+	);
+});

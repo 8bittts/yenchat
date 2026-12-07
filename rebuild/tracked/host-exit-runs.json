@@ -1,0 +1,393 @@
+{
+	"menu_edit": {
+		"engine_files_verified": 1303,
+		"engine_unchanged": true,
+		"file": "yen-terminal/overlays/macos/Sources/App/MainMenu.xib",
+		"from": "Check for Updates...",
+		"generated_menu_unchanged": true,
+		"nib_has_new_title": true,
+		"nib_has_old_title": false,
+		"receipt": [
+			"RAN|tracked-build|ReleaseLocal build through=67 files=649 marker=** BUILD SUCCEEDED ** errors=0 YEN=401/401 DockTilePlugin=11/11",
+			"RAN|tracked-build|unregistered bundles=2"
+		],
+		"restored": true,
+		"runs": 1,
+		"timing_limiter": "not measured",
+		"to": "Check for YEN Updates...",
+		"wall_seconds": 15
+	},
+	"plist_key": {
+		"exit_lines": [
+			"FAIL|host-exit|info plist: unrecorded difference plist:Contents/Info.plist#NSMicrophoneUsageDescription"
+		],
+		"key": "NSMicrophoneUsageDescription",
+		"receipt": [
+			"RAN|tracked-build|ReleaseLocal build through=67 files=649 marker=** BUILD SUCCEEDED ** errors=0 YEN=401/401 DockTilePlugin=11/11",
+			"RAN|tracked-build|unregistered bundles=2"
+		],
+		"restored": true
+	},
+	"signatures": {
+		"built_at": {
+			"host": "7e601bd",
+			"reference": "44849a1"
+		},
+		"host": [
+			{
+				"entitlements": {
+					"com.apple.security.automation.apple-events": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.cs.disable-library-validation": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.device.audio-input": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.get-task-allow": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.personal-information.photos-library": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.personal-information.speech-recognition": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74"
+				},
+				"flags": "adhoc,runtime",
+				"identifier": "com.yenchat.yen",
+				"path": "",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,runtime",
+				"identifier": "org.sparkle-project.Sparkle",
+				"path": "Contents/Frameworks/Sparkle.framework",
+				"requirement": "cdhash H\"<cdhash>\" or cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {
+					"com.apple.application-identifier": "sha256:234e931600354d4d15e35881c8fe9073712de6184d2b52be4c7ba29bed5e6b9f"
+				},
+				"flags": "adhoc,runtime",
+				"identifier": "Autoupdate-5555494467dcbc6056da3300b22db5f67fff8b2d",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+				"requirement": "cdhash H\"<cdhash>\" or cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,runtime",
+				"identifier": "org.sparkle-project.Sparkle.Updater",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+				"requirement": "cdhash H\"<cdhash>\" or cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,runtime",
+				"identifier": "org.sparkle-project.DownloaderService",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+				"requirement": "cdhash H\"<cdhash>\" or cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,runtime",
+				"identifier": "org.sparkle-project.InstallerLauncher",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+				"requirement": "cdhash H\"<cdhash>\" or cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,runtime",
+				"identifier": "com.yenchat.yen-dock-tile",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "btop",
+				"path": "Contents/Resources/bin/btop",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc",
+				"identifier": "com.apple.fastfetch",
+				"path": "Contents/Resources/bin/fastfetch",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "fd-51cbfabf476092ce",
+				"path": "Contents/Resources/bin/fd",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "a.out",
+				"path": "Contents/Resources/bin/lazygit",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "rg",
+				"path": "Contents/Resources/bin/rg",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "ya-f906d5b230c77879",
+				"path": "Contents/Resources/bin/ya",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "yazi-28c52168577f85f7",
+				"path": "Contents/Resources/bin/yazi",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "yen-pdfthumb",
+				"path": "Contents/Resources/bin/yen-pdfthumb",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "yen-svgthumb",
+				"path": "Contents/Resources/bin/yen-svgthumb",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "yen-vidthumb",
+				"path": "Contents/Resources/bin/yen-vidthumb",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			},
+			{
+				"entitlements": {},
+				"flags": "adhoc,linker-signed",
+				"identifier": "zmx",
+				"path": "Contents/Resources/bin/zmx",
+				"requirement": "cdhash H\"<cdhash>\"",
+				"signature": "adhoc",
+				"team": "none"
+			}
+		],
+		"reference": [
+			{
+				"entitlements": {
+					"com.apple.security.automation.apple-events": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.device.audio-input": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.personal-information.photos-library": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+					"com.apple.security.personal-information.speech-recognition": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74"
+				},
+				"flags": "runtime",
+				"identifier": "com.yenchat.yen",
+				"path": "",
+				"requirement": "identifier \"com.yenchat.yen\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "org.sparkle-project.Sparkle",
+				"path": "Contents/Frameworks/Sparkle.framework",
+				"requirement": "identifier \"org.sparkle-project.Sparkle\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "Autoupdate",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+				"requirement": "identifier Autoupdate and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "org.sparkle-project.Sparkle.Updater",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+				"requirement": "identifier \"org.sparkle-project.Sparkle.Updater\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "org.sparkle-project.DownloaderService",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+				"requirement": "identifier \"org.sparkle-project.DownloaderService\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "org.sparkle-project.InstallerLauncher",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+				"requirement": "identifier \"org.sparkle-project.InstallerLauncher\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "com.yenchat.yen-dock-tile",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin",
+				"requirement": "identifier \"com.yenchat.yen-dock-tile\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "btop",
+				"path": "Contents/Resources/bin/btop",
+				"requirement": "identifier btop and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "com.apple.fastfetch",
+				"path": "Contents/Resources/bin/fastfetch",
+				"requirement": "identifier \"com.apple.fastfetch\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "fd",
+				"path": "Contents/Resources/bin/fd",
+				"requirement": "identifier fd and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "lazygit",
+				"path": "Contents/Resources/bin/lazygit",
+				"requirement": "identifier lazygit and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "rg",
+				"path": "Contents/Resources/bin/rg",
+				"requirement": "identifier rg and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "ya",
+				"path": "Contents/Resources/bin/ya",
+				"requirement": "identifier ya and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "yazi",
+				"path": "Contents/Resources/bin/yazi",
+				"requirement": "identifier yazi and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "yen-pdfthumb",
+				"path": "Contents/Resources/bin/yen-pdfthumb",
+				"requirement": "identifier \"yen-pdfthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "yen-svgthumb",
+				"path": "Contents/Resources/bin/yen-svgthumb",
+				"requirement": "identifier \"yen-svgthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "yen-vidthumb",
+				"path": "Contents/Resources/bin/yen-vidthumb",
+				"requirement": "identifier \"yen-vidthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			},
+			{
+				"entitlements": {},
+				"flags": "runtime",
+				"identifier": "zmx",
+				"path": "Contents/Resources/bin/zmx",
+				"requirement": "identifier zmx and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+				"signature": "developer-id",
+				"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+			}
+		]
+	},
+	"test_file": {
+		"compiled": {
+			"DockTilePlugin": 11,
+			"YEN": 401,
+			"YENTests": 154,
+			"YENUITests": 8
+		},
+		"configuration": "Debug",
+		"exit_lines": [
+			"FAIL|host-exit|test list: YENTests: macos/Tests/NSPasteboardTests.swift is admitted but was not compiled"
+		],
+		"file": "macos/Tests/NSPasteboardTests.swift",
+		"marker": "** TEST BUILD SUCCEEDED **"
+	}
+}
