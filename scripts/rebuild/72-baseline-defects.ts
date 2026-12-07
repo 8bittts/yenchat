@@ -848,7 +848,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.sidebar-git-developer-tools-dialog",
 		links: ["BDF-app.first-prompt-developer-tools-dialog"],
 		notes:
-			"Guest probes of 1.313 with one pane, the first-prompt detect run by the committed CLI and a 90 s watch: with the default transient sidebar no dialog and no install request, in the home folder or in a folder with a .git directory; with the docked sidebar the dialog within about 6 s in either folder, and the unified log names six libxcselect install requests from git whose parent is the app. The git shim alone opened the dialog in 0.1 s and /usr/bin/true never; the fix's file tests alone answered no git (exit 1) and opened none. Fixed on main after 1.313: GitDrawerShellClient.run first asks DeveloperToolAvailability.gitIsInstalled, which tests files only (the target of /var/db/xcode_select_link, else the Command Line Tools, else Xcode) on every call, and tests/221-app-developer-tool-shims.test.ts fails when an automatic /usr/bin shim start skips it. The fixed app has not run in the guest yet; the fix ships with the next release, and the candidate must not open the dialog either.",
+			"Guest probes of 1.313 with one pane, the first-prompt detect run by the committed CLI and a 90 s watch: with the default transient sidebar no dialog and no install request, in the home folder or in a folder with a .git directory; with the docked sidebar the dialog within about 6 s in either folder, and the unified log names six libxcselect install requests from git whose parent is the app. The git shim alone opened the dialog in 0.1 s and /usr/bin/true never; the fix's file tests alone answered no git (exit 1) and opened none. Fixed on main after 1.313: GitDrawerShellClient.run first asks DeveloperToolAvailability.gitIsInstalled, which tests files only (the target of /var/db/xcode_select_link, else the Command Line Tools, else Xcode) on every call, and tests/221-app-developer-tool-shims.test.ts fails when an automatic /usr/bin shim start skips it. The fixed app ran in the guest as the tracked host build of main (ReleaseLocal, ad hoc signed, its executable holding the three developer-tools paths): with one pane in the home folder, in a folder with a .git directory, and there with the docked sidebar, it lived through each 90 s watch with a pane shell and a window, opened no dialog and logged no install request, while in the same sitting /usr/bin/true opened none, the git shim alone opened it, and 1.313 with the docked sidebar opened it again within about 7 s with six install requests from git whose parent is the app. The fix ships with the next release, and the candidate must not open the dialog either.",
 		owner: "_docs/16-rebuild.md",
 		shown_by: [
 			{
@@ -921,6 +921,44 @@ export const DEFECTS: Row[] = [
 				path: `${OVERLAY}/Features/GitDrawer/GitDrawerSnapshotService.swift`,
 				line: 86,
 				text: "guard developerToolsInstalled(),",
+			},
+			...["sg-built-home", "sg-built-repo", "sg-built-repo-sidebar"].flatMap(
+				(id): Proof[] =>
+					(
+						[
+							[["installer_seen"], false],
+							[["install_requests_from_app"], 0],
+							[["app", "source"], "built"],
+							[["app", "alive_at_end"], "yes"],
+							[["app", "pane_shell"], "yes"],
+							[["built", "fix_literals"], 3],
+						] as [string[], unknown][]
+					).map(
+						([keys, equals]): Proof => ({
+							kind: "field",
+							path: `${PROBES}/${id}.json`,
+							keys,
+							equals,
+						}),
+					),
+			),
+			{
+				kind: "field",
+				path: `${PROBES}/sg-release-repo-sidebar.json`,
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/sg-git.json`,
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/sg-control.json`,
+				keys: ["installer_seen"],
+				equals: false,
 			},
 		],
 		subject: "app",

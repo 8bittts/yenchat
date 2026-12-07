@@ -747,6 +747,54 @@
 			"probe": "python3",
 			"probe_exit": 1,
 			"sha256": "f2e998c1e4a8066033dc6db2e8d9c415395d98c627c04648c8a3745397d5ed64"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sg-built-home.json",
+			"probe": "app-home",
+			"probe_exit": 0,
+			"sha256": "fbd989cc3b6e7da68d88a05e45a7676dbbeb3856981409b254d3070ccf477e68"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sg-built-repo-sidebar.json",
+			"probe": "app-repo-sidebar",
+			"probe_exit": 0,
+			"sha256": "fb81d172aaa4c20edfbc17c10ecb15405c7494f1759396eb92871f40c0790052"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sg-built-repo.json",
+			"probe": "app-repo",
+			"probe_exit": 0,
+			"sha256": "03d90bd5c7348b65bbbbe24797c80380301ad49e2654835c133b6aeb991cde99"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sg-control.json",
+			"probe": "control",
+			"probe_exit": 0,
+			"sha256": "20021eb2fb28d7cd928c356d4d418533f53ed98f06a21acc1ddab7aa39493e7f"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.1,
+			"path": "rebuild/guest/probes/sg-git.json",
+			"probe": "git",
+			"probe_exit": 1,
+			"sha256": "afae1ae1aac568d4f3fd5afe5faa4723f389c092928439eb8e7038854b788f77"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 7.4,
+			"path": "rebuild/guest/probes/sg-release-repo-sidebar.json",
+			"probe": "app-repo-sidebar",
+			"probe_exit": 0,
+			"sha256": "62076e7a273604e00c374d277bb79739b9913455f1aa14681c5b49633069bbfc"
 		}
 	],
 	"runs": [
