@@ -59,11 +59,6 @@ export function collectMode(): void {
 	collect(dir, pins, {
 		inputs: argValue("--inputs") ?? null,
 		zigCache: realpathSync(needArg("--zig-cache")),
-		packageUrls: Object.fromEntries(
-			ref.engine.dependencies.flatMap((d) =>
-				d.hash && d.url ? [[d.hash, d.url]] : [],
-			),
-		),
 		zig: zigDir(),
 		scratch: realpathSync(needArg("--scratch")),
 		urls: {
