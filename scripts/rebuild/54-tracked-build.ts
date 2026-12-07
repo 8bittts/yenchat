@@ -539,16 +539,20 @@ export function withDropped(loaded: Loaded, path: string): Loaded {
 	};
 }
 
+/** The plan for this run: the committed plan, or with `--drop` one source taken out. */
+function planFor(drop: string | undefined): Loaded {
+	if (!drop) return loadPlan(REPO_ROOT);
+	if (process.argv.includes("--record"))
+		throw new Error("--drop is a scratch removal and cannot be recorded");
+	return withDropped(loadPlan(REPO_ROOT), drop);
+}
+
 function main(): void {
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
 	const drop = argValue("--drop");
-	if (drop && process.argv.includes("--record"))
-		throw new Error("--drop is a scratch removal and cannot be recorded");
-	const loaded = drop
-		? withDropped(loadPlan(REPO_ROOT), drop)
-		: loadPlan(REPO_ROOT);
+	const loaded = planFor(drop);
 	preflight(work, loaded);
 	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
 	const receipts: Receipt[] = [];

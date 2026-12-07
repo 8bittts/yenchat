@@ -291,6 +291,22 @@ export interface Ledger {
 	summary: Record<string, unknown>;
 }
 
+/** A responsibility with no tracked-host transfer, and a transfer that names no responsibility. */
+function transferFindings(
+	duties: DutyDef[],
+	transfer: Record<string, unknown>,
+): string[] {
+	const keys = new Set(duties.map((d) => d.key));
+	return [
+		...[...keys]
+			.filter((k) => !transfer[k])
+			.map((k) => `${k}|host|no tracked-host transfer recorded`),
+		...Object.keys(transfer)
+			.filter((k) => !keys.has(k))
+			.map((k) => `${k}|host|transfer names no responsibility`),
+	];
+}
+
 /** The whole ledger: rows, fatal findings and the per-producer receipt. */
 export function buildLedger(
 	duties: DutyDef[],
@@ -298,15 +314,7 @@ export function buildLedger(
 	src: DutySource,
 	transfer?: Record<string, { status: string; does: string; check: string }>,
 ): Ledger {
-	const fatal: string[] = [];
-	if (transfer) {
-		for (const d of duties)
-			if (!transfer[d.key])
-				fatal.push(`${d.key}|host|no tracked-host transfer recorded`);
-		for (const k of Object.keys(transfer))
-			if (!duties.some((d) => d.key === k))
-				fatal.push(`${k}|host|transfer names no responsibility`);
-	}
+	const fatal = transfer ? transferFindings(duties, transfer) : [];
 	const keys = duties.map((d) => d.key);
 	for (const key of requiredKeys)
 		if (!keys.includes(key))
