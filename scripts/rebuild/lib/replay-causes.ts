@@ -1,8 +1,10 @@
 // Why the two VT cores differ on a replayed stream, and the host comparisons
 // replay cannot settle (`_docs/16-rebuild.md` → VT core replay). Each cause
 // names the streams and difference kinds it explains and a source: an
-// upstream-vt row (VTC-*) or a host-side setting. 76-vt-replay.ts fails when a
-// cause matches no observed difference, so a stale cause cannot stay.
+// upstream-vt row (VTC-*) or a host-side setting, and the number of
+// differences it explains. 76-vt-replay.ts fails when a cause matches no
+// observed difference or another number of them, so a stale cause cannot stay
+// and a new difference cannot hide behind an old cause.
 
 import type { Row } from "../../lib/rebuild-data";
 import type { DifferenceKind } from "./replay-compare";
@@ -13,6 +15,8 @@ export interface Cause {
 	kinds: DifferenceKind[];
 	/** Only differences whose position matches. */
 	where?: RegExp;
+	/** How many differences of the committed run it explains; another count fails the generator. */
+	differences: number;
 	source: string;
 	explanation: string;
 }
@@ -29,6 +33,7 @@ export const CAUSES: Cause[] = [
 			"cell-attributes",
 			"cell-missing",
 		],
+		differences: 44,
 		source: "VTC-b3210e27a30e",
 		explanation:
 			"ED2 while a command's output runs (OSC 133;C) does not scroll the screen into scrollback in the reference; released 1.0.2 does, so the candidate keeps the erased screen as scrollback rows. The same stream at an idle prompt (clear-without-command) is equal.",
@@ -37,6 +42,7 @@ export const CAUSES: Cause[] = [
 		id: "kitty-chunk-storage-limit",
 		streams: ["kitty-storage-limit"],
 		kinds: ["reply-changed", "reply-extra", "reply-missing", "kitty"],
+		differences: 1,
 		source: "VTC-7e87c995ddfc, VTC-dd63f6986ebf",
 		explanation:
 			"The reference checks every chunk of a chunked Kitty load against the storage limit and answers ENOMEM; released 1.0.2 checks only the finished load and answers EINVAL. A single-chunk load over the limit (the same stream) and a chunked load whose first chunk passes the limit (kitty-first-chunk-limit) get ENOMEM from both.",

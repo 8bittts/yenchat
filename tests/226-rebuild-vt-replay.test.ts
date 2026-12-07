@@ -11,6 +11,7 @@ import {
 	machinePrivacyContext,
 	privacyFindings,
 } from "../scripts/lib/rebuild-data";
+import { currentBindings } from "../scripts/rebuild/lib/replay-bindings";
 import {
 	CHUNKINGS,
 	chunkOps,
@@ -18,9 +19,11 @@ import {
 	lexStates,
 } from "../scripts/rebuild/lib/replay-chunk";
 import {
+	type Cell,
 	compareStates,
 	describe as describeDifference,
 	type State,
+	type Row as StateRow,
 } from "../scripts/rebuild/lib/replay-compare";
 import {
 	CONFIGS,
@@ -30,6 +33,7 @@ import {
 import {
 	analyze,
 	type CoreRun,
+	FIELD_PROBES,
 	OPEN_ROWS_FILE,
 	ROWS_FILE,
 	RUN_RECORD,
@@ -273,6 +277,7 @@ describe("committed record", () => {
 				id: "planted",
 				streams: ["tabs"],
 				kinds: ["cell-text"],
+				differences: 1,
 				source: "none",
 				explanation: "planted",
 			},
@@ -313,5 +318,458 @@ describe("committed record", () => {
 			privacyFindings(readFileSync(join(ROOT, path), "latin1"), path, ctx),
 		);
 		expect(findings).toEqual([]);
+	});
+});
+
+const firstCell = (s: State) => (s.rows[1] as StateRow).c[0] as Cell;
+
+describe("every compared field", () => {
+	const cases: [string, (s: State) => void, string][] = [
+		[
+			"size",
+			(s) => {
+				s.size = [5, 2];
+			},
+			"size|size",
+		],
+		[
+			"cursor position",
+			(s) => {
+				s.cursor[0] = 2;
+			},
+			"cursor|cursor",
+		],
+		[
+			"pending wrap",
+			(s) => {
+				s.cursor[2] = 1;
+			},
+			"cursor|cursor",
+		],
+		[
+			"cursor visibility",
+			(s) => {
+				s.cursor[3] = 0;
+			},
+			"cursor|cursor",
+		],
+		[
+			"active screen",
+			(s) => {
+				s.screen = 1;
+			},
+			"screen|screen",
+		],
+		[
+			"scrollback count",
+			(s) => {
+				s.scrollback = 2;
+			},
+			"scrollback|scrollback",
+		],
+		[
+			"Kitty keyboard flag",
+			(s) => {
+				s.kitty_keyboard = 5;
+			},
+			"flags|kitty_keyboard",
+		],
+		[
+			"mouse tracking",
+			(s) => {
+				s.mouse_tracking = 1;
+			},
+			"flags|mouse_tracking",
+		],
+		[
+			"parser state",
+			(s) => {
+				s.ground = 0;
+			},
+			"flags|ground",
+		],
+		[
+			"processing error",
+			(s) => {
+				s.processing_error = 1;
+			},
+			"flags|processing_error",
+		],
+		[
+			"title",
+			(s) => {
+				s.title = "t";
+			},
+			"title|title",
+		],
+		[
+			"working directory",
+			(s) => {
+				s.pwd = "p";
+			},
+			"pwd|pwd",
+		],
+		[
+			"dynamic color",
+			(s) => {
+				s.colors[1] = "#010203";
+			},
+			"colors|colors",
+		],
+		[
+			"default palette",
+			(s) => {
+				s.palette_default_sha256 = "1".repeat(64);
+			},
+			"palette|palette_default_sha256",
+		],
+		[
+			"palette entry",
+			(s) => {
+				s.palette["1"] = "#102030";
+			},
+			"palette|palette",
+		],
+		[
+			"Kitty image",
+			(s) => {
+				s.kitty = { images: [{ id: 1 }], placements: [] };
+			},
+			"kitty|kitty",
+		],
+		[
+			"pen",
+			(s) => {
+				s.pen = STYLE_BOLD;
+			},
+			"pen|pen",
+		],
+		[
+			"mode",
+			(s) => {
+				s.modes["?25"] = 0;
+			},
+			"modes|mode ?25",
+		],
+		[
+			"mode one side lacks",
+			(s) => {
+				s.modes["?2004"] = 1;
+			},
+			"modes|mode ?2004",
+		],
+		[
+			"event",
+			(s) => {
+				s.events[0] = "query:da2";
+			},
+			"events|event 0",
+		],
+		["extra event", (s) => void s.events.push("bell"), "events|event 1"],
+		[
+			"row flag",
+			(s) => {
+				(s.rows[1] as StateRow).f[0] = 1;
+			},
+			"row-flags|row 1",
+		],
+		[
+			"cell width",
+			(s) => {
+				firstCell(s)[2] = 1;
+			},
+			"cell-width|row 1 col 0",
+		],
+		[
+			"cell background",
+			(s) => {
+				firstCell(s)[7] = "p4";
+			},
+			"cell-style|row 1 col 0",
+		],
+		[
+			"cell link",
+			(s) => {
+				firstCell(s)[4] = "https://example.com";
+			},
+			"cell-link|row 1 col 0",
+		],
+		[
+			"protected cell",
+			(s) => {
+				firstCell(s)[5] = 1;
+			},
+			"cell-attributes|row 1 col 0",
+		],
+		[
+			"cell semantic content",
+			(s) => {
+				firstCell(s)[6] = 2;
+			},
+			"cell-attributes|row 1 col 0",
+		],
+		[
+			"cell one side lacks",
+			(s) =>
+				void (s.rows[2] as StateRow).c.push([
+					3,
+					"z",
+					0,
+					null,
+					null,
+					0,
+					0,
+					null,
+				]),
+			"cell-missing|row 2 col 3",
+		],
+		[
+			"reply byte of the same length",
+			(s) => {
+				s.replies = Buffer.from("\x1b[?62;22;53c").toString("hex");
+			},
+			"reply-changed|reply byte 10",
+		],
+	];
+	for (const [name, edit, expected] of cases)
+		test(`a changed ${name} is the one difference ${expected}`, () => {
+			expect(lines("s", mutate(edit))).toEqual([`s|whole|${expected}`]);
+		});
+
+	test("two drivers that printed a state and exited differently differ by exit status", () => {
+		expect(
+			compareStates(
+				{ exit: 0, state: fixture() },
+				{ exit: 3, state: fixture() },
+			).map((d) => describeDifference("s", "whole", d)),
+		).toEqual(["s|whole|exit|driver"]);
+	});
+});
+
+describe("record rules", () => {
+	const problems = (edit: (r: RunRecord) => void) => {
+		const rec = record();
+		edit(rec);
+		return analyze(rec, undefined, currentBindings(ROOT)).problems;
+	};
+	const state = (
+		r: RunRecord,
+		core: "reference" | "candidate",
+		stream: string,
+	) => {
+		const s = r.cores[core][stream]?.state;
+		if (!s) throw new Error(`${core} has no state for ${stream}`);
+		return s;
+	};
+
+	test("the committed record is of this tree's driver, release and reference commits", () => {
+		expect(
+			analyze(record(), undefined, currentBindings(ROOT)).problems,
+		).toEqual([]);
+	});
+
+	const foreign: [string, (r: RunRecord) => void][] = [
+		[
+			"driver source",
+			(r) => {
+				r.driver_sha256 = "0".repeat(64);
+			},
+		],
+		[
+			"release archive",
+			(r) => {
+				r.candidate.xcframework_sha256 = "0".repeat(64);
+			},
+		],
+		[
+			"release SHA256SUMS",
+			(r) => {
+				r.candidate.sha256sums_sha256 = "0".repeat(64);
+			},
+		],
+		[
+			"release version",
+			(r) => {
+				r.candidate.header_version = "9.9.9";
+			},
+		],
+		[
+			"engine commit",
+			(r) => {
+				r.reference.engine_commit = "0".repeat(40);
+			},
+		],
+		[
+			"app commit",
+			(r) => {
+				r.reference.app_commit = "0".repeat(40);
+			},
+		],
+	];
+	for (const [name, edit] of foreign)
+		test(`a record of another ${name} is stale`, () => {
+			expect(problems(edit)).toEqual([
+				`the record's ${name} is not this tree's; rerun --run`,
+			]);
+		});
+
+	test("a driver that defines the other library's functions fails", () => {
+		expect(
+			problems((r) => {
+				r.reference.driver_defined = { ghostty: 209, yen: 0 };
+			}),
+		).toEqual([
+			"the reference driver does not define only the reference library's functions",
+		]);
+		expect(
+			problems((r) => {
+				r.candidate.driver_defined = { ghostty: 209, yen: 3 };
+			}),
+		).toEqual([
+			"the candidate driver does not define only the release library's functions",
+		]);
+	});
+
+	test("reference inputs outside the app engine fail", () => {
+		expect(
+			problems((r) => {
+				r.reference.inputs_in_app_engine = 0;
+			}),
+		).toEqual([
+			"the reference inputs are not files of the app engine plus library-only files",
+		]);
+		expect(
+			problems((r) => {
+				(r.reference.library_only_inputs as string[]).push(
+					"src/terminal/Screen.zig",
+				);
+				r.reference.inputs = Number(r.reference.inputs) + 1;
+			}),
+		).toEqual([
+			"src/terminal/Screen.zig: a terminal source the app engine did not compile",
+		]);
+	});
+
+	test("the same core on both sides fails, because no cause is observed", () => {
+		const found = problems((r) => {
+			r.cores.reference = r.cores.candidate;
+		});
+		expect(found.length).toBeGreaterThan(0);
+		for (const p of found)
+			expect(p).toMatch(/^cause .* matches no observed difference$/);
+	});
+
+	test("a difference with no cause fails", () => {
+		const bare = analyze(record(), []);
+		expect(bare.summary.unexplained).toBeGreaterThan(0);
+		expect(bare.problems.length).toBe(bare.summary.unexplained);
+		for (const p of bare.problems) expect(p).toMatch(/^no cause for /);
+	});
+
+	test("one more difference in a stream that has a cause fails on the count", () => {
+		const found = problems((r) => {
+			const ref = state(r, "reference", "clear-at-prompt");
+			const cand = state(r, "candidate", "clear-at-prompt");
+			const last = cand.size[0] - 1;
+			const y = cand.rows.findIndex(
+				(row, i) =>
+					!row.c.some((c) => c[0] === last) &&
+					ref.rows[i] !== undefined &&
+					!(ref.rows[i] as StateRow).c.some((c) => c[0] === last),
+			);
+			(cand.rows[y] as StateRow).c.push([last, "Z", 0, null, null, 0, 0, null]);
+		});
+		expect(found).toEqual([
+			"cause clear-while-command-runs explains 45 differences, and its entry says 44",
+		]);
+	});
+
+	test("a key cell that differs fails the key matrix row", () => {
+		const found = problems((r) => {
+			(r.keys.candidate[0] as string[])[0] = "00";
+		});
+		expect(found.length).toBe(1);
+		expect(found[0]).toMatch(/^VRO-key-matrix-library: \d+ cells, 1 differing/);
+	});
+
+	test("key settings of another list make the record stale", () => {
+		expect(
+			problems((r) => {
+				r.keys.configs[0] = "other";
+			}),
+		).toEqual([
+			"the key matrix events or settings are not lib/replay-keys.ts's; rerun --run",
+		]);
+	});
+
+	test("a core that reports no hold fails the synchronized-output row", () => {
+		const found = problems((r) => {
+			const s = state(r, "candidate", "synchronized-output");
+			s.events = s.events.filter((e) => !e.startsWith("render-hold:"));
+		});
+		expect(found).toContain(
+			"VRO-synchronized-output-library: candidate lacks render-hold:on; candidate lacks render-hold:off",
+		);
+	});
+
+	test("a driver run that does not exit 0 fails within the core and the exit row", () => {
+		const found = problems((r) => {
+			(r.cores.candidate.tabs as CoreRun).exits.byte = 3;
+		});
+		expect(found).toContain("within one core: candidate|tabs|byte|exit|3");
+		expect(found.some((p) => p.startsWith("VRO-exit-status-library: "))).toBe(
+			true,
+		);
+	});
+
+	test("every compared field is left set by a stream in each core, and a field no stream sets fails", () => {
+		const blank: [string, (s: State) => void][] = [
+			[
+				"a pending wrap",
+				(s) => {
+					s.cursor[2] = 0;
+				},
+			],
+			[
+				"Kitty keyboard flags",
+				(s) => {
+					s.kitty_keyboard = 0;
+				},
+			],
+			[
+				"the parser outside ground",
+				(s) => {
+					s.ground = 1;
+				},
+			],
+			[
+				"a pen",
+				(s) => {
+					s.pen = null;
+				},
+			],
+			[
+				"a palette entry",
+				(s) => {
+					s.palette = {};
+				},
+			],
+			[
+				"a protected cell",
+				(s) => {
+					for (const row of s.rows) for (const c of row.c) c[5] = 0;
+				},
+			],
+		];
+		expect(FIELD_PROBES.length).toBe(25);
+		for (const [name, edit] of blank)
+			expect(
+				problems((r) => edit(state(r, "candidate", "final-state"))),
+			).toContain(`candidate: no stream leaves ${name}`);
+		expect(
+			problems((r) => {
+				state(r, "reference", "modes-left-set").modes["?2004"] = 0;
+			}),
+		).toContain("reference: mode ?2004 has one value in every stream");
 	});
 });

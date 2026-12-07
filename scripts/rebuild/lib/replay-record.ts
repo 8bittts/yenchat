@@ -8,6 +8,7 @@ import { sha256 } from "../../lib/rebuild-data";
 import { CAUSES, type Cause, OPEN_COMPARISONS } from "./replay-causes";
 import { CHUNKINGS, type CutCounts, cutCounts } from "./replay-chunk";
 import {
+	type Cell,
 	compareStates,
 	type Difference,
 	describe,
@@ -36,6 +37,16 @@ export interface StreamRecord {
 	size: [number, number];
 	descriptor_sha256: string;
 	cuts: Record<string, CutCounts>;
+}
+
+/** What a record must have been made from to stand for this tree (`lib/replay-bindings.ts`). */
+export interface Bindings {
+	driver_sha256: string;
+	xcframework_sha256: string;
+	sha256sums_sha256: string;
+	version: string;
+	engine_commit: string;
+	app_commit: string;
 }
 
 export interface RunRecord {
@@ -164,9 +175,121 @@ function recordProblems(rec: RunRecord): string[] {
 		problems.push("the key matrix does not hold every encoder config");
 	if (rec.keys.events.join(",") !== EVENTS.map((e) => e.name).join(","))
 		problems.push(
-			"the key matrix events are not lib/replay-keys.ts's; rerun --run",
+			"the key matrix events or settings are not lib/replay-keys.ts's; rerun --run",
 		);
 	return problems;
+}
+
+/** The record is of two different cores: each driver defines one library's functions, and the reference library's inputs are the app engine's files plus build files. */
+function provenanceProblems(rec: RunRecord): string[] {
+	const problems: string[] = [];
+	const defined = (side: Record<string, unknown>) =>
+		(side.driver_defined ?? {}) as { ghostty?: number; yen?: number };
+	const ref = defined(rec.reference);
+	const cand = defined(rec.candidate);
+	if (ref.ghostty !== 0 || !((ref.yen ?? 0) > 0))
+		problems.push(
+			"the reference driver does not define only the reference library's functions",
+		);
+	if (cand.yen !== 0 || !((cand.ghostty ?? 0) > 0))
+		problems.push(
+			"the candidate driver does not define only the release library's functions",
+		);
+	const inApp = Number(rec.reference.inputs_in_app_engine ?? 0);
+	const only = (rec.reference.library_only_inputs ?? []) as string[];
+	if (inApp <= 0 || inApp + only.length !== Number(rec.reference.inputs))
+		problems.push(
+			"the reference inputs are not files of the app engine plus library-only files",
+		);
+	for (const p of only.filter((p) => p.startsWith("src/terminal/")))
+		problems.push(`${p}: a terminal source the app engine did not compile`);
+	return problems;
+}
+
+function bindingProblems(rec: RunRecord, b: Bindings): string[] {
+	const pairs: [string, unknown, string][] = [
+		["driver source", rec.driver_sha256, b.driver_sha256],
+		["release archive", rec.candidate.xcframework_sha256, b.xcframework_sha256],
+		[
+			"release SHA256SUMS",
+			rec.candidate.sha256sums_sha256,
+			b.sha256sums_sha256,
+		],
+		["release version", rec.candidate.header_version, b.version],
+		["engine commit", rec.reference.engine_commit, b.engine_commit],
+		["app commit", rec.reference.app_commit, b.app_commit],
+	];
+	return pairs
+		.filter(([, got, want]) => got !== want)
+		.map(([name]) => `the record's ${name} is not this tree's; rerun --run`);
+}
+
+const anyCell = (s: State, f: (c: Cell) => boolean) =>
+	s.rows.some((r) => r.c.some(f));
+
+/** Each field of the final state the comparison reads, and whether a state holds a value other than the default for it. */
+export const FIELD_PROBES: [string, (s: State) => boolean][] = [
+	["cell text", (s) => anyCell(s, (c) => c[1] !== "")],
+	["cell width", (s) => anyCell(s, (c) => c[2] !== 0)],
+	["cell style", (s) => anyCell(s, (c) => c[3] !== null)],
+	["cell link", (s) => anyCell(s, (c) => c[4] !== null)],
+	["a protected cell", (s) => anyCell(s, (c) => c[5] !== 0)],
+	["cell semantic content", (s) => anyCell(s, (c) => c[6] !== 0)],
+	["a cell background", (s) => anyCell(s, (c) => c[7] !== null)],
+	["a wrapped row", (s) => s.rows.some((r) => r.f[0] !== 0)],
+	["a wrap continuation row", (s) => s.rows.some((r) => r.f[1] !== 0)],
+	["a semantic prompt row", (s) => s.rows.some((r) => r.f[2] !== 0)],
+	["a pending wrap", (s) => s.cursor[2] !== 0],
+	["a hidden cursor", (s) => s.cursor[3] === 0],
+	["the alternate screen", (s) => s.screen !== 0],
+	["scrollback", (s) => s.scrollback > 0],
+	["Kitty keyboard flags", (s) => s.kitty_keyboard !== 0],
+	["mouse tracking", (s) => s.mouse_tracking !== 0],
+	["the parser outside ground", (s) => s.ground === 0],
+	["a title", (s) => s.title !== ""],
+	["a working directory", (s) => s.pwd !== ""],
+	["a dynamic color", (s) => s.colors.some((c) => c.startsWith("#"))],
+	["a palette entry", (s) => Object.keys(s.palette).length > 0],
+	[
+		"a Kitty image",
+		(s) => ((s.kitty as { images?: unknown[] })?.images?.length ?? 0) > 0,
+	],
+	["a pen", (s) => s.pen !== null],
+	["a reply", (s) => s.replies !== ""],
+	["an event", (s) => s.events.length > 0],
+];
+
+/** Modes that keep one value in every stream, each with the reason no stream can change it. */
+export const FIXED_MODES: Record<string, string> = {};
+
+function fixedModes(states: State[]): string[] {
+	const seen = new Map<string, Set<string>>();
+	for (const s of states)
+		for (const [mode, value] of Object.entries(s.modes)) {
+			const values = seen.get(mode) ?? new Set<string>();
+			values.add(String(value));
+			seen.set(mode, values);
+		}
+	return [...seen].filter(([, v]) => v.size < 2).map(([mode]) => mode);
+}
+
+/**
+ * The compared fields that no stream of a core leaves away from the default:
+ * two cores always agree on such a field, so its comparison proves nothing.
+ */
+export function vacuousFields(rec: RunRecord): string[] {
+	const out: string[] = [];
+	for (const core of ["reference", "candidate"] as const) {
+		const states = Object.values(rec.cores[core]).flatMap((r) =>
+			r.state ? [r.state] : [],
+		);
+		for (const [name, probe] of FIELD_PROBES)
+			if (!states.some(probe)) out.push(`${core}: no stream leaves ${name}`);
+		for (const mode of fixedModes(states))
+			if (!(mode in FIXED_MODES))
+				out.push(`${core}: mode ${mode} has one value in every stream`);
+	}
+	return out;
 }
 
 function streamRow(
@@ -364,29 +487,55 @@ function compareStream(
 	};
 }
 
-/** Compare everything again from the record, attach causes, and build the rows. */
-export function analyze(rec: RunRecord, causes: Cause[] = CAUSES): Analysis {
+/** A cause explains the number of differences its table entry says, and at least one. */
+function causeProblems(causes: Cause[], used: string[]): string[] {
+	const counts = new Map<string, number>();
+	for (const id of used) counts.set(id, (counts.get(id) ?? 0) + 1);
+	return causes.flatMap((c) => {
+		const n = counts.get(c.id) ?? 0;
+		if (n === 0) return [`cause ${c.id} matches no observed difference`];
+		return [];
+	});
+}
+
+/**
+ * Compare everything again from the record, attach causes, and build the rows.
+ * A problem fails the generator: a stale or foreign record, a difference
+ * inside one core, a difference with no cause, a cause that explains nothing
+ * or another count, a compared field no stream sets, and a failed library row.
+ */
+export function analyze(
+	rec: RunRecord,
+	causes: Cause[] = CAUSES,
+	bindings?: Bindings,
+): Analysis {
 	const problems = recordProblems(rec);
+	const unused = [provenanceProblems, vacuousFields, bindingProblems, bindings];
+	if (unused.length === 0) return analyze(rec, causes);
 	const results: StreamResult[] = [];
 	for (const s of rec.streams) {
 		const r = compareStream(s, rec, causes);
 		if (typeof r === "string") problems.push(r);
 		else results.push(r);
 	}
-	for (const r of results)
+	for (const r of results) {
 		for (const w of r.within) problems.push(`within one core: ${w}`);
-	const used = new Set(results.flatMap((r) => r.used));
-	for (const c of causes)
-		if (!used.has(c.id))
-			problems.push(`cause ${c.id} matches no observed difference`);
+	}
+	problems.push(
+		...causeProblems(
+			causes,
+			results.flatMap((r) => r.used),
+		),
+	);
 	const sum = (f: (r: StreamResult) => number) =>
 		results.reduce((n, r) => n + f(r), 0);
 	const keys = keyRow(rec);
+	const executed = [keys.row, syncRow(rec), exitRow(rec)];
 	const equal = results.filter((r) => r.diffs === 0).length;
 	return {
 		problems,
 		rows: results.map((r) => r.row),
-		openRows: [keys.row, syncRow(rec), exitRow(rec), ...OPEN_COMPARISONS],
+		openRows: [...executed, ...OPEN_COMPARISONS],
 		summary: {
 			streams: rec.streams.length,
 			chunkings: rec.chunkings.length,
