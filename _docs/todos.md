@@ -394,7 +394,7 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Use a reversible schema or a tested recovery path before shipping a state change.
   Hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions until the observation window ends, because an older app rejects a newer version.
   Evidence: an in-place replacement of 1.313 by the ad hoc candidate and back keeps a live session, and 1.313 reattaches after the candidate wrote its owner record, zmx copy and preferences (`sv-upgrade`, `sv-upgrade-kill`).
-  The candidate restores no saved window state and attaches only at the orphan reaper's first sweep, 31 s after launch.
+  The ad hoc candidate restores no saved window state and holds a client only at the orphan reaper's first sweep, about 30 s after launch; the cause is not established, and a candidate signed with the release identity must repeat `sv-upgrade` before this box closes.
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
   The operator starts the release by typing `/update-yen`, and that run is the first of the updated skill.
   Treat it as a test: stop on a skipped step, an empty receipt or a warning with no explanation, and confirm it asked every open baseline decision.

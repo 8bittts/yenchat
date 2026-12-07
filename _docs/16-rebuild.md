@@ -1471,14 +1471,25 @@ Each transition samples the app, the zmx daemon, the pane shell, the zmx client 
 Each launch runs 40 s before the next transition, past the orphan reaper's first sweep.
 The client is a process named `zmx` or `zmx-<16 hex>` whose arguments attach the session; the `/usr/bin/login` wrapper that also names the session is not a client.
 
-A transition holds when the daemon and the shell keep their PID and start, the trap answers the same digest from the same PID, the counter never restarts and never pauses more than 5 s, the relaunched app runs the pinned executable, and a client runs under it that was absent while no app ran.
+A transition holds when the daemon and the shell keep their PID and start, the trap answers the same digest from the same PID before the app ends and again after the relaunch, the counter never restarts and never pauses more than 5 s, the relaunched app runs the pinned executable, and a client runs under it that was absent while no app ran.
+A start is the `lstart` of `ps` in whole seconds after the run's first launch.
+The executable digest is of the file at the app's path while the sampled PID runs from that path, and the bundle is replaced only while no YEN process runs.
 The negative control `sv-killed` ends the recorded daemon before the relaunch and must fail by the daemon, shell, trap and counter facts.
-`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and `root.json`, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
+`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and `root.json`, an app that did not end by the planned method, a daemon ended outside the plan, samples out of order, a launch with no restore decision, a record that is not an executed run, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
+A transition whose proof lacks a fact gets a finding and no rows.
+The restore decision and the client wait of a record are raw observations that no offline rule recomputes.
+A run needs `--forbid` with the guest host's user and host names, and the offline modes take it as an option.
 The `29` probe readers skip a record by its `kind`, and `96` and `49` select records by their own fields and file names.
 
 The four runs hold every transition: `sv-same` (1.313 to 1.313 by quit and by kill), `sv-upgrade` (to the candidate and back, by quit), `sv-upgrade-kill` (the same, by kill), and `sv-killed` fails as declared.
-1.313 reattaches within 2 s after either end, and AppKit logs `hasPersistentStateToRestore=1` at each of its relaunches.
-The candidate restores no saved window state (AppKit logs `hasPersistentStateToRestore=0`) and attaches 31 s after launch, through the orphan reaper's first sweep; it attaches through the session's own `zmx` copy, not its own.
+In its four relaunches 1.313 holds a client at the first or second one-second poll, and AppKit logs `hasPersistentStateToRestore=1` each time.
+In its two launches over a live session the candidate holds a client only after 31 one-second polls, and AppKit logs `hasPersistentStateToRestore=0` both times, so it restores no saved window state.
+That wait matches the orphan reaper's first sweep, which runs 30 s after launch and reopens stranded sessions (`PersistentSessionReaper.launchSettle`).
+The candidate attaches through the session's own `zmx` copy, not its own.
+Each wait is one run per transition at a one-second poll, so these are observations of this guest and not a latency budget.
+The cause of the missing restore is not established.
+AppKit keeps the state behind its `com.apple.appkit.restoration_storage` service, no snapshot finds a saved-state file under the home, and 1.313 finds its state again after the rollback, so the store may be bound to the signing identity, which the ad hoc candidate does not share with 1.313.
+A candidate signed with the release identity must repeat `sv-upgrade` before the missing restore counts for or against the cutover.
 The candidate adds its own `zmx-<hex>` copy to `~/.local/state/yen/zmx/bin` and the `NSWindowLastPosition` key, and changes the owner record, the zmx logs and `persistentSessionReaperLastSweep`; 1.313 reattaches after the rollback with these files in place.
 
 The candidate is ad hoc signed and is not the release identity, so neither macOS grants nor Sparkle run, and Gatekeeper rejects it.
@@ -1487,8 +1498,8 @@ Each run uses one window with one pane, Setup Assistant stays in front, no perso
 ```bash
 bun scripts/rebuild/39-guest-survival.ts --run sv-same --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
 bun scripts/rebuild/39-guest-survival.ts --run sv-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
-bun scripts/rebuild/39-guest-survival.ts --forbid <ssh-user>,<host>
-bun scripts/rebuild/39-guest-survival.ts --check --forbid <ssh-user>,<host>
+bun scripts/rebuild/39-guest-survival.ts
+bun scripts/rebuild/39-guest-survival.ts --check
 ```
 
 ### Unregister runs
