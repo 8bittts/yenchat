@@ -1790,6 +1790,58 @@ bun scripts/rebuild/59-unregister-runs.ts --record --script <24|27|82> --log <ru
 bun scripts/rebuild/59-unregister-runs.ts --check
 ```
 
+### Rollback archive
+
+`07-rollback-archive.ts` keeps every build input of 1.313 in one folder outside the repository and rebuilds the app and zmx from that folder alone, with no network.
+`--collect` fills an empty folder, accepts each item only by its pin and writes the manifest `rebuild/build/rollback/archive.json` with the size, SHA-256 and executable bit of each file; the archive carries a copy as `MANIFEST.json`.
+The archive holds 66 files, 779 MB:
+
+| Item | Files | Accepted by |
+|------|-------|-------------|
+| The app commit as a bare repository with that one commit | 1 | Its commit hash and `git fsck` |
+| Engine and zmx archives, release record, Sparkle public key, vendored tools with their version files | 19 | The SHA-256 in `declared-inputs.json` |
+| Zig packages of the engine and zmx | 42 | The hash Zig computes from the content, as `build.zig.zon` pins it |
+| Sparkle at its pinned revision, and its binary artifact | 2 | The commit hash; the checksum `Package.swift` declares at that revision |
+| The Zig installation | 1 | The version it reports, because the repository pins no digest of Zig |
+| The published, signed 1.313 DMG | 1 | The SHA-256 of the release record |
+
+The DMG is the previous signed artifact, and the vendored zmx is the session client that 1.313 bundles.
+The manifest only names what the archive cannot hold, each with its version and reason:
+- Xcode and its SDK, which Apple serves to signed-in developers only and whose license allows no copy to be passed on;
+- macOS, which the build runs on, with its `git`;
+- `msgfmt`, `msgunfmt`, `node` and `python3` from Homebrew, which load libraries from their own installations;
+- bun, which runs the builder in this repository.
+
+The build checks the Xcode and SDK build numbers and the digest of each host tool, so it stops on a Mac that has others.
+
+`--build` verifies the archive against the manifest before it creates a root, then starts the builder itself under `sandbox-exec`, so every process of the build inherits the profile.
+The profile denies the network, the lookup of `nsurlsessiond` and of Xcode's source-control services, and every read and write under the home folder, `/private/tmp` and `/Users/Shared`, except the archive, the builder's own files and the work folder.
+Before the first step, `curl`, `zig fetch` and a Swift package fetch fail inside the profile because no host resolves, and each works outside it.
+The operator's DerivedData, Zig, Swift package and Xcode caches and the engine mirrors and vendored tools of the checkouts answer `EPERM` inside the profile and list their entries outside it.
+The root's seven package caches are empty before the archive fills them, and the engine and zmx unpack the 40 and 42 packages that `audit-a.json` lists.
+The per-user cache folder stays readable, because Xcode keeps its SDK and plug-in caches there; a service that launchd starts does not inherit the profile.
+
+The steps are those of `24-clean-root.ts`, with these differences:
+- macOS refuses a sandbox inside another, so Xcode cannot resolve a package or expand a Swift macro under the profile until its own nested sandboxes are off; the root's `xcodebuild` passes the four settings that turn them off.
+- `git` in the root's home reads Sparkle's URL from the packed repository, and SwiftPM takes the artifact from the root's cache after it checks the checksum.
+- The Zig packages are copied into the empty caches in the form `zig build` writes; `zig fetch` writes another form, which `zig build` refuses with a hash mismatch.
+
+`--controls` runs `--build` on three changed copies of the archive, and each fails before a root exists, for its own reason: a removed Zig package, one flipped bit in the zmx archive, and an added package the manifest does not list.
+`--check` judges the manifest, the build record, the comparison and the controls against the pins the tree holds, and needs no archive (`tests/244-rebuild-rollback-archive.test.ts`, `244-rebuild-rollback-judgment.test.ts`, `244-rebuild-rollback-records.test.ts`).
+`--verify` checks an archive against the manifest, so run it on each copy of the archive.
+
+```bash
+bun scripts/rebuild/07-rollback-archive.ts --collect <empty dir> --zig-cache <dir> --scratch <empty dir> --inputs <dir>
+bun scripts/rebuild/07-rollback-archive.ts --verify <archive dir>
+bun scripts/rebuild/07-rollback-archive.ts --build --archive <archive dir> --work <dir> --name a
+bun scripts/rebuild/07-rollback-archive.ts --snapshot offline --work <dir> --name a
+bun scripts/rebuild/07-rollback-archive.ts --remove --work <dir> --name a
+bun scripts/rebuild/07-rollback-archive.ts --snapshot release --work <dir> --archive <archive dir>
+bun scripts/rebuild/07-rollback-archive.ts --compare --work <dir>
+bun scripts/rebuild/07-rollback-archive.ts --controls --archive <archive dir> --work <dir>
+bun scripts/rebuild/07-rollback-archive.ts --check
+```
+
 ## zmx and linked engines
 
 zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.
