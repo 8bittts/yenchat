@@ -134,6 +134,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
   The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
   The offline rebuild from the dependency tarball passes with the network denied; the version comparison at app start is a pending `OFD` row.
+  The direct pane app makes that comparison at start and its mismatch build refuses to start in the guest (`VDA-start.version-match`, `VDA-start.version-mismatch`); the row waits for the candidate app, which does not link the library yet ([Direct pane app](16-rebuild.md#direct-pane-app)).
   Every generated-tree predicate found by `11-gate-predicates.ts` has a `GTP` row, including paths relative to `yen-terminal/` and the mirror; a predicate whose path is absent never passes or skips silently.
   A `fails` or `fails-unless-opt-out` row fails at the predicate, or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
   A `guarded` row names the later check that fails instead, often a `GHOSTTY_REQUIRED_PATHS` entry; an `absence-required` row fails when a retired path is present; `records`, `skips-recorded`, `not-a-gate` and `not-tree` rows state why the predicate is not a pass.
@@ -301,6 +302,9 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
 - [ ] Close the reply gaps of the direct pane.
   Set mode 2027 and the blinking-cursor mode when the pane creates its terminal, and pass the theme's foreground, background, cursor color and palette.
   Exit: after a new `96 --direct` run, `scripts/rebuild/96-app-replies.ts --check` reports `findings=0` ([App query replies](16-rebuild.md#app-query-replies)).
+- [ ] Bind the direct pane app's build receipt to the sources it compiled.
+  `78-direct-app.ts` records the digest of the staged `yen-vt` and `yen-direct` sources, and `78 --check` fails when the tree's differ.
+  Exit: a change to a Swift source of either package fails `78 --check` until `78` and `79` run again ([Direct pane app](16-rebuild.md#direct-pane-app)).
 - [ ] Verify which library each final executable links.
   The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
   Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
@@ -316,9 +320,9 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
   `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
   `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
-  Still open: the direct app build itself, the recipe's name check that rejects a release-module zmx, and an exercised library update.
   `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and all 370 replay states are equal ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
   `rebuild/vt-direct/build.json` builds the direct app from `yen-vt` and the verified release with no checkout, overlay or generated tree; `68 --direct` finds one static release engine and no framework, and a build on a header naming 1.0.3 refuses to start in the guest with exit 3 ([Direct pane app](16-rebuild.md#direct-pane-app)).
+  Still open: the recipe's name check that rejects a release-module zmx.
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.

@@ -94,3 +94,6 @@ tsconfig.tsbuildinfo
 
 # The direct VT pane Swift package (`_docs/16-rebuild.md` → Direct VT pane). The web build reads none of it.
 /yen-vt/
+
+# The direct pane app Swift package (`_docs/16-rebuild.md` → Direct pane app). The web build reads none of it.
+/yen-direct/

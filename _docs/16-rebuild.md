@@ -1494,7 +1494,7 @@ The script compiles the driver of `76-vt-replay.ts` against each release and rep
 All 370 states and all 672 key cells are equal across the two releases, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 370 runs.
 No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
 The known differences of the replay, `VTC-b3210e27a30e` and `VTC-7e87c995ddfc`, are the same in 1.0.1 and 1.0.2, so no release the script found closes either one.
-An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct` and this rehearsal.
+An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct`, `78`, `79` and this rehearsal.
 `77 --check` fails when the record's rerun list is not the list in `scripts/rebuild/lib/vt-update-record.ts`, and `tests/230` fails when a numbered script reads the pin and the list does not name it.
 
 Without `--run` the script checks `rebuild/vt-update/rehearsal.json` offline and writes the `vt-update` (`VUR`) rows, one per finding.
@@ -1783,12 +1783,34 @@ It assembles and ad hoc signs `YenDirect.app`, then judges it into `rebuild/vt-d
 A path is allowed only when its whole string is a debug-map entry (`N_OSO`, `N_SO`, `N_SOL` or a Swift module `N_AST`), and the receipt keeps a count per rule, never a path.
 The negative control is the same app built on a copy of the XCFramework whose `version.h` names 1.0.3; both bundles are packed as archives whose digests the receipt holds.
 
+`78 --check` reads the receipt offline and fails on:
+
+- A receipt of another pin than `yen-vt/vt-inputs.json`, or another bundle identifier, main executable or signature than the ad hoc signed `YenDirect.app`.
+- A linked-engine finding, a check outside direct mode, an executable whose engine is not the static release alone, a second engine file, or a framework.
+- A Mach-O file that is not arm64 only, or a local path outside the debug map.
+- A negative control on the pinned header or equal to the app.
+- A LaunchServices record left under the work folder, or a private token.
+
+The receipt names no digest of the Swift sources it compiled, so a source change does not fail `78 --check`.
+Run `78` and `79` again after a change to `yen-vt` or `yen-direct`.
+
 `79-direct-guest.ts` clones the stopped baseline on the second Mac, installs both bundles, and runs the negative control directly and through `open`, then the app through `open` with `--self-test`.
 The self-test drives its own window in-process and writes a report of counts and booleans: window, resize with `stty size`, a typed command read back from the screen, a double-click selection, marked text, paste with its confirmation sheet from a private pasteboard, a layer bitmap, the guest's window list, the shell's exit and teardown.
 It uses no system pasteboard, no synthetic system event and no capture; the window list records owners and counts, never titles.
 The guest session keeps Setup Assistant in front, so the app shows its window but never becomes active: keys go to the window, the double click to the view and Edit > Paste through the view's responder chain, and each step records the route it took.
 `VDA-guest.active-routing` stays not observed until a run where the window is key, and `VDA-person.window-seen` needs a person who sees the window, types into it and pastes with the system pasteboard.
-The record and the `VDA` rows hold no guest user or host name; `79 --check` judges them offline against the receipt.
+The steps are the app's own report.
+From outside the app, the harness records the digest of each installed executable, the installed bundle's identifier and signature, the app's window count in the guest's window list, whether the app ended by itself, the processes it left and its crash reports.
+The record and the `VDA` rows hold no guest user or host name; `79 --check` judges them offline against the receipt and fails on:
+
+- An archive or executable digest that differs from the receipt's, or an installed bundle with another identifier or signature.
+- A negative control that did not exit 3 with a refusal naming both versions, directly and through `open`, or that left a window, a process or a report.
+- A missing, repeated, unknown or failed step, a report of another library version, or a pane error.
+- A window list without the app's window, an app that did not end by itself, a process or crash report it left, or a clone left behind.
+- Stale `VDA` rows, or a private token.
+
+`OFD-version.app-start` stays pending.
+It asks for the start comparison in the candidate app, which does not link the library yet; the direct pane app is evidence for the Phase 4 exit decision, and `VDA-start.version-match` and `VDA-start.version-mismatch` hold its two halves.
 
 To launch the kept bundle by hand, unpack the archive from `--keep` and open it:
 
