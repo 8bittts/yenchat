@@ -1531,3 +1531,33 @@ bun scripts/rebuild/93-vt-pane-run.ts --work <empty scratch folder>
 bun scripts/rebuild/94-vt-effect-decisions.ts --check
 bun scripts/rebuild/95-vt-pane-ledger.ts --check
 ```
+
+### Bundle
+
+The host's ReleaseLocal build produces the whole app bundle with no overlay step and no engine rebuild.
+It keeps the reference project's Xcode phases, rendered from `bundle` in `rebuild/tracked/project-model.json`, and adds one script phase that runs the reference's bundle-resource driver unchanged.
+The only generated-tree files it reads are the engine artifact: `macos/YENKit.xcframework` and `zig-out/share`, each declared by size and SHA-256 in `yen-app/engine.json`.
+
+- Resources phase: the asset catalog (also in the plug-in), the Icon Composer icon, the AppleScript dictionary and nine engine `zig-out/share` folders, the same phase and objects as the reference.
+- Composed resource folders: `actool` compiles a catalog as one folder, so `yen-app/inherited/macos/Assets.xcassets` and `yen-app/inherited/images/YEN.icon` hold the inherited copies and a relative symbolic link for each file whose authority is an overlay or a customization; `53 --check` requires each link to name that file and nothing else to be in the folder.
+- Bundle script phase: `scripts/rebuild/lib/tracked-bundle.sh` builds a view folder in `DERIVED_FILE_DIR` that holds one link for each path `yen-terminal/customizations/bundle-yen-resources.sh` reads, each to its authoritative file, and runs that driver on the built app with a cleared environment; a read of a path the view does not hold fails the build.
+- Declared host tools: `54` puts wrappers for the five traced host tools of `rebuild/build/declared-inputs.json` (`git`, `msgfmt`, `msgunfmt`, `node`, `python3`) on `PATH`, after each digest matches.
+
+| Row | Reference producer | Host |
+|-----|--------------------|------|
+| `app-target`, `test-host-unit`, `test-host-ui` | `zig build` (`scripts/lib/build-release-phases/04-build.sh:246`) runs the generated project's ReleaseLocal build (`yen-terminal/overlays/build.zig:337`) | The same targets compiled from tracked sources ([Admission](#admission)) |
+| `dock-tile-plugin` | The same build and the `Copy DockTilePlugin` phase | The same target and copy phase |
+| `app-intents-metadata`, `interface-nibs` | Xcode's metadata extraction and `CompileXIB` on the synchronized `Sources` group | The same tasks on the overlay `Sources` group |
+| `applescript-dictionary` | Resources phase on `macos/YEN.sdef` (`scripts/lib/overlay-phases/02-renames.sh:96`) | Resources phase on `yen-terminal/overlays/macos/YEN.sdef` |
+| `icons-asset-catalogs` | `actool` on the catalog and the icon; `01-themes.sh:6` copies `Yen.icns`; `02-cli-resources.sh:33` copies the menu mark | `actool` on the composed folders; the driver copies `customizations/icons/Yen.icns` through the view and the menu mark |
+| `info-plist-version` | `ProcessInfoPlistFile`, then `02-cli-resources.sh:29` writes the version and commit keys | The same task with the model's settings, then the same driver lines; the proposal's build-time read of `version.json` is not taken, because the driver already does it |
+| `sparkle-framework` | The Sparkle package at `Package.resolved`, embedded by Xcode | The same package and resolved file |
+| `engine-library`, `fonts`, `shaders` | `zig build` | The engine artifact, linked in place |
+| `engine-share-resources`, `terminfo` | Resources phase folders `../zig-out/share/<name>` | The same folders, read from the engine artifact |
+| `locales`, `shell-integration`, `themes` | The `share` folders, then `06-locales.sh:19`, `05-shell-integration.sh:30` and `01-themes.sh:207` | The same folders, then the same driver |
+| `cli-resources`, `bundled-tools`, `file-browser`, `notices`, `thumbnailers` | `02-cli-resources.sh`, `03-binaries.sh`, `04-yazi.sh` | The same driver through the view; the view holds each thumbnailer folder as a real folder of links, so `build.sh` writes its binary into the build folder, never into the checkout |
+| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:79` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Layout](#layout)) |
+| `code-signing` | `03-sign.sh` with the Developer ID identity | Xcode's ad-hoc signature; the Developer ID signing is release-only |
+| `dmg`, `notarization`, `sparkle-update-feed` | `04-dmg.sh`, `05-metadata.sh`, `07-appcast.sh` | Release-only; not in the host build |
+| `arch-gate`, `fingerprint-gate` | Release gates on the built product | Release gates; the host bundle passes the required-resources gate (`57`) |
+| `generated-tree` | `03-overlays.sh:17` | None: the host reads no generated-tree file but the engine artifact |
