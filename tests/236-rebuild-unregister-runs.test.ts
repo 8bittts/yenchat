@@ -227,6 +227,12 @@ describe("the record check", () => {
 		expect(f).toEqual([
 			"82: database_paths_after=2203, but database_paths_before=2202",
 		]);
+		const fewer = findingsAfter((r) => {
+			run(r, "24").counts.database_paths_after = 2201;
+		});
+		expect(fewer).toEqual([
+			"24: database_paths_after=2201, but database_paths_before=2202",
+		]);
 	});
 
 	test("a second run of one script is held to the rules too", () => {
@@ -531,6 +537,18 @@ describe("the samples of one run", () => {
 		);
 		const e = entryFrom("82", { ...run, exit: 0, status: "RAN" }, samples());
 		expect([e.unregistered, e.remaining]).toEqual([null, null]);
+	});
+
+	test("the entry says what the script builds from the script table", () => {
+		const run = parseRunLog(
+			"RAN|offline-rebuild|unregistered=0 remaining=0\nexit=0\n",
+			"offline-rebuild",
+		);
+		const e = entryFrom("27", { ...run, exit: 0, status: "RAN" }, samples());
+		expect([e.file, e.builds_app]).toEqual([
+			"scripts/rebuild/27-offline-rebuild.ts",
+			false,
+		]);
 	});
 });
 
