@@ -104,7 +104,8 @@ import { expectedExe, type Pins, readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
 type Built = ReturnType<typeof builtFromTar>;
-type Observed = Pick<
+/** What a run saw, as its record keeps it. */
+export type Observed = Pick<
 	SessionCaseRecord,
 	| "panes"
 	| "launches"
@@ -449,11 +450,20 @@ function guestPart(
 /** The record's steps: names and seconds; every observation is in its own field. */
 const trimSteps = (steps: Step[]) => steps.map((s) => `${s.name} ${s.seconds}`);
 
-function buildRecord(
+/** What the tar says of the candidate it holds; an absent value stays empty and fails the check. */
+const builtPins = (built: Built | null) =>
+	built && {
+		commit: built.record.candidate?.commit ?? "",
+		manifest_sha256: built.record.candidate?.manifest_sha256 ?? "",
+		tar_sha256: built.record.candidate?.tar_sha256 ?? "",
+	};
+
+/** One run's record, with its facts judged from what it saw. */
+export function buildRecord(
 	name: string,
 	plan: SessionPlan,
 	seen: Observed,
-	built: Built | null,
+	candidate: Omit<Pins["candidate"], "executable_sha256"> | null,
 	pins: Pins,
 	meta: Record<string, unknown> & { steps: Step[] },
 ): string {
@@ -463,14 +473,12 @@ function buildRecord(
 		steps: trimSteps(meta.steps),
 		apps: {
 			release: { ...pins.release },
-			candidate: built
-				? {
-						commit: built.record.candidate?.commit ?? "",
-						executable_sha256: pins.candidate.executable_sha256,
-						manifest_sha256: built.record.candidate?.manifest_sha256 ?? "",
-						tar_sha256: built.record.candidate?.tar_sha256 ?? "",
-					}
-				: null,
+			candidate: candidate && {
+				commit: candidate.commit,
+				executable_sha256: pins.candidate.executable_sha256,
+				manifest_sha256: candidate.manifest_sha256,
+				tar_sha256: candidate.tar_sha256,
+			},
 		},
 		evidence: "executed",
 		facts: [],
@@ -531,7 +539,7 @@ function runCase(forbid: string[]): void {
 	);
 	// Kept in scratch first, so a judgment that throws loses no observation.
 	writeFileSync(join(scratch, "seen.json"), canonicalJson(result.seen));
-	const text = buildRecord(name, plan, result.seen, built, pins, {
+	const text = buildRecord(name, plan, result.seen, builtPins(built), pins, {
 		boot,
 		cleanup: after,
 		host_before: hostBefore,

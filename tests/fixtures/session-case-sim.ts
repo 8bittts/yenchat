@@ -1,0 +1,539 @@
+import { sha256 } from "../../scripts/lib/rebuild-data";
+import {
+	buildRecord,
+	type Observed,
+} from "../../scripts/rebuild/99-guest-sessions";
+import type {
+	Fault,
+	PaneCommand,
+	WatchMode,
+} from "../../scripts/rebuild/lib/guest-sessions";
+import {
+	FLOWS,
+	type Steps,
+} from "../../scripts/rebuild/lib/guest-sessions-flow";
+import type {
+	Answer,
+	InPlace,
+	SessionCaseRecord,
+	SessionLook,
+} from "../../scripts/rebuild/lib/guest-sessions-judge";
+import {
+	ADOPTION_LIMIT,
+	expectedHistory,
+	INHERITED,
+	type Pane,
+	SESSION_RUNS,
+	type SessionPlan,
+	XTVERSION_HEX,
+} from "../../scripts/rebuild/lib/guest-sessions-plan";
+import type {
+	AppKind,
+	EndMethod,
+} from "../../scripts/rebuild/lib/guest-survival";
+import {
+	expectedExe,
+	type Pins,
+} from "../../scripts/rebuild/lib/guest-survival-check";
+
+// A model of one clone for the tests of the session-case rules: an app that
+// keeps the contract of `_docs/01-architecture.md` → Persistent sessions. It
+// is no evidence for either app; only a run in the guest is.
+
+const ZMX = "zmx-0123456789abcdef";
+const DAY = 86_400;
+
+interface Session {
+	label: string;
+	id: string;
+	persistent: boolean;
+	shell: number;
+	daemon: number;
+	start: number;
+	ended: number | null;
+	client: boolean;
+	socket: boolean;
+	zmx: "file" | "absent" | "unreadable" | "malformed";
+	records: boolean;
+	aged: boolean;
+	otherOwner: boolean;
+	orphanSince: number | null;
+	folder: string;
+	text: boolean;
+	marked: boolean;
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+const uuidOf = (text: string) =>
+	sha256(text)
+		.toUpperCase()
+		.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
+
+class SimulatedClone implements Steps {
+	readonly seen: Observed = {
+		panes: [],
+		launches: [],
+		ends: [],
+		looks: {},
+		answers: {},
+		layouts: {},
+		watches: {},
+		commands: [],
+		counters: {},
+		environment: {},
+		ephemeral: null,
+		faults: [],
+		apple_events: { requests: 4, prompts: 0 },
+	};
+	private t = 0;
+	private pid = 1000;
+	private installed: AppKind = "release";
+	private app: { pid: number; start: number; sweeps: number } | null = null;
+	private lastPid = 0;
+	private on = true;
+	private marked = false;
+	private windows: string[][] = [];
+	private readonly all: Session[] = [];
+	private ephemeralSession = false;
+
+	constructor(
+		private readonly name: string,
+		private readonly plan: SessionPlan,
+		private readonly pins: Pins,
+	) {}
+
+	private at(label: string): Session {
+		const s = this.all.find((x) => x.label === label);
+		if (!s) throw new Error(`no simulated session ${label}`);
+		return s;
+	}
+
+	private place(): InPlace {
+		return {
+			installed_sha256: expectedExe(this.pins, this.installed),
+			running_pid: this.app?.pid ?? null,
+		};
+	}
+
+	private command(stage: string, label: string, command: string): boolean {
+		this.advance(0.5);
+		const probe = label.startsWith("probe-");
+		const alive = probe || this.at(label).ended === null;
+		const asked = command === "history" ? "no-session" : "no-shell";
+		this.seen.commands.push({
+			...this.place(),
+			stage,
+			label,
+			command,
+			asked: alive ? "yes" : asked,
+			exit: alive ? 0 : null,
+		});
+		return alive;
+	}
+
+	/** Move the clock, and run each sweep of the reaper that falls due. */
+	private advance(seconds: number): void {
+		this.t = round(this.t + seconds);
+		const every = this.plan.interval ?? 600;
+		const first = Math.min(30, every);
+		while (
+			this.app &&
+			this.t >= this.app.start + first + this.app.sweeps * every
+		) {
+			this.app.sweeps++;
+			this.sweep(this.app.sweeps === 1);
+		}
+	}
+
+	private sweep(first: boolean): void {
+		for (const s of this.all) {
+			if (s.ended !== null) s.socket = false;
+			if (!s.socket && s.aged) s.records = false;
+		}
+		const orphans = this.all
+			.filter((s) => s.ended === null && !s.client && s.persistent)
+			.filter((s) => !s.otherOwner && ["file", "absent"].includes(s.zmx))
+			.sort((a, b) => (a.id < b.id ? -1 : 1));
+		const adopt = first ? orphans.splice(0, ADOPTION_LIMIT) : [];
+		this.adopting = adopt;
+		for (const s of orphans) {
+			s.orphanSince ??= this.t;
+			if (this.t - s.orphanSince >= (this.plan.grace ?? DAY)) this.finish(s);
+		}
+	}
+
+	private adopting: Session[] = [];
+
+	private attachNext(): void {
+		const s = this.adopting.shift();
+		if (!s) return;
+		s.client = true;
+		this.windows.push([s.label]);
+	}
+
+	private finish(s: Session): void {
+		s.ended = this.t;
+		s.client = false;
+		s.socket = false;
+	}
+
+	private stopApp(): void {
+		this.app = null;
+		this.adopting = [];
+		for (const s of this.all) {
+			s.client = false;
+			if (!s.persistent && s.ended === null) s.ended = this.t;
+		}
+	}
+
+	sessions(on: boolean): void {
+		this.on = on;
+	}
+
+	replace(kind: AppKind): void {
+		this.installed = kind;
+	}
+
+	launch(_folder: string | null, env: Record<string, string> = {}): void {
+		this.advance(2);
+		this.pid += 10;
+		this.app = { pid: this.pid, start: this.t, sweeps: 0 };
+		this.lastPid = this.pid;
+		this.marked = env.YEN_SE_MARK === INHERITED;
+		const restores =
+			this.seen.launches.length > 0 &&
+			!this.plan.config.includes("window-save-state = never");
+		this.seen.launches.push({
+			app: this.installed,
+			pid: this.pid,
+			t: this.t,
+			restored_state: restores,
+		});
+		if (restores)
+			for (const s of this.all) s.client = s.ended === null && s.persistent;
+		else this.windows = [];
+	}
+
+	end(method: EndMethod, _lookStage: string): void {
+		this.advance(1);
+		this.stopApp();
+		this.seen.ends.push({ method, ended_by: method });
+	}
+
+	open(p: Pane): void {
+		if (p.by === "split") this.command("split", p.from ?? "", "script");
+		this.advance(3);
+		this.pid += 3;
+		const s: Session = {
+			label: p.label,
+			id: uuidOf(`${this.name} ${p.label}`),
+			persistent: this.on,
+			shell: this.pid,
+			daemon: this.pid - 1,
+			start: this.t - 3,
+			ended: null,
+			client: this.on,
+			socket: this.on,
+			zmx: "file",
+			records: this.on,
+			aged: false,
+			otherOwner: false,
+			orphanSince: null,
+			folder: `work/${p.label}`,
+			text: false,
+			marked: this.marked,
+		};
+		this.all.push(s);
+		const window = this.windows.find((w) => w.includes(p.from ?? ""));
+		if (window) window.push(p.label);
+		else this.windows.push([p.label]);
+		this.seen.panes.push({
+			label: p.label,
+			digest: sha256(s.id),
+			pid: s.shell,
+			session: s.persistent ? s.id : null,
+			daemon_pid: s.daemon,
+			nonce_type: "scalar",
+		});
+	}
+
+	ask(label: string, command: PaneCommand, stage: string, arg = ""): void {
+		if (!this.command(stage, label, command)) return;
+		const s = this.at(label);
+		if (command === "write") s.text = true;
+		if (command === "wipe") s.text = false;
+		if (command === "cd") s.folder = `work/${arg}`;
+		if (command === "exit") this.finish(s);
+	}
+
+	private answer(stage: string, label: string): Answer {
+		this.seen.answers[stage] ??= {};
+		const at = this.seen.answers[stage] as Record<string, Answer>;
+		at[label] ??= { info: null, screen: null, history: null };
+		return at[label] as Answer;
+	}
+
+	info(stage: string, label: string): void {
+		const answer = this.answer(stage, label);
+		if (!this.command(stage, label, "info")) return;
+		const s = this.at(label);
+		const login = !this.plan.config.some((l) => l.startsWith("command = "));
+		answer.info = {
+			folder: s.folder,
+			session: s.persistent ? s.id : null,
+			surface: s.id,
+			marker: "00",
+			login,
+			interactive: true,
+			dash: login,
+			tty: `/dev/ttys${s.shell}`,
+			cols: 80,
+			rows: 24,
+		};
+	}
+
+	screen(stage: string, label: string): void {
+		const answer = this.answer(stage, label);
+		if (!this.command(stage, label, "screen")) return;
+		answer.screen = this.at(label).client
+			? { alt: "1b5b3f313034393b312479", xtversion: XTVERSION_HEX }
+			: { alt: "none", xtversion: "none" };
+	}
+
+	history(stage: string, label: string): void {
+		const answer = this.answer(stage, label);
+		if (!this.command(stage, label, "history")) return;
+		answer.history = this.at(label).text ? expectedHistory(80) : null;
+	}
+
+	layout(stage: string, label: string): void {
+		this.command(stage, label, "script");
+		this.seen.layouts[stage] = this.windows.map((w) => [
+			w.map((l) => this.at(l).id),
+		]);
+	}
+
+	layoutFromProbe(stage: string): void {
+		this.layout(stage, `probe-${stage}`);
+		this.command(stage, `probe-${stage}`, "exit");
+	}
+
+	private sessionLook(s: Session): SessionLook {
+		this.advance(0.2);
+		const n = Math.floor((s.ended ?? this.t) - s.start);
+		const clients = s.client ? 1 : 0;
+		return {
+			...this.processes(s),
+			...this.files(s),
+			client: {
+				count: clients,
+				under_app: clients,
+				name: s.client ? ZMX : null,
+			},
+			counter: { n, t: round(s.start + n) },
+			t: this.t,
+		};
+	}
+
+	private processes(
+		s: Session,
+	): Pick<SessionLook, "shell" | "daemon" | "trap"> {
+		if (s.ended !== null) {
+			const gone = { alive: false, start: null, name: null };
+			return {
+				shell: { pid: s.shell, ...gone, ppid: null },
+				daemon: { pid: s.daemon, ...gone },
+				trap: { answered: false, digest: null, pid: null, t: null },
+			};
+		}
+		const live = { alive: true, start: Math.floor(s.start) };
+		return {
+			shell: { pid: s.shell, ...live, name: "zsh", ppid: s.daemon },
+			daemon: { pid: s.daemon, ...live, name: ZMX },
+			trap: { answered: true, digest: sha256(s.id), pid: s.shell, t: this.t },
+		};
+	}
+
+	private files(
+		s: Session,
+	): Pick<
+		SessionLook,
+		"socket" | "records" | "zmx_copy" | "owner" | "tty_path"
+	> {
+		const socket = s.socket ? "socket" : "absent";
+		if (!s.records)
+			return {
+				socket,
+				records: { zmx: "absent", owner: "absent", tty: "absent" },
+				zmx_copy: null,
+				owner: { id: false, path: false, pid: null },
+				tty_path: null,
+			};
+		return {
+			socket,
+			records: {
+				zmx: s.zmx === "malformed" ? "file" : s.zmx,
+				owner: "file",
+				tty: "file",
+			},
+			zmx_copy: s.zmx === "file" ? ZMX : null,
+			owner: {
+				id: true,
+				path: !s.otherOwner,
+				pid: s.otherOwner ? 1 : this.lastPid,
+			},
+			tty_path: `/dev/ttys${s.shell}`,
+		};
+	}
+
+	look(stage: string): void {
+		this.advance(1);
+		const { installed_sha256 } = this.place();
+		this.seen.looks[stage] = {
+			t: this.t,
+			app: {
+				pid: this.lastPid,
+				alive: this.app !== null,
+				start: this.app ? Math.floor(this.app.start) : null,
+				exe_sha256: this.app ? installed_sha256 : null,
+			},
+			installed_sha256,
+			modes: { dir: "700", logs: "700", bin: "700" },
+			sockets: this.all.filter((s) => s.socket).length,
+			crashes: { ips: 0, yencrash: 0 },
+			sessions: Object.fromEntries(
+				this.all.map((s) => [s.label, this.sessionLook(s)]),
+			),
+		};
+	}
+
+	/** The lines a poll prints: each session whose daemon or client changed. */
+	private changes(last: Map<string, string>): string[] {
+		return this.all.flatMap((s) => {
+			const now = `daemon=${s.ended === null ? 1 : 0} client=${s.client ? 1 : 0}`;
+			if (last.get(s.label) === now) return [];
+			last.set(s.label, now);
+			return [`${this.t.toFixed(2)} ${s.label} ${now}`];
+		});
+	}
+
+	watch(stage: string, seconds: number, mode: WatchMode): boolean {
+		const place = this.place();
+		const until = this.t + seconds;
+		const events = [`begin ${this.t.toFixed(2)}`, `${this.t.toFixed(2)} app 1`];
+		const last = new Map<string, string>();
+		let killed = false;
+		while (this.t < until && !killed) {
+			this.attachNext();
+			events.push(...this.changes(last));
+			const live = this.all.filter((s) => s.ended === null);
+			const held = live.filter((s) => s.client).length;
+			if (mode === "all" && held === live.length) break;
+			killed = mode === "kill" && held >= 1 && held < live.length;
+			if (killed)
+				events.push(`killed ${this.t.toFixed(2)} ${held} ${live.length}`);
+			else this.advance(0.5);
+		}
+		if (killed) this.stopApp();
+		events.push(`end ${this.t.toFixed(2)}`);
+		this.seen.watches[stage] = { ...place, mode, seconds, events };
+		return killed;
+	}
+
+	fault(label: string, fault: Fault): void {
+		const s = this.at(label);
+		const apply: Record<Fault, () => string> = {
+			"missing-record": () => {
+				s.zmx = "absent";
+				return "absent";
+			},
+			"unreadable-record": () => {
+				s.zmx = "unreadable";
+				return "unreadable";
+			},
+			"malformed-record": () => {
+				s.zmx = "malformed";
+				return "malformed";
+			},
+			"stale-socket": () => {
+				s.ended = this.t;
+				return "stale";
+			},
+			"other-owner": () => {
+				s.otherOwner = true;
+				return "other";
+			},
+			"aged-records": () => {
+				s.aged = true;
+				return "aged";
+			},
+		};
+		this.seen.faults.push({ label, fault, state: apply[fault]() });
+	}
+
+	ephemeral(stage: "open" | "live" | "gone", control = false): void {
+		if (stage === "open") this.ephemeralSession = control;
+		if (stage !== "gone") return;
+		const kept = this.ephemeralSession;
+		const id = uuidOf(`${this.name} e`);
+		this.seen.ephemeral = {
+			found: true,
+			session: kept ? id : null,
+			surface: id,
+			socket: kept ? "socket" : "absent",
+			under_app: !kept,
+			under_zmx: kept,
+			alive_after_app: kept,
+		};
+	}
+
+	pause(): void {
+		this.advance(4);
+	}
+
+	backup(): void {
+		// The model keeps no record content, so there is nothing to copy.
+	}
+
+	repair(label: string): void {
+		this.at(label).zmx = "file";
+	}
+
+	/** What the collected folder gives a real run: each shell's counter and environment. */
+	collect(): Observed {
+		for (const s of this.all) {
+			const n = Math.floor((s.ended ?? this.t) - s.start);
+			this.seen.counters[s.label] = {
+				n: 1,
+				t: round(s.start + 1),
+				ticks: Array.from({ length: Math.max(0, n - 1) }, () => 100).join(" "),
+				breaks: 0,
+			};
+			if (this.plan.family === "contracts")
+				this.seen.environment[s.label] = {
+					TERM: sha256("xterm-yen"),
+					...(s.marked ? { YEN_SE_MARK: sha256(INHERITED) } : {}),
+				};
+		}
+		return this.seen;
+	}
+}
+
+/** The record a run of `name` would write if both apps kept the contract. */
+export function simulatedRecord(name: string, pins: Pins): SessionCaseRecord {
+	const plan = SESSION_RUNS[name];
+	if (!plan) throw new Error(`no run ${name}`);
+	const clone = new SimulatedClone(name, plan, pins);
+	clone.replace(plan.start);
+	FLOWS[plan.family](clone, plan);
+	const apps = [plan.start, ...plan.relaunches.map((r) => r.to)];
+	const text = buildRecord(
+		name,
+		plan,
+		clone.collect(),
+		apps.includes("candidate") ? pins.candidate : null,
+		pins,
+		{ cleanup: { deleted: true }, steps: [] },
+	);
+	return JSON.parse(text) as SessionCaseRecord;
+}
