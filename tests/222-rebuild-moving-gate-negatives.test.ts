@@ -298,6 +298,14 @@ describe("a run decides the row's negative test", () => {
 		}
 	});
 
+	test("a unit that never ends is ended at its processor limit and fails the run", () => {
+		const wait = statement('until [ -f "$READY" ]; do :; done');
+		expect(safeText(wait.text)).toBe(true);
+		expect(() =>
+			runUnits([{ key: "k", unit: wait, states: ["absent"] }], 1),
+		).toThrow("unit k absent was ended by signal 24");
+	});
+
 	test("verdicts follow the recorded behavior", () => {
 		const fails = {
 			present: { branch: null, fails: false },
@@ -348,6 +356,15 @@ describe("authored citations and reasons", () => {
 		};
 		expect(judge(text, [row], [cite], blocks, other).fatal[0]).toContain(
 			"which no longer names",
+		);
+	});
+
+	test("a rule that matches two open rows fails, so one reason cannot cover a file", () => {
+		const two = `${text}if [ -f "$Q" ]; then\n    :\nelse\n    missing_target "$Q"\nfi\n`;
+		const second = input(6, 'if [ -f "$Q" ]; then', "fails");
+		const wide = { file: GATE, match: "if [ -f", reason: "x" };
+		expect(judge(two, [row, second], [wide]).fatal).toContain(
+			`negative-rule|${GATE}|matches 2 open rows, and a rule stands for one: if [ -f`,
 		);
 	});
 

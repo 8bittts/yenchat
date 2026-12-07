@@ -15,7 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { type GateUnit, safeText } from "./duty-unit";
 
 const OPERAND =
@@ -230,13 +230,19 @@ function operandPath(
 	return join(base, "cwd", operand);
 }
 
-/** Variables and paths for one state. */
+/** True when `path` stays inside `base` once its parent steps are resolved. */
+function inside(base: string, path: string): boolean {
+	return resolve(path).startsWith(`${resolve(base)}/`);
+}
+
+/** Variables and paths for one state; a path that leaves `base` is not made. */
 function fixture(conds: string, base: string): Fixture {
 	const vars = defaults(conds);
 	const paths = new Map<string, string>();
 	for (const [, , op, raw] of conds.matchAll(OPERAND)) {
 		const path = operandPath(unquote(raw as string), vars, base);
-		if (path && paths.get(path) !== "d") paths.set(path, op as string);
+		if (path && inside(base, path) && paths.get(path) !== "d")
+			paths.set(path, op as string);
 	}
 	return { vars, paths };
 }
@@ -358,6 +364,15 @@ function outcome(unit: GateUnit, s: Seen): UnitOutcome {
 	return { branch, fails: false };
 }
 
+/** What one state printed. A state with no status, or one a signal ended (the processor limit), fails the run. */
+function finished(lines: string[], key: string, state: UnitState): Seen {
+	const s = read(lines);
+	if (s.rc === null) throw new Error(`unit ${key} ${state} printed no status`);
+	if (s.rc > 128 && s.exit === null)
+		throw new Error(`unit ${key} ${state} was ended by signal ${s.rc - 128}`);
+	return s;
+}
+
 /** Group the script output by case and state. */
 function outcomes(stdout: string, cases: UnitCase[]): Map<string, UnitRun> {
 	const groups = new Map<string, string[]>();
@@ -374,34 +389,55 @@ function outcomes(stdout: string, cases: UnitCase[]): Map<string, UnitRun> {
 		const run: UnitRun = {};
 		for (const state of c.states) {
 			const lines = groups.get(`${i} ${state}`);
-			if (!lines) continue;
-			const s = read(lines);
-			if (s.rc === null)
-				throw new Error(`unit ${c.key} ${state} printed no status`);
-			run[state] = outcome(c.unit, s);
+			if (lines) run[state] = outcome(c.unit, finished(lines, c.key, state));
 		}
 		out.set(c.key, run);
 	}
 	return out;
 }
 
+const WALL_LIMIT_MS = 120_000;
+
+/** The only programs a unit can start by name; every other name is not found. */
+const TOOLS = ["/usr/bin/grep", "/usr/bin/sed"];
+
+/** A folder that holds a link to each tool, for use as the whole PATH. */
+function toolFolder(scratch: string): string {
+	const bin = join(scratch, "bin");
+	mkdirSync(bin);
+	for (const tool of TOOLS) symlinkSync(tool, join(bin, basename(tool)));
+	return bin;
+}
+
 /**
  * Run every unit in one bash process, each state in its own subshell and
- * scratch folder. A unit whose conditions are unsafe gets an empty run.
+ * scratch folder. A unit whose conditions are unsafe gets an empty run. The
+ * process finds only the linked tools. Each subshell may use `cpuSeconds` of
+ * processor time; the system ends one that uses more, and the run then fails.
+ * The wall-clock limit ends only the script itself, so it is the last resort.
  */
-export function runUnits(cases: UnitCase[]): Map<string, UnitRun> {
+export function runUnits(
+	cases: UnitCase[],
+	cpuSeconds = 10,
+): Map<string, UnitRun> {
 	if (cases.length === 0) return new Map();
 	const scratch = mkdtempSync(join(tmpdir(), "pdg-unit-"));
 	try {
-		const script = cases.flatMap((c, i) => caseScript(i, c, scratch));
+		const script = [
+			`ulimit -t ${cpuSeconds}`,
+			...cases.flatMap((c, i) => caseScript(i, c, scratch)),
+		];
 		const file = join(scratch, "units.sh");
 		writeFileSync(file, `${script.join("\n")}\n`);
-		const res = spawnSync("bash", [file], {
+		const res = spawnSync("/bin/bash", [file], {
 			encoding: "utf8",
-			env: { PATH: "/usr/bin:/bin", NODE_ENV: "production" },
+			env: { PATH: toolFolder(scratch), NODE_ENV: "production" },
+			timeout: WALL_LIMIT_MS,
 		});
 		if (res.status !== 0)
-			throw new Error(`unit script failed (${res.status}): ${res.stderr}`);
+			throw new Error(
+				`unit script failed (${res.status ?? res.signal}): ${res.stderr}`,
+			);
 		return outcomes(res.stdout, cases);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });

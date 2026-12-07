@@ -125,34 +125,160 @@ const SAFE = new Set([
 
 const KEYWORD = /^(?:if|then|else|elif|fi|do|done|while|until)$/;
 const REDIRECT = /^(?:\d?>&\d|[\d&]?>\/dev\/null|>&2)$/;
+/** A lone `&` ends a command; one in `>&2`, `2>&1` or `&>/dev/null` belongs to a redirect. */
+const SEPARATOR = /&&|\|\||(?<![<>&])&(?![>&])|[;|\n{}()]/;
+/** One substitution with exactly three delimiters and no flag that writes a file. */
+const SED_SCRIPT = /^s([|#,:/])(?:(?!\1)[^\n])*\1(?:(?!\1)[^\n])*\1[gp0-9]*$/;
+const OPEN = "";
+const CLOSE = "";
+const QUOTED = new RegExp(`^${OPEN}(\\d+)${CLOSE}$`);
 
-/** The text of each `$( … )` in `text`, and `text` with each replaced by `X`. */
-function substitutions(text: string): { inner: string[]; outer: string } {
-	const inner: string[] = [];
-	let outer = "";
-	let i = 0;
-	while (i < text.length) {
-		if (text.startsWith("$((", i)) return { inner: ["(arith)"], outer };
-		if (!text.startsWith("$(", i)) {
-			outer += text.charAt(i);
-			i += 1;
-			continue;
-		}
-		let depth = 1;
-		let j = i + 2;
-		while (j < text.length && depth > 0) {
-			if (text[j] === "(") depth += 1;
-			if (text[j] === ")") depth -= 1;
-			j += 1;
-		}
-		inner.push(text.slice(i + 2, j - 1));
-		outer += "X";
-		i = j;
-	}
-	return { inner, outer };
+/**
+ * Shell text as bash reads it. `lists` holds the outer command list and the
+ * list of each `$( … )`, with every quoted span replaced by a numbered mark
+ * and every comment removed; `quoted` holds the raw text of each span.
+ */
+interface Scan {
+	text: string;
+	i: number;
+	lists: string[];
+	quoted: string[];
 }
 
-function segmentSafe(segment: string): boolean {
+function mark(s: Scan, raw: string): string {
+	return `${OPEN}${s.quoted.push(raw) - 1}${CLOSE}`;
+}
+
+/** The depth of open parameter expansions after the character at `s.i` of a double-quoted span. */
+function braceStep(s: Scan, braces: number): number {
+	if (s.text.startsWith("${", s.i)) return braces + 1;
+	return s.text.charAt(s.i) === "}" && braces > 0 ? braces - 1 : braces;
+}
+
+/**
+ * Read a double-quoted span from just past its opening quote, or null when
+ * it cannot be read. A quote inside a parameter expansion nests in bash, so
+ * a span that holds one is refused and not read as two spans.
+ */
+function scanDouble(s: Scan): string | null {
+	const from = s.i;
+	let braces = 0;
+	while (s.i < s.text.length) {
+		const c = s.text.charAt(s.i);
+		if (c === '"' && braces === 0) {
+			s.i += 1;
+			return s.text.slice(from, s.i - 1);
+		}
+		if (refused(s, braces)) return null;
+		if (s.text.startsWith("$(", s.i)) {
+			s.i += 2;
+			if (!scanList(s, true)) return null;
+		} else {
+			braces = braceStep(s, braces);
+			s.i += c === "\\" ? 2 : 1;
+		}
+	}
+	return null;
+}
+
+/** True at a character a double-quoted span may not hold: a quote inside a parameter expansion, or arithmetic. */
+function refused(s: Scan, braces: number): boolean {
+	const c = s.text.charAt(s.i);
+	return (
+		(braces > 0 && (c === '"' || c === "'")) || s.text.startsWith("$((", s.i)
+	);
+}
+
+/** The index of the brace that closes a parameter expansion whose text starts at `from`, or -1 when it holds a quote, an escape or a substitution. */
+function braceEnd(text: string, from: number): number {
+	let depth = 1;
+	for (let i = from; i < text.length; i++) {
+		const c = text.charAt(i);
+		if (/['"\\\n]/.test(c) || text.startsWith("$(", i)) return -1;
+		if (c === "{") depth += 1;
+		if (c === "}") depth -= 1;
+		if (depth === 0) return i;
+	}
+	return -1;
+}
+
+/** Read a single-quoted span, a double-quoted span or a parameter expansion at `s.i`, or null when it cannot be read. */
+function scanSpan(s: Scan): string | null {
+	const c = s.text.charAt(s.i);
+	if (c === '"') {
+		s.i += 1;
+		const raw = scanDouble(s);
+		return raw === null ? null : mark(s, raw);
+	}
+	const end =
+		c === "'" ? s.text.indexOf("'", s.i + 1) : braceEnd(s.text, s.i + 2);
+	if (end < 0) return null;
+	const raw = s.text.slice(s.i, end + 1);
+	s.i = end + 1;
+	return c === "'" ? mark(s, raw.slice(1, -1)) : raw;
+}
+
+/** Read one plain token at `s.i` into the text that stands for it, or null when it cannot be read. */
+function scanToken(s: Scan, out: string): string | null {
+	const c = s.text.charAt(s.i);
+	const two = s.text.slice(s.i, s.i + 2);
+	if (two === "$'" || two === '$"' || s.text.startsWith("$((", s.i))
+		return null;
+	if (c === "'" || c === '"' || two === "${") return scanSpan(s);
+	if (two === "$(") {
+		s.i += 2;
+		return scanList(s, true) ? "X" : null;
+	}
+	if (c === "\\") {
+		s.i += 2;
+		return s.text.charAt(s.i - 1) === "\n" ? "" : "_";
+	}
+	if (c === "#" && /(?:^|\s)$/.test(out)) {
+		const end = s.text.indexOf("\n", s.i);
+		s.i = end < 0 ? s.text.length : end;
+		return "";
+	}
+	s.i += 1;
+	return c;
+}
+
+/**
+ * Read a command list from `s.i` into a new entry of `s.lists`: to the end of
+ * the text, or to the parenthesis that closes a `$(` when `nested`. False when
+ * the text cannot be read: an unclosed quote or substitution, arithmetic, a
+ * `$'…'` string, or a quote inside a parameter expansion.
+ */
+function scanList(s: Scan, nested: boolean): boolean {
+	const slot = s.lists.push("") - 1;
+	let out = "";
+	let depth = 0;
+	while (s.i < s.text.length) {
+		const c = s.text.charAt(s.i);
+		if (c === ")" && depth === 0) {
+			s.i += 1;
+			s.lists[slot] = out;
+			return nested;
+		}
+		if (c === "(") depth += 1;
+		if (c === ")") depth -= 1;
+		const token = scanToken(s, out);
+		if (token === null) return false;
+		out += token;
+	}
+	s.lists[slot] = out;
+	return !nested;
+}
+
+/** True for `sed` with one quoted substitution, no flag but `-n` and `-E`, and no way to write a file. */
+function sedSafe(args: string[], quoted: string[]): boolean {
+	const rest = args.filter((w) => w !== "-n" && w !== "-E");
+	const script = quoted[Number(QUOTED.exec(rest[0] ?? "")?.[1] ?? -1)];
+	if (script === undefined || rest.some((w) => w.startsWith("-"))) return false;
+	const m = SED_SCRIPT.exec(script);
+	return m !== null && !(m[1] === "/" && script.includes("$"));
+}
+
+function segmentSafe(segment: string, quoted: string[]): boolean {
 	const words = segment.trim().split(/\s+/).filter(Boolean);
 	while (
 		words.length > 0 &&
@@ -164,26 +290,24 @@ function segmentSafe(segment: string): boolean {
 	if (words.length === 0) return true;
 	const cmd = words[0] as string;
 	if (!SAFE.has(cmd)) return false;
-	if (cmd === "sed" && words.includes("-i")) return false;
 	if (cmd === "command" && words[1] !== "-v") return false;
-	return words
-		.slice(1)
-		.every((w) => !/[<>]/.test(w) || REDIRECT.test(w) || w === "]");
+	const args = words.slice(1).filter((w) => !REDIRECT.test(w));
+	if (args.some((w) => /[<>]/.test(w))) return false;
+	return cmd !== "sed" || sedSafe(args, quoted);
 }
 
-/** True when every command in `text` is one the harness may run. */
+/**
+ * True when every command in `text` is one the harness may run. The text is
+ * read with bash's quoting rules, so a command is judged where bash would
+ * start one; a backtick, a here-document and text that cannot be read fail.
+ */
 export function safeText(text: string): boolean {
-	if (text.includes("`") || text.includes("<<")) return false;
-	const code = text
-		.replace(/\\\n/g, " ")
-		.split("\n")
-		.filter((l) => !/^\s*#/.test(l))
-		.join("\n");
-	const { inner, outer } = substitutions(code);
-	if (!inner.every((t) => t !== "(arith)" && safeText(t))) return false;
-	const bare = outer.replace(/'[^']*'/g, "Q").replace(/"[^"]*"/g, "Q");
-	if (bare.includes('"') || bare.includes("'")) return false;
-	return bare.split(/&&|\|\||[;|\n{}()]/).every(segmentSafe);
+	if (/[`]|<</.test(text)) return false;
+	const s: Scan = { text, i: 0, lists: [], quoted: [] };
+	if (!scanList(s, false)) return false;
+	return s.lists.every((list) =>
+		list.split(SEPARATOR).every((segment) => segmentSafe(segment, s.quoted)),
+	);
 }
 
 /**

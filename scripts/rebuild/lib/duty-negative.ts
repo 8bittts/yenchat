@@ -6,7 +6,8 @@
 // authored citation of a test the generator finds by file and name, or an
 // authored reason why no test can run before the input moves. A run whose
 // outcome contradicts the row's behavior is a finding; so is an authored
-// entry that matches no row, or a citation that no longer resolves.
+// entry that matches no row or more than one, or a citation that no longer
+// resolves.
 
 import type { Behavior } from "./duty-gate-rules";
 import type { TestBlock } from "./duty-gates";
@@ -173,14 +174,14 @@ function unitCases(
 function ruleFor(
 	input: NegativeInput,
 	rules: NegativeRule[],
-	used: Set<number>,
+	used: Map<number, number>,
 ): NegativeRule | null {
 	const hits = rules.flatMap((r, i) =>
 		r.file === input.file && normalize(input.predicate).includes(r.match)
 			? [i]
 			: [],
 	);
-	for (const i of hits) used.add(i);
+	for (const i of hits) used.set(i, (used.get(i) ?? 0) + 1);
 	return hits.length === 1 ? (rules[hits[0] as number] as NegativeRule) : null;
 }
 
@@ -221,7 +222,7 @@ export function negatives(
 	);
 	const { cases, guards } = unitCases(open, ctx.read);
 	const runs = runUnits(cases);
-	const used = new Set<number>();
+	const used = new Map<number, number>();
 	for (const input of inputs) {
 		if (input.nameMatch !== null) {
 			out.set(input.key, {
@@ -237,9 +238,13 @@ export function negatives(
 		}
 		out.set(input.key, judged(input, runs, guards, ctx, used, fatal));
 	}
-	for (const [i, r] of ctx.rules.entries())
-		if (!used.has(i))
-			fatal.push(`negative-rule|${r.file}|matches no open row: ${r.match}`);
+	for (const [i, r] of ctx.rules.entries()) {
+		const rows = used.get(i) ?? 0;
+		if (rows !== 1)
+			fatal.push(
+				`negative-rule|${r.file}|matches ${rows === 0 ? "no open row" : `${rows} open rows, and a rule stands for one`}: ${r.match}`,
+			);
+	}
 	return out;
 }
 
@@ -248,7 +253,7 @@ function judged(
 	runs: Map<string, UnitRun>,
 	guards: Map<string, GuardSite>,
 	ctx: NegativeContext,
-	used: Set<number>,
+	used: Map<number, number>,
 	fatal: string[],
 ): Negative {
 	const run = runs.get(input.key) ?? {};
