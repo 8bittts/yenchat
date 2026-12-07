@@ -1463,6 +1463,34 @@ bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-on --run-
 bun scripts/rebuild/49-candidate-parity.ts --check --forbid <ssh-user>,<host>
 ```
 
+#### Session survival in the guest
+
+`39-guest-survival.ts --run <name>` puts one live persistent session of 1.313 under an in-place replacement of the app, in one clone of the guest baseline, and writes `rebuild/guest/probes/<name>.json` with `kind: session-survival`.
+The pane shell's `.zshrc` fragment keeps an unexported random nonce, appends a line to a counter file each second through `TMOUT` and `TRAPALRM`, and answers `SIGUSR1` with the nonce's SHA-256 and its own PID; the nonce never leaves the guest.
+Each transition samples the app, the zmx daemon, the pane shell, the zmx client and the counter, asks the trap, ends the app by a handled quit (`NSRunningApplication.terminate`) or by `SIGKILL` of the recorded PID, replaces the bundle with `ditto`, launches it by path and waits for a client.
+Each launch runs 40 s before the next transition, past the orphan reaper's first sweep.
+The client is a process named `zmx` or `zmx-<16 hex>` whose arguments attach the session; the `/usr/bin/login` wrapper that also names the session is not a client.
+
+A transition holds when the daemon and the shell keep their PID and start, the trap answers the same digest from the same PID, the counter never restarts and never pauses more than 5 s, the relaunched app runs the pinned executable, and a client runs under it that was absent while no app ran.
+The negative control `sv-killed` ends the recorded daemon before the relaunch and must fail by the daemon, shell, trap and counter facts.
+`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and `root.json`, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
+The `29` probe readers skip a record by its `kind`, and `96` and `49` select records by their own fields and file names.
+
+The four runs hold every transition: `sv-same` (1.313 to 1.313 by quit and by kill), `sv-upgrade` (to the candidate and back, by quit), `sv-upgrade-kill` (the same, by kill), and `sv-killed` fails as declared.
+1.313 reattaches within 2 s after either end, and AppKit logs `hasPersistentStateToRestore=1` at each of its relaunches.
+The candidate restores no saved window state (AppKit logs `hasPersistentStateToRestore=0`) and attaches 31 s after launch, through the orphan reaper's first sweep; it attaches through the session's own `zmx` copy, not its own.
+The candidate adds its own `zmx-<hex>` copy to `~/.local/state/yen/zmx/bin` and the `NSWindowLastPosition` key, and changes the owner record, the zmx logs and `persistentSessionReaperLastSweep`; 1.313 reattaches after the rollback with these files in place.
+
+The candidate is ad hoc signed and is not the release identity, so neither macOS grants nor Sparkle run, and Gatekeeper rejects it.
+Each run uses one window with one pane, Setup Assistant stays in front, no person sees a window and no screen content is read.
+
+```bash
+bun scripts/rebuild/39-guest-survival.ts --run sv-same --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/39-guest-survival.ts --run sv-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/39-guest-survival.ts --forbid <ssh-user>,<host>
+bun scripts/rebuild/39-guest-survival.ts --check --forbid <ssh-user>,<host>
+```
+
 ### Unregister runs
 
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).

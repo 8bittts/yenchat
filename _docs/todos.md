@@ -351,6 +351,8 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exercise local and remote failures, mixed tabs and host discovery only on request.
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
+  Evidence: `39-guest-survival.ts` keeps one 1.313 session alive in a guest clone across 1.313 to the ad hoc candidate and back, by handled quit and by `SIGKILL`, with the same daemon and shell PID and start, the same trap digest from the same PID and an unbroken counter (`SSV` rows, [Session survival in the guest](16-rebuild.md#session-survival-in-the-guest)).
+  Ending the daemon before the relaunch fails that session's check by its daemon, shell, trap, counter and client facts (`sv-killed`).
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
@@ -391,6 +393,8 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Install the rollback build from the candidate, then repeat the Phase 5 survival proof.
   Use a reversible schema or a tested recovery path before shipping a state change.
   Hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions until the observation window ends, because an older app rejects a newer version.
+  Evidence: an in-place replacement of 1.313 by the ad hoc candidate and back keeps a live session, and 1.313 reattaches after the candidate wrote its owner record, zmx copy and preferences (`sv-upgrade`, `sv-upgrade-kill`).
+  The candidate restores no saved window state and attaches only at the orphan reaper's first sweep, 31 s after launch.
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
   The operator starts the release by typing `/update-yen`, and that run is the first of the updated skill.
   Treat it as a test: stop on a skipped step, an empty receipt or a warning with no explanation, and confirm it asked every open baseline decision.

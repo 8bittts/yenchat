@@ -235,6 +235,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/49-candidate-parity.ts --bundle <dir> --tar <tar>`          | Unpacks the candidate tar into scratch, reads its bundle as 57 reads the host's, writes `parity-bundle.json`; executes and opens nothing (`tests/237`)     |
 | `rebuild/49-candidate-parity.ts [--check]`                           | Compares the candidate with the host snapshot and its guest probes with the release's; fails on a foreign record or a difference without a cause           |
 | `rebuild/97-phase4-exit.ts [--check]`                                | Writes the Phase 4 exit outcome and `PFE` rows from the inputs' states; fails on proceed past an open row, a stale input or a missing record (`tests/239`) |
+| `rebuild/39-guest-survival.ts --run <sv-run> --ssh <t> --work <dir>` | Puts a live 1.313 session under the candidate and back in one guest clone; records daemon, shell, trap, counter and client facts (`tests/238`)             |
+| `rebuild/39-guest-survival.ts [--check]`                             | Writes the `SSV` rows from the survival records; `--check` fails on a foreign app, a missing fact, a lost session or a negative control that passed        |
 
 ## Shared Library (`scripts/lib/`)
 
