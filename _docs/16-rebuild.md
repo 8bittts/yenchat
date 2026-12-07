@@ -1451,7 +1451,10 @@ The sessions-on records name the zmx daemon in the app's process tree and the se
 In the guest the candidate installs with no quarantine attribute, `codesign --verify --deep --strict` accepts it, Gatekeeper rejects it as it rejects the checkout-built host, and it launches by path.
 The guest shows Setup Assistant in front, no window title and no screen image, so no person and no picture has seen the candidate's window.
 
-`49 --check` reads the committed records offline and fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a difference with no cause or two, a cause whose fact does not hold or that explains no difference, a guest record that is not a finished probe of the candidate's tar, a sessions record whose process tree contradicts its preference, a guest record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
+`49 --check` reads the committed records offline.
+On the bundle side it fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a bundle or Mach-O file whose recorded signature is not ad hoc, a difference with no cause or two, and a cause whose fact does not hold or that explains no difference.
+On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of the candidate's tar, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
+A fact only the candidate's record holds is counted as not recorded: the release's home and repo records hold no window, pane shell, crash or process-tree fact, so those facts compare with the checkout-built host's records alone.
 `VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not `yen-vt`.
 
 ```bash
@@ -2122,7 +2125,7 @@ A record holds each reply as hex, so the privacy scan of `28-guest-run.ts` and o
 A change to a Swift source of `yen-vt` or to the library pin makes `96 --check` fail until `96 --direct` runs again.
 
 `tests/235-app-query-replies.test.ts` runs the fragment against a fake tty from zsh's `zpty` module, with prompt, late, doubled, malformed and missing replies, and breaks each rule above on a fixture.
-`VRO-app-stream-handler` keeps `pending`, because the candidate app does not exist yet; it needs the same probe once the tracked host adopts `yen-vt`.
+`VRO-app-stream-handler` keeps `pending`: the candidate app gives 1.313's 27 replies ([Candidate parity](#candidate-parity)), but it links the engine through YENKit, so the row needs the same probe once the tracked host adopts `yen-vt`.
 The records hold one window grid and one appearance, no query runs while a program holds the alternate screen, and each reference record is one run.
 
 ```bash
