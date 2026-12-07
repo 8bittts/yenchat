@@ -5,6 +5,10 @@
 import Dispatch
 import Foundation
 import GhosttyVt
+import Synchronization
+
+/// A row's revision, unique across every pane, so one drawer can serve many.
+private let rowRevisions = Atomic<UInt64>(0)
 
 final class RenderPipeline: @unchecked Sendable {
     private unowned let core: TerminalCore
@@ -151,7 +155,8 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_ROWS, &rows, "render_state_get(ROWS)")
         try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
         try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
-        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL)
+        let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
+        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
         return FrameModel(
             cols: Int(cols), rows: Int(rows), cellWidth: cellWidth, cellHeight: cellHeight,
             background: rgb(colors.background), foreground: rgb(colors.foreground),
@@ -162,7 +167,7 @@ final class RenderPipeline: @unchecked Sendable {
             rowsRebuilt: rebuilt, rowsReused: reused, held: held)
     }
 
-    private func readRows(full: Bool) throws -> ([RowModel], Int, Int) {
+    private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
         var lines: [RowModel] = []
@@ -184,7 +189,8 @@ final class RenderPipeline: @unchecked Sendable {
                 reused += 1
                 continue
             }
-            let row = RowModel(id: key, revision: 0, cells: try readCells(), selection: selection)
+            let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
+            let row = RowModel(id: key, revision: revision, cells: try readCells(palette: palette), selection: selection)
             lines.append(row)
             next[key] = row
             rebuilt += 1
@@ -202,7 +208,7 @@ final class RenderPipeline: @unchecked Sendable {
         return Int(sel.start_x)...Int(sel.end_x)
     }
 
-    private func readCells() throws -> [CellModel] {
+    private func readCells(palette: [RGB]) throws -> [CellModel] {
         var handle: GhosttyRenderStateRowCells? = rowCells
         try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &handle),
                "row_get(CELLS)")
@@ -219,7 +225,8 @@ final class RenderPipeline: @unchecked Sendable {
             try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "ghostty_cell_get(WIDE)")
             cells.append(CellModel(text: try cellText(&utf8), foreground: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR),
                                    background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
-                                   flags: style.flags, wide: UInt8(wide.rawValue)))
+                                   flags: style.flags, wide: UInt8(wide.rawValue),
+                                   underlineColor: styleColor(style.underline_color, palette)))
         }
         return cells
     }
@@ -240,6 +247,15 @@ final class RenderPipeline: @unchecked Sendable {
         }
     }
 
+    /// A style color the cell names itself, resolved through the palette.
+    private func styleColor(_ c: GhosttyStyleColor, _ palette: [RGB]) -> RGB? {
+        switch UInt32(c.tag) {
+        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue: return palette[Int(c.value.palette)]
+        case GHOSTTY_STYLE_COLOR_RGB.rawValue: return rgb(c.value.rgb)
+        default: return nil
+        }
+    }
+
     private func cellColor(_ key: GhosttyRenderStateRowCellsData) throws -> RGB? {
         var c = GhosttyColorRgb()
         return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
@@ -251,7 +267,7 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursor, "render_state_get(CURSOR)")
         guard cursor.viewport_has_value else { return nil }
         return CursorModel(x: Int(cursor.viewport_x), y: Int(cursor.viewport_y), visible: cursor.visible,
-                           style: UInt32(cursor.visual_style.rawValue), blinking: false)
+                           style: UInt32(cursor.visual_style.rawValue), blinking: cursor.blinking)
     }
 
     /// Image placements come from the render state only (guide-images).

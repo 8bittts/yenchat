@@ -207,6 +207,7 @@ public final class Pane: @unchecked Sendable {
 
     @discardableResult
     public func focus(_ gained: Bool) throws -> [UInt8] {
+        core.perform { _ in _focused = gained }
         let bytes = try input.encodeFocus(gained)
         process.write(bytes)
         return bytes
@@ -316,13 +317,28 @@ public final class Pane: @unchecked Sendable {
     /// Update the render state, copy the frame, and clean.
     public func capture() throws -> FrameModel {
         let g = geometry
-        let frame = try renderer.capture(cellWidth: Int(g.cellWidth), cellHeight: Int(g.cellHeight))
+        var frame = try renderer.capture(cellWidth: Int(g.cellWidth), cellHeight: Int(g.cellHeight))
+        core.perform { _ in
+            frame.focused = _focused
+            frame.cursorBlinkOn = _cursorBlinkOn
+        }
         try copyImages(for: frame)
         return frame
     }
 
-    /// The host's cursor blink phase, flipped on its blink timer.
-    public var cursorBlinkOn = true
+    // Owned by the terminal queue.
+    private var _cursorBlinkOn = true
+    private var _focused = true
+
+    /// The host's cursor blink phase, flipped on its blink timer; a blinking
+    /// cursor style is drawn only while it is on.
+    public var cursorBlinkOn: Bool {
+        get { core.perform { _ in _cursorBlinkOn } }
+        set { core.perform { _ in _cursorBlinkOn = newValue } }
+    }
+
+    /// Whether the pane has focus, as the host last reported through focus(_:).
+    public var isFocused: Bool { core.perform { _ in _focused } }
 
     public var renderHoldActive: Bool { renderer.isHeld }
     public var renderHoldTimeouts: Int { renderer.holdTimeouts }

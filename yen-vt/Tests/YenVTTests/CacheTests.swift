@@ -87,7 +87,8 @@ struct CacheTests {
         #expect(again.images.first?.generation == first.images.first?.generation)
         #expect(pane.imagePixelCopies == 1)
         #expect(caches.stats.texturesMade == 1)
-        pane.writeOutput("\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(0, 0, 255), side: 8))\(esc)\\")
+        // Back to the top-left cell: the first placement moved the cursor.
+        pane.writeOutput("\(esc)[H\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(0, 0, 255), side: 8))\(esc)\\")
         let replaced = try pane.capture()
         #expect(replaced.images.first?.generation != first.images.first?.generation)
         #expect(try pane.draw(replaced).pixel(x: 2, y: 2) == RGB(0, 0, 255))
