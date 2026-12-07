@@ -4,6 +4,7 @@
 // window, which this package's proof never opens (needs-window rows in
 // rebuild/rows/vt-pane-wiring.jsonl).
 import AppKit
+import GhosttyVt
 
 @MainActor
 public final class PaneView: NSView {
@@ -11,6 +12,13 @@ public final class PaneView: NSView {
     /// Errors from forwarded events, for the host to surface.
     public var onError: ((Error) -> Void)?
     private var pressedButtons = 0
+    /// Input-method state: the marked text and its selection.
+    var markedText: String?
+    var markedSelection = NSRange(location: NSNotFound, length: 0)
+    /// Text the input context committed during the current keyDown.
+    var keyTextAccumulator: [String]?
+    /// The cursor cell of the last refresh, for the candidate window.
+    var lastCursor: (x: Int, y: Int)?
 
     public init(pane: Pane) {
         self.pane = pane
@@ -31,7 +39,9 @@ public final class PaneView: NSView {
     @discardableResult
     public func refresh() throws -> FrameModel {
         let scale = window?.backingScaleFactor ?? 1
-        let frame = try pane.capture()
+        var frame = try pane.capture()
+        frame.preedit = markedText
+        lastCursor = frame.cursor.map { (x: $0.x, y: $0.y) }
         let bitmap = try pane.draw(frame, scale: scale)
         layer?.contentsScale = scale
         layer?.contents = bitmap.image()
@@ -40,7 +50,28 @@ public final class PaneView: NSView {
 
     // MARK: Keys
 
-    public override func keyDown(with event: NSEvent) { forward { try pane.send(key: KeyMap.input(event)) } }
+    /// The input context sees the key first; text it commits becomes the
+    /// key's text, and a key it takes into marked text is sent as composing,
+    /// which the encoder turns into no bytes. With no input context (no
+    /// window) the key goes straight to the encoder.
+    public override func keyDown(with event: NSEvent) {
+        let wasComposing = hasMarkedText()
+        keyTextAccumulator = []
+        defer { keyTextAccumulator = nil }
+        _ = inputContext?.handleEvent(event)
+        let committed = keyTextAccumulator ?? []
+        var key = KeyMap.input(event)
+        if !committed.isEmpty {
+            for text in committed {
+                key.text = text
+                forward { try pane.send(key: key) }
+            }
+            return
+        }
+        key.composing = wasComposing || hasMarkedText()
+        forward { try pane.send(key: key) }
+    }
+
     public override func keyUp(with event: NSEvent) { forward { try pane.send(key: KeyMap.input(event)) } }
 
     // MARK: Mouse: reported to the program when it asked, else a selection
@@ -97,15 +128,79 @@ public final class PaneView: NSView {
     }
 }
 
+// MARK: Input method (NSTextInputClient)
+
+// AppKit's input context calls these while it composes text. Marked text
+// stays in the view and is drawn at the cursor; only committed text reaches
+// the pty, as the key event's text when it arrives inside keyDown, else as
+// text on its own.
 extension PaneView: @preconcurrency NSTextInputClient {
-    public func insertText(_ string: Any, replacementRange: NSRange) {}
-    public func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {}
-    public func unmarkText() {}
-    public func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
-    public func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
-    public func hasMarkedText() -> Bool { false }
-    public func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
-    public func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
-    public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect { .zero }
-    public func characterIndex(for point: NSPoint) -> Int { NSNotFound }
+    public func insertText(_ string: Any, replacementRange: NSRange) {
+        let text = plainText(string)
+        clearMarkedText()
+        guard !text.isEmpty else { return }
+        if keyTextAccumulator != nil {
+            keyTextAccumulator?.append(text)
+            return
+        }
+        forward { try pane.send(key: KeyInput(key: GHOSTTY_KEY_UNIDENTIFIED, text: text)) }
+    }
+
+    public func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        let text = plainText(string)
+        markedText = text.isEmpty ? nil : text
+        markedSelection = selectedRange
+    }
+
+    public func unmarkText() {
+        clearMarkedText()
+    }
+
+    public func selectedRange() -> NSRange {
+        markedText == nil ? NSRange(location: NSNotFound, length: 0) : markedSelection
+    }
+
+    public func markedRange() -> NSRange {
+        guard let markedText else { return NSRange(location: NSNotFound, length: 0) }
+        return NSRange(location: 0, length: (markedText as NSString).length)
+    }
+
+    public func hasMarkedText() -> Bool {
+        markedText != nil
+    }
+
+    public func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
+        nil
+    }
+
+    public func validAttributesForMarkedText() -> [NSAttributedString.Key] {
+        []
+    }
+
+    /// The cursor cell of the last drawn frame, where the candidate window goes.
+    public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        let g = pane.geometry
+        let cursor = lastCursor ?? (x: 0, y: 0)
+        let rect = NSRect(x: cursor.x * Int(g.cellWidth), y: cursor.y * Int(g.cellHeight),
+                          width: Int(g.cellWidth), height: Int(g.cellHeight))
+        guard let window else { return rect }
+        return window.convertToScreen(convert(rect, to: nil))
+    }
+
+    public func characterIndex(for point: NSPoint) -> Int {
+        NSNotFound
+    }
+
+    /// Commands the input context sends (moveLeft:, insertNewline:) reach the
+    /// program as key events from keyDown, so the view does nothing here.
+    public override func doCommand(by selector: Selector) {}
+
+    private func plainText(_ string: Any) -> String {
+        (string as? NSAttributedString)?.string ?? (string as? String) ?? ""
+    }
+
+    private func clearMarkedText() {
+        markedText = nil
+        markedSelection = NSRange(location: NSNotFound, length: 0)
+    }
 }
