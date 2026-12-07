@@ -1,0 +1,155 @@
+// The candidate root's build facts (`86-candidate-root.ts`): where the host
+// builds inside the root, the engine line it shares with the release build,
+// the deviations from the release pipeline, the bundle manifest, and the
+// facts that explain how a rebuilt engine library differs from the declared one.
+
+import { spawnSync } from "node:child_process";
+import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
+import { sha256 } from "../../lib/rebuild-data";
+import { CANDIDATE_DIR } from "./candidate-root";
+
+export const CANDIDATE_RECORD = `${CANDIDATE_DIR}/root.json`;
+/** The 54 work folder inside the root, and the bundle it builds. */
+export const HOST_WORK = "host";
+export const HOST_BUNDLE = `${HOST_WORK}/dd/Build/Products/ReleaseLocal/YEN.app`;
+
+/** The release build's engine line (`scripts/lib/build-release-phases/04-build.sh`); the root adds `-Demit-macos-app=false`. */
+export const ENGINE_BUILD_LINE =
+	'zig build -Doptimize=ReleaseFast -Dstrip=true -Dxcframework-target=native -Dversion-string="$VERSION_SEMVER"';
+
+export const CANDIDATE_DEVIATIONS = [
+	"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
+	"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
+	"The engine library holds the root's paths, so it cannot carry the digest yen-app/engine.json declares; 54-tracked-build.ts --admit-rebuilt-engine admits it when its archive members and symbols equal the declared library's and every other artifact file is equal.",
+	"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default, because the root already holds its engine; its watchdog still stops the build at the 10 GiB floor.",
+	"The release record and the Sparkle key are not provided: the host reads public/stable/version.json from the fetched commit and signs ad hoc, and only the engine archive and the vendored tools are inputs besides the commit.",
+	"zmx is not built: the host bundles the pinned vendored zmx, as the release does.",
+];
+
+/** One bundle path: its type, and the size and digest of a file or the target of a link. */
+export interface BundleEntry {
+	path: string;
+	type: "file" | "dir" | "link";
+	size?: number;
+	sha256?: string;
+	target?: string;
+}
+
+/** Every path of a bundle with its type and content digest, sorted by path. */
+export function bundleManifest(bundle: string): BundleEntry[] {
+	const out: BundleEntry[] = [];
+	const visit = (rel: string) => {
+		for (const name of readdirSync(join(bundle, rel)).sort()) {
+			const path = rel ? `${rel}/${name}` : name;
+			const full = join(bundle, path);
+			const st = lstatSync(full);
+			if (st.isSymbolicLink())
+				out.push({ path, type: "link", target: readlinkSync(full) });
+			else if (st.isDirectory()) {
+				out.push({ path, type: "dir" });
+				visit(path);
+			} else
+				out.push({
+					path,
+					type: "file",
+					size: st.size,
+					sha256: sha256(readFileSync(full)),
+				});
+		}
+	};
+	visit("");
+	if (out.length === 0) throw new Error(`${bundle}: an empty bundle`);
+	return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Occurrences of each labeled path in a file. A path under /private/tmp or
+ * /private/var is counted by its short form, which also matches the long one.
+ */
+export function pathCounts(
+	file: string,
+	needles: Record<string, string>,
+): Record<string, number> {
+	const data = readFileSync(file);
+	const out: Record<string, number> = {};
+	for (const [label, path] of Object.entries(needles)) {
+		const needle = Buffer.from(path.replace(/^\/private(?=\/(tmp|var)\/)/, ""));
+		let n = 0;
+		for (
+			let at = data.indexOf(needle);
+			at >= 0;
+			at = data.indexOf(needle, at + 1)
+		)
+			n++;
+		out[label] = n;
+	}
+	return out;
+}
+
+/** Per archive member (by position), the size of each section `size -m` lists. */
+export function memberSections(
+	sizeText: string,
+): Map<string, Map<string, number>> {
+	const out = new Map<string, Map<string, number>>();
+	let current: Map<string, number> | null = null;
+	for (const line of sizeText.split("\n")) {
+		const member = /\(([^()]+)\):$/.exec(line);
+		if (member?.[1]) {
+			current = new Map();
+			out.set(`${out.size}:${member[1]}`, current);
+			continue;
+		}
+		const section = /^\s+Section \((\w+), (\w+)\): (\d+)$/.exec(line);
+		if (section && current)
+			current.set(`${section[1]},${section[2]}`, Number(section[3]));
+	}
+	return out;
+}
+
+/** The sections whose size differs in at least one member, with how many members differ. */
+export function sectionSizeDifferences(
+	a: Map<string, Map<string, number>>,
+	b: Map<string, Map<string, number>>,
+): { members_only_one_side: number; sections: Record<string, number> } {
+	const sections: Record<string, number> = {};
+	let oneSide = 0;
+	for (const key of new Set([...a.keys(), ...b.keys()])) {
+		const x = a.get(key);
+		const y = b.get(key);
+		if (!x || !y) {
+			oneSide++;
+			continue;
+		}
+		for (const name of new Set([...x.keys(), ...y.keys()]))
+			if (x.get(name) !== y.get(name))
+				sections[name] = (sections[name] ?? 0) + 1;
+	}
+	return {
+		members_only_one_side: oneSide,
+		sections: Object.fromEntries(
+			Object.entries(sections).sort(([p], [q]) => p.localeCompare(q)),
+		),
+	};
+}
+
+function sizeOf(lib: string): Map<string, Map<string, number>> {
+	const r = spawnSync("/usr/bin/size", ["-m", lib], {
+		encoding: "utf8",
+		maxBuffer: 256 * 1024 * 1024,
+	});
+	if (r.status !== 0) throw new Error(`size -m exited ${r.status}`);
+	const sections = memberSections(r.stdout ?? "");
+	if (sections.size === 0)
+		throw new Error(`size -m listed no member of ${lib}`);
+	return sections;
+}
+
+/** How the section sizes of two static libraries differ, member by member. */
+export function sectionDifferences(
+	declared: string,
+	rebuilt: string,
+): ReturnType<typeof sectionSizeDifferences> & { members: number } {
+	const a = sizeOf(declared);
+	return { ...sectionSizeDifferences(a, sizeOf(rebuilt)), members: a.size };
+}

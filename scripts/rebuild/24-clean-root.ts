@@ -154,11 +154,11 @@ function manifestFromRepo(allowNoTrace = false): DeclaredInputs {
 
 type Watched = ReturnType<typeof watchedLocations>;
 
-function listAll(watched: Watched): Map<string, LocationListing | null> {
+export function listAll(watched: Watched): Map<string, LocationListing | null> {
 	return new Map(watched.map((w) => [w.label, listLocation(w.path)]));
 }
 
-interface IsolationRow {
+export interface IsolationRow {
 	location: string;
 	present: boolean;
 	entries_before: number;
@@ -173,7 +173,7 @@ interface IsolationRow {
 	files_naming_root: number;
 }
 
-function isolationRows(
+export function isolationRows(
 	watched: Watched,
 	before: Map<string, LocationListing | null>,
 	after: Map<string, LocationListing | null>,
@@ -211,9 +211,9 @@ function isolationRows(
  * file attributes to the root is another process on the shared Mac; the row
  * keeps its counts.
  */
-const UNREDIRECTABLE = "per-user cache folder";
+export const UNREDIRECTABLE = "per-user cache folder";
 
-function isolationFailures(rows: IsolationRow[]): string[] {
+export function isolationFailures(rows: IsolationRow[]): string[] {
 	return rows
 		.filter((r) => r.location !== UNREDIRECTABLE)
 		.filter((r) => r.files_naming_root > 0)
@@ -224,7 +224,7 @@ function isolationFailures(rows: IsolationRow[]): string[] {
 }
 
 /** The root's path as a file may hold it: given, resolved, and with or without /private. */
-function rootSpellings(root: string): string[] {
+export function rootSpellings(root: string): string[] {
 	const out = new Set([root]);
 	for (const p of [...out]) {
 		if (p.startsWith("/private/")) out.add(p.slice("/private".length));
@@ -351,7 +351,7 @@ function placeInputs(ctx: Ctx): void {
 	});
 }
 
-const NEUTRALIZE = `set -euo pipefail
+export const NEUTRALIZE = `set -euo pipefail
 export YEN_TERMINAL="$1/yen-terminal"
 for fn in write_atomic_text_file neutralize_vendored_agent_files; do
   body="$(/usr/bin/sed -n "/^$fn() {/,/^}/p" "$1/scripts/10-update-ghostty.sh")"
@@ -712,7 +712,7 @@ function collectOutputs(ctx: Ctx): void {
 
 // ---------------------------------------------------------------- toolchain
 
-function toolchainFacts(env: NodeJS.ProcessEnv): Record<string, string> {
+export function toolchainFacts(env: NodeJS.ProcessEnv): Record<string, string> {
 	const out = (cmd: string, args: string[]) =>
 		mustRun(cmd, args, { env }).trim();
 	const xcode = out("/usr/bin/xcodebuild", ["-version"]);
@@ -734,7 +734,7 @@ function toolchainFacts(env: NodeJS.ProcessEnv): Record<string, string> {
 	};
 }
 
-function checkToolchain(
+export function checkToolchain(
 	facts: Record<string, string>,
 	m: DeclaredInputs,
 ): void {
@@ -757,7 +757,7 @@ export const DEVIATIONS = [
 	"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script.",
 ];
 
-function zigDir(): string {
+export function zigDir(): string {
 	const exe = mustRun("/bin/sh", ["-c", "command -v zig"]).trim();
 	return dirname(exe);
 }

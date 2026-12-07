@@ -1,0 +1,660 @@
+// Build the tracked host in one clean root from declared inputs
+// (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
+//
+// The root is `<work>/root-c` outside every checkout, with its own HOME,
+// TMPDIR, Zig caches, DerivedData, Swift package and module caches, laid out
+// and isolated as `24-clean-root.ts` lays out a reference root. Its source is
+// a fetch of one commit of this repository with no alternates and no remote.
+// The engine mirror comes from the verified engine archive through the same
+// extract, agent-file, overlay and version steps, the engine builds with the
+// release's own `zig build` line without the app, and the root's own
+// `54-tracked-build.ts` builds the host (ReleaseLocal) on that engine.
+//
+// Usage:
+//   bun scripts/rebuild/86-candidate-root.ts --engine-structure [--check]
+//     Write (or compare) the declared library's member and symbol facts.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
+//     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
+//     Pack the built app with its digest, commit and host inputs.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
+// Prints RAN|candidate-root|... or FAIL|candidate-root|<reason> and exit 1.
+
+import { spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import {
+	checkToolchain,
+	isolationFailures,
+	isolationRows,
+	listAll,
+	NEUTRALIZE,
+	rootSpellings,
+	toolchainFacts,
+	UNREDIRECTABLE,
+	zigDir,
+} from "./24-clean-root";
+import { unregisterUnder } from "./lib/app-registration";
+import {
+	createRoot,
+	DECLARED_INPUTS,
+	type DeclaredInputs,
+	digestTree,
+	ENV_NAMES,
+	fileDigest,
+	HOMEBREW_BIN,
+	hostToolFindings,
+	inputFindings,
+	layoutOf,
+	type RootLayout,
+	reachableFromHomebrew,
+	removeRoot,
+	rootEnv,
+	rootIn,
+	rootLocationFindings,
+	traceCandidates,
+	watchedLocations,
+	writeToolsFolder,
+} from "./lib/build-root";
+import {
+	DISK_FLOOR_KB,
+	diskFreeKb,
+	guardedStep,
+	type StepRecord,
+} from "./lib/build-steps";
+import { type Unregister, unregisterAfter } from "./lib/build-unregister";
+import {
+	admitEngine,
+	ENGINE_LIBRARY,
+	ENGINE_STRUCTURE,
+	libraryStructure,
+	type StructureRecord,
+} from "./lib/candidate-root";
+import {
+	bundleManifest,
+	CANDIDATE_DEVIATIONS,
+	CANDIDATE_RECORD,
+	ENGINE_BUILD_LINE,
+	HOST_BUNDLE,
+	HOST_WORK,
+	pathCounts,
+	sectionDifferences,
+} from "./lib/candidate-root-build";
+import { writeOrCheck } from "./lib/exit-data";
+import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
+import {
+	ENGINE_FILE,
+	ENGINE_SHARE_FILE,
+	type EngineDecl,
+	engineFindings,
+	engineOnDisk,
+} from "./lib/tracked-host";
+
+const NAME = "c";
+const VENDOR_DIR = "yen-terminal/customizations/vendor";
+const TREE = "yen-terminal/ghostty";
+/** Free space a step needs above the floor before it starts, in KiB. */
+const STEP_MARGIN_KB = 3 * 1024 * 1024;
+
+interface Ctx {
+	layout: RootLayout;
+	env: NodeJS.ProcessEnv;
+	manifest: DeclaredInputs;
+	inputs: string;
+	commit: string;
+	steps: StepRecord[];
+	disk: { step: string; free_kb: number }[];
+}
+
+// ---------------------------------------------------------------- structure
+
+function structureMode(): void {
+	const check = process.argv.includes("--check");
+	const decl = JSON.parse(
+		readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	const want = decl.files.find((f) => f.path === ENGINE_LIBRARY);
+	if (!want) throw new Error(`${ENGINE_FILE} lists no ${ENGINE_LIBRARY}`);
+	const lib = join(REPO_ROOT, decl.artifact, ENGINE_LIBRARY);
+	if (check) {
+		const rec = JSON.parse(
+			readFileSync(join(REPO_ROOT, ENGINE_STRUCTURE), "utf8"),
+		) as StructureRecord;
+		if (rec.library.sha256 !== want.sha256 || rec.library.size !== want.size)
+			throw new Error(
+				`${ENGINE_STRUCTURE} is not of the library ${ENGINE_FILE} declares`,
+			);
+		const local = existsSync(lib) && fileDigest(lib) === want.sha256;
+		if (local) {
+			const fresh = canonicalJson(structureRecord(lib));
+			if (writeOrCheck(REPO_ROOT, [[ENGINE_STRUCTURE, fresh]], true) > 0)
+				throw new Error("stale=1");
+		}
+		console.log(
+			`RAN|candidate-engine-structure|stale=0 reread=${local ? 1 : 0}`,
+		);
+		return;
+	}
+	if (fileDigest(lib) !== want.sha256)
+		throw new Error(
+			`the generated tree's library is not the one ${ENGINE_FILE} declares`,
+		);
+	const rec = structureRecord(lib);
+	writeOrCheck(REPO_ROOT, [[ENGINE_STRUCTURE, canonicalJson(rec)]], false);
+	console.log(
+		`RAN|candidate-engine-structure|members=${rec.library.members} symbols=${rec.library.symbols}`,
+	);
+}
+
+function structureRecord(lib: string): StructureRecord {
+	return {
+		declaration: ENGINE_FILE,
+		evidence: "executed",
+		library: libraryStructure(lib),
+	};
+}
+
+// ---------------------------------------------------------------- steps
+
+function freeCheck(ctx: Ctx, label: string): void {
+	const free = diskFreeKb(ctx.layout.root);
+	ctx.disk.push({ step: label, free_kb: free });
+	if (free < DISK_FLOOR_KB + STEP_MARGIN_KB)
+		throw new Error(
+			`disk: ${free} KiB free before ${label}, below the floor plus ${STEP_MARGIN_KB} KiB`,
+		);
+}
+
+function step(
+	ctx: Ctx,
+	label: string,
+	cmd: string,
+	args: string[],
+	opts: { cwd: string; marker: RegExp | null; env?: NodeJS.ProcessEnv },
+): string {
+	freeCheck(ctx, label);
+	const marker = guardedStep(label, cmd, args, {
+		cwd: opts.cwd,
+		env: opts.env ?? ctx.env,
+		logs: ctx.layout.logs,
+		marker: opts.marker,
+	});
+	ctx.steps.push({ step: label, marker, product: null, sha256: null });
+	return marker;
+}
+
+function hostTools(ctx: Ctx): void {
+	writeToolsFolder(ctx.layout.tools, ctx.manifest.host_tools);
+	const declared = new Set(ctx.manifest.host_tools.map((t) => t.name));
+	const undeclared = traceCandidates(HOMEBREW_BIN, [])
+		.map((c) => c.name)
+		.filter((n) => !declared.has(n));
+	const reachable = reachableFromHomebrew(undeclared, String(ctx.env.PATH));
+	if (reachable.length > 0)
+		throw new Error(
+			`host-tools: ${reachable.length} undeclared Homebrew tools resolve on the root PATH`,
+		);
+	ctx.steps.push({
+		step: "host-tools",
+		marker: `${declared.size} declared host tools on PATH; ${undeclared.length} other Homebrew tools do not resolve`,
+		product: null,
+		sha256: null,
+	});
+}
+
+/** A fetch of one commit: no alternates, no remote, no FETCH_HEAD; the tree must stay clean. */
+function fetchSource(ctx: Ctx): void {
+	const { src } = ctx.layout;
+	mustRun("git", ["init", "-q", src]);
+	mustRun("git", [
+		"-C",
+		src,
+		"fetch",
+		"-q",
+		"--depth",
+		"1",
+		`file://${REPO_ROOT}`,
+		ctx.commit,
+	]);
+	mustRun("git", ["-C", src, "checkout", "-q", "--detach", "FETCH_HEAD"]);
+	mustRun("/bin/rm", [join(src, ".git/FETCH_HEAD")]);
+	const head = mustRun("git", ["-C", src, "rev-parse", "HEAD"]).trim();
+	if (head !== ctx.commit) throw new Error(`the root checked out ${head}`);
+	const remotes = mustRun("git", ["-C", src, "remote"]).trim();
+	if (remotes !== "" || existsSync(join(src, ".git/objects/info/alternates")))
+		throw new Error("the root's repository has a remote or alternates");
+	ctx.steps.push({
+		step: "source",
+		marker: `HEAD=${head}`,
+		product: null,
+		sha256: null,
+	});
+}
+
+/** The engine archive and the vendored tools, each against the manifest; nothing else is provided. */
+function placeInputs(ctx: Ctx): void {
+	const { src } = ctx.layout;
+	mustRun("/bin/cp", [
+		"-cRp",
+		join(REPO_ROOT, VENDOR_DIR),
+		join(src, VENDOR_DIR),
+	]);
+	const provided = [
+		...digestTree(ctx.inputs),
+		...digestTree(join(src, VENDOR_DIR)).map((f) => ({
+			name: `vendor/${f.name}`,
+			sha256: f.sha256,
+		})),
+	];
+	const declared: DeclaredInputs = {
+		...ctx.manifest,
+		files: ctx.manifest.files.filter(
+			(f) => f.role === "engine-archive" || f.role === "vendored",
+		),
+	};
+	const findings = inputFindings(declared, provided);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+	ctx.steps.push({
+		step: "inputs",
+		marker: `inputs=${provided.length} findings=0`,
+		product: null,
+		sha256: null,
+	});
+}
+
+function generateMirror(ctx: Ctx): void {
+	const script = join(ctx.layout.root, "mirror-steps.sh");
+	writeFileSync(script, NEUTRALIZE);
+	step(
+		ctx,
+		"mirror",
+		"/bin/bash",
+		[
+			script,
+			ctx.layout.src,
+			join(ctx.inputs, "engine.tar.gz"),
+			ctx.manifest.engine.commit,
+		],
+		{ cwd: ctx.layout.src, marker: /^MIRROR_READY$/m },
+	);
+	const dirty = mustRun("git", [
+		"-C",
+		ctx.layout.src,
+		"status",
+		"--porcelain",
+		"--untracked-files=no",
+	]).trim();
+	if (dirty !== "")
+		throw new Error("the mirror steps changed a tracked file of the root");
+}
+
+/** The engine build script: the release's zig line, checked against 04-build.sh, without the app. */
+export function engineScript(src: string): string {
+	return `set -euo pipefail
+phase="${src}/scripts/lib/build-release-phases/04-build.sh"
+/usr/bin/grep -qF -- ${JSON.stringify(ENGINE_BUILD_LINE)} "$phase" || { echo "ERROR: 04-build.sh no longer runs the declared zig line" >&2; exit 1; }
+source "${src}/scripts/lib/version-utils.sh"
+VERSION=$(get_version "${src}/public/stable/version.json")
+VERSION_SEMVER=$(get_version_semver "$VERSION")
+echo "VERSION_SEMVER=$VERSION_SEMVER"
+source "${src}/scripts/lib/zig-sdk-workaround.sh"
+cd "${src}/${TREE}"
+setup_zig_sdk_workaround
+echo "SDK_WORKAROUND=\${ZIG_SDK_WORKAROUND_ACTIVE:-off}"
+${ENGINE_BUILD_LINE} -Demit-macos-app=false
+teardown_zig_sdk_workaround
+echo ENGINE_READY
+`;
+}
+
+function buildEngine(ctx: Ctx): void {
+	const tree = join(ctx.layout.src, TREE);
+	const zigEnv = {
+		...ctx.env,
+		ZIG_GLOBAL_CACHE_DIR: join(tree, ".yen-zig-global-cache"),
+	};
+	for (let attempt = 1; ; attempt++) {
+		try {
+			step(ctx, "engine-fetch", "zig", ["build", "--fetch=all"], {
+				cwd: tree,
+				marker: null,
+				env: zigEnv,
+			});
+			break;
+		} catch (error) {
+			if (attempt >= 3) throw error;
+			Bun.sleepSync(10000);
+		}
+	}
+	const script = join(ctx.layout.root, "engine-steps.sh");
+	writeFileSync(script, engineScript(ctx.layout.src));
+	step(ctx, "engine-build", "/bin/bash", [script], {
+		cwd: tree,
+		marker: /^ENGINE_READY$/m,
+		env: zigEnv,
+	});
+}
+
+/** The rebuilt engine against the declaration, with the facts that explain a difference. */
+function engineFacts(ctx: Ctx): Record<string, unknown> {
+	const src = ctx.layout.src;
+	const admission = admitEngine(src);
+	const share = engineFindings(
+		src,
+		JSON.parse(
+			readFileSync(join(src, ENGINE_SHARE_FILE), "utf8"),
+		) as EngineDecl,
+	);
+	const disk = engineOnDisk(src);
+	const declared = JSON.parse(
+		readFileSync(join(src, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	const differ = disk.files
+		.filter((f) => {
+			const d = declared.files.find((x) => x.path === f.path);
+			return !d || d.sha256 !== f.sha256 || d.size !== f.size;
+		})
+		.map((f) => f.path);
+	const facts: Record<string, unknown> = {
+		admission,
+		files: disk.files,
+		files_differing: differ,
+		share_findings: share,
+	};
+	if (differ.includes(ENGINE_LIBRARY))
+		Object.assign(facts, libraryDifference(ctx, declared));
+	if (admission.findings.length > 0 || share.length > 0)
+		throw new Error(
+			`engine refused: ${[...admission.findings, ...share].join("; ")}`,
+		);
+	return facts;
+}
+
+/** Path strings and section sizes of the rebuilt library against the worktree's declared one. */
+function libraryDifference(
+	ctx: Ctx,
+	declared: EngineDecl,
+): Record<string, unknown> {
+	const rebuilt = join(ctx.layout.src, declared.artifact, ENGINE_LIBRARY);
+	const reference = join(REPO_ROOT, declared.artifact, ENGINE_LIBRARY);
+	const want = declared.files.find((f) => f.path === ENGINE_LIBRARY);
+	if (!existsSync(reference) || fileDigest(reference) !== want?.sha256)
+		return { library_difference: "not compared: no declared library here" };
+	const canonical = realpathSync(
+		join(
+			REPO_ROOT,
+			mustRun("git", ["rev-parse", "--git-common-dir"]).trim(),
+			"..",
+		),
+	);
+	const zig = zigDir();
+	return {
+		library_difference: {
+			path_strings: {
+				declared: pathCounts(reference, {
+					build_tree: join(canonical, TREE),
+					zig,
+				}),
+				rebuilt: pathCounts(rebuilt, {
+					build_tree: join(ctx.layout.src, TREE),
+					zig,
+				}),
+			},
+			sections: sectionDifferences(reference, rebuilt),
+		},
+	};
+}
+
+function buildHost(ctx: Ctx): void {
+	step(
+		ctx,
+		"host-build",
+		"bun",
+		[
+			join(ctx.layout.src, "scripts/rebuild/54-tracked-build.ts"),
+			"--work",
+			join(ctx.layout.root, HOST_WORK),
+			"--through",
+			"all",
+			"--config",
+			"ReleaseLocal",
+			"--action",
+			"build",
+			"--clean",
+			"--admit-rebuilt-engine",
+			"--disk-margin-gib",
+			"3",
+		],
+		{
+			cwd: ctx.layout.src,
+			marker:
+				/^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
+		},
+	);
+}
+
+/** The host inputs the build stamped, which must be the root's tree and this checkout's. */
+function hostInputFacts(ctx: Ctx): WorkStamp {
+	const stamp = JSON.parse(
+		readFileSync(
+			join(ctx.layout.root, HOST_WORK, stampFile("ReleaseLocal")),
+			"utf8",
+		),
+	) as WorkStamp;
+	const root = hostInputs(ctx.layout.src);
+	const here = hostInputs(REPO_ROOT);
+	if (stamp.sha256 !== root.sha256)
+		throw new Error("the build's stamp is not the root's host inputs");
+	if (root.sha256 !== here.sha256)
+		throw new Error("the root's host inputs differ from this checkout's");
+	return stamp;
+}
+
+function rootSteps(ctx: Ctx): Record<string, unknown> {
+	hostTools(ctx);
+	fetchSource(ctx);
+	placeInputs(ctx);
+	generateMirror(ctx);
+	buildEngine(ctx);
+	const engine = engineFacts(ctx);
+	buildHost(ctx);
+	const stamp = hostInputFacts(ctx);
+	const bundle = join(ctx.layout.root, HOST_BUNDLE);
+	const manifest = bundleManifest(bundle);
+	const findings = hostToolFindings(ctx.manifest.host_tools, fileDigest);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+	return {
+		bundle: {
+			files: manifest.length,
+			manifest_sha256: sha256(canonicalJson(manifest)),
+			yen_commit: mustRun("/usr/bin/plutil", [
+				"-extract",
+				"YENCommit",
+				"raw",
+				join(bundle, "Contents/Info.plist"),
+			]).trim(),
+		},
+		bundle_manifest: manifest,
+		engine,
+		host_inputs: { files: stamp.files, sha256: stamp.sha256 },
+	};
+}
+
+/** Build in the root; its LaunchServices records go on every exit path (lib/build-unregister.ts). */
+export function buildInCandidateRoot<T>(
+	root: string,
+	steps: () => T,
+	unregister: Unregister = unregisterUnder,
+): { value: T; field: string } {
+	return unregisterAfter(root, steps, unregister);
+}
+
+// ---------------------------------------------------------------- modes
+
+function prepare(): { layout: RootLayout; canonical: string } {
+	const workArg = argValue("--work");
+	if (!workArg) throw new Error("--work is required");
+	const work = realpathSync(workArg);
+	const common = mustRun("git", ["rev-parse", "--git-common-dir"]).trim();
+	const canonical = dirname(realpathSync(join(REPO_ROOT, common)));
+	const where = rootLocationFindings(rootIn(work, NAME), [
+		{ label: "the worktree", path: REPO_ROOT },
+		{ label: "the canonical checkout", path: canonical },
+		{ label: "the home folder", path: homedir() },
+	]);
+	if (where.length > 0) throw new Error(where.join("; "));
+	const layout = layoutOf(createRoot(work, NAME));
+	mkdirSync(layout.logs, { recursive: true });
+	return { layout, canonical };
+}
+
+function buildMode(): void {
+	const inputs = argValue("--inputs");
+	if (!inputs) throw new Error("--inputs is required");
+	const commit = mustRun("git", [
+		"rev-parse",
+		"--verify",
+		`${argValue("--commit") ?? "HEAD"}^{commit}`,
+	]).trim();
+	const manifest = JSON.parse(
+		readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
+	) as DeclaredInputs;
+	const { layout, canonical } = prepare();
+	const env = rootEnv(layout, zigDir());
+	const toolchain = toolchainFacts(env);
+	checkToolchain(toolchain, manifest);
+	const ctx: Ctx = {
+		layout,
+		env,
+		manifest,
+		inputs: realpathSync(inputs),
+		commit,
+		steps: [],
+		disk: [],
+	};
+	const userCache = mustRun("/usr/bin/getconf", [
+		"DARWIN_USER_CACHE_DIR",
+	]).trim();
+	const watched = watchedLocations(canonical, REPO_ROOT, userCache);
+	const started = Date.now();
+	const before = listAll(watched);
+	const { value, field } = buildInCandidateRoot(layout.root, () =>
+		rootSteps(ctx),
+	);
+	const isolation = isolationRows(watched, before, listAll(watched), {
+		ms: started,
+		needles: rootSpellings(layout.root),
+	});
+	const failures = isolationFailures(isolation);
+	const rootKb = Number(
+		mustRun("/usr/bin/du", ["-sk", layout.root]).trim().split(/\s+/)[0],
+	);
+	ctx.disk.push({ step: "end", free_kb: diskFreeKb(layout.root) });
+	const record = {
+		...value,
+		commit,
+		declared_inputs_sha256: sha256(canonicalJson(manifest)),
+		deviations: CANDIDATE_DEVIATIONS,
+		disk: { root_kb: rootKb, steps: ctx.disk },
+		env_names: [...ENV_NAMES],
+		evidence: "executed",
+		host_tools: manifest.host_tools.map((t) => ({
+			name: t.name,
+			version: t.version,
+		})),
+		isolation,
+		isolation_failures: failures,
+		steps: ctx.steps,
+		toolchain,
+		unredirectable: UNREDIRECTABLE,
+		unregistered: field,
+	};
+	writeFileSync(
+		join(layout.root, "root.json"),
+		JSON.stringify({ ...record, root: layout.root }, null, 1),
+	);
+	if (failures.length > 0) throw new Error(failures.join("; "));
+	writeOrCheck(REPO_ROOT, [[CANDIDATE_RECORD, canonicalJson(record)]], false);
+	console.log(
+		`RAN|candidate-root|commit=${commit.slice(0, 12)} steps=${ctx.steps.length} engine_library=${(value.engine as { admission: { library: string } }).admission.library} bundle_files=${(value.bundle as { files: number }).files} host_inputs=${(value.host_inputs as { sha256: string }).sha256} root_kb=${rootKb} ${field} isolation_failures=0`,
+	);
+}
+
+function packMode(keep: string): void {
+	const work = realpathSync(argValue("--work") ?? "");
+	const root = rootIn(work, NAME);
+	const record = JSON.parse(
+		readFileSync(join(REPO_ROOT, CANDIDATE_RECORD), "utf8"),
+	) as {
+		commit: string;
+		host_inputs: { sha256: string };
+		bundle: { manifest_sha256: string };
+	};
+	const bundle = join(root, HOST_BUNDLE);
+	if (
+		sha256(canonicalJson(bundleManifest(bundle))) !==
+		record.bundle.manifest_sha256
+	)
+		throw new Error("the bundle in the root is not the recorded bundle");
+	mkdirSync(keep, { recursive: true });
+	const tar = join(keep, "YEN-candidate.tar");
+	const r = spawnSync(
+		"/usr/bin/tar",
+		[
+			"--no-mac-metadata",
+			"--no-xattrs",
+			"-cf",
+			tar,
+			"-C",
+			dirname(bundle),
+			"YEN.app",
+		],
+		{ encoding: "utf8" },
+	);
+	if (r.status !== 0) throw new Error(`tar exited ${r.status}: ${r.stderr}`);
+	const digest = fileDigest(tar) ?? "";
+	writeFileSync(
+		join(keep, "YEN-candidate.txt"),
+		`sha256=${digest}\ncommit=${record.commit}\nhost_inputs=${record.host_inputs.sha256}\nbundle_manifest_sha256=${record.bundle.manifest_sha256}\n`,
+	);
+	console.log(`RAN|candidate-root|packed sha256=${digest}`);
+}
+
+function removeMode(): void {
+	const work = realpathSync(argValue("--work") ?? "");
+	const root = rootIn(work, NAME);
+	const kb = Number(
+		mustRun("/usr/bin/du", ["-sk", root]).trim().split(/\s+/)[0],
+	);
+	const removed = unregisterUnder(root).length;
+	removeRoot(work, NAME, root);
+	console.log(
+		`RAN|candidate-root|removed unregistered=${removed} remaining=0 root_kb=${kb} free_after_kb=${diskFreeKb(work)}`,
+	);
+}
+
+function main(): void {
+	const keep = argValue("--pack");
+	if (process.argv.includes("--engine-structure")) structureMode();
+	else if (process.argv.includes("--remove")) removeMode();
+	else if (keep) packMode(keep);
+	else buildMode();
+}
+
+if (import.meta.main) {
+	try {
+		main();
+	} catch (error) {
+		console.error(`FAIL|candidate-root|${(error as Error).message}`);
+		process.exit(1);
+	}
+}
