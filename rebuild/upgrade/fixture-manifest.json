@@ -3,12 +3,12 @@
 	"block_source": "yen-terminal/overlays/macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift",
 	"counts": {
 		"covered_rows": 85,
-		"entries": 53,
+		"entries": 54,
 		"floor_phase2": 3,
 		"floor_written": 8,
-		"partial": 4,
+		"partial": 3,
 		"phase2": 14,
-		"written": 67
+		"written": 68
 	},
 	"coverage": {
 		"UPS-app-support.backgrounds": {
@@ -883,18 +883,19 @@
 			"keys": [],
 			"status": "phase2",
 			"steps": [
-				"Open one pane with Keep Sessions Running on in 1.313, then list .local/state/yen/zmx/bin and record the zmx-<sha256> name and the bundled zmx digest."
+				"A sessions-on guest run of 1.313 copied the bundled zmx to .local/state/yen/zmx/bin/zmx-<16 lowercase hex> (mode 0755, about 2.2 MB) at the first persistent pane; the fixture places no executable, so the reference writes it during the upgrade check."
 			]
 		},
 		"UPS-session.records": {
 			"files": [
 				".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
+				".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
 				".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx"
 			],
 			"keys": [],
-			"status": "partial",
+			"status": "written",
 			"steps": [
-				"The `.tty` record is written by the zmx daemon while a session runs; capture it with the live session (UPG-live-session)."
+				"A sessions-on guest run of 1.313 wrote .owner and .zmx with mode 0644 and .tty (the inner pty path, no newline) with mode 0600; the fixture writes the same shapes, while a live session stays with UPG-live-session."
 			]
 		},
 		"UPS-session.socket-dir": {
@@ -1166,7 +1167,7 @@
 		},
 		{
 			"kind": "file",
-			"mode": "0600",
+			"mode": "0644",
 			"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
 			"sha256": "fa2920f9d7d4f4f692eafbc6a3019d72d6593ce587a884c1d35bd0c41c28e521",
 			"size": 43
@@ -1174,9 +1175,16 @@
 		{
 			"kind": "file",
 			"mode": "0600",
+			"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
+			"sha256": "cf558ce90350d5769a1a6b11ae217afe37bed7460a2eab85b6dd4fa48985c612",
+			"size": 12
+		},
+		{
+			"kind": "file",
+			"mode": "0644",
 			"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
-			"sha256": "02611f0a1f305f93becea967ce71c947dcf941c03f1fa1ad22230a516a669f8d",
-			"size": 99
+			"sha256": "48f9661f8a276627e500857004b8b860fd27184c1f5957c86e9a7934c2d190be",
+			"size": 51
 		},
 		{
 			"kind": "directory",
@@ -1491,7 +1499,7 @@
 			"status": "written"
 		}
 	},
-	"manifest_digest": "a872c94cde295cacba79d609dafafbcec0d1c56358c38d0ef848cbe3cfd9f81f",
+	"manifest_digest": "987aa3d62c6c822edf6b60b1d18c2446c561b3a1830c48c3a52c1384b0f99432",
 	"preference_keys": [
 		"NSWindowLastPosition",
 		"SecureInput",
@@ -1780,7 +1788,7 @@
 				},
 				{
 					"kind": "file",
-					"mode": "0600",
+					"mode": "0644",
 					"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
 					"sha256": "fa2920f9d7d4f4f692eafbc6a3019d72d6593ce587a884c1d35bd0c41c28e521",
 					"size": 43
@@ -1788,9 +1796,16 @@
 				{
 					"kind": "file",
 					"mode": "0600",
+					"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
+					"sha256": "cf558ce90350d5769a1a6b11ae217afe37bed7460a2eab85b6dd4fa48985c612",
+					"size": 12
+				},
+				{
+					"kind": "file",
+					"mode": "0644",
 					"path": ".local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
-					"sha256": "02611f0a1f305f93becea967ce71c947dcf941c03f1fa1ad22230a516a669f8d",
-					"size": 99
+					"sha256": "48f9661f8a276627e500857004b8b860fd27184c1f5957c86e9a7934c2d190be",
+					"size": 51
 				},
 				{
 					"kind": "directory",
@@ -1919,7 +1934,7 @@
 					"size": 4835
 				}
 			],
-			"manifest_digest": "a1dbd3c5a5195f66513198c625ebca3103dabc71121be6830996f3f222b388f6",
+			"manifest_digest": "dca830a2ddfea517feb163e423365b1c1e5e29bde0bed0890cd17563b367be0b",
 			"preference_keys": [
 				"CustomYENIcon",
 				"NSWindowLastPosition",

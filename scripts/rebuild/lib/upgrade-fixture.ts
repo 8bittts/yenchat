@@ -20,7 +20,9 @@ import { sha256 } from "../../lib/rebuild-data";
 import { type PlistValue, xmlPlist } from "./upgrade-plist";
 
 export const FIXTURE_PANE = "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9";
-const ZMX_DIGEST = "0".repeat(64);
+// 1.313 names its zmx copy zmx-<16 lowercase hex> (a guest run showed
+// zmx-a712610bc4cd166f); the reaper treats only that form as a copy.
+const ZMX_DIGEST = "0".repeat(16);
 const SUPPORT = "Library/Application Support/com.yenchat.yen";
 const PREFS = "Library/Preferences/com.yenchat.yen.plist";
 const TRUSTED_ROOT = "/Users/dev/src/fixture-project";
@@ -346,13 +348,14 @@ export const LOCATION_COVERAGE: Record<string, Coverage> = {
 		steps: IMPORT_PREFS,
 	},
 	"UPS-session.records": {
-		status: "partial",
+		status: "written",
 		files: [
 			`.local/state/yen/zmx/${FIXTURE_PANE}.owner`,
+			`.local/state/yen/zmx/${FIXTURE_PANE}.tty`,
 			`.local/state/yen/zmx/${FIXTURE_PANE}.zmx`,
 		],
 		steps: [
-			"The `.tty` record is written by the zmx daemon while a session runs; capture it with the live session (UPG-live-session).",
+			"A sessions-on guest run of 1.313 wrote .owner and .zmx with mode 0644 and .tty (the inner pty path, no newline) with mode 0600; the fixture writes the same shapes, while a live session stays with UPG-live-session.",
 		],
 	},
 	"UPS-session.socket-dir": {
@@ -366,7 +369,7 @@ export const LOCATION_COVERAGE: Record<string, Coverage> = {
 		status: "phase2",
 		files: [],
 		steps: [
-			"Open one pane with Keep Sessions Running on in 1.313, then list .local/state/yen/zmx/bin and record the zmx-<sha256> name and the bundled zmx digest.",
+			"A sessions-on guest run of 1.313 copied the bundled zmx to .local/state/yen/zmx/bin/zmx-<16 lowercase hex> (mode 0755, about 2.2 MB) at the first persistent pane; the fixture places no executable, so the reference writes it during the upgrade check.",
 		],
 	},
 	"UPS-restoration.saved-state": {
@@ -856,12 +859,13 @@ function fixtureFiles(
 	put(
 		`.local/state/yen/zmx/${FIXTURE_PANE}.owner`,
 		"com.yenchat.yen\n/Applications/YEN.app\n4242\n",
-		0o600,
+		0o644,
 	);
+	put(`.local/state/yen/zmx/${FIXTURE_PANE}.tty`, "/dev/ttys004", 0o600);
 	put(
 		`.local/state/yen/zmx/${FIXTURE_PANE}.zmx`,
 		`${home}/.local/state/yen/zmx/bin/zmx-${ZMX_DIGEST}`,
-		0o600,
+		0o644,
 	);
 	put(
 		".claude/settings.json",
