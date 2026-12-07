@@ -636,6 +636,30 @@ export const RULES: Rule[] = [
 		reason: "Throws when the --vt-header file is absent.",
 	},
 	{
+		id: "rebuild.rollback-empty-caches",
+		file: "scripts/rebuild/lib/rollback-build.ts",
+		match: /return existsSync\(dir\) \? readdirSync\(dir\)\.length : 0;/,
+		behavior: "not-tree",
+		reason:
+			"Counts the entries of a new root's package caches under the scratch work folder, not the generated tree; an absent cache is an empty one, and the build fails when a cache holds an entry.",
+	},
+	{
+		id: "rebuild.rollback-zig-packages",
+		file: "scripts/rebuild/lib/rollback-build.ts",
+		match:
+			/if \(!existsSync\(dir\)\) throw new Error\("the build unpacked no Zig package"\)/,
+		behavior: "fails",
+		reason: "Throws when a root's build unpacked no Zig package.",
+	},
+	{
+		id: "rebuild.rollback-zig-package-list",
+		file: "scripts/rebuild/lib/rollback-build.ts",
+		match: /\.filter\(\(n\) => lstatSync\(join\(dir, n\)\)\.isDirectory\(\)\)/,
+		behavior: "not-tree",
+		reason:
+			"Lists the packages a scratch root unpacked, not the generated tree; 07-rollback-archive.ts --check fails when the list is not the audited root's.",
+	},
+	{
 		id: "rebuild.tracked-host-write",
 		file: "scripts/rebuild/53-tracked-host.ts",
 		match: /"53-tracked-host --write",/,
