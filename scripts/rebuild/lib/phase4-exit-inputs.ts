@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { type Finding, type Row, sha256 } from "../../lib/rebuild-data";
 import { buildTradeoff } from "../44-adapter-tradeoff";
 import type { ExitRow } from "./phase4-exit";
-import { PLAN_FILE } from "./phase4-exit";
 import {
 	ADP_COVERAGE,
 	AQR_ROWS,
@@ -42,7 +41,11 @@ import {
 	rehearsalProblems,
 } from "./vt-update-record";
 
-/** Every committed file the rows read, by name, so a change to one makes the record stale. */
+/**
+ * Every committed file the rows read, by name, so a change to one makes the
+ * record stale. The plan is not one: ruleFindings checks its rule sentences,
+ * and another slice's plan edit must not make this record stale.
+ */
 export const INPUT_FILES: Record<string, string> = {
 	adapter_coverage: ADP_COVERAGE,
 	app_query_replies: AQR_ROWS,
@@ -51,7 +54,6 @@ export const INPUT_FILES: Record<string, string> = {
 	pane_budget_comparison: PXD_ROWS,
 	phase1_decision: PHASE1_DECISION,
 	pin: PIN_FILE,
-	plan: PLAN_FILE,
 	rehearsal: REHEARSAL,
 	upstream_vt: VTC_ROWS,
 	vt_direct_app: VDA_ROWS,
