@@ -604,21 +604,42 @@ function runSurvival(forbid: string[]): void {
 	);
 }
 
+/** What the check prints for the tree under `root`, and its exit status: any finding fails it. */
+export function checkReport(
+	root: string,
+	forbid: string[],
+): { status: number; errors: string[]; receipt: string } {
+	const { findings, files, rows } = checkFindings(root, forbid);
+	const transitions = files.reduce(
+		(n, f) =>
+			n +
+			(Array.isArray(f.record.transitions) ? f.record.transitions.length : 0),
+		0,
+	);
+	const counts = `records=${files.length} transitions=${transitions} rows=${rows.split("\n").filter(Boolean).length}`;
+	if (findings.length > 0)
+		return {
+			status: 1,
+			errors: findings.map((f) => `FAIL ${f}`),
+			receipt: `FAIL|guest-survival|${counts} findings=${findings.length}`,
+		};
+	return {
+		status: 0,
+		errors: [],
+		receipt: `RAN|guest-survival|${counts} stale=0 findings=0`,
+	};
+}
+
 function check(forbid: string[], write: boolean): void {
 	if (write)
 		writeChecked(SURVIVAL_ROWS, survivalRows(readSurvivalRecords(REPO_ROOT)));
-	const { findings, files, rows } = checkFindings(REPO_ROOT, forbid);
-	for (const f of findings) console.error(`FAIL ${f}`);
-	const transitions = files.reduce(
-		(n, f) => n + ((f.record.transitions as unknown[]) ?? []).length,
-		0,
-	);
-	const receipt = `records=${files.length} transitions=${transitions} rows=${rows.split("\n").filter(Boolean).length}`;
-	if (findings.length > 0) {
-		console.error(`FAIL|guest-survival|${receipt} findings=${findings.length}`);
-		process.exit(1);
+	const report = checkReport(REPO_ROOT, forbid);
+	for (const line of report.errors) console.error(line);
+	if (report.status !== 0) {
+		console.error(report.receipt);
+		process.exit(report.status);
 	}
-	console.log(`RAN|guest-survival|${receipt} stale=0 findings=0`);
+	console.log(report.receipt);
 }
 
 function main(): void {

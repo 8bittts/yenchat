@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { restoredOf } from "../scripts/rebuild/39-guest-survival";
+import { checkReport, restoredOf } from "../scripts/rebuild/39-guest-survival";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
 	readProbes,
@@ -1312,6 +1312,47 @@ describe("the check of a tree names stale rows", () => {
 		);
 		expect(checkFindings(root, FORBID).findings.join("\n")).toContain(
 			"rebuild/guest/probes/sv-same.json: forbidden name",
+		);
+	});
+});
+
+describe("the check's report of a tree", () => {
+	const INPUTS = [
+		"rebuild/reference.json",
+		"rebuild/captures/reference-artifact-files.jsonl",
+		"rebuild/build/candidate/root.json",
+		"rebuild/build/candidate/parity-bundle.json",
+		SURVIVAL_ROWS,
+	];
+	const tree = (name: string, skip = ""): string => {
+		const root = join(temp, name);
+		for (const path of INPUTS) {
+			mkdirSync(join(root, path, ".."), { recursive: true });
+			cpSync(join(ROOT, path), join(root, path));
+		}
+		mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
+		for (const f of readSurvivalRecords(ROOT))
+			if (!f.path.endsWith(skip || "none"))
+				cpSync(join(ROOT, f.path), join(root, f.path));
+		return root;
+	};
+	test("a clean tree exits 0 with the receipt", () => {
+		expect(checkReport(tree("report-clean"), [])).toEqual({
+			status: 0,
+			errors: [],
+			receipt:
+				"RAN|guest-survival|records=4 transitions=7 rows=56 stale=0 findings=0",
+		});
+	});
+	test("a tree that lacks a declared run exits 1 and names it", () => {
+		const report = checkReport(tree("report-missing", "sv-killed.json"), []);
+		expect(report.status).toBe(1);
+		expect(report.errors).toEqual([
+			"FAIL sv-killed: 0 committed records, not 1",
+			`FAIL ${SURVIVAL_ROWS} is stale`,
+		]);
+		expect(report.receipt).toBe(
+			"FAIL|guest-survival|records=3 transitions=6 rows=48 findings=2",
 		);
 	});
 });
