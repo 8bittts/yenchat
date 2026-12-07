@@ -289,8 +289,9 @@ function bodyFrom(text: string, from: number): string | null {
 
 /**
  * The source of each `@Test` function, by name, from its opening brace to
- * its closing one. A body whose braces do not balance is left out, so a check
- * that names it fails.
+ * its closing one. A body whose braces do not balance is left out, and so is
+ * a body that holds another `@Test`: a brace in a string shifts the count and
+ * the body runs into the next test. A check that names either one fails.
  */
 export function testBodies(
 	sources: Record<string, string>,
@@ -299,15 +300,15 @@ export function testBodies(
 	for (const text of Object.values(sources)) {
 		for (const m of text.matchAll(/@Test\b[\s\S]*?\bfunc\s+(\w+)\s*\(/g)) {
 			const body = bodyFrom(text, (m.index ?? 0) + m[0].length);
-			if (body !== null) out[m[1] as string] = body;
+			if (body !== null && !/@Test\b/.test(body)) out[m[1] as string] = body;
 		}
 	}
 	return out;
 }
 
-/** Whether a test body, without its line comments, names a symbol as a word. */
+/** Whether a test body, without its comments, names a symbol as a word. */
 function namesSymbol(body: string, symbols: string[]): boolean {
-	const code = body.replace(/\/\/.*$/gm, "");
+	const code = body.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 	return symbols.some((s) => new RegExp(`\\b${s}\\b`).test(code));
 }
 
