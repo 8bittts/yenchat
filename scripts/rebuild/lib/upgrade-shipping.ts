@@ -48,6 +48,12 @@ export interface Decision {
 const GATE_ONLY =
 	"Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.";
 
+const NOTICE_CHECK =
+	"Changes the license notice check and the notice generator only; no code the shipped app runs, so no persisted state, config or session contract moves.";
+
+const NOTICE_TEXT =
+	"Changes the text of a bundled license notice only; no code the shipped app runs, so no persisted state, config or session contract moves.";
+
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
 	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
@@ -55,6 +61,11 @@ export const DECISIONS: Record<string, Decision> = {
 	c415d490f4ead4268d4ce15171413b66d94b1946: { upg: [], reason: GATE_ONLY },
 	fb74288fc43874f03f028b89e3c6c1bd69c8bb88: { upg: [], reason: GATE_ONLY },
 	e4ccb8632c4987dfa472d7f7ac7c188b9d284683: { upg: [], reason: GATE_ONLY },
+	a4673fc428c67e19ff8925df4f8757c387c684ad: { upg: [], reason: NOTICE_CHECK },
+	"9c07f091f9096b0a3790dc8554f2d44c41ffcc69": { upg: [], reason: NOTICE_CHECK },
+	"6aa8e8c37d106f613700da8cd53034f338c545ad": { upg: [], reason: NOTICE_CHECK },
+	"72ba4d29fae6e5f375601d315429c5ae6e136966": { upg: [], reason: NOTICE_TEXT },
+	b4a7ed17bdb6f9d548f6fb68c1fbcd4c177b82b3: { upg: [], reason: NOTICE_TEXT },
 };
 
 export interface ProductCommit {

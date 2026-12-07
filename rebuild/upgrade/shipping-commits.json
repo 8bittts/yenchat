@@ -56,9 +56,56 @@
 			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
 			"subject": "Fail the release on each generated-tree path an overlay step needs",
 			"upg": []
+		},
+		{
+			"commit": "a4673fc428c67e19ff8925df4f8757c387c684ad",
+			"paths": [
+				"scripts/lib/third-party-components.ts"
+			],
+			"reason": "Changes the license notice check and the notice generator only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Require a pinned notice for third-party files in the engine's resource tree",
+			"upg": []
+		},
+		{
+			"commit": "72ba4d29fae6e5f375601d315429c5ae6e136966",
+			"paths": [
+				"yen-terminal/customizations/notices/ThirdPartyComponents.txt",
+				"yen-terminal/customizations/third-party-components.json"
+			],
+			"reason": "Changes the text of a bundled license notice only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Ship the bash-preexec license in the third-party notice",
+			"upg": []
+		},
+		{
+			"commit": "9c07f091f9096b0a3790dc8554f2d44c41ffcc69",
+			"paths": [
+				"scripts/lib/third-party-components.ts"
+			],
+			"reason": "Changes the license notice check and the notice generator only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Walk the engine's resource folders without a path-existence test",
+			"upg": []
+		},
+		{
+			"commit": "6aa8e8c37d106f613700da8cd53034f338c545ad",
+			"paths": [
+				"scripts/lib/third-party-components.ts"
+			],
+			"reason": "Changes the license notice check and the notice generator only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Judge each author phrase of a resource header alone",
+			"upg": []
+		},
+		{
+			"commit": "b4a7ed17bdb6f9d548f6fb68c1fbcd4c177b82b3",
+			"paths": [
+				"yen-terminal/customizations/notices/ThirdPartyComponents.txt",
+				"yen-terminal/customizations/third-party-components.json"
+			],
+			"reason": "Changes the text of a bundled license notice only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "State the bash-preexec change exactly in its notice",
+			"upg": []
 		}
 	],
-	"count": 6,
+	"count": 11,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
