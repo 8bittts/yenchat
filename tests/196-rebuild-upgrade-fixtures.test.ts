@@ -855,14 +855,16 @@ describe("shipping-branch tracking", () => {
 		git(dir, ["checkout", "-q", "-b", "side"]);
 		const side = commitFile(dir, "yen-cli/bin/yen", "#!/bin/sh\necho side\n");
 		git(dir, ["checkout", "-q", "main"]);
-		commitFile(dir, "_docs/notes.md", "docs\n");
+		const main = commitFile(dir, "scripts/lib/overlay-branding.sh", ":\n");
 		git(dir, ["merge", "-q", "--no-ff", "-m", "merge the side branch", "side"]);
 		const merge = git(dir, ["rev-parse", "HEAD"]);
 
-		// The side commit adds the product file, and the merge brings it to
-		// main's first-parent line; the docs commit holds no product path.
+		// The merge brings the side branch's file to main's first-parent line.
+		// Against its second parent it would also name the file main changed.
 		const commits = productCommits(dir, base);
-		expect(commits.map((c) => c.commit).sort()).toEqual([merge, side].sort());
+		expect(commits.map((c) => c.commit).sort()).toEqual(
+			[main, merge, side].sort(),
+		);
 		expect(commits.at(-1)).toEqual({
 			commit: merge,
 			subject: "merge the side branch",
