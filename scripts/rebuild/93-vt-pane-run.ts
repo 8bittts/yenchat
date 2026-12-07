@@ -47,11 +47,13 @@ import {
 	readInputs,
 	readSources,
 	runProblems,
+	STRICT_CONTROL,
 	STRICT_ENV,
 	STRICT_NEGATIVE_ENV,
 	STRICT_NEGATIVE_TEST,
 	type TestCounts,
 	TRAP_LINE,
+	TSAN_CONTROL,
 	TSAN_NEGATIVE_ENV,
 	TSAN_NEGATIVE_TEST,
 	type VtInputs,
@@ -222,9 +224,19 @@ interface RunRecord {
 	skipped: number;
 	summary_total: number | null;
 	sanitizer_reports: number;
+	libdispatch_strict: boolean;
 }
 
-function record(label: string, step: Step, counts: TestCounts): RunRecord {
+function sanitizerReports(log: string): number {
+	return (log.match(/WARNING: ThreadSanitizer/g) ?? []).length;
+}
+
+function record(
+	label: string,
+	step: Step,
+	counts: TestCounts,
+	strict: boolean,
+): RunRecord {
 	return {
 		label,
 		exit: step.status,
@@ -232,9 +244,17 @@ function record(label: string, step: Step, counts: TestCounts): RunRecord {
 		failed: counts.failed.length,
 		skipped: counts.skipped.length,
 		summary_total: counts.summaryTotal,
-		sanitizer_reports: (step.log.match(/WARNING: ThreadSanitizer/g) ?? [])
-			.length,
+		sanitizer_reports: sanitizerReports(step.log),
+		libdispatch_strict: strict,
 	};
+}
+
+/**
+ * A negative control that failed as it must. The record holds the fact, not
+ * a count: how many reports a racing test prints differs from run to run.
+ */
+function control(label: string, test: string, required: string) {
+	return { label, observed: true, required, test };
 }
 
 /** Build once, then run the suite RUNS times; every run must pass every test. */
@@ -267,19 +287,19 @@ function plainRuns(
 				`test run ${i}: exit ${step.status}; ${problems.join("; ")}`,
 			);
 		}
-		runs.push(record(`run-${i}`, step, counts));
+		runs.push(record(`run-${i}`, step, counts, true));
 		last = counts;
 	}
 	// Strict mode must be in force, or the runs above prove nothing about
 	// descriptors: the control closes a monitored descriptor and must trap.
-	const control = swift(
+	const neg = swift(
 		root,
 		pkg,
 		["test", "--skip-build", "--filter", STRICT_NEGATIVE_TEST],
 		join(work, "strict-negative.log"),
 		{ ...STRICT_ENV, [STRICT_NEGATIVE_ENV]: "1" },
 	);
-	if (control.status === 0 || !TRAP_LINE.test(control.log)) {
+	if (neg.status === 0 || !TRAP_LINE.test(neg.log)) {
 		throw new Error("the strict-libdispatch negative control did not trap");
 	}
 	mkdirSync(join(REPO_ROOT, EVIDENCE_DIR, "frames"), { recursive: true });
@@ -289,7 +309,15 @@ function plainRuns(
 		copyFileSync(src, join(REPO_ROOT, EVIDENCE_DIR, "frames", frame));
 	}
 	removeRoot(work, root);
-	return { runs, last: last as TestCounts };
+	return {
+		runs,
+		last: last as TestCounts,
+		negative: control(
+			STRICT_CONTROL,
+			STRICT_NEGATIVE_TEST,
+			"libdispatch traps the test process (signal 5)",
+		),
+	};
 }
 
 /** One sanitizer run of the suite, then the negative control alone. */
@@ -305,7 +333,7 @@ function sanitizerRuns(
 	const step = swift(root, pkg, args, join(work, "tsan.log"));
 	const counts = parseTestLog(step.log);
 	const problems = runProblems(counts, expected);
-	const run = record("tsan", step, counts);
+	const run = record("tsan", step, counts, false);
 	if (step.status !== 0 || problems.length > 0 || run.sanitizer_reports > 0) {
 		throw new Error(
 			`sanitizer run: exit ${step.status}; ${problems.join("; ")}; reports ${run.sanitizer_reports}`,
@@ -320,18 +348,24 @@ function sanitizerRuns(
 			[TSAN_NEGATIVE_ENV]: "1",
 		},
 	);
-	const negRun = record("tsan-negative-control", neg, parseTestLog(neg.log));
 	// The sanitizer must report a race (a "data race" or a Swift "access
 	// race") and fail the run.
 	if (
 		neg.status === 0 ||
-		negRun.sanitizer_reports === 0 ||
+		sanitizerReports(neg.log) === 0 ||
 		!/ThreadSanitizer: .*race/.test(neg.log)
 	) {
 		throw new Error("the sanitizer negative control did not report a race");
 	}
 	removeRoot(work, root);
-	return { run, negative: negRun };
+	return {
+		run,
+		negative: control(
+			TSAN_CONTROL,
+			TSAN_NEGATIVE_TEST,
+			"the sanitizer reports a race and the run fails",
+		),
+	};
 }
 
 function swiftVersion(): string {
@@ -378,7 +412,8 @@ function main(): void {
 			frames: FRAMES.map((f) => `${EVIDENCE_DIR}/frames/${f}`),
 			package_sources_sha256: sha256(canonicalJson(sources)),
 			passed_tests: plain.last.passed,
-			runs: [...plain.runs, tsan.run, tsan.negative],
+			negative_controls: [plain.negative, tsan.negative],
+			runs: [...plain.runs, tsan.run],
 			skipped_tests: plain.last.skipped,
 			swift: swiftVersion(),
 			timing_claims: "none",
@@ -386,7 +421,7 @@ function main(): void {
 	);
 	const p = plain.runs.map((r) => r.passed).join(",");
 	console.log(
-		`RAN|vt-pane-run|declared=${expected.length} passed=${p} tsan_passed=${tsan.run.passed} tsan_reports=0 negative_reports=${tsan.negative.sanitizer_reports}`,
+		`RAN|vt-pane-run|declared=${expected.length} passed=${p} strict_runs=${plain.runs.length} tsan_passed=${tsan.run.passed} tsan_reports=0 negative_controls=2`,
 	);
 }
 

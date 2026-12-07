@@ -19,10 +19,13 @@ import {
 } from "../scripts/rebuild/94-vt-effect-decisions";
 import {
 	coverageRecord,
+	freshnessFindings,
 	ledgerFindings,
 	ledgerRows,
 	readLedgerInputs,
 	sanitizerFindings,
+	sourcesDigest,
+	strictFindings,
 } from "../scripts/rebuild/95-vt-pane-ledger";
 import {
 	EFD_ROWS,
@@ -258,6 +261,8 @@ describe("run report", () => {
 		expect(report.declared_tests).toBe(declared.length);
 		expect(report.passed_tests.length).toBeGreaterThan(0);
 		expect(sanitizerFindings(report)).toEqual([]);
+		expect(strictFindings(report)).toEqual([]);
+		expect(freshnessFindings(report, sourcesDigest(ROOT))).toEqual([]);
 		for (const run of report.runs.filter((r: { label: string }) =>
 			r.label.startsWith("run-"),
 		)) {
@@ -287,20 +292,59 @@ describe("run report", () => {
 
 	test("a sanitizer record without a race in its negative control fails", () => {
 		const clean = { label: "tsan", exit: 0, sanitizer_reports: 0 };
-		const neg = {
-			label: "tsan-negative-control",
-			exit: 1,
-			sanitizer_reports: 2,
-		};
-		expect(sanitizerFindings({ passed_tests: [], runs: [clean, neg] })).toEqual(
-			[],
-		);
+		const raced = { label: "thread-sanitizer", observed: true };
+		const record = (runs: (typeof clean)[], controls: (typeof raced)[]) => ({
+			passed_tests: [],
+			runs,
+			negative_controls: controls,
+		});
+		expect(sanitizerFindings(record([clean], [raced]))).toEqual([]);
 		expect(
-			sanitizerFindings({
-				passed_tests: [],
-				runs: [clean, { ...neg, exit: 0, sanitizer_reports: 0 }],
-			}),
+			sanitizerFindings(record([clean], [{ ...raced, observed: false }])),
 		).toHaveLength(1);
+		expect(sanitizerFindings(record([clean], []))).toHaveLength(1);
+		expect(
+			sanitizerFindings(record([{ ...clean, sanitizer_reports: 1 }], [raced])),
+		).toHaveLength(1);
+	});
+
+	test("a record without clean strict-libdispatch runs and a trapped control fails", () => {
+		const run = {
+			label: "run-1",
+			exit: 0,
+			sanitizer_reports: 0,
+			libdispatch_strict: true,
+		};
+		const trapped = { label: "libdispatch-strict", observed: true };
+		const record = (runs: (typeof run)[], controls: (typeof trapped)[]) => ({
+			passed_tests: [],
+			runs,
+			negative_controls: controls,
+		});
+		expect(strictFindings(record([run], [trapped]))).toEqual([]);
+		expect(
+			strictFindings(
+				record([{ ...run, libdispatch_strict: false }], [trapped]),
+			).map((f) => f.problem),
+		).toEqual(["no clean run with strict libdispatch"]);
+		expect(
+			strictFindings(record([{ ...run, exit: 1 }], [trapped])),
+		).toHaveLength(1);
+		expect(strictFindings(record([], [trapped]))).toHaveLength(1);
+		expect(strictFindings(record([run], [])).map((f) => f.problem)).toEqual([
+			"the negative control did not trap",
+		]);
+		expect(strictFindings(null)).toHaveLength(2);
+	});
+
+	test("a run record for other package sources is stale", () => {
+		const record = { passed_tests: [], runs: [], package_sources_sha256: "a" };
+		expect(freshnessFindings(record, "a")).toEqual([]);
+		expect(freshnessFindings(record, "b")).toHaveLength(1);
+		expect(freshnessFindings({ passed_tests: [], runs: [] }, "a")).toHaveLength(
+			1,
+		);
+		expect(freshnessFindings(null, "a")).toHaveLength(1);
 	});
 });
 

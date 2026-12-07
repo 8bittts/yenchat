@@ -32,6 +32,9 @@ export const STRICT_ENV = { LIBDISPATCH_STRICT: "1" };
 export const STRICT_NEGATIVE_TEST =
 	"negativeControlClosingAMonitoredDescriptorTraps";
 export const STRICT_NEGATIVE_ENV = "YEN_VT_STRICT_NEGATIVE";
+/** The labels of the two negative controls in the run record. */
+export const STRICT_CONTROL = "libdispatch-strict";
+export const TSAN_CONTROL = "thread-sanitizer";
 /** Tests a normal run skips: each runs alone in its own runner step. */
 export const GATED_TESTS = [TSAN_NEGATIVE_TEST, STRICT_NEGATIVE_TEST];
 /** How `swift test` reports a test process that libdispatch trapped. */

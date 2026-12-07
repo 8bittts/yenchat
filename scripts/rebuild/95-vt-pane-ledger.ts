@@ -6,15 +6,21 @@
 // pane's state; and the ADP operations the package provides.
 // Fails when a sentence has no row or two, when a proven row has no check or a
 // check that did not pass in rebuild/vt-pane/report.json, when a check is not
-// a declared test or a known offline check, or when an identity answer
-// differs from its EID row.
+// a declared test or a known offline check, when the run record is for
+// other package sources or lacks a strict-libdispatch or sanitizer run with
+// its negative control, or when an identity answer differs from its EID row.
 //
 // Usage: bun scripts/rebuild/95-vt-pane-ledger.ts [--check]
 // Prints RAN|vt-pane-ledger|requirements=<n> proven=<n> partial=<n> pan=<n> adp_provided=<n> adp_partial=<n> findings=0 stale=0.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	type Row,
+	sha256,
+} from "../lib/rebuild-data";
 import { writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import {
@@ -38,6 +44,8 @@ import {
 	PACKAGE_DIR,
 	REPORT_FILE,
 	readSources,
+	STRICT_CONTROL,
+	TSAN_CONTROL,
 } from "./lib/vt-pane-run";
 
 /** Offline checks in tests/217 that a row may cite. */
@@ -46,18 +54,28 @@ export const TS_CHECKS = [
 	"ts:identityFindings",
 	"ts:ownParserFindings",
 	"ts:sanitizerRun",
+	"ts:strictRuns",
 	"ts:uncheckedResultFindings",
 ];
 
 interface RunReport {
 	passed_tests: string[];
-	runs: { label: string; exit: number | null; sanitizer_reports: number }[];
+	package_sources_sha256?: string;
+	runs: {
+		label: string;
+		exit: number | null;
+		sanitizer_reports: number;
+		libdispatch_strict?: boolean;
+	}[];
+	negative_controls?: { label: string; observed: boolean }[];
 }
 
 export interface LedgerInputs {
 	todos: string;
 	declared: string[];
 	report: RunReport | null;
+	/** The digest of the package sources as 93-vt-pane-run.ts records it. */
+	sourcesDigest: string;
 	panRows: { id: string; state: string }[];
 	adpIds: string[];
 	packageSource: string;
@@ -84,6 +102,7 @@ export function readLedgerInputs(root: string = REPO_ROOT): LedgerInputs {
 		report: existsSync(reportPath)
 			? (JSON.parse(readFileSync(reportPath, "utf8")) as RunReport)
 			: null,
+		sourcesDigest: sourcesDigest(root),
 		panRows: readJsonl(root, "rebuild/rows/pane-capabilities.jsonl"),
 		adpIds: readJsonl<{ id: string }>(
 			root,
@@ -97,20 +116,69 @@ export function readLedgerInputs(root: string = REPO_ROOT): LedgerInputs {
 	};
 }
 
+/** The digest 93-vt-pane-run.ts writes as `package_sources_sha256`. */
+export function sourcesDigest(root: string = REPO_ROOT): string {
+	return sha256(canonicalJson(readSources(root, PACKAGE_DIR)));
+}
+
+function controlObserved(report: RunReport | null, label: string): boolean {
+	return (
+		report?.negative_controls?.find((c) => c.label === label)?.observed === true
+	);
+}
+
 /** The sanitizer run passed clean and its negative control reported a race. */
 export function sanitizerFindings(report: RunReport | null): Finding[] {
 	const tsan = report?.runs.find((r) => r.label === "tsan");
-	const neg = report?.runs.find((r) => r.label === "tsan-negative-control");
 	const findings: Finding[] = [];
 	const clean = tsan?.exit === 0 && tsan.sanitizer_reports === 0;
 	if (!clean)
 		findings.push({ where: "tsan", problem: "no clean sanitizer run" });
-	if (!neg || neg.exit === 0 || neg.sanitizer_reports === 0)
+	if (!controlObserved(report, TSAN_CONTROL))
 		findings.push({
-			where: "tsan-negative-control",
+			where: TSAN_CONTROL,
 			problem: "the negative control did not report a race",
 		});
 	return findings;
+}
+
+/**
+ * Every plain run passed with libdispatch in strict mode, where a pty closed
+ * under a live dispatch source traps, and the negative control trapped.
+ */
+export function strictFindings(report: RunReport | null): Finding[] {
+	const plain = report?.runs.filter((r) => r.label.startsWith("run-")) ?? [];
+	const findings: Finding[] = [];
+	if (
+		plain.length === 0 ||
+		plain.some((r) => r.exit !== 0 || r.libdispatch_strict !== true)
+	)
+		findings.push({
+			where: "plain runs",
+			problem: "no clean run with strict libdispatch",
+		});
+	if (!controlObserved(report, STRICT_CONTROL))
+		findings.push({
+			where: STRICT_CONTROL,
+			problem: "the negative control did not trap",
+		});
+	return findings;
+}
+
+/** The run record is for the package sources as they are now. */
+export function freshnessFindings(
+	report: RunReport | null,
+	digest: string,
+): Finding[] {
+	return report?.package_sources_sha256 === digest
+		? []
+		: [
+				{
+					where: REPORT_FILE,
+					problem:
+						"the run record is for other package sources; run 93-vt-pane-run.ts again",
+				},
+			];
 }
 
 function panFindings(inputs: LedgerInputs, known: Set<string>): Finding[] {
@@ -158,7 +226,9 @@ export function ledgerFindings(inputs: LedgerInputs): Finding[] {
 	for (const r of REQUIREMENTS) findings.push(...requirementFindings(r, known));
 	findings.push(
 		...unexecutedFindings(REQUIREMENTS, inputs.report?.passed_tests ?? null),
+		...freshnessFindings(inputs.report, inputs.sourcesDigest),
 		...sanitizerFindings(inputs.report),
+		...strictFindings(inputs.report),
 		...identityFindings(inputs.identitySource, inputs.eid),
 		...panFindings(inputs, known),
 		...adapterFindings(inputs),
