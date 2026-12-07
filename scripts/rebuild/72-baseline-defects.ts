@@ -7,7 +7,9 @@
 // every proof it can offline:
 //   - `line`: a line of a file at `app.commit` (git objects), of the generated
 //     mirror (whose file digest must equal its `source-files` row), or of the
-//     checkout, holds the quoted text;
+//     checkout, holds the quoted text; the mirror follows the overlays, so for
+//     a mirror file a later shipping change moved on, the overlay file at
+//     `app.commit` stands in when its digest is the row's;
 //   - `search`: a fixed-string search of the mirror's compiled Swift files
 //     finds exactly the listed lines;
 //   - `rows`: a clause matches exactly `count` rows of a registered set;
@@ -38,6 +40,7 @@ import { gitShow, REPO_ROOT } from "./lib/host";
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
 const MIRROR = "yen-terminal/ghostty";
+const OVERLAYS_ROOT = "yen-terminal/overlays";
 
 export type Proof =
 	| {
@@ -956,6 +959,23 @@ function mirrorText(ctx: ProofContext, path: string): string | null {
 	const full = join(ctx.root, MIRROR, path);
 	if (!existsSync(full)) return null;
 	const text = readFileSync(full, "utf8");
+	return sha256(text) === ctx.sources.get(path)
+		? text
+		: referenceOverlayText(ctx, path);
+}
+
+/**
+ * The bytes the reference compiled for a mirror file that a later shipping
+ * change moved on: the overlay file at `app.commit`, only when its digest is
+ * the `source-files` row's. A patched or inherited file has no such overlay.
+ */
+function referenceOverlayText(ctx: ProofContext, path: string): string | null {
+	let text: string;
+	try {
+		text = gitShow(ctx.commit, `${OVERLAYS_ROOT}/${path}`);
+	} catch {
+		return null;
+	}
 	return sha256(text) === ctx.sources.get(path) ? text : null;
 }
 
