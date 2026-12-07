@@ -564,7 +564,7 @@ describe("record judge", () => {
 		controls: Object.entries(REQUIRED_CONTROLS).map(([name, expected]) => ({
 			name,
 			expected,
-			reasons: [expected],
+			reasons: expected.split(","),
 		})),
 	});
 	const judge = (
@@ -632,7 +632,16 @@ describe("record judge", () => {
 			"foreign-header",
 		];
 		expect(judge(record(), c)).toEqual([
-			"control header-from-other-build did not fail for foreign-header alone",
+			"control header-from-other-build did not fail for exactly foreign-header",
+		]);
+		// The build setting must reach both the build database and the scans.
+		const s = controls();
+		const setting = s.controls.find(
+			(x) => x.name === "build-setting-names-other-root",
+		) as { reasons: string[] };
+		setting.reasons = ["search-path"];
+		expect(judge(record(), s)).toEqual([
+			"control build-setting-names-other-root did not fail for exactly absolute-path,search-path",
 		]);
 		const d = controls();
 		d.controls = d.controls.slice(1);

@@ -177,12 +177,16 @@ export interface CandidateControls {
 	controls: { name: string; expected: string; reasons: string[] }[];
 }
 
-/** The controls the candidate root must run, by name and expected reason. */
+/**
+ * The controls the candidate root must run, by name and the reasons, sorted
+ * and joined by commas, each must fail for. The build setting reaches both
+ * Xcode's build description and build.db and the tasks' search paths.
+ */
 export const REQUIRED_CONTROLS: Record<string, string> = {
 	"header-from-other-build": "foreign-header",
 	"undeclared-resource": "undeclared-resource",
 	"symlink-into-checkout": "symlink-leaves-root",
-	"build-setting-names-other-root": "search-path",
+	"build-setting-names-other-root": "absolute-path,search-path",
 };
 
 function commitFindings(r: CandidateRecord): string[] {
@@ -228,7 +232,7 @@ function controlFindings(c: CandidateControls): string[] {
 		const run = c.controls.find((x) => x.name === name);
 		if (!run) out.push(`control ${name} did not run`);
 		else if (run.expected !== reason || run.reasons.join(",") !== reason)
-			out.push(`control ${name} did not fail for ${reason} alone`);
+			out.push(`control ${name} did not fail for exactly ${reason}`);
 	}
 	return out;
 }

@@ -282,9 +282,15 @@ function auditMode(root: string, others: string[]): void {
 interface ControlResult {
 	name: string;
 	change: string;
+	/** The reasons, joined by commas in sorted order, the control must fail for. */
 	expected: string;
 	reasons: string[];
+	/** Each finding as `<reason> <root-relative path>`. */
+	findings: string[];
 }
+
+/** The findings of the last audit run, as `<reason> <root-relative path>`. */
+let lastFindings: string[] = [];
 
 /** The whole audit as a separate run; the reasons it failed for, none when it passed. */
 function auditReasons(root: string, others: string[]): string[] {
@@ -300,6 +306,13 @@ function auditReasons(root: string, others: string[]): string[] {
 		{ encoding: "utf8", cwd: REPO_ROOT, maxBuffer: 256 * 1024 * 1024 },
 	);
 	const text = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+	lastFindings = [
+		...new Set(
+			[...text.matchAll(/^FINDING\|([^|]+)\|([^|]+)\|/gm)].map(
+				(m) => `${m[1]} ${m[2]}`,
+			),
+		),
+	].sort();
 	if (r.status === 0) {
 		if (!/^RAN\|candidate-audit\|.* findings=0$/m.test(text))
 			throw new Error("the audit passed without its receipt");
@@ -313,14 +326,15 @@ function auditReasons(root: string, others: string[]): string[] {
 
 function control(
 	results: ControlResult[],
-	spec: Omit<ControlResult, "reasons">,
+	spec: Omit<ControlResult, "reasons" | "findings">,
 	audit: () => string[],
 	apply: () => void,
 	undo: () => void,
 ): void {
 	try {
 		apply();
-		results.push({ ...spec, reasons: audit() });
+		const reasons = audit();
+		results.push({ ...spec, reasons, findings: lastFindings });
 	} finally {
 		undo();
 	}
@@ -421,10 +435,13 @@ function settingControl(
 			name: "build-setting-names-other-root",
 			change:
 				"an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
-			expected: "search-path",
+			// Xcode records the setting in the new build description and build.db
+			// (absolute-path) and passes it to the tasks as -I (search-path).
+			expected: "absolute-path,search-path",
 		},
 		audit,
 		() => {
+			mkdirSync(join(outside, "control-logs"), { recursive: true });
 			const cp = spawnSync("/bin/cp", ["-cRp", dd, keep]);
 			if (cp.status !== 0) throw new Error(`cp -cRp exited ${cp.status}`);
 			guardedStep("control-injected-setting", "/usr/bin/xcodebuild", args, {
