@@ -5,8 +5,18 @@
 
 import type { Row } from "../../lib/rebuild-data";
 import { compareStates, type Difference, type State } from "./replay-compare";
-import type { HeaderDiff, HeaderSide } from "./vt-update-headers";
-import type { FileMap, ListedFailure, SuiteRun } from "./vt-update-suite";
+import {
+	diffHeaders,
+	type HeaderDiff,
+	type HeaderSide,
+} from "./vt-update-headers";
+import {
+	changedFiles,
+	type FileMap,
+	type ListedFailure,
+	type SuiteRun,
+	suiteProblems,
+} from "./vt-update-suite";
 
 export const RECORD_FILE = "rebuild/vt-update/rehearsal.json";
 export const ROWS_FILE = "rebuild/rows/vt-update.jsonl";
@@ -111,6 +121,176 @@ export function finalAttempt(side: Side): Attempt | undefined {
 	return side.attempts[side.attempts.length - 1];
 }
 
+function pinProblems(rec: Rehearsal, pin: PinInputs): string[] {
+	const side = rec.sides[rec.pinned_side];
+	const v = side.verification;
+	const pairs: [string, unknown, unknown][] = [
+		["version", side.version, pin.version],
+		["SHA256SUMS digest", v.sha256sums_sha256, pin.sha256sums_sha256],
+		["XCFramework", v.xcframework, pin.xcframework.name],
+		["XCFramework digest", v.xcframework_sha256, pin.xcframework.sha256],
+		["minisign key", v.minisign_public_key, pin.minisign_public_key],
+	];
+	return pairs
+		.filter(([, got, want]) => got !== want)
+		.map(
+			([name]) =>
+				`the pinned side's ${name} is not the one ${INPUTS_PATH} names; rerun the rehearsal`,
+		);
+}
+
+function verificationProblems(
+	label: string,
+	side: Side,
+	pin: PinInputs,
+	pinned: boolean,
+): string[] {
+	const v = side.verification;
+	const problems: string[] = [];
+	if (v.minisign_public_key !== pin.minisign_public_key)
+		problems.push(`${label}: SHA256SUMS was not verified with the pinned key`);
+	if (!v.trusted_comment.includes("file:SHA256SUMS"))
+		problems.push(`${label}: no trusted comment from a verified signature`);
+	if (!v.listed_in_sums)
+		problems.push(`${label}: the archive is not the one the signed list names`);
+	if (v.xcframework !== `ghostty-vt-${side.version}.xcframework.zip`)
+		problems.push(`${label}: the archive name does not carry the version`);
+	if (v.header_version !== side.version)
+		problems.push(`${label}: the headers say ${v.header_version}`);
+	if (!v.slice_headers_equal)
+		problems.push(`${label}: the slices' headers differ`);
+	if (pinned && !v.sums_digest_pinned)
+		problems.push(`${label}: the signed list is not the pinned one`);
+	return problems;
+}
+
+function attemptProblems(
+	label: string,
+	a: Attempt,
+	tracked: FileMap,
+	final: boolean,
+): string[] {
+	const problems: string[] = [];
+	const changed = changedFiles(tracked, a.files);
+	if (JSON.stringify(changed) !== JSON.stringify(a.changed_files))
+		problems.push(
+			`${label}: the staged package changed ${changed.join(", ") || "nothing"}, and the record lists ${a.changed_files.join(", ") || "nothing"}`,
+		);
+	const edited = new Set([INPUTS_PATH, ...a.edits.map((e) => e.path)]);
+	for (const p of changed.filter((p) => !edited.has(p)))
+		problems.push(`${label}: ${p} changed with no edit that says why`);
+	if (final || a.build_exit === 0)
+		problems.push(...suiteProblems(label, a.suite, a.listed_failures));
+	else if (a.build_exit === null)
+		problems.push(`${label}: the build did not run`);
+	return problems;
+}
+
+function sideProblems(
+	name: "from" | "to",
+	rec: Rehearsal,
+	pin: PinInputs,
+): string[] {
+	const side = rec.sides[name];
+	const label = `${name} ${side.version}`;
+	const problems = verificationProblems(
+		label,
+		side,
+		pin,
+		rec.pinned_side === name,
+	);
+	if (side.attempts.length === 0) problems.push(`${label}: no staged build`);
+	side.attempts.forEach((a, i) => {
+		const final = i === side.attempts.length - 1;
+		problems.push(
+			...attemptProblems(`${label} ${a.label}`, a, rec.tracked_package, final),
+		);
+	});
+	const final = finalAttempt(side);
+	if (final?.suite) {
+		const names = Object.keys(final.suite.results).sort();
+		if (JSON.stringify(names) !== JSON.stringify(rec.declared_tests))
+			problems.push(`${label}: the results do not name every declared test`);
+	}
+	return problems;
+}
+
+function headerProblems(rec: Rehearsal): string[] {
+	const recount = diffHeaders(rec.sides.from.headers, rec.sides.to.headers);
+	const problems: string[] = [];
+	for (const key of Object.keys(recount) as (keyof HeaderDiff)[]) {
+		const want = recount[key];
+		const got = rec.header_diff[key] ?? [];
+		const unlisted = want.filter((x) => !got.includes(x));
+		const stale = got.filter((x) => !want.includes(x));
+		for (const x of unlisted)
+			problems.push(`header change not listed in ${key}: ${x}`);
+		for (const x of stale)
+			problems.push(
+				`header change listed in ${key} but not in the surfaces: ${x}`,
+			);
+	}
+	return problems;
+}
+
+function updateProblems(rec: Rehearsal): string[] {
+	const a = finalAttempt(rec.sides.from);
+	const b = finalAttempt(rec.sides.to);
+	if (!a || !b) return [];
+	const changed = changedFiles(a.files, b.files);
+	if (JSON.stringify(changed) === JSON.stringify(rec.update_must_edit))
+		return [];
+	return [
+		`the update changes ${changed.join(", ") || "nothing"}, and the record lists ${rec.update_must_edit.join(", ") || "nothing"}`,
+	];
+}
+
+function replayProblems(rec: Rehearsal): string[] {
+	return [...digestProblems(rec), ...recountProblems(rec)];
+}
+
+/** Each stream and chunking ran in both versions, and the record lists a difference exactly where the digests differ. */
+function digestProblems(rec: Rehearsal): string[] {
+	const problems: string[] = [];
+	const listed = new Set(
+		rec.replay.differences.map((d) => `${d.stream}|${d.chunking}`),
+	);
+	for (const stream of rec.replay.streams)
+		for (const c of rec.replay.chunkings) {
+			const a = rec.sides.from.replay.digests[stream]?.[c];
+			const b = rec.sides.to.replay.digests[stream]?.[c];
+			const ea = rec.sides.from.replay.exits[stream]?.[c];
+			const eb = rec.sides.to.replay.exits[stream]?.[c];
+			if (ea !== 0 || eb !== 0 || !a || !b)
+				problems.push(`${stream}|${c}: a driver run did not exit 0`);
+			else if (a !== b && !listed.has(`${stream}|${c}`))
+				problems.push(
+					`${stream}|${c}: the versions differ and the record lists no difference`,
+				);
+			else if (a === b && listed.has(`${stream}|${c}`))
+				problems.push(
+					`${stream}|${c}: a difference is listed where the versions are equal`,
+				);
+		}
+	return problems;
+}
+
+/** The whole-write differences recounted from the stored states. */
+function recountProblems(rec: Rehearsal): string[] {
+	const problems: string[] = [];
+	for (const [stream, s] of Object.entries(rec.replay.differing_states)) {
+		const recount = versionDifferences(stream, "whole", s.from, s.to);
+		const got = rec.replay.differences.filter(
+			(d) => d.stream === stream && d.chunking === "whole",
+		);
+		if (JSON.stringify(recount) !== JSON.stringify(got))
+			problems.push(
+				`${stream}|whole: the listed differences are not the recount`,
+			);
+	}
+	return problems;
+}
+
 /** The differences between two versions' states, by stream, chunking, kind and position (76's comparison). */
 export function versionDifferences(
 	stream: string,
@@ -129,8 +309,15 @@ export function versionDifferences(
  * failure listed, every header change listed, and every changed package file
  * listed.
  */
-export function rehearsalProblems(_rec: Rehearsal, _pin: PinInputs): string[] {
-	return [];
+export function rehearsalProblems(rec: Rehearsal, pin: PinInputs): string[] {
+	return [
+		...pinProblems(rec, pin),
+		...sideProblems("from", rec, pin),
+		...sideProblems("to", rec, pin),
+		...headerProblems(rec),
+		...updateProblems(rec),
+		...replayProblems(rec),
+	];
 }
 
 const row = (id: string, topic: string, finding: string, facts: Row): Row => ({
