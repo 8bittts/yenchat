@@ -6,7 +6,7 @@
 		"passes-guarded": 195,
 		"records": 4,
 		"skips": 1,
-		"unverified": 35
+		"unverified": 37
 	},
 	"by_negative_basis": {
 		"cited": 3,
@@ -16,21 +16,21 @@
 	},
 	"by_target": {
 		"engine": 116,
-		"overlay-source": 48,
+		"overlay-source": 50,
 		"product": 107,
 		"project": 130,
 		"vendor": 28
 	},
 	"evidence": "executed",
 	"findings": 0,
-	"gtp_rows": 387,
+	"gtp_rows": 385,
 	"gtp_rows_listed": 378,
 	"moving_gates": 130,
 	"needs_negative_test": 0,
 	"proven": 236,
 	"proven_passes_or_skips": 165,
-	"rows": 429,
-	"set_sha256": "6bab8d1feb6435dc48926dd43537ee59374bc8a407e05b6c967233e6b5040b13",
+	"rows": 431,
+	"set_sha256": "77c4c7821f85725665c1e02c002ed12a4c59a53026461810a7f1beac55eac1eb",
 	"unproven_passes_or_skips": 93,
 	"with_negative_test": 167
 }
