@@ -12,8 +12,29 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
+import type { Snapshot } from "../scripts/rebuild/57-host-bundle";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
-import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
+import {
+	PARITY_BUNDLE,
+	PARITY_CAUSES,
+	type ParityBundle,
+	type ParityReceipt,
+	SNAPSHOT_FILE,
+} from "../scripts/rebuild/lib/candidate-parity";
+import {
+	type BundleInput,
+	bundleJudgment,
+	readProbeRecords,
+} from "../scripts/rebuild/lib/candidate-parity-check";
+import {
+	GUEST_CAUSES,
+	type GuestRecord,
+	guestJudgment,
+} from "../scripts/rebuild/lib/candidate-parity-guest";
+import {
+	bundleManifest,
+	CANDIDATE_RECORD,
+} from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	builtFromTar,
 	FIX_LITERALS,
@@ -29,6 +50,8 @@ import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
 
 const ROOT = join(import.meta.dir, "..");
 const temp = mkdtempSync(join(tmpdir(), "yen-237-"));
+/** The tree's host inputs, read once: each read hashes every host input. */
+const NOW = hostInputs(ROOT);
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 /** A small app bundle with the keys the built-app path reads, packed as a plain tar. */
@@ -69,7 +92,7 @@ function fakeTar(
 function receiptFor(app: string, edit?: (r: TarReceipt) => void): TarReceipt {
 	const receipt: TarReceipt = {
 		commit: "abc1234000000000000000000000000000000000",
-		host_inputs: hostInputs(ROOT),
+		host_inputs: NOW,
 		bundle: {
 			manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
 		},
@@ -83,12 +106,12 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 		const { tar, app } = fakeTar("good");
 		const receipt = receiptFor(app);
 		const scratch = join(temp, "good-scratch");
-		const built = builtFromTar(ROOT, tar, scratch, receipt);
+		const built = builtFromTar(ROOT, tar, scratch, receipt, NOW);
 		expect(built.record).toMatchObject({
 			bundle_id: "com.yenchat.yen",
 			commit: "abc1234",
 			fix_literals: FIX_LITERALS.length,
-			host_inputs: hostInputs(ROOT),
+			host_inputs: NOW,
 			version: "1.313",
 			candidate: {
 				commit: receipt.commit,
@@ -113,7 +136,13 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 			r.bundle.manifest_sha256 = "0".repeat(64);
 		});
 		expect(() =>
-			builtFromTar(ROOT, tar, join(temp, "other-manifest-scratch"), receipt),
+			builtFromTar(
+				ROOT,
+				tar,
+				join(temp, "other-manifest-scratch"),
+				receipt,
+				NOW,
+			),
 		).toThrow(/not the bundle the candidate receipt names/);
 	});
 
@@ -123,21 +152,33 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 			r.host_inputs = { files: 1, sha256: `sha256:${"0".repeat(64)}` };
 		});
 		expect(() =>
-			builtFromTar(ROOT, tar, join(temp, "other-inputs-scratch"), receipt),
+			builtFromTar(ROOT, tar, join(temp, "other-inputs-scratch"), receipt, NOW),
 		).toThrow(/other host inputs/);
 	});
 
 	test("refuses a tar that holds anything beside YEN.app", () => {
 		const { tar, app } = fakeTar("extra", FIX_LITERALS, "stray.txt");
 		expect(() =>
-			builtFromTar(ROOT, tar, join(temp, "extra-scratch"), receiptFor(app)),
+			builtFromTar(
+				ROOT,
+				tar,
+				join(temp, "extra-scratch"),
+				receiptFor(app),
+				NOW,
+			),
 		).toThrow(/holds stray.txt beside YEN.app/);
 	});
 
 	test("refuses an executable without the developer-tools check", () => {
 		const { tar, app } = fakeTar("nofix", FIX_LITERALS.slice(1));
 		expect(() =>
-			builtFromTar(ROOT, tar, join(temp, "nofix-scratch"), receiptFor(app)),
+			builtFromTar(
+				ROOT,
+				tar,
+				join(temp, "nofix-scratch"),
+				receiptFor(app),
+				NOW,
+			),
 		).toThrow(/not built from the fix/);
 	});
 
@@ -149,6 +190,7 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 				join(temp, "absent.tar"),
 				join(temp, "missing-scratch"),
 				receiptFor(app),
+				NOW,
 			),
 		).toThrow(/no such tar/);
 		expect(existsSync(join(temp, "missing-scratch", "built-app.tgz"))).toBe(
@@ -235,5 +277,251 @@ describe("the reply probes take the candidate's tar", () => {
 		expect(readRecords(root).problems).toContain(
 			"2 committed app-replies-off records, not 1",
 		);
+	});
+});
+
+// ------------------------------------------------ the committed records' rules
+
+function readJson<T>(path: string): T {
+	return JSON.parse(readFileSync(join(ROOT, path), "utf8")) as T;
+}
+
+function clone<T>(value: T): T {
+	return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function bundleInput(edit?: (i: BundleInput) => void): BundleInput {
+	const input: BundleInput = {
+		receipt: readJson<ParityReceipt>(CANDIDATE_RECORD),
+		current: NOW,
+		bundle: readJson<ParityBundle>(PARITY_BUNDLE),
+		snapshot: readJson<Snapshot>(SNAPSHOT_FILE),
+	};
+	edit?.(input);
+	return input;
+}
+
+describe("the bundle comparison holds only for the receipt's bundle and shown causes", () => {
+	test("the committed records compare with no finding, and every difference has a cause", () => {
+		const j = bundleJudgment(bundleInput());
+		expect(j.findings).toEqual([]);
+		expect(j.paths).toBe(484);
+		expect(j.assigned.length).toBeGreaterThan(0);
+	});
+
+	test("a parity record of another manifest or no tar fails", () => {
+		const j = bundleJudgment(
+			bundleInput((i) => {
+				i.bundle.manifest_sha256 = "0".repeat(64);
+				i.bundle.tar_sha256 = "";
+			}),
+		);
+		expect(j.findings).toContain(
+			"the parity record is of another manifest than root.json names",
+		);
+		expect(j.findings).toContain("the parity record names no tar digest");
+	});
+
+	test("an entry whose raw digest is not root.json's fails", () => {
+		const j = bundleJudgment(
+			bundleInput((i) => {
+				const e = i.bundle.entries.find(
+					(x) => x.path === "Contents/Resources/Assets.car",
+				);
+				if (e) e.sha256 = "0".repeat(64);
+			}),
+		);
+		expect(j.findings).toContain(
+			"Contents/Resources/Assets.car: another digest than root.json's",
+		);
+	});
+
+	test("a candidate built from other host inputs than the tree's fails", () => {
+		const j = bundleJudgment(
+			bundleInput((i) => {
+				i.current = {
+					files: i.current.files,
+					sha256: `sha256:${"0".repeat(64)}`,
+				};
+			}),
+		);
+		expect(j.findings).toEqual([
+			"root.json's candidate was built from other host inputs than this tree holds",
+		]);
+	});
+
+	test("a difference with no cause fails", () => {
+		const causes = PARITY_CAUSES.filter((c) => c.id !== "build-commit");
+		const j = bundleJudgment(bundleInput(), causes);
+		expect(j.findings).toEqual([
+			"plist:Contents/Info.plist#YENCommit Contents/Info.plist: a difference with no cause",
+		]);
+	});
+
+	test("a cause that explains no difference fails", () => {
+		const j = bundleJudgment(
+			bundleInput((i) => {
+				const host = i.snapshot.host.find(
+					(x) => x.path === "Contents/Resources/Assets.car",
+				);
+				const cand = i.bundle.entries.find(
+					(x) => x.path === "Contents/Resources/Assets.car",
+				);
+				if (host && cand) host.sha256 = cand.sha256;
+			}),
+		);
+		expect(j.findings).toEqual(["catalog-build-time: explains no difference"]);
+	});
+
+	test("a cause whose fact does not hold fails", () => {
+		const j = bundleJudgment(
+			bundleInput((i) => {
+				const m = i.bundle.facts.debug_maps["Contents/MacOS/yen"];
+				if (m) m.under_root = m.entries - 1;
+			}),
+		);
+		expect(j.findings).toEqual([
+			"Contents/MacOS/yen: cause debug-map-root does not hold: the debug map does not name one root folder",
+		]);
+		const commit = bundleJudgment(
+			bundleInput((i) => {
+				i.bundle.facts.info_commit = i.snapshot.built_at.host;
+			}),
+		);
+		expect(commit.findings.join("\n")).toContain(
+			"cause build-commit does not hold",
+		);
+	});
+});
+
+describe("the guest comparison holds only for finished candidate probes with shown causes", () => {
+	const all = readProbeRecords(ROOT);
+	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
+	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
+
+	/** The candidate's home probe and its two references, with an edit to the candidate's record. */
+	function records(edit?: (r: Record<string, unknown>) => void): GuestRecord[] {
+		const picked = all
+			.filter((g) =>
+				["cp-app-home", "gs-app-home", "sg-built-home"].includes(g.name),
+			)
+			.map(clone);
+		const cand = picked.find((g) => g.name === "cp-app-home");
+		if (cand && edit) {
+			edit(cand.record);
+			cand.text = JSON.stringify(cand.record);
+		}
+		return picked;
+	}
+
+	function judge(rs: GuestRecord[], causes = gatekeeper): string[] {
+		return guestJudgment({
+			receipt,
+			bundle,
+			records: rs,
+			forbid: ["fixtureuser", "fixturehost"],
+			causes,
+		}).findings;
+	}
+
+	test("the committed home probe compares with no finding", () => {
+		expect(judge(records())).toEqual([]);
+	});
+
+	test("no candidate record fails", () => {
+		expect(
+			judge(
+				records().filter((g) => !g.name.startsWith("cp-")),
+				[],
+			),
+		).toEqual(["no candidate probe record"]);
+	});
+
+	test("a record of another tar than the parity record's fails", () => {
+		const rs = records((r) => {
+			const built = r.built as { candidate: { tar_sha256: string } };
+			built.candidate.tar_sha256 = "0".repeat(64);
+		});
+		expect(judge(rs)).toEqual([
+			"rebuild/guest/probes/cp-app-home.json: not a probe of the candidate (digest)",
+		]);
+	});
+
+	test("a probe that did not finish fails", () => {
+		const rs = records((r) => {
+			(r.cleanup as { deleted: boolean }).deleted = false;
+		});
+		expect(judge(rs)).toEqual([
+			"rebuild/guest/probes/cp-app-home.json: the probe did not finish",
+		]);
+	});
+
+	test("a private token in the record or inside a reply's bytes fails", () => {
+		const plain = records((r) => {
+			r.note = "ran on fixturehost";
+		});
+		expect(judge(plain)).toEqual([
+			"rebuild/guest/probes/cp-app-home.json: forbidden name",
+		]);
+		const hidden = records((r) => {
+			r.replies = {
+				outcomes: {
+					xtversion: {
+						replies: [Buffer.from("fixturehost", "latin1").toString("hex")],
+					},
+				},
+			};
+		});
+		const findings = judge(hidden);
+		// The record holds the reply as hex; only the decoded bytes name the host.
+		expect(
+			JSON.stringify(hidden.find((g) => g.name === "cp-app-home")?.record),
+		).not.toContain("fixturehost");
+		expect(findings).toContain(
+			"rebuild/guest/probes/cp-app-home.json: forbidden name",
+		);
+		expect(findings.some((f) => f.includes("did not finish"))).toBe(true);
+	});
+
+	test("a difference with no cause fails, and a cause whose fact fails is refused", () => {
+		const windows = records((r) => {
+			(r.app as { windows: number }).windows = 2;
+		});
+		// The release record of this probe holds no window count, so only the built one compares.
+		expect(judge(windows)).toEqual([
+			"app-home windows against the built: a difference with no cause",
+		]);
+		const signed = records((r) => {
+			(r.app as { signature: string }).signature = "other";
+		});
+		expect(judge(signed)).toEqual([
+			"app-home gatekeeper against the release: cause gatekeeper-ad-hoc does not hold: the candidate is not an ad hoc bundle without quarantine that Gatekeeper rejects",
+			"gatekeeper-ad-hoc: explains no difference",
+		]);
+	});
+
+	test("a cause that explains no difference fails", () => {
+		expect(judge(records(), GUEST_CAUSES).join("\n")).toContain(
+			"developer-tools-check: explains no difference",
+		);
+	});
+
+	test("a missing reference or another guest system fails", () => {
+		expect(judge(records().filter((g) => g.name !== "sg-built-home"))).toEqual([
+			"app-home: the built record sg-built-home is missing",
+		]);
+		const other = records((r) => {
+			const steps = r.steps as {
+				name: string;
+				markers: Record<string, string>;
+			}[];
+			const id = steps.find((s) => s.name === "identify");
+			if (id) id.markers.build = "00A000";
+		});
+		expect(judge(other)).toEqual([
+			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/gs-app-home.json",
+			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/sg-built-home.json",
+		]);
 	});
 });
