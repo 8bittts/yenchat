@@ -700,10 +700,13 @@ describe("record rules", () => {
 		).toEqual(["no cause for kitty-storage-limit|whole|title|title"]);
 	});
 
-	test("key tables in which option-as-alt changes nothing fail the key matrix row", () => {
+	test("key tables in which option-as-alt leaves one setting unchanged fail the key matrix row", () => {
 		const found = problems((r) => {
+			const first = CONFIGS.findIndex(
+				(c) => c.optionAsAlt === 0 && c.kittyFlags === 0,
+			);
 			CONFIGS.forEach((c, base) => {
-				if (c.optionAsAlt !== 0 || c.kittyFlags !== 0) return;
+				if (base !== first) return;
 				const flipped = CONFIGS.findIndex(
 					(d) =>
 						d.optionAsAlt === 1 &&
@@ -716,7 +719,7 @@ describe("record rules", () => {
 		});
 		expect(found.length).toBe(1);
 		expect(found[0]).toMatch(
-			/^VRO-key-matrix-library: \d+ cells, 0 differing; option-as-alt flip changes 0 of /,
+			/^VRO-key-matrix-library: \d+ cells, 0 differing; option-as-alt flip changes [1-9]\d* of /,
 		);
 	});
 
