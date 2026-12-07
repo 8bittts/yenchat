@@ -3,7 +3,7 @@
 	"counts": {
 		"by_prerequisite": {
 			"MPR-audio-path": 1,
-			"MPR-developer-id": 226,
+			"MPR-developer-id": 231,
 			"MPR-disposable-user": 136,
 			"MPR-external-display": 1,
 			"MPR-installed-app-quit": 1,
@@ -13,13 +13,13 @@
 			"MPR-second-mac": 2,
 			"MPR-sparkle-update": 83,
 			"MPR-tailnet": 1,
-			"MPR-unlocked-session": 226,
+			"MPR-unlocked-session": 231,
 			"MPR-voiceover": 1
 		},
 		"manual_acceptance_rows": 13,
 		"prerequisites": 13,
 		"reference_skips": 9,
-		"rows_needing_a_prerequisite": 253
+		"rows_needing_a_prerequisite": 258
 	},
 	"operator_only": [
 		"MPR-tailnet",
@@ -32,5 +32,5 @@
 		"MPR-unlocked-session",
 		"MPR-sparkle-update"
 	],
-	"set_digest": "f23703b20187d7373a1db131f72e6a929d4279983d7d8c9d6d5b87b3794dc878"
+	"set_digest": "91c9909349609d19be7f091f315d89c84ca6beb1d7554dbfe01490944a048a48"
 }
