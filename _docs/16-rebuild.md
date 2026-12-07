@@ -1532,10 +1532,10 @@ Only `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` differ without such
 
 `98 --check` fails on each of these (`tests/240-guest-cli-parity.test.ts`):
 - another release or candidate than the pins, another plan, a run in the wrong order, an unfinished run or a clone left behind;
-- a planned command, fixture or launch with no result for one app;
-- a difference with no named cause, one the record does not state, and a cause that explains none;
-- a crash, a death or a timeout the record does not state as such;
-- a private token, a stale fixture folder and stale rows.
+- a planned result that is missing, or that came while the app's pinned bundle was not in place or before the guest verified every fixture file;
+- a difference with no named cause, one the record does not state or states with other values than the facts, and a cause that explains none;
+- a command that did not start, a launch that lived less than 20 s, and a crash, a death or a timeout the record does not state as such;
+- a kept text that its digest does not name, a private token, a stale fixture folder and stale rows.
 
 `98` without a mode writes the `GCL` rows and reads each difference's cause again from the table; it changes no observed fact.
 

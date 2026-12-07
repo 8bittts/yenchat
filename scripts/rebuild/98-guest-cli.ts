@@ -12,14 +12,15 @@
 //
 // Usage:
 //   bun scripts/rebuild/98-guest-cli.ts --run --ssh <target> --work <scratch dir>
-//     --forbid <user>,<host> --tar <candidate tar> [--smoke] [--baseline yen-ref-base]
+//     --forbid <user>,<host> --tar <candidate tar> [--reverse] [--smoke] [--baseline yen-ref-base]
 //   bun scripts/rebuild/98-guest-cli.ts --fixtures
 //   bun scripts/rebuild/98-guest-cli.ts [--check] [--forbid <user>,<host>]
 //
+// `--reverse` runs the candidate first and writes `cli-reverse.json`.
 // `--smoke` runs two commands and one fixture and writes the record to the
 // work folder only. `--fixtures` writes the fixture folder and its manifest.
 // The default mode writes `rebuild/rows/guest-cli.jsonl` from the committed
-// record; `--check` judges it offline (`lib/guest-cli-check.ts`).
+// records; `--check` judges them offline (`lib/guest-cli-check.ts`).
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

@@ -7,6 +7,7 @@
 // record must state, judged from the recorded facts. The static part compares
 // the bundle files the Phase 5 box names, from the committed manifests.
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -25,6 +26,7 @@ import {
 	type CommandResult,
 	fixtureBytes,
 	fixtureManifest,
+	LAUNCH_ALIVE_SECONDS,
 	LAUNCHES,
 	type LaunchResult,
 	launchOutcome,
@@ -112,10 +114,16 @@ export interface Cause {
 	explains: (d: Difference, first: App | null) => boolean;
 }
 
+interface RunStep {
+	name?: string;
+	markers?: Record<string, string>;
+}
+
+const stepsOf = (record: CliRecord) => (record.steps ?? []) as RunStep[];
+
 /** The app whose commands ran first in the clone, read from the run's steps. */
 export function firstApp(record: CliRecord): App | null {
-	const steps = (record.steps ?? []) as { name?: string }[];
-	const names = steps.map((s) => s.name ?? "");
+	const names = stepsOf(record).map((s) => s.name ?? "");
 	return (
 		APPS.find(
 			(a) =>
@@ -180,6 +188,7 @@ export function launchFields(
 	const files = e.after.files.map((f) => normalizeStatePath(f.path)).sort();
 	return {
 		outcome: r.outcome,
+		ended_by: r.ended_by,
 		outside: r.outside.join(","),
 		installer_started: String((r.installer_new ?? 0) > 0),
 		config_after: r.config_after?.sha256 ?? "none",
@@ -326,13 +335,18 @@ export function differenceFindings(
 	const stored = Array.isArray(record.differences) ? record.differences : [];
 	const facts = differingFacts(record);
 	const storedKeys = new Set(stored.map(key));
-	const factKeys = new Set(facts.map(key));
+	const factOf = new Map(facts.map((f) => [key(f), f]));
 	for (const f of facts)
 		if (!storedKeys.has(key(f)))
 			out.push(`${key(f)}: a difference the record does not state`);
 	for (const d of stored) {
-		if (!factKeys.has(key(d))) {
+		const fact = factOf.get(key(d));
+		if (!fact) {
 			out.push(`${key(d)}: a stated difference the facts do not show`);
+			continue;
+		}
+		if (d.release !== fact.release || d.candidate !== fact.candidate) {
+			out.push(`${key(d)}: the stated values are not the facts'`);
 			continue;
 		}
 		const cause = causeOf(d, firstApp(record), causes);
@@ -408,11 +422,71 @@ export function statedFindings(record: CliRecord): string[] {
 		if (r && r.timed_out !== (r.exit === 142))
 			out.push(`${name}: the timeout is not the one its exit status gives`);
 	for (const [name, r] of launchResults(record))
-		if (r && r.outcome !== launchOutcome(r))
-			out.push(
-				`${name}: the record says ${r.outcome}, the facts say ${launchOutcome(r)}`,
-			);
+		if (r) out.push(...livedFindings(name, r));
 	return out;
+}
+
+function livedFindings(name: string, r: LaunchResult): string[] {
+	const facts = launchOutcome(r);
+	if (r.outcome !== facts)
+		return [`${name}: the record says ${r.outcome}, the facts say ${facts}`];
+	if (facts === "lived" && (r.alive_seconds ?? 0) < LAUNCH_ALIVE_SECONDS)
+		return [
+			`${name}: the record says lived after ${r.alive_seconds} s of ${LAUNCH_ALIVE_SECONDS}`,
+		];
+	return [];
+}
+
+/** A command that never started (the shell's 126 and 127), and a kept text that is not the one its digest names. */
+export function outputFindings(record: CliRecord): string[] {
+	const out: string[] = [];
+	for (const [name, r] of commandResults(record)) {
+		if (!r) continue;
+		if (r.exit === 126 || r.exit === 127) out.push(`${name}: did not start`);
+		for (const s of ["stdout", "stderr"] as const) {
+			const { text, normalized_sha256 } = r[s];
+			if (text !== null && sha256(text) !== normalized_sha256)
+				out.push(`${name}: the kept ${s} is not the one its digest names`);
+		}
+	}
+	return out;
+}
+
+const sha256 = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
+
+/** The steps that give one app's results. */
+const resultSteps = (app: App) => [
+	`cli-commands-${app}`,
+	`cli-config-${app}`,
+	...LAUNCHES.map((id) => `cli-launch-${app}-${id}`),
+];
+
+/** A result step that is missing, or that ran while the last bundle put in place was not its app's pinned one. */
+export function bundleFindings(record: CliRecord, pins: Pins): string[] {
+	const steps = stepsOf(record);
+	return APPS.flatMap((app) =>
+		resultSteps(app).flatMap((name) => {
+			const at = steps.findIndex((s) => s.name === name);
+			if (at < 0) return [`no step ${name}`];
+			const placed = steps
+				.slice(0, at)
+				.findLast((s) => s.name?.startsWith("sv-replace-"))?.markers;
+			return placed?.codesign === "verified" &&
+				placed.installed_exe_sha256 === pins[app].executable_sha256
+				? []
+				: [`${name} ran without the pinned ${app} in place`];
+		}),
+	);
+}
+
+/** The guest proved the fixture archive and every fixture file by digest before it used them. */
+function fixtureStepFindings(record: CliRecord): string[] {
+	const m = stepsOf(record).find((s) => s.name === "cli-fixtures")?.markers;
+	return m?.fx_archive === "verified" &&
+		m.fx_files_checked === String(fixtureManifest().length)
+		? []
+		: ["the guest did not verify every fixture file"];
 }
 
 function appFindings(record: CliRecord, pins: Pins): string[] {
@@ -458,6 +532,9 @@ export function recordFindings(
 	out.push(
 		...coverageFindings(record),
 		...statedFindings(record),
+		...outputFindings(record),
+		...bundleFindings(record, pins),
+		...fixtureStepFindings(record),
 		...differenceFindings(record, causes),
 	);
 	for (const f of privateTokenFindings(text, {
