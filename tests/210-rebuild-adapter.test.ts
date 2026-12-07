@@ -11,7 +11,10 @@ import {
 	buildCapabilities,
 	capInputs,
 } from "../scripts/rebuild/43-capability-assignments";
-import { buildTradeoff } from "../scripts/rebuild/44-adapter-tradeoff";
+import {
+	buildTradeoff,
+	perCapability,
+} from "../scripts/rebuild/44-adapter-tradeoff";
 import {
 	buildContract,
 	contractFindings,
@@ -19,6 +22,7 @@ import {
 import {
 	CONFIG_FACETS,
 	capabilityFindings,
+	type Upstream,
 } from "../scripts/rebuild/lib/adapter-cap-derive";
 import { ASSIGNMENTS } from "../scripts/rebuild/lib/adapter-capabilities";
 import { INVARIANTS } from "../scripts/rebuild/lib/adapter-contract";
@@ -102,6 +106,61 @@ describe("committed adapter files match their generators", () => {
 		const out = buildContract(root);
 		expect(out.problems).toEqual([]);
 		expect(out.text).toBe(committed(CONTRACT_FILE));
+	});
+});
+
+describe("the tradeoff counts each upstream group once", () => {
+	type Caps = Parameters<typeof perCapability>[0];
+	const upstream = readJsonAt<Upstream>(root, UPSTREAM_FILE);
+	const caps = readRowsAt(root, CAPABILITIES_SET_FILE) as Caps;
+
+	test("the totals are the sums of the measured groups the rows name", () => {
+		const record = JSON.parse(committed(TRADEOFF_FILE)) as {
+			direct_vt_replaces: {
+				all_platforms_total: number;
+				macos_estimate_by_recommended_source: Record<string, number>;
+				macos_estimate_total: number;
+			};
+		};
+		let all = 0;
+		let macos = 0;
+		for (const c of caps)
+			for (const g of Object.keys(c.comparator_lines)) {
+				const group = upstream.groups[g];
+				if (!group) throw new Error(`no measured group ${g}`);
+				all += group.host_lines;
+				macos += group.host_lines - group.other_platform_lines;
+			}
+		const replaces = record.direct_vt_replaces;
+		expect(macos).toBeGreaterThan(0);
+		expect(replaces.all_platforms_total).toBe(all);
+		expect(replaces.macos_estimate_total).toBe(macos);
+		expect(
+			Object.values(replaces.macos_estimate_by_recommended_source).reduce(
+				(a, n) => a + n,
+				0,
+			),
+		).toBe(macos);
+	});
+
+	test("a group counted for two capabilities fails", () => {
+		const twice = caps.map((c) =>
+			c.id === "CAP-cli"
+				? { ...c, comparator_lines: { ...c.comparator_lines, renderer: 1 } }
+				: c,
+		) as Caps;
+		expect(() => perCapability(twice, upstream)).toThrow(
+			/upstream group renderer is counted for CAP-\S+ and CAP-\S+/,
+		);
+	});
+
+	test("a group the measurement lacks fails", () => {
+		const unknown = caps.map((c) =>
+			c.id === "CAP-cli" ? { ...c, comparator_lines: { printing: 1 } } : c,
+		) as Caps;
+		expect(() => perCapability(unknown, upstream)).toThrow(
+			"CAP-cli names no measured group printing",
+		);
 	});
 });
 

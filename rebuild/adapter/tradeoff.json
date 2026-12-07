@@ -7,49 +7,51 @@
 		"CAP-keybinding",
 		"CAP-renderer"
 	],
-	"direct_vt_adds": {
+	"direct_vt_replaces": {
+		"all_platforms_total": 101753,
 		"by_capability": [
 			{
+				"all_platforms": 1289,
 				"capability": "CAP-accessibility",
 				"groups": [
 					"a11y"
 				],
 				"macos_estimate": 1289,
 				"recommended": "AppKit NSAccessibility with the released formatter and grid references",
-				"recommended_source": "maintained-component",
-				"upper_bound": 1289
+				"recommended_source": "maintained-component"
 			},
 			{
+				"all_platforms": 3945,
 				"capability": "CAP-app-lifecycle",
 				"groups": [
 					"apprt-embedded"
 				],
 				"macos_estimate": 3945,
 				"recommended": "YEN-owned app object and main-actor event loop",
-				"recommended_source": "yen-owned",
-				"upper_bound": 3945
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 9165,
 				"capability": "CAP-cli",
 				"groups": [
 					"cli"
 				],
 				"macos_estimate": 9165,
 				"recommended": "YEN-owned Swift +action dispatcher",
-				"recommended_source": "yen-owned",
-				"upper_bound": 9165
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 13722,
 				"capability": "CAP-configuration",
 				"groups": [
 					"config"
 				],
 				"macos_estimate": 13722,
 				"recommended": "YEN-owned Swift config layer",
-				"recommended_source": "yen-owned",
-				"upper_bound": 13722
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 30403,
 				"capability": "CAP-font",
 				"groups": [
 					"font",
@@ -57,20 +59,20 @@
 				],
 				"macos_estimate": 26321,
 				"recommended": "CoreText for discovery, fallback and shaping",
-				"recommended_source": "maintained-component",
-				"upper_bound": 30403
+				"recommended_source": "maintained-component"
 			},
 			{
+				"all_platforms": 6640,
 				"capability": "CAP-input",
 				"groups": [
 					"core"
 				],
 				"macos_estimate": 6640,
 				"recommended": "YEN-owned input routing on the released encoders",
-				"recommended_source": "yen-owned",
-				"upper_bound": 6640
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 4817,
 				"capability": "CAP-inspector",
 				"groups": [
 					"inspector",
@@ -78,20 +80,20 @@
 				],
 				"macos_estimate": 4817,
 				"recommended": "A YEN-owned SwiftUI inspector on the released introspection API",
-				"recommended_source": "yen-owned",
-				"upper_bound": 4817
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 6121,
 				"capability": "CAP-keybinding",
 				"groups": [
 					"input"
 				],
 				"macos_estimate": 6121,
 				"recommended": "YEN-owned binding layer extending KeybindRegistry",
-				"recommended_source": "yen-owned",
-				"upper_bound": 6121
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 11883,
 				"capability": "CAP-pty-process",
 				"groups": [
 					"os",
@@ -100,24 +102,26 @@
 				],
 				"macos_estimate": 11033,
 				"recommended": "YEN-owned IO thread and process model",
-				"recommended_source": "yen-owned",
-				"upper_bound": 11883
+				"recommended_source": "yen-owned"
 			},
 			{
+				"all_platforms": 13768,
 				"capability": "CAP-renderer",
 				"groups": [
 					"renderer"
 				],
 				"macos_estimate": 11500,
 				"recommended": "YEN-owned Metal renderer on render state",
-				"recommended_source": "yen-owned",
-				"upper_bound": 13768
+				"recommended_source": "yen-owned"
 			}
 		],
-		"macos_estimate_total": 94553,
-		"upper_bound_total": 101753
+		"macos_estimate_by_recommended_source": {
+			"maintained-component": 27610,
+			"yen-owned": 66943
+		},
+		"macos_estimate_total": 94553
 	},
-	"direction": "Direct VT adds an estimated 94553 owned lines (upper bound 101753) to the 97163 lines YEN owns for the extracted host, 97.3% to 104.7% more; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.",
+	"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.",
 	"evidence": "source-inspected",
 	"extracted_host": {
 		"app_swift_lines": {
@@ -138,12 +142,12 @@
 	},
 	"limits": [
 		"Upstream lines measure the code a capability replaces, not the code YEN would write: Swift on system frameworks, for one platform, may need fewer lines, and matching every Ghostty behavior may need more.",
-		"The macOS estimate drops only files a path marks as another platform's; files that mix platforms stay counted, so it is still an upper bound for macOS.",
+		"The macOS estimate drops only files a path marks as another platform's; files that mix platforms stay counted, so it still overcounts the upstream code macOS uses.",
 		"Inline Zig tests are counted with the code they test.",
 		"Windowing, clipboard and macOS integration add no lines here because the Swift app already owns them in both backends; the engine-side dispatch they lose is counted under app-lifecycle and input.",
 		"The throwaway pane is the only YEN-side measurement: it needed 799 lines for one pane that draws with CoreGraphics and leaves configuration, keybindings, the input method, threads and images out."
 	],
-	"method": "Extracted host: non-blank Swift lines under macos/Sources by owner (rebuild/adapter/sources.json) plus BUD-lines-total. Direct VT: for each CAP row with comparator groups, the non-blank lines at the engine pin of those groups that the released library does not compile (upper bound) and the same minus other-platform files (macOS estimate), from rebuild/adapter/upstream.json.",
+	"method": "Extracted host: non-blank Swift lines under macos/Sources by owner (rebuild/adapter/sources.json) plus BUD-lines-total. Direct VT: for each CAP row with comparator groups, the non-blank lines at the engine pin of those groups that the released library does not compile (all platforms) and the same minus other-platform files (macOS estimate), from rebuild/adapter/upstream.json; a group counts for one capability only.",
 	"pane_facts": [
 		{
 			"capability": "CAP-renderer",

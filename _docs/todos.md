@@ -188,8 +188,8 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Confine its internal calls to a terminal adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
   Keep product features outside the adapter.
   Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
-  Evidence: `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
-  Evidence: 8 product files outside `macos/Sources/YEN/` call the engine directly, and `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; two are unverified until a run settles them.
+  `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
+  8 product files outside `macos/Sources/YEN/` call the engine directly, and `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; two are unverified until a run settles them.
 - [ ] Transfer build responsibilities explicitly.
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
   Update path-dependent gates as their inputs move.
@@ -219,8 +219,9 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Evaluate renderer, font shaping and accessibility reuse against a real pane before committing to their long-term maintenance.
   Assign config parsing, defaults, aliases, keybindings, reload and error reporting explicitly.
   Record the tradeoff if direct VT requires more owned code than the extracted host.
-  Evidence: `rebuild/rows/capability-assignments.jsonl` proposes one implementation for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
-  Evidence: `rebuild/adapter/tradeoff.json` estimates that direct VT adds about 94,553 owned lines (upper bound 101,753) to the 97,163 YEN owns for the extracted host, so on owned code the numbers point to the extracted host.
+  `rebuild/rows/capability-assignments.jsonl` proposes one implementation for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
+  `rebuild/adapter/tradeoff.json` counts 94,553 upstream lines for macOS that direct VT replaces and the extracted host keeps as upstream code, against the 97,163 lines YEN owns for the extracted host: 66,943 in capabilities whose recommended option is YEN-owned code and 27,610 in capabilities that build on a maintained component.
+  The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, and the Phase 4 exit decides.
 - [ ] Build one real interactive pane using the pinned public library.
   Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
   Cover local process launch, environment, resize, backpressure, signals, exit and teardown.

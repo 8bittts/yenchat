@@ -1056,6 +1056,7 @@ Each row lists its options with license and update path, the recommended direct 
 An option is `extracted-host` when its upstream files import the VT core, as measured from `@import` chains at the engine pin in `rebuild/adapter/upstream.json`; a `direct-vt` option whose files do fails the generator.
 
 `scripts/rebuild/44-adapter-tradeoff.ts` compares the lines YEN owns for the extracted host with the upstream lines direct VT must replace per capability, and states which way the numbers point.
+The count is the size of the code replaced, not of the code YEN would write; the record splits it by whether the recommended option is YEN-owned code or a maintained component, and a group counted for two capabilities fails the generator.
 Its `limits` say what the count cannot show, and its `pane_facts` list what only a real pane can settle: the renderer, font shaping, accessibility, the IO and render threads, and input methods.
 
 `scripts/rebuild/45-adapter-contract.ts` records the thread and ordering contract the adapter keeps with several panes.

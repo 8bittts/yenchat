@@ -1,9 +1,10 @@
 // Record the owned-code tradeoff between the extracted host and direct VT
 // (`_docs/16-rebuild.md` → Terminal adapter and capability assignment):
-// the lines YEN owns for the extracted host today, the lines direct VT adds
-// per capability under the recommended options, the capabilities with no
-// maintained component and no reusable upstream code, and the facts a real
-// pane must still establish. It reads committed files only, so tests/210
+// the lines YEN owns for the extracted host today, the upstream lines direct
+// VT replaces per capability (the size of the code replaced, split by the
+// recommended option's source, not the code YEN would write), the
+// capabilities with no maintained component and no reusable upstream code,
+// and the facts a real pane must still establish. It reads committed files only, so tests/210
 // derives the same bytes.
 //
 // Usage: bun scripts/rebuild/44-adapter-tradeoff.ts [--check]
@@ -60,7 +61,23 @@ interface CapRow extends Row {
 	recommended: string;
 }
 
-function perCapability(caps: CapRow[], upstream: Upstream) {
+/**
+ * The upstream lines each capability replaces. A group counted for two
+ * capabilities would be counted twice in the total, so it throws.
+ */
+export function perCapability(caps: CapRow[], upstream: Upstream) {
+	const counted = new Map<string, string>();
+	for (const c of caps)
+		for (const g of Object.keys(c.comparator_lines)) {
+			const first = counted.get(g);
+			if (first)
+				throw new Error(
+					`upstream group ${g} is counted for ${first} and ${String(c.id)}`,
+				);
+			if (!upstream.groups[g])
+				throw new Error(`${String(c.id)} names no measured group ${g}`);
+			counted.set(g, String(c.id));
+		}
 	return caps
 		.filter((c) => Object.keys(c.comparator_lines).length > 0)
 		.map((c) => {
@@ -80,7 +97,7 @@ function perCapability(caps: CapRow[], upstream: Upstream) {
 				macos_estimate: upper - other,
 				recommended: c.recommended,
 				recommended_source: rec?.source ?? "unknown",
-				upper_bound: upper,
+				all_platforms: upper,
 			};
 		});
 }
@@ -123,17 +140,22 @@ export function buildTradeoff(root: string = REPO_ROOT): string {
 		(swift.yen ?? 0) + (swift.patched ?? 0) + (swift.inherited ?? 0);
 	const extractedTotal = swiftTotal + nonProduct;
 	const adds = perCapability(caps, upstream);
-	const upper = adds.reduce((a, r) => a + r.upper_bound, 0);
+	const upper = adds.reduce((a, r) => a + r.all_platforms, 0);
+	const bySource: Record<string, number> = {};
+	for (const r of adds)
+		bySource[r.recommended_source] =
+			(bySource[r.recommended_source] ?? 0) + r.macos_estimate;
 	const macos = adds.reduce((a, r) => a + r.macos_estimate, 0);
 	const pct = (n: number) => Math.round((n / extractedTotal) * 1000) / 10;
 	return canonicalJson({
 		capabilities_without_reuse: noReuse(caps),
-		direct_vt_adds: {
+		direct_vt_replaces: {
 			by_capability: adds,
+			all_platforms_total: upper,
+			macos_estimate_by_recommended_source: bySource,
 			macos_estimate_total: macos,
-			upper_bound_total: upper,
 		},
-		direction: `Direct VT adds an estimated ${macos} owned lines (upper bound ${upper}) to the ${extractedTotal} lines YEN owns for the extracted host, ${pct(macos)}% to ${pct(upper)}% more; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.`,
+		direction: `Direct VT replaces ${macos} upstream lines for macOS (${upper} with other platforms' files) that the extracted host keeps as upstream code: ${bySource["yen-owned"] ?? 0} in capabilities whose recommended option is YEN-owned code and ${bySource["maintained-component"] ?? 0} in capabilities that build on a maintained component. YEN owns ${extractedTotal} lines for the extracted host, so the replaced code is ${pct(macos)}% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.`,
 		evidence: "source-inspected",
 		extracted_host: {
 			app_swift_lines: { ...swift, total: swiftTotal },
@@ -149,13 +171,13 @@ export function buildTradeoff(root: string = REPO_ROOT): string {
 		},
 		limits: [
 			"Upstream lines measure the code a capability replaces, not the code YEN would write: Swift on system frameworks, for one platform, may need fewer lines, and matching every Ghostty behavior may need more.",
-			"The macOS estimate drops only files a path marks as another platform's; files that mix platforms stay counted, so it is still an upper bound for macOS.",
+			"The macOS estimate drops only files a path marks as another platform's; files that mix platforms stay counted, so it still overcounts the upstream code macOS uses.",
 			"Inline Zig tests are counted with the code they test.",
 			"Windowing, clipboard and macOS integration add no lines here because the Swift app already owns them in both backends; the engine-side dispatch they lose is counted under app-lifecycle and input.",
 			`The throwaway pane is the only YEN-side measurement: it needed ${pane.owned_code.by_role.pane} lines for one pane that draws with CoreGraphics and leaves configuration, keybindings, the input method, threads and images out.`,
 		],
 		method:
-			"Extracted host: non-blank Swift lines under macos/Sources by owner (rebuild/adapter/sources.json) plus BUD-lines-total. Direct VT: for each CAP row with comparator groups, the non-blank lines at the engine pin of those groups that the released library does not compile (upper bound) and the same minus other-platform files (macOS estimate), from rebuild/adapter/upstream.json.",
+			"Extracted host: non-blank Swift lines under macos/Sources by owner (rebuild/adapter/sources.json) plus BUD-lines-total. Direct VT: for each CAP row with comparator groups, the non-blank lines at the engine pin of those groups that the released library does not compile (all platforms) and the same minus other-platform files (macOS estimate), from rebuild/adapter/upstream.json; a group counts for one capability only.",
 		pane_facts: PANE_FACTS,
 		pane_owned_lines: pane.owned_code.by_role.pane,
 	});
@@ -167,9 +189,12 @@ function main(): void {
 	const stale = writeOrCheck(REPO_ROOT, [[TRADEOFF_FILE, text]], check);
 	const t = JSON.parse(text) as {
 		extracted_host: { total: number };
-		direct_vt_adds: { macos_estimate_total: number; upper_bound_total: number };
+		direct_vt_replaces: {
+			macos_estimate_total: number;
+			all_platforms_total: number;
+		};
 	};
-	const line = `extracted_host=${t.extracted_host.total} direct_vt_adds=${t.direct_vt_adds.macos_estimate_total} upper=${t.direct_vt_adds.upper_bound_total}`;
+	const line = `extracted_host=${t.extracted_host.total} direct_vt_replaces=${t.direct_vt_replaces.macos_estimate_total} all_platforms=${t.direct_vt_replaces.all_platforms_total}`;
 	if (check && stale > 0) {
 		console.error(`FAIL|adapter-tradeoff|${line} stale=${stale}`);
 		process.exit(1);
