@@ -1703,6 +1703,60 @@ bun scripts/rebuild/12-guest-privacy.ts
 bun scripts/rebuild/12-guest-privacy.ts --check
 ```
 
+#### Candidate gates
+
+`08-candidate-gates.ts --run` runs the release gates that can read a tracked-host bundle on the unpacked candidate archive, then makes one change at a time that each must refuse.
+It writes `rebuild/build/gates/candidate-gates.json` and the `CGT` rows: one per property of the release-candidate box, per change and per release check that is not run.
+A gate runs from its own file (`GATES` in `scripts/rebuild/lib/candidate-gates-run.ts`): a whole script, a function, or a block of `05-detect-failures.sh` cut out between two of its own lines.
+A gate passes only when it reaches its end, returns 0 and gives no reason.
+
+Every shell gate runs under `sandbox-exec` with no network, no write outside the scratch folder and no execution of a file in it.
+That last rule makes `[ -x file ]` answer no, so the vendor audit and the CLI block, which ask it, run with a rule that refuses scripts only.
+`tests/245-candidate-gates.test.ts` runs the audit on a fixture whose tools leave a file when they run, and finds none.
+
+| Gate | Judges |
+|------|--------|
+| `verify-macos-floor.sh`, `verify_bundle_arm64_only`, `verify_bundle_required_resources` | The macOS floor, the architectures, the 37 required paths |
+| `third_party_notices_bundle_issues`, `third_party_notices_source_issues`, the pin test of `tests/171` | The notices in the app and in the sources |
+| `12-verify-vendor-audit.sh --app` | The tool inventory, each vendored tool's pin, and every Mach-O file of the app |
+| `13-scan-artifact-fingerprints.sh --app` | Names, identifiers and cache paths |
+| Blocks and functions of `05-detect-failures.sh` | Bundle identifiers, the bundled shell CLI, `Resources/bin`, URLs and credential shapes |
+| `inputFindings` (`lib/build-root.ts`), `engineFindings` (`lib/tracked-host.ts`) | The vendored tools and the engine artifact a candidate build is given |
+
+The audit accepts a tool whose digest is the `output_sha256` or `companion_output_sha256` of its baseline.
+The release signer signs each tool again, so a tool with another digest must hold the same code as the vendored file, and that file must have the pinned digest.
+The code is the file without its signature and without the header fields that hold the signature's size.
+The audit accepts the ad hoc candidate and the signed 1.313 bundle, each with 8 pinned tools and 18 declared Mach-O files.
+
+The unchanged candidate passes every gate that can judge it.
+Each of the 29 controls in `scripts/rebuild/lib/candidate-gates-controls.ts` fails in exactly the gates and for exactly the reasons it names, every other gate of its subject passes, and the folder equals the unchanged one after the change is undone.
+Entitlements, nested signatures, the hardened runtime and notarization have the result `needs-signed-build`: the signature block of `05` refuses the ad hoc candidate for its missing timestamp.
+Published module names have the result `not-judged`: the candidate links the engine through YENKit, and no gate reads a module name.
+
+Every gate passes four changes, the `gap` rows, and each row says what a gate needs to see it:
+- the upstream name in a text file other than the bundled shell CLI;
+- a forbidden name in a Mach-O symbol table, which `strings -a` does not read;
+- a home folder path in a binary;
+- a changed byte in a Sparkle executable, which no gate pins.
+
+The symbol tables of the unchanged app and Dock tile executables hold the debug map, with the `ReleaseLocal` marker that the scan forbids and the paths of the build root.
+A scan that reads them fails until the release build strips the debug map or an allowance names it.
+
+`08 --check` judges the record offline and fails on each of these:
+- another archive, or a candidate built from other host inputs than the tree's;
+- a gate, or a file it reads, with another digest than the record names;
+- a gate that refuses the unchanged candidate, or a property with no result;
+- a control that is missing, failed for another reason or was not undone, and a gap that a gate now sees;
+- a release script from 01 to 13 with neither a gate nor a reason, a sandbox that refused nothing, and stale rows.
+
+The record shows what the gates read in a bundle that is not signed, and no command of the app or its CLI runs.
+
+```bash
+bun scripts/rebuild/08-candidate-gates.ts --run --work <empty scratch dir> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/08-candidate-gates.ts
+bun scripts/rebuild/08-candidate-gates.ts --check
+```
+
 ### Unregister runs
 
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).

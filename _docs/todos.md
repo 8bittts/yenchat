@@ -385,6 +385,8 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Use upstream modules under their published names.
   Verify approved dependency identifiers against the existing artifact fingerprint policy while retaining checks for user-facing branding, paths and secret values.
   Keep engine attribution and the upstream MIT notices intact.
+  Evidence: the ad hoc candidate passes every release gate that can read it, and 29 single changes to it or its inputs each fail for exactly their own reason (`CGT`). [Candidate gates](16-rebuild.md#candidate-gates)
+  Entitlements, nested signatures, the hardened runtime and notarization need a signed build, and four changes that no gate sees are recorded as gaps.
 - [ ] Rehearse fresh install, in-place upgrade from supported releases, Sparkle full and delta updates, interrupted update and rollback on a disposable system.
   A supported release is the upgrade floor or later.
   Update an install older than the floor straight to the candidate as well, and require a tested outcome: a step through a supported release, or a recovery that ends no live session without telling the user.
