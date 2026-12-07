@@ -124,6 +124,28 @@ It never adopts or opts out for the operator.
      `tests/192-rebuild-ghostty-baseline.test.ts` fails while the row and the backlog disagree.
 5. An open decision does not hold the release, because YEN keeps what it ships today.
 
+#### Tracked-host upstream checks
+
+The tracked host copies upstream files instead of regenerating them, so no upstream change reaches it by itself.
+Two checks list what this bump changed against the engine pin of `rebuild/reference.json`; their dispositions accumulate, so a file or item decided in an earlier run needs no new line unless upstream changed it again.
+`_docs/16-rebuild.md` → Upstream tracking for the tracked host owns the rules.
+
+```bash
+cd $HOME/Documents/yenchat && source scripts/lib/upstream.sh
+CLONE="$(mktemp -d)/ghostty"
+git clone -q --filter=blob:none --no-checkout "$(upstream_git_url)" "$CLONE"
+NEW=$(/usr/bin/sed -n 's/^upstream_commit=//p' yen-terminal/.ghostty-baseline)
+bun scripts/rebuild/35-inherited-bump.ts --ghostty-repo "$CLONE" --to "$NEW" --template
+bun scripts/rebuild/36-upstream-surface.ts --ghostty-repo "$CLONE" --to "$NEW"
+```
+
+1. Inherited files. Read the upstream diff of each `CHANGE|` line and complete its `TEMPLATE|` line in `rebuild/host/inherited-dispositions.tsv`: `take`, `adapt` or `skip`, the reviewer role and a reason. A skip drops an upstream fix, so it needs the operator.
+2. Surface additions. Each `ADDED|` line is an upstream addition: put it to the operator with the questions above, and record the answer in `rebuild/host/surface-dispositions.tsv` as `adopt`, `opt-out`, `not-applicable` or `pending` (decide later), with a reason. An opt-out also gets its Ghostty Feature Baseline row, and a pending answer its `_docs/todos.md` item.
+3. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
+
+`verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
+Delete the clone after the audit.
+
 End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, `asked` is the number of features put to the operator in this run, and `vt` is the newest `libghostty-vt` release read:
 
 ```

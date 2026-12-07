@@ -811,15 +811,27 @@ describe("unknown-status fail-closed gates", () => {
 			"utf8",
 		);
 		// Layer 4 of a Ghostty audit carries the feature-baseline receipt: every
-		// upstream addition has exactly one disposition.
+		// upstream addition has exactly one disposition. A Ghostty audit also
+		// carries the tracked-host receipts for the baseline pin, whose negative
+		// controls live in tests/209-rebuild-upstream-tracking.test.ts.
+		const pin =
+			readFileSync(
+				join(repoRoot, "yen-terminal/.ghostty-baseline"),
+				"utf8",
+			).match(/^upstream_commit=([0-9a-f]{12})/m)?.[1] ?? "missing";
+		const trackedHostReceipts = [
+			`RAN|upstream-inherited-bump|from=000000000000 to=${pin} changed=1 renamed=0 removed=0 added=1 retired=0 disposed=2 findings=0`,
+			`RAN|upstream-surface-bump|from=000000000000 to=${pin} added=1 removed=0 changed=0 disposed=1 findings=0`,
+		];
 		const layersWith = (layer4: string) =>
-			[1, 2, 3, 4, 5, 6]
-				.map((n) =>
+			[
+				...[1, 2, 3, 4, 5, 6].map((n) =>
 					n === 4
 						? `LAYER 4: ${layer4}`
 						: `LAYER ${n}: recorded finding for layer ${n}`,
-				)
-				.join("\n");
+				),
+				...trackedHostReceipts,
+			].join("\n");
 		const writeLog = (name: string, layer4: string) => {
 			const path = join(dir, name);
 			writeFileSync(path, layersWith(layer4), "utf8");

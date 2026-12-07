@@ -212,6 +212,67 @@ if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
     esac
 fi
 
+# --- Ghostty only: the tracked-host upstream receipts --------------------------
+# The tracked host copies upstream files instead of regenerating them, so no
+# upstream change arrives by itself (_docs/16-rebuild.md -> Upstream tracking
+# for the tracked host). The audit log must carry the last line of both checks,
+# run against the new pin:
+#
+#   RAN|upstream-inherited-bump|from=<12> to=<12> changed=<n> renamed=<n> removed=<n> added=<n> retired=<n> disposed=<n> findings=0
+#   RAN|upstream-surface-bump|from=<12> to=<12> added=<n> removed=<n> changed=<n> disposed=<n> findings=0
+#
+# `to` must be the pin in yen-terminal/.ghostty-baseline and differ from
+# `from`, and every reported change must be disposed.
+receipt_field() {
+    printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9a-f][0-9a-f]*\).*/\1/p" | head -1
+}
+
+check_upstream_receipt() {
+    local name="$1" sum_keys="$2" line pin to from key total disposed
+    line=$(grep -F "RAN|${name}|" "$audit_log" 2>/dev/null | tail -1 || true)
+    if [ -z "$line" ]; then
+        note_error "no RAN|${name}| receipt; run the ${name} check against the new pin and append its last line"
+        return
+    fi
+    line=" ${line#*RAN|${name}|}"
+    pin=$(sed -n 's/^upstream_commit=\([0-9a-f]\{12\}\).*/\1/p' "$baseline_file" 2>/dev/null | head -1)
+    to=$(receipt_field "$line" to)
+    from=$(receipt_field "$line" from)
+    if [ "$(receipt_field "$line" findings)" != "0" ]; then
+        note_error "${name} receipt does not end with findings=0"
+        return
+    fi
+    if [ -z "$pin" ] || [ "$to" != "$pin" ]; then
+        note_error "${name} receipt is for to=${to:-none}, not the baseline pin ${pin:-none}"
+        return
+    fi
+    if [ "${#from}" -ne 12 ] || [ "$from" = "$to" ]; then
+        note_error "${name} receipt has no earlier from= revision"
+        return
+    fi
+    total=0
+    for key in $sum_keys; do
+        if [ -z "$(receipt_field "$line" "$key")" ]; then
+            note_error "${name} receipt is missing ${key}="
+            return
+        fi
+        total=$((total + $(receipt_field "$line" "$key")))
+    done
+    disposed=$(receipt_field "$line" disposed)
+    if [ -z "$disposed" ] || [ "$disposed" -ne "$total" ]; then
+        note_error "${name} receipt: ${total} changes but ${disposed:-no} dispositions"
+        return
+    fi
+    note_pass "${name} receipt: ${total} changes disposed, ${from}..${to}"
+}
+
+if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
+    echo ""
+    echo "Tracked-host upstream receipts"
+    check_upstream_receipt "upstream-inherited-bump" "changed renamed removed added"
+    check_upstream_receipt "upstream-surface-bump" "added"
+fi
+
 echo ""
 if [ "$ERRORS" -gt 0 ]; then
     echo "Audit layer verification: ${ERRORS} issue(s) found"

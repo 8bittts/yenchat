@@ -22,6 +22,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 **Process:**
 - 6-layer audit for Ghostty; layers 3-6 for binary and source-built vendors, with an audit log handed to `verify-audit-layers.sh`
 - Layer 4 reads both upstream projects, the Ghostty compare range and every `libghostty-vt` release since the last one reviewed, gives each upstream addition one disposition, and asks the operator to adopt or opt out of each one YEN lacks, hides or changes; its finding carries the `baseline:` receipt, and `verify-audit-layers.sh` fails without it (`_docs/04-security.md` → Ghostty Feature Baseline)
+- Layer 4 also runs the tracked-host checks against the new pin: `scripts/rebuild/35-inherited-bump.ts` needs a disposition for every changed, renamed, removed or new inherited upstream file, and `scripts/rebuild/36-upstream-surface.ts` needs one for every added config key, keybind action, action tag, CLI action and exported function; the run asks the operator about each addition, and `verify-audit-layers.sh` fails without both `RAN|` receipts (`_docs/16-rebuild.md` → Upstream tracking for the tracked host)
 - Every hard gate must pass before the next phase begins
 - Eval checks run after each phase; any FAIL stops the workflow
 - `verify-agent-work.sh` confirms the staged release set and the published, clean result
