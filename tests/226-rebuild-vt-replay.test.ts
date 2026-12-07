@@ -722,6 +722,119 @@ describe("record rules", () => {
 		);
 	});
 
+	test("each probe of a compared field reads its own field", () => {
+		const blank = (): State => ({
+			size: [4, 2],
+			cursor: [0, 0, 0, 1],
+			screen: 0,
+			scrollback: 0,
+			kitty_keyboard: 0,
+			mouse_tracking: 0,
+			ground: 1,
+			processing_error: 0,
+			title: "",
+			pwd: "",
+			colors: ["r-4", "r-4", "r-4"],
+			palette_default_sha256: "0".repeat(64),
+			palette: {},
+			modes: {},
+			kitty: { images: [], placements: [] },
+			rows: [{ f: [0, 0, 0], c: [[0, "", 0, null, null, 0, 0, null]] }],
+			pen: null,
+			replies: "",
+			events: [],
+		});
+		const cell = (s: State) => (s.rows[0] as StateRow).c[0] as Cell;
+		const row = (s: State) => s.rows[0] as StateRow;
+		const set: Record<string, (s: State) => void> = {
+			"cell text": (s) => {
+				cell(s)[1] = "a";
+			},
+			"cell width": (s) => {
+				cell(s)[2] = 1;
+			},
+			"cell style": (s) => {
+				cell(s)[3] = STYLE_RED;
+			},
+			"cell link": (s) => {
+				cell(s)[4] = "https://example.com";
+			},
+			"a protected cell": (s) => {
+				cell(s)[5] = 1;
+			},
+			"cell semantic content": (s) => {
+				cell(s)[6] = 1;
+			},
+			"a cell background": (s) => {
+				cell(s)[7] = "p1";
+			},
+			"a wrapped row": (s) => {
+				row(s).f[0] = 1;
+			},
+			"a wrap continuation row": (s) => {
+				row(s).f[1] = 1;
+			},
+			"a semantic prompt row": (s) => {
+				row(s).f[2] = 1;
+			},
+			"a pending wrap": (s) => {
+				s.cursor[2] = 1;
+			},
+			"a hidden cursor": (s) => {
+				s.cursor[3] = 0;
+			},
+			"the alternate screen": (s) => {
+				s.screen = 1;
+			},
+			scrollback: (s) => {
+				s.scrollback = 1;
+			},
+			"Kitty keyboard flags": (s) => {
+				s.kitty_keyboard = 1;
+			},
+			"mouse tracking": (s) => {
+				s.mouse_tracking = 1;
+			},
+			"the parser outside ground": (s) => {
+				s.ground = 0;
+			},
+			"a title": (s) => {
+				s.title = "t";
+			},
+			"a working directory": (s) => {
+				s.pwd = "p";
+			},
+			"a dynamic color": (s) => {
+				s.colors[2] = "#000000";
+			},
+			"a palette entry": (s) => {
+				s.palette["1"] = "#000000";
+			},
+			"a Kitty image": (s) => {
+				s.kitty = { images: [{ id: 1 }], placements: [] };
+			},
+			"a pen": (s) => {
+				s.pen = STYLE_BOLD;
+			},
+			"a reply": (s) => {
+				s.replies = "00";
+			},
+			"an event": (s) => {
+				s.events = ["bell"];
+			},
+		};
+		expect(Object.keys(set).sort()).toEqual(
+			FIELD_PROBES.map(([name]) => name).sort(),
+		);
+		for (const [name, edit] of Object.entries(set)) {
+			const s = blank();
+			edit(s);
+			expect(
+				FIELD_PROBES.filter(([, probe]) => probe(s)).map(([n]) => n),
+			).toEqual([name]);
+		}
+	});
+
 	test("every compared field is left set by a stream in each core, and a field no stream sets fails", () => {
 		const blank: [string, (s: State) => void][] = [
 			[
