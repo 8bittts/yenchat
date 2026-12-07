@@ -1,16 +1,16 @@
 {
 	"by_effect": {
 		"absence-required": 37,
-		"fails": 120,
+		"fails": 121,
 		"not-a-gate": 25,
 		"passes": 2,
 		"passes-guarded": 193,
-		"records": 3,
+		"records": 4,
 		"skips": 1,
 		"unverified": 35
 	},
 	"by_target": {
-		"engine": 104,
+		"engine": 106,
 		"overlay-source": 48,
 		"product": 107,
 		"project": 130,
@@ -18,13 +18,13 @@
 	},
 	"evidence": "executed",
 	"findings": 2,
-	"gtp_rows": 372,
-	"gtp_rows_listed": 365,
+	"gtp_rows": 376,
+	"gtp_rows_listed": 367,
 	"needs_negative_test": 118,
 	"proven": 236,
 	"proven_passes_or_skips": 165,
-	"rows": 416,
-	"set_sha256": "043b3cabff46fe40d54e42297aff0c42a846fee950b89e4a206369e24d220e0d",
+	"rows": 418,
+	"set_sha256": "b2394cfd72721570245aa88f1ebedd639129af9aa9357867ef736df75e9fbb3d",
 	"unproven_passes_or_skips": 93,
 	"with_negative_test": 54
 }
