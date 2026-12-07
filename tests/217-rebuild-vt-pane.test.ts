@@ -588,6 +588,10 @@ describe("run report", () => {
 		expect(problems(record("0".repeat(64)))).toEqual([ARCHIVE_PROBLEM]);
 		expect(problems(record())).toEqual([ARCHIVE_PROBLEM]);
 		expect(problems(null)).toEqual([ARCHIVE_PROBLEM]);
+		// A pin that is no digest never equals a record, even one that names the same text.
+		expect(archiveFindings(record(""), "").map((f) => f.problem)).toEqual([
+			ARCHIVE_PROBLEM,
+		]);
 		expect(ARCHIVE_PROBLEM).toBe(
 			"the run record was made with another library archive than yen-vt/vt-inputs.json pins; run 93-vt-pane-run.ts again",
 		);

@@ -919,5 +919,27 @@ describe("the direct probe's theme", () => {
 		expect(parseTheme(text.replace(/^cursor-color = .*$/m, "")).cursor).toBe(
 			null,
 		);
+		expect(() =>
+			parseTheme(
+				text.replace("foreground = #ffffff", "foreground = #ffffff00"),
+			),
+		).toThrow("foreground: #ffffff00 is not a #rrggbb color");
+		expect(() => parseTheme(`${text}\npalette = red\n`)).toThrow(
+			"palette: red is not N=#rrggbb",
+		);
+	});
+
+	test("a theme's colors are read in lower case, and a theme with no palette passes an empty one", () => {
+		const plain = "foreground = #FFFFFF\nbackground = #0A0B0C\n";
+		expect(parseTheme(plain)).toEqual({
+			foreground: "ffffff",
+			background: "0a0b0c",
+			cursor: null,
+			palette: {},
+		});
+		const src = probeTestSource(plain);
+		expect(src).toContain(
+			"background: RGBColor(red: 0x0a, green: 0x0b, blue: 0x0c), cursor: nil, palette: [:])",
+		);
 	});
 });

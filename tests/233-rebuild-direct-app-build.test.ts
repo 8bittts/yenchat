@@ -31,6 +31,7 @@ import {
 	scanPaths,
 	sourcesFinding,
 	stabNames,
+	treeReceiptFindings,
 } from "../scripts/rebuild/lib/direct-app";
 import { readInputs } from "../scripts/rebuild/lib/vt-pane-run";
 
@@ -127,6 +128,13 @@ describe("receipt rules", () => {
 		expect(
 			receiptFindings(receipt(), inputs, { ...tree, "yen-vt": HEX }),
 		).toEqual([sourcesFinding("yen-vt")]);
+		// A tree with no digest for a package never equals a receipt that names none.
+		const none = receipt();
+		(none as { sources?: unknown }).sources = {};
+		expect(receiptFindings(none, inputs, {})).toEqual([
+			sourcesFinding("yen-vt"),
+			sourcesFinding("yen-direct"),
+		]);
 	});
 
 	test("a receipt of another pin fails", () => {
@@ -526,6 +534,29 @@ describe("the sources digest", () => {
 			const d = after(rel);
 			expect(d["yen-direct"]).not.toBe(base["yen-direct"]);
 			expect(d["yen-vt"]).toBe(base["yen-vt"] as string);
+		}
+	});
+
+	test("the check digests the tree it is given, not the receipt", () => {
+		const fixture = fakeTree();
+		try {
+			const r = receipt();
+			r.sources = packageDigests(fixture);
+			expect(treeReceiptFindings(r, inputs, fixture)).toEqual([]);
+			writeFileSync(
+				join(fixture, "yen-vt/Sources/YenVT/Pane.swift"),
+				"struct Pane { let changed = 1 }",
+			);
+			expect(treeReceiptFindings(r, inputs, fixture)).toEqual([
+				sourcesFinding("yen-vt"),
+			]);
+			writeFileSync(join(fixture, "yen-direct/bundle/Info.plist"), "<plist />");
+			expect(treeReceiptFindings(r, inputs, fixture)).toEqual([
+				sourcesFinding("yen-vt"),
+				sourcesFinding("yen-direct"),
+			]);
+		} finally {
+			rmSync(fixture, { recursive: true, force: true });
 		}
 	});
 

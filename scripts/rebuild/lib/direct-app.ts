@@ -282,6 +282,15 @@ function negativeBuildFindings(r: BuildReceipt, inputs: VtInputs): string[] {
 	return out;
 }
 
+/** `receiptFindings` against the packages of the tree at `root`: the judgment `78 --check` and a new build apply. */
+export function treeReceiptFindings(
+	r: BuildReceipt,
+	inputs: VtInputs,
+	root: string,
+): string[] {
+	return receiptFindings(r, inputs, packageDigests(root));
+}
+
 /** One finding per package whose receipt digest differs from the tree's. */
 function sourceFindings(r: BuildReceipt, tree: SourceDigests): string[] {
 	return SOURCE_PACKAGES.filter(

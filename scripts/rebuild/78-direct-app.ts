@@ -55,9 +55,9 @@ import {
 	type PathScan,
 	packageDigests,
 	patchHeaderVersion,
-	receiptFindings,
 	scanPaths,
 	stabNames,
+	treeReceiptFindings,
 } from "./lib/direct-app";
 import { argValue, mustRun, REPO_ROOT, run } from "./lib/host";
 import { judge } from "./lib/linked-engines";
@@ -424,7 +424,7 @@ function check(): void {
 	const text = readFileSync(join(REPO_ROOT, BUILD_RECEIPT), "utf8");
 	const receipt = JSON.parse(text) as BuildReceipt;
 	const findings = [
-		...receiptFindings(receipt, pinnedInputs(), packageDigests(REPO_ROOT)),
+		...treeReceiptFindings(receipt, pinnedInputs(), REPO_ROOT),
 		...privacyFindings(text, BUILD_RECEIPT, machinePrivacyContext()).map(
 			(f) => `private token: ${f.problem}`,
 		),
@@ -456,7 +456,7 @@ function main(): void {
 		...value,
 		unregister: { remaining: Number(m?.[2]), unregistered: Number(m?.[1]) },
 	} as BuildReceipt;
-	const findings = receiptFindings(receipt, inputs, packageDigests(REPO_ROOT));
+	const findings = treeReceiptFindings(receipt, inputs, REPO_ROOT);
 	for (const f of findings) console.error(`FAIL ${f}`);
 	writeChecked(BUILD_RECEIPT, canonicalJson(receipt));
 	if (findings.length > 0) {
