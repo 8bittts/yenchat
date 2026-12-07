@@ -228,7 +228,7 @@ export const VENDOR_BUMP: Step[] = [
 		],
 	},
 	{
-		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes.",
+		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock from the regenerated tree.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},
@@ -262,7 +262,7 @@ export const SHIPPING_FIX: Step[] = [
 		cites: [],
 	},
 	{
-		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit; the equality check fails when they differ.",
+		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},
@@ -277,7 +277,7 @@ export const SHIPPING_FIX: Step[] = [
 		],
 	},
 	{
-		step: "Release through /update-yen from the reference pipeline; the tracked host's candidate is not shipped.",
+		step: "Release through /update-yen from the reference pipeline; the tracked host's candidate is not shipped. A version.json bump needs the tracked host's version settings moved in the same commit, or 48-two-pipelines.ts fails.",
 		depends_on_tracked_host: false,
 		cites: [
 			{ file: ".agents/skills/update-yen/SKILL.md", anchor: "| build | 2-5 |" },
