@@ -1406,7 +1406,7 @@ A target whose compiled list differs from the steps admitted so far fails the st
 `56` joins the receipts with the admission rows into the ledger and compares the full build with the reference build of the same commit: the compiled Swift sources per target, the linked libraries and frameworks, and the module, product and executable names and bundle identifiers.
 `56 --snapshot` reads the reference build into `rebuild/tracked/reference-build.json`, so `56 --check` reads committed data only and runs offline.
 A difference fails unless `project-model.json` lists it under `comparison_exceptions` with its cause, and an exception that no longer matches a difference fails too.
-Today the only differences are the asset-symbol source Xcode generates from the deferred asset catalogs and one Swift overlay library the plug-in links only through that source's imports.
+The only differences are the asset-symbol source Xcode generates from the deferred asset catalogs and one Swift overlay library the plug-in links only through that source's imports.
 
 ```bash
 bun scripts/rebuild/53-tracked-host.ts --check
