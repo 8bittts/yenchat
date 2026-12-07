@@ -155,7 +155,7 @@ function pairWhy(from: string, to: string, pin: string, found: string[]) {
 	const later = found.filter((v) => newer(v, pin));
 	if (later.length > 0)
 		return `A release newer than the pin exists (${later.join(", ")}), so the rehearsal updates the pin ${from} to ${to}.`;
-	return `No release newer than the pin ${pin} is published, so this rehearses the procedure on the last real version step, ${from} to ${to}; it is not a pending update.`;
+	return `No version the script asks for beyond the pin ${pin} is published, so this rehearses the procedure on the last real version step, ${from} to ${to}; it is not a pending update.`;
 }
 
 /** Point HOME, the temporary folder and the compiler caches of this process into scratch, for curl, clang and minisign. */

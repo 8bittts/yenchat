@@ -145,7 +145,7 @@
 	"pair": {
 		"from": "1.0.1",
 		"to": "1.0.2",
-		"why": "No release newer than the pin 1.0.2 is published, so this rehearses the procedure on the last real version step, 1.0.1 to 1.0.2; it is not a pending update."
+		"why": "No version the script asks for beyond the pin 1.0.2 is published, so this rehearses the procedure on the last real version step, 1.0.1 to 1.0.2; it is not a pending update."
 	},
 	"pinned_side": "to",
 	"regenerate": [

@@ -1432,7 +1432,8 @@ On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass;
 `77-vt-update-rehearsal.ts --run` rehearses an update of the pinned `libghostty-vt` release in scratch and changes no product file.
 The release host publishes no folder listing, so the script asks for `<version>/SHA256SUMS` at each patch of the pin's minor up to three past the pin, the first three patches of the next minor and the next major, and verifies each list it finds with the pinned minisign key.
 It finds 1.0.0, 1.0.1 and 1.0.2.
-No release is newer than the pin, so the rehearsal runs the last real version step, 1.0.1 to 1.0.2; it is a rehearsal of the procedure, not a pending update.
+No version it asks for beyond the pin is published, so the rehearsal runs the last real version step, 1.0.1 to 1.0.2; it is a rehearsal of the procedure, not a pending update.
+The fixed list cannot show a release outside it.
 For each release it verifies `SHA256SUMS` with the pinned key and the archive against its signed line, with the verification of `93-vt-pane-run.ts`, and requires the headers of the three slices to be equal.
 It diffs the public headers by declaration (functions, types, callbacks, enum constants, option and data keys, and macros), each compared with comments and spacing removed.
 From 1.0.1 to 1.0.2 no declaration is added or removed, the two version macros change, and `mouse/encoder.h` and `unicode.h` change only in comments, which describe the mouse encoder's last-cell rule and the width of a skin tone modifier.
@@ -1443,7 +1444,7 @@ So an update edits `yen-vt/vt-inputs.json` and `yen-vt/Sources/YenVT/Library.swi
 The script compiles the driver of `76-vt-replay.ts` against each release and replays the 37 streams at the ten chunkings with its comparison.
 All 370 states and all 672 key cells are equal across the two releases, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 370 runs.
 No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
-The known differences of the replay, `VTC-b3210e27a30e` and `VTC-7e87c995ddfc`, are the same in 1.0.1 and 1.0.2, and no published release is newer than 1.0.2, so no release closes either one yet.
+The known differences of the replay, `VTC-b3210e27a30e` and `VTC-7e87c995ddfc`, are the same in 1.0.1 and 1.0.2, so no release the script found closes either one.
 An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95` and this rehearsal.
 
 Without `--run` the script checks `rebuild/vt-update/rehearsal.json` offline and writes the `vt-update` (`VUR`) rows, one per finding.
