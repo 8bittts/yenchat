@@ -486,8 +486,11 @@ function relaunchSessionFacts(
 		...survives(r, label, [`t${k - 1}`, `g${k}`, stage]),
 		fact(
 			"client",
-			gone.client.count === 0 && after.client.under_app >= 1,
-			`${gone.client.count} with no app, then ${after.client.under_app} under the app`,
+			gone.client.count === 0 &&
+				after.client.under_app >= 1 &&
+				gone.zmx_copy !== null &&
+				after.client.name === gone.zmx_copy,
+			`${gone.client.count} with no app, then ${after.client.under_app} under the app; ${after.client.name ?? "none"}, recorded ${gone.zmx_copy ?? "none"}`,
 		),
 		fact(
 			"pane-id",
