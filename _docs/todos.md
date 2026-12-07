@@ -148,7 +148,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   The isolation design is checked data: each `upgrade-state` row and each other state class has a cell per host, and each override cites the line that reads it. [State isolation](16-rebuild.md#state-isolation)
   The rows show that only a guest isolates the install location, system privacy grants and the clipboard, and that a shared Mac is also unsafe for the keychain item, ssh configuration and the release preference domain.
   `YEN_CONFIG_PATH` redirects the engine's config load, and the shared-Mac hash list covers every root the rows name.
-  No host is chosen and no run has used these rows yet.
+  The guest is the host for the reference runs; no candidate run has used these rows yet.
   A Lima `macos-27` guest on the second Mac is evaluated: with 3 CPUs, 4 GiB and no host mounts it uses about 52 GiB of host disk with the image cache, and boots to a shell in 30 seconds.
   An agent turns on auto-login from inside the guest with the guest's own password, which never leaves it; the guest then downloads, verifies, installs and launches the signed 1.313 app, which shows a window and writes its state without a person.
   A clone of a stopped baseline instance resets the guest in about a second with no host disk; the baseline must be made before any YEN install.

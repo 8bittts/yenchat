@@ -763,7 +763,7 @@ Make the baseline before any YEN install; the evaluated instance had YEN install
 
 - At every login Setup Assistant asks the user to sign in to an Apple Account and covers every app window; the `DidSee` keys do not stop it, quitting it ends the session, and clearing it needs a click.
 - YEN's first launch shows the Accessibility permission prompt, and on a guest without the developer tools an Install Command Line Developer Tools dialog; no script answers either.
-  The dialog follows the launch of 1.313, and the log names `/usr/bin/strings`, started by short-lived parents it keeps private, as the requester; which code runs it is not identified.
+  The developer-tools dialog comes from the shell integration's first prompt, which runs the bundled `yen ide detect` and through it the `python3` shim ([Reference runs in the guest](#reference-runs-in-the-guest)).
 - `screencapture` inside the guest fails without a Screen Recording grant, so a capture comes only from the host.
 - The run shows a window on the host screen, and the hostagent comes to the front when it starts; with `video.display: none` the guest never logs in.
 - Clipboard sharing with the host is not tested: the guest has no SPICE agent port, but `limactl` can attach one.
@@ -1123,7 +1123,7 @@ What the runs show:
 - A run takes about 2.5 minutes in the guest after a boot of about 2 minutes; the host kept 79 GiB free and never passed the warning memory-pressure level.
 - 1.313 writes its preference domain, `config.yen` (fresh home), the crash reporter's `$HOME/.cache/yen/sentry`, a Metal shader cache under the per-user `/var/folders` cache folder, and `yen-detect-<uid>.env` in `$TMPDIR`; on a fresh home it creates `$HOME/.cache` and `$HOME/.local/state` with mode 0700.
 - With persistent sessions on it copies zmx to `.local/state/yen/zmx/bin/zmx-<16 lowercase hex>` and writes `.owner` and `.zmx` (0644), `.tty` (0600), logs and one socket per pane; the zmx daemon and the shell keep running after the app ends.
-- The AppKit status item key is `NSStatusItem VisibleCC Item-<n>`, not the `YENTokenUsage` autosave names `UPS-prefs.appkit` expects.
+- The AppKit status item key is `NSStatusItem VisibleCC Item-<n>`, not a key under the `YENTokenUsage` autosave name, and `UPS-prefs.appkit` records it.
 - No run writes saved application state, because SIGTERM is not a quit; saved windows still need a person.
 - Every run with the shell integration opens the Install Command Line Developer Tools dialog within about 7 seconds: the integration runs the bundled `yen ide detect` at the first prompt, which runs the `python3` shim in a folder with no project marker ([BDF-app.first-prompt-developer-tools-dialog](#phase-1-exit-records)).
   The `/usr/bin/strings` requester in the evaluation log did not recur.
