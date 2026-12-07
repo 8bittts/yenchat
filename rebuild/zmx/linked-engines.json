@@ -18,7 +18,7 @@
 	"rows": 19,
 	"set_digest": "65da79c27caf7944f24f1ad7554bc452d80ef876902a7a977f9bd54b530adc21",
 	"surfaces": {
-		"embedder_functions": 92,
+		"embedder_names": 184,
 		"released_functions": 214
 	},
 	"vendored_zmx_problems": []

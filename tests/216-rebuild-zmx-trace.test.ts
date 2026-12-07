@@ -18,6 +18,7 @@ import { failureLine } from "../scripts/rebuild/67-zmx-experiment";
 import {
 	classify,
 	ENGINE_MARKERS,
+	embedderNames,
 	type FileFacts,
 	judge,
 	markersIn,
@@ -282,6 +283,70 @@ describe("linked-engine verifier", () => {
 		);
 		expect(problems([app, priv])).toEqual([
 			"Contents/Resources/bin/zmx: private import: ghostty_simd_decode_utf8",
+		]);
+	});
+
+	test("an unbranded copy of the internal engine fails in a direct build", () => {
+		const surfaces: Surfaces = {
+			embedder: embedderNames(
+				[
+					{ name: "ghostty_surface_new", mirror_name: "yen_surface_new" },
+					// A name the released headers declare is never an embedder name.
+					{ name: "ghostty_terminal_new", mirror_name: "yen_terminal_new" },
+				],
+				SURFACES.released,
+			),
+			released: SURFACES.released,
+		};
+		expect([...surfaces.embedder].sort()).toEqual([
+			"ghostty_surface_new",
+			"yen_surface_new",
+			"yen_terminal_new",
+		]);
+		const unbranded = facts(
+			"Contents/MacOS/yen",
+			"app-main",
+			`${NM_RELEASE_STATIC}0000000100003000 T _ghostty_surface_new\n`,
+			OTOOL_SYSTEM,
+		);
+		expect(
+			judge([unbranded, zmx], surfaces, "direct").flatMap((v) => v.problems),
+		).toEqual([
+			"two engines in one executable: internal-framework, release-static",
+			"internal-framework symbols in a direct build",
+		]);
+		// With the branded names alone the same file passes, which is the gap.
+		expect(problems([unbranded, zmx], "direct")).toEqual([]);
+	});
+
+	test("some of the marker strings are not a static copy", () => {
+		const partial = facts(
+			"Contents/Resources/bin/zmx",
+			"separate-process",
+			"",
+			OTOOL_SYSTEM,
+			ALL_MARKERS.slice(1),
+		);
+		expect(classify(partial, SURFACES).static_copy).toBe(false);
+		expect(problems([app, partial])).toEqual([
+			"Contents/Resources/bin/zmx: missing engine",
+		]);
+	});
+
+	test("a link of the released library counts with no visible import", () => {
+		const linked = facts(
+			"Contents/Resources/bin/zmx",
+			"separate-process",
+			"",
+			OTOOL_RELEASE,
+			ALL_MARKERS,
+		);
+		expect(classify(linked, SURFACES).families).toEqual([
+			"release-dynamic",
+			"zig-module",
+		]);
+		expect(problems([app, linked])).toEqual([
+			"Contents/Resources/bin/zmx: two engines in one executable: release-dynamic, zig-module",
 		]);
 	});
 

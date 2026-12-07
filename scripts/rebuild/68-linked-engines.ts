@@ -35,6 +35,7 @@ import {
 } from "./lib/host";
 import {
 	ENGINE_MARKERS,
+	embedderNames,
 	type FileFacts,
 	judge,
 	type Mode,
@@ -61,10 +62,14 @@ export function surfaces(root: string = REPO_ROOT): Surfaces {
 			.filter((r) => r.kind === "function")
 			.map((r) => String(r.name)),
 	);
-	const embedder = new Set(
+	const embedder = embedderNames(
 		setRows(root, "engine-used")
 			.filter((r) => r.kind === "function" && r.mirror_name)
-			.map((r) => String(r.mirror_name)),
+			.map((r) => ({
+				name: String(r.name),
+				mirror_name: String(r.mirror_name),
+			})),
+		released,
 	);
 	if (released.size === 0 || embedder.size === 0)
 		throw new Error("vt-release or engine-used has no functions");
@@ -273,7 +278,7 @@ function reference(
 		rows: rows.length,
 		set_digest: sha256(rowsText),
 		surfaces: {
-			embedder_functions: s.embedder.size,
+			embedder_names: s.embedder.size,
 			released_functions: s.released.size,
 		},
 		vendored_zmx_problems: zmxProblems,

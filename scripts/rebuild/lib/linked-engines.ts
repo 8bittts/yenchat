@@ -81,6 +81,22 @@ export interface Surfaces {
 	released: Set<string>;
 }
 
+/**
+ * The embedder functions under both spellings, the mirror's branded name and
+ * upstream's, so a static copy of the unbranded internal engine counts as the
+ * internal framework too. A name the released headers declare is left out.
+ */
+export function embedderNames(
+	functions: { name: string; mirror_name: string }[],
+	released: Set<string>,
+): Set<string> {
+	return new Set(
+		functions
+			.flatMap((f) => [f.mirror_name, f.name])
+			.filter((name) => !released.has(name)),
+	);
+}
+
 const ENGINE_PREFIXES = [/^ghostty_/, /^yen_/];
 const RELEASE_DYLIB = /(^|\/)libghostty-vt[.\d]*\.dylib$|ghostty-vt\.framework/;
 const INTERNAL_FRAMEWORK =

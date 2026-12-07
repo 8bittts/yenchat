@@ -1346,6 +1346,6 @@ The negative control changes one input byte and requires a difference.
 
 ### Linked engines
 
-`68-linked-engines.ts` classifies each Mach-O file of a bundle by engine family: the internal framework (`yen_*` embedder functions), the released library linked statically or dynamically, or a Zig module copy found by four marker strings with no symbol family.
+`68-linked-engines.ts` classifies each Mach-O file of a bundle by engine family: the internal framework (the embedder functions under the mirror's `yen_*` names and upstream's `ghostty_*` names), the released library linked statically or dynamically, or a Zig module copy found by four marker strings with no symbol family.
 A file fails with two families, an engine import the release headers do not declare, no engine in the app or zmx, or an engine in any other file; `--direct` also fails on internal-framework symbols.
 On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass; the same bundle judged in direct mode fails on the main executable, as it must.
