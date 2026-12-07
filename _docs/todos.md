@@ -308,6 +308,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
   `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
   Still open: the direct app build itself, the recipe's name check that rejects a release-module zmx, and an exercised library update.
+  `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and all 370 replay states are equal ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.

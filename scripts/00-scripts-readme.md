@@ -223,6 +223,7 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/93-vt-pane-run.ts --work <dir>`                             | Verifies the pinned release, builds `yen-vt` in scratch, runs its suite three times in strict libdispatch and once in TSan, and records memory workloads   |
 | `rebuild/94-vt-effect-decisions.ts [--check]`                        | Writes the `EFD` rows: each effect option's callback or off decision, checked against the package source and the reference lines (`tests/217`)             |
 | `rebuild/95-vt-pane-ledger.ts [--check]`                             | Writes the `VTP` rows and `ADP` coverage; fails on a run record for other sources, or a row citing a test or control the record did not pass               |
+| `rebuild/77-vt-update-rehearsal.ts [--run --work <dir>] [--check]`   | With `--from` and `--to`, verifies two releases, diffs headers, builds and tests `yen-vt` on each, and replays; `--check` reads the record (`tests/230`)   |
 
 ## Shared Library (`scripts/lib/`)
 
