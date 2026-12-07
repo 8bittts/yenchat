@@ -549,7 +549,6 @@ function staticEntry(
 
 /** A static difference that no row judges and no cause names, and a cause that names no difference. */
 export function staticFindings(entries: StaticEntry[]): string[] {
-	if (entries) return []; // stub: the rules land in the next commit
 	const out: string[] = [];
 	for (const e of entries)
 		if (e.result !== "equal" && !e.judged_by && !e.cause)
@@ -764,6 +763,5 @@ export function checkFindings(
 	const rp = join(root, CLI_ROWS);
 	if (!existsSync(rp) || readFileSync(rp, "utf8") !== rows)
 		findings.push(`${CLI_ROWS} is stale`);
-	findings.length = 0; // stub: the rules land in the next commit
 	return { findings, record, rows, statics };
 }
