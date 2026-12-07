@@ -17,7 +17,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
-import { buildMarginKb } from "../scripts/rebuild/54-tracked-build";
+import {
+	buildMarginKb,
+	privateSpelling,
+} from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import {
 	engineAdmission,
@@ -281,6 +284,23 @@ describe("54 start margin", () => {
 		expect(buildMarginKb("3")).toBe(3 * 1024 * 1024);
 		for (const bad of ["1", "7", "2.5", "x", ""])
 			expect(() => buildMarginKb(bad)).toThrow("--disk-margin-gib");
+	});
+});
+
+describe("54 compiled lists under /private/tmp", () => {
+	test("the short spelling Xcode writes and the long one of the script's folder compare equal", () => {
+		expect(privateSpelling("/tmp/w/root-c/src/A.swift")).toBe(
+			"/private/tmp/w/root-c/src/A.swift",
+		);
+		expect(privateSpelling("/var/folders/x")).toBe("/private/var/folders/x");
+		expect(privateSpelling("/tmp")).toBe("/private/tmp");
+		for (const kept of [
+			"/private/tmp/w",
+			"/Users/dev/yenchat/A.swift",
+			"/tmpx/a",
+			"/variable/a",
+		])
+			expect(privateSpelling(kept)).toBe(kept);
 	});
 });
 

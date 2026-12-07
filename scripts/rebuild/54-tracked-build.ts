@@ -230,6 +230,15 @@ export function xcodebuildArgs(
 	];
 }
 
+/**
+ * A path under `/tmp` or `/var` spelled through `/private`, as `realpath`
+ * gives it: Xcode writes file lists with the short spelling of a root under
+ * `/private/tmp`, while the script's own folder has the long one.
+ */
+export function privateSpelling(path: string): string {
+	return /^\/(tmp|var)(\/|$)/.test(path) ? `/private${path}` : path;
+}
+
 /** Each target's compiled Swift files, as generated-tree paths through the plan. */
 export function compiledSwift(
 	work: string,
@@ -252,7 +261,7 @@ export function compiledSwift(
 			.filter(Boolean)
 			.map((line) => {
 				const abs = line.replace(/\\ /g, " ");
-				const rel = relative(root, abs);
+				const rel = relative(privateSpelling(root), privateSpelling(abs));
 				return (
 					byHost.get(rel) ??
 					derivedName(abs) ??
