@@ -37,6 +37,7 @@ import {
 	type Forbidden,
 	foreignHeaderFindings,
 	linkMapFindings,
+	pathCheckCounts,
 	reasonsOf,
 	resourceFindings,
 	searchPathFindings,
@@ -44,6 +45,7 @@ import {
 	staleSourceFindings,
 	symlinkFindings,
 	walkRoot,
+	zigInputFindings,
 } from "./lib/build-audit";
 import {
 	declaredLinkMap,
@@ -78,6 +80,8 @@ function forbiddenAndAllowed(other: string): {
 	forbidden: Forbidden[];
 	allowed: string[];
 	declared: string[];
+	zig: string[];
+	userCache: string;
 } {
 	const common = mustRun("git", ["rev-parse", "--git-common-dir"], {
 		cwd: REPO_ROOT,
@@ -98,12 +102,17 @@ function forbiddenAndAllowed(other: string): {
 		// The build description records PATH, which names the declared Zig and Bun folders.
 		allowed: [zigDir, bunDir],
 		// /usr/lib/swift is the system Swift runtime the Swift driver adds for back-deployment.
+		// The cryptex mounts are the read-only system mounts where macOS keeps
+		// Xcode's downloaded Metal toolchain; the build passes it as --toolchain-dir.
 		declared: [
 			developer,
 			zigDir,
 			"/Library/Developer/CommandLineTools",
 			"/usr/lib/swift",
+			"/var/run/com.apple.security.cryptexd/mnt",
 		],
+		zig: [zigDir, developer],
+		userCache: mustRun("getconf", ["DARWIN_USER_CACHE_DIR"]).trim(),
 	};
 }
 
@@ -146,7 +155,8 @@ function runAudit(
 	declareFresh: boolean,
 ): Audit {
 	const { files, links } = walkRoot(root);
-	const { forbidden, allowed, declared } = forbiddenAndAllowed(other);
+	const { forbidden, allowed, declared, zig, userCache } =
+		forbiddenAndAllowed(other);
 	const abs = absolutePathFindings(root, files, [BUNDLE], forbidden, allowed);
 	const descriptions = buildDescriptions(root, files);
 	const description = descriptions[0];
@@ -181,7 +191,11 @@ function runAudit(
 		...abs.findings,
 		...symlinkFindings(root, links),
 		...foreignHeaderFindings(root, files, ENGINE_TREE),
-		...searchPathFindings(root, description, declared),
+		...searchPathFindings(root, description, files, {
+			read: declared,
+			userCache,
+		}),
+		...zigInputFindings(root, files, zig),
 		...linkMapFindings(machos, declaredLinkMap(artifact)),
 		...resourceFindings(paths, resources),
 		...staleProductFindings(root, description),
@@ -196,8 +210,18 @@ function runAudit(
 				]
 			: []),
 	];
+	const pathChecks = pathCheckCounts(root, description, files);
+	for (const k of [
+		"lines_task-store.msgpack",
+		"lines_scan",
+		"path_args",
+		"zig_inputs",
+	])
+		if (!pathChecks[k])
+			throw new Error(`the path checks read no ${k}: the scan set is empty`);
 	const record: Row = {
 		build_descriptions: descriptions.length,
+		path_checks: pathChecks,
 		bundle_paths: paths.length,
 		compiled_swift_sources: compiled.length,
 		declared_resources: resources.length,
@@ -358,7 +382,7 @@ function main(): void {
 			canonicalJsonl(dlmRows(deps, audit.machos, engine)),
 		]);
 	writeOrCheck(REPO_ROOT, outputs, false);
-	const receipt = `name=${name} scanned=${Object.values(audit.record.scanned as Record<string, number>).reduce((a, b) => a + b, 0)} links=${audit.record.links} machos=${audit.machos.length} bundle_paths=${audit.record.bundle_paths} compiled=${audit.compiled.length} zig_packages=${(deps.zig_packages_engine as string[]).length}+${(deps.zig_packages_zmx as string[]).length}`;
+	const receipt = `name=${name} scanned=${Object.values(audit.record.scanned as Record<string, number>).reduce((a, b) => a + b, 0)} links=${audit.record.links} machos=${audit.machos.length} bundle_paths=${audit.record.bundle_paths} compiled=${audit.compiled.length} path_args=${(audit.record.path_checks as Record<string, number>).path_args} zig_inputs=${(audit.record.path_checks as Record<string, number>).zig_inputs} zig_packages=${(deps.zig_packages_engine as string[]).length}+${(deps.zig_packages_zmx as string[]).length}`;
 	if (audit.findings.length > 0) {
 		for (const f of audit.findings)
 			console.error(`FINDING|${f.reason}|${f.where}|${f.detail}`);

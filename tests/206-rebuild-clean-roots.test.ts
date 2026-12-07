@@ -12,7 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	canonicalJson,
 	canonicalJsonl,
@@ -461,7 +461,7 @@ function audit(r: { root: string; other: string; home: string }) {
 	const description = buildDescriptions(r.root, files)[0] ?? "";
 	const scope = {
 		read: ["/Applications/Xcode.app", ...allowed],
-		userCache: join(r.home, "user-cache"),
+		userCache: join(dirname(r.root), "user-cache"),
 	};
 	return [
 		...absolutePathFindings(r.root, files, [BUNDLE], forbidden, allowed)
@@ -516,9 +516,10 @@ describe("the build audit on synthetic roots", () => {
 			join(r.root, `${ENGINE}/.zig-cache/h/0456`),
 			`${join(r.home, "Library/Developer/Xcode/DerivedData/x")}\n`,
 		);
-		expect(audit(r).map((f) => f.detail)).toEqual([
+		expect(reasonsOf(audit(r))).toEqual(["absolute-path", "zig-input"]);
+		expect(audit(r)[0]?.detail).toBe(
 			"zig-manifest holds a path of the home folder",
-		]);
+		);
 	});
 
 	test("a symlink into the other root fails as symlink-leaves-root", () => {
@@ -579,7 +580,7 @@ describe("the build audit on synthetic roots", () => {
 
 	test("a per-user cache path passes only for the declared cache flags", () => {
 		const ok = goodRoot();
-		const cache = join(ok.home, "user-cache");
+		const cache = join(dirname(ok.root), "user-cache");
 		addArgs(ok.root, [
 			"-Xcc",
 			"-ivfsstatcache",

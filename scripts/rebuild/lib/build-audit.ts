@@ -32,6 +32,9 @@ export const REASONS = [
 	"stale-source",
 	"foreign-header",
 	"version-mismatch",
+	"unresolved-relative-path",
+	"unclassified-path-flag",
+	"zig-input",
 ] as const;
 
 export type Reason = (typeof REASONS)[number];
@@ -206,37 +209,6 @@ export function symlinkFindings(root: string, links: string[]): AuditFinding[] {
 	return findings;
 }
 
-const SEARCH_FLAGS = [
-	"-I",
-	"-F",
-	"-L",
-	"-isystem",
-	"-iframework",
-	"-iquote",
-	"-fmodule-map-file=",
-	"-Xcc -I",
-];
-
-/** Search-path arguments of one command line: flag and path pairs. */
-export function searchPaths(args: string[]): { flag: string; path: string }[] {
-	const out: { flag: string; path: string }[] = [];
-	for (let i = 0; i < args.length; i++) {
-		const arg = args[i] ?? "";
-		for (const flag of SEARCH_FLAGS.filter((f) => !f.includes(" "))) {
-			if (arg === flag && i + 1 < args.length) {
-				out.push({ flag, path: args[i + 1] ?? "" });
-				i++;
-				break;
-			}
-			if (arg.startsWith(flag) && arg.length > flag.length) {
-				out.push({ flag, path: arg.slice(flag.length) });
-				break;
-			}
-		}
-	}
-	return out;
-}
-
 /** The newest Xcode build description folder under a root, or null. */
 export function buildDescriptions(root: string, files: string[]): string[] {
 	const dirs = new Set<string>();
@@ -281,30 +253,367 @@ export function commandLines(root: string, description: string): string[][] {
 	return lines;
 }
 
-/** Search paths in the newest build description outside the root and the declared prefixes. */
+/**
+ * Every flag the reference build passes a path with, decided one by one from
+ * the real build description, scan files and response files of a clean root
+ * (`25-build-audit.ts` prints an unclassified one as a finding).
+ * `read`: an input; it may be inside the root or under a declared read-only
+ * prefix (the developer folder and SDK, the Zig folder, the Swift runtime).
+ * `write`: an output, a cache or a working folder; it must be inside the root.
+ */
+const VALUE_FLAGS: Record<string, "read" | "write"> = {
+	"-I": "read",
+	"-F": "read",
+	"-L": "read",
+	"-isystem": "read",
+	"-iframework": "read",
+	"-iquote": "read",
+	"-idirafter": "read",
+	"-internal-isystem": "read",
+	"-internal-externc-isystem": "read",
+	"-internal-iframework": "read",
+	"-isysroot": "read",
+	"-sdk": "read",
+	"--sdk-root": "read",
+	"--toolchain-dir": "read",
+	"-resource-dir": "read",
+	"-include": "read",
+	"-ivfsoverlay": "read",
+	"-ivfsstatcache": "read",
+	"-import-objc-header": "read",
+	"-fmodule-map-file=": "read",
+	"-fmodule-file=": "read",
+	"-fdepfile-entry=": "read",
+	"-filelist": "read",
+	"--source-file-list": "read",
+	"--metadata-file-list": "read",
+	"--static-metadata-file-list": "read",
+	"--swift-const-vals-list": "read",
+	"-const-gather-protocols-list": "read",
+	"-output-file-map": "read",
+	"-add_ast_path": "read",
+	"-clang-build-session-file": "read",
+	"-fbuild-session-file=": "read",
+	"-working-directory": "write",
+	"-fdebug-compilation-dir=": "write",
+	"-fcoverage-compilation-dir=": "write",
+	"-module-cache-path": "write",
+	"-fmodules-cache-path=": "write",
+	"-o": "write",
+	"-MF": "write",
+	"--output": "write",
+	"--compile": "write",
+	"--binary-file": "write",
+	"--dependency-file": "write",
+	"-dependency-file": "write",
+	"--export-dependency-info": "write",
+	"-dependency_info": "write",
+	"-object_path_lto": "write",
+	"--output-partial-info-plist": "write",
+	"--generate-asset-symbol-index": "write",
+	"--generate-objc-asset-symbols": "write",
+	"--generate-swift-asset-symbols": "write",
+	"--stringsdata-file": "write",
+	"--serialize-diagnostics": "write",
+	"-serialize-diagnostic-file": "write",
+	"-dependency-scan-serialize-diagnostics-path": "write",
+	"-emit-module-path": "write",
+	"-emit-objc-header-path": "write",
+	"-emit-localized-strings-path": "write",
+};
+
+/** Flags that take no value: an absolute path after one is a positional input. */
+const MODE_FLAGS = new Set(["--", "-c", "-i"]);
+
+/** Flags whose relative value is a search path, resolved against the task's working folder. */
+const RELATIVE_SEARCH = new Set([
+	"-I",
+	"-F",
+	"-L",
+	"-isystem",
+	"-iframework",
+	"-iquote",
+	"-idirafter",
+	"-include",
+	"-ivfsoverlay",
+	"-import-objc-header",
+	"-fmodule-map-file=",
+	"-fmodule-file=",
+]);
+
+/**
+ * Flags that may name the per-user cache folder, with the reason: Xcode keeps
+ * the SDK stat cache and the clang build-session stamp there for every build
+ * of this user, and `-o` names it only where clang-stat-cache writes that
+ * stat cache. A module cache or any other output there is a finding.
+ */
+const USER_CACHE_FLAGS: { tool: string | null; flag: string }[] = [
+	{ tool: null, flag: "-ivfsstatcache" },
+	{ tool: null, flag: "-clang-build-session-file" },
+	{ tool: null, flag: "-fbuild-session-file=" },
+	{ tool: "clang-stat-cache", flag: "-o" },
+];
+
+const WRAPPERS = new Set(["-Xcc", "-Xclang", "-Xlinker", "-Xfrontend"]);
+const JOINED = /^(-[IFL]|-{1,2}[A-Za-z][A-Za-z0-9_-]*=)(.+)$/;
+
+/** One path argument: the flag before it (or "positional") and its value. */
+export interface PathArg {
+	flag: string;
+	value: string;
+}
+
+/**
+ * The path arguments of one command line, after dropping -Xcc-style wrappers:
+ * every value of a known path flag, joined or separate (a named module file's
+ * value is the path after its name), and every other absolute token with the
+ * flag before it. The first token is the tool and is not read.
+ */
+export function pathArgs(raw: string[]): PathArg[] {
+	const args = raw.slice(1).filter((a) => !WRAPPERS.has(a));
+	const out: PathArg[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const { arg, consumed } = pathArgAt(args, i);
+		if (arg) out.push(arg);
+		i += consumed;
+	}
+	return out;
+}
+
+/** The path argument at one position, and how many following tokens it consumed. */
+function pathArgAt(
+	args: string[],
+	i: number,
+): { arg: PathArg | null; consumed: number } {
+	const a = args[i] ?? "";
+	const joined = JOINED.exec(a);
+	if (joined) {
+		const flag = joined[1] ?? "";
+		const value = (joined[2] ?? "").replace(/^[^/=]+=(?=.)/, "");
+		const known = flag in VALUE_FLAGS || value.startsWith("/");
+		return { arg: known ? { flag, value } : null, consumed: 0 };
+	}
+	if (a in VALUE_FLAGS && i + 1 < args.length)
+		return { arg: { flag: a, value: args[i + 1] ?? "" }, consumed: 1 };
+	if (!a.startsWith("/")) return { arg: null, consumed: 0 };
+	const prev = args[i - 1] ?? "";
+	return {
+		arg: { flag: prev.startsWith("-") ? prev : "positional", value: a },
+		consumed: 0,
+	};
+}
+
+/** Where a path argument may point. */
+export interface PathScope {
+	/** Read-only prefixes an input may be under. */
+	read: string[];
+	/** The per-user cache folder (getconf DARWIN_USER_CACHE_DIR). */
+	userCache: string;
+}
+
+function insideAny(path: string, dirs: string[]): boolean {
+	return dirs.some((d) => spellings(d).some((s) => insideDir(path, s)));
+}
+
+function toolName(args: string[]): string {
+	const first = args[0] ?? "";
+	return first.slice(first.lastIndexOf("/") + 1);
+}
+
+/** The finding for one path argument, or null when its location is allowed. */
+function flagClass(flag: string): "read" | "write" | null {
+	if (flag in VALUE_FLAGS) return VALUE_FLAGS[flag] ?? null;
+	return MODE_FLAGS.has(flag) || flag === "positional" ? "read" : null;
+}
+
+/** The absolute path an argument names, null when it names none, or a finding when it cannot be resolved. */
+function argPath(
+	a: PathArg,
+	cwd: string | null,
+): { path: string | null } | Omit<AuditFinding, "where"> {
+	if (a.value.startsWith("/")) return { path: a.value };
+	if (!RELATIVE_SEARCH.has(a.flag)) return { path: null };
+	if (!cwd)
+		return {
+			reason: "unresolved-relative-path",
+			detail: `${a.flag} ${a.value} is relative and the task names no working folder`,
+		};
+	return { path: resolve(cwd, a.value) };
+}
+
+function allowedLocation(
+	path: string,
+	cls: "read" | "write",
+	flag: string,
+	tool: string,
+	root: string,
+	scope: PathScope,
+): boolean {
+	if (path === "/dev/null" || insideRoot(path, root)) return true;
+	if (cls === "read" && insideAny(path, scope.read)) return true;
+	const cacheFlag = USER_CACHE_FLAGS.some(
+		(u) => u.flag === flag && (u.tool === null || u.tool === tool),
+	);
+	return cacheFlag && insideAny(path, [scope.userCache]);
+}
+
+/** The finding for one path argument, or null when its location is allowed. */
+function pathArgFinding(
+	a: PathArg,
+	tool: string,
+	cwd: string | null,
+	root: string,
+	scope: PathScope,
+): Omit<AuditFinding, "where"> | null {
+	const cls = flagClass(a.flag);
+	if (!cls)
+		return {
+			reason: "unclassified-path-flag",
+			detail: `${a.flag} names an absolute path and the audit has not classified the flag`,
+		};
+	const resolved = argPath(a, cwd);
+	if (!("path" in resolved)) return resolved;
+	const path = resolved.path;
+	if (path === null || allowedLocation(path, cls, a.flag, tool, root, scope))
+		return null;
+	return {
+		reason: "search-path",
+		detail: `${a.flag} (${cls}) names ${path}, outside the root${cls === "read" ? " and the declared read-only folders" : ""}`,
+	};
+}
+
+/** A command line's path arguments whose location is not allowed. */
+function lineFindings(
+	args: string[],
+	root: string,
+	scope: PathScope,
+): Omit<AuditFinding, "where">[] {
+	const parsed = pathArgs(args);
+	const cwd =
+		parsed.find((a) => a.flag === "-working-directory")?.value ?? null;
+	const tool = toolName(args);
+	return parsed
+		.map((a) => pathArgFinding(a, tool, cwd, root, scope))
+		.filter((f): f is Omit<AuditFinding, "where"> => f !== null);
+}
+
+function isTool(first: string): boolean {
+	if (first.startsWith("builtin-")) return true;
+	if (!first.startsWith("/") || !existsSync(first)) return false;
+	const st = statSync(first);
+	return st.isFile() && (st.mode & 0o111) !== 0;
+}
+
+/**
+ * Every command line the audit reads, with the root-relative file it came
+ * from: the args manifest.json lists; the arrays of task-store.msgpack whose
+ * first item is a tool (the store also holds file lists and setting tables);
+ * every array of the dependency-scan files (*.scan), which carry the explicit
+ * module commands; and each response file (*.resp), whose tokens are one
+ * command's arguments.
+ */
+export function commandSources(
+	root: string,
+	description: string,
+	files: string[],
+): { where: string; args: string[] }[] {
+	const out = commandsOf(root, description)
+		.map((c) => c.args ?? [])
+		.filter((a) => a.length > 0)
+		.map((args) => ({ where: `${description}/manifest.json`, args }));
+	const store = join(root, description, "task-store.msgpack");
+	if (existsSync(store))
+		for (const args of stringArrays(readFileSync(store)))
+			if (isTool(args[0] ?? ""))
+				out.push({ where: `${description}/task-store.msgpack`, args });
+	for (const rel of files.filter((f) => f.endsWith(".scan")))
+		for (const args of stringArrays(readFileSync(join(root, rel))))
+			out.push({ where: rel, args });
+	for (const rel of files.filter((f) => f.endsWith(".resp")))
+		out.push({
+			where: rel,
+			args: [
+				"<response-file>",
+				...readFileSync(join(root, rel), "utf8").split(/\s+/).filter(Boolean),
+			],
+		});
+	return out;
+}
+
+/** Path arguments of every command line whose location the scope does not allow. */
 export function searchPathFindings(
 	root: string,
 	description: string,
-	declared: string[],
+	files: string[],
+	scope: PathScope,
 ): AuditFinding[] {
 	const findings: AuditFinding[] = [];
 	const seen = new Set<string>();
-	for (const args of commandLines(root, description)) {
-		for (const { flag, path } of searchPaths(args)) {
-			if (!path.startsWith("/")) continue;
-			const ok =
-				insideRoot(path, root) || declared.some((d) => insideDir(path, d));
-			const key = `${flag}${path}`;
-			if (ok || seen.has(key)) continue;
+	for (const { where, args } of commandSources(root, description, files))
+		for (const f of lineFindings(args, root, scope)) {
+			const key = `${f.reason}|${f.detail}`;
+			if (seen.has(key)) continue;
 			seen.add(key);
-			findings.push({
-				reason: "search-path",
-				where: `${description}`,
-				detail: `${flag} names a folder outside the root and the declared toolchain`,
-			});
+			findings.push({ ...f, where });
 		}
-	}
 	return findings;
+}
+
+const ZIG_INPUT =
+	/\/(?:Users|Applications|Library|System|Volumes|opt|usr|private|tmp|var|home|nix|bin|sbin|etc)\/[\x21-\x7e]*/g;
+
+/**
+ * Absolute inputs a Zig cache manifest records: each must be inside the
+ * root or under an allowed folder (the Zig installation and the SDK). The
+ * manifests are binary, so a path is read only where it starts with a
+ * top-level folder name; a path under another top-level folder is not seen.
+ */
+export function zigInputFindings(
+	root: string,
+	files: string[],
+	allowed: string[],
+): AuditFinding[] {
+	return zigInputs(root, files)
+		.filter(({ path }) => !insideRoot(path, root) && !insideAny(path, allowed))
+		.map(({ where, path }) => ({
+			reason: "zig-input" as const,
+			where,
+			detail: `records the input ${path}, outside the root, the Zig folder and the SDK`,
+		}));
+}
+
+/** Every absolute input path the Zig cache manifests record, with its manifest. */
+export function zigInputs(
+	root: string,
+	files: string[],
+): { where: string; path: string }[] {
+	const out: { where: string; path: string }[] = [];
+	for (const rel of files.filter((f) => categoryOf(f, []) === "zig-manifest")) {
+		const text = readFileSync(join(root, rel)).toString("latin1");
+		for (const m of text.matchAll(ZIG_INPUT))
+			out.push({ where: rel, path: m[0] });
+	}
+	return out;
+}
+
+/** How much the path checks read: command lines and path arguments by source kind, and Zig inputs. */
+export function pathCheckCounts(
+	root: string,
+	description: string,
+	files: string[],
+): Record<string, number> {
+	const counts: Record<string, number> = {};
+	for (const { where, args } of commandSources(root, description, files)) {
+		const kind = where.endsWith(".scan")
+			? "scan"
+			: where.endsWith(".resp")
+				? "resp"
+				: (where.split("/").pop() ?? "");
+		counts[`lines_${kind}`] = (counts[`lines_${kind}`] ?? 0) + 1;
+		counts.path_args = (counts.path_args ?? 0) + pathArgs(args).length;
+	}
+	counts.zig_inputs = zigInputs(root, files).length;
+	return counts;
 }
 
 /**
