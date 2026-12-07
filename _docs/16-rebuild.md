@@ -1205,3 +1205,58 @@ bun scripts/rebuild/46-build-duties.ts --check
 bun scripts/rebuild/47-path-gates.ts --check
 bun scripts/rebuild/48-two-pipelines.ts --check
 ```
+
+## Clean-root builds and maps
+
+`24-clean-root.ts` builds the 1.313 reference app and zmx in one new root from the inputs that `rebuild/build/declared-inputs.json` declares.
+The manifest names the engine archive, the zmx archive, the release record, every vendored binary with the digest `rebuild/reference.json` pins, and the Sparkle public key; any other input, a missing one or another digest fails the build.
+A root is `<work>/root-<letter>` with a marker file, its own `HOME`, `CFFIXED_USER_HOME`, `TMPDIR`, Zig caches and output folder, and an `xcodebuild` shim that pins `HOME`, so DerivedData, the Swift package cache and Xcode's caches stay inside it.
+The source is a shallow fetch of the app commit; the mirror comes from the engine archive through the same overlay and version-sync steps a vendor update runs; `build-release.sh --build-only --skip-vendor` builds the app, and zmx builds the way `48-vendor-zmx.sh` does, inside the root.
+The record lists each step's marker and product digest, the toolchain versions, and environment names only.
+The operator's DerivedData, Zig cache, Swift package cache and configuration, Xcode caches, the canonical mirror and vendored tools, and the worktree mirror are listed before and after.
+A file written there during the build that holds the root's path fails the run; another change is recorded with its counts, because other work on a shared Mac writes the Zig cache too.
+The per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`) follows neither `HOME` nor `TMPDIR`: a build changes its `com.apple.DeveloperTools`, `com.apple.dt.AssetCatalogAgent-AssetRuntime` and `org.llvm.clang` folders, and none of the files it writes there holds the root's path.
+`--remove` deletes a root only when it is a folder directly in `--work` that holds its marker, because the Trash does not return disk.
+One root needs about 5.7 GB at its largest, and the builder requires the 10 GiB floor plus 6 GiB free before it starts.
+
+`25-build-audit.ts` audits a built root against the other root and writes `rebuild/build/audit-<letter>.json` and the `DLM` rows.
+It fails on these:
+- the worktree, the canonical checkout, the home folder or the other root in the bundle, build logs, dependency files, module maps, generated headers, the Xcode build description or Zig cache manifests;
+- a symlink that leaves the root;
+- a search path outside the root, the Xcode developer folder, the Zig folder and `/usr/lib/swift`, read from `manifest.json` and from `task-store.msgpack`, where Xcode keeps compile command lines;
+- a Mach-O file, linked library or copied-binary UUID that the release's link map lacks, and a bundle path the release's file list lacks or misses;
+- a task output older than an input no task rewrites in place, a compiled source the fresh source list lacks, and an engine header copy that is not a byte copy of `include/`.
+The build description records `PATH`, so the Zig and Bun folders under the home folder are allowed there.
+`CodeSign` rewrites each Mach-O file of a bundle without declaring it, so a signed file's time says nothing about another output.
+The version check runs on a root that links `libghostty-vt`; the reference links the engine through YENKit, so it does not apply there.
+
+`26-root-compare.ts --controls` changes one built root at a time and requires the whole audit to fail for the stated reason.
+- Another Sparkle binary in the bundle fails as `link-map-uuid`.
+- The `libghostty-vt` header in place of the engine header fails as `foreign-header`.
+- A file the release lacks fails as `undeclared-resource`, and a symlink to the other root as `symlink-leaves-root`.
+- An overlay Swift file added, built, removed and built again with `build-release.sh --local` fails as `stale-source`.
+- `HEADER_SEARCH_PATHS` naming the other root in an incremental `xcodebuild` fails as `search-path`, and its path stays in `XCBuildData/build.db` after the build.
+After an incremental build, outputs Xcode kept are older than their inputs, so `stale-product` is a check on a clean build only.
+A removed overlay file stays in the generated mirror and the next incremental build still compiles it; only a clean root drops it.
+
+Two roots of the reference, each built from nothing and audited against the other, give the same 484 bundle paths, and 266 of the 270 files compared without signatures are equal.
+The app executable and the Dock tile plug-in executable differ because each holds its own root's path in debug symbol entries (1,067 in the app); whether the signed release keeps them is not checked.
+`Assets.car` differs by the build time `actool` writes into it, and `Metadata.appintents/extract.actionsdata` differs for a reason not identified.
+zmx differs between the roots although neither copy holds its root's path; `48-vendor-zmx.sh` builds from one fixed path so its pin reproduces, and which input changes the bytes is not identified.
+`rebuild/build/root-compare.json` and the `CRB` rows list each difference and each control.
+
+`27-offline-rebuild.ts` rebuilds `libghostty-vt` from the signed source and dependency tarballs under `sandbox-exec` with the network denied, after `curl` and `zig fetch` inside the same profile fail.
+It compares the headers, the exported `_ghostty_` symbols per architecture and the version check with the official macOS slice, and its record closes `OFD-deps.offline-rebuild` through `10-official-artifact.ts`.
+The headers and the 215 public symbols per architecture match; the official slice also exports compiler-rt CPU-feature symbols the rebuild does not.
+The library bytes differ from the official slice and from one rebuild to the next, at the same root path too, so the record leaves the rebuilt digest out.
+The version check passes on the rebuilt slice and fails when the header says another version.
+
+```bash
+bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name a
+bun scripts/rebuild/25-build-audit.ts --root <dir>/root-a --other <dir>/root-b --name a --rows
+bun scripts/rebuild/26-root-compare.ts --work <dir> --name a --record
+bun scripts/rebuild/24-clean-root.ts --work <dir> --name a --remove
+bun scripts/rebuild/26-root-compare.ts --work <dir> --compare
+bun scripts/rebuild/26-root-compare.ts --rows --check
+bun scripts/rebuild/27-offline-rebuild.ts --root <empty dir> --release <dir> --check
+```
