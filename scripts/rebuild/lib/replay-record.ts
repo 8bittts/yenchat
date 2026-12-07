@@ -394,6 +394,11 @@ export function syncRow(rec: RunRecord): Row {
 	const holds = states.map(
 		(s) => s?.events.filter((e) => e.startsWith("render-hold:")).length ?? 0,
 	);
+	const sameOrder =
+		JSON.stringify(states[0]?.events) === JSON.stringify(states[1]?.events);
+	const reported = sameOrder
+		? `reference ${holds[0]} and candidate ${holds[1]} render-hold events, in the same order`
+		: "the two cores report different event sequences";
 	return {
 		id: "VRO-synchronized-output-library",
 		owner: OWNER,
@@ -406,15 +411,8 @@ export function syncRow(rec: RunRecord): Row {
 		reference_evidence: RUN_RECORD,
 		candidate_evidence: RUN_RECORD,
 		check: "automated",
-		status:
-			missing.length === 0 &&
-			JSON.stringify(states[0]?.events) === JSON.stringify(states[1]?.events)
-				? "pass"
-				: "fail",
-		result:
-			missing.length === 0
-				? `reference ${holds[0]} and candidate ${holds[1]} render-hold events, in the same order`
-				: missing.join("; "),
+		status: missing.length === 0 && sameOrder ? "pass" : "fail",
+		result: missing.length === 0 ? reported : missing.join("; "),
 		needs:
 			"The redraw itself needs the candidate renderer: VRO-synchronized-output-redraw.",
 	};

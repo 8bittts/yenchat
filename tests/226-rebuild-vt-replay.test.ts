@@ -692,6 +692,64 @@ describe("record rules", () => {
 		expect(found[0]).toMatch(/^VRO-key-matrix-library: \d+ cells, 1 differing/);
 	});
 
+	test("a difference of a kind its stream's cause does not list has no cause", () => {
+		expect(
+			problems((r) => {
+				state(r, "candidate", "kitty-storage-limit").title = "other";
+			}),
+		).toEqual(["no cause for kitty-storage-limit|whole|title|title"]);
+	});
+
+	test("key tables in which option-as-alt changes nothing fail the key matrix row", () => {
+		const found = problems((r) => {
+			CONFIGS.forEach((c, base) => {
+				if (c.optionAsAlt !== 0 || c.kittyFlags !== 0) return;
+				const flipped = CONFIGS.findIndex(
+					(d) =>
+						d.optionAsAlt === 1 &&
+						d.kittyFlags === 0 &&
+						d.cursorApplication === c.cursorApplication,
+				);
+				for (const table of [r.keys.reference, r.keys.candidate])
+					table[flipped] = [...(table[base] as string[])];
+			});
+		});
+		expect(found.length).toBe(1);
+		expect(found[0]).toMatch(
+			/^VRO-key-matrix-library: \d+ cells, 0 differing; option-as-alt flip changes 0 of /,
+		);
+	});
+
+	test("cores that report the hold in another order, or not at all, fail the synchronized-output row", () => {
+		const reordered = problems((r) => {
+			state(r, "candidate", "synchronized-output").events.reverse();
+		});
+		expect(reordered).toContain(
+			"VRO-synchronized-output-library: the two cores report different event sequences",
+		);
+		const silent = problems((r) => {
+			for (const core of ["reference", "candidate"] as const) {
+				const s = state(r, core, "synchronized-output");
+				s.events = s.events.filter((e) => !e.startsWith("render-hold:"));
+			}
+		});
+		expect(silent).toContain(
+			"VRO-synchronized-output-library: reference lacks render-hold:on; reference lacks render-hold:off; candidate lacks render-hold:on; candidate lacks render-hold:off",
+		);
+	});
+
+	test("a record whose chunkings cut inside no escape or UTF-8 sequence fails", () => {
+		const found = problems((r) => {
+			for (const s of r.streams)
+				for (const c of Object.values(s.cuts)) {
+					c.inside_escape = 0;
+					c.inside_utf8 = 0;
+				}
+		});
+		expect(found).toContain("no chunking cuts inside an escape sequence");
+		expect(found).toContain("no chunking cuts inside a UTF-8 sequence");
+	});
+
 	test("key settings of another list make the record stale", () => {
 		expect(
 			problems((r) => {
