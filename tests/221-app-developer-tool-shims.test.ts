@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkAppProbed, triggersOf } from "../scripts/rebuild/28-guest-run";
+import {
+	checkAppProbed,
+	installRequestsOf,
+	triggersOf,
+} from "../scripts/rebuild/28-guest-run";
 import { keyValues } from "../scripts/rebuild/lib/guest-remote";
 import {
 	APP_PROBES,
@@ -12,6 +16,7 @@ import {
 	PROBES,
 	SHIM_NAMES,
 	TRIGGERS_PL,
+	XCSELECT_PL,
 } from "../scripts/rebuild/lib/guest-run";
 
 // On a Mac without the Command Line Tools, /usr/bin/git is a shim that opens
@@ -83,6 +88,47 @@ describe("app probe harness", () => {
 		const quiet =
 			"@ 10.0\n500 1 /Applications/YEN.app/Contents/MacOS/yen\n541 500 /bin/ls\n";
 		expect(triggersOf(triggers(quiet, 10, 500))).toEqual([]);
+	});
+
+	test("the log parser attributes each install request to the app or to another parent", () => {
+		const line = (time: string, name: string, pid: number, parent: number) =>
+			`2026-01-02 03:04:${time}-0800  localhost ${name}[${pid}]: (libxcselect.dylib) [com.apple.dt.CommandLineTools.installondemand:trace] Command Line Tools installation request from '<private>' (PID ${pid}), parent process '<private>' (parent PID ${parent})`;
+		const log = [
+			"Timestamp                       (process)[PID]",
+			line("09.500000", "git", 41, 500),
+			"2026-01-02 03:04:10.000000-0800  localhost tccd[153]: unrelated",
+			line("25.000000", "python3", 42, 530),
+			"",
+		].join("\n");
+		const file = join(temp, "log.txt");
+		const script = join(temp, "xcselect.pl");
+		writeFileSync(file, log);
+		writeFileSync(script, XCSELECT_PL);
+		// 03:04:05 at -0800 is 11:04:05 UTC.
+		const t0 = Date.UTC(2026, 0, 2, 11, 4, 5) / 1000;
+		const run = spawnSync("perl", [script, file, String(t0), "500"], {
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+			encoding: "utf8",
+		});
+		expect(run.status).toBe(0);
+		const kv = keyValues(run.stdout);
+		expect(installRequestsOf(kv)).toEqual([
+			"4.5|git|app",
+			"20.0|python3|other",
+		]);
+		expect(kv.get("xcselect_from_app")).toBe("1");
+		// Negative control: a log with no request yields none, not a parse failure.
+		writeFileSync(
+			file,
+			"2026-01-02 03:04:10.000000-0800  localhost tccd[153]: unrelated\n",
+		);
+		const quiet = spawnSync("perl", [script, file, String(t0), "500"], {
+			encoding: "utf8",
+		});
+		expect(installRequestsOf(keyValues(quiet.stdout))).toEqual([]);
+		expect(() => installRequestsOf(new Map())).toThrow(
+			/no install request count/,
+		);
 	});
 
 	test("an app probe result is refused when it cannot answer the question", () => {

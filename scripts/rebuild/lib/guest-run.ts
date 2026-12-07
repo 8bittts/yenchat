@@ -547,6 +547,26 @@ report();
 print "poll_samples=$samples\ntriggers=$n\nEND\n";`;
 
 /**
+ * Read the unified log of an app watch (`log show --style syslog`) and print
+ * one `xcselect_<n>=<seconds>|<requester>|<parent>` line for each Command
+ * Line Tools install request that `libxcselect` logs when a developer-tools
+ * shim runs, where `<parent>` is `app` when the requester's parent pid is
+ * the app's pid. Arguments: log file, launch epoch, app pid.
+ */
+export const XCSELECT_PL = String.raw`use strict; use warnings; use Time::Local;
+my ($file, $t0, $app) = @ARGV;
+open(my $f, "<", $file) or die "no log file\n";
+my ($n, $from_app) = (0, 0);
+while (my $line = <$f>) {
+  next unless $line =~ /^(\d+)-(\d+)-(\d+) (\d+):(\d+):(\d+(?:\.\d+)?)([-+])(\d\d)(\d\d)\s+\S+\s+([^\[]+)\[(\d+)\]: \(libxcselect\.dylib\).*installation request from .*\(PID \d+\), parent process .*\(parent PID (\d+)\)/;
+  my $epoch = timegm(0, $5, $4, $3, $2 - 1, $1) + $6 - ($7 eq "-" ? -1 : 1) * ($8 * 3600 + $9 * 60);
+  my $parent = $12 == $app ? "app" : "other";
+  $from_app++ if $parent eq "app";
+  $n++; printf "xcselect_%d=%.1f|%s|%s\n", $n, $epoch - $t0, $10, $parent;
+}
+print "xcselect_requests=$n\nxcselect_from_app=$from_app\nEND\n";`;
+
+/**
  * Launch the installed app by path with the probe home in place, record its
  * pid, poll the process table every 0.1 s, watch for the developer-tools
  * dialog for `watchSeconds`, then end the app by that pid. Prints whether the
@@ -569,6 +589,7 @@ if pgrep -f "$installer" > /dev/null; then echo "installer_before=yes"; exit 1; 
 echo "installer_before=no"
 if pgrep -x yen > /dev/null; then echo "app_before=yes"; exit 1; fi
 ${write(`${R}/triggers.pl`, TRIGGERS_PL, "YEN_PL")}
+${write(`${R}/xcselect.pl`, XCSELECT_PL, "YEN_PL")}
 log_start=$(date '+%Y-%m-%d %H:%M:%S')
 t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
 ( end=$(( $(date +%s) + ${watchSeconds} + 5 )); while [ "$(date +%s)" -lt "$end" ]; do echo "@ $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"; ps -axww -o pid=,ppid=,comm=; sleep 0.1; done > "${R}/app-poll.txt" 2>&1 ) &
@@ -601,6 +622,7 @@ echo "prompt_folders=$(sort -u "${R}/prompts.txt" 2>/dev/null | tr '\\n' ',' )"
 echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
 log show --style syslog --info --debug --start "$log_start" --predicate 'process == "xcode-select" OR process == "xcrun" OR process == "git" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select" OR eventMessage CONTAINS[c] "/usr/bin/git" OR eventMessage CONTAINS[c] "installondemand"' > "${R}/app-log.txt" 2>/dev/null || true
 echo "log_lines=$(grep -c . "${R}/app-log.txt" || true)"
+perl "${R}/xcselect.pl" "${R}/app-log.txt" "$t0" "$pid" | grep -v '^END$'
 echo "marker=app-watch"
 `;
 }

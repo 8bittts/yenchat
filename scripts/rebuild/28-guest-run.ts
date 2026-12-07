@@ -793,6 +793,18 @@ export function triggersOf(watched: Map<string, string>): string[] {
 	});
 }
 
+/** The developer-tools install requests the unified log names, in order. */
+export function installRequestsOf(watched: Map<string, string>): string[] {
+	const count = Number(watched.get("xcselect_requests"));
+	if (!Number.isInteger(count) || count < 0)
+		throw new Error("the watch printed no install request count");
+	return Array.from({ length: count }, (_, i) => {
+		const line = watched.get(`xcselect_${i + 1}`);
+		if (!line) throw new Error(`install request ${i + 1} missing`);
+		return line;
+	});
+}
+
 /** Copy one file of the clone's RUN_DIR to local scratch (never committed). */
 function pullScratch(
 	target: string,
@@ -895,6 +907,8 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		generator: "scripts/rebuild/28-guest-run.ts --probe",
 		host_before: hostBefore,
 		id: runId,
+		install_requests: installRequestsOf(w),
+		install_requests_from_app: Number(w.get("xcselect_from_app")),
 		installer_seen: seen === "yes",
 		installer_seen_seconds:
 			seen === "yes" ? Number(w.get("installer_seen_seconds")) : null,
@@ -922,7 +936,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		);
 	writeChecked(`${PROBES_DIR}/${runId}.json`, record);
 	console.log(
-		`RAN|guest-run|probe=${name} run=${runId} installer_seen=${seen} sightings=${triggersOf(w).length} deleted=${after.deleted}`,
+		`RAN|guest-run|probe=${name} run=${runId} installer_seen=${seen} sightings=${triggersOf(w).length} requests=${installRequestsOf(w).length} from_app=${w.get("xcselect_from_app")} deleted=${after.deleted}`,
 	);
 }
 
