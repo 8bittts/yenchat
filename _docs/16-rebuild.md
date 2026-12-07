@@ -1737,6 +1737,8 @@ The 1.0.2 library refuses a reset default for mode 12 (`GHOSTTY_INVALID_VALUE`) 
 The pane passes them with `GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND`, `_BACKGROUND`, `_CURSOR` and `_PALETTE`, so OSC 10, 11, 12 and 4 answer with the theme; no theme keeps the library's defaults, which have no foreground, background or cursor color to report.
 All of these are `ghostty_terminal_set()` calls before the reader starts, not sequences fed to the parser, so no reply reaches the PTY and the screen does not change.
 The Swift suite `StartupTests` reads each answer back through a hex-echo child on the PTY, with the theme and without it.
+`yen-direct` passes no theme, so its window does not show YEN's colors.
+The blink default and the theme are proven as replies only: no window run shows them.
 
 ### Renderer and fonts
 
@@ -2124,6 +2126,7 @@ What the records show:
 - A sessions-on record whose process tree names no zmx daemon, a sessions-off record whose tree names one, or a tree with no pane shell.
 - A query with no line in a record, a name outside the list, or a reply that does not match its grammar.
 - A direct record made from other package sources than the tree's, with another library archive than `yen-vt/vt-inputs.json` pins, or with another probe test.
+- A direct record whose probe test did not pass, or whose pane block is not the pane the probe starts (`DIRECT_PANE`).
 - A private token in a record or inside a reply's bytes, a difference with no cause or two, and a cause that explains no difference or another count than it names.
 
 A record holds each reply as hex, so the privacy scan of `28-guest-run.ts` and of `96-app-replies.ts` reads the decoded replies as well as the record text.

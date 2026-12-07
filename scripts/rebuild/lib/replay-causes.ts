@@ -108,7 +108,7 @@ export const OPEN_COMPARISONS: Row[] = [
 			"replies through the app's stream handler",
 			"The 27 queries of scripts/rebuild/lib/app-replies.ts sent by a first-prompt zsh fragment in the pane shell of the 1.313 release in the guest (sessions off and on) and of the candidate app, recording the replies each pane's PTY receives",
 			"The candidate app answers each query as the 1.313 app does, or each difference has a cause",
-			"The 1.313 replies are recorded with sessions off and on and compared with the direct yen-vt pane (scripts/rebuild/96-app-replies.ts, AQR rows), which leaves three findings open (mode 2027, the blinking cursor default, the theme colors). The candidate clean root's app answers all 27 queries as 1.313 does with sessions off and on (scripts/rebuild/49-candidate-parity.ts), but it still links the engine through YENKit, so the row needs the same probe once the tracked host adopts yen-vt.",
+			"The 1.313 replies are recorded with sessions off and on and compared with the direct yen-vt pane (scripts/rebuild/96-app-replies.ts, AQR rows), which leaves no finding open. The candidate clean root's app answers all 27 queries as 1.313 does with sessions off and on (scripts/rebuild/49-candidate-parity.ts), but it still links the engine through YENKit, so the row needs the same probe once the tracked host adopts yen-vt.",
 		),
 		evidence: "executed",
 		reference_evidence: "rebuild/vt-replies/comparison.json",
