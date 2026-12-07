@@ -709,6 +709,14 @@
 			"sha256": "3a77146ab5e4e122da13bb4473b5759dd2311d07dd5eb39e8cdc85ef148c60b5"
 		},
 		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/gs-git-file-test.json",
+			"probe": "git-file-test",
+			"probe_exit": 1,
+			"sha256": "0a174b2a8e84717e1de8d3d2f078153be34c10f838a3e15a34997180263782cd"
+		},
+		{
 			"installer_seen": true,
 			"installer_seen_seconds": 0.1,
 			"path": "rebuild/guest/probes/gs-git.json",
