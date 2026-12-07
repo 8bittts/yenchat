@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -87,6 +88,18 @@ describe("committed tracked host", () => {
 		expect(new Set(loaded.plan.map((f) => f.path)).size).toBe(
 			loaded.plan.length,
 		);
+	});
+
+	test("the record folder holds only the files its generators write", () => {
+		// Upstream text belongs beside the copies in yen-app/, never under rebuild/.
+		expect(readdirSync(join(root, "rebuild/tracked")).sort()).toEqual([
+			"admission-builds.json",
+			"admission-deviations.json",
+			"host-build.json",
+			"ledger.json",
+			"project-model.json",
+			"reference-build.json",
+		]);
 	});
 
 	test("the copies and derivations agree with their pinned upstream blobs", () => {
