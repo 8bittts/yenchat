@@ -1420,3 +1420,91 @@ bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all
 bun scripts/rebuild/55-tracked-order.ts --check
 bun scripts/rebuild/56-tracked-ledger.ts --check
 ```
+
+## Direct VT pane
+
+`yen-vt/` is a Swift package that hosts one terminal pane on the released `libghostty-vt` XCFramework, wired the way the release's own guides describe.
+It is product code for the rebuilt app, not evidence like `rebuild/pane`, but no shipping build links it until the tracked host adopts it.
+The package targets arm64 macOS at the app's deployment target, builds in Swift 6 language mode with strict concurrency, and holds no parser, cell grid, scrollback or protocol encoder of its own.
+
+### Artifact
+
+`yen-vt/vt-inputs.json` declares the library version, the XCFramework archive name and SHA-256, the `SHA256SUMS` digest and the minisign key; `tests/217-rebuild-vt-pane.test.ts` requires each value to equal `rebuild/reference.json` and `scripts/rebuild/lib/official-release.ts`.
+`scripts/rebuild/93-vt-pane-run.ts` downloads `SHA256SUMS`, its signature and the archive into a scratch folder, verifies the signature with the pinned key, the archive against the pinned digest and the `SHA256SUMS` line, unzips it with no links allowed, and compares the header version with the pin.
+It then copies the package into scratch, links the framework there as `GhosttyVt.xcframework`, and builds; a missing, unsigned or different artifact fails before `swift build` starts.
+No binary or header enters the repository, and `yen-vt/.gitignore` ignores the link and `.build`.
+
+### Layers
+
+| Layer | Type | Owns |
+|-------|------|------|
+| PTY and child | `PTYProcess`, C target `YenVTPTY` | `forkpty` and `execve` with an explicit argument list, environment and working folder; the window size; the reader; the non-blocking writer; signals to the recorded pid; the exit status; teardown |
+| Terminal handle | `TerminalCore` | The `GhosttyTerminal` handle and every handle that reads it, on one serial queue; every `GhosttyResult` goes through one checking function |
+| Effects | `Effects` | The pty write callback, registered first, then one callback or a recorded off decision per effect option |
+| Renderer | `RenderPipeline`, `FrameDrawer` | The render state, the render hold with its host timeout, the frame model with its row cache, and the drawing behind a protocol |
+| Input | `InputEncoder` | The key, mouse and focus encoders, paste through the library, and the selection gesture |
+| View | `PaneView` | An `NSView` that shows the drawn frame and forwards AppKit key, mouse, focus and size events |
+
+`Pane` composes the layers and is the adapter boundary product code calls.
+Its public API follows the `ADP` operations, not the engine's embedder API, and `rebuild/vt-pane/adapter-coverage.json` records which operations the package provides and which it does not yet.
+
+### Threading model
+
+The conventions page says the library creates no threads, calls on one handle are never thread-safe, and every callback runs on the thread whose call triggered it.
+So one serial queue per pane, the terminal queue, makes every call on the terminal handle, on the handles borrowed from it, and on the key and mouse encoders and the selection gesture, which read the terminal.
+Each entry into the handle checks a queue-specific key and throws when it runs anywhere else, so a call from another thread fails instead of racing; a test makes that call on purpose.
+
+The PTY reader runs on its own queue and hands each chunk to the terminal queue synchronously, so it never reads ahead by more than one chunk.
+When parsing falls behind, the kernel buffer fills and the child blocks in its own `write`, which is the backpressure; nothing in the pane buffers output without a bound.
+Bytes to the PTY go to a writer queue that writes without blocking and keeps the order, because an effect callback must not block.
+
+The render state is a separate handle with its own lock.
+The renderer takes the terminal queue only for `ghostty_render_state_begin_update()`, as the rendering guide's two-phase update shows, and calls `ghostty_render_state_end_update()` and reads the rows outside it.
+The lock order is always the terminal queue first and the render lock second, so the render-hold callback, which runs on the terminal queue inside `ghostty_terminal_vt_write()`, can update the render state without a deadlock.
+That callback waits at most for one frame capture, because the capture only copies rows into a frame model and the drawing reads the copy with no lock held.
+
+Effect callbacks copy every borrowed string, never call back into the terminal's write functions, and pass each event to a sink queue that is the main queue in the app, so UI work runs on the main actor.
+A test passes its own serial queue instead, because the test runner does not service the main queue.
+The search handle ticks on its own queue and takes the terminal queue only to feed, as the search guide describes.
+
+### Effects
+
+The release has 19 effect options.
+`rebuild/rows/vt-effect-decisions.jsonl` (`EFD`, written by `94-vt-effect-decisions.ts`) gives each one its callback or its off decision, the reason, what the reference engine does for the same sequence at the engine pin with file and line, and the test that proves the answer reaches the PTY.
+Program status (OSC 7501) is off, because the reference leaves it unimplemented and a registered callback would answer the support query that the reference ignores.
+The render hold is on, and the renderer owns it.
+
+### Identity
+
+The library's default replies differ from the reference, so the pane answers with the Phase 1 identity rows: XTVERSION `yen <version>`, DA1 `ESC [ ? 62 ; 22 ; 52 c` while clipboard writes are allowed, DA2 `ESC [ > 1 ; 10 ; 0 c`, and `TERM=xterm-yen` with the same name for the terminfo query.
+`tests/217` compares the package's identity constants with the `EID` rows, and a Swift test reads each reply back through a real shell on the PTY.
+The reference does not answer DA3 (`ESC [ = c`); the release always answers it once a device-attributes callback exists, so DA3 is a recorded difference.
+
+### Renderer and fonts
+
+The drawer rasterizes the frame model with CoreGraphics and CoreText into a bitmap, one `CTLine` per cell, at the backing scale it is given.
+CoreText's cascade list supplies fallback glyphs, a wide cell spans two columns, a grapheme cluster with combining marks draws as one line, and bold and italic use font traits.
+Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, the configured fallback order and font features, and the underline styles beyond a single line; emoji draw from the system emoji font fitted to the cell.
+Kitty images draw from the render state's placement list, with the decoded pixels cached by image ID and image generation.
+The drawing sits behind the internal `FrameDrawer` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
+
+### Proof without a window
+
+`93-vt-pane-run.ts` runs `swift test` on the clean scratch build and again under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result.
+Each test starts a real `/bin/zsh -f` on a real PTY with an explicit environment, a scratch `HOME` and `ZDOTDIR` and no history file, renders offscreen, and gives each clipboard effect an injected fake, so no test touches the pasteboard, a window or the operator's state.
+Negative controls change a cell, drop a reply, flip the option-as-alt setting, remove the render-hold callback, call the handle from another thread and feed an unchecked result.
+The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two Phase 4 pane checkboxes, and the real pane's state for each `PAN` row the throwaway pane did not make work.
+What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
+
+### Adopting the package
+
+The tracked host adds `yen-vt` as a local package dependency and runs the fetch step of `93-vt-pane-run.ts`, or an equivalent that keeps the same verification, before it builds.
+It calls `VTLibrary.checkCompatibility()` at app start, which settles the pending `OFD` row that compares the header version with the linked library.
+It adds `yen-vt/` to `PRODUCT_PATHS` in `scripts/rebuild/lib/upgrade-shipping.ts`, so `64-shipping-commits.ts` requires an upgrade decision for each later package commit.
+It lists the release XCFramework and the licenses from the release source tarball in the generated third-party notices; the package carries no file derived from upstream source.
+
+```bash
+bun scripts/rebuild/93-vt-pane-run.ts --work <empty scratch folder>
+bun scripts/rebuild/94-vt-effect-decisions.ts --check
+bun scripts/rebuild/95-vt-pane-ledger.ts --check
+```
