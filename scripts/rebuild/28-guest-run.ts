@@ -24,7 +24,7 @@
 // (`lib/guest-built.ts`); the folder's stamp must be this tree's host inputs.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -56,6 +56,7 @@ import {
 	sshBytes,
 	validInstanceName,
 } from "./lib/guest-remote";
+import { repliesFactsOf } from "./lib/guest-replies";
 import {
 	APP_PATH,
 	APP_PROBE_WATCH_SECONDS,
@@ -963,6 +964,8 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 			);
 			for (const file of ["app-poll.txt", "app-log.txt", "app-yen-log.txt"])
 				pullScratch(target, clone, file, join(scratch, file));
+			if (spec.replies)
+				pullScratch(target, clone, "replies.txt", join(scratch, "replies.txt"));
 			return {
 				user: id.get("user") ?? "",
 				host: id.get("host") ?? "",
@@ -976,6 +979,15 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 	const seen = checkAppProbed(result.watched, spec, built === null);
 	const w = result.watched;
 	const shell = spec.shell ? shellFactsOf(w, result.home, spec) : null;
+	const repliesFile = join(scratch, "replies.txt");
+	const replies = spec.replies
+		? repliesFactsOf(
+				w,
+				result.home,
+				spec,
+				existsSync(repliesFile) ? readFileSync(repliesFile, "latin1") : null,
+			)
+		: null;
 	const record = canonicalJson({
 		app: appFields(result.installed, w, params, built),
 		boot,
@@ -998,6 +1010,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		probe_exit: 0,
 		prompts: Number(w.get("prompts")),
 		...(shell ?? {}),
+		...(replies ?? {}),
 		ui: uiFactsOf(w),
 		shim_count: Number(result.tools.get("shim_count")),
 		shim_sightings: triggersOf(w),
@@ -1087,9 +1100,10 @@ function main(): void {
 	if (forbid.length === 0)
 		throw new Error("--forbid <guest-host user>,<guest-host name> is required");
 	// Every other mode installs the release and would ignore the flag; the
-	// shell probes back the release's capture, so they refuse it too.
+	// shell probes back the release's capture and the reply probes record the
+	// release's answers, so they refuse it too.
 	const builtProbes = Object.keys(APP_PROBES).filter(
-		(n) => !APP_PROBES[n]?.shell,
+		(n) => !APP_PROBES[n]?.shell && !APP_PROBES[n]?.replies,
 	);
 	if (
 		argValue("--built") !== undefined &&

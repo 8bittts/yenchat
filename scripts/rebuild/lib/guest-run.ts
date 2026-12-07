@@ -4,6 +4,7 @@
 // and prints `key=value` step markers; the harness requires each marker.
 // Everything a step writes stays in RUN_DIR inside the disposable clone.
 
+import { repliesRcFragment } from "./app-replies";
 import {
 	PLIST_SHAPE_JS,
 	PREFS_DIFF_JS,
@@ -11,6 +12,7 @@ import {
 	SNAPSHOT_PL,
 	WINDOWS_JS,
 } from "./guest-collect";
+import { repliesMarkersScript } from "./guest-replies";
 import { shellMarkersScript, shellRcFragment } from "./guest-shell";
 import {
 	frontAppScript,
@@ -461,6 +463,8 @@ export interface AppProbe {
 	sessions?: boolean;
 	/** Whether the pane shell records its environment names and identity (`lib/guest-shell.ts`). */
 	shell?: boolean;
+	/** Whether the pane shell sends the app-reply queries and records the replies (`lib/guest-replies.ts`). */
+	replies?: boolean;
 }
 
 export const APP_PROBES: Record<string, AppProbe> = {
@@ -479,6 +483,18 @@ export const APP_PROBES: Record<string, AppProbe> = {
 		sidebar: "default",
 		sessions: true,
 		shell: true,
+	},
+	"app-replies-off": {
+		folder: "home",
+		sidebar: "default",
+		sessions: false,
+		replies: true,
+	},
+	"app-replies-on": {
+		folder: "home",
+		sidebar: "default",
+		sessions: true,
+		replies: true,
 	},
 };
 
@@ -534,6 +550,11 @@ echo "sessions_value=$(defaults read com.yenchat.yen com.yenchat.yen.persistentS
 ${shellRcFragment(RUN_DIR)}YEN_SHELL
 `
 		: "";
+	const replies = spec.replies
+		? `cat >> "$HOME/.zshrc" <<'YEN_REPLIES'
+${repliesRcFragment(RUN_DIR)}YEN_REPLIES
+`
+		: "";
 	return `set -e
 test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
 mkdir -p "${CLI_WRAPPER_DIR}"
@@ -550,7 +571,7 @@ _yen_probe_mark() { if [[ "$PWD" == "$HOME" ]]; then print home; elif [[ "$PWD" 
 typeset -ga precmd_functions
 precmd_functions+=(_yen_probe_mark)
 YEN_RC
-${shell}${repo}${sidebar}${sessions}echo "marker=app-home"
+${shell}${replies}${repo}${sidebar}${sessions}echo "marker=app-home"
 `;
 }
 
@@ -699,7 +720,7 @@ echo "yen_log_lines=$(grep -c . "${R}/app-yen-log.txt" || true)"
 SHIMS="${SHIM_NAMES.join(",")}" perl "${R}/triggers.pl" "${R}/app-poll.txt" "$t0" "$pid" | grep -v '^END$'
 echo "prompts=$(if [ -f "${R}/prompts.txt" ]; then wc -l < "${R}/prompts.txt" | tr -d ' '; else echo 0; fi)"
 echo "prompt_folders=$(sort -u "${R}/prompts.txt" 2>/dev/null | tr '\\n' ',' )"
-${shellMarkersScript(R)}echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
+${shellMarkersScript(R)}${repliesMarkersScript(R)}echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
 log show --style syslog --info --debug --start "$log_start" --predicate 'process == "xcode-select" OR process == "xcrun" OR process == "git" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select" OR eventMessage CONTAINS[c] "/usr/bin/git" OR eventMessage CONTAINS[c] "installondemand"' > "${R}/app-log.txt" 2>/dev/null || true
 echo "log_lines=$(grep -c . "${R}/app-log.txt" || true)"
 perl "${R}/xcselect.pl" "${R}/app-log.txt" "$t0" "$pid" | grep -v '^END$'
