@@ -20,6 +20,10 @@ export const RULE = [
 	"Align architecture, security and public contracts, then run the declared gates.",
 ] as const;
 
+/** The lead of Phase 4 in the plan: what holds while the outcome is not proceed. */
+export const STOP_RULE =
+	"The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.";
+
 export const QUESTIONS = {
 	coverage:
 		"Correctness and coverage: every needed capability has an owner and a tested implementation on the direct route.",

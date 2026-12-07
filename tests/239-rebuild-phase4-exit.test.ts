@@ -22,6 +22,7 @@ import {
 	ROWS_FILE,
 	RULE,
 	ruleFindings,
+	STOP_RULE,
 	type State,
 } from "../scripts/rebuild/lib/phase4-exit";
 import { freshnessFindings } from "../scripts/rebuild/lib/phase4-exit-fresh";
@@ -36,6 +37,7 @@ import {
 	type ExitInputs,
 	replayVtcIds,
 	stateOf,
+	UNTESTED,
 	VTC_ROWS,
 	ZMX_EXPERIMENT,
 } from "../scripts/rebuild/lib/phase4-exit-rows";
@@ -210,6 +212,15 @@ describe("the record rules", () => {
 		expect(found.some((p) => p.includes("proceed while"))).toBe(true);
 	});
 
+	test("a plan whose Phase 4 lost its stop rule fails, and the record states the rule", () => {
+		const plan = committed("_docs/todos.md");
+		const cut = plan.replace(STOP_RULE, "The migration goes on.");
+		expect(problems(ruleFindings(cut))).toEqual([
+			`_docs/todos.md: Phase 4 no longer states its stop rule: ${STOP_RULE}`,
+		]);
+		expect(JSON.parse(exitOutput(root).recordText).stop_rule).toBe(STOP_RULE);
+	});
+
 	test("a plan whose exit box lost a rule sentence fails", () => {
 		const plan = committed("_docs/todos.md");
 		expect(ruleFindings(plan)).toEqual([]);
@@ -322,6 +333,37 @@ describe("the judgments", () => {
 		expect(
 			evidenceOfRow({ ...real, pxd: [] }, "PFE-budgets.BUD-lines-total"),
 		).toBe("unverified");
+	});
+
+	test("a met row rests on executed evidence, so an operation with a symbol and no test is pending", () => {
+		const rows = allExitRows(real);
+		const met = rows.filter((r) => r.state === "met");
+		expect(met.length).toBeGreaterThan(0);
+		expect(
+			met.filter((r) => r.evidence !== "executed").map((r) => r.id),
+		).toEqual([]);
+		const op = rows.find((r) => r.input === "ADP-config.color-scheme");
+		expect([op?.value, op?.state, op?.who]).toEqual([
+			"provided",
+			"pending",
+			"agent",
+		]);
+		expect(op?.needs).toContain(
+			"no record ties the operation to a passed test",
+		);
+		// The same rule for any input: a pass that is a source read is not a tested implementation.
+		const passed = real.vro.find((r) => r.status === "pass");
+		const vro = real.vro.map((r) =>
+			r === passed ? { ...r, evidence: "source-inspected" } : r,
+		);
+		const read = allExitRows({ ...real, vro }).find(
+			(r) => r.input === passed?.id,
+		);
+		expect([read?.value, read?.state, read?.needs]).toEqual([
+			"pass",
+			"pending",
+			UNTESTED,
+		]);
 	});
 
 	test("the key event row waits for a person, as its gap says", () => {

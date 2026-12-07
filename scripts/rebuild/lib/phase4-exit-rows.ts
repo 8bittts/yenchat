@@ -130,6 +130,10 @@ export interface OwnedCode {
 	direct_vt_replaces_upstream_macos: number | null;
 }
 
+/** What a row needs when its value reads as met on evidence that is not a run. */
+export const UNTESTED =
+	"The value reads as met on evidence that is not an executed run: a run that executes it, recorded with its result.";
+
 const EVIDENCE = new Set(["executed", "source-inspected", "unverified"]);
 /** The input's own evidence; an input that states none, or cannot be read, is unverified. */
 const evidenceOf = (value: unknown): string =>
