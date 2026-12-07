@@ -221,7 +221,8 @@ The engine is different: it compiles libraries and fonts into the `yen` binary, 
 `tests/171-third-party-notices.test.ts` fails when an engine dependency is in no list or a pin no longer matches the notice; regenerate the notice after a vendor update that trips it.
 A third-party resource file is one in a folder the engine build installs unchanged into `share/` (read from `src/build/YENResources.zig`) whose header names another project or author and states no license; its entry pins the file's SHA-256, and the check and the generator fail when the file changes, so a vendor update that changes it needs its license and version checked again.
 The scan reads only file headers in those folders: it cannot see third-party code pasted into an engine-authored file, a generated resource, a folder a dependency provides (the themes, listed as their own entry), or a YEN-owned resource.
-A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan but needs no entry.
+A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan and gets no entry from this check.
+Whether the GPLv3 shell-integration files YEN ships need a notice is an open operator decision (`BDF-app.gplv3-shell-integration-no-notice` in `rebuild/rows/baseline-defects.jsonl`).
 libintl is LGPL-2.1 and linked statically; its section points to the public YEN source, the pinned upstream engine commit (`yen-terminal/.ghostty-baseline`) and the libintl archive so a user can rebuild with a modified libintl, and that pointer must stay while YEN links libintl.
 
 ### High-Priority Watch Items

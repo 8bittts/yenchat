@@ -4,19 +4,19 @@
 		"by_action": {
 			"fix": 6,
 			"keep": 3,
-			"operator": 5
+			"operator": 6
 		},
 		"by_evidence": {
-			"executed": 8,
+			"executed": 9,
 			"source-inspected": 6
 		},
 		"by_subject": {
-			"app": 6,
+			"app": 7,
 			"library": 1,
 			"release-pipeline": 3,
 			"test-record": 4
 		},
-		"rows": 14
+		"rows": 15
 	},
-	"set_digest": "cf1f233bb37301b194845affbf877d5e7305ff4531f9568609b899652ac307cd"
+	"set_digest": "3b3ae42c2145d75eaedf3d19e584ece47a27347fccddbf6bd7ff5716ce6e8e2f"
 }

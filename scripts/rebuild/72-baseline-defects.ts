@@ -588,6 +588,75 @@ export const DEFECTS: Row[] = [
 		subject: "app",
 		touches: ["UIF-d710c577d297", "BND-84df73ac7f1f"],
 	},
+	{
+		action: "operator",
+		defect:
+			"1.313 ships three YEN-owned shell-integration files that state they are distributed under GPLv3, because they derive from Kitty's integration scripts: zsh/.zshenv, zsh/yen-integration and bash/yen.bash. No notice file, notice manifest entry or LICENSE line names them, the app's license is MIT, and the bundle holds the GPLv3 text only inside another component's section of ThirdPartyComponents.txt. Whether the files need a notice entry of their own, a rewrite or no change is a licensing decision.",
+		evidence: "executed",
+		id: "BDF-app.gplv3-shell-integration-no-notice",
+		links: ["BND-d6b517d0a24a", "BND-65112696f737", "BND-e5a6ead945b7"],
+		notes:
+			"The engine's own scripts carry the same statement upstream (src/shell-integration/bash/ghostty.bash, zsh/.zshenv and zsh/ghostty-integration), and YEN's files replace them in the bundle. The third-party resource scan asks no entry of a file whose header states a license and does not read YEN-owned resources, so no check covers these files.",
+		owner: "_docs/04-security.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-terminal/customizations/shell-integration/zsh/.zshenv",
+				line: 2,
+				text: "distributed under GPLv3, so this file is also distributed under GPLv3.",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
+				line: 6,
+				text: "This file is distributed under GPLv3.",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				line: 4,
+				text: "This file is distributed under GPLv3.",
+			},
+			{
+				kind: "rows",
+				set: "bundle-paths",
+				where: {
+					origin: "yen-owned",
+					path: "Contents/Resources/yen/shell-integration/zsh/.zshenv",
+				},
+				count: 1,
+			},
+			{
+				kind: "rows",
+				set: "bundle-paths",
+				where: {
+					origin: "yen-owned",
+					path: "Contents/Resources/yen/shell-integration/zsh/yen-integration",
+				},
+				count: 1,
+			},
+			{
+				kind: "rows",
+				set: "bundle-paths",
+				where: {
+					origin: "yen-owned",
+					path: "Contents/Resources/yen/shell-integration/bash/yen.bash",
+				},
+				count: 1,
+			},
+			{
+				kind: "command",
+				command:
+					"git grep -c -i -e shell-integration -e zshenv -e yen-integration -e 'yen\\.bash' -e \"kitty's\" 44849a16b55adeb85fdf7ef3fd8802f7babf747f -- yen-terminal/customizations/notices yen-terminal/customizations/third-party-components.json LICENSE; echo exit=$?",
+				output: "exit=1",
+			},
+		],
+		subject: "app",
+		touches: ["BND-d6b517d0a24a", "BND-65112696f737", "BND-e5a6ead945b7"],
+	},
 ];
 
 export interface ProofContext {
