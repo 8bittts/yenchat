@@ -236,6 +236,7 @@ export function dutyRow(
 	rows: Row[],
 	src: DutySource,
 	fatal: string[],
+	host?: { status: string; does: string; check: string },
 ): Row {
 	const steps = duty.steps.map((c) => resolveCite(c, src, fatal, duty.key));
 	const checks = duty.checks.map((c) => ({
@@ -269,6 +270,7 @@ export function dutyRow(
 		checks,
 		depends_on_tracked_host: duty.depends_on_tracked_host,
 		evidence: "source-inspected",
+		...(host ? { host } : {}),
 		findings,
 		id: `BRS-${duty.key}`,
 		in_generated_tree: duty.in_generated_tree,
@@ -294,8 +296,17 @@ export function buildLedger(
 	duties: DutyDef[],
 	requiredKeys: string[],
 	src: DutySource,
+	transfer?: Record<string, { status: string; does: string; check: string }>,
 ): Ledger {
 	const fatal: string[] = [];
+	if (transfer) {
+		for (const d of duties)
+			if (!transfer[d.key])
+				fatal.push(`${d.key}|host|no tracked-host transfer recorded`);
+		for (const k of Object.keys(transfer))
+			if (!duties.some((d) => d.key === k))
+				fatal.push(`${k}|host|transfer names no responsibility`);
+	}
 	const keys = duties.map((d) => d.key);
 	for (const key of requiredKeys)
 		if (!keys.includes(key))
@@ -306,7 +317,7 @@ export function buildLedger(
 	const cov = coverage(duties, src.bundleRows);
 	fatal.push(...cov.findings);
 	const rows = duties.map((d) =>
-		dutyRow(d, cov.rowsOf.get(d.key) ?? [], src, fatal),
+		dutyRow(d, cov.rowsOf.get(d.key) ?? [], src, fatal, transfer?.[d.key]),
 	);
 	const byProducer: Record<string, { bundle: number; claimed: number }> = {};
 	for (const row of src.bundleRows) {

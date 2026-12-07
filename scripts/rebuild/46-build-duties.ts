@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl, sha256 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
-import { DUTIES, REQUIRED_KEYS } from "./lib/duty-ledger";
+import { DUTIES, HOST_TRANSFER, REQUIRED_KEYS } from "./lib/duty-ledger";
 import { buildLedger } from "./lib/duty-model";
 import { repoSource } from "./lib/duty-source";
 import { REPO_ROOT } from "./lib/host";
@@ -23,7 +23,12 @@ export function outputs(root: string): {
 	fatal: string[];
 	summary: Record<string, unknown>;
 } {
-	const ledger = buildLedger(DUTIES, REQUIRED_KEYS, repoSource(root));
+	const ledger = buildLedger(
+		DUTIES,
+		REQUIRED_KEYS,
+		repoSource(root),
+		HOST_TRANSFER,
+	);
 	const set = canonicalJsonl(ledger.rows);
 	const record = {
 		...ledger.summary,

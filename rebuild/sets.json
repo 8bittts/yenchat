@@ -1303,6 +1303,7 @@
 				"checks",
 				"depends_on_tracked_host",
 				"findings",
+				"host",
 				"in_generated_tree",
 				"inputs",
 				"no_paths_reason",

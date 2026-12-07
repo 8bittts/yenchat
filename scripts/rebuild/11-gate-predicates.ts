@@ -685,6 +685,14 @@ export const RULES: Rule[] = [
 			"`--snapshot` reads the reference build in the generated tree and throws when it is absent; the ledger check itself reads committed data only.",
 	},
 	optOut("tests/212-rebuild-tracked-host.test.ts", "tests.212-tree"),
+	{
+		id: "rebuild.host-bundle-snapshot",
+		file: "scripts/rebuild/57-host-bundle.ts",
+		match: /"57-host-bundle --snapshot",/,
+		behavior: "fails",
+		reason:
+			"`--snapshot` reads the reference bundle in the generated tree and throws when it is absent; the comparison itself reads committed data only.",
+	},
 ];
 
 export const MANIFEST_FILE = "scripts/lib/ghostty-paths.sh";

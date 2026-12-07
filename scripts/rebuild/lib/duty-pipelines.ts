@@ -63,13 +63,21 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Compile YEN-owned Swift, xib, assets, entitlements and the AppleScript dictionary from the same tracked files the overlay copy reads; if a file moves, the overlay copy must read the new path in the same commit.",
 		check_today:
-			"None: nothing yet fails when the two pipelines compile different copies of a YEN-owned file.",
-		status: "missing",
+			"53-tracked-host.ts --check fails when a YEN-owned file also lies under yen-app/inherited, and, with the generated tree, when the overlay the host compiles differs from the copy the reference compiles; tests/212 has a negative control for each.",
+		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
 			{
 				file: "scripts/lib/overlay-phases/06-copy.sh",
 				anchor: "cp -Rp overlays/* ghostty/",
+			},
+			{
+				file: "scripts/rebuild/lib/tracked-host.ts",
+				anchor: "YEN-owned file present at two paths",
+			},
+			{
+				file: "tests/212-rebuild-tracked-host.test.ts",
+				anchor: 'test("a YEN-owned file at two paths fails"',
 			},
 		],
 	},
@@ -81,8 +89,8 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Hold one tracked copy of each inherited file, byte-equal to the blob host-inherited pins, or carry a recorded disposition for the difference.",
 		check_today:
-			"35-inherited-bump.ts fails a bump with an undisposed upstream change; nothing compares the tracked copies with their pinned blobs yet.",
-		status: "partial",
+			"35-inherited-bump.ts fails a bump with an undisposed upstream change, and 53-tracked-host.ts --check fails when a tracked copy differs from its pinned blob (negative control in tests/212).",
+		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
 			{
@@ -92,6 +100,10 @@ export const INPUT_CLASSES: InputClass[] = [
 			{
 				file: "scripts/rebuild/34-inherited-manifest.ts",
 				anchor: "sha256: digests.get(entry.blob) as string,",
+			},
+			{
+				file: "scripts/rebuild/lib/tracked-host.ts",
+				anchor: "copy differs from its pinned upstream blob",
 			},
 		],
 	},
@@ -103,13 +115,17 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin, the source-inventory digest of each patched row.",
 		check_today:
-			"None for the tracked copy; 07-patches.sh fails closed when a patch anchor is gone.",
-		status: "missing",
+			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Still missing: an offline comparison with the source-inventory digest of each patched row, so without the generated tree only the derivation is checked.",
+		status: "partial",
 		depends_on_tracked_host: true,
 		cites: [
 			{
 				file: "scripts/lib/overlay-phases/07-patches.sh",
 				anchor: "refusing to ship an unscoped input intent",
+			},
+			{
+				file: "scripts/rebuild/lib/tracked-host.ts",
+				anchor: "derivation no longer applies:",
 			},
 		],
 	},
@@ -121,7 +137,7 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Read the same tracked resource paths; keep no second copy.",
 		check_today:
-			"The bundle-resource phases and the post-build gate read these paths in place; the build-duties rows with proposal keep list them.",
+			"The bundle-resource phases and the post-build gate read these paths in place, and the tracked host runs the same phases through a view of the same paths; 57-host-bundle.ts --check compares the two bundles path by path and fails on an unrecorded difference.",
 		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
@@ -138,7 +154,7 @@ export const INPUT_CLASSES: InputClass[] = [
 		mechanism: "single-path",
 		required_of_tracked_host: "Bundle the tools from the same vendored paths.",
 		check_today:
-			"14-vendor.sh --check fails the build on a missing or drifted tool.",
+			"14-vendor.sh --check fails the build on a missing or drifted tool; 57-host-bundle.ts --check fails when a bundled tool differs between the two bundles once signatures are removed.",
 		status: "holds",
 		depends_on_tracked_host: false,
 		cites: [
@@ -157,7 +173,7 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Read the version from public/stable/version.json at build time and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need; compare both bundles' Info.plist value digests with the bundle-info-plist rows.",
 		check_today:
-			"05-detect-failures.sh fails on a wrong bundle identifier or a version that differs from version.json, for the reference bundle only.",
+			"05-detect-failures.sh fails on a wrong bundle identifier or a version that differs from version.json, for the reference bundle only; 57-host-bundle.ts --check compares each Info.plist value digest of the two bundles. Still missing: the host's MARKETING_VERSION and CURRENT_PROJECT_VERSION are model settings copied from the reference project, not read from version.json, and nothing compares the host bundle with the bundle-info-plist rows.",
 		status: "partial",
 		depends_on_tracked_host: true,
 		cites: [

@@ -1455,3 +1455,184 @@ export const REQUIRED_KEYS = [
 	"fingerprint-gate",
 	"arch-gate",
 ];
+
+/** What the tracked host does for one responsibility, and the check that fails when it stops. */
+export interface HostTransfer {
+	/** `host` when the host build produces it; `release-only` when it stays with the release scripts. */
+	status: "host" | "release-only";
+	does: string;
+	check: string;
+}
+
+const BUNDLE_PHASE =
+	"The host's last app phase, Bundle YEN resources, runs the unchanged bundle driver through a view of declared tracked inputs";
+const COMPARE =
+	"57-host-bundle.ts --check compares each of these paths in the host and reference bundles and fails on an unrecorded difference";
+
+/** The tracked host's side of each responsibility (`_docs/16-rebuild.md` → Tracked host → Bundle). */
+export const HOST_TRANSFER: Record<string, HostTransfer> = {
+	"generated-tree": {
+		status: "host",
+		does: "No generated tree: yen-app/ holds the inherited and patched copies, and the project compiles overlays and customizations from their tracked paths.",
+		check:
+			"53-tracked-host.ts --check fails on a copy that differs from its pin, a derivation that no longer applies, or a file at two paths.",
+	},
+	"app-target": {
+		status: "host",
+		does: "The rendered YEN target compiles the admitted sources and links the pinned engine artifact.",
+		check:
+			"54-tracked-build.ts fails when a target's compiled list differs from the plan, and 56-tracked-ledger.ts --check compares the lists and linked libraries with the reference build.",
+	},
+	"test-host-unit": {
+		status: "host",
+		does: "The rendered YENTests target builds with build-for-testing in Debug.",
+		check:
+			"54-tracked-build.ts records a receipt per admission step; tests/212 fails on a failing receipt.",
+	},
+	"test-host-ui": {
+		status: "host",
+		does: "The rendered YENUITests target builds with build-for-testing; the shared test plan keeps it disabled.",
+		check:
+			"54-tracked-build.ts records a receipt per admission step; tests/212 fails on a failing receipt.",
+	},
+	"dock-tile-plugin": {
+		status: "host",
+		does: "The rendered DockTilePlugin target builds, and the Copy DockTilePlugin phase puts it in Contents/PlugIns before the app is signed.",
+		check: COMPARE,
+	},
+	"app-intents-metadata": {
+		status: "host",
+		does: "Xcode's App Intents extraction runs on the YEN target.",
+		check: `${COMPARE}, comparing the metadata as JSON without list order.`,
+	},
+	"applescript-dictionary": {
+		status: "host",
+		does: "The Resources phase copies yen-terminal/overlays/macos/YEN.sdef.",
+		check: COMPARE,
+	},
+	"interface-nibs": {
+		status: "host",
+		does: "The synchronized source groups compile the admitted xib files with ibtool.",
+		check: COMPARE,
+	},
+	"icons-asset-catalogs": {
+		status: "host",
+		does: "The Resources phase compiles the composed asset catalog and app icon under yen-app/inherited, whose YEN-owned files link to or equal their overlay or customization; the bundle driver replaces YEN.icns.",
+		check: `53-tracked-host.ts --check fails on a composed entry that is missing, of the wrong kind or names another file; ${COMPARE}.`,
+	},
+	"info-plist-version": {
+		status: "host",
+		does: "Xcode processes the inherited YEN-Info.plist with the model's settings, and the bundle driver writes YENBuild and YENCommit.",
+		check: `${COMPARE}, one digest per Info.plist key.`,
+	},
+	entitlements: {
+		status: "host",
+		does: "The model's settings name the inherited entitlements files for each configuration.",
+		check:
+			"53-tracked-host.ts --check compares the model's settings with the reference project's.",
+	},
+	"engine-library": {
+		status: "host",
+		does: "The host links the pinned engine artifact that yen-app/engine.json declares and does not rebuild it.",
+		check:
+			"53-tracked-host.ts --check and the preflight of 54-tracked-build.ts fail on a missing, undeclared or changed engine file.",
+	},
+	shaders: {
+		status: "host",
+		does: "The shaders are part of the pinned engine artifact the host links.",
+		check:
+			"53-tracked-host.ts --check and the preflight of 54-tracked-build.ts fail on a changed engine file.",
+	},
+	fonts: {
+		status: "host",
+		does: "The fonts are part of the pinned engine artifact the host links.",
+		check:
+			"53-tracked-host.ts --check and the preflight of 54-tracked-build.ts fail on a changed engine file.",
+	},
+	"sparkle-framework": {
+		status: "host",
+		does: "Xcode resolves Sparkle from the pinned package version and embeds it.",
+		check: `${COMPARE}, Mach-O files without their signatures.`,
+	},
+	"sparkle-update-feed": {
+		status: "release-only",
+		does: "Nothing: the feed is written and signed at release.",
+		check: "The release scripts' own checks.",
+	},
+	"code-signing": {
+		status: "host",
+		does: "Xcode signs the plug-in and the app ad hoc; Developer ID signing, the hardened runtime and timestamps stay with the release scripts.",
+		check: `${COMPARE}; signatures count by presence only.`,
+	},
+	"shell-integration": {
+		status: "host",
+		does: `${BUNDLE_PHASE}; the Resources phase copies the engine share folders from yen-app/engine-share.json's artifact.`,
+		check: COMPARE,
+	},
+	terminfo: {
+		status: "host",
+		does: "The Resources phase copies the terminfo folder of the declared engine share artifact.",
+		check: `57-host-bundle.ts --snapshot runs verify_bundle_required_resources on the host bundle and on a copy without terminfo, which must fail; ${COMPARE}.`,
+	},
+	locales: {
+		status: "host",
+		does: "The Resources phase copies the engine's locale folder, and the Bundle YEN resources phase rebrands each catalog with the declared msgfmt through the unchanged bundle driver.",
+		check: COMPARE,
+	},
+	themes: {
+		status: "host",
+		does: `${BUNDLE_PHASE}, with the declared node normalizing the themes.`,
+		check: COMPARE,
+	},
+	"engine-share-resources": {
+		status: "host",
+		does: "The Resources phase copies the share folders of the engine artifact that yen-app/engine-share.json declares.",
+		check: `53-tracked-host.ts --check fails on an undeclared or changed share file; ${COMPARE}.`,
+	},
+	"cli-resources": {
+		status: "host",
+		does: `${BUNDLE_PHASE}.`,
+		check: COMPARE,
+	},
+	"bundled-tools": {
+		status: "host",
+		does: `${BUNDLE_PHASE}, copying the vendored tools in place.`,
+		check: `${COMPARE}, Mach-O files without their signatures.`,
+	},
+	thumbnailers: {
+		status: "host",
+		does: `${BUNDLE_PHASE}, which compiles the thumbnailers inside the view.`,
+		check: `${COMPARE}, Mach-O files without their signatures.`,
+	},
+	"file-browser": {
+		status: "host",
+		does: `${BUNDLE_PHASE}.`,
+		check: COMPARE,
+	},
+	notices: {
+		status: "host",
+		does: `${BUNDLE_PHASE}.`,
+		check: COMPARE,
+	},
+	dmg: {
+		status: "release-only",
+		does: "Nothing: the DMG is built from the signed release bundle.",
+		check: "The release scripts' own checks.",
+	},
+	notarization: {
+		status: "release-only",
+		does: "Nothing: notarization needs the Developer ID signed DMG.",
+		check: "The release scripts' own checks.",
+	},
+	"fingerprint-gate": {
+		status: "release-only",
+		does: "Nothing: the gate runs on the release bundle; the host bundle's files are compared with the reference bundle's instead.",
+		check:
+			"57-host-bundle.ts --check, which finds a host file that differs from the scanned reference file.",
+	},
+	"arch-gate": {
+		status: "release-only",
+		does: "Nothing: the gate runs on the release bundle; every host Mach-O file equals the reference's once signatures are removed, or is a recorded difference.",
+		check: "57-host-bundle.ts --check.",
+	},
+};

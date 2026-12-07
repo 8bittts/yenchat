@@ -40,6 +40,14 @@ import {
 	type SnapEntry,
 	type Snapshot,
 } from "../scripts/rebuild/57-host-bundle";
+import {
+	DUTIES,
+	HOST_TRANSFER,
+	type HostTransfer,
+	REQUIRED_KEYS,
+} from "../scripts/rebuild/lib/duty-ledger";
+import { buildLedger } from "../scripts/rebuild/lib/duty-model";
+import { repoSource } from "../scripts/rebuild/lib/duty-source";
 
 const root = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -476,5 +484,49 @@ describe("bundle phase script", () => {
 		);
 		fails(view, declared, "the phase PATH holds no /usr/bin", "/bin");
 		fails(["../x=data/a.txt"], declared, "view entry leaves the repository");
+	});
+});
+
+describe("build-responsibility transfer", () => {
+	test("every BRS row records what the host does and its check", () => {
+		const rows = read("rebuild/rows/build-duties.jsonl")
+			.split("\n")
+			.filter(Boolean)
+			.map((l) => JSON.parse(l) as { id: string; host?: HostTransfer });
+		expect(rows.length).toBe(31);
+		for (const r of rows) {
+			expect(
+				`${r.id} ${["host", "release-only"].includes(r.host?.status ?? "")}`,
+			).toBe(`${r.id} true`);
+			expect((r.host?.does ?? "").length).toBeGreaterThan(0);
+			expect((r.host?.check ?? "").length).toBeGreaterThan(0);
+		}
+		expect(
+			rows
+				.filter((r) => r.host?.status === "release-only")
+				.map((r) => r.id)
+				.sort(),
+		).toEqual([
+			"BRS-arch-gate",
+			"BRS-dmg",
+			"BRS-fingerprint-gate",
+			"BRS-notarization",
+			"BRS-sparkle-update-feed",
+		]);
+	});
+
+	test("a responsibility with no transfer, or a transfer for no responsibility, fails", () => {
+		const src = repoSource(root);
+		expect(
+			buildLedger(DUTIES, REQUIRED_KEYS, src, HOST_TRANSFER).fatal,
+		).toEqual([]);
+		const { notices: _dropped, ...rest } = HOST_TRANSFER;
+		expect(buildLedger(DUTIES, REQUIRED_KEYS, src, rest).fatal).toContain(
+			"notices|host|no tracked-host transfer recorded",
+		);
+		const extra = { ...HOST_TRANSFER, none: HOST_TRANSFER.dmg as HostTransfer };
+		expect(buildLedger(DUTIES, REQUIRED_KEYS, src, extra).fatal).toContain(
+			"none|host|transfer names no responsibility",
+		);
 	});
 });
