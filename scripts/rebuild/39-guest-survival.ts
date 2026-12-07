@@ -100,7 +100,7 @@ const PROBES_DIR = "rebuild/guest/probes";
 const IDLE_WAIT_SECONDS = 90 * 60;
 
 /** Wait while any Lima instance on the guest host runs; one guest at a time. */
-function waitIdle(target: string): number {
+export function waitIdle(target: string): number {
 	const start = Date.now();
 	for (;;) {
 		const list = ssh(
