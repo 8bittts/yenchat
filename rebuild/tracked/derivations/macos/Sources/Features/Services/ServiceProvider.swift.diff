@@ -1,0 +1,11 @@
+--- a/macos/Sources/Features/Services/ServiceProvider.swift
++++ b/macos/Sources/Features/Services/ServiceProvider.swift
+@@ -61 +61 @@
+-            var config = Ghostty.SurfaceConfiguration()
++            var config = YEN.SurfaceConfiguration()
+@@ -66 +66 @@
+-                _ = TerminalController.newWindow(delegate.ghostty, withBaseConfig: config)
++                _ = TerminalController.newWindow(delegate.yen, withBaseConfig: config)
+@@ -70 +70 @@
+-                    delegate.ghostty,
++                    delegate.yen,

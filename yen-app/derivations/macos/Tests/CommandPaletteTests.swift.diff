@@ -1,0 +1,8 @@
+--- a/macos/Tests/CommandPaletteTests.swift
++++ b/macos/Tests/CommandPaletteTests.swift
+@@ -3 +3 @@
+-//  GhosttyTests
++//  YENTests
+@@ -10 +10 @@
+-@testable import Ghostty
++@testable import YEN

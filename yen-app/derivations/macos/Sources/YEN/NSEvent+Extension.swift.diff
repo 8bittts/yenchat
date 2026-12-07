@@ -1,0 +1,37 @@
+--- a/macos/Sources/Ghostty/NSEvent+Extension.swift
++++ b/macos/Sources/YEN/NSEvent+Extension.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -5 +5 @@
+-    /// Create a Ghostty key event for a given keyboard action.
++    /// Create a YEN key event for a given keyboard action.
+@@ -12,2 +12,2 @@
+-    func ghosttyKeyEvent(
+-        _ action: ghostty_input_action_e,
++    func yenKeyEvent(
++        _ action: yen_input_action_e,
+@@ -15,2 +15,2 @@
+-    ) -> ghostty_input_key_s {
+-        var key_ev: ghostty_input_key_s = .init()
++    ) -> yen_input_key_s {
++        var key_ev: yen_input_key_s = .init()
+@@ -30,2 +30,2 @@
+-        key_ev.mods = Ghostty.ghosttyMods(modifierFlags)
+-        key_ev.consumed_mods = Ghostty.ghosttyMods(
++        key_ev.mods = YEN.yenMods(modifierFlags)
++        key_ev.consumed_mods = YEN.yenMods(
+@@ -50 +50 @@
+-    /// Returns the text to set for a key event for Ghostty.
++    /// Returns the text to set for a key event for YEN.
+@@ -53,2 +53,2 @@
+-    /// mapping manually within Ghostty.
+-    var ghosttyCharacters: String? {
++    /// mapping manually within YEN.
++    var yenCharacters: String? {
+@@ -62 +62 @@
+-            // encoding directly within Ghostty's KeyEncoder.
++            // encoding directly within YEN's KeyEncoder.
+@@ -68 +68 @@
+-            // we don't want to send PUA ranges down to Ghostty.
++            // we don't want to send PUA ranges down to YEN.

@@ -1,0 +1,10 @@
+--- a/macos/Sources/Ghostty/GhosttyDelegate.swift
++++ b/macos/Sources/YEN/GhosttyDelegate.swift
+@@ -3,2 +3,2 @@
+-extension Ghostty {
+-    /// This is a delegate that should be applied to your global app delegate for GhosttyKit
++extension YEN {
++    /// This is a delegate that should be applied to your global app delegate for YENKit
+@@ -8 +8 @@
+-        func ghosttySurface(id: UUID) -> SurfaceView?
++        func yenSurface(id: UUID) -> SurfaceView?

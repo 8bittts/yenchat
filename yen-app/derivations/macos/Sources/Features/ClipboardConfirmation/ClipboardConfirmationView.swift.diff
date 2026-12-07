@@ -1,0 +1,8 @@
+--- a/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift
++++ b/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift
+@@ -14 +14 @@
+-        static func text(_ action: Action, _ reason: Ghostty.ClipboardRequest) -> String {
++        static func text(_ action: Action, _ reason: YEN.ClipboardRequest) -> String {
+@@ -34 +34 @@
+-    let request: Ghostty.ClipboardRequest
++    let request: YEN.ClipboardRequest

@@ -1,0 +1,24 @@
+--- a/macos/GhosttyUITests/GhosttyCustomConfigCase.swift
++++ b/macos/YENUITests/GhosttyCustomConfigCase.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyCustomConfigCase.swift
+-//  Ghostty
++//  YENCustomConfigCase.swift
++//  YEN
+@@ -10 +10 @@
+-class GhosttyCustomConfigCase: XCTestCase {
++class YENCustomConfigCase: XCTestCase {
+@@ -26 +26 @@
+-    static let defaultsSuiteName: String = "GHOSTTY_UI_TESTS"
++    static let defaultsSuiteName: String = "YEN_UI_TESTS"
+@@ -29 +29 @@
+-        .appendingPathExtension("ghostty")
++        .appendingPathExtension("yen")
+@@ -43 +43 @@
+-    func ghosttyApplication(defaultsSuite: String = GhosttyCustomConfigCase.defaultsSuiteName) throws -> XCUIApplication {
++    func yenApplication(defaultsSuite: String = YENCustomConfigCase.defaultsSuiteName) throws -> XCUIApplication {
+@@ -46,2 +46,2 @@
+-        app.launchEnvironment["GHOSTTY_CONFIG_PATH"] = configFile.path
+-        app.launchEnvironment["GHOSTTY_USER_DEFAULTS_SUITE"] = defaultsSuite
++        app.launchEnvironment["YEN_CONFIG_PATH"] = configFile.path
++        app.launchEnvironment["YEN_USER_DEFAULTS_SUITE"] = defaultsSuite

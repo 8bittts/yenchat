@@ -1,0 +1,5 @@
+--- a/macos/Tests/Helpers/KeyboardLayoutTests.swift
++++ b/macos/Tests/Helpers/KeyboardLayoutTests.swift
+@@ -3 +3 @@
+-@testable import Ghostty
++@testable import YEN

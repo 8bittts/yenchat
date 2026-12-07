@@ -1,0 +1,7 @@
+--- a/macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconImage.swift
++++ b/macos/Sources/Features/Custom App Icon/ColorizedYENIconImage.swift
+@@ -4,2 +4,2 @@
+-    /// Returns the ghostty icon to use for views.
+-    func ghosttyIconImage() -> Image {
++    /// Returns the yen icon to use for views.
++    func yenIconImage() -> Image {

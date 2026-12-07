@@ -1,0 +1,8 @@
+--- a/macos/Sources/Helpers/ObjCExceptionCatcher.h
++++ b/macos/Sources/Helpers/ObjCExceptionCatcher.h
+@@ -8 +8 @@
+-FOUNDATION_EXPORT BOOL GhosttyAddTabbedWindowSafely(
++FOUNDATION_EXPORT BOOL YENAddTabbedWindowSafely(
+@@ -16 +16 @@
+-FOUNDATION_EXPORT BOOL GhosttyShowWindowSafely(
++FOUNDATION_EXPORT BOOL YENShowWindowSafely(

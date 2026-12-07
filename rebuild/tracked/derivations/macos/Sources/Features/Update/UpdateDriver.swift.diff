@@ -1,0 +1,7 @@
+--- a/macos/Sources/Features/Update/UpdateDriver.swift
++++ b/macos/Sources/Features/Update/UpdateDriver.swift
+@@ -69 +69 @@
+-        // We don't do anything with the release notes here because Ghostty
++        // We don't do anything with the release notes here because YEN
+@@ -90,0 +91 @@
++                acknowledgement() // Finish the failed session before checking again.

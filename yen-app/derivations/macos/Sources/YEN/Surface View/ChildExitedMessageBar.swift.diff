@@ -1,0 +1,8 @@
+--- a/macos/Sources/Ghostty/Surface View/ChildExitedMessageBar.swift
++++ b/macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift
+@@ -4 +4 @@
+-    let msg: Ghostty.ChildExitedMessage
++    let msg: YEN.ChildExitedMessage
+@@ -36 +36 @@
+-private extension Ghostty.ChildExitedMessage.Level {
++private extension YEN.ChildExitedMessage.Level {

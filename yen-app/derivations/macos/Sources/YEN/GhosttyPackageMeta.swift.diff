@@ -1,0 +1,13 @@
+--- a/macos/Sources/Ghostty/GhosttyPackageMeta.swift
++++ b/macos/Sources/YEN/GhosttyPackageMeta.swift
+@@ -5 +5 @@
+-// `extension Ghostty` to add more to it. This purposely has minimal
++// `extension YEN` to add more to it. This purposely has minimal
+@@ -7,2 +7,2 @@
+-enum Ghostty {
+-    // The primary logger used by the GhosttyKit libraries.
++enum YEN {
++    // The primary logger used by the YENKit libraries.
+@@ -11 +11 @@
+-        category: "ghostty"
++        category: "yen"

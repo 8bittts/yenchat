@@ -1,0 +1,8 @@
+--- a/macos/Sources/Helpers/PermissionRequest.swift
++++ b/macos/Sources/Helpers/PermissionRequest.swift
+@@ -129 +129 @@
+-        let userDefaults = UserDefaults.ghostty
++        let userDefaults = UserDefaults.yen
+@@ -154 +154 @@
+-            let userDefaults = UserDefaults.ghostty
++            let userDefaults = UserDefaults.yen

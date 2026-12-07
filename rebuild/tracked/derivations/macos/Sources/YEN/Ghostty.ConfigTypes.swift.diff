@@ -1,0 +1,10 @@
+--- a/macos/Sources/Ghostty/Ghostty.ConfigTypes.swift
++++ b/macos/Sources/YEN/Ghostty.ConfigTypes.swift
+@@ -1,2 +1,2 @@
+-// This file contains the configuration types for Ghostty so that alternate targets
+-// can get typed information without depending on all the dependencies of GhosttyKit.
++// This file contains the configuration types for YEN so that alternate targets
++// can get typed information without depending on all the dependencies of YENKit.
+@@ -4 +4 @@
+-extension Ghostty {
++extension YEN {

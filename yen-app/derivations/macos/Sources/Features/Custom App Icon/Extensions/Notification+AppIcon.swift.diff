@@ -1,0 +1,7 @@
+--- a/macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift
++++ b/macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift
+@@ -6,2 +6,2 @@
+-    /// Ghostty -> DockTilePlugin
+-    static let ghosttyIconDidChange = Notification.Name("com.mitchellh.ghostty.iconDidChange")
++    /// YEN -> DockTilePlugin
++    static let yenIconDidChange = Notification.Name("com.yenchat.yen.iconDidChange")

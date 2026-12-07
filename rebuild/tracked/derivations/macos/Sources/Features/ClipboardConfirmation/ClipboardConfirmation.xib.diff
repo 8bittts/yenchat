@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib
++++ b/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib
+@@ -9 +9 @@
+-        <customObject id="-2" userLabel="File's Owner" customClass="PasteProtectionController" customModule="Ghostty" customModuleProvider="target">
++        <customObject id="-2" userLabel="File's Owner" customClass="PasteProtectionController" customModule="YEN" customModuleProvider="target">

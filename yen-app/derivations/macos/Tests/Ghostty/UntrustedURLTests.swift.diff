@@ -1,0 +1,5 @@
+--- a/macos/Tests/Ghostty/UntrustedURLTests.swift
++++ b/macos/Tests/Ghostty/UntrustedURLTests.swift
+@@ -3 +3 @@
+-@testable import Ghostty
++@testable import YEN

@@ -1,0 +1,19 @@
+--- a/macos/GhosttyUITests/GhosttyTitleUITests.swift
++++ b/macos/YENUITests/GhosttyTitleUITests.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyTitleUITests.swift
+-//  GhosttyUITests
++//  YENTitleUITests.swift
++//  YENUITests
+@@ -10 +10 @@
+-final class GhosttyTitleUITests: GhosttyCustomConfigCase {
++final class YENTitleUITests: YENCustomConfigCase {
+@@ -13 +13 @@
+-        try updateConfig(#"title = "GhosttyUITestsLaunchTests""#)
++        try updateConfig(#"title = "YENUITestsLaunchTests""#)
+@@ -18 +18 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -21 +21 @@
+-        XCTAssertEqual(app.windows.firstMatch.title, "GhosttyUITestsLaunchTests", "Oops, `title=` doesn't work!")
++        XCTAssertEqual(app.windows.firstMatch.title, "YENUITestsLaunchTests", "Oops, `title=` doesn't work!")

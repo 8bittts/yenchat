@@ -1,0 +1,20 @@
+--- a/macos/Tests/CommandLineOpenFileFilterTests.swift
++++ b/macos/Tests/CommandLineOpenFileFilterTests.swift
+@@ -2 +2 @@
+-@testable import Ghostty
++@testable import YEN
+@@ -8 +8 @@
+-            arguments: ["ghostty", "/tmp/file.txt"],
++            arguments: ["yen", "/tmp/file.txt"],
+@@ -24 +24 @@
+-                "ghostty",
++                "yen",
+@@ -45 +45 @@
+-            arguments: ["ghostty", "-e", "./file.txt"],
++            arguments: ["yen", "-e", "./file.txt"],
+@@ -56 +56 @@
+-            arguments: ["ghostty", "-e", "vim", "/tmp/command-file.txt"],
++            arguments: ["yen", "-e", "vim", "/tmp/command-file.txt"],
+@@ -72 +72 @@
+-                "ghostty",
++                "yen",

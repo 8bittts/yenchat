@@ -1,0 +1,179 @@
+--- a/macos/Sources/Ghostty/Surface View/SurfaceView.swift
++++ b/macos/Sources/YEN/Surface View/SurfaceView.swift
+@@ -3 +3 @@
+-import GhosttyKit
++import YENKit
+@@ -6 +6 @@
+-extension Ghostty {
++extension YEN {
+@@ -25,2 +25,3 @@
+-        @EnvironmentObject private var ghostty: Ghostty.App
+-        @Environment(\.ghosttyLastFocusedSurface) private var lastFocusedSurface
++        @EnvironmentObject private var yen: YEN.App
++        @Environment(\.yenLastFocusedSurface) private var lastFocusedSurface
++        @Environment(\.paneHeaderVisible) private var paneHeaderVisible
+@@ -45,3 +46,3 @@
+-                        .focusedValue(\.ghosttySurfacePwd, surfaceView.pwd)
+-                        .focusedValue(\.ghosttySurfaceView, surfaceView)
+-                        .focusedValue(\.ghosttySurfaceCellSize, surfaceView.cellSize)
++                        .focusedValue(\.yenSurfacePwd, surfaceView.pwd)
++                        .focusedValue(\.yenSurfaceView, surfaceView)
++                        .focusedValue(\.yenSurfaceCellSize, surfaceView.cellSize)
+@@ -66,3 +67,3 @@
+-                            overlay: ghostty.config.resizeOverlay,
+-                            position: ghostty.config.resizeOverlayPosition,
+-                            duration: ghostty.config.resizeOverlayDuration,
++                            overlay: yen.config.resizeOverlay,
++                            position: yen.config.resizeOverlayPosition,
++                            duration: yen.config.resizeOverlayDuration,
+@@ -73 +74 @@
+-                .ghosttySurfaceView(surfaceView)
++                .yenSurfaceView(surfaceView)
+@@ -116 +117 @@
+-                if ghostty.config.secureInputIndication &&
++                if yen.config.secureInputIndication &&
+@@ -135 +136 @@
+-                if ghostty.config.bellFeatures.contains(.border) {
++                if yen.config.bellFeatures.contains(.border) {
+@@ -144 +145 @@
+-                    Rectangle().fill(ghostty.config.backgroundColor)
++                    Rectangle().fill(yen.config.backgroundColor)
+@@ -147 +148 @@
+-                    Rectangle().fill(ghostty.config.backgroundColor)
++                    Rectangle().fill(yen.config.backgroundColor)
+@@ -155 +156 @@
+-                    let overlayOpacity = ghostty.config.unfocusedSplitOpacity
++                    let overlayOpacity = yen.config.unfocusedSplitOpacity
+@@ -158 +159 @@
+-                            .fill(ghostty.config.unfocusedSplitFill)
++                            .fill(yen.config.unfocusedSplitFill)
+@@ -168 +169 @@
+-                    dragHandle: ghostty.config.dragHandle,
++                    dragHandle: paneHeaderVisible ? .never : yen.config.dragHandle,
+@@ -222,3 +223,3 @@
+-        let size: ghostty_surface_size_s
+-        let overlay: Ghostty.Config.ResizeOverlay
+-        let position: Ghostty.Config.ResizeOverlayPosition
++        let size: yen_surface_size_s
++        let overlay: YEN.Config.ResizeOverlay
++        let position: YEN.Config.ResizeOverlayPosition
+@@ -387 +388 @@
+-                            Ghostty.moveFocus(to: surfaceView)
++                            YEN.moveFocus(to: surfaceView)
+@@ -408 +409 @@
+-                        ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8)))
++                        yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8)))
+@@ -426 +427 @@
+-                .onReceive(NotificationCenter.default.publisher(for: .ghosttySearchFocus)) { notification in
++                .onReceive(NotificationCenter.default.publisher(for: .yenSearchFocus)) { notification in
+@@ -541 +542 @@
+-    /// A surface is terminology in Ghostty for a terminal surface, or a place where a terminal is actually drawn
++    /// A surface is terminology in YEN for a terminal surface, or a place where a terminal is actually drawn
+@@ -574 +575 @@
+-    /// libghostty, usually from the Ghostty configuration.
++    /// libyen, usually from the YEN configuration.
+@@ -600 +601 @@
+-        var context: ghostty_surface_context_e = GHOSTTY_SURFACE_CONTEXT_WINDOW
++        var context: yen_surface_context_e = YEN_SURFACE_CONTEXT_WINDOW
+@@ -601,0 +603,10 @@
++        static let surfaceRouteEnvironmentKey = "YEN_SURFACE_ID"
++
++        mutating func setRouteEnvironmentID(_ routeID: UUID) {
++            let key = Self.surfaceRouteEnvironmentKey
++            if let existingRouteID = environmentVariables[key], !existingRouteID.isEmpty {
++                return
++            }
++            environmentVariables[key] = routeID.uuidString
++        }
++
+@@ -604 +615 @@
+-        init(from config: ghostty_surface_config_s) {
++        init(from config: yen_surface_config_s) {
+@@ -626 +637 @@
+-        /// Provides a C-compatible ghostty configuration within a closure. The configuration
++        /// Provides a C-compatible yen configuration within a closure. The configuration
+@@ -628,2 +639,2 @@
+-        func withCValue<T>(view: SurfaceView, _ body: (inout ghostty_surface_config_s) throws -> T) rethrows -> T {
+-            var config = ghostty_surface_config_new()
++        func withCValue<T>(view: SurfaceView, _ body: (inout yen_surface_config_s) throws -> T) rethrows -> T {
++            var config = yen_surface_config_new()
+@@ -631,2 +642,2 @@
+-            config.platform_tag = GHOSTTY_PLATFORM_MACOS
+-            config.platform = ghostty_platform_u(macos: ghostty_platform_macos_s(
++            config.platform_tag = YEN_PLATFORM_MACOS
++            config.platform = yen_platform_u(macos: yen_platform_macos_s(
+@@ -663,2 +674,2 @@
+-                                // Create array of ghostty_env_var_s
+-                                var envVars = [ghostty_env_var_s]()
++                                // Create array of yen_env_var_s
++                                var envVars = [yen_env_var_s]()
+@@ -667 +678 @@
+-                                    envVars.append(ghostty_env_var_s(
++                                    envVars.append(yen_env_var_s(
+@@ -1123,2 +1134,2 @@
+-private struct GhosttySurfaceViewKey: EnvironmentKey {
+-    static let defaultValue: Ghostty.SurfaceView? = nil
++private struct YENSurfaceViewKey: EnvironmentKey {
++    static let defaultValue: YEN.SurfaceView? = nil
+@@ -1127 +1138 @@
+-private struct GhosttyLastFocusedSurfaceKey: EnvironmentKey {
++private struct YENLastFocusedSurfaceKey: EnvironmentKey {
+@@ -1130 +1141 @@
+-    static let defaultValue: Weak<Ghostty.SurfaceView>? = nil
++    static let defaultValue: Weak<YEN.SurfaceView>? = nil
+@@ -1134,3 +1145,3 @@
+-    var ghosttySurfaceView: Ghostty.SurfaceView? {
+-        get { self[GhosttySurfaceViewKey.self] }
+-        set { self[GhosttySurfaceViewKey.self] = newValue }
++    var yenSurfaceView: YEN.SurfaceView? {
++        get { self[YENSurfaceViewKey.self] }
++        set { self[YENSurfaceViewKey.self] = newValue }
+@@ -1139,3 +1150,3 @@
+-    var ghosttyLastFocusedSurface: Weak<Ghostty.SurfaceView>? {
+-        get { self[GhosttyLastFocusedSurfaceKey.self] }
+-        set { self[GhosttyLastFocusedSurfaceKey.self] = newValue }
++    var yenLastFocusedSurface: Weak<YEN.SurfaceView>? {
++        get { self[YENLastFocusedSurfaceKey.self] }
++        set { self[YENLastFocusedSurfaceKey.self] = newValue }
+@@ -1146,2 +1157,2 @@
+-    func ghosttySurfaceView(_ surfaceView: Ghostty.SurfaceView?) -> some View {
+-        environment(\.ghosttySurfaceView, surfaceView)
++    func yenSurfaceView(_ surfaceView: YEN.SurfaceView?) -> some View {
++        environment(\.yenSurfaceView, surfaceView)
+@@ -1151,2 +1162,2 @@
+-    func ghosttyLastFocusedSurface(_ surfaceView: Weak<Ghostty.SurfaceView>?) -> some View {
+-        environment(\.ghosttyLastFocusedSurface, surfaceView)
++    func yenLastFocusedSurface(_ surfaceView: Weak<YEN.SurfaceView>?) -> some View {
++        environment(\.yenLastFocusedSurface, surfaceView)
+@@ -1159,3 +1170,3 @@
+-    var ghosttySurfaceView: Ghostty.SurfaceView? {
+-        get { self[FocusedGhosttySurface.self] }
+-        set { self[FocusedGhosttySurface.self] = newValue }
++    var yenSurfaceView: YEN.SurfaceView? {
++        get { self[FocusedYENSurface.self] }
++        set { self[FocusedYENSurface.self] = newValue }
+@@ -1164,2 +1175,2 @@
+-    struct FocusedGhosttySurface: FocusedValueKey {
+-        typealias Value = Ghostty.SurfaceView
++    struct FocusedYENSurface: FocusedValueKey {
++        typealias Value = YEN.SurfaceView
+@@ -1168,3 +1179,3 @@
+-    var ghosttySurfacePwd: String? {
+-        get { self[FocusedGhosttySurfacePwd.self] }
+-        set { self[FocusedGhosttySurfacePwd.self] = newValue }
++    var yenSurfacePwd: String? {
++        get { self[FocusedYENSurfacePwd.self] }
++        set { self[FocusedYENSurfacePwd.self] = newValue }
+@@ -1173 +1184 @@
+-    struct FocusedGhosttySurfacePwd: FocusedValueKey {
++    struct FocusedYENSurfacePwd: FocusedValueKey {
+@@ -1177,3 +1188,3 @@
+-    var ghosttySurfaceCellSize: CGSize? {
+-        get { self[FocusedGhosttySurfaceCellSize.self] }
+-        set { self[FocusedGhosttySurfaceCellSize.self] = newValue }
++    var yenSurfaceCellSize: CGSize? {
++        get { self[FocusedYENSurfaceCellSize.self] }
++        set { self[FocusedYENSurfaceCellSize.self] = newValue }
+@@ -1182 +1193 @@
+-    struct FocusedGhosttySurfaceCellSize: FocusedValueKey {
++    struct FocusedYENSurfaceCellSize: FocusedValueKey {

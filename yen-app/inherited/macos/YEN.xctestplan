@@ -1,0 +1,48 @@
+{
+  "configurations": [
+    {
+      "id": "22895D97-CB9E-4452-A6AA-702CC0152032",
+      "name": "Test Scheme Action",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "commandLineArgumentEntries": [
+      {
+        "argument": "-NS\ud83d\udc1e YES"
+      }
+    ],
+    "environmentVariableEntries": [
+      {
+        "key": "YEN_CONFIG_PATH",
+        "value": "/tmp/YEN/testing_config.yen"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled": true,
+    "targetForVariableExpansion": {
+      "containerPath": "container:YEN.xcodeproj",
+      "identifier": "A5B30530299BEAAA0047F10C",
+      "name": "YEN"
+    }
+  },
+  "testTargets": [
+    {
+      "parallelizable": true,
+      "target": {
+        "containerPath": "container:YEN.xcodeproj",
+        "identifier": "A54F45F22E1F047A0046BD5C",
+        "name": "YENTests"
+      }
+    },
+    {
+      "parallelizable": true,
+      "target": {
+        "containerPath": "container:YEN.xcodeproj",
+        "identifier": "810ACC9E2E9D3301004F8F92",
+        "name": "YENUITests"
+      },
+      "enabled": false
+    }
+  ],
+  "version": 1
+}

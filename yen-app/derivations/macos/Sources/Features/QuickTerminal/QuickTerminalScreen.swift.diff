@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalScreen.swift
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalScreen.swift
+@@ -8 +8 @@
+-    init?(fromGhosttyConfig string: String) {
++    init?(fromYENConfig string: String) {

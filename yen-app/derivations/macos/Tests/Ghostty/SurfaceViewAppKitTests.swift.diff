@@ -1,0 +1,14 @@
+--- a/macos/Tests/Ghostty/SurfaceViewAppKitTests.swift
++++ b/macos/Tests/Ghostty/SurfaceViewAppKitTests.swift
+@@ -1 +1 @@
+-@testable import Ghostty
++@testable import YEN
+@@ -20 +20 @@
+-            Ghostty.SurfaceView.shouldSuppressComposingControlInput(
++            YEN.SurfaceView.shouldSuppressComposingControlInput(
+@@ -29 +29 @@
+-            Ghostty.SurfaceView.shouldSuppressComposingControlInput(
++            YEN.SurfaceView.shouldSuppressComposingControlInput(
+@@ -38 +38 @@
+-            Ghostty.SurfaceView.shouldSuppressComposingControlInput(
++            YEN.SurfaceView.shouldSuppressComposingControlInput(

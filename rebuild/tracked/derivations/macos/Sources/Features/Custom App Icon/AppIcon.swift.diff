@@ -1,0 +1,20 @@
+--- a/macos/Sources/Features/Custom App Icon/AppIcon.swift
++++ b/macos/Sources/Features/Custom App Icon/AppIcon.swift
+@@ -4 +4 @@
+-/// The icon style for the Ghostty App.
++/// The icon style for the YEN App.
+@@ -17 +17 @@
+-    case customStyle(_ icon: ColorizedGhosttyIcon)
++    case customStyle(_ icon: ColorizedYENIcon)
+@@ -20 +20 @@
+-    init?(config: Ghostty.Config) {
++    init?(config: YEN.Config) {
+@@ -55 +55 @@
+-            self = .customStyle(ColorizedGhosttyIcon(screenColors: screenColors, ghostColor: ghostColor, frame: config.macosIconFrame))
++            self = .customStyle(ColorizedYENIcon(screenColors: screenColors, ghostColor: ghostColor, frame: config.macosIconFrame))
+@@ -92 +92 @@
+-        UserDefaults.ghostty.appIcon = icon
++        UserDefaults.yen.appIcon = icon
+@@ -96 +96 @@
+-                .ghosttyIconDidChange,
++                .yenIconDidChange,

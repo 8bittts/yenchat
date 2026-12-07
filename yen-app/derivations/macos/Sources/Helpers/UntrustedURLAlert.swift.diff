@@ -1,0 +1,5 @@
+--- a/macos/Sources/Helpers/UntrustedURLAlert.swift
++++ b/macos/Sources/Helpers/UntrustedURLAlert.swift
+@@ -39 +39 @@
+-            alert.messageText = "Ghostty Blocked This Link"
++            alert.messageText = "YEN Blocked This Link"

@@ -1,0 +1,5 @@
+--- a/macos/Tests/URLTests.swift
++++ b/macos/Tests/URLTests.swift
+@@ -3 +3 @@
+-@testable import Ghostty
++@testable import YEN

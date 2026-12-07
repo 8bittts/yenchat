@@ -1,0 +1,55 @@
+--- a/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift
++++ b/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift
+@@ -4 +4 @@
+-import GhosttyKit
++import YENKit
+@@ -35 +35 @@
+-    /// The configuration derived from the Ghostty config so we don't need to rely on references.
++    /// The configuration derived from the YEN config so we don't need to rely on references.
+@@ -108 +108 @@
+-        let config = appDelegate.ghostty.config
++        let config = appDelegate.yen.config
+@@ -164 +164 @@
+-        let stackView = NSStackView()
++        let stackView = WorkspaceTabAccessory()
+@@ -175 +175 @@
+-        level = UserDefaults.ghostty.value(forKey: Self.defaultLevelKey) as? NSWindow.Level ?? .normal
++        level = UserDefaults.yen.value(forKey: Self.defaultLevelKey) as? NSWindow.Level ?? .normal
+@@ -279 +279 @@
+-    static let tabBarIdentifier: NSUserInterfaceItemIdentifier = .init("_ghosttyTabBar")
++    static let tabBarIdentifier: NSUserInterfaceItemIdentifier = .init("_yenTabBar")
+@@ -521 +521 @@
+-    func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
++    func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
+@@ -542 +542 @@
+-        if !styleMask.contains(.fullScreen) &&
++        if !yenIsEffectivelyFullscreen &&
+@@ -555,2 +555,2 @@
+-               let app = appDelegate.ghostty.app {
+-                ghostty_set_window_background_blur(
++               let app = appDelegate.yen.app {
++                yen_set_window_background_blur(
+@@ -575 +575 @@
+-            let surface: Ghostty.SurfaceView?
++            let surface: YEN.SurfaceView?
+@@ -646 +646 @@
+-        let backgroundBlur: Ghostty.Config.BackgroundBlur
++        let backgroundBlur: YEN.Config.BackgroundBlur
+@@ -649,2 +649,2 @@
+-        let macosWindowButtons: Ghostty.MacOSWindowButtons
+-        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
++        let macosWindowButtons: YEN.MacOSWindowButtons
++        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
+@@ -663 +663 @@
+-        init(_ config: Ghostty.Config) {
++        init(_ config: YEN.Config) {
+@@ -765,3 +765,3 @@
+-    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.closeTabsOnTheRightMenuItem")
+-    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.changeTitleMenuItem")
+-    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorSeparator")
++    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.closeTabsOnTheRightMenuItem")
++    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.changeTitleMenuItem")
++    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorSeparator")
+@@ -769 +769 @@
+-    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorPalette")
++    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorPalette")

@@ -1,0 +1,37 @@
+--- a/macos/Sources/Ghostty/Surface View/OSSurfaceView.swift
++++ b/macos/Sources/YEN/Surface View/OSSurfaceView.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -5 +5 @@
+-extension Ghostty {
++extension YEN {
+@@ -47 +47 @@
+-        @Published var surfaceSize: ghostty_surface_size_s?
++        @Published var surfaceSize: yen_surface_size_s?
+@@ -55 +55 @@
+-        /// A message sent from `ghostty_surface_t` when a child process exited
++        /// A message sent from `yen_surface_t` when a child process exited
+@@ -58 +58 @@
+-        var surface: ghostty_surface_t? {
++        var surface: yen_surface_t? {
+@@ -71,2 +71,2 @@
+-                selector: #selector(ghosttyDidChangeReadonly(_:)),
+-                name: .ghosttyDidChangeReadonly,
++                selector: #selector(yenDidChangeReadonly(_:)),
++                name: .yenDidChangeReadonly,
+@@ -86 +86 @@
+-        @objc private func ghosttyDidChangeReadonly(_ notification: Foundation.Notification) {
++        @objc private func yenDidChangeReadonly(_ notification: Foundation.Notification) {
+@@ -118 +118 @@
+-extension Ghostty.OSSurfaceView {
++extension YEN.OSSurfaceView {
+@@ -140 +140 @@
+-            from startSearch: Ghostty.Action.StartSearch,
++            from startSearch: YEN.Action.StartSearch,
+@@ -175 +175 @@
+-        if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
++        if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
+@@ -185 +185 @@
+-        if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
++        if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {

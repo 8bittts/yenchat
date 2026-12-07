@@ -1,0 +1,77 @@
+--- a/macos/Sources/Ghostty/Ghostty.Surface.swift
++++ b/macos/Sources/YEN/Ghostty.Surface.swift
+@@ -1 +1 @@
+-import GhosttyKit
++import YENKit
+@@ -3,2 +3,2 @@
+-extension Ghostty {
+-    /// Represents a single surface within Ghostty.
++extension YEN {
++    /// Represents a single surface within YEN.
+@@ -7 +7 @@
+-    /// of our Ghostty data model. At the time of writing there's still a ton of surface
++    /// of our YEN data model. At the time of writing there's still a ton of surface
+@@ -11 +11 @@
+-    /// Wraps a `ghostty_surface_t`
++    /// Wraps a `yen_surface_t`
+@@ -15 +15 @@
+-        nonisolated(unsafe) private let surface: ghostty_surface_t
++        nonisolated(unsafe) private let surface: yen_surface_t
+@@ -19 +19 @@
+-        var unsafeCValue: ghostty_surface_t {
++        var unsafeCValue: yen_surface_t {
+@@ -24 +24 @@
+-        init(cSurface: ghostty_surface_t) {
++        init(cSurface: yen_surface_t) {
+@@ -33 +33 @@
+-                ghostty_surface_free(surface)
++                yen_surface_free(surface)
+@@ -37 +37 @@
+-            // calls into libghostty must happen there so we capture the surface
++            // calls into libyen must happen there so we capture the surface
+@@ -43 +43 @@
+-                ghostty_surface_free(surface)
++                yen_surface_free(surface)
+@@ -56 +56 @@
+-                ghostty_surface_text(surface, ptr, UInt(len - 1))
++                yen_surface_text(surface, ptr, UInt(len - 1))
+@@ -69 +69 @@
+-                ghostty_surface_paste_text(surface, ptr, UInt(len - 1))
++                yen_surface_paste_text(surface, ptr, UInt(len - 1))
+@@ -80 +80 @@
+-            Input.Mods(cMods: ghostty_surface_key_translation_mods(surface, mods.cMods))
++            Input.Mods(cMods: yen_surface_key_translation_mods(surface, mods.cMods))
+@@ -92 +92 @@
+-                ghostty_surface_key(surface, cEvent)
++                yen_surface_key(surface, cEvent)
+@@ -103,3 +103,3 @@
+-        func keyIsBinding(_ event: ghostty_input_key_s) -> Input.BindingFlags? {
+-            var flags = ghostty_binding_flags_e(0)
+-            guard ghostty_surface_key_is_binding(surface, event, &flags) else { return nil }
++        func keyIsBinding(_ event: yen_input_key_s) -> Input.BindingFlags? {
++            var flags = yen_binding_flags_e(0)
++            guard yen_surface_key_is_binding(surface, event, &flags) else { return nil }
+@@ -109 +109 @@
+-        /// See `keyIsBinding(_ event: ghostty_input_key_s)`.
++        /// See `keyIsBinding(_ event: yen_input_key_s)`.
+@@ -120 +120 @@
+-            ghostty_surface_mouse_captured(surface)
++            yen_surface_mouse_captured(surface)
+@@ -125 +125 @@
+-            let pid = ghostty_surface_foreground_pid(surface)
++            let pid = yen_surface_foreground_pid(surface)
+@@ -132 +132 @@
+-            let ttyName = AllocatedString(ghostty_surface_tty_name(surface)).string
++            let ttyName = AllocatedString(yen_surface_tty_name(surface)).string
+@@ -144 +144 @@
+-            ghostty_surface_mouse_button(
++            yen_surface_mouse_button(
+@@ -159 +159 @@
+-            ghostty_surface_mouse_pos(
++            yen_surface_mouse_pos(
+@@ -174 +174 @@
+-            ghostty_surface_mouse_scroll(
++            yen_surface_mouse_scroll(
+@@ -191 +191 @@
+-                ghostty_surface_binding_action(surface, cString, UInt(len - 1))
++                yen_surface_binding_action(surface, cString, UInt(len - 1))

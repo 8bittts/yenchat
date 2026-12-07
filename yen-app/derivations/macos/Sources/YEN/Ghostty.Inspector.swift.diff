@@ -1,0 +1,70 @@
+--- a/macos/Sources/Ghostty/Ghostty.Inspector.swift
++++ b/macos/Sources/YEN/Ghostty.Inspector.swift
+@@ -1 +1 @@
+-import GhosttyKit
++import YENKit
+@@ -4,2 +4,2 @@
+-extension Ghostty {
+-    /// Represents the inspector for a surface within Ghostty.
++extension YEN {
++    /// Represents the inspector for a surface within YEN.
+@@ -7,2 +7,2 @@
+-    /// Wraps a `ghostty_inspector_t`
+-    final class Inspector: Sendable {
++    /// Wraps a `yen_inspector_t`
++    final class Inspector {
+@@ -11 +11 @@
+-        nonisolated(unsafe) private let inspector: ghostty_inspector_t
++        nonisolated(unsafe) private let inspector: yen_inspector_t
+@@ -15 +15 @@
+-        var unsafeCValue: ghostty_inspector_t {
++        var unsafeCValue: yen_inspector_t {
+@@ -20 +20 @@
+-        init(cInspector: ghostty_inspector_t) {
++        init(cInspector: yen_inspector_t) {
+@@ -27 +27 @@
+-            ghostty_inspector_set_focus(inspector, focused)
++            yen_inspector_set_focus(inspector, focused)
+@@ -33 +33 @@
+-            ghostty_inspector_set_content_scale(inspector, x, y)
++            yen_inspector_set_content_scale(inspector, x, y)
+@@ -39 +39 @@
+-            ghostty_inspector_set_size(inspector, width, height)
++            yen_inspector_set_size(inspector, width, height)
+@@ -45,3 +45,3 @@
+-            _ state: ghostty_input_mouse_state_e,
+-            button: ghostty_input_mouse_button_e,
+-            mods: ghostty_input_mods_e
++            _ state: yen_input_mouse_state_e,
++            button: yen_input_mouse_button_e,
++            mods: yen_input_mods_e
+@@ -49 +49 @@
+-            ghostty_inspector_mouse_button(inspector, state, button, mods)
++            yen_inspector_mouse_button(inspector, state, button, mods)
+@@ -55 +55 @@
+-            ghostty_inspector_mouse_pos(inspector, x, y)
++            yen_inspector_mouse_pos(inspector, x, y)
+@@ -60,2 +60,2 @@
+-        func mouseScroll(x: Double, y: Double, mods: ghostty_input_scroll_mods_t) {
+-            ghostty_inspector_mouse_scroll(inspector, x, y, mods)
++        func mouseScroll(x: Double, y: Double, mods: yen_input_scroll_mods_t) {
++            yen_inspector_mouse_scroll(inspector, x, y, mods)
+@@ -67,3 +67,3 @@
+-            _ action: ghostty_input_action_e,
+-            key: ghostty_input_key_e,
+-            mods: ghostty_input_mods_e
++            _ action: yen_input_action_e,
++            key: yen_input_key_e,
++            mods: yen_input_mods_e
+@@ -71 +71 @@
+-            ghostty_inspector_key(inspector, action, key, mods)
++            yen_inspector_key(inspector, action, key, mods)
+@@ -78 +78 @@
+-                ghostty_inspector_text(inspector, ptr)
++                yen_inspector_text(inspector, ptr)
+@@ -86 +86 @@
+-            return ghostty_inspector_metal_init(inspector, devicePtr)
++            return yen_inspector_metal_init(inspector, devicePtr)
+@@ -95 +95 @@
+-            ghostty_inspector_metal_render(
++            yen_inspector_metal_render(

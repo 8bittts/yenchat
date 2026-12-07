@@ -1,0 +1,5 @@
+--- a/macos/Sources/Helpers/Extensions/String+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/String+Extension.swift
+@@ -11 +11 @@
+-    /// - Note: Control characters are encoded by Ghostty itself so that the
++    /// - Note: Control characters are encoded by YEN itself so that the

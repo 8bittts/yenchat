@@ -1,0 +1,8 @@
+--- a/macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift
++++ b/macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift
+@@ -3 +3 @@
+-/// AppleScript record support for `Ghostty.SurfaceConfiguration`.
++/// AppleScript record support for `YEN.SurfaceConfiguration`.
+@@ -8 +8 @@
+-extension Ghostty.SurfaceConfiguration: ScriptRecord {
++extension YEN.SurfaceConfiguration: ScriptRecord {

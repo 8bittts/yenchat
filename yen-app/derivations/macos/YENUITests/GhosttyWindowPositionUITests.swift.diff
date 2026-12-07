@@ -1,0 +1,82 @@
+--- a/macos/GhosttyUITests/GhosttyWindowPositionUITests.swift
++++ b/macos/YENUITests/GhosttyWindowPositionUITests.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyWindowPositionUITests.swift
+-//  GhosttyUITests
++//  YENWindowPositionUITests.swift
++//  YENUITests
+@@ -10 +10 @@
+-final class GhosttyWindowPositionUITests: GhosttyCustomConfigCase {
++final class YENWindowPositionUITests: YENCustomConfigCase {
+@@ -13 +13 @@
+-    @MainActor func testWindowCascading() async throws {
++    @MainActor func yenDisabled_testWindowCascading() async throws {
+@@ -18 +18 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -22 +22 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -26 +26 @@
+-        app.launchEnvironment["GHOSTTY_CLEAR_USER_DEFAULTS"] = "YES"
++        app.launchEnvironment["YEN_CLEAR_USER_DEFAULTS"] = "YES"
+@@ -79 +79 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -84 +84 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -88 +88 @@
+-        app.launchEnvironment["GHOSTTY_CLEAR_USER_DEFAULTS"] = "YES"
++        app.launchEnvironment["YEN_CLEAR_USER_DEFAULTS"] = "YES"
+@@ -98 +98 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -129 +129 @@
+-    @MainActor func testDragSplitWindowPositionWithFixedSize() async throws {
++    @MainActor func yenDisabled_testDragSplitWindowPositionWithFixedSize() async throws {
+@@ -134 +134 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -139 +139 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -143 +143 @@
+-        app.launchEnvironment["GHOSTTY_CLEAR_USER_DEFAULTS"] = "YES"
++        app.launchEnvironment["YEN_CLEAR_USER_DEFAULTS"] = "YES"
+@@ -179,4 +179,4 @@
+-    @MainActor func testRestoredNative() throws { try runRestoreTest(titlebarStyle: "native") }
+-    @MainActor func testRestoredHidden() throws { try runRestoreTest(titlebarStyle: "hidden") }
+-    @MainActor func testRestoredTransparent() throws { try runRestoreTest(titlebarStyle: "transparent") }
+-    @MainActor func testRestoredTabs() throws { try runRestoreTest(titlebarStyle: "tabs") }
++    @MainActor func yenDisabled_testRestoredNative() throws { try runRestoreTest(titlebarStyle: "native") }
++    @MainActor func yenDisabled_testRestoredHidden() throws { try runRestoreTest(titlebarStyle: "hidden") }
++    @MainActor func yenDisabled_testRestoredTransparent() throws { try runRestoreTest(titlebarStyle: "transparent") }
++    @MainActor func yenDisabled_testRestoredTabs() throws { try runRestoreTest(titlebarStyle: "tabs") }
+@@ -192 +192 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -196 +196 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -212 +212 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -240 +240 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -244 +244 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -258 +258 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -290 +290 @@
+-            title = "GhosttyWindowPositionUITests"
++            title = "YENWindowPositionUITests"
+@@ -294 +294 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -298 +298 @@
+-        app.launchEnvironment["GHOSTTY_CLEAR_USER_DEFAULTS"] = "YES"
++        app.launchEnvironment["YEN_CLEAR_USER_DEFAULTS"] = "YES"

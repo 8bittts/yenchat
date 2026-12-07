@@ -1,0 +1,5 @@
+--- a/macos/Tests/NSColorTests.swift
++++ b/macos/Tests/NSColorTests.swift
+@@ -3 +3 @@
+-@testable import Ghostty
++@testable import YEN

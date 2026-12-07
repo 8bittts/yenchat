@@ -1,0 +1,59 @@
+--- a/macos/Ghostty-Info.plist
++++ b/macos/YEN-Info.plist
+@@ -5,4 +4,0 @@
+-	<key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
+-	<true/>
+-	<key>NSDockTilePlugIn</key>
+-	<string>DockTilePlugin.plugin</string>
+@@ -49,4 +44,0 @@
+-	<key>GhosttyBuild</key>
+-	<string></string>
+-	<key>GhosttyCommit</key>
+-	<string></string>
+@@ -55 +47 @@
+-		<key>GHOSTTY_MAC_LAUNCH_SOURCE</key>
++		<key>YEN_MAC_LAUNCH_SOURCE</key>
+@@ -57,0 +50,2 @@
++	<key>LSMinimumSystemVersion</key>
++	<string>27.0</string>
+@@ -61,0 +56,4 @@
++	<key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
++	<true/>
++	<key>NSDockTilePlugIn</key>
++	<string>DockTilePlugin.plugin</string>
+@@ -64,2 +62,4 @@
+-	<key>OSAScriptingDefinition</key>
+-	<string>Ghostty.sdef</string>
++	<key>NSMicrophoneUsageDescription</key>
++	<string>YEN uses your microphone for Option + Space speech-to-text dictation in any app.</string>
++	<key>NSPhotoLibraryUsageDescription</key>
++	<string>YEN uses Photos to shuffle videos when you choose Shuffle from Photos for your wallpaper.</string>
+@@ -107,2 +107,8 @@
+-	<key>SUEnableAutomaticChecks</key>
+-	<false/>
++	<key>NSSpeechRecognitionUsageDescription</key>
++	<string>YEN uses speech recognition to convert speech to text when you hold Option + Space to dictate.</string>
++	<key>OSAScriptingDefinition</key>
++	<string>YEN.sdef</string>
++	<key>SUEnableInstallerLauncherService</key>
++	<true/>
++	<key>SUFeedURL</key>
++	<string>https://yen.chat/stable/appcast.xml</string>
+@@ -110 +116 @@
+-	<string>wsNcGf5hirwtdXMVnYoxRIX/SqZQLMOsYlD3q3imeok=</string>
++	<string>0Gr0zoQweDjkOPIj9VSnNZzlTSTrnHlHnAIcwaXbmkU=</string>
+@@ -114,4 +119,0 @@
+-			<key>UTTypeIdentifier</key>
+-			<string>com.mitchellh.ghosttySurfaceId</string>
+-			<key>UTTypeDescription</key>
+-			<string>Ghostty Surface Identifier</string>
+@@ -121,0 +124,4 @@
++			<key>UTTypeDescription</key>
++			<string>YEN Surface Identifier</string>
++			<key>UTTypeIdentifier</key>
++			<string>com.yenchat.yenSurfaceId</string>
+@@ -125,0 +132,4 @@
++	<key>YENBuild</key>
++	<string></string>
++	<key>YENCommit</key>
++	<string></string>

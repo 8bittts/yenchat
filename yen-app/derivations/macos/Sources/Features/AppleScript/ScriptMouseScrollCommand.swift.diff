@@ -1,0 +1,17 @@
+--- a/macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift
++++ b/macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift
+@@ -3 +3 @@
+-/// Handler for the `send mouse scroll` AppleScript command defined in `Ghostty.sdef`.
++/// Handler for the `send mouse scroll` AppleScript command defined in `YEN.sdef`.
+@@ -6 +6 @@
+-/// specifies `class="GhosttyScriptMouseScrollCommand"`. The runtime calls
++/// specifies `class="YENScriptMouseScrollCommand"`. The runtime calls
+@@ -9 +9 @@
+-@objc(GhosttyScriptMouseScrollCommand)
++@objc(YENScriptMouseScrollCommand)
+@@ -46 +46 @@
+-        let momentum: Ghostty.Input.Momentum
++        let momentum: YEN.Input.Momentum
+@@ -62 +62 @@
+-        let scrollEvent = Ghostty.Input.MouseScrollEvent(
++        let scrollEvent = YEN.Input.MouseScrollEvent(

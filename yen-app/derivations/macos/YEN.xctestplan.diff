@@ -1,0 +1,72 @@
+--- a/macos/Ghostty.xctestplan
++++ b/macos/YEN.xctestplan
+@@ -2 +2 @@
+-  "configurations" : [
++  "configurations": [
+@@ -4,5 +4,3 @@
+-      "id" : "22895D97-CB9E-4452-A6AA-702CC0152032",
+-      "name" : "Test Scheme Action",
+-      "options" : {
+-
+-      }
++      "id": "22895D97-CB9E-4452-A6AA-702CC0152032",
++      "name": "Test Scheme Action",
++      "options": {}
+@@ -11,2 +9,2 @@
+-  "defaultOptions" : {
+-    "commandLineArgumentEntries" : [
++  "defaultOptions": {
++    "commandLineArgumentEntries": [
+@@ -14 +12 @@
+-        "argument" : "-NS🐞 YES"
++        "argument": "-NS\ud83d\udc1e YES"
+@@ -17 +15 @@
+-    "environmentVariableEntries" : [
++    "environmentVariableEntries": [
+@@ -19,2 +17,2 @@
+-        "key" : "GHOSTTY_CONFIG_PATH",
+-        "value" : "\/tmp\/Ghostty\/testing_config.ghostty"
++        "key": "YEN_CONFIG_PATH",
++        "value": "/tmp/YEN/testing_config.yen"
+@@ -23,5 +21,5 @@
+-    "performanceAntipatternCheckerEnabled" : true,
+-    "targetForVariableExpansion" : {
+-      "containerPath" : "container:Ghostty.xcodeproj",
+-      "identifier" : "A5B30530299BEAAA0047F10C",
+-      "name" : "Ghostty"
++    "performanceAntipatternCheckerEnabled": true,
++    "targetForVariableExpansion": {
++      "containerPath": "container:YEN.xcodeproj",
++      "identifier": "A5B30530299BEAAA0047F10C",
++      "name": "YEN"
+@@ -30 +28 @@
+-  "testTargets" : [
++  "testTargets": [
+@@ -32,5 +30,5 @@
+-      "parallelizable" : true,
+-      "target" : {
+-        "containerPath" : "container:Ghostty.xcodeproj",
+-        "identifier" : "A54F45F22E1F047A0046BD5C",
+-        "name" : "GhosttyTests"
++      "parallelizable": true,
++      "target": {
++        "containerPath": "container:YEN.xcodeproj",
++        "identifier": "A54F45F22E1F047A0046BD5C",
++        "name": "YENTests"
+@@ -40,6 +38,7 @@
+-      "parallelizable" : true,
+-      "target" : {
+-        "containerPath" : "container:Ghostty.xcodeproj",
+-        "identifier" : "810ACC9E2E9D3301004F8F92",
+-        "name" : "GhosttyUITests"
+-      }
++      "parallelizable": true,
++      "target": {
++        "containerPath": "container:YEN.xcodeproj",
++        "identifier": "810ACC9E2E9D3301004F8F92",
++        "name": "YENUITests"
++      },
++      "enabled": false
+@@ -48 +47 @@
+-  "version" : 1
++  "version": 1

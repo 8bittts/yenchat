@@ -1,0 +1,5 @@
+--- a/macos/Sources/App/CommandLineOpenFileFilter.swift
++++ b/macos/Sources/App/CommandLineOpenFileFilter.swift
+@@ -26 +26 @@
+-        // Ghostty treats every argument following `-e` as part of the child
++        // YEN treats every argument following `-e` as part of the child

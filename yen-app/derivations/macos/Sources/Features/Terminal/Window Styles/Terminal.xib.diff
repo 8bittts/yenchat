@@ -1,0 +1,8 @@
+--- a/macos/Sources/Features/Terminal/Window Styles/Terminal.xib
++++ b/macos/Sources/Features/Terminal/Window Styles/Terminal.xib
+@@ -9 +9 @@
+-        <customObject id="-2" userLabel="File's Owner" customClass="TerminalController" customModule="Ghostty" customModuleProvider="target">
++        <customObject id="-2" userLabel="File's Owner" customClass="TerminalController" customModule="YEN" customModuleProvider="target">
+@@ -16 +16 @@
+-        <window title="👻 Ghostty" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" animationBehavior="default" id="QvC-M9-y7g" customClass="TerminalWindow" customModule="Ghostty" customModuleProvider="target">
++        <window title="YEN" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" animationBehavior="default" id="QvC-M9-y7g" customClass="TerminalWindow" customModule="YEN" customModuleProvider="target">

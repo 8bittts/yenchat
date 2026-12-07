@@ -1,0 +1,34 @@
+--- a/macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift
++++ b/macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift
+@@ -3 +3 @@
+-/// Handler for the `send key` AppleScript command defined in `Ghostty.sdef`.
++/// Handler for the `send key` AppleScript command defined in `YEN.sdef`.
+@@ -6 +6 @@
+-/// specifies `class="GhosttyScriptKeyEventCommand"`. The runtime calls
++/// specifies `class="YENScriptKeyEventCommand"`. The runtime calls
+@@ -9 +9 @@
+-@objc(GhosttyScriptKeyEventCommand)
++@objc(YENScriptKeyEventCommand)
+@@ -32 +32 @@
+-        let keyEvent: Ghostty.Input.KeyEvent
++        let keyEvent: YEN.Input.KeyEvent
+@@ -81,2 +81,2 @@
+-        translationMods: (Ghostty.Input.Mods) -> Ghostty.Input.Mods = { $0 },
+-    ) throws -> Ghostty.Input.KeyEvent {
++        translationMods: (YEN.Input.Mods) -> YEN.Input.Mods = { $0 },
++    ) throws -> YEN.Input.KeyEvent {
+@@ -87 +87 @@
+-        guard let key = Ghostty.Input.Key(rawValue: keyName) else {
++        guard let key = YEN.Input.Key(rawValue: keyName) else {
+@@ -91 +91 @@
+-        let action: Ghostty.Input.Action
++        let action: YEN.Input.Action
+@@ -102 +102 @@
+-        let mods: Ghostty.Input.Mods
++        let mods: YEN.Input.Mods
+@@ -104 +104 @@
+-            guard let parsed = Ghostty.Input.Mods(scriptModifiers: modsString) else {
++            guard let parsed = YEN.Input.Mods(scriptModifiers: modsString) else {
+@@ -112 +112 @@
+-        return Ghostty.Input.KeyEvent(
++        return YEN.Input.KeyEvent(

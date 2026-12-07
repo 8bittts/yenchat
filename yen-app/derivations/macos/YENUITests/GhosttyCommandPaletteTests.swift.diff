@@ -1,0 +1,16 @@
+--- a/macos/GhosttyUITests/GhosttyCommandPaletteTests.swift
++++ b/macos/YENUITests/GhosttyCommandPaletteTests.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyCommandPaletteTests.swift
+-//  Ghostty
++//  YENCommandPaletteTests.swift
++//  YEN
+@@ -10 +10 @@
+-final class GhosttyCommandPaletteTests: GhosttyCustomConfigCase {
++final class YENCommandPaletteTests: YENCustomConfigCase {
+@@ -12 +12 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -66 +66 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()

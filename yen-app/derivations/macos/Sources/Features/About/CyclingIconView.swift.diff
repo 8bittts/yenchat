@@ -1,0 +1,17 @@
+--- a/macos/Sources/Features/About/CyclingIconView.swift
++++ b/macos/Sources/Features/About/CyclingIconView.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -5 +5 @@
+-/// A view that cycles through Ghostty's official icon variants.
++/// A view that cycles through YEN's official icon variants.
+@@ -29 +29 @@
+-        .accessibilityLabel("Ghostty Application Icon")
++        .accessibilityLabel("YEN Application Icon")
+@@ -34 +34 @@
+-    private func iconView(for icon: Ghostty.MacOSIcon?) -> some View {
++    private func iconView(for icon: YEN.MacOSIcon?) -> some View {
+@@ -37 +37 @@
+-        case nil: ghosttyIconImage()
++        case nil: yenIconImage()

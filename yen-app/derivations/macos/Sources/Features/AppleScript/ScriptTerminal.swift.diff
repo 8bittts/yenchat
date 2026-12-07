@@ -1,0 +1,31 @@
+--- a/macos/Sources/Features/AppleScript/ScriptTerminal.swift
++++ b/macos/Sources/Features/AppleScript/ScriptTerminal.swift
+@@ -3 +3 @@
+-/// AppleScript-facing wrapper around a live Ghostty terminal surface.
++/// AppleScript-facing wrapper around a live YEN terminal surface.
+@@ -9,2 +9,2 @@
+-/// Mapping from `Ghostty.sdef`:
+-/// - `class terminal` -> this class (`@objc(GhosttyAppleScriptTerminal)`).
++/// Mapping from `YEN.sdef`:
++/// - `class terminal` -> this class (`@objc(YENAppleScriptTerminal)`).
+@@ -21 +21 @@
+-@objc(GhosttyScriptTerminal)
++@objc(YENScriptTerminal)
+@@ -26 +26 @@
+-    weak var surfaceView: Ghostty.SurfaceView?
++    weak var surfaceView: YEN.SurfaceView?
+@@ -28 +28 @@
+-    init(surfaceView: Ghostty.SurfaceView) {
++    init(surfaceView: YEN.SurfaceView) {
+@@ -119 +119 @@
+-        let baseConfig: Ghostty.SurfaceConfiguration?
++        let baseConfig: YEN.SurfaceConfiguration?
+@@ -122 +122 @@
+-                baseConfig = try Ghostty.SurfaceConfiguration(scriptRecord: scriptRecord)
++                baseConfig = try YEN.SurfaceConfiguration(scriptRecord: scriptRecord)
+@@ -213 +213 @@
+-/// Converts four-character codes from the `split direction` enumeration in `Ghostty.sdef`
++/// Converts four-character codes from the `split direction` enumeration in `YEN.sdef`
+@@ -231 +231 @@
+-    var splitDirection: SplitTree<Ghostty.SurfaceView>.NewDirection {
++    var splitDirection: SplitTree<YEN.SurfaceView>.NewDirection {

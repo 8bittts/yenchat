@@ -1,0 +1,21 @@
+--- a/macos/Sources/Ghostty/Surface View/SurfaceDragSource.swift
++++ b/macos/Sources/YEN/Surface View/SurfaceDragSource.swift
+@@ -4 +4 @@
+-extension Ghostty {
++extension YEN {
+@@ -123 +123,2 @@
+-            // Don't call super - the drag will be initiated in mouseDragged.
++            // Focus on a plain press while preserving the native drag source.
++            if let surfaceView { window?.makeFirstResponder(surfaceView) }
+@@ -247 +248 @@
+-                        name: .ghosttySurfaceDragEndedNoTarget,
++                        name: .yenSurfaceDragEndedNoTarget,
+@@ -249 +250 @@
+-                        userInfo: [Foundation.Notification.Name.ghosttySurfaceDragEndedNoTargetPointKey: screenPoint]
++                        userInfo: [Foundation.Notification.Name.yenSurfaceDragEndedNoTargetPointKey: screenPoint]
+@@ -264 +265 @@
+-    static let ghosttySurfaceDragEndedNoTarget = Notification.Name("ghosttySurfaceDragEndedNoTarget")
++    static let yenSurfaceDragEndedNoTarget = Notification.Name("yenSurfaceDragEndedNoTarget")
+@@ -267 +268 @@
+-    static let ghosttySurfaceDragEndedNoTargetPointKey = "endedAtPoint"
++    static let yenSurfaceDragEndedNoTargetPointKey = "endedAtPoint"

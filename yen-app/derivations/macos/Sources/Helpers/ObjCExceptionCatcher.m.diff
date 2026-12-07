@@ -1,0 +1,20 @@
+--- a/macos/Sources/Helpers/ObjCExceptionCatcher.m
++++ b/macos/Sources/Helpers/ObjCExceptionCatcher.m
+@@ -5 +5 @@
+-static NSError *GhosttyErrorFromException(NSException *exception, NSInteger code) {
++static NSError *YENErrorFromException(NSException *exception, NSInteger code) {
+@@ -7 +7 @@
+-    return [NSError errorWithDomain:@"Ghostty.ObjCException"
++    return [NSError errorWithDomain:@"YEN.ObjCException"
+@@ -15 +15 @@
+-BOOL GhosttyAddTabbedWindowSafely(
++BOOL YENAddTabbedWindowSafely(
+@@ -31 +31 @@
+-            *error = GhosttyErrorFromException(exception, 1);
++            *error = YENErrorFromException(exception, 1);
+@@ -38 +38 @@
+-BOOL GhosttyShowWindowSafely(
++BOOL YENShowWindowSafely(
+@@ -51 +51 @@
+-            *error = GhosttyErrorFromException(exception, 2);
++            *error = YENErrorFromException(exception, 2);

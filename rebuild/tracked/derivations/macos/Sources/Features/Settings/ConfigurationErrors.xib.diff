@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/Settings/ConfigurationErrors.xib
++++ b/macos/Sources/Features/Settings/ConfigurationErrors.xib
+@@ -9 +9 @@
+-        <customObject id="-2" userLabel="File's Owner" customClass="ConfigurationErrorsController" customModule="Ghostty" customModuleProvider="target">
++        <customObject id="-2" userLabel="File's Owner" customClass="ConfigurationErrorsController" customModule="YEN" customModuleProvider="target">

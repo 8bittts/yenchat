@@ -1,0 +1,28 @@
+--- a/macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift
++++ b/macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift
+@@ -4 +4 @@
+-@testable import Ghostty
++@testable import YEN
+@@ -8 +8 @@
+-/// `Ghostty.Input.KeyEvent` delivered to the surface.
++/// `YEN.Input.KeyEvent` delivered to the surface.
+@@ -23,2 +23,2 @@
+-        translationMods: (Ghostty.Input.Mods) -> Ghostty.Input.Mods = { $0 },
+-    ) throws -> Ghostty.Input.KeyEvent {
++        translationMods: (YEN.Input.Mods) -> YEN.Input.Mods = { $0 },
++    ) throws -> YEN.Input.KeyEvent {
+@@ -59 +59 @@
+-            ("shift", Ghostty.Input.Mods.shift),
++            ("shift", YEN.Input.Mods.shift),
+@@ -67 +67 @@
+-        ] as [(String, Ghostty.Input.Mods)]
++        ] as [(String, YEN.Input.Mods)]
+@@ -69 +69 @@
+-    func parsesModifiers(string: String, expected: Ghostty.Input.Mods) throws {
++    func parsesModifiers(string: String, expected: YEN.Input.Mods) throws {
+@@ -174 +174 @@
+-        Ghostty.Input.Key.enter, .escape, .tab, .backspace, .arrowUp, .f1,
++        YEN.Input.Key.enter, .escape, .tab, .backspace, .arrowUp, .f1,
+@@ -177 +177 @@
+-    func functionalKeysCarryNoTextOrCodepoint(key: Ghostty.Input.Key) throws {
++    func functionalKeysCarryNoTextOrCodepoint(key: YEN.Input.Key) throws {

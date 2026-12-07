@@ -1,0 +1,7 @@
+--- a/macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift
+@@ -9,2 +9,2 @@
+-    /// Initialize a desired NSAppearance for the Ghostty configuration.
+-    convenience init?(ghosttyConfig config: Ghostty.Config) {
++    /// Initialize a desired NSAppearance for the YEN configuration.
++    convenience init?(yenConfig config: YEN.Config) {

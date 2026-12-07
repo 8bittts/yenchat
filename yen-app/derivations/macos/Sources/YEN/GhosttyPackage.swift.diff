@@ -1,0 +1,275 @@
+--- a/macos/Sources/Ghostty/GhosttyPackage.swift
++++ b/macos/Sources/YEN/GhosttyPackage.swift
+@@ -3 +3 @@
+-import GhosttyKit
++import YENKit
+@@ -7 +7 @@
+-extension Ghostty {
++extension YEN {
+@@ -9 +9 @@
+-    static let userNotificationCategory = "com.mitchellh.ghostty.userNotification"
++    static let userNotificationCategory = "com.yenchat.yen.userNotification"
+@@ -12 +12 @@
+-    static let userNotificationActionShow = "com.mitchellh.ghostty.userNotification.Show"
++    static let userNotificationActionShow = "com.yenchat.yen.userNotification.Show"
+@@ -17 +17 @@
+-extension Ghostty {
++extension YEN {
+@@ -19 +19 @@
+-        var mode: ghostty_build_mode_e
++        var mode: yen_build_mode_e
+@@ -24 +24 @@
+-        let raw = ghostty_info()
++        let raw = yen_info()
+@@ -37 +37 @@
+-extension Ghostty {
++extension YEN {
+@@ -47 +47 @@
+-        guard let envValue = ProcessInfo.processInfo.environment["GHOSTTY_MAC_LAUNCH_SOURCE"] else {
++        guard let envValue = ProcessInfo.processInfo.environment["YEN_MAC_LAUNCH_SOURCE"] else {
+@@ -60 +60 @@
+-extension Ghostty {
++extension YEN {
+@@ -62 +62 @@
+-        private let cString: ghostty_string_s
++        private let cString: yen_string_s
+@@ -64 +64 @@
+-        init(_ c: ghostty_string_s) {
++        init(_ c: yen_string_s) {
+@@ -75 +75 @@
+-            ghostty_string_free(cString)
++            yen_string_free(cString)
+@@ -80 +80 @@
+-extension Ghostty {
++extension YEN {
+@@ -86 +86 @@
+-        static func from(_ c: ghostty_action_float_window_e) -> Self? {
++        static func from(_ c: yen_action_float_window_e) -> Self? {
+@@ -88 +88 @@
+-            case GHOSTTY_FLOAT_WINDOW_ON:
++            case YEN_FLOAT_WINDOW_ON:
+@@ -91 +91 @@
+-            case GHOSTTY_FLOAT_WINDOW_OFF:
++            case YEN_FLOAT_WINDOW_OFF:
+@@ -94 +94 @@
+-            case GHOSTTY_FLOAT_WINDOW_TOGGLE:
++            case YEN_FLOAT_WINDOW_TOGGLE:
+@@ -108 +108 @@
+-        static func from(_ c: ghostty_action_secure_input_e) -> Self? {
++        static func from(_ c: yen_action_secure_input_e) -> Self? {
+@@ -110 +110 @@
+-            case GHOSTTY_SECURE_INPUT_ON:
++            case YEN_SECURE_INPUT_ON:
+@@ -113 +113 @@
+-            case GHOSTTY_SECURE_INPUT_OFF:
++            case YEN_SECURE_INPUT_OFF:
+@@ -116 +116 @@
+-            case GHOSTTY_SECURE_INPUT_TOGGLE:
++            case YEN_SECURE_INPUT_TOGGLE:
+@@ -129,2 +129,2 @@
+-        /// Initialize from a Ghostty API enum.
+-        static func from(direction: ghostty_action_goto_split_e) -> Self? {
++        /// Initialize from a YEN API enum.
++        static func from(direction: yen_action_goto_split_e) -> Self? {
+@@ -132 +132 @@
+-            case GHOSTTY_GOTO_SPLIT_PREVIOUS:
++            case YEN_GOTO_SPLIT_PREVIOUS:
+@@ -135 +135 @@
+-            case GHOSTTY_GOTO_SPLIT_NEXT:
++            case YEN_GOTO_SPLIT_NEXT:
+@@ -138 +138 @@
+-            case GHOSTTY_GOTO_SPLIT_UP:
++            case YEN_GOTO_SPLIT_UP:
+@@ -141 +141 @@
+-            case GHOSTTY_GOTO_SPLIT_DOWN:
++            case YEN_GOTO_SPLIT_DOWN:
+@@ -144 +144 @@
+-            case GHOSTTY_GOTO_SPLIT_LEFT:
++            case YEN_GOTO_SPLIT_LEFT:
+@@ -147 +147 @@
+-            case GHOSTTY_GOTO_SPLIT_RIGHT:
++            case YEN_GOTO_SPLIT_RIGHT:
+@@ -155 +155 @@
+-        func toNative() -> ghostty_action_goto_split_e {
++        func toNative() -> yen_action_goto_split_e {
+@@ -158 +158 @@
+-                return GHOSTTY_GOTO_SPLIT_PREVIOUS
++                return YEN_GOTO_SPLIT_PREVIOUS
+@@ -161 +161 @@
+-                return GHOSTTY_GOTO_SPLIT_NEXT
++                return YEN_GOTO_SPLIT_NEXT
+@@ -164 +164 @@
+-                return GHOSTTY_GOTO_SPLIT_UP
++                return YEN_GOTO_SPLIT_UP
+@@ -167 +167 @@
+-                return GHOSTTY_GOTO_SPLIT_DOWN
++                return YEN_GOTO_SPLIT_DOWN
+@@ -170 +170 @@
+-                return GHOSTTY_GOTO_SPLIT_LEFT
++                return YEN_GOTO_SPLIT_LEFT
+@@ -173 +173 @@
+-                return GHOSTTY_GOTO_SPLIT_RIGHT
++                return YEN_GOTO_SPLIT_RIGHT
+@@ -182 +182 @@
+-        static func from(direction: ghostty_action_resize_split_direction_e) -> Self? {
++        static func from(direction: yen_action_resize_split_direction_e) -> Self? {
+@@ -184 +184 @@
+-            case GHOSTTY_RESIZE_SPLIT_UP:
++            case YEN_RESIZE_SPLIT_UP:
+@@ -186 +186 @@
+-            case GHOSTTY_RESIZE_SPLIT_DOWN:
++            case YEN_RESIZE_SPLIT_DOWN:
+@@ -188 +188 @@
+-            case GHOSTTY_RESIZE_SPLIT_LEFT:
++            case YEN_RESIZE_SPLIT_LEFT:
+@@ -190 +190 @@
+-            case GHOSTTY_RESIZE_SPLIT_RIGHT:
++            case YEN_RESIZE_SPLIT_RIGHT:
+@@ -197 +197 @@
+-        func toNative() -> ghostty_action_resize_split_direction_e {
++        func toNative() -> yen_action_resize_split_direction_e {
+@@ -200 +200 @@
+-                return GHOSTTY_RESIZE_SPLIT_UP
++                return YEN_RESIZE_SPLIT_UP
+@@ -202 +202 @@
+-                return GHOSTTY_RESIZE_SPLIT_DOWN
++                return YEN_RESIZE_SPLIT_DOWN
+@@ -204 +204 @@
+-                return GHOSTTY_RESIZE_SPLIT_LEFT
++                return YEN_RESIZE_SPLIT_LEFT
+@@ -206 +206 @@
+-                return GHOSTTY_RESIZE_SPLIT_RIGHT
++                return YEN_RESIZE_SPLIT_RIGHT
+@@ -214 +214 @@
+-extension Ghostty.SplitFocusDirection {
++extension YEN.SplitFocusDirection {
+@@ -239 +239 @@
+-extension Ghostty {
++extension YEN {
+@@ -249 +249 @@
+-        static func from(content: ghostty_clipboard_content_s) -> ClipboardContent {
++        static func from(content: yen_clipboard_content_s) -> ClipboardContent {
+@@ -280,2 +280,2 @@
+-    static let ghosttyConfigDidChange = Notification.Name("com.mitchellh.ghostty.configDidChange")
+-    static let GhosttyConfigChangeKey = ghosttyConfigDidChange.rawValue
++    static let yenConfigDidChange = Notification.Name("com.yenchat.yen.configDidChange")
++    static let YENConfigChangeKey = yenConfigDidChange.rawValue
+@@ -284,2 +284,2 @@
+-    static let ghosttyColorDidChange = Notification.Name("com.mitchellh.ghostty.ghosttyColorDidChange")
+-    static let GhosttyColorChangeKey = ghosttyColorDidChange.rawValue
++    static let yenColorDidChange = Notification.Name("com.yenchat.yen.yenColorDidChange")
++    static let YENColorChangeKey = yenColorDidChange.rawValue
+@@ -288,2 +288,2 @@
+-    static let ghosttyMoveTab = Notification.Name("com.mitchellh.ghostty.moveTab")
+-    static let GhosttyMoveTabKey = ghosttyMoveTab.rawValue
++    static let yenMoveTab = Notification.Name("com.yenchat.yen.moveTab")
++    static let YENMoveTabKey = yenMoveTab.rawValue
+@@ -292 +292 @@
+-    static let ghosttyCloseTab = Notification.Name("com.mitchellh.ghostty.closeTab")
++    static let yenCloseTab = Notification.Name("com.yenchat.yen.closeTab")
+@@ -295 +295 @@
+-    static let ghosttyCloseOtherTabs = Notification.Name("com.mitchellh.ghostty.closeOtherTabs")
++    static let yenCloseOtherTabs = Notification.Name("com.yenchat.yen.closeOtherTabs")
+@@ -298 +298 @@
+-    static let ghosttyCloseTabsOnTheRight = Notification.Name("com.mitchellh.ghostty.closeTabsOnTheRight")
++    static let yenCloseTabsOnTheRight = Notification.Name("com.yenchat.yen.closeTabsOnTheRight")
+@@ -301 +301 @@
+-    static let ghosttyCloseWindow = Notification.Name("com.mitchellh.ghostty.closeWindow")
++    static let yenCloseWindow = Notification.Name("com.yenchat.yen.closeWindow")
+@@ -304 +304 @@
+-    static let ghosttyResetWindowSize = Notification.Name("com.mitchellh.ghostty.resetWindowSize")
++    static let yenResetWindowSize = Notification.Name("com.yenchat.yen.resetWindowSize")
+@@ -307 +307 @@
+-    static let ghosttyBellDidRing = Notification.Name("com.mitchellh.ghostty.ghosttyBellDidRing")
++    static let yenBellDidRing = Notification.Name("com.yenchat.yen.yenBellDidRing")
+@@ -310 +310 @@
+-    static let ghosttySelectionDidChange = Notification.Name("com.mitchellh.ghostty.ghosttySelectionDidChange")
++    static let yenSelectionDidChange = Notification.Name("com.yenchat.yen.yenSelectionDidChange")
+@@ -313,3 +313,3 @@
+-    static let ghosttyDidChangeReadonly = Notification.Name("com.mitchellh.ghostty.didChangeReadonly")
+-    static let ReadonlyKey = ghosttyDidChangeReadonly.rawValue + ".readonly"
+-    static let ghosttyCommandPaletteDidToggle = Notification.Name("com.mitchellh.ghostty.commandPaletteDidToggle")
++    static let yenDidChangeReadonly = Notification.Name("com.yenchat.yen.didChangeReadonly")
++    static let ReadonlyKey = yenDidChangeReadonly.rawValue + ".readonly"
++    static let yenCommandPaletteDidToggle = Notification.Name("com.yenchat.yen.commandPaletteDidToggle")
+@@ -318 +318 @@
+-    static let ghosttyMaximizeDidToggle = Notification.Name("com.mitchellh.ghostty.maximizeDidToggle")
++    static let yenMaximizeDidToggle = Notification.Name("com.yenchat.yen.maximizeDidToggle")
+@@ -321,2 +321,2 @@
+-    static let ghosttyDidUpdateScrollbar = Notification.Name("com.mitchellh.ghostty.didUpdateScrollbar")
+-    static let ScrollbarKey = ghosttyDidUpdateScrollbar.rawValue + ".scrollbar"
++    static let yenDidUpdateScrollbar = Notification.Name("com.yenchat.yen.didUpdateScrollbar")
++    static let ScrollbarKey = yenDidUpdateScrollbar.rawValue + ".scrollbar"
+@@ -325 +325 @@
+-    static let ghosttySearchFocus = Notification.Name("com.mitchellh.ghostty.searchFocus")
++    static let yenSearchFocus = Notification.Name("com.yenchat.yen.searchFocus")
+@@ -330 +330 @@
+-extension Ghostty.Notification {
++extension YEN.Notification {
+@@ -332 +332 @@
+-    static let NewSurfaceConfigKey = "com.mitchellh.ghostty.newSurfaceConfig"
++    static let NewSurfaceConfigKey = "com.yenchat.yen.newSurfaceConfig"
+@@ -336 +336 @@
+-    static let ghosttyNewSplit = Notification.Name("com.mitchellh.ghostty.newSplit")
++    static let yenNewSplit = Notification.Name("com.yenchat.yen.newSplit")
+@@ -339 +339 @@
+-    static let ghosttyCloseSurface = Notification.Name("com.mitchellh.ghostty.closeSurface")
++    static let yenCloseSurface = Notification.Name("com.yenchat.yen.closeSurface")
+@@ -342,2 +342,2 @@
+-    static let ghosttyFocusSplit = Notification.Name("com.mitchellh.ghostty.focusSplit")
+-    static let SplitDirectionKey = ghosttyFocusSplit.rawValue
++    static let yenFocusSplit = Notification.Name("com.yenchat.yen.focusSplit")
++    static let SplitDirectionKey = yenFocusSplit.rawValue
+@@ -346,2 +346,2 @@
+-    static let ghosttyGotoTab = Notification.Name("com.mitchellh.ghostty.gotoTab")
+-    static let GotoTabKey = ghosttyGotoTab.rawValue
++    static let yenGotoTab = Notification.Name("com.yenchat.yen.gotoTab")
++    static let GotoTabKey = yenGotoTab.rawValue
+@@ -350 +350 @@
+-    static let ghosttyNewTab = Notification.Name("com.mitchellh.ghostty.newTab")
++    static let yenNewTab = Notification.Name("com.yenchat.yen.newTab")
+@@ -353 +353 @@
+-    static let ghosttyNewWindow = Notification.Name("com.mitchellh.ghostty.newWindow")
++    static let yenNewWindow = Notification.Name("com.yenchat.yen.newWindow")
+@@ -356 +356 @@
+-    static let ghosttyPresentTerminal = Notification.Name("com.mitchellh.ghostty.presentTerminal")
++    static let yenPresentTerminal = Notification.Name("com.yenchat.yen.presentTerminal")
+@@ -359,2 +359,2 @@
+-    static let ghosttyToggleFullscreen = Notification.Name("com.mitchellh.ghostty.toggleFullscreen")
+-    static let FullscreenModeKey = ghosttyToggleFullscreen.rawValue
++    static let yenToggleFullscreen = Notification.Name("com.yenchat.yen.toggleFullscreen")
++    static let FullscreenModeKey = yenToggleFullscreen.rawValue
+@@ -363 +363 @@
+-    static let didToggleSplitZoom = Notification.Name("com.mitchellh.ghostty.didToggleSplitZoom")
++    static let didToggleSplitZoom = Notification.Name("com.yenchat.yen.didToggleSplitZoom")
+@@ -366,2 +366,2 @@
+-    static let didReceiveInitialWindowFrame = Notification.Name("com.mitchellh.ghostty.didReceiveInitialWindowFrame")
+-    static let FrameKey = "com.mitchellh.ghostty.frame"
++    static let didReceiveInitialWindowFrame = Notification.Name("com.yenchat.yen.didReceiveInitialWindowFrame")
++    static let FrameKey = "com.yenchat.yen.frame"
+@@ -370 +370 @@
+-    static let inspectorNeedsDisplay = Notification.Name("com.mitchellh.ghostty.inspectorNeedsDisplay")
++    static let inspectorNeedsDisplay = Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
+@@ -373 +373 @@
+-    static let didControlInspector = Notification.Name("com.mitchellh.ghostty.didControlInspector")
++    static let didControlInspector = Notification.Name("com.yenchat.yen.didControlInspector")
+@@ -376 +376 @@
+-    static let didResizeSplit = Notification.Name("com.mitchellh.ghostty.didResizeSplit")
++    static let didResizeSplit = Notification.Name("com.yenchat.yen.didResizeSplit")
+@@ -381 +381 @@
+-    static let didEqualizeSplits = Notification.Name("com.mitchellh.ghostty.didEqualizeSplits")
++    static let didEqualizeSplits = Notification.Name("com.yenchat.yen.didEqualizeSplits")
+@@ -384 +384 @@
+-    static let didUpdateRendererHealth = Notification.Name("com.mitchellh.ghostty.didUpdateRendererHealth")
++    static let didUpdateRendererHealth = Notification.Name("com.yenchat.yen.didUpdateRendererHealth")
+@@ -387,2 +387,2 @@
+-    static let didContinueKeySequence = Notification.Name("com.mitchellh.ghostty.didContinueKeySequence")
+-    static let didEndKeySequence = Notification.Name("com.mitchellh.ghostty.didEndKeySequence")
++    static let didContinueKeySequence = Notification.Name("com.yenchat.yen.didContinueKeySequence")
++    static let didEndKeySequence = Notification.Name("com.yenchat.yen.didEndKeySequence")
+@@ -392 +392 @@
+-    static let didChangeKeyTable = Notification.Name("com.mitchellh.ghostty.didChangeKeyTable")
++    static let didChangeKeyTable = Notification.Name("com.yenchat.yen.didChangeKeyTable")
+@@ -397 +397 @@
+-extension ghostty_input_key_e: @retroactive Hashable {}
++extension yen_input_key_e: @retroactive Hashable {}

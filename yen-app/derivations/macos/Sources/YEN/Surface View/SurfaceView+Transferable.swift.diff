@@ -1,0 +1,19 @@
+--- a/macos/Sources/Ghostty/Surface View/SurfaceView+Transferable.swift
++++ b/macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift
+@@ -6 +6 @@
+-extension Ghostty.SurfaceView: Transferable {
++extension YEN.SurfaceView: Transferable {
+@@ -8 +8 @@
+-        DataRepresentation(contentType: .ghosttySurfaceId) { surface in
++        DataRepresentation(contentType: .yenSurfaceId) { surface in
+@@ -33,2 +33,2 @@
+-        guard let del = NSApp.delegate as? Ghostty.Delegate else { return nil }
+-        return del.ghosttySurface(id: uuid) as? Self
++        guard let del = NSApp.delegate as? YEN.Delegate else { return nil }
++        return del.yenSurface(id: uuid) as? Self
+@@ -41 +41 @@
+-    static let ghosttySurfaceId = UTType(exportedAs: "com.mitchellh.ghosttySurfaceId")
++    static let yenSurfaceId = UTType(exportedAs: "com.yenchat.yenSurfaceId")
+@@ -46 +46 @@
+-    static let ghosttySurfaceId = NSPasteboard.PasteboardType(UTType.ghosttySurfaceId.identifier)
++    static let yenSurfaceId = NSPasteboard.PasteboardType(UTType.yenSurfaceId.identifier)

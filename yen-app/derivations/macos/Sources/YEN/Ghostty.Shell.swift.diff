@@ -1,0 +1,25 @@
+--- a/macos/Sources/Ghostty/Ghostty.Shell.swift
++++ b/macos/Sources/YEN/Ghostty.Shell.swift
+@@ -1 +1 @@
+-extension Ghostty {
++extension YEN {
+@@ -33,5 +33,5 @@
+-        /// Ghostty.Shell.quote("notes.txt")    // notes.txt
+-        /// Ghostty.Shell.quote("my file.txt")  // 'my file.txt'
+-        /// Ghostty.Shell.quote("$HOME")        // '$HOME'
+-        /// Ghostty.Shell.quote("it's")         // 'it'"'"'s'
+-        /// Ghostty.Shell.quote("")             // ''
++        /// YEN.Shell.quote("notes.txt")    // notes.txt
++        /// YEN.Shell.quote("my file.txt")  // 'my file.txt'
++        /// YEN.Shell.quote("$HOME")        // '$HOME'
++        /// YEN.Shell.quote("it's")         // 'it'"'"'s'
++        /// YEN.Shell.quote("")             // ''
+@@ -74 +74 @@
+-        /// let input = "\(Ghostty.Shell.quote(path)); exit\n"
++        /// let input = "\(YEN.Shell.quote(path)); exit\n"
+@@ -85 +85 @@
+-        /// guard !Ghostty.Shell.containsControlCharacters(path) else {
++        /// guard !YEN.Shell.containsControlCharacters(path) else {
+@@ -89 +89 @@
+-        /// config.initialInput = "\(Ghostty.Shell.quote(path)); exit\n"
++        /// config.initialInput = "\(YEN.Shell.quote(path)); exit\n"

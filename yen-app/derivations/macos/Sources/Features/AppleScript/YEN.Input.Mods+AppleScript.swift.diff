@@ -1,0 +1,7 @@
+--- a/macos/Sources/Features/AppleScript/Ghostty.Input.Mods+AppleScript.swift
++++ b/macos/Sources/Features/AppleScript/YEN.Input.Mods+AppleScript.swift
+@@ -1,2 +1,2 @@
+-extension Ghostty.Input.Mods {
+-    /// Parses a comma-separated modifier string into `Ghostty.Input.Mods`.
++extension YEN.Input.Mods {
++    /// Parses a comma-separated modifier string into `YEN.Input.Mods`.

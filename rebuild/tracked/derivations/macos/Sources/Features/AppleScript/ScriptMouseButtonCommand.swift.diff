@@ -1,0 +1,32 @@
+--- a/macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift
++++ b/macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift
+@@ -3 +3 @@
+-/// Handler for the `send mouse button` AppleScript command defined in `Ghostty.sdef`.
++/// Handler for the `send mouse button` AppleScript command defined in `YEN.sdef`.
+@@ -6 +6 @@
+-/// specifies `class="GhosttyScriptMouseButtonCommand"`. The runtime calls
++/// specifies `class="YENScriptMouseButtonCommand"`. The runtime calls
+@@ -9 +9 @@
+-@objc(GhosttyScriptMouseButtonCommand)
++@objc(YENScriptMouseButtonCommand)
+@@ -39 +39 @@
+-        let action: Ghostty.Input.MouseState
++        let action: YEN.Input.MouseState
+@@ -50 +50 @@
+-        let mods: Ghostty.Input.Mods
++        let mods: YEN.Input.Mods
+@@ -52 +52 @@
+-            guard let parsed = Ghostty.Input.Mods(scriptModifiers: modsString) else {
++            guard let parsed = YEN.Input.Mods(scriptModifiers: modsString) else {
+@@ -62 +62 @@
+-        let mouseEvent = Ghostty.Input.MouseButtonEvent(
++        let mouseEvent = YEN.Input.MouseButtonEvent(
+@@ -64 +64 @@
+-            button: button.ghosttyButton,
++            button: button.yenButton,
+@@ -73 +73 @@
+-/// Four-character codes matching the `mouse button` enumeration in `Ghostty.sdef`.
++/// Four-character codes matching the `mouse button` enumeration in `YEN.sdef`.
+@@ -88 +88 @@
+-    var ghosttyButton: Ghostty.Input.MouseButton {
++    var yenButton: YEN.Input.MouseButton {

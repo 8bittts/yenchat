@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalSpaceBehavior.swift
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalSpaceBehavior.swift
+@@ -8 +8 @@
+-    init?(fromGhosttyConfig string: String) {
++    init?(fromYENConfig string: String) {

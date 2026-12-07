@@ -1,0 +1,25 @@
+{
+	"artifact": "yen-terminal/ghostty/macos/YENKit.xcframework",
+	"files": [
+		{
+			"path": "Info.plist",
+			"sha256": "c1dadff9be3155eb1540051f191b07032e146a1a4a44dff2b50624f2313d194b",
+			"size": 761
+		},
+		{
+			"path": "macos-arm64/Headers/module.modulemap",
+			"sha256": "f3bc882710247f0e41d1341b9ba085a2c08acfdf0252e60886352617bd02a260",
+			"size": 256
+		},
+		{
+			"path": "macos-arm64/Headers/yen.h",
+			"sha256": "55bc3a9547d2aa8bb880f5eb2f8ebe8a80a04808deff9c6b14568269f3fc978f",
+			"size": 36233
+		},
+		{
+			"path": "macos-arm64/libyen-internal.a",
+			"sha256": "82674539fec19e31d3c2c86b0291e4c8fcb9c66328e2dc082450af82a1d16cb7",
+			"size": 151143704
+		}
+	]
+}

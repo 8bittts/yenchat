@@ -1,0 +1,18 @@
+--- a/macos/GhosttyUITests/GhosttyMouseStateTests.swift
++++ b/macos/YENUITests/GhosttyMouseStateTests.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyMouseStateTests.swift
+-//  Ghostty
++//  YENMouseStateTests.swift
++//  YEN
+@@ -10,2 +10,2 @@
+-final class GhosttyMouseStateTests: GhosttyCustomConfigCase {
+-    // https://github.com/ghostty-org/ghostty/pull/11276
++final class YENMouseStateTests: YENCustomConfigCase {
++    // https://github.com/yen-org/yen/pull/11276
+@@ -18 +18 @@
+-        let tmpFile = NSTemporaryDirectory() + "ghostty_test_dummy.txt"
++        let tmpFile = NSTemporaryDirectory() + "yen_test_dummy.txt"
+@@ -52 +52 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()

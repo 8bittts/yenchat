@@ -1,0 +1,54 @@
+--- a/macos/Sources/App/main.swift
++++ b/macos/Sources/App/main.swift
+@@ -3 +3 @@
+-import GhosttyKit
++import YENKit
+@@ -5 +5 @@
+-// Initialize Ghostty global state. We do this once right away because the
++// Initialize YEN global state. We do this once right away because the
+@@ -8,2 +8,26 @@
+-if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
+-    Ghostty.logger.critical("ghostty_init failed")
++let arguments = CommandLine.arguments
++var engineArguments: [UnsafeMutablePointer<CChar>?] = []
++var index = 0
++while index < arguments.count {
++    let argument = arguments[index]
++    if argument == "-e" || argument == "--" {
++        engineArguments.append(contentsOf: (index..<arguments.count).map { CommandLine.unsafeArgv[$0] })
++        break
++    }
++    // Foundation consumes single-dash defaults and leaves the original argv available to AppKit.
++    if argument.hasPrefix("-com.yenchat.yen."), argument != "-com.yenchat.yen.",
++       index + 1 < arguments.count, !arguments[index + 1].hasPrefix("-"),
++       !arguments[index + 1].hasPrefix("+") {
++        index += 2
++        continue
++    }
++    engineArguments.append(CommandLine.unsafeArgv[index])
++    index += 1
++}
++let engineCount = engineArguments.count
++engineArguments.append(nil)
++// The engine retains argv for configuration reloads. AppKit receives the original argv.
++let engineArgv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: engineArguments.count)
++engineArgv.initialize(from: engineArguments, count: engineArguments.count)
++defer { engineArgv.deallocate() }
++if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
+@@ -10,0 +35,2 @@
++    YEN.logger.critical("yen_init failed")
++
+@@ -12 +38 @@
+-    switch Ghostty.launchSource {
++    switch YEN.launchSource {
+@@ -16 +42 @@
+-            "Ghostty failed to initialize! If you're executing Ghostty from the command line\n" +
++            "YEN failed to initialize! If you're executing YEN from the command line\n" +
+@@ -19 +45 @@
+-            "View all available actions by running `ghostty +help`.\n")
++            "View all available actions by running `yen +help`.\n")
+@@ -30,2 +56,2 @@
+-// action is a command starting with a `+`, such as `ghostty +boo`.
+-ghostty_cli_try_action()
++// action is a command starting with a `+`, such as `yen +boo`.
++yen_cli_try_action()

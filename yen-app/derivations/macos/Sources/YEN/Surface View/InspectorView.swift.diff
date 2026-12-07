@@ -1,0 +1,113 @@
+--- a/macos/Sources/Ghostty/Surface View/InspectorView.swift
++++ b/macos/Sources/YEN/Surface View/InspectorView.swift
+@@ -4 +4 @@
+-import GhosttyKit
++import YENKit
+@@ -6 +6 @@
+-extension Ghostty {
++extension YEN {
+@@ -9 +9 @@
+-        @EnvironmentObject var ghostty: Ghostty.App
++        @EnvironmentObject var yen: YEN.App
+@@ -29 +29 @@
+-                    SplitView(.vertical, $split, dividerColor: ghostty.config.splitDividerColor, left: {
++                    SplitView(.vertical, $split, dividerColor: yen.config.splitDividerColor, left: {
+@@ -34 +34 @@
+-                            .focusedValue(\.ghosttySurfaceView, surfaceView)
++                            .focusedValue(\.yenSurfaceView, surfaceView)
+@@ -37 +37 @@
+-                        ghostty.splitEqualize(surface: surface)
++                        yen.splitEqualize(surface: surface)
+@@ -52 +52 @@
+-                    Ghostty.moveFocus(to: surfaceView)
++                    YEN.moveFocus(to: surfaceView)
+@@ -60 +60 @@
+-            guard let mode = modeAny as? ghostty_action_inspector_e else { return }
++            guard let mode = modeAny as? yen_action_inspector_e else { return }
+@@ -63 +63 @@
+-            case GHOSTTY_INSPECTOR_TOGGLE:
++            case YEN_INSPECTOR_TOGGLE:
+@@ -66 +66 @@
+-            case GHOSTTY_INSPECTOR_SHOW:
++            case YEN_INSPECTOR_SHOW:
+@@ -69 +69 @@
+-            case GHOSTTY_INSPECTOR_HIDE:
++            case YEN_INSPECTOR_HIDE:
+@@ -101 +101 @@
+-        private var inspector: Ghostty.Inspector? {
++        private var inspector: YEN.Inspector? {
+@@ -229,2 +229,2 @@
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
+-            inspector.mouseButton(GHOSTTY_MOUSE_PRESS, button: GHOSTTY_MOUSE_LEFT, mods: mods)
++            let mods = YEN.yenMods(event.modifierFlags)
++            inspector.mouseButton(YEN_MOUSE_PRESS, button: YEN_MOUSE_LEFT, mods: mods)
+@@ -235,2 +235,2 @@
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
+-            inspector.mouseButton(GHOSTTY_MOUSE_RELEASE, button: GHOSTTY_MOUSE_LEFT, mods: mods)
++            let mods = YEN.yenMods(event.modifierFlags)
++            inspector.mouseButton(YEN_MOUSE_RELEASE, button: YEN_MOUSE_LEFT, mods: mods)
+@@ -241,2 +241,2 @@
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
+-            inspector.mouseButton(GHOSTTY_MOUSE_PRESS, button: GHOSTTY_MOUSE_RIGHT, mods: mods)
++            let mods = YEN.yenMods(event.modifierFlags)
++            inspector.mouseButton(YEN_MOUSE_PRESS, button: YEN_MOUSE_RIGHT, mods: mods)
+@@ -247,2 +247,2 @@
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
+-            inspector.mouseButton(GHOSTTY_MOUSE_RELEASE, button: GHOSTTY_MOUSE_RIGHT, mods: mods)
++            let mods = YEN.yenMods(event.modifierFlags)
++            inspector.mouseButton(YEN_MOUSE_RELEASE, button: YEN_MOUSE_RIGHT, mods: mods)
+@@ -277 +277 @@
+-            var momentum: ghostty_input_mouse_momentum_e = GHOSTTY_MOUSE_MOMENTUM_NONE
++            var momentum: yen_input_mouse_momentum_e = YEN_MOUSE_MOMENTUM_NONE
+@@ -280,3 +280,3 @@
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_BEGAN
+-            case .stationary:
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_STATIONARY
++                momentum = YEN_MOUSE_MOMENTUM_BEGAN
++            case .stationary:
++                momentum = YEN_MOUSE_MOMENTUM_STATIONARY
+@@ -284 +284 @@
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_CHANGED
++                momentum = YEN_MOUSE_MOMENTUM_CHANGED
+@@ -286 +286 @@
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_ENDED
++                momentum = YEN_MOUSE_MOMENTUM_ENDED
+@@ -288 +288 @@
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_CANCELLED
++                momentum = YEN_MOUSE_MOMENTUM_CANCELLED
+@@ -290 +290 @@
+-                momentum = GHOSTTY_MOUSE_MOMENTUM_MAY_BEGIN
++                momentum = YEN_MOUSE_MOMENTUM_MAY_BEGIN
+@@ -302 +302 @@
+-            let action = event.isARepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS
++            let action = event.isARepeat ? YEN_ACTION_REPEAT : YEN_ACTION_PRESS
+@@ -308 +308 @@
+-            keyAction(GHOSTTY_ACTION_RELEASE, event: event)
++            keyAction(YEN_ACTION_RELEASE, event: event)
+@@ -314,5 +314,5 @@
+-            case 0x39: mod = GHOSTTY_MODS_CAPS.rawValue
+-            case 0x38, 0x3C: mod = GHOSTTY_MODS_SHIFT.rawValue
+-            case 0x3B, 0x3E: mod = GHOSTTY_MODS_CTRL.rawValue
+-            case 0x3A, 0x3D: mod = GHOSTTY_MODS_ALT.rawValue
+-            case 0x37, 0x36: mod = GHOSTTY_MODS_SUPER.rawValue
++            case 0x39: mod = YEN_MODS_CAPS.rawValue
++            case 0x38, 0x3C: mod = YEN_MODS_SHIFT.rawValue
++            case 0x3B, 0x3E: mod = YEN_MODS_CTRL.rawValue
++            case 0x3A, 0x3D: mod = YEN_MODS_ALT.rawValue
++            case 0x37, 0x36: mod = YEN_MODS_SUPER.rawValue
+@@ -324 +324 @@
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
++            let mods = YEN.yenMods(event.modifierFlags)
+@@ -327,2 +327,2 @@
+-            var action = GHOSTTY_ACTION_RELEASE
+-            if mods.rawValue & mod != 0 { action = GHOSTTY_ACTION_PRESS }
++            var action = YEN_ACTION_RELEASE
++            if mods.rawValue & mod != 0 { action = YEN_ACTION_PRESS }
+@@ -333 +333 @@
+-        private func keyAction(_ action: ghostty_input_action_e, event: NSEvent) {
++        private func keyAction(_ action: yen_input_action_e, event: NSEvent) {
+@@ -335,2 +335,2 @@
+-            guard let key = Ghostty.Input.Key(keyCode: event.keyCode) else { return }
+-            let mods = Ghostty.ghosttyMods(event.modifierFlags)
++            guard let key = YEN.Input.Key(keyCode: event.keyCode) else { return }
++            let mods = YEN.yenMods(event.modifierFlags)

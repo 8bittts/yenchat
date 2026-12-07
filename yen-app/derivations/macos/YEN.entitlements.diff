@@ -1,0 +1,14 @@
+--- a/macos/Ghostty.entitlements
++++ b/macos/YEN.entitlements
+@@ -9,8 +8,0 @@
+-	<key>com.apple.security.device.camera</key>
+-	<true/>
+-	<key>com.apple.security.personal-information.addressbook</key>
+-	<true/>
+-	<key>com.apple.security.personal-information.calendars</key>
+-	<true/>
+-	<key>com.apple.security.personal-information.location</key>
+-	<true/>
+@@ -18,0 +11,2 @@
++	<key>com.apple.security.personal-information.speech-recognition</key>
++	<true/>

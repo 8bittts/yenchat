@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/About/About.xib
++++ b/macos/Sources/Features/About/About.xib
+@@ -9 +9 @@
+-        <customObject id="-2" userLabel="File's Owner" customClass="AboutController" customModule="Ghostty" customModuleProvider="target">
++        <customObject id="-2" userLabel="File's Owner" customClass="AboutController" customModule="YEN" customModuleProvider="target">

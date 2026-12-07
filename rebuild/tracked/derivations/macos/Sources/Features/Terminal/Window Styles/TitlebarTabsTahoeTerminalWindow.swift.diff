@@ -1,0 +1,30 @@
+--- a/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift
++++ b/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift
+@@ -15,0 +16,2 @@
++    let workspaceTabs = WorkspaceTabStrip()
++
+@@ -55 +57 @@
+-    override func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
++    override func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
+@@ -178 +180 @@
+-            tabBarView.frame.size.height = newTabButton.frame.width
++            tabBarView.frame.size.height = max(newTabButton.frame.width, WorkspaceTabStrip.trackHeight)
+@@ -188 +190 @@
+-        case .visible: 70
++        case .visible: 80
+@@ -194,0 +197,2 @@
++
++        workspaceTabs.fit(clipView, to: tabGroup)
+@@ -198,3 +202,3 @@
+-            clipView.leftAnchor.constraint(equalTo: container.leftAnchor, constant: leftPadding),
+-            clipView.rightAnchor.constraint(equalTo: container.rightAnchor),
+-            clipView.topAnchor.constraint(equalTo: container.topAnchor, constant: 2),
++            WorkspaceTabStrip.start(clipView, at: container.leftAnchor, inset: leftPadding),
++            WorkspaceTabStrip.end(clipView, at: container.rightAnchor),
++            tabBarView.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+@@ -269 +273 @@
+-            // Fix: https://github.com/ghostty-org/ghostty/discussions/9027
++            // Fix: https://github.com/yen-org/yen/discussions/9027
+@@ -288 +292 @@
+-        @Published var title: String = "👻 Ghostty"
++        @Published var title: String = "YEN"

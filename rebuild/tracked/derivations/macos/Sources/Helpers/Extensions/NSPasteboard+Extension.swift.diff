@@ -1,0 +1,163 @@
+--- a/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -30,3 +30,3 @@
+-    /// The pasteboard to used for Ghostty selection.
+-    static var ghosttySelection: NSPasteboard = {
+-        NSPasteboard(name: .init("com.mitchellh.ghostty.selection"))
++    /// The pasteboard to used for YEN selection.
++    static var yenSelection: NSPasteboard = {
++        NSPasteboard(name: .init("com.yenchat.yen.selection"))
+@@ -34,0 +35,29 @@
++    private static let directImageFileTypes: [(type: NSPasteboard.PasteboardType, ext: String)] = [
++        (.png, "png"),
++        (.init(UTType.gif.identifier), "gif"),
++        (.init(UTType.jpeg.identifier), "jpg"),
++    ]
++    private static let opinionatedClipboardImageDirectoryName = "com.yenchat.yen.clipboard-images"
++    private static let opinionatedClipboardImagePrefix = "com.yenchat.yen.clipboard-image-"
++    private static let opinionatedClipboardImageMaximumAge: TimeInterval = 60 * 60 * 24
++
++    func hasOpinionatedStringContents() -> Bool {
++        if let urls = readObjects(forClasses: [NSURL.self]) as? [URL],
++           urls.contains(where: { url in
++            (try? url.checkResourceIsReachable()) == true
++        }) {
++            return true
++        }
++
++        if let string = self.string(forType: .string),
++           !string.isEmpty {
++            return true
++        }
++
++        if Self.directImageFileTypes.contains(where: { availableType(from: [$0.type]) != nil }) {
++            return true
++        }
++
++        return NSImage(pasteboard: self) != nil
++    }
++
+@@ -38,0 +68 @@
++    /// - Tries to materialize raw image clipboard contents as a temporary local file path.
+@@ -44,2 +74,3 @@
+-               fileURL.isFileURL {
+-                return Ghostty.Shell.escape(fileURL.path)
++               fileURL.isFileURL,
++               (try? fileURL.checkResourceIsReachable()) == true {
++                return YEN.Shell.escape(fileURL.path)
+@@ -51 +82,20 @@
+-        guard !strings.isEmpty else {
++        if !strings.isEmpty {
++            return strings.joined(separator: " ")
++        }
++
++        return clipboardImagePathContents()
++    }
++
++    private func clipboardImagePathContents() -> String? {
++        for candidate in Self.directImageFileTypes {
++            if let data = data(forType: candidate.type),
++               let path = Self.writeClipboardImageData(data, ext: candidate.ext) {
++                return YEN.Shell.escape(path)
++            }
++        }
++
++        guard let image = NSImage(pasteboard: self),
++              let tiffData = image.tiffRepresentation,
++              let bitmap = NSBitmapImageRep(data: tiffData),
++              let pngData = bitmap.representation(using: .png, properties: [:]),
++              let path = Self.writeClipboardImageData(pngData, ext: "png") else {
+@@ -54 +104,2 @@
+-        return strings.joined(separator: " ")
++
++        return YEN.Shell.escape(path)
+@@ -56,0 +108,57 @@
++    static func opinionatedClipboardImageDirectoryURL(
++        fileManager: FileManager = .default
++    ) throws -> URL {
++        let url = fileManager.temporaryDirectory
++            .appendingPathComponent(opinionatedClipboardImageDirectoryName, isDirectory: true)
++        try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
++        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
++        return url
++    }
++
++    private static func pruneStaleOpinionatedClipboardImageFiles(
++        fileManager: FileManager = .default,
++        now: Date = .init()
++    ) {
++        guard let rootURL = try? opinionatedClipboardImageDirectoryURL(fileManager: fileManager),
++              let urls = try? fileManager.contentsOfDirectory(
++                at: rootURL,
++                includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
++                options: [.skipsHiddenFiles]
++              ) else {
++            return
++        }
++
++        let cutoff = now.addingTimeInterval(-opinionatedClipboardImageMaximumAge)
++        for url in urls where url.lastPathComponent.hasPrefix(opinionatedClipboardImagePrefix) {
++            let values = try? url.resourceValues(
++                forKeys: [.contentModificationDateKey, .creationDateKey]
++            )
++            let referenceDate = values?.contentModificationDate ?? values?.creationDate ?? .distantFuture
++            if referenceDate < cutoff {
++                try? fileManager.removeItem(at: url)
++            }
++        }
++    }
++
++    private static func writeClipboardImageData(_ data: Data, ext: String) -> String? {
++        let fileManager = FileManager.default
++        pruneStaleOpinionatedClipboardImageFiles(fileManager: fileManager)
++
++        guard let rootURL = try? opinionatedClipboardImageDirectoryURL(fileManager: fileManager) else {
++            return nil
++        }
++
++        let url = rootURL
++            .appendingPathComponent("\(opinionatedClipboardImagePrefix)\(UUID().uuidString)")
++            .appendingPathExtension(ext)
++
++        do {
++            try data.write(to: url, options: .atomic)
++            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
++            return url.path
++        } catch {
++            try? fileManager.removeItem(at: url)
++            return nil
++        }
++    }
++
+@@ -58 +166 @@
+-    private var ghosttyFileURLs: [URL] {
++    private var yenFileURLs: [URL] {
+@@ -75 +183 @@
+-    func ghosttyData(forMime mime: String) -> Data? {
++    func yenData(forMime mime: String) -> Data? {
+@@ -82 +190 @@
+-            let urls = ghosttyFileURLs
++            let urls = yenFileURLs
+@@ -96 +204 @@
+-    func ghosttyAvailableMimes() -> [String] {
++    func yenAvailableMimes() -> [String] {
+@@ -135 +243 @@
+-    /// The pasteboard for the Ghostty enum type. Returns nil for locations
++    /// The pasteboard for the YEN enum type. Returns nil for locations
+@@ -137 +245 @@
+-    static func ghostty(_ clipboard: ghostty_clipboard_e) -> NSPasteboard? {
++    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
+@@ -139 +247 @@
+-        case GHOSTTY_CLIPBOARD_STANDARD:
++        case YEN_CLIPBOARD_STANDARD:
+@@ -142,2 +250,2 @@
+-        case GHOSTTY_CLIPBOARD_SELECTION:
+-            return Self.ghosttySelection
++        case YEN_CLIPBOARD_SELECTION:
++            return Self.yenSelection
+@@ -145 +253 @@
+-        case GHOSTTY_CLIPBOARD_PRIMARY:
++        case YEN_CLIPBOARD_PRIMARY:

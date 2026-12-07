@@ -1,0 +1,481 @@
+// The tracked host (`_docs/16-rebuild.md` → Tracked host): which host path
+// each admitted file has, and the checks that keep the host and the
+// reference pipeline in agreement. Every function takes the repository root,
+// so the tests run the same checks on a small synthetic repository.
+
+import { createHash } from "node:crypto";
+import {
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+} from "node:fs";
+import { join, relative } from "node:path";
+import { applyDiff, gitBlobId } from "./tracked-diff";
+
+export const HOST_DIR = "yen-app";
+export const PROJECT_DIR = `${HOST_DIR}/YEN.xcodeproj`;
+export const PBXPROJ = `${PROJECT_DIR}/project.pbxproj`;
+export const SCHEME = `${PROJECT_DIR}/xcshareddata/xcschemes/YEN.xcscheme`;
+export const INHERITED_DIR = `${HOST_DIR}/inherited`;
+export const ENGINE_FILE = `${HOST_DIR}/engine.json`;
+export const MODEL_FILE = "rebuild/tracked/project-model.json";
+export const DERIVATIONS_DIR = `${HOST_DIR}/derivations`;
+export const REF_TREE = "yen-terminal/ghostty";
+export const OVERLAYS = "yen-terminal/overlays";
+export const ENGINE_ARTIFACT = `${REF_TREE}/macos/YENKit.xcframework`;
+export const ENGINE_HEADERS = `${ENGINE_ARTIFACT}/macos-arm64/Headers`;
+
+export type FileClass =
+	| "overlay"
+	| "inherited"
+	| "inherited-patched"
+	| "project-copy"
+	| "host-project"
+	| "engine-header"
+	| "alias"
+	| "deferred";
+
+/** One admitted file of `host-admission` and where the host keeps it. */
+export interface HostFile {
+	/** Path in the generated tree, as the admission rows name it. */
+	path: string;
+	cls: FileClass;
+	/** Repository-relative host path, or null when the host carries no file. */
+	host: string | null;
+	targets: string[];
+	order: number;
+	step: string;
+	/** `host-inherited` fields for an inherited copy. */
+	upstreamBlob: string | null;
+	upstreamPath: string | null;
+	via: string[];
+}
+
+/** Project files inside the project bundle that the host copies byte for byte. */
+const PROJECT_COPIES: Record<string, string> = {
+	"macos/YEN.xcodeproj/project.xcworkspace/contents.xcworkspacedata": `${PROJECT_DIR}/project.xcworkspace/contents.xcworkspacedata`,
+	"macos/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": `${PROJECT_DIR}/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
+	"macos/YEN.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist": `${PROJECT_DIR}/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist`,
+};
+
+/** Project files the host writes itself from its model. */
+const HOST_PROJECT: Record<string, string> = {
+	"macos/YEN.xcodeproj/project.pbxproj": PBXPROJ,
+	"macos/YEN.xcodeproj/xcshareddata/xcschemes/YEN.xcscheme": SCHEME,
+};
+
+/**
+ * Resources only the bundle needs; the build-responsibilities slice admits
+ * them. Nothing the compiler or linker reads is deferred.
+ */
+export const DEFERRED = [
+	/^macos\/Assets\.xcassets\//,
+	/^images\//,
+	/^macos\/Yen\.icns$/,
+	/^macos\/YEN\.sdef$/,
+];
+
+export interface AdmissionRow {
+	id: string;
+	order: number;
+	files: string[];
+	tests: string[];
+	resources: string[];
+}
+
+export interface SourceRow {
+	path: string;
+	origin: string;
+	mechanisms: string[];
+	targets: string[];
+}
+
+export interface InheritedRow {
+	path: string;
+	use: string;
+	upstream_blob: string;
+	upstream_path: string;
+	via: string[];
+}
+
+export interface PlanInputs {
+	admission: AdmissionRow[];
+	sources: Map<string, SourceRow>;
+	inherited: Map<string, InheritedRow>;
+	retired: string[];
+	/** True when the generated-tree path is a symbolic link. */
+	isLink: (path: string) => boolean;
+}
+
+function classify(
+	path: string,
+	src: SourceRow,
+	inputs: PlanInputs,
+): { cls: FileClass; host: string | null } {
+	if (DEFERRED.some((re) => re.test(path)))
+		return { cls: "deferred", host: null };
+	const overlay = src.mechanisms.find((m) => m.startsWith("overlay:"));
+	if (overlay)
+		return { cls: "overlay", host: `${OVERLAYS}/${overlay.slice(8)}` };
+	if (path.startsWith("include/"))
+		return { cls: "engine-header", host: `${ENGINE_HEADERS}/${path.slice(8)}` };
+	if (inputs.isLink(path)) return { cls: "alias", host: null };
+	const copy = PROJECT_COPIES[path];
+	if (copy) return { cls: "project-copy", host: copy };
+	const own = HOST_PROJECT[path];
+	if (own) return { cls: "host-project", host: own };
+	const row = inputs.inherited.get(path);
+	if (!row) throw new Error(`${path}: no host-inherited row and no overlay`);
+	return {
+		cls: row.use === "patched" ? "inherited-patched" : "inherited",
+		host: `${INHERITED_DIR}/${path}`,
+	};
+}
+
+function hostFile(
+	inputs: PlanInputs,
+	path: string,
+	step: AdmissionRow,
+): HostFile {
+	const src = inputs.sources.get(path);
+	if (!src) throw new Error(`${path}: no source-files row`);
+	const { cls, host } = classify(path, src, inputs);
+	const inh =
+		cls === "inherited" || cls === "inherited-patched"
+			? inputs.inherited.get(path)
+			: undefined;
+	return {
+		path,
+		cls,
+		host,
+		targets: src.targets,
+		order: step.order,
+		step: step.id,
+		upstreamBlob: inh?.upstream_blob ?? null,
+		upstreamPath: inh?.upstream_path ?? null,
+		via: inh?.via ?? [],
+	};
+}
+
+/** Every admitted file with its class, host path, targets and admission step. */
+export function hostPlan(inputs: PlanInputs): HostFile[] {
+	const out: HostFile[] = [];
+	for (const step of inputs.admission) {
+		for (const path of [...step.files, ...step.tests, ...step.resources]) {
+			out.push(hostFile(inputs, path, step));
+		}
+	}
+	return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+// ---------------------------------------------------------------------------
+// Synchronized groups
+
+export interface SyncGroup {
+	key: string;
+	/** Folder relative to the repository root. */
+	folder: string;
+	/** Generated-tree prefix the folder stands for. */
+	prefix: string;
+	owner: string;
+	name: string;
+}
+
+export const GROUPS: SyncGroup[] = [
+	{
+		key: "overlay-sources",
+		folder: `${OVERLAYS}/macos/Sources`,
+		prefix: "macos/Sources/",
+		owner: "YEN",
+		name: "Sources",
+	},
+	{
+		key: "inherited-sources",
+		folder: `${INHERITED_DIR}/macos/Sources`,
+		prefix: "macos/Sources/",
+		owner: "YEN",
+		name: "Inherited Sources",
+	},
+	{
+		key: "overlay-tests",
+		folder: `${OVERLAYS}/macos/Tests`,
+		prefix: "macos/Tests/",
+		owner: "YENTests",
+		name: "Tests",
+	},
+	{
+		key: "inherited-tests",
+		folder: `${INHERITED_DIR}/macos/Tests`,
+		prefix: "macos/Tests/",
+		owner: "YENTests",
+		name: "Inherited Tests",
+	},
+	{
+		key: "inherited-uitests",
+		folder: `${INHERITED_DIR}/macos/YENUITests`,
+		prefix: "macos/YENUITests/",
+		owner: "YENUITests",
+		name: "YENUITests",
+	},
+];
+
+export interface Member {
+	group: SyncGroup;
+	rel: string;
+	file: HostFile;
+}
+
+/** The plan's files that a synchronized group holds, with their group-relative path. */
+export function members(plan: HostFile[]): Member[] {
+	const out: Member[] = [];
+	for (const file of plan) {
+		if (!file.host) continue;
+		const group = GROUPS.find((g) => file.host?.startsWith(`${g.folder}/`));
+		if (group)
+			out.push({ group, rel: file.host.slice(group.folder.length + 1), file });
+	}
+	return out;
+}
+
+export interface ExceptionSet {
+	group: string;
+	target: string;
+	/** Owner target: files excluded. Other target: files included. */
+	paths: string[];
+}
+
+/** The membership exceptions for the files admitted up to `through`. */
+export function exceptionSets(
+	plan: HostFile[],
+	through: number,
+): ExceptionSet[] {
+	const sets = new Map<string, ExceptionSet>();
+	const add = (group: string, target: string, rel: string) => {
+		const key = `${group}|${target}`;
+		const set = sets.get(key) ?? { group, target, paths: [] };
+		set.paths.push(rel);
+		sets.set(key, set);
+	};
+	for (const { group, rel, file } of members(plan)) {
+		const admitted = file.order <= through;
+		if (!admitted || !file.targets.includes(group.owner))
+			add(group.key, group.owner, rel);
+		for (const t of file.targets) {
+			if (t !== group.owner && admitted) add(group.key, t, rel);
+		}
+	}
+	return [...sets.values()]
+		.map((s) => ({ ...s, paths: s.paths.sort() }))
+		.sort((a, b) =>
+			`${a.group}|${a.target}`.localeCompare(`${b.group}|${b.target}`),
+		);
+}
+
+/** Swift files each target compiles once the files up to `through` are admitted, as generated paths. */
+export function expectedSwift(
+	plan: HostFile[],
+	through: number,
+): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const { file } of members(plan)) {
+		if (file.order > through || !file.path.endsWith(".swift")) continue;
+		for (const t of file.targets) {
+			const list = out.get(t) ?? [];
+			list.push(file.path);
+			out.set(t, list);
+		}
+	}
+	for (const list of out.values()) list.sort();
+	return out;
+}
+
+// ---------------------------------------------------------------------------
+// Engine artifact
+
+export interface EngineFile {
+	path: string;
+	size: number;
+	sha256: string;
+}
+
+export interface EngineDecl {
+	artifact: string;
+	files: EngineFile[];
+}
+
+function listFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const name of readdirSync(dir).sort()) {
+		const p = join(dir, name);
+		if (lstatSync(p).isDirectory()) out.push(...listFiles(p));
+		else out.push(p);
+	}
+	return out;
+}
+
+export function sha256File(path: string): string {
+	return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+/** The engine artifact as it is on disk. */
+export function engineOnDisk(
+	root: string,
+	artifact = ENGINE_ARTIFACT,
+): EngineDecl {
+	const dir = join(root, artifact);
+	if (!existsSync(dir)) throw new Error(`engine artifact missing: ${artifact}`);
+	return {
+		artifact,
+		files: listFiles(dir).map((p) => ({
+			path: relative(dir, p),
+			size: statSync(p).size,
+			sha256: sha256File(p),
+		})),
+	};
+}
+
+/** Findings when the artifact on disk differs from its declaration; fails closed. */
+export function engineFindings(root: string, decl: EngineDecl): string[] {
+	if (decl.files.length === 0) return ["engine: the declaration lists no file"];
+	const dir = join(root, decl.artifact);
+	if (!existsSync(dir)) return [`engine: artifact missing: ${decl.artifact}`];
+	const disk = engineOnDisk(root, decl.artifact);
+	const want = new Map(decl.files.map((f) => [f.path, f]));
+	const have = new Map(disk.files.map((f) => [f.path, f]));
+	const out: string[] = [];
+	for (const [path, f] of want) {
+		const h = have.get(path);
+		if (!h) out.push(`engine: missing file ${path}`);
+		else if (h.sha256 !== f.sha256 || h.size !== f.size)
+			out.push(`engine: digest differs for ${path}`);
+	}
+	for (const path of have.keys())
+		if (!want.has(path)) out.push(`engine: undeclared file ${path}`);
+	return out;
+}
+
+// ---------------------------------------------------------------------------
+// Agreement of the two pipelines
+
+export interface AgreementOptions {
+	root: string;
+	plan: HostFile[];
+	retired: string[];
+	/** Generated tree to compare with; null skips the byte comparison only. */
+	tree: string | null;
+}
+
+function same(a: string, b: string): boolean {
+	return readFileSync(a).equals(readFileSync(b));
+}
+
+function derivationPath(path: string): string {
+	return `${DERIVATIONS_DIR}/${path}.diff`;
+}
+
+export { derivationPath };
+
+function copyFindings(root: string, f: HostFile): string[] {
+	const host = join(root, f.host as string);
+	if (!existsSync(host)) return [`${f.path}: host copy missing at ${f.host}`];
+	const data = readFileSync(host);
+	if (f.cls === "inherited") {
+		return gitBlobId(data) === f.upstreamBlob
+			? []
+			: [`${f.path}: copy differs from its pinned upstream blob`];
+	}
+	const diffFile = join(root, derivationPath(f.path));
+	if (!existsSync(diffFile))
+		return [`${f.path}: derivation missing at ${derivationPath(f.path)}`];
+	try {
+		const upstream = applyDiff(
+			data.toString("utf8"),
+			readFileSync(diffFile, "utf8"),
+			true,
+		);
+		if (gitBlobId(Buffer.from(upstream, "utf8")) !== f.upstreamBlob)
+			return [
+				`${f.path}: derivation does not reverse to the pinned upstream blob`,
+			];
+	} catch (e) {
+		return [`${f.path}: derivation no longer applies: ${(e as Error).message}`];
+	}
+	return [];
+}
+
+function treeFindings(opts: AgreementOptions, f: HostFile): string[] {
+	if (!opts.tree || !f.host) return [];
+	if (
+		![
+			"overlay",
+			"inherited",
+			"inherited-patched",
+			"project-copy",
+			"engine-header",
+		].includes(f.cls)
+	)
+		return [];
+	const gen = join(opts.tree, f.path);
+	const host = join(opts.root, f.host);
+	if (!existsSync(gen)) return [`${f.path}: absent from the generated tree`];
+	if (!existsSync(host))
+		return [`${f.path}: absent at its host path ${f.host}`];
+	return same(gen, host)
+		? []
+		: [
+				`${f.path}: ${f.host} differs from the file the reference pipeline generated`,
+			];
+}
+
+/** A generated path with two host paths, or a host file with no plan entry. */
+function pathFindings(opts: AgreementOptions): string[] {
+	const out: string[] = [];
+	const byPath = new Map<string, number>();
+	const hosts = new Set<string>();
+	for (const f of opts.plan) {
+		byPath.set(f.path, (byPath.get(f.path) ?? 0) + 1);
+		if (f.host) hosts.add(f.host);
+	}
+	for (const [path, n] of byPath)
+		if (n > 1) out.push(`${path}: admitted ${n} times`);
+	const dir = join(opts.root, INHERITED_DIR);
+	if (!existsSync(dir)) return out;
+	const overlayPaths = new Set(
+		opts.plan.filter((f) => f.cls === "overlay").map((f) => f.path),
+	);
+	for (const p of listFiles(dir)) {
+		const host = relative(opts.root, p);
+		const gen = host.slice(INHERITED_DIR.length + 1);
+		if (overlayPaths.has(gen))
+			out.push(
+				`${gen}: YEN-owned file present at two paths (${host} and its overlay)`,
+			);
+		else if (!hosts.has(host))
+			out.push(`${host}: file in the inherited folder with no admission row`);
+	}
+	return out;
+}
+
+function retiredFindings(opts: AgreementOptions): string[] {
+	const out: string[] = [];
+	const planned = new Set(opts.plan.map((f) => f.path));
+	for (const path of opts.retired) {
+		if (planned.has(path)) out.push(`${path}: retired file admitted`);
+		if (existsSync(join(opts.root, INHERITED_DIR, path)))
+			out.push(`${path}: retired file present in the host`);
+	}
+	return out;
+}
+
+/** Every disagreement between the host and the reference pipeline. */
+export function agreementFindings(opts: AgreementOptions): string[] {
+	const out = [...pathFindings(opts), ...retiredFindings(opts)];
+	for (const f of opts.plan) {
+		if (f.cls === "inherited" || f.cls === "inherited-patched")
+			out.push(...copyFindings(opts.root, f));
+		out.push(...treeFindings(opts, f));
+	}
+	return out;
+}

@@ -1,0 +1,28 @@
+--- a/macos/GhosttyUITests/GhosttyTitlebarTabsUITests.swift
++++ b/macos/YENUITests/GhosttyTitlebarTabsUITests.swift
+@@ -2,2 +2,2 @@
+-//  GhosttyTitlebarTabsUITests.swift
+-//  Ghostty
++//  YENTitlebarTabsUITests.swift
++//  YEN
+@@ -10 +10 @@
+-final class GhosttyTitlebarTabsUITests: GhosttyCustomConfigCase {
++final class YENTitlebarTabsUITests: YENCustomConfigCase {
+@@ -17 +17 @@
+-            title = "GhosttyTitlebarTabsUITests"
++            title = "YENTitlebarTabsUITests"
+@@ -24 +24 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -38 +38 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -47 +47 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -58 +58 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()
+@@ -96 +96 @@
+-        let app = try ghosttyApplication()
++        let app = try yenApplication()

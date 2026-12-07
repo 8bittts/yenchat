@@ -1,0 +1,50 @@
+--- a/macos/Sources/Ghostty/Ghostty.MenuShortcutManager.swift
++++ b/macos/Sources/YEN/Ghostty.MenuShortcutManager.swift
+@@ -3 +3 @@
+-import GhosttyKit
++import YENKit
+@@ -5,2 +5,2 @@
+-extension Ghostty {
+-    /// The manager that's responsible for updating shortcuts of Ghostty's app menu
++extension YEN {
++    /// The manager that's responsible for updating shortcuts of YEN's app menu
+@@ -10 +10 @@
+-        /// Ghostty menu items indexed by their normalized shortcut. This avoids traversing
++        /// YEN menu items indexed by their normalized shortcut. This avoids traversing
+@@ -23,2 +23,2 @@
+-        /// action string used for the Ghostty configuration.
+-        func syncMenuShortcut(_ config: Ghostty.Config, action: String?, menuItem: NSMenuItem?) {
++        /// action string used for the YEN configuration.
++        func syncMenuShortcut(_ config: YEN.Config, action: String?, menuItem: NSMenuItem?) {
+@@ -36 +36 @@
+-        /// Ghostty keybind actions. This is important because it lets our surface dispatch
++        /// YEN keybind actions. This is important because it lets our surface dispatch
+@@ -39 +39 @@
+-        func performGhosttyBindingMenuKeyEquivalent(with event: NSEvent) -> Bool {
++        func performYENBindingMenuKeyEquivalent(with event: NSEvent) -> Bool {
+@@ -53 +53 @@
+-            // If we don't have an entry for this key combo, no Ghostty-owned
++            // If we don't have an entry for this key combo, no YEN-owned
+@@ -86 +86 @@
+-private extension Ghostty.MenuShortcutManager {
++private extension YEN.MenuShortcutManager {
+@@ -88 +88 @@
+-    /// action string used for the Ghostty configuration.
++    /// action string used for the YEN configuration.
+@@ -91 +91 @@
+-    func updateMenuShortcut(_ config: Ghostty.Config, action: String?, menuItem menu: NSMenuItem) -> Bool {
++    func updateMenuShortcut(_ config: YEN.Config, action: String?, menuItem menu: NSMenuItem) -> Bool {
+@@ -95 +95 @@
+-            let shortcut = Ghostty.keyboardShortcut(for: trigger)
++            let shortcut = YEN.keyboardShortcut(for: trigger)
+@@ -98,2 +98,2 @@
+-        let isPhysical = trigger.tag == GHOSTTY_TRIGGER_PHYSICAL
+-        let physicalKeyCode = isPhysical ? Ghostty.Input.Key(cKey: trigger.key.physical)?.keyCode : nil
++        let isPhysical = trigger.tag == YEN_TRIGGER_PHYSICAL
++        let physicalKeyCode = isPhysical ? YEN.Input.Key(cKey: trigger.key.physical)?.keyCode : nil
+@@ -118 +118 @@
+-extension Ghostty.MenuShortcutManager {
++extension YEN.MenuShortcutManager {
+@@ -129 +129 @@
+-        private let modifiersRawValue: UInt
++        let modifiersRawValue: UInt

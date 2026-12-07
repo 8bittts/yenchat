@@ -1,0 +1,50 @@
+--- a/macos/Tests/Ghostty/KeyEventSynthesizeTests.swift
++++ b/macos/Tests/Ghostty/KeyEventSynthesizeTests.swift
+@@ -4,2 +4,2 @@
+-@testable import Ghostty
+-import GhosttyKit
++@testable import YEN
++import YENKit
+@@ -7 +7 @@
+-/// Tests for `Ghostty.Input.KeyEvent.init(synthesizing:...)`, the derivation
++/// Tests for `YEN.Input.KeyEvent.init(synthesizing:...)`, the derivation
+@@ -18 +18 @@
+-        let event = Ghostty.Input.KeyEvent(
++        let event = YEN.Input.KeyEvent(
+@@ -27 +27 @@
+-        let event = Ghostty.Input.KeyEvent(
++        let event = YEN.Input.KeyEvent(
+@@ -39 +39 @@
+-        let event = Ghostty.Input.KeyEvent(
++        let event = YEN.Input.KeyEvent(
+@@ -49 +49 @@
+-        let translated = Ghostty.Input.KeyEvent(
++        let translated = YEN.Input.KeyEvent(
+@@ -57 +57 @@
+-        let asAlt = Ghostty.Input.KeyEvent(
++        let asAlt = YEN.Input.KeyEvent(
+@@ -65 +65 @@
+-        let event = Ghostty.Input.KeyEvent(
++        let event = YEN.Input.KeyEvent(
+@@ -79 +79 @@
+-        Ghostty.Input.Key.enter, .numpadEnter, .escape, .tab, .backspace,
++        YEN.Input.Key.enter, .numpadEnter, .escape, .tab, .backspace,
+@@ -86,2 +86,2 @@
+-    func controlKeyTranslationsProduceNoTextOrCodepoint(key: Ghostty.Input.Key) {
+-        let event = Ghostty.Input.KeyEvent(
++    func controlKeyTranslationsProduceNoTextOrCodepoint(key: YEN.Input.Key) {
++        let event = YEN.Input.KeyEvent(
+@@ -100,5 +100,5 @@
+-        var trigger = ghostty_input_trigger_s()
+-        trigger.tag = GHOSTTY_TRIGGER_PHYSICAL
+-        trigger.key.physical = GHOSTTY_KEY_BACKQUOTE
+-        trigger.mods = ghostty_input_mods_e(
+-            GHOSTTY_MODS_SUPER.rawValue | GHOSTTY_MODS_SHIFT.rawValue | GHOSTTY_MODS_ALT.rawValue)
++        var trigger = yen_input_trigger_s()
++        trigger.tag = YEN_TRIGGER_PHYSICAL
++        trigger.key.physical = YEN_KEY_BACKQUOTE
++        trigger.mods = yen_input_mods_e(
++            YEN_MODS_SUPER.rawValue | YEN_MODS_SHIFT.rawValue | YEN_MODS_ALT.rawValue)
+@@ -106 +106 @@
+-        let shortcut = try #require(Ghostty.keyboardShortcut(for: trigger))
++        let shortcut = try #require(YEN.keyboardShortcut(for: trigger))

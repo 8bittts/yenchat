@@ -1,0 +1,5 @@
+--- a/macos/Sources/Features/Update/UpdatePopoverView.swift
++++ b/macos/Sources/Features/Update/UpdatePopoverView.swift
+@@ -62 +62 @@
+-                Text("Ghostty can automatically check for updates in the background.")
++                Text("YEN can automatically check for updates in the background.")

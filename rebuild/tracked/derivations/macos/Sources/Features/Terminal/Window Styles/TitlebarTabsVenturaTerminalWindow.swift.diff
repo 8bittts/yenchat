@@ -1,0 +1,17 @@
+--- a/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift
++++ b/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift
+@@ -8,0 +9,2 @@
++    let workspaceTabs = WorkspaceTabStrip()
++
+@@ -140 +142 @@
+-    override func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
++    override func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
+@@ -386,2 +388,3 @@
+-            accessoryClipView.leftAnchor.constraint(equalTo: windowButtonsBackdrop.rightAnchor).isActive = true
+-            accessoryClipView.rightAnchor.constraint(equalTo: toolbarView.rightAnchor).isActive = true
++            self?.workspaceTabs.fit(accessoryClipView, to: self?.tabGroup)
++            WorkspaceTabStrip.start(accessoryClipView, at: windowButtonsBackdrop.rightAnchor).isActive = true
++            WorkspaceTabStrip.end(accessoryClipView, at: toolbarView.rightAnchor).isActive = true
+@@ -545 +548 @@
+-    private let titleTextField = CenteredDynamicLabel(labelWithString: "👻 Ghostty")
++    private let titleTextField = CenteredDynamicLabel(labelWithString: "YEN")

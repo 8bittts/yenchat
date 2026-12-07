@@ -1,0 +1,8 @@
+--- a/macos/Sources/Ghostty/Ghostty.Event.swift
++++ b/macos/Sources/YEN/Ghostty.Event.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -4 +4 @@
+-extension Ghostty {
++extension YEN {

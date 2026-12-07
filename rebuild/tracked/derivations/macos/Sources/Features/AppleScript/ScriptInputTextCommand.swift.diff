@@ -1,0 +1,11 @@
+--- a/macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift
++++ b/macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift
+@@ -3 +3 @@
+-/// Handler for the `input text` AppleScript command defined in `Ghostty.sdef`.
++/// Handler for the `input text` AppleScript command defined in `YEN.sdef`.
+@@ -6 +6 @@
+-/// specifies `class="GhosttyScriptInputTextCommand"`. The runtime calls
++/// specifies `class="YENScriptInputTextCommand"`. The runtime calls
+@@ -9 +9 @@
+-@objc(GhosttyScriptInputTextCommand)
++@objc(YENScriptInputTextCommand)

@@ -1,0 +1,16 @@
+--- a/macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift
++++ b/macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -4 +4 @@
+-@testable import Ghostty
++@testable import YEN
+@@ -7,2 +7,2 @@
+-    typealias SearchState = Ghostty.OSSurfaceView.SearchState
+-    typealias StartSearch = Ghostty.Action.StartSearch
++    typealias SearchState = YEN.OSSurfaceView.SearchState
++    typealias StartSearch = YEN.Action.StartSearch
+@@ -13 +13 @@
+-    /// libghostty reports a search with no needle as an empty string.
++    /// libyen reports a search with no needle as an empty string.

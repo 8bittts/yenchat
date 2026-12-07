@@ -1,0 +1,8 @@
+--- a/macos/Sources/Ghostty/Surface View/SurfaceGrabHandle.swift
++++ b/macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift
+@@ -3 +3 @@
+-extension Ghostty {
++extension YEN {
+@@ -13 +13 @@
+-        let dragHandle: Ghostty.Config.DragHandle
++        let dragHandle: YEN.Config.DragHandle

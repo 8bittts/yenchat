@@ -1,0 +1,42 @@
+--- a/macos/Sources/Ghostty/Surface View/SurfaceScrollView.swift
++++ b/macos/Sources/YEN/Surface View/SurfaceScrollView.swift
+@@ -4 +4 @@
+-/// Wraps a Ghostty surface view in an NSScrollView to provide native macOS scrollbar support.
++/// Wraps a YEN surface view in an NSScrollView to provide native macOS scrollbar support.
+@@ -14 +14 @@
+-/// - `surfaceView`: The actual Ghostty renderer, positioned to fill the visible rect
++/// - `surfaceView`: The actual YEN renderer, positioned to fill the visible rect
+@@ -18 +18 @@
+-    private let surfaceView: Ghostty.SurfaceView
++    private let surfaceView: YEN.SurfaceView
+@@ -28 +28 @@
+-    init(contentSize: CGSize, surfaceView: Ghostty.SurfaceView) {
++    init(contentSize: CGSize, surfaceView: YEN.SurfaceView) {
+@@ -56 +56 @@
+-        // so that our primary Ghostty renderer only needs to render the viewport.
++        // so that our primary YEN renderer only needs to render the viewport.
+@@ -78 +78 @@
+-        // Listen for scrollbar updates from Ghostty
++        // Listen for scrollbar updates from YEN
+@@ -80 +80 @@
+-            forName: .ghosttyDidUpdateScrollbar,
++            forName: .yenDidUpdateScrollbar,
+@@ -123,14 +123 @@
+-        // Listen for frame change events on macOS 26.0. See the docstring for
+-        // handleFrameChangeForNSScrollPocket for why this is necessary.
+-        if #unavailable(macOS 26.1) { if #available(macOS 26.0, *) {
+-            observers.append(NotificationCenter.default.addObserver(
+-                forName: NSView.frameDidChangeNotification,
+-                object: nil,
+-                // Since this observer is used to immediately override the event
+-                // that produced the notification, we let it run synchronously on
+-                // the posting thread.
+-                queue: nil
+-            ) { [weak self] notification in
+-                self?.handleFrameChangeForNSScrollPocket(notification)
+-            })
+-        }}
++        // macOS 27 handles scroll pocket geometry without a frame observer.
+@@ -300 +287 @@
+-        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? Ghostty.Action.Scrollbar else {
++        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? YEN.Action.Scrollbar else {

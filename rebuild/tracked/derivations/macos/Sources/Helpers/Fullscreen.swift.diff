@@ -1,0 +1,38 @@
+--- a/macos/Sources/Helpers/Fullscreen.swift
++++ b/macos/Sources/Helpers/Fullscreen.swift
+@@ -2 +2 @@
+-import GhosttyKit
++import YENKit
+@@ -92 +92 @@
+-    var isFullscreen: Bool { window.styleMask.contains(.fullScreen) }
++    var isFullscreen: Bool { window.yenIsEffectivelyFullscreen }
+@@ -101,0 +102,4 @@
++        guard !window.yenIsNativeFullscreenTransitioning else {
++            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.enter while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
++            return
++        }
+@@ -108,0 +113,2 @@
++        window.yenNativeFullscreenTransitionPhase = .entering
++
+@@ -117,0 +124,4 @@
++        guard !window.yenIsNativeFullscreenTransitioning else {
++            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.exit while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
++            return
++        }
+@@ -122,0 +133,2 @@
++        window.yenNativeFullscreenTransitionPhase = .exiting
++
+@@ -198 +210 @@
+-        // lose it (see: https://github.com/ghostty-org/ghostty/issues/6999).
++        // lose it (see: https://github.com/yen-org/yen/issues/6999).
+@@ -236 +248 @@
+-        // https://github.com/ghostty-org/ghostty/issues/1996
++        // https://github.com/yen-org/yen/issues/1996
+@@ -340 +352 @@
+-            // if a bug is reported to Ghostty we can just advise the user to
++            // if a bug is reported to YEN we can just advise the user to
+@@ -456,2 +468,2 @@
+-    static let fullscreenDidEnter = Notification.Name("com.mitchellh.fullscreenDidEnter")
+-    static let fullscreenDidExit = Notification.Name("com.mitchellh.fullscreenDidExit")
++    static let fullscreenDidEnter = Notification.Name("com.yenchat.fullscreenDidEnter")
++    static let fullscreenDidExit = Notification.Name("com.yenchat.fullscreenDidExit")

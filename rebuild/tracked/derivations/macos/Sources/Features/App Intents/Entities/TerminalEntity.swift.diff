@@ -1,0 +1,17 @@
+--- a/macos/Sources/Features/App Intents/Entities/TerminalEntity.swift
++++ b/macos/Sources/Features/App Intents/Entities/TerminalEntity.swift
+@@ -49 +49 @@
+-    var surfaceView: Ghostty.SurfaceView? {
++    var surfaceView: YEN.SurfaceView? {
+@@ -54 +54 @@
+-    var surfaceModel: Ghostty.Surface? {
++    var surfaceModel: YEN.Surface? {
+@@ -61 +61 @@
+-    init(_ view: Ghostty.SurfaceView) {
++    init(_ view: YEN.SurfaceView) {
+@@ -91 +91 @@
+-    init(view: Ghostty.SurfaceView) async {
++    init(view: YEN.SurfaceView) async {
+@@ -182 +182 @@
+-    var all: [Ghostty.SurfaceView] {
++    var all: [YEN.SurfaceView] {
