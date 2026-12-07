@@ -366,7 +366,7 @@ export const PAN_STATES: PanState[] = [
 			"colorsAndAttributesReachTheBitmap",
 			"wideAndCombiningCellsComeFromTheLibrary",
 		],
-		note: "Text, colors, inverse, wide and combining cells and selection reach the bitmap; underline styles, ligatures and font fallback are not drawn.",
+		note: "Text, colors, inverse, wide and combining cells and selection reach the bitmap; underline, strikethrough and ligatures are not drawn.",
 	},
 	{
 		pan: "PAN-effect-clipboard-read",
@@ -400,7 +400,7 @@ export const PAN_STATES: PanState[] = [
 		pan: "PAN-font",
 		state: "partial",
 		checks: ["shellOutputIsDrawn"],
-		note: "One system monospaced font measured with Core Text; no font fallback, shaping across cells or ligatures.",
+		note: "One system monospaced font measured with Core Text and Core Text's default fallback cascade; no configured fallback order, shaping across cells or ligatures.",
 	},
 	{
 		pan: "PAN-images",

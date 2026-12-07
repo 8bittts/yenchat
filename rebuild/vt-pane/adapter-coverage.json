@@ -1,0 +1,646 @@
+{
+	"note": "ADP operations the yen-vt package provides; every other operation is the tracked host's or not yet built.",
+	"operations": [
+		{
+			"coverage": "not-provided",
+			"id": "ADP-callbacks.action",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-callbacks.clipboard-read",
+			"note": "The confirmation is the host's.",
+			"symbols": [
+				"PaneClipboard"
+			]
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-callbacks.clipboard-write",
+			"note": "The confirmation is the host's.",
+			"symbols": [
+				"PaneClipboard"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-callbacks.close-surface",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-config.apply",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-config.color-scheme",
+			"note": null,
+			"symbols": [
+				"colorScheme"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-config.load",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-config.read",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.app",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.config",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.inspector",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.keybinding",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.pointer",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-events.process",
+			"note": "No terminal IO export.",
+			"symbols": [
+				"ProcessExit",
+				"waitForExit"
+			]
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-events.render",
+			"note": "No color-change or renderer-health events.",
+			"symbols": [
+				"cellSize",
+				"renderHoldTimeouts"
+			]
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-events.search",
+			"note": null,
+			"symbols": [
+				"SearchResult"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-events.state",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-events.terminal",
+			"note": null,
+			"symbols": [
+				"PaneEvent",
+				"EventSink"
+			]
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-events.window",
+			"note": "Only the resize-window request.",
+			"symbols": [
+				"PaneEvent"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-app",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-clipboard",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-config",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-dispatch",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-font",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-keytable",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-other",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-pty",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-query",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-input.binding-terminal",
+			"note": "No select-all or reset action.",
+			"symbols": [
+				"scrollToTop",
+				"scrollToBottom",
+				"search"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.binding-window",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-input.focus",
+			"note": null,
+			"symbols": [
+				"focus"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-input.ime",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-input.key",
+			"note": null,
+			"symbols": [
+				"KeyInput",
+				"optionAsAlt",
+				"KeyMap"
+			]
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-input.mouse",
+			"note": null,
+			"symbols": [
+				"MouseInput",
+				"selectionGesture"
+			]
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-input.selection-read",
+			"note": null,
+			"symbols": [
+				"selectionText",
+				"screenText"
+			]
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-input.text",
+			"note": "Paste only; typed text goes through key events.",
+			"symbols": [
+				"paste"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-lifecycle.app",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-lifecycle.cli",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-lifecycle.focus",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-lifecycle.init",
+			"note": "Library bootstrap and version; no process-argument handling.",
+			"symbols": [
+				"VTLibrary"
+			]
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-lifecycle.quit",
+			"note": "Closes a pane; no confirmation query.",
+			"symbols": [
+				"close"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-lifecycle.tick",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "partial",
+			"id": "ADP-process.query",
+			"note": "No tty name.",
+			"symbols": [
+				"childPID",
+				"foregroundProcessGroup",
+				"exitStatus"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-render.blur",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-render.font-query",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-render.geometry",
+			"note": null,
+			"symbols": [
+				"resize",
+				"geometry"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-render.inspector",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-render.visibility",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-surface.create",
+			"note": null,
+			"symbols": [
+				"Pane",
+				"PaneConfiguration"
+			]
+		},
+		{
+			"coverage": "provided",
+			"id": "ADP-surface.free",
+			"note": null,
+			"symbols": [
+				"close"
+			]
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-surface.split",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-QUIT-TIMER",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-RENDER",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SET-WINDOW-TITLE",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SHOW-GTK-INSPECTOR",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SHOW-ON-SCREEN-KEYBOARD",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SIZE-LIMIT",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-TOGGLE-TAB-OVERVIEW",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-TOGGLE-WINDOW-DECORATIONS",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.activate-key-table",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.activate-key-table-once",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.adjust-selection",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.copy-title-to-clipboard",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.copy-url-to-clipboard",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.crash",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.csi",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.cursor-key",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.deactivate-all-key-tables",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.deactivate-key-table",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.end-key-sequence",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.goto-window",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.ignore",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.move-tab",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.move-tab-to-new-window",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.prompt-window-title",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.scroll-page-fractional",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.scroll-page-lines",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.set-font-size",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.set-surface-title",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.set-tab-title",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.set-window-theme",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.set-window-title",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.show-gtk-inspector",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.show-on-screen-keyboard",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.toggle-background-opacity",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.toggle-maximize",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.toggle-mouse-reporting",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.toggle-tab-overview",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.toggle-window-decorations",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.write-scrollback-file",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.binding-action.write-selection-file",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.cli-action.boo",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-app-open-config",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-benchmark-cli",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-inspector-metal-shutdown",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-surface-draw",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-surface-refresh",
+			"note": null,
+			"symbols": []
+		},
+		{
+			"coverage": "not-provided",
+			"id": "ADP-unused.function.ghostty-translate",
+			"note": null,
+			"symbols": []
+		}
+	]
+}

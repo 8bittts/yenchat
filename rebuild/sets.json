@@ -1510,6 +1510,65 @@
 			"id_prefix": "THA",
 			"kind": "record",
 			"name": "tracked-host"
+		},
+		{
+			"description": "One row per effect option of the pinned libghostty-vt headers: the yen-vt callback or off decision, why, the reference engine's behavior with file and line, and the Swift tests that prove it (scripts/rebuild/94-vt-effect-decisions.ts).",
+			"enums": {
+				"decision": [
+					"callback",
+					"off"
+				]
+			},
+			"fields": [
+				"checks",
+				"decision",
+				"difference",
+				"differs_from_reference",
+				"option",
+				"reason",
+				"reference",
+				"reference_behavior",
+				"reference_quote",
+				"sequence"
+			],
+			"file": "rows/vt-effect-decisions.jsonl",
+			"id_prefix": "EFD",
+			"kind": "record",
+			"name": "vt-effect-decisions"
+		},
+		{
+			"description": "One row per requirement sentence of the Phase 4 pane checkboxes and per pane capability the throwaway pane did not make work: the yen-vt state, its checks and negative controls, and the run that would close a gap (scripts/rebuild/95-vt-pane-ledger.ts).",
+			"enums": {
+				"state": [
+					"missing",
+					"needs-person",
+					"needs-window",
+					"not-done",
+					"partial",
+					"proven",
+					"works"
+				],
+				"subject": [
+					"pan-capability",
+					"requirement"
+				]
+			},
+			"fields": [
+				"checkbox",
+				"checks",
+				"gap",
+				"group",
+				"negative_controls",
+				"pan",
+				"proving_run",
+				"sentence",
+				"state",
+				"subject"
+			],
+			"file": "rows/vt-pane-wiring.jsonl",
+			"id_prefix": "VTP",
+			"kind": "record",
+			"name": "vt-pane-wiring"
 		}
 	]
 }
