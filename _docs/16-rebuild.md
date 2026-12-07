@@ -1221,10 +1221,18 @@ A predicate row moves when its `on_move` asks for a change once the input moves 
 - a citation of an existing test by file and test name, which the generator finds and which must still name the gate file;
 - or a reason why no test can run before the input moves, with what proves the gate at cutover.
 Citations and reasons live in `scripts/rebuild/lib/duty-negative-rules.ts`, and each must match exactly one moving row.
-The run executes a unit's conditions as written and a branch body only when every command in it is safe: tests, `fail`, `add_issue`, `echo`, `exit`, `grep` and `sed` without `-i`.
+The run executes a unit's conditions as written and a branch body only when every command in it is safe: tests, `fail`, `add_issue`, `echo`, `printf`, `exit`, `grep`, and `sed` with one quoted substitution and no flag but `-n` and `-E`.
+The safety check reads the text with bash's quoting rules (quotes, escapes, comments, `$( … )` and `${ … }`), so it judges a command where bash would start one.
+A backtick, a here-document, arithmetic, a redirect to a file, a lone `&` before an unsafe command and text the check cannot read make the text unsafe.
 Any other body is replaced by a marker and counts as not run, so a signer, a copy or a function the file defines elsewhere never runs; `fail` and `add_issue` are counted, not the file's own accumulator.
+The harness also bounds what a unit can reach if the check is ever wrong.
+A unit finds only `grep` and `sed`, through a folder of links that is its whole `PATH`.
+A fixture path that leaves the unit's scratch folder is not made.
+Each subshell has a processor limit, and a unit the system ends fails the run.
 A `guarded` row also runs its guard, the line or `if` block the `guard` field names, with the input absent, and the guard must fail.
-A run that contradicts the row's behavior, a citation that no longer resolves, an unused rule and a moving row with no test and no reason each fail the run, and so `--check`.
+That run shows the guard fails without its own input; that the guard stands for the row's path is the authored `guard` field, which the generator finds in the gate file.
+A run that contradicts the row's behavior, a citation that no longer resolves, a rule that matches no row or more than one, and a moving row with no test and no reason each fail the run, and so `--check`.
+`47-path-gates.ts` runs gate text on every run, `--check` included, and so do `tests/213` and `tests/222`.
 
 ### Two pipelines
 
@@ -1232,10 +1240,12 @@ A run that contradicts the row's behavior, a citation that no longer resolves, a
 The reference pipeline produces every public release until the Phase 6 release decision; the tracked host builds candidates only.
 For each input class (YEN-owned source, inherited upstream file, patched file, resource, vendored tool, version and identity values) the record names the path both pipelines read, or the check that must fail when two copies differ, and whether that check exists today.
 It lists the steps by which a vendor bump and a shipping fix reach both pipelines in one commit.
+Both lists hold the step that records the tracked host again when the commit changes a host input ([Recorded builds](#recorded-builds)).
 Two classes hold on checks that run on every 48 run, in `scripts/rebuild/lib/duty-holds.ts`.
 - Patched files: `rebuild/duties/patch-lock.json` holds the digest of each patch pipeline input (the overlay driver, every file in the phase, overlay-data, patch and customization icon folders, each `scripts/lib` file those name, followed through the files they add, and the engine pin) and of each `inherited-patched` copy.
   The run fails when an input or a copy differs from the lock, so a patch that changes without the host's copy, or a copy edited without its patch, fails until the lock is written again.
-  `--lock` writes the lock only when every copy equals the file the reference pipeline generated.
+  `--lock` writes the lock only when every copy equals the file the reference pipeline generated, and a lock whose text is not what `--lock` writes fails the run.
+  `--lock` compares the copies with the generated tree and cannot tell a tree generated before an input changed, so the vendor bump and shipping fix steps generate the tree again first.
 - Version and identity: the run derives the version and build number from `public/stable/version.json` with the repository's `version-utils.sh`, as `02-sync-versions.sh` does, and fails when a `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` or `INFOPLIST_KEY_` version setting of the host project differs.
   It also fails when the host's `YEN-Info.plist` holds a literal version, or when the host's bundle phase does not link `public/stable/version.json` and `.git` at the paths the reference driver reads, from which both bundles get the version, build and commit stamped into `Info.plist`.
 Every citation must resolve to one line of a tracked file, and a statement about the tracked project is marked `depends_on_tracked_host` and states what the ledger requires rather than a layout.

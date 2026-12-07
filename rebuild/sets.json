@@ -1319,7 +1319,7 @@
 			"name": "build-duties"
 		},
 		{
-			"description": "One row per gate predicate whose input is in the generated tree (from gate-predicates) or in the overlay sources the tracked host takes over, plus one reader row per file that names an overlay source path: what the gate does when the path is absent, the executed predicate proof where it can run alone, the candidate negative test and what must change when the input moves (scripts/rebuild/47-path-gates.ts).",
+			"description": "One row per gate predicate whose input is in the generated tree (from gate-predicates) or in the overlay sources the tracked host takes over, plus one reader row per file that names an overlay source path: what the gate does when the path is absent, the executed predicate proof where it can run alone, what must change when the input moves, and for each row that must change its negative test: a name match, an executed run of the gate's own lines, a cited test or a recorded reason (scripts/rebuild/47-path-gates.ts).",
 			"enums": {
 				"absent_effect": [
 					"absence-required",
@@ -1353,8 +1353,10 @@
 				"kind",
 				"line",
 				"needs_negative_test",
+				"negative_run",
 				"negative_test",
 				"negative_test_basis",
+				"no_test_reason",
 				"on_move",
 				"path",
 				"predicate",
