@@ -9,8 +9,10 @@ import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
@@ -19,7 +21,26 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { sha256 } from "../scripts/lib/rebuild-data";
+import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
+import {
+	type ControlRun,
+	checkFindings,
+	type GatesRecord,
+	PROPERTIES,
+	type Property,
+	propertyResult,
+	RECORD_PATH,
+	ROWS_PATH,
+	rowsText,
+	sourceDigests,
+	tableFindings,
+	unclassifiedScripts,
+} from "../scripts/rebuild/lib/candidate-gates";
+import {
+	CONTROLS,
+	overwriteString,
+	regionOf,
+} from "../scripts/rebuild/lib/candidate-gates-controls";
 import {
 	blockOf,
 	detectProgram,
@@ -164,7 +185,11 @@ class AuditFixture {
 		const r = spawnSync(
 			"/bin/bash",
 			[join(this.dir, "scripts/12-verify-vendor-audit.sh"), "--app", this.app],
-			{ encoding: "utf8" },
+			{
+				encoding: "utf8",
+				// lipo itself, not the shim that looks it up again on every call.
+				env: { ...process.env, PATH: `${toolFolder}:${process.env.PATH}` },
+			},
 		);
 		const out = `${r.stdout}${r.stderr}`;
 		return {
@@ -175,15 +200,22 @@ class AuditFixture {
 	}
 }
 
+let toolFolder = "/usr/bin";
+
 describe.skipIf(process.platform !== "darwin")("the vendor audit", () => {
 	let stub = "";
 	beforeAll(() => {
+		const lipo = spawnSync("xcrun", ["-f", "lipo"], { encoding: "utf8" });
+		expect(lipo.status, lipo.stderr).toBe(0);
+		toolFolder = dirname(lipo.stdout.trim());
 		const dir = tempDir("stub");
 		stub = join(dir, "stub");
 		must(
 			"xcrun",
 			["clang", "-arch", "arm64", "-x", "c", "-", "-o", stub],
-			`#include <stdio.h>\nint main(void) { puts("${MARK}"); return 0; }\n`,
+			`#include <stdio.h>
+int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]); FILE *f = fopen(p, "w"); return f && fputs("${MARK}", f) >= 0 ? 0 : 1; }
+`,
 		);
 	});
 
@@ -192,6 +224,20 @@ describe.skipIf(process.platform !== "darwin")("the vendor audit", () => {
 		expect(r.errors).toEqual([]);
 		expect(r.status).toBe(0);
 		expect(r.out).toContain("verified_bins=11/11 pinned_bins=8 macho=18");
+	});
+
+	test("executes no tool of the bundle", () => {
+		// The stub leaves a file beside itself when it runs; the audit tests
+		// every tool's mode, so the gate sandbox cannot refuse it for this gate.
+		const f = new AuditFixture(stub);
+		const fd = join(f.bin, "fd");
+		must(fd, []);
+		expect(existsSync(`${fd}.ran`)).toBe(true);
+		rmSync(`${fd}.ran`);
+		expect(f.run().status).toBe(0);
+		const ran = readdirSync(f.app, { recursive: true, encoding: "utf8" });
+		expect(ran.length).toBeGreaterThan(18);
+		expect(ran.filter((p) => p.endsWith(".ran"))).toEqual([]);
 	});
 
 	test.each(["fd", "ya"])("fails on one changed byte in %s", (name) => {
@@ -460,3 +506,459 @@ describe("the gate runner", () => {
 		},
 	);
 });
+
+// -------------------------------------------------------------- the tables
+
+describe("the authored tables", () => {
+	// The properties of the Phase 6 release-candidate box, by hand.
+	const REQUIRED = [
+		"architecture",
+		"bundle-identifiers",
+		"dependency-identifiers",
+		"engine-attribution",
+		"entitlements",
+		"fingerprints",
+		"hardened-runtime",
+		"helper-inventory",
+		"macos-floor",
+		"nested-signatures",
+		"notarization",
+		"notices",
+		"paths",
+		"published-module-names",
+		"required-resources",
+		"secret-values",
+		"shell-cli",
+		"user-facing-branding",
+		"vendor-bad-hash",
+		"vendor-missing-input",
+		"vendor-undeclared",
+	];
+
+	test("hold every property of the box", () => {
+		expect(PROPERTIES.map((p) => p.id).sort()).toEqual(REQUIRED);
+	});
+
+	test("never let an unsigned build show a property of the signature", () => {
+		const record = validRecord();
+		for (const id of [
+			"entitlements",
+			"hardened-runtime",
+			"nested-signatures",
+			"notarization",
+		]) {
+			const p = PROPERTIES.find((x) => x.id === id) as Property;
+			expect(propertyResult(p, record)).toBe("needs-signed-build");
+		}
+	});
+
+	test("use every gate, control and gap", () => {
+		expect(tableFindings()).toEqual([]);
+	});
+
+	test("refuse a control that no property uses", () => {
+		const rest = PROPERTIES.map((p) => ({
+			...p,
+			controls: p.controls.filter((c) => c !== "changed-tool"),
+		}));
+		expect(tableFindings(rest)).toEqual([
+			"no property uses the control changed-tool",
+		]);
+	});
+
+	test("refuse a name that does not exist", () => {
+		const first = PROPERTIES[0] as Property;
+		const extra = { ...first, gaps: ["no-such-gap"] };
+		expect(tableFindings([...PROPERTIES, extra])).toEqual([
+			"a property names the unknown gap no-such-gap",
+		]);
+	});
+
+	test("refuse a control that expects no failure", () => {
+		const edited = CONTROLS.map((c) =>
+			c.id === "changed-tool" ? { ...c, expect: {} } : c,
+		);
+		expect(tableFindings(PROPERTIES, edited)).toEqual([
+			"changed-tool: a control that expects no failure",
+		]);
+	});
+
+	test("name every release script from 01 to 13", () => {
+		expect(unclassifiedScripts(REPO_ROOT)).toEqual([]);
+		const dir = tempDir("scripts");
+		mkdirSync(join(dir, "scripts"));
+		expect(unclassifiedScripts(dir)).toEqual(["no release script was found"]);
+		put(join(dir, "scripts/09-new-gate.sh"), "");
+		expect(unclassifiedScripts(dir)).toEqual(["scripts/09-new-gate.sh"]);
+	});
+
+	test("list each shell file a gate sources", () => {
+		const missing: string[] = [];
+		let read = 0;
+		for (const g of GATES.filter((x) => x.file.endsWith(".sh"))) {
+			// The blocks of 05 run without that file's own source lines.
+			if (g.file === "scripts/05-detect-failures.sh") continue;
+			const text = readFileSync(join(REPO_ROOT, g.file), "utf8");
+			for (const m of text.matchAll(/^\s*source "[^\n]*\/([\w-]+\.sh)\)?"/gm)) {
+				read += 1;
+				if (!g.reads.some((r) => r.endsWith(`/${m[1]}`)))
+					missing.push(`${g.id}: ${m[1]}`);
+			}
+		}
+		expect(read).toBeGreaterThan(8);
+		expect(missing).toEqual([]);
+	});
+});
+
+// -------------------------------------------------------------- the record
+
+const INPUTS = `sha256:${"7".repeat(64)}`;
+const PRIVACY = { userNames: ["fixtureuser"], hostNames: ["fixture-host"] };
+
+/** A record in which every gate and control did what the tables ask. */
+function validRecord(): GatesRecord {
+	const pass = { passed: true, issues: [] };
+	return {
+		evidence: "executed",
+		archive: {
+			sha256:
+				"d54fe25808c571ef682e15bb571f64a3460272d3889ed59cdce8abfbca9eb63e",
+			manifest_sha256:
+				"0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
+		},
+		host_inputs: INPUTS,
+		sources: sourceDigests(REPO_ROOT),
+		unchanged: {
+			...Object.fromEntries(GATES.map((g) => [g.id, { ...pass }])),
+			signature: { passed: false, issues: ["No timestamp on signature"] },
+		},
+		controls: CONTROLS.map((c) => ({
+			id: c.id,
+			ran: GATES.filter((g) => g.subject === c.subject).map((g) => g.id),
+			failed: structuredClone(c.expect),
+			restored: true,
+		})),
+		sandbox: { exec_refused: true, script_refused: true, write_refused: true },
+		launch_services: { unregistered: 0, remaining: 0 },
+	};
+}
+
+function without<T>(from: Record<string, T>, key: string): Record<string, T> {
+	expect(Object.keys(from)).toContain(key);
+	return Object.fromEntries(Object.entries(from).filter(([k]) => k !== key));
+}
+
+function findingsAfter(edit?: (r: GatesRecord) => void): string[] {
+	const record = validRecord();
+	edit?.(record);
+	return checkFindings(
+		REPO_ROOT,
+		canonicalJson(record),
+		rowsText(record),
+		PRIVACY,
+		INPUTS,
+	);
+}
+
+const controlRun = (r: GatesRecord, id: string): ControlRun =>
+	r.controls.find((c) => c.id === id) as ControlRun;
+
+describe("the record check", () => {
+	test("accepts a record that did what the tables ask", () => {
+		expect(findingsAfter()).toEqual([]);
+	});
+
+	test("refuses a missing record", () => {
+		expect(checkFindings(REPO_ROOT, null, null, PRIVACY, INPUTS)).toEqual([
+			"rebuild/build/gates/candidate-gates.json is missing",
+		]);
+	});
+
+	test.each(["sha256", "manifest_sha256"] as const)(
+		"refuses another archive %s",
+		(field) => {
+			expect(
+				findingsAfter((r) => {
+					r.archive[field] = "0".repeat(64);
+				}),
+			).toEqual(["the record names another candidate archive"]);
+		},
+	);
+
+	test("refuses a candidate of other host inputs", () => {
+		expect(
+			findingsAfter((r) => {
+				r.host_inputs = `sha256:${"8".repeat(64)}`;
+			}),
+		).toEqual([
+			"the candidate was built from other host inputs than this tree",
+		]);
+	});
+
+	test.each([
+		"scripts/05-detect-failures.sh",
+		"scripts/12-verify-vendor-audit.sh",
+		"scripts/13-scan-artifact-fingerprints.sh",
+		"scripts/lib/third-party-notices.sh",
+		"scripts/lib/fingerprint-allowlist.txt",
+		"yen-terminal/.fd-baseline",
+		"scripts/rebuild/lib/candidate-gates-controls.ts",
+	])("is stale once %s changes", (path) => {
+		expect(
+			findingsAfter((r) => {
+				expect(r.sources[path]).toStartWith("sha256:");
+				r.sources[path] = `sha256:${"0".repeat(64)}`;
+			}),
+		).toEqual([`${path} is not the file the record was made with; run again`]);
+	});
+
+	test("refuses a record that names no digest for a gate", () => {
+		expect(
+			findingsAfter((r) => {
+				r.sources = without(r.sources, "scripts/lib/bundle-arch-policy.sh");
+			}),
+		).toEqual([
+			"scripts/lib/bundle-arch-policy.sh is not the file the record was made with; run again",
+		]);
+	});
+
+	test("refuses a gate that refuses the unchanged candidate", () => {
+		expect(
+			findingsAfter((r) => {
+				r.unchanged["macos-floor"] = { passed: false, issues: ["why"] };
+			}),
+		).toEqual([
+			"macos-floor refuses the unchanged candidate: why",
+			"property macos-floor does not hold",
+		]);
+	});
+
+	test("refuses a pass that came with a reason", () => {
+		expect(
+			findingsAfter((r) => {
+				r.unchanged["bundle-arch"] = { passed: true, issues: ["why"] };
+			}),
+		).toEqual(["bundle-arch refuses the unchanged candidate: why"]);
+	});
+
+	test("refuses a record without one of the gates", () => {
+		expect(
+			findingsAfter((r) => {
+				r.unchanged = without(r.unchanged, "plist-urls");
+			}),
+		).toEqual([
+			"the unchanged candidate was not judged by exactly the gate list",
+			"property secret-values does not hold",
+		]);
+	});
+
+	const SIGNATURE =
+		"the signature gate did not refuse the ad hoc candidate for its missing timestamp alone";
+
+	test("refuses a signature gate that passes the ad hoc candidate", () => {
+		expect(
+			findingsAfter((r) => {
+				r.unchanged.signature = {
+					passed: true,
+					issues: ["No timestamp on signature"],
+				};
+			}),
+		).toEqual([SIGNATURE]);
+	});
+
+	test("refuses a signature gate with another reason", () => {
+		expect(
+			findingsAfter((r) => {
+				r.unchanged.signature = {
+					passed: false,
+					issues: ["App signature invalid"],
+				};
+			}),
+		).toEqual([SIGNATURE]);
+	});
+
+	test("refuses a control that did not run", () => {
+		expect(
+			findingsAfter((r) => {
+				r.controls = r.controls.filter((c) => c.id !== "raised-plist-floor");
+			}),
+		).toEqual([
+			"raised-plist-floor: 0 runs, expected one",
+			"property macos-floor does not hold",
+		]);
+	});
+
+	test("refuses a control that ran twice", () => {
+		expect(
+			findingsAfter((r) => {
+				r.controls.push(controlRun(r, "missing-notice"));
+			}),
+		).toEqual(["missing-notice: 2 runs, expected one"]);
+	});
+
+	test("refuses a run of an unknown control", () => {
+		expect(
+			findingsAfter((r) => {
+				r.controls.push({ ...controlRun(r, "missing-notice"), id: "other" });
+			}),
+		).toEqual(["other: a run of an unknown control"]);
+	});
+
+	const failsOnlyFor = (edit: (failed: ControlRun["failed"]) => void) =>
+		findingsAfter((r) => edit(controlRun(r, "raised-plist-floor").failed));
+	const NOT_EXACT = [
+		"raised-plist-floor: the gates did not fail for exactly its reasons",
+		"property macos-floor does not hold",
+	];
+
+	test("refuses a control that every gate passed", () => {
+		expect(
+			findingsAfter((r) => {
+				controlRun(r, "raised-plist-floor").failed = {};
+			}),
+		).toEqual(NOT_EXACT);
+	});
+
+	test("refuses a control that failed for another reason", () => {
+		expect(
+			failsOnlyFor((f) => {
+				f["macos-floor"] = ["the gate stopped before its end"];
+			}),
+		).toEqual(NOT_EXACT);
+	});
+
+	test("refuses a control that failed for one reason more", () => {
+		expect(
+			failsOnlyFor((f) => {
+				f["macos-floor"]?.push("more");
+			}),
+		).toEqual(NOT_EXACT);
+	});
+
+	test("refuses a control that made another gate fail too", () => {
+		expect(
+			failsOnlyFor((f) => {
+				f["bundle-arch"] = ["why"];
+			}),
+		).toEqual(NOT_EXACT);
+	});
+
+	test("refuses a control that not every gate of its subject judged", () => {
+		expect(
+			findingsAfter((r) => {
+				controlRun(r, "missing-notice").ran.pop();
+			}),
+		).toEqual(["missing-notice: not every bundle gate ran"]);
+	});
+
+	test("refuses a change that was not undone", () => {
+		expect(
+			findingsAfter((r) => {
+				controlRun(r, "missing-notice").restored = false;
+			}),
+		).toEqual(["missing-notice: the change was not undone"]);
+	});
+
+	test("refuses a gap that a gate sees", () => {
+		expect(
+			findingsAfter((r) => {
+				controlRun(r, "name-in-text").failed = { fingerprints: ["why"] };
+			}),
+		).toEqual(["name-in-text: a gate now sees this gap; make it a control"]);
+	});
+
+	test.each([
+		[
+			"exec_refused",
+			"the sandbox did not refuse to execute a file of the bundle",
+		],
+		["script_refused", "the script rule did not refuse to execute a script"],
+		[
+			"write_refused",
+			"the sandbox did not refuse a write outside the scratch folder",
+		],
+	] as const)("refuses a run whose sandbox has no %s", (field, finding) => {
+		expect(
+			findingsAfter((r) => {
+				r.sandbox[field] = false;
+			}),
+		).toEqual([finding]);
+	});
+
+	test("refuses a LaunchServices record that remains", () => {
+		expect(
+			findingsAfter((r) => {
+				r.launch_services.remaining = 1;
+			}),
+		).toEqual(["a LaunchServices record of the scratch folder remains"]);
+	});
+
+	test("refuses rows that are not the record's", () => {
+		const text = canonicalJson(validRecord());
+		expect(checkFindings(REPO_ROOT, text, "", PRIVACY, INPUTS)).toEqual([
+			"rebuild/rows/candidate-gates.jsonl is stale",
+		]);
+	});
+
+	test("refuses a record that is not canonical", () => {
+		const record = validRecord();
+		expect(
+			checkFindings(
+				REPO_ROOT,
+				JSON.stringify(record),
+				rowsText(record),
+				PRIVACY,
+				INPUTS,
+			),
+		).toEqual(["rebuild/build/gates/candidate-gates.json is not canonical"]);
+	});
+
+	test("refuses a private name", () => {
+		const out = findingsAfter((r) => {
+			r.controls[0] = { ...(r.controls[0] as ControlRun) };
+			r.sandbox = { ...r.sandbox, ...{ note: "fixture-host" } };
+		});
+		expect(out).toHaveLength(1);
+		expect(out[0]).toStartWith("rebuild/build/gates/candidate-gates.json");
+	});
+
+	test("holds for the committed record", () => {
+		const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf8");
+		expect(
+			checkFindings(REPO_ROOT, read(RECORD_PATH), read(ROWS_PATH), PRIVACY),
+		).toEqual([]);
+	});
+});
+
+// ------------------------------------------------------- the byte changes
+
+test.skipIf(process.platform !== "darwin")(
+	"a string goes into the named part of a Mach-O file and nowhere else",
+	() => {
+		const dir = tempDir("macho");
+		const file = join(dir, "stub");
+		must(
+			"xcrun",
+			["clang", "-arch", "arm64", "-x", "c", "-", "-o", file],
+			'#include <stdio.h>\nint a_symbol_name_that_is_long_enough(void) { return puts("a constant that is long enough"); }\nint main(void) { return a_symbol_name_that_is_long_enough(); }\n',
+		);
+		const before = readFileSync(file);
+		for (const part of ["__cstring", "symbols"]) {
+			writeFileSync(file, before);
+			overwriteString(file, part, "inserted-text");
+			const after = readFileSync(file);
+			const { offset, size } = regionOf(before, part);
+			const at = after.indexOf("inserted-text");
+			expect(at).toBeGreaterThanOrEqual(offset);
+			expect(at).toBeLessThan(offset + size);
+			expect(after.length).toBe(before.length);
+			expect(after.subarray(0, offset)).toEqual(before.subarray(0, offset));
+			expect(after.subarray(offset + size)).toEqual(
+				before.subarray(offset + size),
+			);
+		}
+		expect(() => overwriteString(file, "__cstring", "x".repeat(99))).toThrow(
+			"no string of 99 characters",
+		);
+	},
+);
