@@ -622,13 +622,23 @@ describe("the build audit on synthetic roots", () => {
 		addArgs(ok.root, [`-fbuild-session-file=${cache}/session`]);
 		expect(audit(ok)).toEqual([]);
 		for (const extra of [
-			["-o", `${cache}/out.o`],
-			[`-fmodules-cache-path=${cache}/ModuleCache`],
+			(dir: string) => ["-o", `${dir}/out.o`],
+			(dir: string) => [`-fmodules-cache-path=${dir}/ModuleCache`],
 		]) {
 			const r = goodRoot();
-			addArgs(r.root, extra);
+			// This root's own cache folder: only the flag decides the result.
+			addArgs(r.root, extra(join(dirname(r.root), "user-cache")));
 			expect(reasonsOf(audit(r))).toEqual(["search-path"]);
 		}
+	});
+
+	test("an output path in a read-only folder fails; an input path there passes", () => {
+		const reads = goodRoot();
+		addArgs(reads.root, ["-isystem", join(reads.home, "toolchain", "include")]);
+		expect(audit(reads)).toEqual([]);
+		const writes = goodRoot();
+		addArgs(writes.root, ["-o", join(writes.home, "toolchain", "out.o")]);
+		expect(reasonsOf(audit(writes))).toEqual(["search-path"]);
 	});
 
 	test("a relative search path resolves against the task's working folder or fails", () => {
@@ -765,6 +775,13 @@ describe("the build audit on synthetic roots", () => {
 		const both = machos();
 		(both[1] as MachoFacts).uuids = [ARM, X86];
 		expect(linkMapFindings(both, twoArch)).toEqual([]);
+		const noneDeclared = declared();
+		(noneDeclared[1] as DeclaredMacho).uuids = [];
+		const noneRead = machos();
+		(noneRead[1] as MachoFacts).uuids = [];
+		expect(reasonsOf(linkMapFindings(noneRead, noneDeclared))).toEqual([
+			"link-map-uuid",
+		]);
 	});
 
 	test("without --declare-fresh a missing or altered fresh list fails; it never compares a list with itself", () => {
