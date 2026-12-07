@@ -1224,6 +1224,12 @@ The operator's DerivedData, Zig cache, Swift package cache and configuration, Xc
 On a shared Mac other sessions write those caches, so a changed entry is judged by content, not by time: a file written there during the build that holds the root's path fails the run.
 Rerunning the engine fetch under the root's environment left the operator's Zig cache unchanged, while another session's test run changed it during the same build.
 The per-user cache folder receives Xcode's changes to its `com.apple.DeveloperTools`, `com.apple.dt.AssetCatalogAgent-AssetRuntime` and `org.llvm.clang` folders, and none of the files written there holds the root's path.
+Homebrew is not on the root's `PATH`.
+A trace build (`--trace-tools`) puts a logging wrapper for every Homebrew tool and for `curl`, `git`, `make`, `perl`, `python3`, `rsync` and `ruby` where Homebrew stood, and writes `rebuild/build/host-tools-trace.json`: each tool the build ran, with its file, its version line and its digest.
+`--manifest` copies that list into the declared inputs.
+The trace found five tools: `git` from the system, and `msgfmt` and `msgunfmt` from Homebrew's gettext, `node` and `python3` from Homebrew.
+Every other build puts only the declared tools on `PATH`, through wrappers in the root that run the declared file after its digest matches, probes that no other Homebrew tool resolves, and checks the digests again after the build.
+A call by absolute path bypasses the wrappers, and `/usr/bin` stays on `PATH`, so a declared system tool is checked by digest but not removed.
 `--remove` deletes a root only when it is a folder directly in `--work` that holds its marker, because the Trash does not return disk.
 One root needs about 5.7 GB at its largest, and the builder requires the 10 GiB floor plus 6 GiB free before it starts.
 
@@ -1231,9 +1237,18 @@ One root needs about 5.7 GB at its largest, and the builder requires the 10 GiB 
 It fails on these:
 - the worktree, the canonical checkout, the home folder or the other root in the bundle, build logs, dependency files, module maps, generated headers, the Xcode build description or Zig cache manifests;
 - a symlink that leaves the root;
-- a search path outside the root, the Xcode developer folder, the Zig folder and `/usr/lib/swift`, read from `manifest.json` and from `task-store.msgpack`, where Xcode keeps compile command lines;
-- a Mach-O file, linked library or copied-binary UUID that the release's link map lacks, and a bundle path the release's file list lacks or misses;
+- a path argument outside its allowed folders (`search-path`), read from `manifest.json`, from the tool command lines of `task-store.msgpack`, from the dependency-scan files (`*.scan`) and from response files (`*.resp`), with `-Xcc`-style wrappers removed;
+- a path flag the audit has not classified (`unclassified-path-flag`), and a relative search path in a task that names no working folder (`unresolved-relative-path`);
+- a Zig cache manifest input outside the root, the Zig folder and the developer folder (`zig-input`);
+- a Mach-O file or linked library that the release's link map lacks, and a copied binary whose set of (architecture, UUID) pairs is not exactly the declared set;
+- a bundle path the release's file list lacks or misses;
 - a task output older than an input no task rewrites in place, a compiled source the fresh source list lacks, and an engine header copy that is not a byte copy of `include/`.
+Each path flag of the reference build is decided in `lib/build-audit.ts` as an input or an output.
+An input may be in the root or under the developer folder, the Zig folder, the command-line tools, `/usr/lib/swift` or the system's read-only mounts, where Xcode's Metal toolchain lives; an output, a cache or a working folder must be in the root.
+Only the SDK stat cache and the clang build-session stamp may name the per-user cache folder.
+A relative search path is resolved against the task's `-working-directory`.
+The audit fails closed when it reads no tool command line, scan file, path argument or Zig input, and records the counts: 4,573 path arguments and 53,561 Zig inputs in each root.
+Without `--declare-fresh` the committed fresh source list must exist and match its digest.
 The build description records `PATH`, so the Zig and Bun folders under the home folder are allowed there.
 `CodeSign` rewrites each Mach-O file of a bundle without declaring it, so a signed file's time says nothing about another output.
 The version check runs on a root that links `libghostty-vt`; the reference links the engine through YENKit, so it does not apply there.
@@ -1249,7 +1264,9 @@ A removed overlay file stays in the generated mirror and the next incremental bu
 
 Two roots of the reference, each built from nothing and audited against the other, give the same 484 bundle paths, and 266 of the 270 files compared without signatures are equal.
 The app executable and the Dock tile plug-in executable differ because each holds its own root's path in debug symbol entries (1,067 in the app); whether the signed release keeps them is not checked.
-`Assets.car` differs by the build time `actool` writes into it, and `Metadata.appintents/extract.actionsdata` differs for a reason not identified.
+`Assets.car` differs by the build time `actool` writes into it.
+`Metadata.appintents/extract.actionsdata` differs only in element order: in the parameters of `InputTextIntent` and `NewTerminalIntent`, the key-value pairs of `typeSpecificMetadata` and the entries of `resolvableInputTypes` come in another order, and the two files are equal once both lists are sorted.
+The compare records an order-free digest of each JSON file and names such a file as equal except for order.
 zmx differs between the roots although neither copy holds its root's path; `48-vendor-zmx.sh` builds from one fixed path so its pin reproduces, and which input changes the bytes is not identified.
 `rebuild/build/root-compare.json` and the `CRB` rows list each difference and each control.
 
@@ -1260,8 +1277,10 @@ The library bytes differ from the official slice and from one rebuild to the nex
 The version check passes on the rebuilt slice and fails when the header says another version.
 
 ```bash
+bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name t --trace-tools
+bun scripts/rebuild/24-clean-root.ts --manifest
 bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name a
-bun scripts/rebuild/25-build-audit.ts --root <dir>/root-a --other <dir>/root-b --name a --rows
+bun scripts/rebuild/25-build-audit.ts --root <dir>/root-a --other <dir>/root-b --name a --declare-fresh --rows
 bun scripts/rebuild/26-root-compare.ts --work <dir> --name a --record
 bun scripts/rebuild/24-clean-root.ts --work <dir> --name a --remove
 bun scripts/rebuild/26-root-compare.ts --work <dir> --compare
