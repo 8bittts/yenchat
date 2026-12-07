@@ -667,7 +667,7 @@ export const markerKey = (prefix: string, id: string) =>
 export function fixturesScript(archiveSha256: string): string {
 	need(/^[0-9a-f]{64}$/.test(archiveSha256), "fixture digest");
 	const checks = fixtureManifest().map((f) => {
-		need(SAFE_ID.test(f.fixture) && /^[a-z.]+$/.test(f.name), "fixture name");
+		need(SAFE_ID.test(f.fixture) && /^[a-z.-]+$/.test(f.name), "fixture name");
 		return `test "$(shasum -a 256 "${FX}/${f.fixture}/${f.name}" | cut -d' ' -f1)" = "${f.sha256}"`;
 	});
 	return `set -e
