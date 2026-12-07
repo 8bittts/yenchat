@@ -423,19 +423,19 @@ export const RULES: Rule[] = [
 	{
 		id: "rebuild.defects-mirror",
 		file: "scripts/rebuild/72-baseline-defects.ts",
-		match:
-			/^(?:if \(!existsSync\(full\)\) return null;|return !existsSync\(join\(ctx\.root, MIRROR\)\);)$/,
+		match: /^return !existsSync\(join\(ctx\.root, MIRROR\)\);$/,
 		behavior: "fails-unless-opt-out",
 		reason:
 			"A mirror proof on an absent mirror fails; under the opt-out it is skipped and counted in the receipt.",
 		says: "mirror_skipped=",
 	},
 	{
-		id: "rebuild.defects-checkout",
-		file: "scripts/rebuild/72-baseline-defects.ts",
-		match: /return `\$\{proof\.path\} is missing`/,
-		behavior: "not-tree",
-		reason: "`full` here is a checkout path.",
+		id: "rebuild.reference-source",
+		file: "scripts/rebuild/lib/reference-source.ts",
+		match: /existsSync\(full\)/,
+		behavior: "fails",
+		reason:
+			"Returns null for a file the tree lacks; the defect record then fails the proof, and the admission order tests the file before it calls this.",
 	},
 	{
 		id: "rebuild.trace-replica",
@@ -563,13 +563,6 @@ export const RULES: Rule[] = [
 		behavior: "records",
 		reason:
 			"A Swift or xib file with no regular file in the generated tree gets no dependency edges and is listed under `unresolved` in the admission record, so `--check` reports the committed record stale.",
-	},
-	{
-		id: "rebuild.admission-output",
-		file: "scripts/rebuild/37-admission-order.ts",
-		match: /existsSync\(p\) \|\| readFileSync\(p, "utf8"\) !== text/,
-		behavior: "not-tree",
-		reason: "`p` here is a committed output file, not a mirror path.",
 	},
 	optOut("tests/209-rebuild-upstream-tracking.test.ts", "tests.209-mirror"),
 	{
