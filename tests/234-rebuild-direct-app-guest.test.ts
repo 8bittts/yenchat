@@ -85,6 +85,12 @@ function receipt(): BuildReceipt {
 	};
 }
 
+const ROUTED_FACTS: Record<string, Record<string, unknown>> = {
+	window: { visible: true, key: true, app_active: true },
+	"typed-command": { key_events_through_window: 0 },
+	selection: { route: "window" },
+};
+
 function record(): GuestRecord {
 	return {
 		app: {
@@ -121,7 +127,7 @@ function record(): GuestRecord {
 				steps: STEP_NAMES.map((name) => ({
 					name,
 					pass: true,
-					facts: name === "window" ? { visible: true } : {},
+					facts: ROUTED_FACTS[name] ?? {},
 				})),
 			},
 			window_marker: true,
@@ -327,6 +333,22 @@ describe("app-start halves and rows", () => {
 			(r) => r.id === "VDA-self-test.bitmap",
 		);
 		expect(row?.state).toBe("not-observed");
+	});
+
+	test("a window that was never key leaves the routing row not observed while the steps pass", () => {
+		const g = record();
+		const w = g.self_test.report?.steps.find((x) => x.name === "window");
+		if (w) w.facts = { visible: true, key: false, app_active: false };
+		const sel = g.self_test.report?.steps.find((x) => x.name === "selection");
+		if (sel) sel.facts = { route: "view" };
+		expect(guestFindings(g, receipt(), inputs)).toEqual([]);
+		const rows = claimRows(receipt(), g);
+		expect(rows.find((r) => r.id === "VDA-guest.active-routing")?.state).toBe(
+			"not-observed",
+		);
+		expect(rows.find((r) => r.id === "VDA-self-test.selection")?.state).toBe(
+			"observed",
+		);
 	});
 
 	test("a guest user or host name in a record is refused", () => {

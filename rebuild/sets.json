@@ -1741,6 +1741,31 @@
 			"id_prefix": "AQR",
 			"kind": "record",
 			"name": "app-query-replies"
+		},
+		{
+			"description": "One row per claim of the direct pane app: the bundle built on the released libghostty-vt alone, its start-time version check, and each self-test step run in a guest clone, with the record that shows it (scripts/rebuild/78-direct-app.ts, 79-direct-guest.ts).",
+			"enums": {
+				"source": [
+					"build",
+					"guest",
+					"person"
+				],
+				"state": [
+					"needs-person",
+					"not-observed",
+					"observed"
+				]
+			},
+			"fields": [
+				"claim",
+				"record",
+				"source",
+				"state"
+			],
+			"file": "rows/vt-direct-app.jsonl",
+			"id_prefix": "VDA",
+			"kind": "record",
+			"name": "vt-direct-app"
 		}
 	]
 }

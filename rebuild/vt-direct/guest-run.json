@@ -1,0 +1,304 @@
+{
+	"app": {
+		"archive_sha256": "7518ff6e512f19a4a5320ffe588cd0454eae1bff36ded95b796ec00dfa264da7",
+		"executable_sha256": "146f13bf54f3eb73e52298c1e1094a12a03ba67cb90c8555e4e53bf2d7ff98d0",
+		"installed": {
+			"bundle_id": "com.yenchat.yendirect",
+			"codesign": "verified",
+			"gatekeeper": "rejected",
+			"quarantine": "0",
+			"signature": "adhoc"
+		}
+	},
+	"boot": {
+		"kickstart": true,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		}
+	},
+	"cleanup": {
+		"deleted": true
+	},
+	"evidence": "executed",
+	"generator": "scripts/rebuild/79-direct-guest.ts",
+	"guest": {
+		"build": "26B123",
+		"macos": "27.2"
+	},
+	"negative": {
+		"archive_sha256": "8c885c93cd11574ce3454e2cf629490a6dd9c9c99b28cbd9f4fc33eef11c2757",
+		"executable_sha256": "11828d8743ea7f7d976ed8eb289326ff8e3691308138ff32f110a5aaff58c56a",
+		"exit": 3,
+		"header": "1.0.3",
+		"linked": "1.0.2",
+		"open_exit": "0",
+		"open_header": "1.0.3",
+		"open_linked": "1.0.2",
+		"open_returned": true,
+		"processes_after": 0,
+		"report_written": false,
+		"windows": 0,
+		"windows_listed": 6
+	},
+	"self_test": {
+		"app_ended": true,
+		"app_pid_recorded": true,
+		"app_processes_after": 0,
+		"app_window_owner": "YEN_Direct",
+		"app_windows_at_sample": 1,
+		"crash_reports": 0,
+		"report": {
+			"app": "yen-direct",
+			"library": {
+				"header": "1.0.2",
+				"linked": "1.0.2"
+			},
+			"pass": true,
+			"steps": [
+				{
+					"facts": {
+						"app_active": false,
+						"first_responder_is_pane": true,
+						"key": false,
+						"shell_prompt_seen": true,
+						"tty_descriptors": 1,
+						"visible": true
+					},
+					"name": "window",
+					"pass": true
+				},
+				{
+					"facts": {
+						"cell_height": 16,
+						"cell_width": 8,
+						"cols_after": 90,
+						"cols_before": 80,
+						"rows_after": 28,
+						"rows_before": 24,
+						"stty_after_matches": true,
+						"stty_before_matches": true,
+						"view_height_after": 448,
+						"view_width_after": 720
+					},
+					"name": "resize",
+					"pass": true
+				},
+				{
+					"facts": {
+						"key_events": 50,
+						"key_events_through_application": 0,
+						"key_events_through_window": 50,
+						"output_line_seen": true,
+						"unmapped_characters": 0
+					},
+					"name": "typed-command",
+					"pass": true
+				},
+				{
+					"facts": {
+						"click_count": 0,
+						"mouse_events": 4,
+						"route": "view",
+						"selected_expected_word": false,
+						"selected_length": 0,
+						"through": "NSWindow.sendEvent",
+						"view_route_click_count": 2,
+						"view_route_selected_expected_word": true,
+						"word_found_on_screen": true
+					},
+					"name": "selection",
+					"pass": true
+				},
+				{
+					"facts": {
+						"committed_cleared_marked": true,
+						"marked_text_not_sent": true,
+						"marked_while_composing": true,
+						"output_line_seen": true,
+						"preedit_in_frame": true,
+						"through": "NSTextInputClient"
+					},
+					"name": "marked-text",
+					"pass": true
+				},
+				{
+					"facts": {
+						"bracketed_paste_off_at_paste": true,
+						"confirm_sheet_shown": true,
+						"edit_paste_action_handled": true,
+						"edit_paste_through_application": false,
+						"nothing_written_before_confirm": true,
+						"pasteboard": "private",
+						"pasted_line_count": 2,
+						"prompt_back_after_eof": true,
+						"sheet_closed_after_confirm": true,
+						"through": "ghostty_terminal_paste"
+					},
+					"name": "paste",
+					"pass": true
+				},
+				{
+					"facts": {
+						"cache_display": {
+							"available": true,
+							"height": 896,
+							"non_background_pixels": 36830,
+							"sha256": "5a9329318b613d39aa51b7186a4e5ce931d6a6aa9fda6897661a0cd9e15fa247",
+							"width": 1440
+						},
+						"layer_render": {
+							"available": true,
+							"height": 896,
+							"non_background_pixels": 36830,
+							"sha256": "5e0160aaec8047035d7f861cbfeb60c7639670e6ebd38369ad934e207279f08c",
+							"width": 1440
+						},
+						"view_height": 448,
+						"view_width": 720
+					},
+					"name": "bitmap",
+					"pass": true
+				},
+				{
+					"facts": {
+						"sample_acknowledged": true,
+						"visible_at_sample": true
+					},
+					"name": "window-list",
+					"pass": true
+				},
+				{
+					"facts": {
+						"child_exited": true,
+						"ended_by_signal": false,
+						"exit_code": 0,
+						"window_closed": true
+					},
+					"name": "shell-exit",
+					"pass": true
+				},
+				{
+					"facts": {
+						"child_processes_after": 0,
+						"pane_errors": 0,
+						"torn_down": true,
+						"tty_descriptors_after": 0,
+						"tty_descriptors_with_pane": 1
+					},
+					"name": "teardown",
+					"pass": true
+				}
+			]
+		},
+		"window_marker": true,
+		"windows_listed": 7,
+		"zshrc_present_before": false
+	},
+	"steps": [
+		{
+			"markers": {
+				"build": "26B123",
+				"macos": "27.2",
+				"marker": "identify"
+			},
+			"name": "identify"
+		},
+		{
+			"markers": {
+				"marker": "tools"
+			},
+			"name": "tools"
+		},
+		{
+			"markers": {
+				"app_archive": "verified",
+				"app_executable_sha256": "146f13bf54f3eb73e52298c1e1094a12a03ba67cb90c8555e4e53bf2d7ff98d0",
+				"app_quarantine": "0",
+				"bundle_id": "com.yenchat.yendirect",
+				"codesign": "verified",
+				"gatekeeper": "rejected",
+				"marker": "install",
+				"mismatch_archive": "verified",
+				"mismatch_executable_sha256": "11828d8743ea7f7d976ed8eb289326ff8e3691308138ff32f110a5aaff58c56a",
+				"signature": "adhoc"
+			},
+			"name": "install"
+		},
+		{
+			"markers": {
+				"direct_exit": "3",
+				"direct_header": "1.0.3",
+				"direct_lines": "1",
+				"direct_linked": "1.0.2",
+				"direct_out_bytes": "0",
+				"marker": "mismatch",
+				"mismatch_processes": "0",
+				"mismatch_report": "no",
+				"mismatch_windows": "0",
+				"open_exit": "0",
+				"open_header": "1.0.3",
+				"open_lines": "1",
+				"open_linked": "1.0.2",
+				"open_returned": "yes",
+				"windows_listed": "6"
+			},
+			"name": "mismatch"
+		},
+		{
+			"markers": {
+				"app_ended": "yes",
+				"app_pid_recorded": "yes",
+				"app_processes_after": "0",
+				"app_window_owner": "YEN_Direct",
+				"app_window_titles": "0",
+				"app_windows": "1",
+				"ax_prompt_windows": "0",
+				"crash_reports": "0",
+				"front_after": "none",
+				"front_apps_after": "41",
+				"front_apps_before": "39",
+				"front_before": "none",
+				"front_ws_after": "com.apple.SetupAssistant",
+				"front_ws_before": "com.apple.SetupAssistant",
+				"marker": "self-test",
+				"report_written": "yes",
+				"screencapture_error": "no-image",
+				"screencapture_exit": "1",
+				"screencapture_file": "no",
+				"tcc_system_error": "denied",
+				"tcc_system_exit": "1",
+				"tcc_user_error": "unable-to-open",
+				"tcc_user_exit": "1",
+				"window_marker": "yes",
+				"windows_listed": "7",
+				"zshrc_present": "no"
+			},
+			"name": "self-test"
+		}
+	],
+	"timing_claims": "none",
+	"ui": {
+		"app_window_titles": 0,
+		"ax_prompt_windows": 0,
+		"front_after": "none",
+		"front_apps_before": 39,
+		"front_before": "none",
+		"front_ws_after": "com.apple.SetupAssistant",
+		"front_ws_before": "com.apple.SetupAssistant",
+		"privacy_db_read": {
+			"system_error": "denied",
+			"system_exit": 1,
+			"user_error": "unable-to-open",
+			"user_exit": 1
+		},
+		"screencapture": {
+			"error": "no-image",
+			"exit": 1,
+			"file": false
+		}
+	}
+}
