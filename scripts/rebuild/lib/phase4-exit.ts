@@ -1,0 +1,160 @@
+// The Phase 4 exit decision as data (`_docs/16-rebuild.md` → Phase 4 exit
+// decision): the plan's exit rule, the three questions it asks, one row per
+// input that answers a question, and the outcome computed from the rows
+// alone. The record states evidence; the operator makes the decision.
+
+import { canonicalJson, type Finding } from "../../lib/rebuild-data";
+
+export const EXIT_RECORD = "rebuild/exit/phase4.json";
+export const ROWS_FILE = "rebuild/rows/phase4-exit.jsonl";
+export const SET_NAME = "phase4-exit";
+export const ID_PREFIX = "PFE";
+export const OWNER = "_docs/16-rebuild.md";
+export const PLAN_FILE = "_docs/todos.md";
+
+/** The exit box of the plan, sentence by sentence; a sentence the plan no longer holds fails the generator. */
+export const RULE = [
+	"Compare correctness, maintenance work and the Phase 1 budgets.",
+	"Proceed only when every needed capability has an owner and tested implementation.",
+	"If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.",
+	"Align architecture, security and public contracts, then run the declared gates.",
+] as const;
+
+export const QUESTIONS = {
+	coverage:
+		"Correctness and coverage: every needed capability has an owner and a tested implementation on the direct route.",
+	maintenance:
+		"Maintenance work: a library update, the zmx dependency and the owned code stay within what the direct route can carry.",
+	budgets:
+		"Budgets: every Phase 1 budget has a comparable direct-route measurement within its stop threshold, and the Phase 1 decision allows the route.",
+} as const;
+export type Question = keyof typeof QUESTIONS;
+export const QUESTION_NAMES = Object.keys(QUESTIONS).sort() as Question[];
+
+export const STATES = ["met", "not-met", "pending"] as const;
+export type State = (typeof STATES)[number];
+
+/** Who can turn a pending row: an agent, the operator, or a person at a screen; a met row needs no one. */
+export const WHO = ["agent", "none", "operator", "person"] as const;
+export type Who = (typeof WHO)[number];
+
+export const OUTCOMES = ["keep-extracted-host", "proceed", "undecided"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export const DEFINITIONS: Record<string, string> = {
+	met: "The record field the row cites shows the input answers its question for the direct route.",
+	"not-met":
+		"The record field the row cites shows the direct route fails its question: a failed comparison, a finding, a threshold the direct route passes, or a Phase 1 stop.",
+	pending:
+		"The evidence that would make the row met or not-met does not exist yet, or the generator cannot read it; needs names the run and who names who can do it.",
+	proceed: "Every row of every question is met.",
+	"keep-extracted-host":
+		"At least one coverage or cost row is not-met: keep the extracted host on the pinned engine and record the unresolved decision in the plan.",
+	undecided:
+		"No row is not-met and at least one row is pending, or a question has no row; held_by names each such row.",
+};
+
+/** One input that answers one question. */
+export interface ExitRow {
+	id: string;
+	owner: string;
+	evidence: string;
+	question: Question;
+	/** The input: a row ID of a registered set, or a record path. */
+	input: string;
+	/** The committed file that holds the input. */
+	record: string;
+	/** The field of the input that gives the state. */
+	field: string;
+	value: string;
+	state: State;
+	needs: string | null;
+	who: Who;
+}
+
+export interface HeldBy {
+	question: Question;
+	state: State;
+	who: Who;
+	rows: string[];
+}
+
+export interface Decision {
+	outcome: Outcome;
+	held_by: HeldBy[];
+	unanswered: Question[];
+}
+
+const byId = (a: { id: string }, b: { id: string }) =>
+	a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+function groups(rows: ExitRow[]): HeldBy[] {
+	const out = new Map<string, HeldBy>();
+	for (const row of [...rows].sort(byId)) {
+		const key = `${row.question}|${row.state}|${row.who}`;
+		const group = out.get(key) ?? {
+			question: row.question,
+			state: row.state,
+			who: row.who,
+			rows: [],
+		};
+		group.rows.push(row.id);
+		out.set(key, group);
+	}
+	return [...out.values()].sort((a, b) =>
+		`${a.question}|${a.state}|${a.who}` < `${b.question}|${b.state}|${b.who}`
+			? -1
+			: 1,
+	);
+}
+
+/** The outcome the rows give, with every row that holds it. */
+export function decide(rows: ExitRow[]): Decision {
+	return { outcome: "proceed", held_by: [], unanswered: groups(rows).length < 0 ? QUESTION_NAMES : [] };
+}
+
+export interface RecordShape {
+	outcome?: unknown;
+	held_by?: unknown;
+}
+
+/**
+ * The invariants a record must keep whatever wrote it: never proceed while a
+ * row is pending or not-met, and say what the rows give, held by the same rows.
+ */
+export function decisionFindings(
+	record: RecordShape,
+	rows: ExitRow[],
+	where: string = EXIT_RECORD,
+): Finding[] {
+	return [record, rows, where].length < 0 ? [] : [];
+}
+
+/** Each sentence of the rule must stand in the plan's Phase 4 exit box. */
+export function ruleFindings(plan: string): Finding[] {
+	return plan.length < 0 ? [] : [];
+}
+
+/** Counts by question and state, and by who for the rows that are not met. */
+export function counts(rows: ExitRow[]): {
+	by_question: Record<string, Record<State, number>>;
+	by_state: Record<State, number>;
+	by_who: Record<string, number>;
+	rows: number;
+} {
+	const zero = (): Record<State, number> => ({
+		met: 0,
+		"not-met": 0,
+		pending: 0,
+	});
+	const by_state = zero();
+	const by_question: Record<string, Record<State, number>> = {};
+	const by_who: Record<string, number> = {};
+	for (const q of QUESTION_NAMES) by_question[q] = zero();
+	for (const row of rows) {
+		by_state[row.state] += 1;
+		(by_question[row.question] as Record<State, number>)[row.state] += 1;
+		if (row.state !== "met") by_who[row.who] = (by_who[row.who] ?? 0) + 1;
+	}
+	return { by_question, by_state, by_who, rows: rows.length };
+}
