@@ -54,12 +54,24 @@ enum Fixture {
     static func pane(_ launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, identity: Identity = identity,
                      clipboard: PaneClipboard = DenyingClipboard(), optionAsAlt: OptionAsAlt = .none,
                      holdTimeout: TimeInterval = 5, switches: PaneTestSwitches = PaneTestSwitches(),
-                     kittyTemp: String? = nil, recorder: EventRecorder = EventRecorder()) throws -> Pane {
-        let config = PaneConfiguration(launch: launch, cols: cols, rows: rows, identity: identity,
+                     kittyTemp: String? = nil, recorder: EventRecorder = EventRecorder(),
+                     startup: StartupSettings = StartupSettings()) throws -> Pane {
+        var config = PaneConfiguration(launch: launch, cols: cols, rows: rows, identity: identity,
                                        optionAsAlt: optionAsAlt, renderHoldTimeout: holdTimeout,
                                        kittyTempDirectory: kittyTemp, label: "test")
+        config.theme = startup.theme
+        config.graphemeClustering = startup.graphemeClustering
+        config.cursorBlink = startup.cursorBlink
         return try Pane(configuration: config, clipboard: clipboard, sink: recorder.sink, testSwitches: switches)
     }
+}
+
+/// The terminal settings a pane applies when it creates its terminal: the
+/// theme, grapheme clustering (mode 2027) and the cursor blink (mode 12).
+struct StartupSettings {
+    var theme: PaneTheme? = nil
+    var graphemeClustering = true
+    var cursorBlink: Bool? = nil
 }
 
 /// Collects pane events on a private serial queue.
@@ -136,8 +148,10 @@ func hex(_ s: String) -> String {
 
 /// A hex-echo pane whose child is ready to receive bytes.
 func readyHexPane(_ query: String, identity: Identity = Fixture.identity,
-                  clipboard: PaneClipboard = DenyingClipboard()) throws -> Pane {
-    let pane = try Fixture.pane(Fixture.hexEcho(query: query), identity: identity, clipboard: clipboard)
+                  clipboard: PaneClipboard = DenyingClipboard(),
+                  startup: StartupSettings = StartupSettings()) throws -> Pane {
+    let pane = try Fixture.pane(Fixture.hexEcho(query: query), identity: identity, clipboard: clipboard,
+                                startup: startup)
     guard waitUntil(10, { pane.title == "ready" }) else {
         pane.close()
         throw VTError.host("hex-echo child never became ready")
