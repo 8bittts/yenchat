@@ -1864,7 +1864,7 @@
 		},
 		{
 			"admitted_order": 65,
-			"cause": "reads GitDrawerChangeStage,GitDrawerFileChange,GitDrawerFileStatus@macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift; GitDrawerCommandOutput,GitDrawerCommandRunning,GitDrawerGitCommand@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; TabSidebarController,testingTrackedOnlyStatusArguments@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
+			"cause": "reads DeveloperToolAvailability,GitDrawerCommandOutput,GitDrawerCommandRunning@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; GitDrawerChangeStage,GitDrawerFileChange,GitDrawerFileStatus@macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift; GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; TabSidebarController,testingTrackedOnlyStatusArguments@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
