@@ -249,6 +249,37 @@ describe("which records stand", () => {
 			expect(broken("se-upgrade", change)).toEqual([finding]);
 		});
 
+	/** Write the second admitted build's digests for the first's, one field's or all. */
+	const ofSecondBuild =
+		(
+			fields: ("tar_sha256" | "manifest_sha256" | "executable_sha256")[],
+		): Change =>
+		(r) => {
+			const [first, second] = pins.builds;
+			let text = JSON.stringify(r);
+			for (const f of fields)
+				text = text.replaceAll(must(first)[f], must(second)[f]);
+			Object.assign(r, JSON.parse(text));
+		};
+	test("a run of the second admitted build stands", () => {
+		const all = ofSecondBuild([
+			"tar_sha256",
+			"manifest_sha256",
+			"executable_sha256",
+		]);
+		expect(broken("se-upgrade", all)).toEqual([]);
+	});
+	for (const f of [
+		"tar_sha256",
+		"manifest_sha256",
+		"executable_sha256",
+	] as const)
+		test(`the second build's ${f} in a run of the first`, () => {
+			expect(broken("se-upgrade", ofSecondBuild([f]))).toContain(
+				"not the pinned candidate",
+			);
+		});
+
 	test("a private token", () => {
 		const files = changed("se-upgrade", (r) => {
 			must(r.panes[0]).nonce_type = "scalar";
