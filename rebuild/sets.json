@@ -1690,6 +1690,34 @@
 			"id_prefix": "VUR",
 			"kind": "record",
 			"name": "vt-update"
+		},
+		{
+			"description": "One row per dependency and linked Mach-O file of the candidate clean root, and per reference row with no candidate entry, each compared with the reference root's DLM row of the same subject, with the differing fields and the cause of each (scripts/rebuild/88-candidate-maps.ts).",
+			"enums": {
+				"kind": [
+					"engine",
+					"macho",
+					"swift-package",
+					"vendored",
+					"zig-package"
+				],
+				"side": [
+					"candidate",
+					"reference"
+				]
+			},
+			"fields": [
+				"causes",
+				"differs",
+				"kind",
+				"reference",
+				"side",
+				"subject"
+			],
+			"file": "rows/candidate-link-map.jsonl",
+			"id_prefix": "CLM",
+			"kind": "record",
+			"name": "candidate-link-map"
 		}
 	]
 }

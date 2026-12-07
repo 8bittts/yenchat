@@ -1,0 +1,248 @@
+{
+	"causes": [
+		{
+			"cause": "The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the current GitDrawerSnapshotService.swift, one of the six declared bundle differences (rebuild/tracked/bundle-differences.json).",
+			"field": "uuids",
+			"group": "macho",
+			"subject": "Contents/MacOS/yen"
+		},
+		{
+			"cause": "The linker derives the UUID from the executable's content, and the Dock tile plug-in holds its own root's path in its debug symbol entries, as it does in each reference root (26-root-compare.ts).",
+			"field": "uuids",
+			"group": "macho",
+			"subject": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+		},
+		{
+			"cause": "The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest the declared inputs pin, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
+			"field": "only-reference",
+			"group": "zig.zmx"
+		}
+	],
+	"differences": [
+		{
+			"field": "uuids",
+			"group": "macho",
+			"subject": "Contents/MacOS/yen"
+		},
+		{
+			"field": "uuids",
+			"group": "macho",
+			"subject": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4"
+		},
+		{
+			"field": "only-reference",
+			"group": "zig.zmx",
+			"subject": "zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw"
+		}
+	],
+	"evidence": "executed",
+	"sides": {
+		"candidate": 75,
+		"reference": 117
+	}
+}

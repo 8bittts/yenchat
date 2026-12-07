@@ -1,0 +1,60 @@
+{
+	"after_reasons": [],
+	"baseline_reasons": [],
+	"controls": [
+		{
+			"change": "the engine header the host compiles against is replaced by the libghostty-vt header of the release source",
+			"expected": "foreign-header",
+			"findings": [
+				"foreign-header host/dd/Build/Products/ReleaseLocal/include/yen.h"
+			],
+			"name": "header-from-other-build",
+			"reasons": [
+				"foreign-header"
+			]
+		},
+		{
+			"change": "a file the declared resource list does not hold is added to the bundle",
+			"expected": "undeclared-resource",
+			"findings": [
+				"undeclared-resource Contents/Resources/rebuild-undeclared.txt"
+			],
+			"name": "undeclared-resource",
+			"reasons": [
+				"undeclared-resource"
+			]
+		},
+		{
+			"change": "a symlink to the worktree's engine mirror is added under the build products",
+			"expected": "symlink-leaves-root",
+			"findings": [
+				"symlink-leaves-root host/dd/Build/Products/ReleaseLocal/checkout-link"
+			],
+			"name": "symlink-into-checkout",
+			"reasons": [
+				"symlink-leaves-root"
+			]
+		},
+		{
+			"change": "an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
+			"expected": "absolute-path,search-path",
+			"findings": [
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/04b1a13a52a4902e1348936b7ac5eb01",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/093ff3c9ae1a8aa0e817fe452c5d9c8b",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/945c4165a2976879a07606120212955a",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/build-request.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/manifest.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/task-store.msgpack",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/build.db",
+				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/task-store.msgpack"
+			],
+			"name": "build-setting-names-other-root",
+			"reasons": [
+				"absolute-path",
+				"search-path"
+			]
+		}
+	],
+	"evidence": "executed",
+	"rule": "Each control must fail the whole audit for its expected reason and no other, and the audit must pass again once the control is undone."
+}
