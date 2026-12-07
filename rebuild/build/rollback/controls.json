@@ -1,0 +1,26 @@
+{
+	"controls": [
+		{
+			"change": "zig-packages/N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o.tar.gz is removed",
+			"exit": 1,
+			"name": "removed-input",
+			"reason": "archive: the archive lacks zig-packages/N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o.tar.gz",
+			"root_created": false
+		},
+		{
+			"change": "one bit of sources/zmx.tar.gz is flipped",
+			"exit": 1,
+			"name": "changed-byte",
+			"reason": "archive: sources/zmx.tar.gz does not have the manifest's digest",
+			"root_created": false
+		},
+		{
+			"change": "zig-packages/undeclared-0.0.0.tar.gz is added",
+			"exit": 1,
+			"name": "undeclared-input",
+			"reason": "archive: zig-packages/undeclared-0.0.0.tar.gz is in the archive but not in the manifest",
+			"root_created": false
+		}
+	],
+	"evidence": "executed"
+}

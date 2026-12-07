@@ -265,7 +265,7 @@ export function judge(root: string = REPO_ROOT): Judged {
 	const bundles = read<BundleRecord>(BUNDLE_RECORD);
 	const known = knownDifferences(read(`${BUILD_DIR}/root-compare.json`));
 	const against = (other: BundleRecord["offline"]) =>
-		compareWith(bundles.offline, other, known);
+		compareWith(bundles.offline, other, known, bundles.release_record);
 	const comparisons = {
 		checkout: against(read<Snapshot>(SNAPSHOT_FILE).reference),
 		networked: against(bundles.networked),

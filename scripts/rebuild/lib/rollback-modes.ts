@@ -20,7 +20,7 @@ import { rootIn } from "./build-root";
 import { fileSha } from "./build-steps";
 import { pathCounts } from "./candidate-root-build";
 import { writeOrCheck } from "./exit-data";
-import { argValue, mustRun, REPO_ROOT } from "./host";
+import { argValue, gitShow, mustRun, REPO_ROOT } from "./host";
 import {
 	ARCHIVE_MANIFEST,
 	ARCHIVE_RECORD,
@@ -174,17 +174,19 @@ export function compareMode(): void {
 	const networked = read("networked");
 	if (!offline.zmx || !networked.zmx)
 		throw new Error("a root's snapshot holds no zmx");
-	const record: BundleRecord = {
+	const { release_record: record } = archivePins().declared;
+	const bundles: BundleRecord = {
 		evidence: "executed",
 		app_sha256: offline.app_sha256,
 		offline: offline.bundle,
+		release_record: gitShow(record.commit, record.path),
 		networked: networked.bundle,
 		release: read("release").bundle,
 		zmx: { offline: offline.zmx, networked: networked.zmx },
 	};
-	writeOrCheck(REPO_ROOT, [[BUNDLE_RECORD, canonicalJson(record)]], false);
+	writeOrCheck(REPO_ROOT, [[BUNDLE_RECORD, canonicalJson(bundles)]], false);
 	console.log(
-		`RAN|rollback-compare|paths=${record.offline.length} out=${BUNDLE_RECORD}`,
+		`RAN|rollback-compare|paths=${bundles.offline.length} out=${BUNDLE_RECORD}`,
 	);
 }
 

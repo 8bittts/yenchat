@@ -1,0 +1,439 @@
+{
+	"archive_sha256": "d3d76b603e2041095eaf0d799a43ae655a544ee108e767c63589d3c1e3a6c5f2",
+	"caches": {
+		"before": {
+			"Swift package artifacts": 0,
+			"Swift package repositories": 0,
+			"Xcode derived data": 0,
+			"engine Zig cache": 0,
+			"engine Zig packages": 0,
+			"home Zig cache": 0,
+			"zmx Zig cache": 0
+		},
+		"zig_packages": {
+			"engine": [
+				"N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o",
+				"N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy",
+				"N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc",
+				"N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-",
+				"N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI",
+				"N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE",
+				"N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA",
+				"N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G",
+				"N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK",
+				"N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE",
+				"N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c",
+				"N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x",
+				"N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD",
+				"N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub",
+				"N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs",
+				"N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t",
+				"N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S",
+				"N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr",
+				"N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ",
+				"N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s",
+				"N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr",
+				"N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv",
+				"N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ",
+				"N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
+				"N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG",
+				"aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
+				"gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ",
+				"libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn",
+				"translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+				"uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
+				"uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg",
+				"vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E",
+				"vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w",
+				"wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ",
+				"z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_",
+				"zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J",
+				"zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj",
+				"zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4",
+				"zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4",
+				"zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw"
+			],
+			"zmx": [
+				"N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o",
+				"N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy",
+				"N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc",
+				"N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-",
+				"N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI",
+				"N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE",
+				"N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA",
+				"N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G",
+				"N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK",
+				"N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE",
+				"N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c",
+				"N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x",
+				"N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD",
+				"N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub",
+				"N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs",
+				"N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t",
+				"N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S",
+				"N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr",
+				"N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ",
+				"N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s",
+				"N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr",
+				"N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv",
+				"N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ",
+				"N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI",
+				"N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG",
+				"aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa",
+				"aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn",
+				"gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ",
+				"libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn",
+				"translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5",
+				"translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
+				"uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv",
+				"uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg",
+				"vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E",
+				"vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w",
+				"wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ",
+				"z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_",
+				"zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J",
+				"zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj",
+				"zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4",
+				"zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4",
+				"zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw"
+			]
+		}
+	},
+	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
+	"deviations": [
+		"build-release.sh runs with --build-only: no Developer ID signature, notarization, DMG or upload; the build signs ad hoc, as the documented local build does.",
+		"build-release.sh runs with --skip-vendor: the vendor gate (14-vendor.sh --check) is a vendor-update script; the builder instead requires every vendored file to carry its declared digest.",
+		"YEN_PREBUILD_COMPONENT_GATE_MODE=off: the pre-build component gate runs native tests that launch a test host, which this harness may not do on a shared Mac.",
+		"tools/sparkle/bin/generate_keys prints the SUPublicEDKey the released Info.plist carries, because the root's HOME has no keychain; the build's key checks still compare the app against it.",
+		"zmx builds in the root, not at the fixed path 48-vendor-zmx.sh uses for a reproducible digest, so its output digest is recorded, not compared with the pin; the app bundles the pinned vendored zmx, as the release does.",
+		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script.",
+		"xcodebuild gets -IDEPackageSupportDisableManifestSandbox=YES, -IDEPackageSupportDisablePluginExecutionSandbox=YES, ENABLE_USER_SCRIPT_SANDBOXING=NO, OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox: macOS refuses a sandbox inside another, so the ones Xcode puts around package manifests, package plug-ins, script phases and Swift macros cannot start; the outer profile covers those processes.",
+		"git in the root's home reads the Sparkle URL from the packed repository (insteadOf), and the binary artifact is in the root's Swift package cache, where SwiftPM checks the checksum the package declares.",
+		"The Zig installation is the archived one, unpacked in the work folder."
+	],
+	"disk": {
+		"free_after_kb": 17336672,
+		"free_before_kb": 26618204,
+		"root_kb": 6093036
+	},
+	"env_names": [
+		"CFFIXED_USER_HOME",
+		"HOME",
+		"LANG",
+		"NODE_ENV",
+		"PATH",
+		"SHELL",
+		"TMPDIR",
+		"YEN_PREBUILD_COMPONENT_GATE_MODE",
+		"YEN_ZIP_NOTIFY"
+	],
+	"evidence": "executed",
+	"fetch_controls": [
+		{
+			"inside_exit": 6,
+			"inside_reason": "curl: (6) Could not resolve host: deps.files.ghostty.org",
+			"name": "curl",
+			"outside_exit": 0
+		},
+		{
+			"inside_exit": 1,
+			"inside_reason": "fatal: unable to access 'https://github.com/sparkle-project/Sparkle/': Could not resolve host: github.com",
+			"name": "swift-package",
+			"outside_exit": 0
+		},
+		{
+			"inside_exit": 1,
+			"inside_reason": "error: server connection failed: UnknownHostName",
+			"name": "zig-fetch",
+			"outside_exit": 0
+		}
+	],
+	"hidden_controls": [
+		{
+			"inside": "EPERM",
+			"label": "operator DerivedData",
+			"outside_entries": 412
+		},
+		{
+			"inside": "EPERM",
+			"label": "operator Zig global cache",
+			"outside_entries": 6
+		},
+		{
+			"inside": "EPERM",
+			"label": "operator Swift package cache",
+			"outside_entries": 7
+		},
+		{
+			"inside": "EPERM",
+			"label": "operator Swift package configuration",
+			"outside_entries": 2
+		},
+		{
+			"inside": "EPERM",
+			"label": "operator Xcode caches",
+			"outside_entries": 5
+		},
+		{
+			"inside": "EPERM",
+			"label": "canonical engine mirror",
+			"outside_entries": 52
+		},
+		{
+			"inside": "EPERM",
+			"label": "canonical vendored tools",
+			"outside_entries": 7
+		},
+		{
+			"inside": "EPERM",
+			"label": "worktree engine mirror",
+			"outside_entries": 52
+		}
+	],
+	"isolation": [
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 412,
+			"entries_before": 412,
+			"files_naming_root": 0,
+			"location": "operator DerivedData",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 6,
+			"entries_before": 6,
+			"files_naming_root": 0,
+			"location": "operator Zig global cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 3,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "operator Swift package cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 126
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 2,
+			"entries_before": 2,
+			"files_naming_root": 0,
+			"location": "operator Swift package configuration",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 5,
+			"entries_before": 5,
+			"files_naming_root": 0,
+			"location": "operator Xcode caches",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "canonical engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "canonical vendored tools",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "worktree engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 11,
+			"entries_after": 633,
+			"entries_before": 633,
+			"files_naming_root": 0,
+			"location": "per-user cache folder",
+			"named_changes": [
+				"clang",
+				"com.apple.DeveloperTools",
+				"com.apple.dt.AssetCatalogAgent-AssetRuntime",
+				"com.apple.dt.InstrumentsCLI",
+				"org.llvm.clang"
+			],
+			"present": true,
+			"removed": 0,
+			"written_files": 464
+		}
+	],
+	"profile": "(version 1)\n(allow default)\n(deny network*)\n(deny mach-lookup (global-name \"com.apple.nsurlsessiond\") (xpc-service-name-prefix \"com.apple.dt.Xcode.sourcecontrol.\"))\n(deny file-read-data file-write* (subpath \"<operator home>\") (subpath \"/private/tmp\") (subpath \"/Users/Shared\"))\n(allow file-read-data (subpath \"<archive>\") (subpath \"<checkout>/scripts\") (subpath \"<checkout>/rebuild\") (subpath \"<checkout>/package.json\") (subpath \"<checkout>/tsconfig.json\") (subpath \"<bun>\") (literal \"<checkout>\"))\n(allow file-read-data file-write* (subpath \"<work>\"))\n",
+	"steps": [
+		{
+			"marker": "5 declared host tools on PATH; 567 other Homebrew tools do not resolve",
+			"product": null,
+			"sha256": null,
+			"step": "host-tools"
+		},
+		{
+			"marker": "HEAD=44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+			"product": null,
+			"sha256": null,
+			"step": "source"
+		},
+		{
+			"marker": "inputs=19 findings=0",
+			"product": null,
+			"sha256": null,
+			"step": "inputs"
+		},
+		{
+			"marker": "MIRROR_READY",
+			"product": null,
+			"sha256": null,
+			"step": "mirror"
+		},
+		{
+			"marker": "7 package caches of the root hold no entry",
+			"product": null,
+			"sha256": null,
+			"step": "empty-caches"
+		},
+		{
+			"marker": "Sparkle 2.9.6 at ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a from the archive",
+			"product": null,
+			"sha256": null,
+			"step": "swift-package"
+		},
+		{
+			"marker": "every tool location is inside the root or the per-user cache folder",
+			"product": null,
+			"sha256": null,
+			"step": "tool-locations"
+		},
+		{
+			"marker": "42 packages from the archive",
+			"product": null,
+			"sha256": null,
+			"step": "engine-packages"
+		},
+		{
+			"marker": "exit=0",
+			"product": null,
+			"sha256": null,
+			"step": "engine-fetch"
+		},
+		{
+			"marker": "BUILD COMPLETE (build-only)",
+			"product": "src/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
+			"sha256": "d33282b1c8bdd1f9236b750a296962af4053010bfdaf937c2a1c5382bb26506c",
+			"step": "app-build"
+		},
+		{
+			"marker": "ZMX_PATCHED",
+			"product": null,
+			"sha256": null,
+			"step": "zmx-patch"
+		},
+		{
+			"marker": "42 packages from the archive",
+			"product": null,
+			"sha256": null,
+			"step": "zmx-packages"
+		},
+		{
+			"marker": "exit=0",
+			"product": null,
+			"sha256": null,
+			"step": "zmx-fetch"
+		},
+		{
+			"marker": "exit=0",
+			"product": "zmx/zmx-89bced5a36a3d10baabeeb30582bf1776671ea40/out-arm64/bin/zmx",
+			"sha256": "56b7ff060d568c7fe6a1d3862fef1c7189d0a4ccbeb0c5260cf8dfb157d085c8",
+			"step": "zmx-build"
+		}
+	],
+	"tool_locations": {
+		"swiftpm_links": {
+			"cache": "<root home>/Library/Caches/org.swift.swiftpm",
+			"configuration": "<root home>/Library/org.swift.swiftpm/configuration",
+			"security": "<root home>/Library/org.swift.swiftpm/security"
+		},
+		"xcode_root_settings": {
+			"BUILD_DIR": "<root>/src/yen-terminal/ghostty/macos/build",
+			"BUILD_ROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"CONFIGURATION_BUILD_DIR": "<root>/src/yen-terminal/ghostty/macos/build/ReleaseLocal",
+			"HOME": "<root home>",
+			"OBJROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"PROJECT_TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build",
+			"SYMROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"TARGET_TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build/ReleaseLocal/YEN.build",
+			"TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build/ReleaseLocal/YEN.build",
+			"TEMP_ROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"TEMP_SANDBOX_DIR": "<root>/src/yen-terminal/ghostty/macos/build/TemporaryTaskSandboxes"
+		},
+		"xcode_switches": {
+			"COMPILATION_CACHE_ENABLE_CACHING": null,
+			"DEPLOYMENT_LOCATION": "NO",
+			"SWIFT_ENABLE_EXPLICIT_MODULES": "YES"
+		},
+		"xcode_user_cache_settings": {
+			"CACHE_ROOT": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode",
+			"COMPILATION_CACHE_CAS_PATH": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode/CompilationCache.noindex",
+			"SDK_STAT_CACHE_DIR": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode"
+		},
+		"zig_global_cache": {
+			"build-release": "<root>/src/yen-terminal/ghostty/.yen-zig-global-cache",
+			"home": "<root home>/.cache/zig",
+			"zmx": "<root>/zmx/zig-global-cache"
+		}
+	},
+	"toolchain": {
+		"sdk_build": "26B118",
+		"sdk_version": "27.2",
+		"swift": "swiftlang-6.4.2.1.9",
+		"xcode_build": "27B52",
+		"zig": "0.17.0"
+	},
+	"unregistered": "unregistered=2 remaining=0"
+}

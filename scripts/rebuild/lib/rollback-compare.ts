@@ -5,6 +5,7 @@
 // only for a path that `root-compare.json` records as differing between the
 // two networked roots, so the missing network explains no difference.
 
+import { sha256 } from "../../lib/rebuild-data";
 import { compareBundles, type Rule, type SnapEntry } from "../57-host-bundle";
 import { ROLLBACK_DIR } from "./rollback-archive";
 
@@ -31,6 +32,8 @@ export interface BundleRecord {
 	/** The digest of the offline app executable as built, which binds the bundle to its build record. */
 	app_sha256: string;
 	offline: SnapEntry[];
+	/** The release record the offline bundle holds, as text: it is public, and `compareWith` needs its bytes. */
+	release_record: string;
 	networked: SnapEntry[];
 	release: SnapEntry[];
 	zmx: { offline: ZmxFacts; networked: ZmxFacts };
@@ -41,7 +44,32 @@ export interface Comparison {
 	equal: number;
 	/** Paths that pass by each rule, in order. */
 	by_rule: Partial<Record<Rule, string[]>>;
+	/** Whether the bundled release record differs only by the DMG's digest. */
+	release_record: boolean;
 	findings: string[];
+}
+
+/** The copy of the release record that the bundle carries. */
+export const RELEASE_RECORD_PATH = "Contents/Resources/yen/version.json";
+
+/**
+ * The release is built before its DMG exists, so its bundled record has an
+ * empty digest; the committed record, which a root builds from, has the
+ * digest filled in. With that one value emptied the bytes must be the other
+ * bundle's.
+ */
+function recordExplains(
+	path: string,
+	offline: SnapEntry | undefined,
+	other: SnapEntry | undefined,
+	text: string,
+): boolean {
+	const emptied = text.replace(/("sha256": )"[0-9a-f]{64}"/, '$1""');
+	return (
+		path === RELEASE_RECORD_PATH &&
+		offline?.sha256 === sha256(text) &&
+		other?.sha256 === sha256(emptied)
+	);
 }
 
 const SIGNATURE_RULES: readonly Rule[] = ["signature", "macho-signature"];
@@ -51,13 +79,31 @@ export function compareWith(
 	offline: SnapEntry[],
 	other: SnapEntry[],
 	known: ReadonlySet<string>,
+	releaseRecord = "",
 ): Comparison {
-	const out: Comparison = { paths: 0, equal: 0, by_rule: {}, findings: [] };
+	const out: Comparison = {
+		paths: 0,
+		equal: 0,
+		by_rule: {},
+		release_record: false,
+		findings: [],
+	};
+	const at = (list: SnapEntry[], path: string) =>
+		list.find((e) => e.path === path);
 	if (offline.length === 0 || other.length === 0)
 		out.findings.push("a recorded bundle holds no path");
 	for (const o of compareBundles(offline, other)) {
 		out.paths++;
 		if (o.result === "equal") out.equal++;
+		else if (
+			recordExplains(
+				o.path,
+				at(offline, o.path),
+				at(other, o.path),
+				releaseRecord,
+			)
+		)
+			out.release_record = true;
 		else if (o.rule === null) out.findings.push(...o.keys);
 		else {
 			const list = out.by_rule[o.rule] ?? [];

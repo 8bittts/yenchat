@@ -248,6 +248,7 @@ describe("the steps of the record", () => {
 			evidence: "executed" as const,
 			app_sha256: A,
 			offline: [],
+			release_record: "",
 			networked: [],
 			release: [],
 			zmx,
