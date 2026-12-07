@@ -6,16 +6,31 @@
 		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
 		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
 	},
-	"declared_tests": 60,
+	"declared_tests": 65,
 	"evidence": "executed",
 	"frames": [
 		"rebuild/vt-pane/frames/shell-echo.png",
 		"rebuild/vt-pane/frames/colors.png",
 		"rebuild/vt-pane/frames/kitty-rgba.png"
 	],
-	"package_sources_sha256": "8f23407f39510273d5cfa7e71a80b21e5beece1f5e0b0ec9cec1131cc91e57d2",
+	"negative_controls": [
+		{
+			"label": "libdispatch-strict",
+			"observed": true,
+			"required": "libdispatch traps the test process (signal 5)",
+			"test": "negativeControlClosingAMonitoredDescriptorTraps"
+		},
+		{
+			"label": "thread-sanitizer",
+			"observed": true,
+			"required": "the sanitizer reports a race and the run fails",
+			"test": "negativeControlBypassingTheQueueRaces"
+		}
+	],
+	"package_sources_sha256": "52ad72c55e4fa285def3fa47a9a15271e00e6b7cf9607f4a756b330223c9dee6",
 	"passed_tests": [
 		"bracketedPaste",
+		"callbackContextLivesAsLongAsTheTerminal",
 		"childEnvironmentIdentity",
 		"clipboardReadDenied",
 		"clipboardReadReachesPty",
@@ -24,6 +39,7 @@
 		"colorsAndAttributesReachTheBitmap",
 		"concurrentUseFromManyThreads",
 		"cursorComesFromTheRenderState",
+		"descriptorStaysOpenWhileTheReaderIsInItsHandler",
 		"doubleClickSelectsWord",
 		"dragSelectsCells",
 		"encoderFollowsTerminalModes",
@@ -34,6 +50,7 @@
 		"fileMediumFollowsConfiguration",
 		"findsMatchesInScrollback",
 		"focusReportedOnlyInMode1004",
+		"forceClosingAFloodingPaneThenDroppingIt",
 		"frameSizeResizesTheGrid",
 		"holdKeepsThePreviousFrame",
 		"holdTimesOut",
@@ -48,6 +65,7 @@
 		"negativeControlLibraryDefaultsDiffer",
 		"negativeControlNoCallbackShowsHalfFrame",
 		"negativeControlSkippedReapplyLosesOptionAsAlt",
+		"nothingIsReadBeforeTheReaderStarts",
 		"offQueueCallIsRefused",
 		"optionAsAltOffSendsText",
 		"optionAsAltSendsEscapePrefix",
@@ -80,50 +98,46 @@
 			"exit": 0,
 			"failed": 0,
 			"label": "run-1",
-			"passed": 59,
+			"libdispatch_strict": true,
+			"passed": 63,
 			"sanitizer_reports": 0,
-			"skipped": 1,
-			"summary_total": 60
+			"skipped": 2,
+			"summary_total": 65
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-2",
-			"passed": 59,
+			"libdispatch_strict": true,
+			"passed": 63,
 			"sanitizer_reports": 0,
-			"skipped": 1,
-			"summary_total": 60
+			"skipped": 2,
+			"summary_total": 65
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-3",
-			"passed": 59,
+			"libdispatch_strict": true,
+			"passed": 63,
 			"sanitizer_reports": 0,
-			"skipped": 1,
-			"summary_total": 60
+			"skipped": 2,
+			"summary_total": 65
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "tsan",
-			"passed": 59,
+			"libdispatch_strict": false,
+			"passed": 63,
 			"sanitizer_reports": 0,
-			"skipped": 1,
-			"summary_total": 60
-		},
-		{
-			"exit": 1,
-			"failed": 0,
-			"label": "tsan-negative-control",
-			"passed": 1,
-			"sanitizer_reports": 3,
-			"skipped": 0,
-			"summary_total": 1
+			"skipped": 2,
+			"summary_total": 65
 		}
 	],
 	"skipped_tests": [
-		"negativeControlBypassingTheQueueRaces"
+		"negativeControlBypassingTheQueueRaces",
+		"negativeControlClosingAMonitoredDescriptorTraps"
 	],
 	"swift": "Apple Swift version 6.4.2",
 	"timing_claims": "none"
