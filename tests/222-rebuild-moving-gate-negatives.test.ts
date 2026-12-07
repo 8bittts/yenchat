@@ -189,6 +189,38 @@ describe("a run decides the row's negative test", () => {
 		]);
 	});
 
+	test("a fails row whose gate only warns contradicts its record", () => {
+		const text = 'if [ ! -f "$X" ]; then\n    echo "warning: no X"\nfi\n';
+		const { out, fatal } = judge(text, [
+			input(1, 'if [ ! -f "$X" ]; then', "fails"),
+		]);
+		expect(out.get("k1")?.negative_test).toBeNull();
+		expect(fatal).toEqual([
+			"k1|negative|recorded as fails, but present passes (branch none), absent passes (branch 0)",
+		]);
+	});
+
+	test("a fails row whose gate fails both ways contradicts its record", () => {
+		const text =
+			'if [ -f "$X" ]; then\n    fail "X is here"\nelse\n    fail "X is gone"\nfi\n';
+		const { out, fatal } = judge(text, [
+			input(1, 'if [ -f "$X" ]; then', "fails"),
+		]);
+		expect(out.get("k1")?.negative_test).toBeNull();
+		expect(fatal).toEqual([
+			"k1|negative|recorded as fails, but present fails (branch 0), absent fails (branch else)",
+		]);
+	});
+
+	test("a guarded row whose guard is not in the file gets no test", () => {
+		const text = 'if [ -f "$CFG" ]; then\n    echo found\nfi\n';
+		const { out } = judge(text, [
+			input(1, 'if [ -f "$CFG" ]; then', "guarded", "no such guard line"),
+		]);
+		expect(out.get("k1")?.negative_test).toBeNull();
+		expect(out.get("k1")?.negative_run?.guard).toBeNull();
+	});
+
 	test("an absence-required gate fails only with the path present", () => {
 		const text = '[ -e "$RES/bin/gh" ] && fail "removed tool is back"\n';
 		const { out } = judge(text, [
