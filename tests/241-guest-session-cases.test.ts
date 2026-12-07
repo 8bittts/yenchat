@@ -225,7 +225,8 @@ describe("which records stand", () => {
 
 	test("an observation the judgment needs is absent", () => {
 		const gone: Change = (r) => {
-			delete look(r, "t1").sessions.a;
+			const { a: _, ...rest } = look(r, "t1").sessions;
+			look(r, "t1").sessions = rest;
 		};
 		expect(broken("se-upgrade", gone, true)).toContain(
 			"the record cannot be judged: no session a in look t1",
@@ -236,9 +237,9 @@ describe("which records stand", () => {
 describe("what the plan did", () => {
 	const steps: [string, Change, string][] = [
 		[
-			"a pane is missing",
+			"other panes",
 			(r) => {
-				r.panes.pop();
+				r.panes.reverse();
 			},
 			"the panes are not the plan's",
 		],
@@ -481,7 +482,7 @@ describe("what needs a cause", () => {
 				must(r.commands[0]).exit = exit;
 			};
 			expect(broken("se-contracts-control", change)).toEqual([
-				`command split.b.script never started (exit ${exit})`,
+				`command open.b.script never started (exit ${exit})`,
 			]);
 		});
 

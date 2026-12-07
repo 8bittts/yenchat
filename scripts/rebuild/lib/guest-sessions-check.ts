@@ -1,0 +1,808 @@
+// The rules of the session-case records (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest). The check replays each plan's steps to
+// learn which looks, watches and commands a record must hold and which bundle
+// and launch each must come from, judges the facts again from the recorded
+// observations, and compares 1.313 with the candidate. A failing fact or a
+// difference stands only when a cause states the run, the name and the values.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJsonl,
+	machinePrivacyContext,
+	type Row,
+} from "../../lib/rebuild-data";
+import { privateTokenFindings } from "../17-guest-evaluation";
+import type { Fault, PaneCommand, WatchMode } from "./guest-sessions";
+import { FLOWS, type Steps } from "./guest-sessions-flow";
+import {
+	type CommandResult,
+	type FactResult,
+	type InPlace,
+	judge,
+	killedOf,
+	layoutShape,
+	type SessionCaseRecord,
+	type SessionLook,
+	type Watch,
+	watched,
+} from "./guest-sessions-judge";
+import {
+	CAUSES,
+	type Cause,
+	CONTROL_FAILS,
+	LAUNCH_SETTLE_SECONDS,
+	PAIRS,
+	type Pane,
+	planDigest,
+	ROW_PREFIX,
+	SESSION_RUNS,
+	SESSIONS_DIR,
+	SESSIONS_KIND,
+	SESSIONS_ROWS,
+	type SessionPlan,
+} from "./guest-sessions-plan";
+import type { AppKind, EndMethod } from "./guest-survival";
+import {
+	expectedExe,
+	OWNER,
+	type Pins,
+	readPins,
+} from "./guest-survival-check";
+import { rowId } from "./tree";
+
+export interface CaseFile {
+	path: string;
+	text: string;
+}
+
+// ---- what a plan does ----
+
+/** The bundle and the launch a result must come from; `launch` is null while no app runs. */
+interface Beside {
+	app: AppKind;
+	launch: number | null;
+}
+
+const FAULT_STATE: Record<Fault, string> = {
+	"missing-record": "absent",
+	"unreadable-record": "unreadable",
+	"malformed-record": "malformed",
+	"stale-socket": "stale",
+	"other-owner": "other",
+	"aged-records": "aged",
+};
+
+/** The steps of a plan with no clone: what its record must hold, in order. */
+class Replay implements Steps {
+	readonly launches: AppKind[] = [];
+	readonly ends: EndMethod[] = [];
+	readonly panes: string[] = [];
+	readonly layouts: string[] = [];
+	readonly faults: string[] = [];
+	readonly looks: ({ stage: string } & Beside)[] = [];
+	readonly watches: ({
+		stage: string;
+		seconds: number;
+		mode: WatchMode;
+	} & Beside)[] = [];
+	readonly commands: ({ name: string } & Beside)[] = [];
+	private now: Beside;
+
+	constructor(
+		plan: SessionPlan,
+		private readonly record: SessionCaseRecord,
+	) {
+		this.now = { app: plan.start, launch: null };
+		FLOWS[plan.family](this, plan);
+	}
+
+	replace(app: AppKind): void {
+		this.now = { ...this.now, app };
+	}
+	launch(): void {
+		this.launches.push(this.now.app);
+		this.now = { ...this.now, launch: this.launches.length };
+	}
+	end(method: EndMethod): void {
+		this.ends.push(method);
+		this.now = { ...this.now, launch: null };
+	}
+	open(p: Pane): void {
+		if (p.by === "split") this.ask(p.from ?? "", "script", "split");
+		this.panes.push(p.label);
+	}
+	ask(label: string, command: PaneCommand | "history", stage: string): void {
+		this.commands.push({ name: `${stage}.${label}.${command}`, ...this.now });
+	}
+	info(stage: string, label: string): void {
+		this.ask(label, "info", stage);
+	}
+	screen(stage: string, label: string): void {
+		this.ask(label, "screen", stage);
+	}
+	history(stage: string, label: string): void {
+		this.ask(label, "history", stage);
+	}
+	layout(stage: string, label: string): void {
+		this.ask(label, "script", stage);
+		this.layouts.push(stage);
+	}
+	layoutFromProbe(stage: string): void {
+		this.layout(stage, `probe-${stage}`);
+		this.ask(`probe-${stage}`, "exit", stage);
+	}
+	look(stage: string): void {
+		this.looks.push({ stage, ...this.now });
+	}
+	watch(stage: string, seconds: number, mode: WatchMode): boolean {
+		this.watches.push({ stage, seconds, mode, ...this.now });
+		const killed = killedOf(this.record.watches[stage]?.events) !== null;
+		if (killed) this.now = { ...this.now, launch: null };
+		return killed;
+	}
+	fault(label: string, fault: Fault): void {
+		this.faults.push(`${label}:${fault}:${FAULT_STATE[fault]}`);
+	}
+	sessions(): void {
+		// A preference: the panes' own facts show it.
+	}
+	ephemeral(): void {
+		// The explicit command's fact reads its one observation.
+	}
+	pause(): void {
+		// No observation.
+	}
+	backup(): void {
+		// No observation.
+	}
+	repair(): void {
+		// The `repaired` fact shows it.
+	}
+}
+
+// ---- one record ----
+
+const sameList = (a: string[], b: string[]) => a.join(",") === b.join(",");
+const sameSet = (a: string[], b: string[]) =>
+	sameList([...a].sort(), [...b].sort());
+const usesCandidate = (plan: SessionPlan) =>
+	[plan.start, ...plan.relaunches.map((r) => r.to)].includes("candidate");
+
+const sameFields = <T extends object>(got: T | null, want: T): boolean =>
+	got !== null &&
+	(Object.keys(want) as (keyof T)[]).every((k) => got[k] === want[k]);
+
+function standingFindings(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+	pins: Pins,
+): string[] {
+	const out: string[] = [];
+	if (r.kind !== SESSIONS_KIND || r.evidence !== "executed")
+		out.push("the record is not an executed session case");
+	if (r.finished !== true || r.cleanup.deleted !== true)
+		out.push("the run did not finish or left its clone");
+	if (r.plan_sha256 !== planDigest(plan))
+		out.push("the run followed another plan");
+	if (!sameFields(r.apps.release, pins.release))
+		out.push("not the pinned release");
+	if (usesCandidate(plan) && !sameFields(r.apps.candidate, pins.candidate))
+		out.push("not the pinned candidate");
+	return out;
+}
+
+function paneFindings(r: SessionCaseRecord, want: Replay): string[] {
+	const out = r.panes
+		.filter((p) => p.nonce_type !== "scalar")
+		.map(
+			(p) =>
+				`the nonce of ${p.label} is ${p.nonce_type}, not an unexported scalar`,
+		);
+	if (
+		!sameList(
+			r.panes.map((p) => p.label),
+			want.panes,
+		)
+	)
+		out.push("the panes are not the plan's");
+	if (new Set(r.panes.map((p) => p.digest)).size !== r.panes.length)
+		out.push("two panes have one nonce digest");
+	return out;
+}
+
+function appFindings(r: SessionCaseRecord, want: Replay): string[] {
+	const out: string[] = [];
+	if (
+		!sameList(
+			r.launches.map((l) => l.app),
+			want.launches,
+		)
+	)
+		out.push("the launches are not the plan's");
+	r.launches.forEach((l, i) => {
+		if (typeof l.restored_state !== "boolean")
+			out.push(`launch ${i + 1} has no restore decision`);
+	});
+	if (
+		!sameList(
+			r.ends.map((e) => e.method),
+			want.ends,
+		)
+	)
+		out.push("the ends are not the plan's");
+	r.ends.forEach((e, i) => {
+		if (e.ended_by !== want.ends[i])
+			out.push(
+				`end ${i + 1} was by ${e.ended_by}, not by the planned ${want.ends[i]}`,
+			);
+	});
+	return out;
+}
+
+const watchText = (w: { seconds: number; mode: WatchMode }, stage: string) =>
+	`${stage}:${w.seconds}:${w.mode}`;
+const commandName = (c: CommandResult) => `${c.stage}.${c.label}.${c.command}`;
+
+/** The record holds exactly the plan's observations. */
+function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
+	const held: [string, boolean][] = [
+		[
+			"looks",
+			sameSet(
+				Object.keys(r.looks),
+				want.looks.map((l) => l.stage),
+			),
+		],
+		["layouts", sameSet(Object.keys(r.layouts), want.layouts)],
+		[
+			"watches",
+			sameSet(
+				Object.entries(r.watches).map(([s, w]) => watchText(w, s)),
+				want.watches.map((w) => watchText(w, w.stage)),
+			),
+		],
+		[
+			"commands",
+			sameList(
+				r.commands.map(commandName),
+				want.commands.map((c) => c.name),
+			),
+		],
+		[
+			"faults",
+			sameList(
+				r.faults.map((f) => `${f.label}:${f.fault}:${f.state}`),
+				want.faults,
+			),
+		],
+	];
+	const out = held
+		.filter(([, ok]) => !ok)
+		.map(([what]) => `the ${what} are not the plan's`);
+	want.looks.slice(1).forEach(({ stage }, i) => {
+		const before = r.looks[want.looks[i]?.stage ?? ""];
+		const look = r.looks[stage];
+		if (look && before && look.t <= before.t)
+			out.push(`look ${stage} is not after the look before it`);
+	});
+	return out;
+}
+
+/** Why a result did not come from the planned bundle and launch; a planned app that was gone is a condition instead. */
+function placeFindings(
+	r: SessionCaseRecord,
+	what: string,
+	got: InPlace,
+	want: Beside,
+	pins: Pins,
+): string[] {
+	const out: string[] = [];
+	if (got.installed_sha256 !== expectedExe(pins, want.app))
+		out.push(`${what} was taken with another bundle than the ${want.app}`);
+	if (got.running_pid === null) return out;
+	if (want.launch === null)
+		out.push(`${what} ran beside an app where the plan has none`);
+	else if (got.running_pid !== r.launches[want.launch - 1]?.pid)
+		out.push(`${what} ran beside another process than launch ${want.launch}`);
+	return out;
+}
+
+function lookFindings(
+	r: SessionCaseRecord,
+	want: Replay["looks"][number],
+	pins: Pins,
+): string[] {
+	const look = r.looks[want.stage];
+	if (!look) return [];
+	const what = `look ${want.stage}`;
+	const out: string[] = [];
+	if (look.installed_sha256 !== expectedExe(pins, want.app))
+		out.push(`${what} was taken with another bundle than the ${want.app}`);
+	if (want.launch === null)
+		return look.app.alive
+			? [...out, `${what} found an app where the plan has none`]
+			: out;
+	if (look.app.pid !== r.launches[want.launch - 1]?.pid)
+		out.push(`${what} names another process than launch ${want.launch}`);
+	if (look.app.alive && look.app.exe_sha256 !== expectedExe(pins, want.app))
+		out.push(`${what} ran another executable than the ${want.app}`);
+	return out;
+}
+
+/** A watch ran its declared length, or stopped for the one reason its mode has. */
+function lengthFindings(stage: string, w: Watch): string[] {
+	const at = (word: string) =>
+		Number(w.events.find((e) => e.startsWith(`${word} `))?.split(" ")[1]);
+	const length = at("end") - at("begin");
+	const sessions = Object.values(watched(w.events));
+	const back = sessions.filter((s) => s.ended === null);
+	const early =
+		(w.mode === "kill" && killedOf(w.events) !== null) ||
+		(w.mode === "all" &&
+			back.length > 0 &&
+			back.every((s) => s.client !== null));
+	if (early || length >= w.seconds) return [];
+	return [
+		`watch ${stage} lasted ${length.toFixed(1)} s, not the declared ${w.seconds} s`,
+	];
+}
+
+function besideFindings(
+	r: SessionCaseRecord,
+	want: Replay,
+	pins: Pins,
+): string[] {
+	return [
+		...want.looks.flatMap((l) => lookFindings(r, l, pins)),
+		...want.watches.flatMap((w) => {
+			const got = r.watches[w.stage];
+			if (!got) return [];
+			return [
+				...placeFindings(r, `watch ${w.stage}`, got, w, pins),
+				...lengthFindings(w.stage, got),
+			];
+		}),
+		...want.commands.flatMap((c, i) => {
+			const got = r.commands[i];
+			if (!got) return [];
+			const what = `command ${c.name}`;
+			return [
+				...placeFindings(r, what, got, c, pins),
+				...(got.exit === 126 || got.exit === 127
+					? [`${what} never started (exit ${got.exit})`]
+					: []),
+			];
+		}),
+	];
+}
+
+/** The families whose panes send Apple events. */
+const SCRIPTED: SessionPlan["family"][] = ["contracts", "relaunch", "limit"];
+
+function eventFindings(r: SessionCaseRecord, plan: SessionPlan): string[] {
+	const out: string[] = [];
+	if (r.apple_events.prompts !== 0)
+		out.push(
+			`macOS asked a person about Apple events ${r.apple_events.prompts} times`,
+		);
+	if (SCRIPTED.includes(plan.family) && !(r.apple_events.requests > 0))
+		out.push("the privacy log holds no Apple event request");
+	return out;
+}
+
+// ---- what needs a cause ----
+
+interface Failure {
+	name: string;
+	observed: string;
+}
+
+const factName = (f: FactResult) => `${f.session}.${f.stage}.${f.fact}`;
+
+/** How one command failed, or null. A shell or daemon that was gone counts only where the plan ended none. */
+function commandFailure(c: CommandResult, plan: SessionPlan): string | null {
+	if (c.exit === 126 || c.exit === 127) return null;
+	if (plan.control && (c.asked === "no-shell" || c.asked === "no-session"))
+		return null;
+	if (c.asked !== "yes") return c.asked;
+	return c.exit === 0 ? null : `exit ${c.exit ?? "none"}`;
+}
+
+function commandFailures(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+	want: Replay,
+): Failure[] {
+	return r.commands.flatMap((c, i) => {
+		const name = `${c.label}.${c.stage}.${c.command}`;
+		const launch = want.commands[i]?.launch ?? null;
+		const failed = commandFailure(c, plan);
+		return [
+			...(failed === null ? [] : [{ name, observed: failed }]),
+			...(launch !== null && c.running_pid === null
+				? [
+						{
+							name: `${name}-app`,
+							observed: `the app of launch ${launch} was gone`,
+						},
+					]
+				: []),
+		];
+	});
+}
+
+/** The app was there in each look and through each watch, and left no crash record. */
+function appFailures(r: SessionCaseRecord, want: Replay): Failure[] {
+	const looks = want.looks.flatMap(({ stage, launch }) => {
+		const look = r.looks[stage];
+		if (!look) return [];
+		const { ips, yencrash } = look.crashes;
+		return [
+			...(launch !== null && !look.app.alive
+				? [
+						{
+							name: `run.${stage}.app`,
+							observed: `the app of launch ${launch} was gone`,
+						},
+					]
+				: []),
+			...(ips === 0 && yencrash === 0
+				? []
+				: [
+						{
+							name: `run.${stage}.crashes`,
+							observed: `${ips} system reports, ${yencrash} YEN records`,
+						},
+					]),
+		];
+	});
+	const watches = want.watches
+		.filter((w) =>
+			r.watches[w.stage]?.events.some((e) => /^[\d.]+ app 0$/.test(e)),
+		)
+		.map((w) => ({
+			name: `run.${w.stage}.watch-app`,
+			observed: `the app of launch ${w.launch} ended during the watch`,
+		}));
+	return [...looks, ...watches];
+}
+
+/** Everything of one record that fails and needs a cause. A control's facts fail on purpose. */
+function failuresOf(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+	want: Replay,
+	facts: FactResult[],
+): Failure[] {
+	return [
+		...appFailures(r, want),
+		...commandFailures(r, plan, want),
+		...(plan.control ? [] : facts)
+			.filter((f) => !f.holds)
+			.map((f) => ({ name: factName(f), observed: f.observed })),
+	];
+}
+
+const controlFindings = (plan: SessionPlan, facts: FactResult[]): string[] =>
+	(plan.control ? CONTROL_FAILS[plan.family] : [])
+		.filter(
+			([session, fact]) =>
+				!facts.some(
+					(f) =>
+						f.fact === fact &&
+						!f.holds &&
+						(session === "*" || f.session === session),
+				),
+		)
+		.map(([session, fact]) => `the control does not fail ${session} ${fact}`);
+
+/** The causes, with the entries that explained a result. */
+class CauseTable {
+	private readonly used = new Set<object>();
+	constructor(private readonly causes: Cause[]) {}
+
+	failing(run: string, f: Failure): string | null {
+		for (const c of this.causes)
+			for (const e of c.fails)
+				if (e.run === run && e.fact === f.name && e.observed === f.observed) {
+					this.used.add(e);
+					return c.id;
+				}
+		return null;
+	}
+
+	differing(
+		run: string,
+		trait: string,
+		release: string,
+		candidate: string,
+	): string | null {
+		for (const c of this.causes)
+			for (const e of c.differs)
+				if (
+					e.run === run &&
+					e.trait === trait &&
+					e.release === release &&
+					e.candidate === candidate
+				) {
+					this.used.add(e);
+					return c.id;
+				}
+		return null;
+	}
+
+	unused(): string[] {
+		return this.causes.flatMap((c) => {
+			const names = [
+				...c.fails.map((e) => [e, `${e.run} ${e.fact}`] as const),
+				...c.differs.map((e) => [e, `${e.run} ${e.trait}`] as const),
+			];
+			if (names.length === 0)
+				return [`cause ${c.id} is unused: it names no result`];
+			return names
+				.filter(([e]) => !this.used.has(e))
+				.map(([, name]) => `cause ${c.id} is unused: ${name}`);
+		});
+	}
+}
+
+function recordFindings(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+	pins: Pins,
+	causes: CauseTable,
+): string[] {
+	const want = new Replay(plan, r);
+	const facts = judge(r, plan);
+	const claim = JSON.stringify(
+		facts.map((f) => [factName(f), f.holds, f.observed]),
+	);
+	const said = JSON.stringify(
+		r.facts.map((f) => [factName(f), f.holds, f.observed]),
+	);
+	return [
+		...standingFindings(r, plan, pins),
+		...paneFindings(r, want),
+		...appFindings(r, want),
+		...stepFindings(r, want),
+		...besideFindings(r, want, pins),
+		...eventFindings(r, plan),
+		...(claim === said ? [] : ["the facts are not those of the observations"]),
+		...controlFindings(plan, facts),
+		...failuresOf(r, plan, want, facts)
+			.filter((f) => causes.failing(r.id, f) === null)
+			.map((f) => `${f.name} fails with no cause: ${f.observed}`),
+	];
+}
+
+// ---- the two apps ----
+
+const filesText = (s: SessionLook) =>
+	`${s.socket} ${s.records.zmx} ${s.records.owner} ${s.records.tty}`;
+
+/** Whether a watch saw the first client before the reaper's first sweep, which only a window restore explains. */
+function attachedText(
+	client: number | null,
+	launched: number,
+	plan: SessionPlan,
+): string {
+	if (client === null) return "never";
+	const sweep = Math.min(
+		LAUNCH_SETTLE_SECONDS,
+		plan.interval ?? LAUNCH_SETTLE_SECONDS,
+	);
+	return client - launched < sweep - 1
+		? "before the first sweep"
+		: "from the first sweep";
+}
+
+/** What the two apps are compared by: no PID, time, UUID or build name. */
+export function traits(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+): Record<string, string> {
+	const lists = new Map<string, string[]>();
+	const add = (name: string, value: string) =>
+		lists.set(name, [...(lists.get(name) ?? []), value]);
+	// The limit picks sessions by UUID, so its sessions are compared as a group.
+	const who = (label: string) =>
+		plan.family === "limit" && label !== "run" ? "*" : label;
+	const want = new Replay(plan, r);
+	for (const f of judge(r, plan))
+		add(
+			`fact.${who(f.session)}.${f.stage}.${f.fact}`,
+			f.holds ? "holds" : "fails",
+		);
+	for (const [label, env] of Object.entries(r.environment))
+		for (const [name, digest] of Object.entries(env))
+			add(`env.${label}.${name}`, digest);
+	r.launches.forEach((l, i) => {
+		add(`restored.${i + 1}`, String(l.restored_state));
+	});
+	addLooks(r, add, who);
+	for (const [stage, windows] of Object.entries(r.layouts))
+		add(`layout.${stage}`, layoutShape(windows));
+	addAnswers(r, add);
+	for (const w of want.watches) {
+		const launched = r.launches[(w.launch ?? 0) - 1]?.t ?? Number.NaN;
+		const events = watched(r.watches[w.stage]?.events ?? []);
+		for (const [label, s] of Object.entries(events))
+			add(
+				`attached.${w.stage}.${who(label)}`,
+				attachedText(s.client, launched, plan),
+			);
+	}
+	return Object.fromEntries(
+		[...lists].map(([name, values]) => [name, values.sort().join(", ")]),
+	);
+}
+
+function addLooks(
+	r: SessionCaseRecord,
+	add: (name: string, value: string) => void,
+	who: (label: string) => string,
+): void {
+	for (const [stage, look] of Object.entries(r.looks)) {
+		add(`modes.${stage}`, Object.values(look.modes).join(" "));
+		for (const [label, s] of Object.entries(look.sessions))
+			add(`files.${stage}.${who(label)}`, filesText(s));
+	}
+}
+
+function addAnswers(
+	r: SessionCaseRecord,
+	add: (name: string, value: string) => void,
+): void {
+	for (const [stage, answers] of Object.entries(r.answers))
+		for (const [label, { info, screen }] of Object.entries(answers)) {
+			if (info) add(`size.${stage}.${label}`, `${info.cols}x${info.rows}`);
+			if (screen)
+				add(`reply.${stage}.${label}`, `${screen.alt} ${screen.xtversion}`);
+		}
+}
+
+function pairFindings(
+	records: Map<string, SessionCaseRecord>,
+	causes: CauseTable,
+): string[] {
+	return PAIRS.flatMap(([release, candidate]) => {
+		const [a, b] = [records.get(release), records.get(candidate)];
+		if (!a || !b) return [];
+		const was = traits(a, SESSION_RUNS[release] as SessionPlan);
+		const now = traits(b, SESSION_RUNS[candidate] as SessionPlan);
+		const names = [...new Set([...Object.keys(was), ...Object.keys(now)])];
+		return names.sort().flatMap((name) => {
+			const [x, y] = [was[name] ?? "absent", now[name] ?? "absent"];
+			if (x === y || causes.differing(candidate, name, x, y) !== null)
+				return [];
+			return [
+				`${candidate}: ${name} differs with no cause: ${x} in ${release}, ${y} here`,
+			];
+		});
+	});
+}
+
+// ---- the tree ----
+
+const parse = (f: CaseFile) => JSON.parse(f.text) as SessionCaseRecord;
+
+/** The findings of one file, and its record when it can be judged. */
+function fileFindings(
+	f: CaseFile,
+	pins: Pins,
+	forbid: string[],
+	causes: CauseTable,
+): { found: string[]; record: SessionCaseRecord | null } {
+	const tokens = privateTokenFindings(f.text, {
+		privacy: machinePrivacyContext(),
+		forbid,
+	}).map((p) => p.problem);
+	const r = parse(f);
+	const plan = SESSION_RUNS[r.id];
+	if (!plan)
+		return {
+			found: [...tokens, `${r.id} is not a declared run`],
+			record: null,
+		};
+	try {
+		const found = [...tokens, ...recordFindings(r, plan, pins, causes)];
+		return { found, record: r };
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return {
+			found: [...tokens, `the record cannot be judged: ${why}`],
+			record: null,
+		};
+	}
+}
+
+/** Every reason the records cannot stand; an empty list is a pass. */
+export function caseFindings(
+	files: CaseFile[],
+	rows: string,
+	pins: Pins,
+	forbid: string[],
+	causes: Cause[] = CAUSES,
+): string[] {
+	const table = new CauseTable(causes);
+	const records = new Map<string, SessionCaseRecord>();
+	const ids = files.map((f) => parse(f).id);
+	const out = Object.keys(SESSION_RUNS).flatMap((id) => {
+		const n = ids.filter((x) => x === id).length;
+		return n === 1 ? [] : [`${id}: ${n} committed records, not 1`];
+	});
+	for (const f of files) {
+		const { found, record } = fileFindings(f, pins, forbid, table);
+		out.push(...found.map((x) => `${f.path}: ${x}`));
+		if (record) records.set(record.id, record);
+	}
+	out.push(...pairFindings(records, table), ...table.unused());
+	if (rows !== caseRows(files, causes)) out.push(`${SESSIONS_ROWS} is stale`);
+	return out;
+}
+
+function recordRows(f: CaseFile, causes: CauseTable): Row[] {
+	const r = parse(f);
+	const plan = SESSION_RUNS[r.id];
+	if (!plan) return [];
+	return r.facts.map((fact) => ({
+		id: rowId(ROW_PREFIX, `${r.id}.${factName(fact)}`),
+		owner: OWNER,
+		evidence: "executed",
+		apps: [plan.start, ...plan.relaunches.map((x) => x.to)].join(" "),
+		cause:
+			fact.holds || plan.control
+				? "none"
+				: (causes.failing(r.id, {
+						name: factName(fact),
+						observed: fact.observed,
+					}) ?? "none"),
+		control: plan.control ? "yes" : "no",
+		fact: fact.fact,
+		observed: fact.observed,
+		record: f.path,
+		result: fact.holds ? "holds" : "fails",
+		run: r.id,
+		session: fact.session,
+		stage: fact.stage,
+	}));
+}
+
+/** One row per run, session, stage and fact (`session-cases`, SCF). */
+export function caseRows(files: CaseFile[], causes: Cause[] = CAUSES): string {
+	const table = new CauseTable(causes);
+	return canonicalJsonl(files.flatMap((f) => recordRows(f, table)));
+}
+
+/** The committed records of a tree. */
+export function readCases(root: string): CaseFile[] {
+	const dir = join(root, SESSIONS_DIR);
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir)
+		.filter((n) => n.endsWith(".json"))
+		.sort()
+		.map((n) => ({
+			path: `${SESSIONS_DIR}/${n}`,
+			text: readFileSync(join(dir, n), "utf8"),
+		}));
+}
+
+/** The status, errors and receipt of `--check` for a tree; no record is a failure. */
+export function checkCases(
+	root: string,
+	forbid: string[],
+	causes: Cause[] = CAUSES,
+): { status: number; errors: string[]; receipt: string } {
+	const files = readCases(root);
+	const path = join(root, SESSIONS_ROWS);
+	const rows = existsSync(path) ? readFileSync(path, "utf8") : "";
+	const findings = caseFindings(files, rows, readPins(root), forbid, causes);
+	const counts = `records=${files.length} of ${Object.keys(SESSION_RUNS).length} rows=${rows.split("\n").filter(Boolean).length} causes=${causes.length} findings=${findings.length}`;
+	const failed = findings.length > 0;
+	return {
+		status: failed ? 1 : 0,
+		errors: findings.map((f) => `FAIL ${f}`),
+		receipt: `${failed ? "FAIL" : "RAN"}|guest-sessions|${counts}`,
+	};
+}

@@ -433,7 +433,8 @@ export const layoutText = (windows: string[][][] | undefined): string =>
 		.sort()
 		.join(" ; ");
 
-const layoutShape = (windows: string[][][] | undefined): string =>
+/** The panes of each tab of each window, in an order that does not depend on the screen. */
+export const layoutShape = (windows: string[][][] | undefined): string =>
 	(windows ?? [])
 		.map((tabs) => tabs.map((t) => t.length).join("|"))
 		.sort()

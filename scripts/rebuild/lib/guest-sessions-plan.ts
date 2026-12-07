@@ -405,11 +405,16 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 /** Why a fact of a run may fail, or a result may differ between the apps; each one must be used. */
 export interface Cause {
 	id: string;
-	/** Runs whose failing fact it explains, or the candidate run of a differing pair. */
-	runs: string[];
-	/** `<session or run>.<fact>` or the trait's name, matched whole. */
-	match: RegExp;
 	text: string;
+	/** Each failing result it explains: the run, `<session or run>.<stage>.<fact>` and what was observed. */
+	fails: { run: string; fact: string; observed: string }[];
+	/** Each difference it explains: the candidate run of the pair, the trait and both apps' values. */
+	differs: {
+		run: string;
+		trait: string;
+		release: string;
+		candidate: string;
+	}[];
 }
 
 export const CAUSES: Cause[] = [];

@@ -12,6 +12,8 @@
 // Usage:
 //   bun scripts/rebuild/99-guest-sessions.ts --run <name> --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> [--tar <candidate tar>] [--baseline yen-ref-base]
+//   bun scripts/rebuild/99-guest-sessions.ts           # write the rows
+//   bun scripts/rebuild/99-guest-sessions.ts --check   # judge the committed records offline
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -61,6 +63,7 @@ import {
 	type WatchMode,
 	watchScript,
 } from "./lib/guest-sessions";
+import { caseRows, checkCases, readCases } from "./lib/guest-sessions-check";
 import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
 import {
 	type Answer,
@@ -89,6 +92,7 @@ import {
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	SESSIONS_KIND,
+	SESSIONS_ROWS,
 	type SessionPlan,
 } from "./lib/guest-sessions-plan";
 import {
@@ -565,10 +569,22 @@ function runCase(forbid: string[]): void {
 	);
 }
 
+/** Judge the committed records offline; without `--check`, write their rows first. */
+function check(forbid: string[], write: boolean): void {
+	if (write) writeChecked(SESSIONS_ROWS, caseRows(readCases(REPO_ROOT)));
+	const report = checkCases(REPO_ROOT, forbid);
+	for (const line of report.errors) console.error(line);
+	if (report.status === 0) console.log(report.receipt);
+	else console.error(report.receipt);
+	process.exitCode = report.status;
+}
+
 function main(): void {
 	const forbid = forbidFromArgs();
-	if (argValue("--run") === undefined)
-		throw new Error("--run <name> is required");
+	if (argValue("--run") === undefined) {
+		check(forbid, !process.argv.includes("--check"));
+		return;
+	}
 	if (forbid.length === 0)
 		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
 	runCase(forbid);
