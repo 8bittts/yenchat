@@ -113,9 +113,9 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Stop at the extracted host when a threshold fails, and record the decision here.
   The pane is built and recorded: it passes its 42 headless checks on `libghostty-vt` 1.0.2 with 1,101 owned lines, and 30 of its 47 capability rows work. [Pane record](16-rebuild.md#throwaway-pane)
   Compared with the 51 budgets, none of the pane's 9 measurements is comparable, because each uses another workload, method or unit, and the 6 runtime budgets are `pending-operator` (`bun scripts/rebuild/74-pane-budget-comparison.ts --check`).
-  The stop decision is `undecided`: the 6 pending runtime rows, the absence of any comparable threshold, and `PAN-effect-program-status` and `PAN-effect-render-hold`, which do not work and have no `CAP` row, hold it. [Decision record](16-rebuild.md#phase-1-exit-decision)
+  The stop decision is `undecided`: the 6 pending runtime rows, the absence of any comparable threshold, and `PAN-effect-program-status` and `PAN-effect-render-hold`, which work only in part and have no `CAP` row, hold it. [Decision record](16-rebuild.md#phase-1-exit-decision)
   Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
-  The owner docs agree with the Phase 1 records, and `tests/214-rebuild-phase1-decision.test.ts` pins each corrected fact to the row or source that proves it. [Decision record](16-rebuild.md#phase-1-exit-decision)
+  The owner docs agree with the Phase 1 records, and `tests/214-rebuild-phase1-decision.test.ts` pins each corrected fact to the tracked source that proves it. [Decision record](16-rebuild.md#phase-1-exit-decision)
   Remaining: the operator runs the runtime budgets with the command in `rebuild/exit/decision/comparison.json`, a Phase 4 slice assigns the two effect rows to a capability, the operator decides whether this exit may close with no comparable threshold, and the operator words the public license sentences that `BDF-app.gplv3-shell-integration-no-notice` contradicts.
 
 #### Phase 2 — Isolate the build, dependencies and user state
@@ -397,6 +397,10 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
 - [x] Make the arm64-only rule and its gate agree with the bundle.
   The release gate checked only the 11 tools in `Resources/bin` (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`).
   It now checks every Mach-O file in the bundle, requires `Contents/MacOS/yen` and the Dock tile plug-in, and exempts Sparkle's five universal files by name. [Bundled binary inventory](04-security.md#bundled-binary-inventory-resourcesbin)
+- [ ] Make the undo-timeout patch apply, or retire it.
+  The `undo-timeout-default-preservation` marker is a line the unpatched `Ghostty.Config.swift` already holds 36 times, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
+  The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
+  The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
 
 ### Test isolation
 

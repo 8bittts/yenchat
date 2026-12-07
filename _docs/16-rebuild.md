@@ -600,7 +600,8 @@ The record states evidence; the operator makes the release decision at the Phase
 
 No pane measurement uses a budget's method, so no pair is comparable.
 The pane times `swift build` of its own package, not the engine and app built from source, prints 59,088 bytes headless, not 32 MiB through a window, and reports a peak resident set, not `phys_footprint`.
-`PAN-effect-program-status` and `PAN-effect-render-hold` do not work, and no `CAP` row names them.
+`PAN-effect-program-status` and `PAN-effect-render-hold` work only in part, and no `CAP` row names them.
+The reference engine leaves the program-status sequence unimplemented (`src/termio/stream_handler.zig` at the engine pin), so that row needs a recorded off decision; the renderer capability's comparison already names the render-hold callback, so that row belongs in its pane list.
 
 ```bash
 bun scripts/rebuild/74-pane-budget-comparison.ts --check
