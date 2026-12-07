@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
@@ -34,7 +34,7 @@ import {
 	fixtureScript,
 	installFromUrlScript,
 } from "../scripts/rebuild/lib/guest-run";
-import { buildFixture } from "../scripts/rebuild/lib/upgrade-fixture";
+import { buildFixture, FIXTURE_PANE } from "../scripts/rebuild/lib/upgrade-fixture";
 
 // The guest run harness (_docs/16-rebuild.md → Reference runs in the guest).
 // Its command builders place names on a remote command line, and its parsers
@@ -276,6 +276,31 @@ describe("the synthetic home decodes where the reference reads it", () => {
 			const broken = Buffer.from(png);
 			broken[broken.length - 13] = (broken[broken.length - 13] ?? 0) ^ 0xff;
 			expect(badPngChunks(broken)).toEqual(["IDAT"]);
+		} finally {
+			rmSync(work, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("the synthetic home's session records have the shapes 1.313 writes", () => {
+	// A sessions-on guest run of 1.313 wrote `zmx/bin/zmx-<16 lowercase hex>`
+	// (PersistentSessionReaper.unusedBinaryCopies only treats that name as a
+	// copy), `<pane>.owner` and `<pane>.zmx` with mode 0644, and `<pane>.tty`
+	// with mode 0600 holding the inner pty path.
+	test("record names and modes", () => {
+		const work = mkdtempSync(join(tmpdir(), "yen-208-"));
+		try {
+			const home = join(work, "home");
+			buildFixture(home, blockSwift(process.cwd()), "current");
+			const zmx = join(home, ".local/state/yen/zmx");
+			const mode = (name: string) => (statSync(join(zmx, name)).mode & 0o777).toString(8);
+			const binary = readFileSync(join(zmx, `${FIXTURE_PANE}.zmx`), "utf8");
+			expect(binary).toMatch(/\/\.local\/state\/yen\/zmx\/bin\/zmx-[0-9a-f]{16}$/);
+			expect(mode(`${FIXTURE_PANE}.owner`)).toBe("644");
+			expect(mode(`${FIXTURE_PANE}.zmx`)).toBe("644");
+			expect(mode(`${FIXTURE_PANE}.tty`)).toBe("600");
+			expect(readFileSync(join(zmx, `${FIXTURE_PANE}.tty`), "utf8")).toMatch(/^\/dev\/ttys\d{3}$/);
+			expect(mode(".")).toBe("700");
 		} finally {
 			rmSync(work, { recursive: true, force: true });
 		}

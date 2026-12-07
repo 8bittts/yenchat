@@ -92,6 +92,8 @@ const itemKey = (i: KeychainItem) =>
 	`${i.class}|${i.service}|${i.account}|${i.label}`;
 
 /** Keychain items in `after` and not in `before`, as shapes. */
+const OWNED_SERVICE = /^com\.(?:apple|yenchat)\.[A-Za-z0-9.-]+$/;
+
 export function addedKeychainItems(
 	before: string,
 	after: string,
@@ -103,7 +105,11 @@ export function addedKeychainItems(
 			const yen = item.service.startsWith("com.yenchat");
 			return {
 				class: item.class,
-				service: valueShape(item.service),
+				// An Apple or YEN service identifier is a name, not a secret; keep it
+				// so the reconciliation can tell whose item it is.
+				service: OWNED_SERVICE.test(item.service)
+					? item.service
+					: valueShape(item.service),
 				account: yen ? item.account : valueShape(item.account),
 				label: valueShape(item.label),
 			};
