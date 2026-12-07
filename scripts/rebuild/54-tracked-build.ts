@@ -180,6 +180,10 @@ export function xcodebuildArgs(
 		"-packageCachePath",
 		join(work, "spm-cache"),
 		"-onlyUsePackageVersionsFromResolvedFile",
+		// The scheme's test plan turns coverage on, and xcodebuild applies it to
+		// a plain build too; the reference builds the app with `-target YEN`,
+		// which has no test plan, so a host build matches it only without.
+		...(action === "build" ? ["CLANG_COVERAGE_MAPPING=NO"] : []),
 		"COMPILER_INDEX_STORE_ENABLE=NO",
 		action,
 	];

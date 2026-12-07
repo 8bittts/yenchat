@@ -57,6 +57,12 @@ export interface BundleScript {
 	/** The phase after which this one runs. */
 	after: string;
 	view: ViewEntry[];
+	/**
+	 * Products of earlier tasks of the same target that the driver edits in
+	 * place, in Xcode build-setting syntax under $(TARGET_BUILD_DIR). Declared
+	 * as inputs so Xcode runs this phase after the tasks that write them.
+	 */
+	edits: string[];
 	/** Declared outputs besides the receipt, in Xcode build-setting syntax. */
 	outputs: string[];
 	reason: string;
@@ -403,9 +409,12 @@ export function bundleScriptText(s: BundleScript): string {
 
 /** The declared inputs of a bundle script phase: the script and each view entry's repository path. */
 export function bundleScriptInputs(s: BundleScript): string[] {
-	return [BUNDLE_SCRIPT, ...s.view.map((v) => v.from)].map(
-		(p) => `$(SRCROOT)/../${p}`,
-	);
+	return [
+		...[BUNDLE_SCRIPT, ...s.view.map((v) => v.from)].map(
+			(p) => `$(SRCROOT)/../${p}`,
+		),
+		...s.edits,
+	];
 }
 
 export function scriptId(s: BundleScript): string {

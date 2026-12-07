@@ -35,12 +35,16 @@ view="$DERIVED_FILE_DIR/bundle-view"
 receipt="$DERIVED_FILE_DIR/tracked-bundle.receipt"
 [ -d "$app" ] || fail "the built app is missing at $app"
 
-# The declared inputs, as repository paths; the script itself is one.
+# The declared inputs, as repository paths; the script itself is one. The
+# phase also declares the products it edits, so Xcode orders it after the
+# tasks that write them; those are not view entries.
 declared=()
 for ((i = 0; i < SCRIPT_INPUT_FILE_COUNT; i++)); do
     name="SCRIPT_INPUT_FILE_$i"
     full="${!name}"
     case "$full" in
+        # A product the driver edits in place; declared only to order the phase.
+        "$TARGET_BUILD_DIR/"*) ;;
         "$repo_named/"*) declared+=("${full#"$repo_named/"}") ;;
         *) fail "declared input outside the repository: $full" ;;
     esac

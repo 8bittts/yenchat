@@ -435,6 +435,10 @@
 				"$(SRCROOT)/../yen-svgthumb/main.swift",
 				"$(SRCROOT)/../yen-vidthumb/build.sh",
 				"$(SRCROOT)/../yen-vidthumb/main.swift",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YEN.icns",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/locale",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yen",
 			);
 			name = "Bundle YEN resources";
 			outputFileListPaths = (
