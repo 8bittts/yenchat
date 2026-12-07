@@ -124,6 +124,11 @@ It extracts the verified engine archive twice, once as the pristine upstream tre
 `scripts/rebuild/lib/trace-overlays.sh` then runs the vendor step that removes upstream agent files, `apply-overlays.sh` and `02-sync-versions.sh` from an empty environment, with a bash `DEBUG` trap that snapshots the tree after each top-level line of a phase file.
 The replay must equal the generated tree byte for byte outside its build outputs (`.zig-cache`, `.yen-zig-global-cache`, `macos/build`, `macos/YENKit.xcframework`, `zig-out`, `zig-pkg`), or the generator fails.
 
+The generated tree follows the overlays: `apply-overlays.sh` copies each YEN-owned file into it, so a shipping fix after `app.commit` changes the tree's copy of that file.
+A generator that needs the bytes the reference compiled reads them through `scripts/rebuild/lib/reference-source.ts`: the tree's file when its digest is the `source-files` row's, else the overlay file at `app.commit` with that digest, else a failure.
+`37-admission-order.ts` and `72-baseline-defects.ts` read this way.
+A patched or inherited file has no overlay at the reference commit, so a changed copy of one still fails.
+
 What the build read comes from the build's own records:
 
 - Xcode: the build description `macos/build/XCBuildData/<id>.xcbuilddata/manifest.json`, each target's `SwiftFileList` and the compilers' `.d` files; an engine header copied into `macos/build/ReleaseLocal/include` maps to the `include/` file it is a byte copy of.
@@ -565,7 +570,7 @@ Coverage is derived from the existing links; the attribution rules and the exemp
 Reconciled means listed, not tested: every acceptance row is still pending.
 
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
-Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row) or of the checkout; a mirror search; a row count; or a field of a committed record.
+Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row, read as [the source inventory](#source-inventory) states) or of the checkout; a mirror search; a row count; or a field of a committed record.
 A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
 
 `73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
@@ -1404,6 +1409,7 @@ Each admitted file of `host-admission` has exactly one class and one host path:
 
 The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
 A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
+A shipping fix that changes a YEN-owned overlay file fails `53 --check` until `yen-terminal/apply-overlays.sh` copies the file into the generated tree, and fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
 
 ### Engine
 
