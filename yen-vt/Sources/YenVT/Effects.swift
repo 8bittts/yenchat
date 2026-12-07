@@ -12,7 +12,25 @@ public enum ColorScheme: Sendable {
     case dark
 }
 
-/// Host-side state the callbacks read. Owned by the terminal queue.
+/// Reply bytes at one address for as long as the context lives, because the
+/// library reads a returned GhosttyString after the callback returns.
+final class ReplyBytes: @unchecked Sendable {
+    private let buffer: UnsafeMutableBufferPointer<UInt8>
+    private let count: Int
+
+    init(_ text: String) {
+        let bytes = Array(text.utf8)
+        count = bytes.count
+        buffer = .allocate(capacity: max(count, 1))
+        _ = buffer.initialize(from: bytes)
+    }
+
+    deinit { buffer.deallocate() }
+
+    var string: GhosttyString { GhosttyString(ptr: UnsafePointer(buffer.baseAddress), len: count) }
+}
+
+/// Host-side state the callbacks read. Owned by the terminal, used on its queue.
 final class EffectContext: @unchecked Sendable {
     let sink: EventSink
     let writePTY: @Sendable ([UInt8]) -> Void
@@ -21,10 +39,8 @@ final class EffectContext: @unchecked Sendable {
     var colorScheme: ColorScheme
     var geometry: Geometry
     weak var renderer: RenderPipeline?
-    // Reply strings stay alive for the life of the pane, because the library
-    // reads a returned GhosttyString after the callback returns.
-    let xtversionReply: ContiguousArray<UInt8>
-    var enquiryReply: ContiguousArray<UInt8>
+    let xtversionReply: ReplyBytes
+    let enquiryReply: ReplyBytes
     private(set) var effectsSeen: [String: Int] = [:]
 
     init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard,
@@ -35,8 +51,8 @@ final class EffectContext: @unchecked Sendable {
         self.identity = identity
         self.colorScheme = colorScheme
         self.geometry = geometry
-        xtversionReply = ContiguousArray(identity.xtversion.utf8)
-        enquiryReply = ContiguousArray(enquiry.utf8)
+        xtversionReply = ReplyBytes(identity.xtversion)
+        enquiryReply = ReplyBytes(enquiry)
     }
 
     func saw(_ effect: String) {
@@ -46,10 +62,6 @@ final class EffectContext: @unchecked Sendable {
 
 private func context(_ userdata: UnsafeMutableRawPointer?) -> EffectContext {
     Unmanaged<EffectContext>.fromOpaque(userdata!).takeUnretainedValue()
-}
-
-private func reply(_ bytes: ContiguousArray<UInt8>) -> GhosttyString {
-    bytes.withUnsafeBufferPointer { GhosttyString(ptr: $0.baseAddress, len: $0.count) }
 }
 
 // MARK: Callbacks
@@ -86,13 +98,13 @@ private let onPwdChanged: GhosttyTerminalPwdChangedFn = { t, ud in
 private let onEnquiry: GhosttyTerminalEnquiryFn = { _, ud in
     let c = context(ud)
     c.saw("enquiry")
-    return reply(c.enquiryReply)
+    return c.enquiryReply.string
 }
 
 private let onXtversion: GhosttyTerminalXtversionFn = { _, ud in
     let c = context(ud)
     c.saw("xtversion")
-    return reply(c.xtversionReply)
+    return c.xtversionReply.string
 }
 
 private let onSize: GhosttyTerminalSizeFn = { _, ud, out in

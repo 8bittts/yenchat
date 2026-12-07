@@ -49,11 +49,11 @@ public struct PaneConfiguration: Sendable {
     }
 }
 
-/// Test-only switches for the negative controls. Product code never sets them.
-public struct PaneTestSwitches: Sendable {
-    public var registerRenderHold = true
-    public var reapplyOptionAsAlt = true
-    public init() {}
+/// Switches for the negative controls. They are internal, so only the
+/// package's own tests can turn a rule off.
+struct PaneTestSwitches: Sendable {
+    var registerRenderHold = true
+    var reapplyOptionAsAlt = true
 }
 
 public final class Pane: @unchecked Sendable {
@@ -71,8 +71,14 @@ public final class Pane: @unchecked Sendable {
     private let exited = DispatchSemaphore(value: 0)
 
     /// surface.create: start the child and the terminal.
-    public init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
-                drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches = PaneTestSwitches()) throws {
+    public convenience init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(),
+                            sink: EventSink, drawer: FrameDrawing? = nil) throws {
+        try self.init(configuration: c, clipboard: clipboard, sink: sink, drawer: drawer,
+                      testSwitches: PaneTestSwitches())
+    }
+
+    init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
+         drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
         try VTLibrary.bootstrap()
         configuration = c
         self.sink = sink
