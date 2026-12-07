@@ -160,6 +160,37 @@ describe("the tracker finds what it must find", () => {
 		expect([w.samples, w.alive_at_end, w.processes]).toEqual([0, false, []]);
 	});
 
+	test("a process that runs from the app's own folder joins without a recorded parent", async () => {
+		const root = spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+		const daemon = spawn(
+			"/bin/bash",
+			["-c", `exec -a ${temp}/own/daemon /bin/sleep 30`],
+			{ stdio: "ignore" },
+		);
+		children.push(root, daemon);
+		await Bun.sleep(300);
+		const names = (own: string[]) =>
+			watchOf(
+				perl([
+					track,
+					String(root.pid),
+					"1",
+					"1",
+					join(temp, "own"),
+					"/dev/null",
+					...own,
+				]),
+			).processes.map((x) => x.name);
+		expect(names([`${temp}/own/`])).toEqual(["daemon", "sleep"]);
+		expect(names([])).toEqual(["sleep"]);
+	}, 20_000);
+
+	test("a process whose files lsof may not list gives no sample", () => {
+		const kv = perl([track, "1", "1", "1", join(temp, "pid1"), "/dev/null"]);
+		expect([kv.get("alive_at_end"), kv.get("samples")]).toEqual(["yes", "0"]);
+		expect(Number(kv.get("empty_samples"))).toBeGreaterThan(0);
+	}, 20_000);
+
 	test("a PID with another start time is not the recorded process", () => {
 		const tree = join(temp, "reused.tree");
 		writeFileSync(tree, `${process.pid}\tMon Jan  1 00:00:00 2001\tbun\n`);
@@ -201,6 +232,34 @@ describe("the file snapshot reads what another user may do", () => {
 			false,
 			false,
 		]);
+	});
+
+	test("an entry older than the marker and a folder the app has no files in are left out", () => {
+		const home = join(temp, "old");
+		const kept = "Library/Caches/com.yenchat.yen";
+		for (const d of [
+			kept,
+			"Documents/yen",
+			"Library/Containers/yen",
+			"Library/Caches/other",
+		])
+			mkdirSync(join(home, d), { recursive: true });
+		const marker = join(temp, "marker3");
+		writeFileSync(marker, "");
+		const paths = (epoch: number) => {
+			utimesSync(marker, epoch, epoch);
+			const env = {
+				DARWIN: home,
+				HOME: home,
+				YEN_TMP_ROOT: join(home, "none"),
+			};
+			mkdirSync(env.YEN_TMP_ROOT, { recursive: true });
+			return filesOf(perl([files, marker], env))
+				.map((f) => f.path)
+				.filter((x) => x.startsWith("HOME/"));
+		};
+		expect(paths(1)).toEqual([`HOME/${kept}`]);
+		expect(paths(Date.now() / 1000 + 3600)).toEqual([]);
 	});
 
 	test("a file under /private/tmp with an open mode is readable by another user", () => {
@@ -802,6 +861,24 @@ describe("a run that proves nothing fails", () => {
 			"the remote end was not found",
 		],
 		[
+			"a TCP control outside loopback",
+			(r) =>
+				Object.assign(r.controls.release.listeners[0] ?? {}, { scope: "any" }),
+			"the TCP listener was not found",
+		],
+		[
+			"a remote control of another class",
+			(r) =>
+				Object.assign(r.controls.release.remotes[0] ?? {}, { class: "other" }),
+			"the remote end was not found",
+		],
+		[
+			"a remote control of another protocol",
+			(r) =>
+				Object.assign(r.controls.release.remotes[0] ?? {}, { proto: "UDP" }),
+			"the remote end was not found",
+		],
+		[
 			"a control process that stayed",
 			(r) => (r.controls.release.left_after_end = 1),
 			"a control process stayed",
@@ -1155,6 +1232,30 @@ describe("a broken rule is a finding for its app, even when both apps share it",
 		).toEqual(
 			APPS.flatMap((a) =>
 				only(`${a} cycle:cycle-02 end: a broken rule no entry names (term)`),
+			),
+		);
+	});
+	test("Apple, loopback and the update host are allowed remote ends", () => {
+		expect(
+			after((r) => {
+				for (const a of APPS)
+					r.launches.default[a].remotes = [
+						"apple",
+						"loopback",
+						"update-host",
+					].map((c) => ({ name: "yen", proto: "TCP", class: c }));
+			}),
+		).toEqual([]);
+	});
+	test("another broken rule of 1.313 does not excuse the candidate's", () => {
+		expect(
+			after((r) => {
+				r.launches.default.release.ips_new = 1;
+				r.launches.offline.candidate.ips_new = 1;
+			}, explain),
+		).toEqual(
+			only(
+				"candidate launch:offline crash-record: the candidate breaks a rule 1.313 keeps",
 			),
 		);
 	});
