@@ -81,21 +81,26 @@ const allMet = (): ExitRow[] => [
 function fixture(changes: Record<string, string | null>): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-239-"));
 	temps.push(dir);
-	const paths = Object.keys(changes);
-	const fill = (rel: string) => {
-		for (const name of readdirSync(join(root, rel))) {
-			const child = rel ? `${rel}/${name}` : name;
-			if (child in changes) {
-				const text = changes[child];
-				if (typeof text === "string") writeFileSync(join(dir, child), text);
-			} else if (paths.some((p) => p.startsWith(`${child}/`))) {
-				mkdirSync(join(dir, child));
-				fill(child);
-			} else symlinkSync(join(root, child), join(dir, child));
-		}
-	};
-	fill("");
+	fillFixture(dir, "", changes);
 	return dir;
+}
+
+/** One folder of the fixture: a changed file, a folder that holds one, or a symlink. */
+function fillFixture(
+	dir: string,
+	rel: string,
+	changes: Record<string, string | null>,
+): void {
+	for (const name of readdirSync(join(root, rel))) {
+		const child = rel ? `${rel}/${name}` : name;
+		const text = changes[child];
+		if (child in changes) {
+			if (typeof text === "string") writeFileSync(join(dir, child), text);
+		} else if (Object.keys(changes).some((p) => p.startsWith(`${child}/`))) {
+			mkdirSync(join(dir, child));
+			fillFixture(dir, child, changes);
+		} else symlinkSync(join(root, child), join(dir, child));
+	}
 }
 
 const committed = (path: string) => readFileSync(join(root, path), "utf8");
@@ -168,9 +173,9 @@ describe("the record rules", () => {
 		const found = problems(
 			decisionFindings({ outcome: "proceed", held_by: [] }, rows),
 		);
-		expect(found.some((p) => p.includes("proceed while 1 rows are not met"))).toBe(
-			true,
-		);
+		expect(
+			found.some((p) => p.includes("proceed while 1 rows are not met")),
+		).toBe(true);
 	});
 
 	test("a record that differs from the outcome the rows give fails", () => {
@@ -230,7 +235,9 @@ describe("the judgments", () => {
 	});
 
 	test("a reply finding and a failed budget are not met", () => {
-		const aqr = real.aqr.map((r, i) => (i === 0 ? { ...r, result: "finding" } : r));
+		const aqr = real.aqr.map((r, i) =>
+			i === 0 ? { ...r, result: "finding" } : r,
+		);
 		expect(stateOfInput({ ...real, aqr }, String(real.aqr[0]?.id))).toBe(
 			"not-met",
 		);

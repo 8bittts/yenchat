@@ -12,7 +12,7 @@
 // input file that is missing, and a plan whose exit box no longer says the rule.
 //
 // Usage: bun scripts/rebuild/97-phase4-exit.ts [--check]
-// Prints RAN|phase4-exit|outcome=<proceed|keep-extracted-host|undecided> rows=<n> met=<n> not_met=<n> pending=<n> agent=<n> operator=<n> person=<n> findings=0 stale=0.
+// Prints RAN|phase4-exit|outcome=<proceed|keep-extracted-host|undecided> rows=<n> met=<n> not_met=<n> pending=<n> agent=<n> operator=<n> person=<n> generators_checked=<n> findings=0 stale=0.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ import {
 	RULE,
 	ruleFindings,
 } from "./lib/phase4-exit";
-import { freshnessFindings } from "./lib/phase4-exit-fresh";
+import { FRESHNESS_CHECKS, freshnessFindings } from "./lib/phase4-exit-fresh";
 import {
 	citationFindings,
 	inputDigests,
@@ -110,7 +110,7 @@ function receipt(out: ExitOutput, findings: number): string {
 	const c = counts(out.rows);
 	const who = (w: string) => c.by_who[w] ?? 0;
 	const outcome = (JSON.parse(out.recordText) as { outcome: string }).outcome;
-	return `outcome=${outcome} rows=${c.rows} met=${c.by_state.met} not_met=${c.by_state["not-met"]} pending=${c.by_state.pending} agent=${who("agent")} operator=${who("operator")} person=${who("person")} findings=${findings}`;
+	return `outcome=${outcome} rows=${c.rows} met=${c.by_state.met} not_met=${c.by_state["not-met"]} pending=${c.by_state.pending} agent=${who("agent")} operator=${who("operator")} person=${who("person")} generators_checked=${FRESHNESS_CHECKS.length} findings=${findings}`;
 }
 
 function main(): void {

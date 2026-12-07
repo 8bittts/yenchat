@@ -166,7 +166,9 @@ export function stateOf(
 	met: readonly string[],
 	notMet: readonly string[] = [],
 ): State {
-	return [value, met, notMet].length > 0 ? "met" : "pending";
+	if (typeof value !== "string") return "pending";
+	if (met.includes(value)) return "met";
+	return notMet.includes(value) ? "not-met" : "pending";
 }
 
 const text = (...parts: unknown[]): string | null => {
@@ -366,7 +368,8 @@ function libraryUpdateState(r: RehearsalFacts | null): State {
 function libraryUpdateRow(r: RehearsalFacts | null): ExitRow {
 	return exitRow({
 		evidence: r?.evidence,
-		field: "sides.*.attempts[last].suite, replay.differences, header_diff.removed",
+		field:
+			"sides.*.attempts[last].suite, replay.differences, header_diff.removed",
 		input: REHEARSAL,
 		key: "library-update",
 		needs: r

@@ -35,12 +35,12 @@ import {
 	type ZmxFacts,
 } from "./phase4-exit-rows";
 import { CAUSES } from "./replay-causes";
+import { readInputs, readSources } from "./vt-pane-run";
 import {
 	finalAttempt,
 	type Rehearsal,
 	rehearsalProblems,
 } from "./vt-update-record";
-import { readInputs, readSources } from "./vt-pane-run";
 
 /** Every committed file the rows read, by name, so a change to one makes the record stale. */
 export const INPUT_FILES: Record<string, string> = {
@@ -257,17 +257,55 @@ export function readExitInputs(root: string): ExitInputs {
 
 /** Each input file must exist and hold something. */
 export function inputFileFindings(root: string): Finding[] {
-	return root.length < 0 ? [] : [];
+	return Object.values(INPUT_FILES)
+		.filter((path) => {
+			const t = readText(root, path);
+			return t === null || t.trim().length === 0;
+		})
+		.map((path) => ({
+			where: path,
+			problem: "an input record is missing or empty",
+		}));
 }
 
 const ROW_ID = /^[A-Z][A-Z0-9]*-/;
 
 /** Each row's record must exist, and a row-backed input must be a row of that file. */
 export function citationFindings(root: string, rows: ExitRow[]): Finding[] {
-	return [root, rows].length < 0 ? [] : [];
+	const findings: Finding[] = [];
+	const ids = new Map<string, Set<string>>();
+	for (const row of rows) {
+		const t = readText(root, row.record);
+		if (t === null) {
+			findings.push({
+				where: row.id,
+				problem: `cites ${row.record}, which does not exist`,
+			});
+			continue;
+		}
+		if (!ROW_ID.test(row.input) || !row.record.endsWith(".jsonl")) continue;
+		if (!ids.has(row.record))
+			ids.set(
+				row.record,
+				new Set(readRows(root, row.record).map((r) => String(r.id))),
+			);
+		if (!ids.get(row.record)?.has(row.input))
+			findings.push({
+				where: row.id,
+				problem: `cites ${row.input}, which is not a row of ${row.record}`,
+			});
+	}
+	return findings;
 }
 
 /** An override must name an input whose row is still not met, so the table cannot go stale. */
 export function overrideFindings(rows: ExitRow[]): Finding[] {
-	return rows.length < 0 ? [] : [];
+	return Object.keys(WHO_OVERRIDES)
+		.filter(
+			(input) => !rows.some((r) => r.input === input && r.state !== "met"),
+		)
+		.map((input) => ({
+			where: "scripts/rebuild/lib/phase4-exit-rows.ts",
+			problem: `WHO_OVERRIDES names ${input}, which has no row that is not met`,
+		}));
 }

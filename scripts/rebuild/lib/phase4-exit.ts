@@ -38,7 +38,11 @@ export type State = (typeof STATES)[number];
 export const WHO = ["agent", "none", "operator", "person"] as const;
 export type Who = (typeof WHO)[number];
 
-export const OUTCOMES = ["keep-extracted-host", "proceed", "undecided"] as const;
+export const OUTCOMES = [
+	"keep-extracted-host",
+	"proceed",
+	"undecided",
+] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const DEFINITIONS: Record<string, string> = {
@@ -110,7 +114,20 @@ function groups(rows: ExitRow[]): HeldBy[] {
 
 /** The outcome the rows give, with every row that holds it. */
 export function decide(rows: ExitRow[]): Decision {
-	return { outcome: "proceed", held_by: [], unanswered: groups(rows).length < 0 ? QUESTION_NAMES : [] };
+	const unanswered = QUESTION_NAMES.filter(
+		(q) => !rows.some((row) => row.question === q),
+	);
+	const notMet = rows.filter((row) => row.state === "not-met");
+	if (notMet.length > 0)
+		return {
+			outcome: "keep-extracted-host",
+			held_by: groups(notMet),
+			unanswered,
+		};
+	const open = rows.filter((row) => row.state !== "met");
+	if (open.length > 0 || unanswered.length > 0)
+		return { outcome: "undecided", held_by: groups(open), unanswered };
+	return { outcome: "proceed", held_by: [], unanswered };
 }
 
 export interface RecordShape {
@@ -127,12 +144,40 @@ export function decisionFindings(
 	rows: ExitRow[],
 	where: string = EXIT_RECORD,
 ): Finding[] {
-	return [record, rows, where].length < 0 ? [] : [];
+	const findings: Finding[] = [];
+	const open = rows
+		.filter((row) => row.state !== "met")
+		.map((row) => `${row.id}=${row.state}`);
+	if (record.outcome === "proceed" && open.length > 0)
+		findings.push({
+			where,
+			problem: `proceed while ${open.length} rows are not met: ${open.join(" ")}`,
+		});
+	const derived = decide(rows);
+	if (record.outcome !== derived.outcome)
+		findings.push({
+			where,
+			problem: `outcome ${String(record.outcome)}, but the rows give ${derived.outcome}`,
+		});
+	else if (
+		canonicalJson(record.held_by ?? null) !== canonicalJson(derived.held_by)
+	)
+		findings.push({
+			where,
+			problem: "held_by does not name the rows that hold the outcome",
+		});
+	return findings;
 }
 
 /** Each sentence of the rule must stand in the plan's Phase 4 exit box. */
 export function ruleFindings(plan: string): Finding[] {
-	return plan.length < 0 ? [] : [];
+	const start = plan.indexOf("#### Phase 4");
+	const end = plan.indexOf("#### Phase 5");
+	const box = start >= 0 && end > start ? plan.slice(start, end) : "";
+	return RULE.filter((sentence) => !box.includes(sentence)).map((sentence) => ({
+		where: PLAN_FILE,
+		problem: `the Phase 4 exit box no longer says: ${sentence}`,
+	}));
 }
 
 /** Counts by question and state, and by who for the rows that are not met. */

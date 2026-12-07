@@ -53,14 +53,14 @@ import {
 	ZMX_OPTIONS,
 } from "./phase4-exit-rows";
 import { currentBindings } from "./replay-bindings";
-import { analyze, type RunRecord, RUN_RECORD } from "./replay-record";
+import { analyze, RUN_RECORD, type RunRecord } from "./replay-record";
+import { inputProblems, readInputs } from "./vt-pane-run";
 import {
 	type Rehearsal,
 	rehearsalProblems,
 	rehearsalRows,
 	ROWS_FILE as VUR_ROWS,
 } from "./vt-update-record";
-import { inputProblems, readInputs } from "./vt-pane-run";
 
 /** One input generator's rules: its name and the problems it finds at `root`. */
 export interface FreshnessCheck {
@@ -101,10 +101,9 @@ function replies(root: string): string[] {
 }
 
 function directApp(root: string): string[] {
-	const reference = json<{ libghostty_vt: Parameters<typeof inputProblems>[1] }>(
-		root,
-		"rebuild/reference.json",
-	);
+	const reference = json<{
+		libghostty_vt: Parameters<typeof inputProblems>[1];
+	}>(root, "rebuild/reference.json");
 	const receipt = json<BuildReceipt>(root, BUILD_RECEIPT);
 	return [
 		...inputProblems(readInputs(root), reference.libghostty_vt),
@@ -200,5 +199,16 @@ export function freshnessFindings(
 	root: string,
 	checks: FreshnessCheck[] = FRESHNESS_CHECKS,
 ): Finding[] {
-	return [root, checks].length < 0 ? [] : [];
+	const findings: Finding[] = [];
+	for (const check of checks) {
+		let problems: string[];
+		try {
+			problems = check.problems(root);
+		} catch (error) {
+			problems = [`the check cannot run: ${String(error)}`];
+		}
+		for (const problem of problems)
+			findings.push({ where: check.script, problem });
+	}
+	return findings;
 }
