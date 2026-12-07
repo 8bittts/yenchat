@@ -11,7 +11,8 @@
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
 // and TMPDIR. The engine artifact is verified before the first build and
-// only read. The committed project is restored after the last build.
+// only read. The committed project is restored after the last build, and
+// each app product is removed from the LaunchServices database.
 
 import {
 	existsSync,
@@ -24,6 +25,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { type Loaded, lastOrder, loadPlan } from "./53-tracked-host";
+import { unregisterUnder } from "./lib/app-registration";
 import {
 	DISK_FLOOR_KB,
 	DISK_WATCHDOG,
@@ -455,6 +457,8 @@ function main(): void {
 		}
 	} finally {
 		writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
+		const apps = unregisterUnder(work);
+		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
 	if (process.argv.includes("--record")) record(receipts);
 	if (process.argv.includes("--record"))

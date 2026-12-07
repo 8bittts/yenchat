@@ -429,6 +429,10 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   Run with the real `HOME`, the suite left trust lists, evidence files and logs in `~/.config/yen/ide`, which the rebuild's operator-state check reads.
   `tests/01-preload.ts` now gives every test run a scratch state directory, and `tests/201-test-home-isolation.test.ts` fails when a command the suite runs writes under `HOME`. [Test rules](../tests/00-tests-readme.md#philosophy) · [Quality](09-quality.md)
 
+- [ ] Unregister the app products of the clean-root and budget builds.
+  Xcode records each built `YEN.app` in the LaunchServices database, and the record outlives the scratch folder, so an open by bundle identifier can reach a scratch copy.
+  `54-tracked-build.ts` removes the records under its work folder and fails when one stays; `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` do not yet. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine)
+
 ### Ghostty feature baseline decisions
 
 Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty, with its recommendation; `/update-yen` asks the operator to adopt or opt out. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)

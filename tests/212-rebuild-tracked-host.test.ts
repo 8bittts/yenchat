@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
 import {
 	applyDeviations,
+	checkFindings,
 	DEVIATIONS_FILE,
 	loadPlan,
 } from "../scripts/rebuild/53-tracked-host";
@@ -38,6 +39,7 @@ import {
 	type Reference,
 	ROWS_FILE,
 } from "../scripts/rebuild/56-tracked-ledger";
+import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	agreementFindings,
@@ -103,15 +105,8 @@ describe("committed tracked host", () => {
 		]);
 	});
 
-	test("the copies and derivations agree with their pinned upstream blobs", () => {
-		expect(
-			agreementFindings({
-				root,
-				plan: loaded.plan,
-				retired: loaded.retired,
-				tree: null,
-			}),
-		).toEqual([]);
+	test("the project is the model's render, and the copies and derivations agree with their pins", () => {
+		expect(checkFindings(root, null).findings).toEqual([]);
 	});
 
 	test("the deviations file is what the resolver and the recorded build moves give", () => {
@@ -175,7 +170,7 @@ describe("committed tracked host", () => {
 		).toContain("stale exception name:none");
 	});
 
-	test("the host copies equal the files the reference pipeline generated", () => {
+	test("the copies, scheme, settings and engine pin agree with the generated tree", () => {
 		const tree = join(root, REF_TREE);
 		if (
 			!requireGeneratedPath(
@@ -185,15 +180,8 @@ describe("committed tracked host", () => {
 			)
 		)
 			return;
-		expect(
-			agreementFindings({
-				root,
-				plan: loaded.plan,
-				retired: loaded.retired,
-				tree,
-			}),
-		).toEqual([]);
-	});
+		expect(checkFindings(root, tree).findings).toEqual([]);
+	}, 60_000);
 });
 
 describe("negative controls", () => {
@@ -444,6 +432,26 @@ describe("negative controls", () => {
 		expect(
 			comparisonKeys(renamed, ref).filter((k) => !base.includes(k)),
 		).toEqual(["name:YEN.app:module:YENRenamed!=YEN"]);
+	});
+});
+
+describe("app products", () => {
+	test("the registered bundles under a work folder are read from the database dump", () => {
+		const dump = [
+			"path:                       /Applications/YEN.app (0x9a64)",
+			"path:                       /work/a/dd/Build/Products/Debug/YEN.app (0x1f0c)",
+			"path:                       /work/a/dd/Build/Products/Debug/YEN.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app (0x1f10)",
+			"path:                       /work/a/dd/Build/Products/Debug/YEN.app (0x2a00)",
+			"path:                       /work/a-other/YEN.app (0x1f14)",
+			"path:                       /work/a/name (0x1) in it/YEN.app (0x1f18)",
+			"name:                       /work/a/not-a-path-line.app",
+		].join("\n");
+		expect(registeredUnder(dump, "/work/a")).toEqual([
+			"/work/a/dd/Build/Products/Debug/YEN.app",
+			"/work/a/dd/Build/Products/Debug/YEN.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+			"/work/a/name (0x1) in it/YEN.app",
+		]);
+		expect(registeredUnder(dump, "/work/absent")).toEqual([]);
 	});
 });
 
