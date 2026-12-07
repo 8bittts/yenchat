@@ -1089,3 +1089,46 @@ bun scripts/rebuild/validate.ts
 ```
 
 `tests/210-rebuild-adapter.test.ts` regenerates every committed adapter file offline and holds the negative controls.
+
+## Reference runs in the guest
+
+`19-guest-baseline.ts` makes the stopped baseline `yen-ref-base` from the cached `macos-27` image with the login setup of `18-guest-setup.ts`, before any YEN install.
+It records in `rebuild/guest/baseline.json` that no YEN bundle, preference domain, Application Support folder, state folder or keychain item exists, and refuses to record an instance that is not stopped.
+Every run starts from a clone of that baseline; the baseline itself never launches YEN.
+
+`28-guest-run.ts` runs one configuration of the app under test in a clone, one guest at a time:
+
+1. Clone and start the baseline, with the kickstart recovery when the boot script races, and wait for the unlocked GUI session.
+2. Push the fixture home (`fresh`, `current` or `older-forms`) and prove each pushed file equals the committed `fixture-manifest.json` digest; a mismatch fails the run.
+3. Install the verified 1.313 DMG, set `com.yenchat.yen.persistentSessions` as a Boolean, and record a control window of the same length before launch.
+4. Launch the app by path, read its pid, bundle path and version back, sample at 10 seconds, mid-run and end, then end it with SIGTERM to that pid.
+5. Collect, stop and delete the clone, and write `rebuild/guest/runs/<run-id>.json`; the guest's user and host names become placeholders, and a record with a private token is refused.
+
+A run records names, sizes, modes and digests of every changed path, each changed preference key with its type, added keychain items as class and service with the account as a shape, plist shapes of the release domain and any saved state, the app's process tree with parent links, the Unix sockets its processes hold, the window list, crash records and the app's unified-log lines.
+It never records file contents, preference values or pixels.
+A fixture run needs `command = /bin/zsh` and `auto-update = off`, which the harness appends to the fixture configuration.
+`--probe <control|ide-detect|python3>` runs one fixed command in a clone with the app installed but never launched, and records whether the developer-tools dialog appears; `--recollect` re-parses a run's saved raw output after a parser fix.
+
+```bash
+bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id ref-fresh-on --fixture fresh --sessions on --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/29-guest-reconcile.ts --check --forbid <ssh-user>,<host>
+```
+
+`29-guest-reconcile.ts` matches every written file, preference key and keychain item to exactly one `upgrade-state` row, one `guest-written-state` (`RWS`) row or one exemption in `scripts/rebuild/lib/guest-rules.ts`, and fails on an unmatched or doubly matched item.
+It writes one `guest-runs` (`GRN`) row per run, `rebuild/guest/reconciliation.json` with the matches, the exemptions and their reasons, the probes, the run-to-run variance of repeated configurations and the fill of each `phase2` or `partial` fixture coverage entry, and `rebuild/guest/runtime-backing.json`.
+Exemptions are state macOS services write under Apple names or per-user system folders, the global domain keys AppKit's text services write, and the two system prompts the launch raises.
+
+What the runs show:
+
+- A run takes about 2.5 minutes in the guest after a boot of about 2 minutes; the host kept 79 GiB free and never passed the warning memory-pressure level.
+- 1.313 writes its preference domain, `config.yen` (fresh home), the crash reporter's `$HOME/.cache/yen/sentry`, a Metal shader cache under the per-user `/var/folders` cache folder, and `yen-detect-<uid>.env` in `$TMPDIR`; on a fresh home it creates `$HOME/.cache` and `$HOME/.local/state` with mode 0700.
+- With persistent sessions on it copies zmx to `.local/state/yen/zmx/bin/zmx-<16 lowercase hex>` and writes `.owner` and `.zmx` (0644), `.tty` (0600), logs and one socket per pane; the zmx daemon and the shell keep running after the app ends.
+- The AppKit status item key is `NSStatusItem VisibleCC Item-<n>`, not the `YENTokenUsage` autosave names `UPS-prefs.appkit` expects.
+- No run writes saved application state, because SIGTERM is not a quit; saved windows still need a person.
+- Every run with the shell integration opens the Install Command Line Developer Tools dialog within about 7 seconds: the integration runs the bundled `yen ide detect` at the first prompt, which runs the `python3` shim in a folder with no project marker ([BDF-app.first-prompt-developer-tools-dialog](#phase-1-exit-records)).
+  The `/usr/bin/strings` requester in the evaluation log did not recur.
+- A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
+- The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
+
+`runtime-backing.json` lists which facts of the provisional Phase 1 runtime capture the runs back: launch and window, the process tree and sockets with sessions off and on, the empty tree after a sessions-off run, and the written state.
+The capture record keeps `provisional: true`, because it is `04-capture-runtime.ts` output from the main Mac; the front app, the pane shell's environment and identity, window contents and the Accessibility prompt answer stay unbacked.

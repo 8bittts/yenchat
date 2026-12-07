@@ -156,6 +156,9 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   A run shows a window on the host screen, and the 8 GiB host idles at the warning memory-pressure level while the guest is logged in. [Guest evaluation](16-rebuild.md#disposable-macos-guest)
   Every harness run goes through the run guards: a plan check refuses two backends writing one PTY, session socket or session folder, a provider log in the operator's home and a fixture config without `auto-update = off`; the target guard refuses any pid but the recorded copy; and the write and leftover guards compare the control fixture, the canaries, the record's fixed and temporary class paths and the operator roots and inspect processes and sockets after the run; `04-capture-runtime.ts` and `83-budget-runtime.ts` both run through them. [Run guards](16-rebuild.md#run-guards)
   `04-capture-runtime.ts` cannot launch without the guards' `before` or write its capture without a passing `after`; no harness run has used them against a real app yet.
+  The 1.313 reference now runs in clones of a clean guest baseline without a person: fresh and synthetic homes, persistent sessions off and on, and a repeat, each recorded with its written state, process tree, sockets and logs.
+  Every file, preference key and keychain item those runs wrote matches an `upgrade-state` row, a new `RWS` row or an exemption, and `29-guest-reconcile.ts` fails on an unmatched one; the `phase2` and `partial` fixture entries carry what the runs captured and why the rest stays unwritten.
+  The runs found that the shell integration opens the developer-tools dialog through the `python3` shim, that an undecodable background PNG leaves no pane, and that the fixture's zmx copy name did not match 1.313's; the first two are `BDF` rows and the fixture now matches. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
 - [ ] Prove the isolation checks catch mistakes.
   Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
   Aim automation at a decoy bundle and PID.
@@ -168,6 +171,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
 - [ ] **Phase exit.** Rebuild on a clean checkout from declared inputs, record dependency and link maps, and verify that only the intended app and fixtures changed.
   Repeat the Phase 1 runtime capture after the isolation proof, with persistent sessions off and on, and clear its provisional mark.
   Align [infrastructure](05-infrastructure.md) and [security](04-security.md), check public contracts, and run the declared gates.
+  Guest runs back the launch, window, process-tree, socket and written-state facts of the Phase 1 runtime capture with sessions off and on (`rebuild/guest/runtime-backing.json`); its provisional mark stays until a pane-shell probe and a person cover the front app, shell environment, window contents and Accessibility answer.
 
 #### Phase 3 — Give the native app one source tree
 
