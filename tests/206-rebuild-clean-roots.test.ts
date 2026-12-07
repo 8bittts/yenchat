@@ -25,7 +25,11 @@ import {
 	ofdRows,
 	offlineSummary,
 } from "../scripts/rebuild/10-official-artifact";
-import { DLM_ROWS, rowId } from "../scripts/rebuild/25-build-audit";
+import {
+	DLM_ROWS,
+	freshSourceList,
+	rowId,
+} from "../scripts/rebuild/25-build-audit";
 import {
 	COMPARE_RECORD,
 	CONTROLS_RECORD,
@@ -600,6 +604,31 @@ describe("the build audit on synthetic roots", () => {
 		const both = machos();
 		(both[1] as MachoFacts).uuids = [ARM, X86];
 		expect(linkMapFindings(both, twoArch)).toEqual([]);
+	});
+
+	test("without --declare-fresh a missing or altered fresh list fails; it never compares a list with itself", () => {
+		const dir = temp("fresh");
+		const path = join(dir, "compiled-sources.json");
+		const compiled = ["a.swift", "b.swift"];
+		expect(() => freshSourceList(path, false, compiled)).toThrow(
+			/no fresh source list/,
+		);
+		expect(freshSourceList(path, true, compiled)).toEqual(compiled);
+		writeFileSync(
+			path,
+			JSON.stringify({ sha256: sha256("a.swift"), sources: ["a.swift"] }),
+		);
+		expect(freshSourceList(path, false, compiled)).toEqual(["a.swift"]);
+		expect(
+			reasonsOf(
+				staleSourceFindings(compiled, freshSourceList(path, false, compiled)),
+			),
+		).toEqual(["stale-source"]);
+		writeFileSync(
+			path,
+			JSON.stringify({ sha256: sha256("x"), sources: ["a.swift"] }),
+		);
+		expect(() => freshSourceList(path, false, compiled)).toThrow(/digest/);
 	});
 
 	test("reading Mach-O facts fails when a tool fails or a slice has no UUID", () => {
