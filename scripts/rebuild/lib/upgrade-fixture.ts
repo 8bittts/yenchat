@@ -725,9 +725,11 @@ export function floorCoverageFindings(
 	return findings;
 }
 
-// A 1x1 transparent PNG.
+// A 1x1 opaque black PNG with valid chunk checksums; 1.313 decodes the
+// configured background image before it starts a pane, and a bad checksum
+// leaves the window with no terminal (BDF-app.bad-background-no-pane).
 const PNG = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==",
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==",
 	"base64",
 );
 

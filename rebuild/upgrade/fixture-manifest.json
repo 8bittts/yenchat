@@ -1021,7 +1021,7 @@
 			"kind": "file",
 			"mode": "0644",
 			"path": ".config/yen/YEN.icns",
-			"sha256": "c49e021aab41a6af737c4c27183777779bcbb6376dcc50a11b09bde5958ff691",
+			"sha256": "7aa408c60e68a3759a54305111a28678a28b7a2b31bc94786ccd3dba9b1a703d",
 			"size": 86
 		},
 		{
@@ -1252,7 +1252,7 @@
 			"kind": "file",
 			"mode": "0644",
 			"path": "Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
-			"sha256": "8cf8513dd0fb04730604640ba5a61a5277b0bb0f3f446b5047b7ad17438e0732",
+			"sha256": "abc58d5127d7cdf313beb9ec8ee839860a9c6bfbc48c8b8eb6a3f7d8bb63de6f",
 			"size": 70
 		},
 		{
@@ -1491,7 +1491,7 @@
 			"status": "written"
 		}
 	},
-	"manifest_digest": "b18250d47208f662b5c09a3902a1d5635050903e7c106740ee1a3f2c5670b26d",
+	"manifest_digest": "a872c94cde295cacba79d609dafafbcec0d1c56358c38d0ef848cbe3cfd9f81f",
 	"preference_keys": [
 		"NSWindowLastPosition",
 		"SecureInput",
@@ -1642,7 +1642,7 @@
 					"kind": "file",
 					"mode": "0644",
 					"path": ".config/yen/YEN.icns",
-					"sha256": "c49e021aab41a6af737c4c27183777779bcbb6376dcc50a11b09bde5958ff691",
+					"sha256": "7aa408c60e68a3759a54305111a28678a28b7a2b31bc94786ccd3dba9b1a703d",
 					"size": 86
 				},
 				{
@@ -1866,7 +1866,7 @@
 					"kind": "file",
 					"mode": "0644",
 					"path": "Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
-					"sha256": "8cf8513dd0fb04730604640ba5a61a5277b0bb0f3f446b5047b7ad17438e0732",
+					"sha256": "abc58d5127d7cdf313beb9ec8ee839860a9c6bfbc48c8b8eb6a3f7d8bb63de6f",
 					"size": 70
 				},
 				{
@@ -1919,7 +1919,7 @@
 					"size": 4835
 				}
 			],
-			"manifest_digest": "f41b40c3f91767edbcb81fbd537cc25e242b54521dcb8b43adcc1651fded7c9a",
+			"manifest_digest": "a1dbd3c5a5195f66513198c625ebca3103dabc71121be6830996f3f222b388f6",
 			"preference_keys": [
 				"CustomYENIcon",
 				"NSWindowLastPosition",
