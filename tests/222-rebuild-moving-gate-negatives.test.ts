@@ -275,7 +275,7 @@ describe("the committed generator", () => {
 		const moving = rows.filter(
 			(r) => r.kind === "predicate" && !String(r.on_move).startsWith("Nothing"),
 		);
-		expect(moving.length).toBe(summary.moving_gates);
+		expect(moving.length).toBe(Number(summary.moving_gates));
 		for (const r of moving)
 			expect(
 				r.negative_test !== null || r.no_test_reason !== null,
