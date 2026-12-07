@@ -21,7 +21,7 @@
 				"value": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
 			},
 			"role": "app-source",
-			"sha256": "c0d9037908ccb0ca8feabdda58c75c13478c366b2c49509464426f170e229edc"
+			"sha256": "85ea38f3f2a777fc6629881a2bf9107e69cd5474d39923019a355141fd35b31d"
 		},
 		{
 			"bytes": 282,
@@ -87,7 +87,7 @@
 				"value": "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a"
 			},
 			"role": "swift-repository",
-			"sha256": "c9200da7b6f9448b95fea22e76ce08d0003bc1fea4a2a11c66e374a7dcac3424"
+			"sha256": "a276492791c783f3842321a3886802b99bb681cbcf93d082394a86cf9cc9cbaa"
 		},
 		{
 			"bytes": 56668044,
@@ -299,7 +299,7 @@
 			"sha256": "47f217a26e815226bc045409727d3d78af7aad9bd7a3f53cfa48fd085575e70b"
 		},
 		{
-			"bytes": 27367136,
+			"bytes": 28872843,
 			"executable": false,
 			"path": "zig-packages/N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-.tar.gz",
 			"pin": {
@@ -307,7 +307,7 @@
 				"value": "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-"
 			},
 			"role": "zig-package",
-			"sha256": "c918503d593d70daf4844d175a13d816afacb667c06fba1ec9dcd5002c1518b7"
+			"sha256": "cff1a311b872c11e31e0e202127eff9aa76e0c263cb2ff7a7752a974f184c008"
 		},
 		{
 			"bytes": 2166336,
