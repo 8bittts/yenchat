@@ -74,14 +74,55 @@ function jsonl(root: string, file: string): Row[] {
 		.map((l) => JSON.parse(l) as Row);
 }
 
+/** A file admitted at another step than the recorded order, with the cause. */
+export interface Deviation {
+	path: string;
+	recorded_order: number;
+	admitted_order: number;
+	cause: string;
+	/** `resolver` (member-level dependency, 55) or `build` (a compiler error, by hand). */
+	source: string;
+}
+
+export const DEVIATIONS_FILE = "rebuild/tracked/admission-deviations.json";
+
+/** Apply the recorded deviations; each must name a planned file at its recorded order. */
+export function applyDeviations(
+	plan: HostFile[],
+	deviations: Deviation[],
+	admission: AdmissionRow[],
+): void {
+	for (const d of deviations) {
+		const f = plan.find((x) => x.path === d.path);
+		if (!f) throw new Error(`${DEVIATIONS_FILE}: ${d.path} is not admitted`);
+		if (f.order !== d.recorded_order)
+			throw new Error(
+				`${DEVIATIONS_FILE}: ${d.path} is recorded at order ${f.order}, not ${d.recorded_order}`,
+			);
+		const step = admission.find((a) => a.order === d.admitted_order);
+		if (!step || !d.cause || d.admitted_order <= d.recorded_order)
+			throw new Error(
+				`${DEVIATIONS_FILE}: ${d.path} needs a later existing step and a cause`,
+			);
+		if (deviations.filter((x) => x.path === d.path).length > 1)
+			throw new Error(`${DEVIATIONS_FILE}: ${d.path} is listed twice`);
+		f.order = d.admitted_order;
+		f.step = step.id;
+	}
+}
+
 export interface Loaded {
+	deviations: Deviation[];
 	plan: HostFile[];
 	retired: string[];
 	admission: AdmissionRow[];
 	model: ProjectModel;
 }
 
-export function loadPlan(root: string): Loaded {
+export function loadPlan(
+	root: string,
+	opts: { deviations: boolean } = { deviations: true },
+): Loaded {
 	const admission = jsonl(root, "rows/host-admission.jsonl").map((r) => ({
 		id: String(r.id),
 		order: Number(r.order),
@@ -123,7 +164,17 @@ export function loadPlan(root: string): Loaded {
 	const model = JSON.parse(
 		readFileSync(join(root, MODEL_FILE), "utf8"),
 	) as ProjectModel;
-	return { plan, retired: record.retired, admission, model };
+	const devFile = join(root, DEVIATIONS_FILE);
+	const deviations =
+		opts.deviations && existsSync(devFile)
+			? (
+					JSON.parse(readFileSync(devFile, "utf8")) as {
+						deviations: Deviation[];
+					}
+				).deviations
+			: [];
+	applyDeviations(plan, deviations, admission);
+	return { plan, retired: record.retired, admission, model, deviations };
 }
 
 export function lastOrder(admission: AdmissionRow[]): number {
