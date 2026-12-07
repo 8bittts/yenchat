@@ -39,6 +39,44 @@
 			},
 			"status": "RAN",
 			"unregistered": 2
+		},
+		{
+			"builds_app": false,
+			"commit": "9f840c5e8db6f81b1358d8675ec1e94ba6555ba7",
+			"counts": {
+				"installed_app_after": 2,
+				"installed_app_before": 2,
+				"samples_during": 5,
+				"scratch_after": 0,
+				"scratch_before": 0,
+				"work_after": 0,
+				"work_after_removal": 0,
+				"work_before": 0,
+				"work_peak_during": 0
+			},
+			"exit": 0,
+			"fields": {
+				"byte_identical": "0",
+				"header": "1.0.2",
+				"headers_equal": "1",
+				"library": "1.0.2",
+				"other_version_control": "fails",
+				"public_symbols_equal": "1",
+				"remaining": "0",
+				"unregistered": "0",
+				"written": "0",
+				"zig": "0.17.0"
+			},
+			"file": "scripts/rebuild/27-offline-rebuild.ts",
+			"remaining": 0,
+			"script": "27",
+			"sources": {
+				"scripts/rebuild/27-offline-rebuild.ts": "347361aecba9ba1d78fbe0e13dab8051fb0399592dc9e18b0798391762d661cc",
+				"scripts/rebuild/lib/app-registration.ts": "c61916bb1c54f63ac8e20dfe03a1cbe668d7611c83224ab30bc6cdf8380835de",
+				"scripts/rebuild/lib/build-unregister.ts": "429059c2465b51749e1e540292fe37cdaeed8309efb9f7e673cc38e17f79ce32"
+			},
+			"status": "RAN",
+			"unregistered": 0
 		}
 	]
 }
