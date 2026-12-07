@@ -194,6 +194,9 @@ describe("the reply probes take the candidate's tar", () => {
 		}
 		const control = run("control", tar);
 		expect(control.stderr).toContain("--built applies to an app probe only");
+		// A work folder's build names no candidate, so a reply probe refuses it.
+		const folder = run("app-replies-off", join(temp, "no-work"));
+		expect(folder.stderr).toContain("--built applies to an app probe only");
 	});
 
 	test("a reply record that names the candidate it ran is not a reference record of 96", () => {

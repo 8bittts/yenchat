@@ -151,6 +151,9 @@ export function readRecords(root: string): Records {
 		: [];
 	for (const name of names) {
 		const side = load(root, `${PROBES_DIR}/${name}`);
+		// A record that names the candidate it ran is a candidate record (49).
+		if ((side.record.built as { candidate?: unknown } | undefined)?.candidate)
+			continue;
 		for (const key of ["off", "on"] as const)
 			if (side.record.probe === REFERENCE_PROBES[key]) found[key].push(side);
 	}
