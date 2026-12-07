@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport } from "../scripts/rebuild/12-guest-privacy";
 import {
 	APPS,
@@ -679,18 +679,6 @@ describe("a complete record in which both apps keep the rules stands", () => {
 		expect(r.status).toBe(1);
 		expect(r.errors).toEqual([`FAIL ${PRIVACY_ROWS} is stale`]);
 		expect(r.receipt).toMatch(/^FAIL\|guest-privacy\|.* findings=1$/);
-	});
-	test("the row set is registered, and each row passes its schema", () => {
-		const spec = readRegistry(ROOT).sets.find(
-			(s) => s.name === "guest-privacy",
-		);
-		expect(spec?.id_prefix).toBe("GPV");
-		const rows = privacyRows({ [PRIVACY_RECORD]: record() })
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l) as Record<string, unknown>);
-		for (const row of rows)
-			for (const f of spec?.fields ?? []) expect(row[f]).toBeString();
 	});
 });
 

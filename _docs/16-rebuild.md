@@ -1645,6 +1645,7 @@ The plan is data in `lib/guest-privacy.ts`, and `LEFT_OPEN` there names each cla
 
 No run is committed yet, so this section describes the plan and the rules and gives no result for either app.
 `12 --check` fails until both records exist.
+The `GPV` row set joins `rebuild/sets.json` in the commit that adds the records, because the validator refuses a registered set with no rows.
 
 What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
 
