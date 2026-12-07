@@ -274,7 +274,7 @@ const IN_PROJECT = `mkdir -p "$HOME/probe-project" && : > "$HOME/probe-project/p
  * The fixed commands the developer-tools probe may run, without the app
  * running: a control, the bundled CLI as the shell integration calls it at
  * the first prompt (in the home folder, which has no project marker, and in
- * a folder with one), and the system python3 shim alone. The `-fixed` probes
+ * a folder with one), and the system python3 and git shims alone. The `-fixed` probes
  * run the same command with the checkout's CLI, which `cliExtractScript`
  * unpacks beside the installed app; the installed bundle stays untouched,
  * because a script in a modified bundle never started in the guest.
@@ -286,6 +286,7 @@ export const PROBES: Record<string, string> = {
 	"ide-detect-fixed": `${IN_HOME} && ${CHECKOUT_CLI} ${FIRST_PROMPT_DETECT}`,
 	"ide-detect-fixed-project": `${IN_PROJECT} && ${CHECKOUT_CLI} ${FIRST_PROMPT_DETECT}`,
 	python3: "/usr/bin/python3 -c 0",
+	git: "/usr/bin/git --version",
 };
 
 /** The probes that run the checkout's CLI instead of the installed one. */
@@ -429,5 +430,177 @@ ls -ln "$HOME/Library/Saved Application State/com.yenchat.yen.savedState" > "${R
 find "$HOME/.local/state/yen/crash" -type f > "${R}/out/crash-yencrash.txt" 2>/dev/null || true
 find "$HOME/Library/Logs/DiagnosticReports" -type f > "${R}/out/crash-ips.txt" 2>/dev/null || true
 tar -czf - -C "${R}" out
+`;
+}
+
+/**
+ * The app probes: launch the installed app with one pane and watch for the
+ * developer-tools dialog, to see whether the app's own automatic `/usr/bin/git`
+ * runs (tab sidebar, split labels) open it. The pane's zsh runs the checkout's
+ * CLI for the first-prompt detect, through a recording wrapper that
+ * `YEN_BIN_DIR` points at, so the bundled CLI's known `python3` call cannot
+ * open the dialog and the installed bundle stays untouched. `folder` is where
+ * the pane's shell starts: the home folder, or a folder that holds a `.git`
+ * directory. `sidebar` is the tab sidebar's presentation mode: the default
+ * transient panel, which stays hidden until the user reveals it, or the
+ * docked rail, written to the app's own preference domain before launch.
+ */
+export interface AppProbe {
+	folder: "home" | "repo";
+	sidebar: "default" | "persistent";
+}
+
+export const APP_PROBES: Record<string, AppProbe> = {
+	"app-home": { folder: "home", sidebar: "default" },
+	"app-repo": { folder: "repo", sidebar: "default" },
+	"app-repo-sidebar": { folder: "repo", sidebar: "persistent" },
+	"app-home-sidebar": { folder: "home", sidebar: "persistent" },
+};
+
+/** How long an app probe watches after the launch; the sidebar asks git again after 15 s. */
+export const APP_PROBE_WATCH_SECONDS = 90;
+
+const PROBE_REPO = `"$HOME/probe-repo"`;
+const CLI_WRAPPER_DIR = `${RUN_DIR}/clibin`;
+
+/** The command line an app probe record names. */
+export function appProbeCommand(probe: string): string {
+	const spec = APP_PROBES[probe];
+	if (!spec) throw new Error(`unknown app probe ${probe}`);
+	return `open -a ${APP_PATH} (pane folder: ${spec.folder}, tab sidebar: ${spec.sidebar}, first-prompt CLI: checkout)`;
+}
+
+/**
+ * Prepare the guest home for one app probe: the recording CLI wrapper, a
+ * `.zshrc` that points `YEN_BIN_DIR` at it, marks every prompt with its
+ * folder and starts in the probe folder, the `.git` folder for `repo`, and
+ * the sidebar preference for `persistent`, read back as written.
+ */
+export function appHomeScript(probe: string): string {
+	const spec = APP_PROBES[probe];
+	if (!spec) throw new Error(`unknown app probe ${probe}`);
+	const repo =
+		spec.folder === "repo"
+			? `mkdir -p ${PROBE_REPO}/.git/objects ${PROBE_REPO}/.git/refs/heads
+printf 'ref: refs/heads/main\\n' > ${PROBE_REPO}/.git/HEAD
+echo "repo_git_dir=$(test -d ${PROBE_REPO}/.git && echo yes || echo no)"
+printf '%s\\n' 'cd "$HOME/probe-repo"' >> "$HOME/.zshrc"
+`
+			: "";
+	const sidebar =
+		spec.sidebar === "persistent"
+			? `defaults write com.yenchat.yen com.yenchat.yen.tabSidebarPresentationMode -string persistent
+echo "sidebar_mode=$(defaults read com.yenchat.yen com.yenchat.yen.tabSidebarPresentationMode)"
+`
+			: `echo "sidebar_mode=$(defaults read com.yenchat.yen com.yenchat.yen.tabSidebarPresentationMode 2>/dev/null || echo unset)"
+`;
+	return `set -e
+test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
+mkdir -p "${CLI_WRAPPER_DIR}"
+cat > "${CLI_WRAPPER_DIR}/yen" <<'YEN_WRAP'
+#!/bin/sh
+echo call >> "${RUN_DIR}/cli-calls.txt"
+exec "${RUN_DIR}/cli/yen-cli/bin/yen" "$@"
+YEN_WRAP
+chmod 755 "${CLI_WRAPPER_DIR}/yen"
+echo "zshrc_before=$(test -e "$HOME/.zshrc" && echo yes || echo no)"
+cat >> "$HOME/.zshrc" <<'YEN_RC'
+export YEN_BIN_DIR="${CLI_WRAPPER_DIR}"
+_yen_probe_mark() { if [[ "$PWD" == "$HOME" ]]; then print home; elif [[ "$PWD" == "$HOME/probe-repo" ]]; then print repo; else print other; fi >> "${RUN_DIR}/prompts.txt"; }
+typeset -ga precmd_functions
+precmd_functions+=(_yen_probe_mark)
+YEN_RC
+${repo}${sidebar}echo "marker=app-home"
+`;
+}
+
+/**
+ * Read a process poll (blocks of `@ <epoch>` then `pid ppid comm` lines) and
+ * print one `trigger_<n>=<seconds>|<name>|<ancestors>|<app descendant>` line
+ * for the first sighting of each process whose name is a developer-tools
+ * shim, `xcode-select`, `xcrun` or the install dialog. Only base names are
+ * printed. Arguments: poll file, launch epoch, app pid; SHIMS lists the names.
+ */
+export const TRIGGERS_PL = String.raw`use strict; use warnings;
+my ($file, $t0, $app) = @ARGV;
+my %watch = map { $_ => 1 } (split(/,/, $ENV{SHIMS} // ""), "xcode-select", "xcrun", "Install Command Line Developer Tools");
+open(my $f, "<", $file) or die "no poll file\n";
+my (%comm, %ppid, %done, @block); my $t = 0; my $n = 0; my $samples = 0;
+sub base { my $c = shift; $c =~ s{^.*/}{}; $c =~ s/^-//; return $c; }
+sub report {
+  for my $pid (@block) {
+    my $name = base($comm{$pid});
+    next unless $watch{$name} && !$done{$pid}++;
+    my $p = $ppid{$pid}; my $under = "no"; my @chain;
+    for (1 .. 6) { last unless defined $p && $p > 1; $under = "yes" if $p == $app; push @chain, base($comm{$p} // "?"); $p = $ppid{$p}; }
+    $n++; printf "trigger_%d=%.1f|%s|%s|%s\n", $n, $t - $t0, $name, join("<", @chain) || "none", $under;
+  }
+  @block = ();
+}
+while (my $line = <$f>) {
+  chomp $line;
+  if ($line =~ /^@ ([0-9.]+)$/) { report(); $t = $1; $samples++; next; }
+  next unless $line =~ /^\s*(\d+)\s+(\d+)\s+(.+)$/;
+  $comm{$1} = $3; $ppid{$1} = $2; push @block, $1;
+}
+report();
+print "poll_samples=$samples\ntriggers=$n\nEND\n";`;
+
+/**
+ * Launch the installed app by path with the probe home in place, record its
+ * pid, poll the process table every 0.1 s, watch for the developer-tools
+ * dialog for `watchSeconds`, then end the app by that pid. Prints whether the
+ * dialog appeared, the seconds from launch, each shim process sighted with
+ * its ancestors, the prompts the pane's shell marked and the CLI calls the
+ * wrapper recorded; keeps the poll and the related unified-log lines in
+ * RUN_DIR for the harness to copy to scratch.
+ */
+export function appWatchScript(watchSeconds = APP_PROBE_WATCH_SECONDS): string {
+	if (
+		!Number.isInteger(watchSeconds) ||
+		watchSeconds < 30 ||
+		watchSeconds > 300
+	)
+		throw new Error("bad app watch");
+	const R = RUN_DIR;
+	return `set -e
+installer='Install Command Line Developer Tools'
+if pgrep -f "$installer" > /dev/null; then echo "installer_before=yes"; exit 1; fi
+echo "installer_before=no"
+if pgrep -x yen > /dev/null; then echo "app_before=yes"; exit 1; fi
+${write(`${R}/triggers.pl`, TRIGGERS_PL, "YEN_PL")}
+log_start=$(date '+%Y-%m-%d %H:%M:%S')
+t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
+( end=$(( $(date +%s) + ${watchSeconds} + 5 )); while [ "$(date +%s)" -lt "$end" ]; do echo "@ $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"; ps -axww -o pid=,ppid=,comm=; sleep 0.1; done > "${R}/app-poll.txt" 2>&1 ) &
+poller=$!
+open -a "${APP_PATH}"
+pid=""
+i=0
+while [ -z "$pid" ] && [ $i -lt 60 ]; do pid=$(pgrep -x yen | head -1 || true); [ -n "$pid" ] || sleep 0.5; i=$((i+1)); done
+test -n "$pid"
+echo "app_pid_recorded=yes"
+echo "app_executable=$(ps -o comm= -p "$pid")"
+echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
+seen=""
+end=$(( $(perl -e "print int($t0)") + ${watchSeconds} ))
+while [ "$(date +%s)" -lt "$end" ]; do
+  if [ -z "$seen" ] && pgrep -f "$installer" > /dev/null; then seen=$(perl -MTime::HiRes=time -e "printf '%.1f', time - $t0"); fi
+  sleep 0.5
+done
+if [ -n "$seen" ]; then echo "installer_seen=yes"; echo "installer_seen_seconds=$seen"; else echo "installer_seen=no"; fi
+alive=$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)
+echo "app_alive_at_end=$alive"
+test "$alive" = yes
+kill -TERM "$pid"
+i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
+if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid"; echo "ended_by=kill"; else echo "ended_by=term"; fi
+wait "$poller" 2>/dev/null || true
+SHIMS="${SHIM_NAMES.join(",")}" perl "${R}/triggers.pl" "${R}/app-poll.txt" "$t0" "$pid" | grep -v '^END$'
+echo "prompts=$(if [ -f "${R}/prompts.txt" ]; then wc -l < "${R}/prompts.txt" | tr -d ' '; else echo 0; fi)"
+echo "prompt_folders=$(sort -u "${R}/prompts.txt" 2>/dev/null | tr '\\n' ',' )"
+echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
+log show --style syslog --info --debug --start "$log_start" --predicate 'process == "xcode-select" OR process == "xcrun" OR process == "git" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select" OR eventMessage CONTAINS[c] "/usr/bin/git" OR eventMessage CONTAINS[c] "installondemand"' > "${R}/app-log.txt" 2>/dev/null || true
+echo "log_lines=$(grep -c . "${R}/app-log.txt" || true)"
+echo "marker=app-watch"
 `;
 }

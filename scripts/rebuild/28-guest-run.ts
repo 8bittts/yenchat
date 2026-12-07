@@ -47,6 +47,13 @@ import {
 	validInstanceName,
 } from "./lib/guest-remote";
 import {
+	APP_PATH,
+	APP_PROBE_WATCH_SECONDS,
+	APP_PROBES,
+	type AppProbe,
+	appHomeScript,
+	appProbeCommand,
+	appWatchScript,
 	CLI_PROBES,
 	captureScript,
 	cliExtractScript,
@@ -634,8 +641,14 @@ function probe(forbid: string[]): void {
 	const name = argValue("--probe") ?? "";
 	const runId = argValue("--run-id") ?? "";
 	if (!validRunId(runId)) throw new Error("unsafe run id");
+	if (name in APP_PROBES) {
+		appProbe(forbid, name, runId);
+		return;
+	}
 	if (!(name in PROBES))
-		throw new Error(`--probe must be one of ${Object.keys(PROBES).join(", ")}`);
+		throw new Error(
+			`--probe must be one of ${[...Object.keys(PROBES), ...Object.keys(APP_PROBES)].join(", ")}`,
+		);
 	const params = parseParams(
 		(flag) =>
 			({ "--run-id": runId, "--fixture": "fresh", "--sessions": "off" })[
@@ -740,6 +753,176 @@ function probe(forbid: string[]): void {
 	writeChecked(`${PROBES_DIR}/${runId}.json`, record);
 	console.log(
 		`RAN|guest-run|probe=${name} run=${runId} installer_seen=${seen} deleted=${after.deleted}`,
+	);
+}
+
+/** Refuse an app probe whose watch cannot answer the question; return whether the dialog appeared. */
+export function checkAppProbed(
+	watched: Map<string, string>,
+	spec: AppProbe,
+): "yes" | "no" {
+	if (watched.get("installer_before") !== "no")
+		throw new Error("the dialog was up before the launch");
+	if (watched.get("app_executable") !== `${APP_PATH}/Contents/MacOS/yen`)
+		throw new Error("the recorded pid is not the installed app");
+	if (watched.get("app_alive_at_end") !== "yes")
+		throw new Error("the app did not run for the whole watch");
+	if (!(Number(watched.get("poll_samples")) > 0))
+		throw new Error("the process poll recorded no sample");
+	if (watched.get("prompt_folders") !== `${spec.folder},`)
+		throw new Error(
+			`the pane's prompts were not all in the ${spec.folder} folder: ${watched.get("prompt_folders") || "none"}`,
+		);
+	if (!(Number(watched.get("cli_calls")) > 0))
+		throw new Error("the first prompt never called the checkout's CLI");
+	const seen = watched.get("installer_seen");
+	if (seen !== "yes" && seen !== "no")
+		throw new Error("the watch printed no installer result");
+	return seen;
+}
+
+/** The shim sightings of an app watch, in order. */
+export function triggersOf(watched: Map<string, string>): string[] {
+	const count = Number(watched.get("triggers"));
+	if (!Number.isInteger(count) || count < 0)
+		throw new Error("the watch printed no trigger count");
+	return Array.from({ length: count }, (_, i) => {
+		const line = watched.get(`trigger_${i + 1}`);
+		if (!line) throw new Error(`trigger ${i + 1} missing`);
+		return line;
+	});
+}
+
+/** Copy one file of the clone's RUN_DIR to local scratch (never committed). */
+function pullScratch(
+	target: string,
+	clone: string,
+	name: string,
+	dest: string,
+): void {
+	if (!/^[a-z.-]+$/.test(name)) throw new Error("unsafe pull name");
+	const result = sshBytes(
+		target,
+		`${LIMACTL} shell --workdir / ${clone} /bin/cat ${RUN_DIR}/${name}`,
+		undefined,
+		300,
+	);
+	if (result.status === 0) writeFileSync(dest, result.stdout);
+}
+
+/**
+ * The app probe: in a fresh clone, install the reference, unpack the
+ * checkout's CLI beside it, prepare the home (`appHomeScript`), launch the
+ * app with one pane and watch for the developer-tools dialog for
+ * APP_PROBE_WATCH_SECONDS (`appWatchScript`). The poll and the related log
+ * lines go to `<work>/<run-id>/` for review; the record keeps only names.
+ */
+function appProbe(forbid: string[], name: string, runId: string): void {
+	const spec = APP_PROBES[name] as AppProbe;
+	const params = parseParams(
+		(flag) =>
+			({ "--run-id": runId, "--fixture": "fresh", "--sessions": "off" })[
+				flag
+			] ?? argValue(flag),
+		[],
+	);
+	const target = argValue("--ssh") ?? "";
+	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
+	const clone = cloneName(runId);
+	requireSafe(target, baseline);
+	requireSafe(target, clone);
+	const work = checkWorkDir(argValue("--work"));
+	const cli = checkoutCli();
+	const hostBefore = preflight(target, baseline, clone);
+	const scratch = join(work, runId);
+	mkdirSync(scratch, { recursive: true });
+	const { result, boot, after, steps } = executeIn(
+		target,
+		baseline,
+		clone,
+		runId,
+		(s) => {
+			const ctx = { target, clone, params, work, steps: s };
+			const id = step(s, target, clone, "identify", identifyScript());
+			step(s, target, clone, "tools", toolsScript());
+			const installed = install(ctx);
+			const tools = step(s, target, clone, "system-tools", systemToolsScript());
+			push(target, clone, cli.archive, "cli.tgz");
+			step(
+				s,
+				target,
+				clone,
+				"cli",
+				cliExtractScript(cli.record.archive_sha256, cli.record.files),
+			);
+			const home = step(s, target, clone, "app-home", appHomeScript(name));
+			const watched = step(
+				s,
+				target,
+				clone,
+				"app-watch",
+				appWatchScript(APP_PROBE_WATCH_SECONDS),
+				APP_PROBE_WATCH_SECONDS + 240,
+			);
+			pullScratch(target, clone, "app-poll.txt", join(scratch, "app-poll.txt"));
+			pullScratch(target, clone, "app-log.txt", join(scratch, "app-log.txt"));
+			return {
+				user: id.get("user") ?? "",
+				host: id.get("host") ?? "",
+				installed,
+				home,
+				tools,
+				watched,
+			};
+		},
+	);
+	const seen = checkAppProbed(result.watched, spec);
+	const w = result.watched;
+	const record = canonicalJson({
+		app: {
+			ended_by: w.get("ended_by"),
+			gatekeeper: result.installed.get("gatekeeper"),
+			instances: Number(w.get("app_count")),
+			sha256: params.app.sha256,
+			version: params.app.version,
+		},
+		boot,
+		cleanup: after,
+		cli: cli.record,
+		cli_calls: Number(w.get("cli_calls")),
+		command: appProbeCommand(name),
+		evidence: "executed",
+		generator: "scripts/rebuild/28-guest-run.ts --probe",
+		host_before: hostBefore,
+		id: runId,
+		installer_seen: seen === "yes",
+		installer_seen_seconds:
+			seen === "yes" ? Number(w.get("installer_seen_seconds")) : null,
+		pane_folder: spec.folder,
+		probe: name,
+		probe_exit: 0,
+		prompts: Number(w.get("prompts")),
+		shim_count: Number(result.tools.get("shim_count")),
+		shim_sightings: triggersOf(w),
+		sidebar: {
+			mode: result.home.get("sidebar_mode") ?? null,
+			probe: spec.sidebar,
+		},
+		steps,
+		unified_log_lines: Number(w.get("log_lines")),
+		watch_seconds: APP_PROBE_WATCH_SECONDS,
+	});
+	const findings = privateTokenFindings(record, {
+		privacy: machinePrivacyContext(),
+		forbid: [...forbid, result.user, result.host].filter(Boolean),
+	});
+	if (findings.length > 0)
+		throw new Error(
+			`probe record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
+		);
+	writeChecked(`${PROBES_DIR}/${runId}.json`, record);
+	console.log(
+		`RAN|guest-run|probe=${name} run=${runId} installer_seen=${seen} sightings=${triggersOf(w).length} deleted=${after.deleted}`,
 	);
 }
 
