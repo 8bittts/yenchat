@@ -71,7 +71,10 @@ import {
 	type StreamFacts,
 } from "./lib/guest-cli";
 import {
+	type Cause,
+	CLI_CAUSES,
 	CLI_RECORD,
+	CLI_REVERSE,
 	CLI_ROWS,
 	type CliRecord,
 	checkFindings,
@@ -80,8 +83,9 @@ import {
 	FIXTURE_FOLDER,
 	fixtureFolderFiles,
 	type LaunchEntry,
-	readCliRecord,
+	readCliRecords,
 	staticTable,
+	withCauses,
 } from "./lib/guest-cli-check";
 import { LIMACTL, sshBytes } from "./lib/guest-remote";
 import { cliExtractScript, identifyScript } from "./lib/guest-run";
@@ -658,8 +662,8 @@ function runCli(forbid: string[]): void {
 			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	}
-	if (smoke || reverse) writeFileSync(join(scratch, `${name}.json`), text);
-	else writeChecked(CLI_RECORD, text);
+	if (smoke) writeFileSync(join(scratch, "cli-smoke.json"), text);
+	else writeChecked(reverse ? CLI_REVERSE : CLI_RECORD, text);
 	console.log(
 		`RAN|guest-cli|run=${name} commands=${plan.commands.length} fixtures=${plan.fixtures.length} launches=${plan.launches.length} differences=${record.differences.length} deleted=${after.deleted}`,
 	);
@@ -669,9 +673,17 @@ function runCli(forbid: string[]): void {
 export function checkReport(
 	root: string,
 	forbid: string[],
+	causes: Cause[] = CLI_CAUSES,
 ): { status: number; errors: string[]; receipt: string } {
-	const { findings, record, rows, statics } = checkFindings(root, forbid);
-	const counts = `commands=${Object.keys(record?.commands ?? {}).length} fixtures=${Object.keys(record?.fixtures ?? {}).length} launches=${Object.keys(record?.launches ?? {}).length} differences=${record?.differences?.length ?? 0} files=${statics.length} rows=${rows.split("\n").filter(Boolean).length}`;
+	const { findings, records, rows, statics } = checkFindings(
+		root,
+		forbid,
+		causes,
+	);
+	const held = Object.values(records).filter((r) => r !== null);
+	const total = (pick: (r: CliRecord) => object | undefined) =>
+		held.reduce((n, r) => n + Object.keys(pick(r) ?? {}).length, 0);
+	const counts = `records=${held.length} commands=${total((r) => r.commands)} fixtures=${total((r) => r.fixtures)} launches=${total((r) => r.launches)} differences=${total((r) => r.differences)} files=${statics.length} rows=${rows.split("\n").filter(Boolean).length}`;
 	if (findings.length > 0)
 		return {
 			status: 1,
@@ -693,8 +705,13 @@ function writeFixtures(): void {
 
 function check(forbid: string[], write: boolean): void {
 	if (write) {
-		const record = readCliRecord(REPO_ROOT);
-		writeChecked(CLI_ROWS, cliRows(record, staticTable(REPO_ROOT)));
+		const records = readCliRecords(REPO_ROOT);
+		for (const [path, record] of Object.entries(records))
+			if (record) writeChecked(path, canonicalJson(withCauses(record)));
+		writeChecked(
+			CLI_ROWS,
+			cliRows(readCliRecords(REPO_ROOT), staticTable(REPO_ROOT)),
+		);
 	}
 	const report = checkReport(REPO_ROOT, forbid);
 	for (const line of report.errors) console.error(line);

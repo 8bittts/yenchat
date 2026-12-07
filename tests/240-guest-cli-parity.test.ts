@@ -23,7 +23,9 @@ import {
 } from "../scripts/rebuild/lib/guest-cli";
 import {
 	type Cause,
+	CLI_CAUSES,
 	CLI_RECORD,
+	CLI_REVERSE,
 	CLI_ROWS,
 	type CliRecord,
 	checkFindings,
@@ -108,13 +110,13 @@ function state(label: string): StateSnapshot {
 	};
 }
 
-/** A complete record in which both apps behave the same. */
-function record(): CliRecord {
+/** A complete record in which both apps behave the same; `first` ran first in the clone. */
+function record(first: App = "release"): CliRecord {
 	const both = <T>(make: (app: App) => T) =>
 		Object.fromEntries(APPS.map((a) => [a, make(a)])) as Record<App, T>;
 	return {
 		kind: "guest-cli",
-		id: "cli-parity",
+		id: first === "release" ? "cli-parity" : "cli-reverse",
 		evidence: "executed",
 		finished: true,
 		generator: "scripts/rebuild/98-guest-cli.ts --run",
@@ -138,7 +140,9 @@ function record(): CliRecord {
 		cleanup: { deleted: true },
 		host_before: {},
 		idle_wait_seconds: 0,
-		steps: [],
+		steps: [first, ...APPS.filter((a) => a !== first)].map((a) => ({
+			name: `cli-commands-${a}`,
+		})),
 		commands: Object.fromEntries(
 			COMMANDS.map((c, i) => [c.id, both(() => result(i + 1))]),
 		),
@@ -170,8 +174,14 @@ let n = 0;
 /** A copy of the committed inputs with `rec` as the record, its rows and the fixture folder. */
 function tree(
 	rec: CliRecord | null,
-	opts: { staleRows?: boolean; staleFolder?: boolean } = {},
+	opts: {
+		staleRows?: boolean;
+		staleFolder?: boolean;
+		reverse?: CliRecord | null | undefined;
+	} = {},
 ): string {
+	const reverse =
+		opts.reverse === undefined ? record("candidate") : opts.reverse;
 	const root = join(temp, `t${n++}`);
 	for (const f of TREE_FILES) {
 		mkdirSync(dirname(join(root, f)), { recursive: true });
@@ -187,11 +197,13 @@ function tree(
 				: f.text,
 		);
 	}
-	if (rec) {
-		mkdirSync(dirname(join(root, CLI_RECORD)), { recursive: true });
-		writeFileSync(join(root, CLI_RECORD), canonicalJson(rec));
-	}
-	const rows = cliRows(rec, staticTable(root));
+	mkdirSync(dirname(join(root, CLI_RECORD)), { recursive: true });
+	if (rec) writeFileSync(join(root, CLI_RECORD), canonicalJson(rec));
+	if (reverse) writeFileSync(join(root, CLI_REVERSE), canonicalJson(reverse));
+	const rows = cliRows(
+		{ [CLI_RECORD]: rec, [CLI_REVERSE]: reverse },
+		staticTable(root),
+	);
 	mkdirSync(dirname(join(root, CLI_ROWS)), { recursive: true });
 	writeFileSync(
 		join(root, CLI_ROWS),
@@ -202,9 +214,10 @@ function tree(
 
 const findings = (
 	rec: CliRecord | null,
-	causes?: Cause[],
+	causes: Cause[] = [],
 	forbid: string[] = [],
-) => checkFindings(tree(rec), forbid, causes).findings;
+	reverse?: CliRecord | null,
+) => checkFindings(tree(rec, { reverse }), forbid, causes).findings;
 
 function expectOnly(found: string[], pattern: RegExp): void {
 	expect(found.length).toBeGreaterThan(0);
@@ -239,10 +252,10 @@ describe("a complete record of the plan in which both apps agree stands", () => 
 		expect(findings(record())).toEqual([]);
 	});
 	test("the check report prints the receipt and exits 0", () => {
-		const r = checkReport(tree(record()), []);
+		const r = checkReport(tree(record()), [], []);
 		expect(r.status).toBe(0);
 		expect(r.receipt).toMatch(
-			/^RAN\|guest-cli\|commands=\d+ fixtures=\d+ launches=\d+ differences=0 files=\d+ rows=\d+ stale=0 findings=0$/,
+			/^RAN\|guest-cli\|records=2 commands=\d+ fixtures=\d+ launches=\d+ differences=0 files=\d+ rows=\d+ stale=0 findings=0$/,
 		);
 	});
 });
@@ -370,9 +383,7 @@ describe("a difference stands only with a named cause, and a cause must explain 
 		expect(found).toContain(
 			`${CLI_RECORD}: command:app-version/stdout: a difference with no named cause`,
 		);
-		expect(found).toContain(
-			`${CLI_RECORD}: cause test-version-line explains no difference`,
-		);
+		expect(found).toContain("cause test-version-line explains no difference");
 		expect(found.length).toBe(2);
 	});
 	test("a cause that explains no difference", () => {
@@ -491,6 +502,63 @@ describe("a difference stands only with a named cause, and a cause must explain 
 			findings(r),
 			/launch:valid\/outside: a difference with no named cause$/,
 		);
+	});
+});
+
+describe("a difference that follows the run order needs a run in each order", () => {
+	const DETECT = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
+	/** A record in which `app`'s valid launch left `files` outside the snapshot roots. */
+	const left = (first: App, app: App, files: string[]): CliRecord => {
+		const r = record(first);
+		const e = r.launches.valid as Record<App, { result: LaunchResult }>;
+		e[app].result = launch({ outside: files });
+		r.differences = differencesOf(r, () => null, CLI_CAUSES);
+		return r;
+	};
+	const judge = (forward: CliRecord, reverse: CliRecord | null) =>
+		findings(forward, CLI_CAUSES, [], reverse);
+	const forward = () => left("release", "release", [DETECT]);
+	const reversed = () => left("candidate", "candidate", [DETECT]);
+
+	test("the detect file on the first app of each run stands", () => {
+		expect(judge(forward(), reversed())).toEqual([]);
+	});
+	test("no reversed record", () => {
+		expect(judge(forward(), null)).toContain(
+			`${CLI_REVERSE}: no committed record`,
+		);
+	});
+	test("a reversed record whose run put 1.313 first", () => {
+		expect(judge(forward(), forward())).toContain(
+			`${CLI_REVERSE}: the run did not put the candidate first`,
+		);
+	});
+	test("a record with no step that shows the order", () => {
+		const r = forward();
+		r.steps = [];
+		expect(judge(r, reversed())).toContain(
+			`${CLI_RECORD}: the run did not put the release first`,
+		);
+	});
+	test("the detect file on the app that ran second", () => {
+		expect(judge(forward(), left("candidate", "release", [DETECT]))).toContain(
+			`${CLI_REVERSE}: launch:valid/outside: a difference with no named cause`,
+		);
+	});
+	test("another file beside the detect file", () => {
+		expect(
+			judge(
+				left("release", "release", [DETECT, "HOME/.cache/yen/new"]),
+				reversed(),
+			),
+		).toContain(
+			`${CLI_RECORD}: launch:valid/outside: a difference with no named cause`,
+		);
+	});
+	test("the detect file in one order only", () => {
+		expect(judge(forward(), record("candidate"))).toEqual([
+			`${CLI_REVERSE}: cause detect-file-first-app follows the run order, and this run does not show it`,
+		]);
 	});
 });
 

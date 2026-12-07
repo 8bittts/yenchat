@@ -35,6 +35,13 @@ import { type Pins, readPins } from "./guest-survival-check";
 import { rowId } from "./tree";
 
 export const CLI_RECORD = "rebuild/guest/cli/cli-parity.json";
+/** The same plan with the candidate first in the clone. */
+export const CLI_REVERSE = "rebuild/guest/cli/cli-reverse.json";
+/** Each committed record and the app its run puts first. */
+export const CLI_RECORDS: Record<string, App> = {
+	[CLI_RECORD]: "release",
+	[CLI_REVERSE]: "candidate",
+};
 export const CLI_ROWS = "rebuild/rows/guest-cli.jsonl";
 export const FIXTURE_FOLDER = "rebuild/guest/cli/fixtures";
 export const OWNER = "_docs/16-rebuild.md";
@@ -248,6 +255,20 @@ export function differencesOf(
 		}
 		return { ...withLines, cause: causeOf(withLines, causes) };
 	});
+}
+
+/** The record with each difference's cause read again from the table; no observed fact changes. */
+export function withCauses(
+	record: CliRecord,
+	causes: Cause[] = CLI_CAUSES,
+): CliRecord {
+	return {
+		...record,
+		differences: record.differences.map((d) => ({
+			...d,
+			cause: causeOf(d, causes),
+		})),
+	};
 }
 
 const key = (d: { subject: string; field: string }) =>
@@ -625,12 +646,13 @@ function causeText(
 
 /** One row per command, fixture and launch and app, and one per static file (`guest-cli`, GCL). */
 export function cliRows(
-	record: CliRecord | null,
+	records: Record<string, CliRecord | null>,
 	statics: StaticEntry[],
 ): string {
 	const rows: Row[] = [
-		...(record ? commandRows(record) : []),
-		...(record ? launchRows(record) : []),
+		...Object.entries(records).flatMap(([path, record]) =>
+			record ? [...commandRows(record, path), ...launchRows(record, path)] : [],
+		),
 		...statics.map((e) =>
 			cliRow({
 				kind: "file",
@@ -658,33 +680,38 @@ interface RowFields {
 	evidence: string;
 }
 
-function cliRow(f: RowFields): Row {
+function cliRow(
+	f: RowFields,
+	record = "rebuild/build/candidate/root.json",
+): Row {
 	return {
 		...f,
-		id: rowId("GCL", `${f.kind}.${f.subject}.${f.app}`),
+		id: rowId("GCL", `${record}.${f.kind}.${f.subject}.${f.app}`),
 		owner: OWNER,
-		record:
-			f.kind === "file" ? "rebuild/build/candidate/root.json" : CLI_RECORD,
+		record,
 	};
 }
 
-function commandRows(record: CliRecord): Row[] {
+function commandRows(record: CliRecord, path: string): Row[] {
 	return Object.entries(record.commands ?? {}).flatMap(([id, by]) => {
 		const { agrees, cause } = causeText(record, `command:${id}`);
 		return APPS.flatMap((app) => {
 			const r = by[app];
 			if (!r) return [];
 			return [
-				cliRow({
-					kind: "command",
-					subject: id,
-					app,
-					result: `exit ${r.exit}${r.timed_out ? " timeout" : ""}`,
-					detail: `stdout ${r.stdout.size} ${short(r.stdout.sha256)}, stderr ${r.stderr.size} ${short(r.stderr.sha256)}`,
-					agrees,
-					cause,
-					evidence: "executed",
-				}),
+				cliRow(
+					{
+						kind: "command",
+						subject: id,
+						app,
+						result: `exit ${r.exit}${r.timed_out ? " timeout" : ""}`,
+						detail: `stdout ${r.stdout.size} ${short(r.stdout.sha256)}, stderr ${r.stderr.size} ${short(r.stderr.sha256)}`,
+						agrees,
+						cause,
+						evidence: "executed",
+					},
+					path,
+				),
 			];
 		});
 	});
@@ -704,7 +731,7 @@ function fixtureAgreement(
 	};
 }
 
-function launchRows(record: CliRecord): Row[] {
+function launchRows(record: CliRecord, path: string): Row[] {
 	return Object.keys(record.launches ?? {}).flatMap((id) => {
 		const fx = record.fixtures?.[id];
 		const { agrees, cause } = fixtureAgreement(record, id);
@@ -714,57 +741,70 @@ function launchRows(record: CliRecord): Row[] {
 			const v = fx?.[app]?.validate && fx?.[app]?.show ? fx[app] : undefined;
 			const launch = `launch ${l.result.outcome}`;
 			return [
-				cliRow({
-					kind: fx ? "fixture" : "launch",
-					subject: id,
-					app,
-					result: v
-						? `validate exit ${v.validate.exit}, show ${short(v.show.stdout.sha256)}, ${launch}`
-						: launch,
-					detail: `alive ${l.result.alive_seconds ?? "none"} s, crash records ${l.result.crash_new + l.result.ips_new}, prefs ${l.after.pref_keys.length} keys, outside ${l.result.outside.length}`,
-					agrees,
-					cause,
-					evidence: "executed",
-				}),
+				cliRow(
+					{
+						kind: fx ? "fixture" : "launch",
+						subject: id,
+						app,
+						result: v
+							? `validate exit ${v.validate.exit}, show ${short(v.show.stdout.sha256)}, ${launch}`
+							: launch,
+						detail: `alive ${l.result.alive_seconds ?? "none"} s, crash records ${l.result.crash_new + l.result.ips_new}, prefs ${l.after.pref_keys.length} keys, outside ${l.result.outside.length}`,
+						agrees,
+						cause,
+						evidence: "executed",
+					},
+					path,
+				),
 			];
 		});
 	});
 }
 
-/** The committed record, or null. */
-export function readCliRecord(root: string): CliRecord | null {
-	const p = join(root, CLI_RECORD);
-	return existsSync(p)
-		? (JSON.parse(readFileSync(p, "utf8")) as CliRecord)
-		: null;
+/** The committed records by path, each null when absent. */
+export function readCliRecords(root: string): Record<string, CliRecord | null> {
+	return Object.fromEntries(
+		Object.keys(CLI_RECORDS).map((path) => {
+			const p = join(root, path);
+			return [
+				path,
+				existsSync(p)
+					? (JSON.parse(readFileSync(p, "utf8")) as CliRecord)
+					: null,
+			];
+		}),
+	);
 }
 
-/** Every finding of the tree under `root`: the record, the static part, the fixture folder and the rows. */
+/** Every finding of the tree under `root`: the records, the static part, the fixture folder and the rows. */
 export function checkFindings(
 	root: string,
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
 ): {
 	findings: string[];
-	record: CliRecord | null;
+	records: Record<string, CliRecord | null>;
 	rows: string;
 	statics: StaticEntry[];
 } {
 	const pins = readPins(root);
-	const p = join(root, CLI_RECORD);
+	const records = readCliRecords(root);
 	const findings: string[] = [];
-	let record: CliRecord | null = null;
-	if (!existsSync(p)) findings.push(`${CLI_RECORD}: no committed record`);
-	else {
-		const text = readFileSync(p, "utf8");
-		record = JSON.parse(text) as CliRecord;
-		findings.push(...recordFindings(text, pins, forbid, causes));
-	}
+	if (records[CLI_RECORD])
+		findings.push(
+			...recordFindings(
+				readFileSync(join(root, CLI_RECORD), "utf8"),
+				pins,
+				forbid,
+				causes,
+			),
+		);
+	else findings.push(`${CLI_RECORD}: no committed record`);
 	const statics = staticTable(root);
 	findings.push(...staticFindings(statics), ...folderFindings(root));
-	const rows = cliRows(record, statics);
+	const rows = cliRows(records, statics);
 	const rp = join(root, CLI_ROWS);
 	if (!existsSync(rp) || readFileSync(rp, "utf8") !== rows)
 		findings.push(`${CLI_ROWS} is stale`);
-	return { findings, record, rows, statics };
+	return { findings, records, rows, statics };
 }
