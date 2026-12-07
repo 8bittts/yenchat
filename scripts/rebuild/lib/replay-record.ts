@@ -173,7 +173,10 @@ function recordProblems(rec: RunRecord): string[] {
 	);
 	if (!complete)
 		problems.push("the key matrix does not hold every encoder config");
-	if (rec.keys.events.join(",") !== EVENTS.map((e) => e.name).join(","))
+	if (
+		rec.keys.events.join(",") !== EVENTS.map((e) => e.name).join(",") ||
+		rec.keys.configs.join(",") !== CONFIGS.map((c) => c.name).join(",")
+	)
 		problems.push(
 			"the key matrix events or settings are not lib/replay-keys.ts's; rerun --run",
 		);
@@ -494,7 +497,11 @@ function causeProblems(causes: Cause[], used: string[]): string[] {
 	return causes.flatMap((c) => {
 		const n = counts.get(c.id) ?? 0;
 		if (n === 0) return [`cause ${c.id} matches no observed difference`];
-		return [];
+		return n === c.differences
+			? []
+			: [
+					`cause ${c.id} explains ${n} differences, and its entry says ${c.differences}`,
+				];
 	});
 }
 
@@ -509,9 +516,12 @@ export function analyze(
 	causes: Cause[] = CAUSES,
 	bindings?: Bindings,
 ): Analysis {
-	const problems = recordProblems(rec);
-	const unused = [provenanceProblems, vacuousFields, bindingProblems, bindings];
-	if (unused.length === 0) return analyze(rec, causes);
+	const problems = [
+		...recordProblems(rec),
+		...provenanceProblems(rec),
+		...vacuousFields(rec),
+		...(bindings ? bindingProblems(rec, bindings) : []),
+	];
 	const results: StreamResult[] = [];
 	for (const s of rec.streams) {
 		const r = compareStream(s, rec, causes);
@@ -520,6 +530,8 @@ export function analyze(
 	}
 	for (const r of results) {
 		for (const w of r.within) problems.push(`within one core: ${w}`);
+		for (const u of r.row.unexplained as string[])
+			problems.push(`no cause for ${u}`);
 	}
 	problems.push(
 		...causeProblems(
@@ -531,6 +543,8 @@ export function analyze(
 		results.reduce((n, r) => n + f(r), 0);
 	const keys = keyRow(rec);
 	const executed = [keys.row, syncRow(rec), exitRow(rec)];
+	for (const row of executed)
+		if (row.status !== "pass") problems.push(`${row.id}: ${row.result}`);
 	const equal = results.filter((r) => r.diffs === 0).length;
 	return {
 		problems,

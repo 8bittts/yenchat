@@ -23,10 +23,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
-import { diskFreeKb } from "./lib/budget-host";
+import { DISK_FLOOR_KB, diskFreeKb } from "./lib/budget-host";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT, run } from "./lib/host";
 import { checkEmptyWork } from "./lib/official-release";
+import { currentBindings } from "./lib/replay-bindings";
 import {
 	buildReference,
 	cloneMirror,
@@ -54,8 +55,8 @@ import {
 import { STREAMS, streamDescriptor } from "./lib/replay-streams";
 
 const ZIG_VERSION = "0.17.0";
-/** The other agent's build needs 16 GiB; this build waits below 17 GiB free. */
-const BUILD_FLOOR_KB = 17 * 1024 * 1024;
+/** The run keeps about 1 GiB of build output in scratch, so it starts only with 2 GiB above the shared disk floor. */
+const BUILD_FLOOR_KB = DISK_FLOOR_KB + 2 * 1024 * 1024;
 const MINISIGN = process.env.MINISIGN ?? "minisign";
 
 function sourceRows(): SourceRow[] {
@@ -113,7 +114,9 @@ function keyTable(driver: string, file: string): string[][] {
 function runAll(workArg: string | undefined): void {
 	const work = checkEmptyWork(workArg);
 	if (diskFreeKb(work) < BUILD_FLOOR_KB)
-		throw new Error(`less than 17 GiB free; wait before building`);
+		throw new Error(
+			`less than ${BUILD_FLOOR_KB / 1024 / 1024} GiB free; wait before building`,
+		);
 	const zigExe = mustRun("/bin/sh", ["-c", "command -v zig"]).trim();
 	const zig = mustRun(zigExe, ["version"]).trim();
 	if (zig !== ZIG_VERSION)
@@ -256,7 +259,7 @@ function main(): void {
 	const record = JSON.parse(
 		readFileSync(join(REPO_ROOT, RUN_RECORD), "utf8"),
 	) as RunRecord;
-	const result = analyze(record);
+	const result = analyze(record, undefined, currentBindings(REPO_ROOT));
 	if (result.problems.length > 0) {
 		for (const p of result.problems) console.error(`FAIL|vt-replay|${p}`);
 		process.exit(1);
