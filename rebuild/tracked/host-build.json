@@ -472,10 +472,13 @@
 						"/System/Library/Frameworks/Combine.framework/Versions/A/Combine",
 						"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
 						"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+						"/System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport",
 						"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+						"/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
 						"/usr/lib/libSystem.B.dylib",
 						"/usr/lib/libobjc.A.dylib",
 						"/usr/lib/swift/libswiftCore.dylib",
+						"/usr/lib/swift/libswiftCoreAudio.dylib",
 						"/usr/lib/swift/libswiftCoreFoundation.dylib",
 						"/usr/lib/swift/libswiftCoreImage.dylib",
 						"/usr/lib/swift/libswiftDispatch.dylib",
@@ -506,6 +509,7 @@
 			},
 			"compiled": {
 				"DockTilePlugin": [
+					"derived:GeneratedAssetSymbols.swift",
 					"macos/Sources/Features/Custom App Icon/AppIcon.swift",
 					"macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift",
 					"macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
@@ -518,6 +522,7 @@
 					"macos/Sources/YEN/GhosttyPackageMeta.swift"
 				],
 				"YEN": [
+					"derived:GeneratedAssetSymbols.swift",
 					"macos/Sources/App/AppDelegate+Build.swift",
 					"macos/Sources/App/AppDelegate+FileBrowser.swift",
 					"macos/Sources/App/AppDelegate+Ghostty.swift",

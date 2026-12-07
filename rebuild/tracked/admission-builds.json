@@ -96,14 +96,14 @@
 			"step": "ADM-L00.YENUITests.native-tests",
 			"targets": {
 				"DockTilePlugin": {
-					"compiled": 10,
-					"expected": 10,
+					"compiled": 11,
+					"expected": 11,
 					"extra": [],
 					"missing": []
 				},
 				"YEN": {
-					"compiled": 400,
-					"expected": 400,
+					"compiled": 401,
+					"expected": 401,
 					"extra": [],
 					"missing": []
 				},
@@ -121,7 +121,7 @@
 				}
 			},
 			"through": 67,
-			"warnings": 1
+			"warnings": 19
 		},
 		{
 			"action": "build",
@@ -2242,7 +2242,7 @@
 				}
 			},
 			"through": 67,
-			"warnings": 2
+			"warnings": 13
 		}
 	]
 }

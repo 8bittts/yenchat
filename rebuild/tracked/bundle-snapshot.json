@@ -747,7 +747,7 @@
 				"SUPublicEDKey": "c18e61c4ec9f291d00d4ff0ed764091ac43e648e3d23def3afd68d70e4d22452",
 				"UTExportedTypeDeclarations": "d57af76c429697db93170b817bcf0a24d3bc3fdec42a77d35a5ec7f05d0925aa",
 				"YENBuild": "3bd577cd38f5d96e85aa62910ca6e9f97a0a06786143dbe907a9c03b9496fe8e",
-				"YENCommit": "ebd934c1c5a2fe587de605b7cec589512e6fa5f02429c2683812c724c223cef5"
+				"YENCommit": "9712dd78187e0b9d7af70f1170e5e42b3c26c3433d54945e5dc4fa6d78fc9f5b"
 			},
 			"type": "plist"
 		},
@@ -759,9 +759,9 @@
 			"embeds_root": true,
 			"path": "Contents/MacOS/yen",
 			"type": "macho",
-			"unsigned_masked_sha256": "5bfe7d21cfa3fa0b2c37e43c8a9eb3f3f62db5c731684af6059c609bc05a6fdb",
-			"unsigned_sha256": "5cab72aff055128d4b279467e13f02b70ad2e62cdc920f3d8a1aa2dfd4e54fe4",
-			"uuids": "arm64:1FCFCDAB-E02C-3DAF-B557-A5B65C957F63"
+			"unsigned_masked_sha256": "c3c207a52f2153b5ce8f4a1e7d089fb916576935641496d0b7129044c09dd9fa",
+			"unsigned_sha256": "9a346822a07131242fda198426ebba0188ff0655ef0ecb1fdbe56855f27f5551",
+			"uuids": "arm64:44050896-03E8-3930-BE20-7CAFD2A6CFDB"
 		},
 		{
 			"embeds_root": false,
@@ -853,7 +853,7 @@
 			"catalog_sha256": "3895ef8ccd173ce380c903e571e59281f69a6c409335e855378f427e3f5bc7d8",
 			"embeds_root": false,
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "867a0622e15481a6cd283530a5d1039641e812bc84eafc334a67ee595c761ef0",
+			"sha256": "927179f0290c4ea8d0085109f049b63275ff55c81ab608a347c1c87db05c6c23",
 			"type": "file"
 		},
 		{
@@ -882,7 +882,7 @@
 			"embeds_root": false,
 			"order_free_sha256": "f0b16cd09a5696cdf78d21d7b8e571829ae243e3f2810fbc6d7111711d5adaa2",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "a816a6314c2d69d22497092d4a81937031fe887657f73ad2af6577710f81e369",
+			"sha256": "44f184aeebab6c71b26144f6a201d0df1f0f34739e260e8da06e438fa8425fa0",
 			"type": "file"
 		},
 		{
