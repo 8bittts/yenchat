@@ -139,9 +139,19 @@ function commandTarget(description: string): string {
 	);
 }
 
+// Tasks whose only listing of a bundle output is a virtual node named after
+// the task, `<Task path>`. Other tasks' virtual nodes (CodeSign, Copy) shadow
+// outputs they also list as real paths, so only these are read.
+const VIRTUAL_OUTPUT_TASKS = new Set(["ExtractAppIntentsMetadata"]);
+
 /** A task output inside the Xcode product as a bundle path; null for anything else. */
-function bundleRel(raw: string, prefix: string): string | null {
-	const output = raw.replace(/>$/, "");
+function bundleRel(raw: string, prefix: string, task: string): string | null {
+	const virtual = `<${task} `;
+	const output = (
+		VIRTUAL_OUTPUT_TASKS.has(task) && raw.startsWith(virtual)
+			? raw.slice(virtual.length)
+			: raw
+	).replace(/>$/, "");
 	if (!output.startsWith(prefix)) return null;
 	return `Contents/${output.slice(prefix.length).replace(/^Contents\//, "")}`.replace(
 		/\/$/,
@@ -174,7 +184,7 @@ function xcodeOutputs(
 			input: input ? input.slice(buildRoot.length + 1) : null,
 		};
 		for (const raw of command.outputs ?? []) {
-			const rel = bundleRel(raw, prefix);
+			const rel = bundleRel(raw, prefix, task);
 			if (rel && !out.has(rel)) out.set(rel, entry);
 		}
 	}

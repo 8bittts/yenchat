@@ -264,13 +264,9 @@ export const DUTIES: DutyDef[] = [
 		],
 		claims: [
 			{
-				producer:
-					"bundle-phase:scripts/lib/bundle-resource-phases/02-cli-resources.sh",
-				under: ["Contents/Resources/Metadata.appintents"],
-			},
-			{
-				producer: "xcode:bundle-structure",
+				producer: "xcode:YEN:ExtractAppIntentsMetadata",
 				exact: ["Contents/Resources/Metadata.appintents"],
+				under: ["Contents/Resources/Metadata.appintents"],
 			},
 		],
 		checks: [

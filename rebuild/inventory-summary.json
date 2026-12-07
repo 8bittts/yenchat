@@ -289,8 +289,7 @@
 			"by_origin": {
 				"inherited": 2,
 				"none": 9,
-				"patched": 27,
-				"yen-owned": 2
+				"patched": 29
 			},
 			"by_set": {
 				"bundle-info-plist": 2,
