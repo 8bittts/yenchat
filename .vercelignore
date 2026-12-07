@@ -68,6 +68,11 @@ scripts/lib/*
 !scripts/lib/web-build-id.ts
 /_docs/
 
+# Rebuild records and the candidate host project. The web build reads neither, and excluding
+# them keeps a rebuild-only commit from counting as deploy-relevant.
+/rebuild/
+/yen-app/
+
 # Unnecessary files
 tsconfig.tsbuildinfo
 
