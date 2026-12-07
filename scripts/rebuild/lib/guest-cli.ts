@@ -30,6 +30,9 @@ export const LAUNCH_ALIVE_SECONDS = 20;
 export const LAUNCH_PID_SECONDS = 30;
 
 /** The environment every command runs with (`env -i`); HOME and TMPDIR are per app. */
+/** The process the developer-tool shims start when the Command Line Tools are not installed. */
+const INSTALLER = "Install Command Line Developer Tools";
+
 export const COMMAND_ENV: Record<string, string> = {
 	LANG: "en_US.UTF-8",
 	PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
@@ -721,7 +724,7 @@ const RUN_FN = `run() {
   s=$?
   set -e
   t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $t0")
-  inst=no; pgrep -f 'Install Command Line Developer Tools' > /dev/null && inst=yes
+  inst=no; pgrep -f '${INSTALLER}' > /dev/null && inst=yes
   echo "$key=$s|$(stat -f %z "$out.out")|$(shasum -a 256 "$out.out" | cut -d' ' -f1)|$(stat -f %z "$out.err")|$(shasum -a 256 "$out.err" | cut -d' ' -f1)|$t|$inst"
 }`;
 
@@ -851,6 +854,7 @@ mkdir -p "${CLI_DIR}/out/${app}"
 sleep 1
 crash_before=$(find "$HOME/.local/state/yen/crash" -type f 2> /dev/null | wc -l | tr -d ' ')
 ips_before=$(find "$HOME/Library/Logs/DiagnosticReports" -type f 2> /dev/null | wc -l | tr -d ' ')
+pgrep -f '${INSTALLER}' | sort > "${O}.inst-before.txt" || true
 open -a "${APP_PATH}" 2> "${O}.open-err.txt" && echo "open_exit=0" || echo "open_exit=$?"
 pid=""; i=0
 while [ -z "$pid" ] && [ $i -lt ${LAUNCH_PID_SECONDS * 2} ]; do pid=$(pgrep -x yen | head -1 || true); [ -n "$pid" ] || sleep 0.5; i=$((i+1)); done
@@ -868,6 +872,9 @@ if [ -z "$pid" ]; then echo "pid_found=no"; else
   else echo "alive_at_end=no"; echo "ended_by=died"; fi
 fi
 sleep 3
+pgrep -f '${INSTALLER}' | sort > "${O}.inst-after.txt" || true
+echo "installer_new=$(comm -13 "${O}.inst-before.txt" "${O}.inst-after.txt" | wc -l | tr -d ' ')"
+echo "installer_running=$(wc -l < "${O}.inst-after.txt" | tr -d ' ')"
 echo "yen_after=$(pgrep -x yen | wc -l | tr -d ' ')"
 echo "crash_new=$(( $(find "$HOME/.local/state/yen/crash" -type f 2> /dev/null | wc -l | tr -d ' ') - crash_before ))"
 echo "ips_new=$(( $(find "$HOME/Library/Logs/DiagnosticReports" -type f 2> /dev/null | wc -l | tr -d ' ') - ips_before ))"
@@ -892,6 +899,8 @@ tar -czf - -C "${CLI_DIR}" out
 export interface StreamFacts {
 	size: number;
 	sha256: string;
+	/** The SHA-256 of the text with the run's folders and the guest's home written as placeholders; the two apps are compared by it. */
+	normalized_sha256: string;
 	/** The normalized text, or null when it is too long, not UTF-8, or holds a path, user or host name. */
 	text: string | null;
 	text_omitted: string | null;
@@ -951,6 +960,9 @@ export interface LaunchResult {
 	/** How many other files changed during the launch (system services); a count only. */
 	other_changed: number;
 	config_after: { size: number; sha256: string } | null;
+	/** Installer dialog processes (the developer-tool shim's) that started during the launch, and how many ran at its end. */
+	installer_new: number;
+	installer_running: number;
 	/** died, crashed or lived. */
 	outcome: "lived" | "died" | "crashed" | "no-pid";
 }

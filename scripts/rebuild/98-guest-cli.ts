@@ -166,12 +166,15 @@ function streamOf(
 	forbid: string[],
 ): StreamFacts {
 	const bytes = readOut(dir, base);
-	if (bytes.length !== facts.size)
-		throw new Error(`${base}: the collected size is not the marker's`);
+	if (bytes.length !== facts.size || sha256(bytes) !== facts.sha256)
+		throw new Error(`${base}: the collected bytes are not the marker's`);
 	const kept = keepText(bytes, names, forbid);
 	return {
 		size: facts.size,
 		sha256: facts.sha256,
+		normalized_sha256: sha256(
+			Buffer.from(normalizeText(bytes.toString("latin1"), names), "latin1"),
+		),
 		text: kept.text,
 		text_omitted: kept.omitted,
 	};
@@ -393,6 +396,8 @@ function launchOf(kv: Map<string, string>, newLines: string[]): LaunchResult {
 		ended_by: kv.get("ended_by") ?? "none",
 		crash_new: num("crash_new"),
 		ips_new: num("ips_new"),
+		installer_new: num("installer_new"),
+		installer_running: num("installer_running"),
 		outside,
 		other_changed: other,
 		config_after:

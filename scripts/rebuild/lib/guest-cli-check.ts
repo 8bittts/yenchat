@@ -113,8 +113,8 @@ const cmp = (r: CommandResult | undefined) =>
 		? {
 				exit: String(r.exit),
 				timed_out: String(r.timed_out),
-				stdout: r.stdout.sha256,
-				stderr: r.stderr.sha256,
+				stdout: r.stdout.normalized_sha256,
+				stderr: r.stderr.normalized_sha256,
 				installer_seen: String(r.installer_seen),
 			}
 		: null;
@@ -133,6 +133,7 @@ export function launchFields(
 	return {
 		outcome: r.outcome,
 		outside: r.outside.join(","),
+		installer_started: String((r.installer_new ?? 0) > 0),
 		config_after: r.config_after?.sha256 ?? "none",
 		pref_keys_after: keys.join(","),
 		pref_values_after: values.join(","),

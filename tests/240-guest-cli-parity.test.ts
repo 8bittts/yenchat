@@ -61,7 +61,13 @@ const TREE_FILES = [
 const D = (n: number) => n.toString(16).padStart(64, "0");
 
 function stream(n: number, text: string | null = null) {
-	return { size: n, sha256: D(n), text, text_omitted: null };
+	return {
+		size: n,
+		sha256: D(n),
+		normalized_sha256: D(n + 5000),
+		text,
+		text_omitted: null,
+	};
 }
 
 function result(n = 1, exit = 0): CommandResult {
@@ -83,6 +89,8 @@ function launch(over: Partial<LaunchResult> = {}): LaunchResult {
 		ended_by: "term",
 		crash_new: 0,
 		ips_new: 0,
+		installer_new: 0,
+		installer_running: 0,
 		outside: [],
 		other_changed: 3,
 		config_after: null,
@@ -289,8 +297,7 @@ describe("a record of another plan, or one that did not finish, is refused", () 
 describe("every command, fixture and launch of the plan needs a result for each app", () => {
 	test("a command with no candidate result", () => {
 		const r = record();
-		delete (r.commands["cli-version"] as Partial<Record<App, CommandResult>>)
-			.candidate;
+		Reflect.deleteProperty(r.commands["cli-version"] as object, "candidate");
 		expectOnly(
 			findings(r),
 			/command cli-version: no result for the candidate$/,
@@ -301,7 +308,7 @@ describe("every command, fixture and launch of the plan needs a result for each 
 		const e = r.fixtures["nul-byte"]?.release as Partial<{
 			show: CommandResult;
 		}>;
-		delete e.show;
+		Reflect.deleteProperty(e, "show");
 		expectOnly(findings(r), /fixture nul-byte: no result for the release$/);
 	});
 	test("a fixture with no validate result", () => {
@@ -309,17 +316,17 @@ describe("every command, fixture and launch of the plan needs a result for each 
 		const e = r.fixtures.empty?.candidate as Partial<{
 			validate: CommandResult;
 		}>;
-		delete e.validate;
+		Reflect.deleteProperty(e, "validate");
 		expectOnly(findings(r), /fixture empty: no result for the candidate$/);
 	});
 	test("a launch with no result", () => {
 		const r = record();
-		delete (r.launches["prefs-older"] as Partial<Record<App, unknown>>).release;
+		Reflect.deleteProperty(r.launches["prefs-older"] as object, "release");
 		expectOnly(findings(r), /launch prefs-older: no result for the release$/);
 	});
 	test("no home-file list", () => {
 		const r = record();
-		delete (r.home_files as Partial<Record<App, string[]>>).candidate;
+		Reflect.deleteProperty(r.home_files as object, "candidate");
 		expectOnly(findings(r), /home files: no result for the candidate$/);
 	});
 });
@@ -447,6 +454,25 @@ describe("a difference stands only with a named cause, and a cause must explain 
 		expect(found).toContain(
 			`${CLI_RECORD}: launch:prefs-older/pref_keys_after: a difference with no named cause`,
 		);
+	});
+	test("an installer dialog one app's launch starts is a difference", () => {
+		const r = record();
+		const e = r.launches.valid as Record<App, { result: LaunchResult }>;
+		e.release.result = launch({ installer_new: 1, installer_running: 1 });
+		r.differences = differencesOf(r, () => null, []);
+		expectOnly(
+			findings(r),
+			/launch:valid\/installer_started: a difference with no named cause$/,
+		);
+	});
+	test("raw bytes that differ only in the run's folders are no difference", () => {
+		const r = record();
+		const c = r.commands["cli-config"] as Record<App, CommandResult>;
+		c.candidate = {
+			...c.candidate,
+			stdout: { ...c.candidate.stdout, sha256: D(4242) },
+		};
+		expect(findings(r)).toEqual([]);
 	});
 	test("a file one app writes outside the snapshot roots is a difference", () => {
 		const r = record();
