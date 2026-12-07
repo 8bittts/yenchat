@@ -1,0 +1,764 @@
+{
+	"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"evidence": "executed",
+	"facts": {
+		"font-backend-macos": {
+			"line": 60,
+			"path": "src/font/backend.zig",
+			"shows": "macOS builds use the CoreText font backend.",
+			"text": "return if (target.os.tag.isDarwin()) .coretext else .fontconfig_freetype;"
+		},
+		"font-shaper-coretext": {
+			"line": 31,
+			"path": "src/font/shape.zig",
+			"shows": "The CoreText backend shapes with CoreText, not HarfBuzz.",
+			"text": ".coretext => coretext.Shaper,"
+		},
+		"license-mit": {
+			"line": 1,
+			"path": "LICENSE",
+			"shows": "The engine source is MIT licensed.",
+			"text": "MIT License"
+		},
+		"renderer-metal": {
+			"line": 14,
+			"path": "src/renderer/backend.zig",
+			"shows": "macOS builds render with Metal.",
+			"text": "if (target.os.tag.isDarwin()) return .metal;"
+		}
+	},
+	"group_order": [
+		"renderer",
+		"font",
+		"termio",
+		"pty",
+		"os",
+		"config",
+		"input",
+		"inspector",
+		"cli",
+		"apprt-embedded",
+		"core",
+		"a11y",
+		"shell-integration",
+		"terminal",
+		"macos-app",
+		"pkg-macos",
+		"pkg-harfbuzz",
+		"pkg-dcimgui"
+	],
+	"groups": {
+		"a11y": {
+			"files": 3,
+			"host_lines": 1289,
+			"imported_groups": [
+				"src/unicode",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/a11y/text.zig"
+			],
+			"is": "Accessibility text extraction",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 1289,
+			"lines_by_ext": {
+				"zig": 1289
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"std"
+			],
+			"paths": [
+				"src/a11y/"
+			],
+			"reaches_vt_core": 3,
+			"zig_files": 3
+		},
+		"apprt-embedded": {
+			"files": 7,
+			"host_lines": 3945,
+			"imported_groups": [
+				"config",
+				"core",
+				"font",
+				"input",
+				"inspector",
+				"os",
+				"renderer",
+				"src/apprt",
+				"src/build_config.zig",
+				"src/datastruct",
+				"src/global.zig",
+				"src/lib",
+				"src/main_c.zig",
+				"src/quirks.zig",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/apprt/action.zig",
+				"src/apprt/embedded.zig",
+				"src/apprt/structs.zig",
+				"src/apprt/surface.zig"
+			],
+			"is": "The embedder C API, the action list and the apprt glue the macOS app links",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 3945,
+			"lines_by_ext": {
+				"zig": 3945
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"dcimgui",
+				"gobject",
+				"objc",
+				"std"
+			],
+			"paths": [
+				"src/apprt.zig",
+				"src/apprt/action.zig",
+				"src/apprt/embedded.zig",
+				"src/apprt/ipc.zig",
+				"src/apprt/runtime.zig",
+				"src/apprt/structs.zig",
+				"src/apprt/surface.zig"
+			],
+			"reaches_vt_core": 6,
+			"zig_files": 7
+		},
+		"cli": {
+			"files": 29,
+			"host_lines": 9165,
+			"imported_groups": [
+				"apprt-embedded",
+				"config",
+				"font",
+				"input",
+				"os",
+				"renderer",
+				"src/apprt",
+				"src/build_config.zig",
+				"src/crash",
+				"src/global.zig",
+				"src/quirks.zig",
+				"src/terminfo",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/cli/list_colors.zig"
+			],
+			"is": "The +action command-line programs",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 9165,
+			"lines_by_ext": {
+				"zig": 9165
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"build_options",
+				"builtin",
+				"framedata",
+				"help_strings",
+				"std",
+				"vaxis",
+				"zf"
+			],
+			"paths": [
+				"src/cli/",
+				"src/cli.zig"
+			],
+			"reaches_vt_core": 25,
+			"zig_files": 29
+		},
+		"config": {
+			"files": 21,
+			"host_lines": 13722,
+			"imported_groups": [
+				"cli",
+				"font",
+				"input",
+				"os",
+				"renderer",
+				"src/build_config.zig",
+				"src/datastruct",
+				"src/global.zig",
+				"src/main_c.zig",
+				"src/quirks.zig",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/config/ClipboardCodepointMap.zig",
+				"src/config/Config.zig"
+			],
+			"is": "The config file format, parser, defaults, aliases, themes and diagnostics",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 13722,
+			"lines_by_ext": {
+				"zig": 13722
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"gobject",
+				"help_strings",
+				"oniguruma",
+				"posix_c",
+				"std"
+			],
+			"paths": [
+				"src/config/",
+				"src/config.zig"
+			],
+			"reaches_vt_core": 17,
+			"zig_files": 21
+		},
+		"core": {
+			"files": 3,
+			"host_lines": 6640,
+			"imported_groups": [
+				"apprt-embedded",
+				"config",
+				"font",
+				"input",
+				"inspector",
+				"os",
+				"pty",
+				"renderer",
+				"src/crash",
+				"src/datastruct",
+				"src/global.zig",
+				"src/quirks.zig",
+				"src/simd",
+				"src/unicode",
+				"terminal",
+				"termio"
+			],
+			"imports_vt_core": [
+				"src/Surface.zig",
+				"src/surface_mouse.zig"
+			],
+			"is": "The engine's app and surface: threads, mailboxes, bindings and actions",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 6640,
+			"lines_by_ext": {
+				"zig": 6640
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"oniguruma",
+				"std"
+			],
+			"paths": [
+				"src/App.zig",
+				"src/Surface.zig",
+				"src/surface_mouse.zig"
+			],
+			"reaches_vt_core": 3,
+			"zig_files": 3
+		},
+		"font": {
+			"files": 51,
+			"host_lines": 27214,
+			"imported_groups": [
+				"config",
+				"os",
+				"renderer",
+				"src/build_config.zig",
+				"src/datastruct",
+				"src/fastmem.zig",
+				"src/global.zig",
+				"src/lib",
+				"src/quirks.zig",
+				"src/stb",
+				"src/tripwire.zig",
+				"src/unicode",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/font/shape.zig",
+				"src/font/shaper/coretext.zig",
+				"src/font/shaper/harfbuzz.zig",
+				"src/font/shaper/noop.zig",
+				"src/font/shaper/run.zig",
+				"src/font/shaper/web_canvas.zig"
+			],
+			"is": "Font discovery, loading, shaping, atlas and metrics",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 27214,
+			"lines_by_ext": {
+				"zig": 27214
+			},
+			"other_platform_lines": 4082,
+			"packages": [
+				"builtin",
+				"fontconfig",
+				"freetype",
+				"gobject",
+				"harfbuzz",
+				"macos",
+				"std",
+				"terminal_options",
+				"uucode",
+				"wuffs",
+				"z2d",
+				"zig-js"
+			],
+			"paths": [
+				"src/font/"
+			],
+			"reaches_vt_core": 48,
+			"zig_files": 51
+		},
+		"input": {
+			"files": 18,
+			"host_lines": 6121,
+			"imported_groups": [
+				"config",
+				"os",
+				"renderer",
+				"src/build_config.zig",
+				"src/datastruct",
+				"src/quirks.zig",
+				"terminal",
+				"termio"
+			],
+			"imports_vt_core": [
+				"src/input/key_encode.zig",
+				"src/input/mouse_encode.zig",
+				"src/input/paste.zig"
+			],
+			"is": "Key and mouse types, the key encoders, the binding parser and the command list",
+			"libvt_files": 9,
+			"libvt_lines": 5730,
+			"lines": 11851,
+			"lines_by_ext": {
+				"zig": 11851
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"dcimgui",
+				"gobject",
+				"help_strings",
+				"macos",
+				"oniguruma",
+				"std",
+				"terminal_options",
+				"uucode"
+			],
+			"paths": [
+				"src/input/",
+				"src/input.zig"
+			],
+			"reaches_vt_core": 15,
+			"zig_files": 18
+		},
+		"inspector": {
+			"files": 13,
+			"host_lines": 4485,
+			"imported_groups": [
+				"core",
+				"font",
+				"input",
+				"renderer",
+				"src/datastruct",
+				"src/global.zig",
+				"src/quirks.zig",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/inspector/Inspector.zig",
+				"src/inspector/widgets/page.zig",
+				"src/inspector/widgets/pagelist.zig",
+				"src/inspector/widgets/screen.zig",
+				"src/inspector/widgets/style.zig",
+				"src/inspector/widgets/surface.zig",
+				"src/inspector/widgets/terminal.zig",
+				"src/inspector/widgets/termio.zig"
+			],
+			"is": "The Dear ImGui terminal inspector",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 4485,
+			"lines_by_ext": {
+				"zig": 4485
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"dcimgui",
+				"std"
+			],
+			"paths": [
+				"src/inspector/"
+			],
+			"reaches_vt_core": 12,
+			"zig_files": 13
+		},
+		"macos-app": {
+			"files": 167,
+			"host_lines": 29161,
+			"imported_groups": [],
+			"imports_vt_core": [],
+			"is": "The upstream macOS app in Swift",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 29161,
+			"lines_by_ext": {
+				"h": 32,
+				"m": 70,
+				"swift": 29059
+			},
+			"other_platform_lines": 0,
+			"packages": [],
+			"paths": [
+				"macos/Sources/"
+			],
+			"reaches_vt_core": 0,
+			"zig_files": 0
+		},
+		"os": {
+			"files": 34,
+			"host_lines": 4030,
+			"imported_groups": [
+				"apprt-embedded",
+				"pty",
+				"src/build_config.zig",
+				"src/datastruct",
+				"src/global.zig",
+				"src/lib",
+				"src/quirks.zig"
+			],
+			"imports_vt_core": [],
+			"is": "Operating-system helpers: shell, locale, paths, open, environment",
+			"libvt_files": 3,
+			"libvt_lines": 131,
+			"lines": 4161,
+			"lines_by_ext": {
+				"c": 1,
+				"zig": 4160
+			},
+			"other_platform_lines": 850,
+			"packages": [
+				"build_options",
+				"builtin",
+				"gio_c",
+				"locale-c",
+				"macos",
+				"objc",
+				"posix_c",
+				"std"
+			],
+			"paths": [
+				"src/os/"
+			],
+			"reaches_vt_core": 19,
+			"zig_files": 33
+		},
+		"pkg-dcimgui": {
+			"files": 3,
+			"host_lines": 332,
+			"imported_groups": [],
+			"imports_vt_core": [],
+			"is": "The Dear ImGui build the inspector uses",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 332,
+			"lines_by_ext": {
+				"cpp": 46,
+				"zig": 286
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"apple_sdk",
+				"build_options",
+				"dcimgui_c",
+				"std",
+				"translate_c"
+			],
+			"paths": [
+				"pkg/dcimgui/"
+			],
+			"reaches_vt_core": 0,
+			"zig_files": 2
+		},
+		"pkg-harfbuzz": {
+			"files": 12,
+			"host_lines": 1156,
+			"imported_groups": [],
+			"imports_vt_core": [],
+			"is": "Zig bindings for HarfBuzz",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 1156,
+			"lines_by_ext": {
+				"zig": 1156
+			},
+			"other_platform_lines": 68,
+			"packages": [
+				"apple_sdk",
+				"freetype",
+				"hb_c",
+				"macos",
+				"std",
+				"translate_c"
+			],
+			"paths": [
+				"pkg/harfbuzz/"
+			],
+			"reaches_vt_core": 0,
+			"zig_files": 12
+		},
+		"pkg-macos": {
+			"files": 58,
+			"host_lines": 3189,
+			"imported_groups": [],
+			"imports_vt_core": [],
+			"is": "Zig bindings for CoreText, CoreGraphics, IOSurface and Foundation",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 3189,
+			"lines_by_ext": {
+				"c": 19,
+				"zig": 3170
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"apple_sdk",
+				"builtin",
+				"macos_c",
+				"root",
+				"std",
+				"translate_c"
+			],
+			"paths": [
+				"pkg/macos/"
+			],
+			"reaches_vt_core": 0,
+			"zig_files": 56
+		},
+		"pty": {
+			"files": 3,
+			"host_lines": 1390,
+			"imported_groups": [
+				"apprt-embedded",
+				"config",
+				"os",
+				"src/global.zig",
+				"src/quirks.zig"
+			],
+			"imports_vt_core": [],
+			"is": "PTY creation and child process spawning",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 1390,
+			"lines_by_ext": {
+				"c": 29,
+				"zig": 1361
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"pty-c",
+				"std"
+			],
+			"paths": [
+				"src/pty.zig",
+				"src/pty.c",
+				"src/Command.zig"
+			],
+			"reaches_vt_core": 2,
+			"zig_files": 2
+		},
+		"renderer": {
+			"files": 54,
+			"host_lines": 13768,
+			"imported_groups": [
+				"apprt-embedded",
+				"config",
+				"core",
+				"font",
+				"input",
+				"inspector",
+				"os",
+				"src/build_config.zig",
+				"src/crash",
+				"src/datastruct",
+				"src/file_type.zig",
+				"src/global.zig",
+				"src/lib",
+				"src/math.zig",
+				"src/quirks.zig",
+				"src/unicode",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/renderer/Overlay.zig",
+				"src/renderer/State.zig",
+				"src/renderer/Thread.zig",
+				"src/renderer/cell.zig",
+				"src/renderer/cursor.zig",
+				"src/renderer/generic.zig",
+				"src/renderer/image.zig",
+				"src/renderer/link.zig",
+				"src/renderer/message.zig",
+				"src/renderer/row.zig",
+				"src/renderer/size.zig"
+			],
+			"is": "Metal and OpenGL renderers, shaders, cell and image drawing",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 13768,
+			"lines_by_ext": {
+				"glsl": 778,
+				"metal": 726,
+				"zig": 12264
+			},
+			"other_platform_lines": 2268,
+			"packages": [
+				"builtin",
+				"glslang",
+				"macos",
+				"objc",
+				"oniguruma",
+				"opengl",
+				"spirv_cross",
+				"std",
+				"wuffs",
+				"z2d"
+			],
+			"paths": [
+				"src/renderer/",
+				"src/renderer.zig"
+			],
+			"reaches_vt_core": 29,
+			"zig_files": 39
+		},
+		"shell-integration": {
+			"files": 5,
+			"host_lines": 1057,
+			"imported_groups": [],
+			"imports_vt_core": [],
+			"is": "Shell integration scripts",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 1057,
+			"lines_by_ext": {
+				"bash": 253,
+				"elv": 111,
+				"fish": 152,
+				"nu": 49,
+				"sh": 492
+			},
+			"other_platform_lines": 0,
+			"packages": [],
+			"paths": [
+				"src/shell-integration/"
+			],
+			"reaches_vt_core": 0,
+			"zig_files": 0
+		},
+		"terminal": {
+			"files": 174,
+			"host_lines": 1136,
+			"imported_groups": [
+				"config",
+				"font",
+				"input",
+				"os",
+				"renderer",
+				"src/build_config.zig",
+				"src/crc32c.zig",
+				"src/datastruct",
+				"src/fastmem.zig",
+				"src/fastprint.zig",
+				"src/global.zig",
+				"src/lib",
+				"src/quirks.zig",
+				"src/simd",
+				"src/terminfo",
+				"src/tripwire.zig",
+				"src/unicode"
+			],
+			"imports_vt_core": [],
+			"is": "The VT core libghostty-vt releases as a C library",
+			"libvt_files": 172,
+			"libvt_lines": 184152,
+			"lines": 185288,
+			"lines_by_ext": {
+				"zig": 185288
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"ghostty-vt-h",
+				"gobject",
+				"lib_version",
+				"oniguruma",
+				"std",
+				"terminal_options",
+				"uucode",
+				"wuffs"
+			],
+			"paths": [
+				"src/terminal/"
+			],
+			"reaches_vt_core": 174,
+			"zig_files": 174
+		},
+		"termio": {
+			"files": 10,
+			"host_lines": 6463,
+			"imported_groups": [
+				"apprt-embedded",
+				"config",
+				"os",
+				"pty",
+				"renderer",
+				"src/build_config.zig",
+				"src/crash",
+				"src/datastruct",
+				"src/fastmem.zig",
+				"src/global.zig",
+				"src/lib",
+				"src/quirks.zig",
+				"src/terminfo",
+				"terminal"
+			],
+			"imports_vt_core": [
+				"src/termio/Exec.zig",
+				"src/termio/Termio.zig",
+				"src/termio/backend.zig",
+				"src/termio/message.zig",
+				"src/termio/stream_handler.zig"
+			],
+			"is": "The IO thread, the PTY reader and writer, and the stream handler",
+			"libvt_files": 0,
+			"libvt_lines": 0,
+			"lines": 6463,
+			"lines_by_ext": {
+				"zig": 6463
+			},
+			"other_platform_lines": 0,
+			"packages": [
+				"builtin",
+				"posix_c",
+				"std"
+			],
+			"paths": [
+				"src/termio/",
+				"src/termio.zig"
+			],
+			"reaches_vt_core": 10,
+			"zig_files": 10
+		}
+	},
+	"method": "Non-blank lines of each text source file in the group at the engine commit, read with git cat-file; lines the released library compiles are the group's files src/lib_vt.zig imports by name and what they import inside the group; a Zig file imports the VT core when an @import resolves under src/terminal/, and reaches it when any chain of resolved @import does. Zig resolves imports lazily, so reaching is an upper bound on what a build compiles."
+}

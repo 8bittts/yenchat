@@ -1163,6 +1163,32 @@
 			"id_prefix": "ADP",
 			"kind": "record",
 			"name": "adapter-operations"
+		},
+		{
+			"description": "One row per host-owned capability of the engine classification, per configuration facet the Phase 4 plan names and for accessibility: the options with license, update path and whether their upstream files import engine internals, the recommended direct VT implementation, the extracted-host fallback, the measured upstream comparator, the pane rows, budgets, the Phase 4 workloads and the owner role, all proposed (scripts/rebuild/43-capability-assignments.ts).",
+			"enums": {
+				"kind": [
+					"capability",
+					"config-facet",
+					"plan-named"
+				],
+				"status": [
+					"proposed"
+				]
+			},
+			"fields": [
+				"comparator_lines",
+				"fallback",
+				"kind",
+				"options",
+				"owner_role",
+				"recommended",
+				"status"
+			],
+			"file": "rows/capability-assignments.jsonl",
+			"id_prefix": "CAP",
+			"kind": "record",
+			"name": "capability-assignments"
 		}
 	]
 }
