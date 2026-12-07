@@ -452,7 +452,7 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `tests/215-ide-detect-no-developer-tools.test.ts` fails when the detect, the opt-in history and env hooks or the zsh and bash first prompt start a developer-tool shim. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
 - [ ] Stop the docked tab sidebar and the split labels from opening the Command Line Tools install dialog on a Mac without them.
   In YEN 1.313 the docked tab sidebar runs the `/usr/bin/git` shim for each pane's folder every 15 seconds, and the guest opened the dialog within about 6 seconds ([probe record](../rebuild/guest/probes/gs-app-repo-sidebar.json)); worktree naming in the split labels reaches the same client.
-  `GitDrawerShellClient.run` now checks `DeveloperToolAvailability.gitIsInstalled` first, and `tests/221-app-developer-tool-shims.test.ts` fails when an automatic shim start skips the check; a guest run of a built app with the fix is still owed. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
+  `GitDrawerShellClient.run` now checks `DeveloperToolAvailability.gitIsInstalled` first, and `tests/221-app-developer-tool-shims.test.ts` fails when an automatic shim start skips the check; the tracked host build of `main` with the check opened no dialog in the guest with the docked sidebar or without it, while 1.313 opened it in the same sitting ([probe record](../rebuild/guest/probes/sg-built-repo-sidebar.json)). [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
 
 ### Ghostty feature baseline decisions
 

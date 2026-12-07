@@ -1158,6 +1158,10 @@ A probe command ends after 120 seconds, and `--trace` makes each bash script it 
 The pane's zsh starts in the home folder or in a folder that holds a `.git` directory, and the `-sidebar` probes write the docked tab sidebar (`tabSidebarPresentationMode = persistent`) to the app's preference domain before launch.
 Its `.zshrc` points `YEN_BIN_DIR` at a recording wrapper around the committed CLI, so the first-prompt detect cannot open the dialog and the installed bundle stays untouched; the probe fails unless the pane's prompt ran in the expected folder and called that CLI.
 An app probe polls the process table every 0.1 seconds and reads each `libxcselect` install request from the unified log, recording the requester and whether its parent is the app.
+`--built <work folder>` makes an app probe install the ReleaseLocal bundle of a `54-tracked-build.ts` work folder in place of the release (`scripts/rebuild/lib/guest-built.ts`).
+The harness refuses a folder whose stamp is not this tree's host inputs or whose executable lacks the three developer-tools paths of `DeveloperToolAvailability`, packs the bundle without extended attributes once per scratch folder, and sends it only through the SSH target into the clone.
+The record's `built` block names the bundle's `YENCommit`, its host-input digest and the archive digest, and the install step records Gatekeeper, `codesign`, the ad hoc signature and any quarantine attribute.
+A built app's watch records a failed start, a dead app, the app's process tree, its windows and the crash records instead of failing the step; `tests/228-built-app-guest-proof.test.ts` judges the records.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id ref-fresh-on --fixture fresh --sessions on --work <scratch> --forbid <ssh-user>,<host>
@@ -1182,6 +1186,10 @@ What the runs show:
   With the docked tab sidebar it opens the dialog within about 6 seconds in either folder, and the log names six install requests from `git` whose parent is the app, one per sidebar refresh of 15 seconds (`gs-app-home-sidebar.json`, `gs-app-repo-sidebar.json`) ([BDF-app.sidebar-git-developer-tools-dialog](#phase-1-exit-records)).
   The `/usr/bin/git` shim alone opens it in 0.1 seconds (`gs-git.json`), and `/usr/bin/true` never (`gs-control.json`).
   The file tests of `DeveloperToolAvailability`, which `GitDrawerShellClient.run` makes before it starts git, answer no git in the guest and open no dialog (`gs-git-file-test.json`).
+- The tracked host build of `main` (ReleaseLocal, ad hoc signed, with the git check) installs in the guest from an archive copied over SSH with no quarantine attribute; Gatekeeper rejects it, `codesign --verify --deep --strict` accepts it, and it launches by path.
+  With one pane it lives through each 90-second watch with a window, a login shell and zsh under the app, and the pane's first prompt; it opens no dialog and the log names no install request, in the home folder, in a `.git` folder and there with the docked tab sidebar (`rebuild/guest/probes/sg-built-home.json`, `sg-built-repo.json`, `sg-built-repo-sidebar.json`).
+  In the same sitting `/usr/bin/true` opens no dialog (`sg-control.json`), the git shim alone opens it (`sg-git.json`), and 1.313 with the docked sidebar opens it within about 7 seconds with six install requests from git whose parent is the app (`sg-release-repo-sidebar.json`).
+  No crash record exists in the guest after any of these runs.
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
 - The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
 
