@@ -41,6 +41,20 @@
 			"scope": "YEN"
 		}
 	],
+	"comparison_exceptions": [
+		{
+			"cause": "Only a __swift_FORCE_LOAD_$_swiftCoreAudio reference binds it: whole-module compilation gives every reference object the imports of GeneratedAssetSymbols.swift (SwiftUI), and no host object carries that reference while the asset catalog is deferred.",
+			"key": "library-only-reference:DockTilePlugin.plugin:/usr/lib/swift/libswiftCoreAudio.dylib"
+		},
+		{
+			"cause": "Xcode generates GeneratedAssetSymbols.swift from an asset catalog; the host defers the catalogs to the build-responsibilities slice, so the file is absent until they are admitted.",
+			"key": "swift-only-reference:DockTilePlugin:macos/build/YEN.build/ReleaseLocal/DockTilePlugin.build/DerivedSources/GeneratedAssetSymbols.swift"
+		},
+		{
+			"cause": "Xcode generates GeneratedAssetSymbols.swift from an asset catalog; the host defers the catalogs to the build-responsibilities slice, so the file is absent until they are admitted.",
+			"key": "swift-only-reference:YEN:macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
+		}
+	],
 	"deferred_resources": [
 		{
 			"reason": "Bundling only; the build-responsibilities and resources slice admits them. The compiler and linker read none of them.",

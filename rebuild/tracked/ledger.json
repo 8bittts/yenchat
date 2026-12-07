@@ -1,0 +1,39 @@
+{
+	"by_class": {
+		"alias": 2,
+		"deferred": 55,
+		"engine-header": 2,
+		"host-project": 2,
+		"inherited": 54,
+		"inherited-patched": 125,
+		"overlay": 406,
+		"project-copy": 3
+	},
+	"comparison": {
+		"differences": 3,
+		"explained": 3,
+		"keys": [
+			"library-only-reference:DockTilePlugin.plugin:/usr/lib/swift/libswiftCoreAudio.dylib",
+			"swift-only-reference:DockTilePlugin:macos/build/YEN.build/ReleaseLocal/DockTilePlugin.build/DerivedSources/GeneratedAssetSymbols.swift",
+			"swift-only-reference:YEN:macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
+		]
+	},
+	"deviations": {
+		"build": 3,
+		"resolver": 346
+	},
+	"evidence": "executed",
+	"full_builds": [
+		"Debug|build",
+		"Debug|build-for-testing",
+		"ReleaseLocal|build"
+	],
+	"rows": 649,
+	"rows_sha256": "4067e6c130e733699c1bc30bf409d3f621864ccc8186573ccedc6f033ed961e4",
+	"steps": {
+		"builds": 72,
+		"failed": 0,
+		"link_waits": 60,
+		"linked": 12
+	}
+}

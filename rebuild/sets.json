@@ -1480,6 +1480,36 @@
 			"id_prefix": "ZDP",
 			"kind": "record",
 			"name": "zmx-options"
+		},
+		{
+			"description": "One row per admitted file of the tracked host: its class, host path, targets, recorded and admitted order, deviation source, and the targets whose full build compiled it (scripts/rebuild/56-tracked-ledger.ts).",
+			"enums": {
+				"class": [
+					"alias",
+					"deferred",
+					"engine-header",
+					"host-project",
+					"inherited",
+					"inherited-patched",
+					"overlay",
+					"project-copy"
+				]
+			},
+			"fields": [
+				"class",
+				"compiled_in",
+				"deviation",
+				"host",
+				"order",
+				"path",
+				"recorded_order",
+				"step",
+				"targets"
+			],
+			"file": "rows/tracked-host.jsonl",
+			"id_prefix": "THA",
+			"kind": "record",
+			"name": "tracked-host"
 		}
 	]
 }
