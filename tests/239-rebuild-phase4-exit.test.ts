@@ -145,12 +145,12 @@ describe("the owner doc and the plan", () => {
 	test("state the outcome and the row counts of the committed record", () => {
 		const record = JSON.parse(committed(EXIT_RECORD));
 		const c = record.counts;
-		expect(record.outcome).toBe("undecided");
+		expect(record.outcome).toBe("keep-extracted-host");
 		expect(committed("_docs/16-rebuild.md")).toContain(
-			`The outcome is \`undecided\`: of ${c.rows} rows, ${c.by_state.met} are met, none is not met, and ${c.by_state.pending} are pending.`,
+			`The outcome is \`keep-extracted-host\`: of ${c.rows} rows, ${c.by_state.met} are met, ${c.by_state["not-met"]} are not met, and ${c.by_state.pending} are pending.`,
 		);
 		expect(committed("_docs/todos.md")).toContain(
-			`computes \`undecided\` from ${c.rows} \`PFE\` rows, with ${c.by_state.met} met, ${c.by_state["not-met"]} not met and ${c.by_state.pending} pending`,
+			`computes \`keep-extracted-host\` from ${c.rows} \`PFE\` rows, with ${c.by_state.met} met, ${c.by_state["not-met"]} not met and ${c.by_state.pending} pending`,
 		);
 	});
 
@@ -705,9 +705,12 @@ describe("the maintenance judgments", () => {
 		zmx: { ...zmx, ...change },
 	});
 
-	test("the committed rehearsal and zmx records are met", () => {
-		for (const slug of ["library-update", "update-edits", "zmx-dependency"])
+	test("the committed update edits and zmx records are met, and the rehearsal's replay difference fails the update", () => {
+		for (const slug of ["update-edits", "zmx-dependency"])
 			expect([slug, rowOf(real, slug)?.state]).toEqual([slug, "met"]);
+		// 1.0.1 answers kitty-drag-source's OSC 72 and 1.0.2 does not.
+		expect(real.rehearsal?.replay_differences).toBeGreaterThan(0);
+		expect(rowOf(real, "library-update")?.state).toBe("not-met");
 	});
 
 	test("a rehearsal that fails its own rules, ran no suite or lists no file is pending", () => {

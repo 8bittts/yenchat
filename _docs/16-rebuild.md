@@ -1608,18 +1608,22 @@ For each release it verifies `SHA256SUMS` with the pinned key and the archive ag
 It diffs the public headers by declaration (functions, types, callbacks, enum constants, option and data keys, and macros), each compared with comments and spacing removed.
 From 1.0.1 to 1.0.2 no declaration is added or removed, the two version macros change, and `mouse/encoder.h` and `unicode.h` change only in comments, which describe the mouse encoder's last-cell rule and the width of a skin tone modifier.
 It stages `yen-vt` against each release with only `vt-inputs.json` changed, builds it, and runs the suite once with libdispatch strict.
-Staged that way against 1.0.1, 95 of 99 tests fail with `headers are 1.0.1, the package pins 1.0.2`, because `VTLibrary.pinnedVersion` in `Library.swift` is a second pin.
-The script then also edits each package source that quotes the pinned version, and on both releases 97 tests pass and the two gated controls skip.
+Staged that way against 1.0.1, 102 of 106 tests fail with `headers are 1.0.1, the package pins 1.0.2`, because `VTLibrary.pinnedVersion` in `Library.swift` is a second pin.
+The script then also edits each package source that quotes the pinned version, and on both releases 104 tests pass and the two gated controls skip.
 So an update edits `yen-vt/vt-inputs.json` and `yen-vt/Sources/YenVT/Library.swift`, and no other package file.
-The script compiles the driver of `76-vt-replay.ts` against each release and replays the 37 streams at the ten chunkings with its comparison.
-All 370 states and all 672 key cells are equal across the two releases, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 370 runs.
+The script compiles the driver of `76-vt-replay.ts` against each release and replays the 39 streams at the ten chunkings with its comparison.
+A driver run that crashes is recorded with its exit status, signal and panic line: the same crash in both releases is a result, and a crash in one release only is an exit difference.
+All 672 key cells are equal across the two releases, 370 of the 390 runs leave equal states, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 390 runs.
+Both releases panic on `reflow-grapheme-pages` at all ten chunkings (`unexpected copy row failure`), so no release the script found carries `VTC-9f5ca91112c9`.
+`kitty-drag-source` differs at all ten chunkings: 1.0.1 answers the drag commands with `EPERM` errors and answers both queries, and 1.0.2 sends no reply, as the 1.313 engine's library does.
+That difference makes the exit rule's library update row not met ([Phase 4 exit decision](#phase-4-exit-decision)).
 No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
-The known differences of the replay, `VTC-b3210e27a30e` and `VTC-7e87c995ddfc`, are the same in 1.0.1 and 1.0.2, so no release the script found closes either one.
+The known differences of the replay, `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, are the same in 1.0.1 and 1.0.2, so no release the script found closes any of them.
 An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct`, `78`, `79` and this rehearsal.
 `77 --check` fails when the record's rerun list is not the list in `scripts/rebuild/lib/vt-update-record.ts`, and `tests/230` fails when a numbered script reads the pin and the list does not name it.
 
 Without `--run` the script checks `rebuild/vt-update/rehearsal.json` offline and writes the `vt-update` (`VUR`) rows, one per finding.
-It fails on a pinned side that is not the release `yen-vt/vt-inputs.json` names, an unverified archive, a version whose suite did not run or has a failure the record does not list, a header change the record does not list, and a changed package file the record does not list.
+It fails on a pinned side that is not the release `yen-vt/vt-inputs.json` names, an unverified archive, a version whose suite did not run or has a failure the record does not list, a header change the record does not list, a changed package file the record does not list, a replay run that is missing or did not exit 0 and records no crash, and a replay difference the record does not list.
 `tests/230-rebuild-vt-update.test.ts` breaks each rule on a fixture record, and proves the header diff and the state diff on made-up inputs.
 
 ```bash
@@ -2070,22 +2074,27 @@ For each stream and chunking the driver prints the screen and scrollback cells (
 
 ### Streams and chunkings
 
-`lib/replay-streams.ts` holds 37 streams: 30 of its own and the seven streams of `69-zmx-replay.ts`.
-They cover the alternate screen, reflow on resize, cursor movement and save and restore, scroll regions, SGR colors (16, 256 and direct), wide and combining characters, emoji with variation selectors and ZWJ, tabs, erase and insert, OSC 8 links, the OSC title, bracketed paste and mouse modes, DA, XTVERSION, DSR and DECRQM queries, color queries, synchronized output, Kitty graphics and keyboard queries, charsets, malformed input, semantic prompts, RIS and in-band resize.
+`lib/replay-streams.ts` holds 39 streams: 32 of its own and the seven streams of `69-zmx-replay.ts`.
+They cover the alternate screen, reflow on resize, cursor movement and save and restore, scroll regions, SGR colors (16, 256 and direct), wide and combining characters, emoji with variation selectors and ZWJ, tabs, erase and insert, OSC 8 links, the OSC title, bracketed paste and mouse modes, DA, XTVERSION, DSR and DECRQM queries, color queries, synchronized output, Kitty graphics and keyboard queries, charsets, malformed input, semantic prompts, RIS and in-band resize, and the fixtures of two upstream change rows: a reflow across pages (`VTC-9f5ca91112c9`) and the kitty drag source (`VTC-c83edf15b4db`).
 The comparison reads the state a stream leaves, so `final-state` and `modes-left-set` leave set what the other streams set and reset again: a protected cell, a palette entry, the dynamic colors, Kitty keyboard flags, a pen, a pending wrap, the parser inside a CSI, and each of the 34 modes away from its default.
-`lib/replay-chunk.ts` writes each stream whole, byte by byte, in fixed pieces of 2, 3, 7 and 64 bytes, and in four seeded random splits of 1 to 13 bytes; across all streams the chunkings make 18,057 cuts, 6,811 inside an escape sequence and 420 inside a UTF-8 sequence.
+`lib/replay-chunk.ts` writes each stream whole, byte by byte, in fixed pieces of 2, 3, 7 and 64 bytes, and in four seeded random splits of 1 to 13 bytes; across all streams the chunkings make 126,651 cuts, 78,087 inside an escape sequence and 7,379 inside a UTF-8 sequence.
 
 ### Results
 
-Within each core every chunking of every stream gives the same state as the whole write, and all 740 driver processes exit 0.
-35 streams are equal across the cores; the two that differ have a cause in `lib/replay-causes.ts`:
+A driver process that does not exit 0 is a result: `lib/replay-run.ts` records its exit status (128 plus the signal number for a signal), its signal and its panic line for that chunking, and the run goes on.
+Within each core every chunking of every stream ends as the whole write does, and 770 of the 780 driver processes exit 0: the candidate panics on `reflow-grapheme-pages` at all ten chunkings.
+36 streams are equal across the cores; the three that differ have a cause in `lib/replay-causes.ts`:
 
 | Stream | Difference | Cause |
 |--------|------------|-------|
 | `clear-at-prompt` | ED2 while a command runs: the candidate keeps the erased screen as scrollback | `VTC-b3210e27a30e` |
 | `kitty-storage-limit` | A chunked load past the limit: the reference answers ENOMEM, the candidate EINVAL | `VTC-7e87c995ddfc`, `VTC-dd63f6986ebf` |
+| `reflow-grapheme-pages` | Widening moves a joined row of grapheme clusters to a new page: the candidate panics (`unexpected copy row failure`, SIGTRAP), the reference completes | `VTC-9f5ca91112c9` |
 
 The matching control streams `clear-without-command` and `kitty-first-chunk-limit` are equal.
+`reflow-grapheme-pages` is upstream's test of the fix ("PageList resize reflow moves a joined row that outgrew its source page") written as bytes at 200 columns and widened to 400.
+The candidate's panic message is the one `moveLastRowToNewPage` raises when the row does not fit the new page, and the reference keeps all 160 combining-mark and 10 ZWJ clusters and the link of the cell after them, the assertion of upstream's test.
+`kitty-drag-source` is equal and gets no reply on either core: neither C API installs a drop or drag effect, so both stream handlers return before the drag-source code, and the stream cannot show `VTC-c83edf15b4db`, which stays pending.
 `prompt-wide-wrap` is equal: the one `Screen.zig` hunk that marks a wrapped prompt row is in the test helper `testWriteString`, and the runtime path is the same in 1.0.2.
 `VTC-1cc29db489e0` (prompt click-to-move) and the other pin-only rows that need a mouse click or the app's handler have no library entry point, so replay does not reach them.
 
@@ -2095,11 +2104,11 @@ The matching control streams `clear-without-command` and `kitty-first-chunk-limi
 
 - The record does not name this tree's driver source, pinned release (`yen-vt/vt-inputs.json`) or reference commits (`rebuild/reference.json`), or a stream, a chunking or the key lists changed since the run.
 - A driver defines functions of the other library, the reference inputs are not app engine files plus build files, or a library-only input is under `src/terminal`.
-- A chunking differs from the whole write inside one core, a driver process does not exit 0, or a library-level `VRO` row fails.
-- A difference has no cause, or a cause explains no difference or another number than its entry says (44 and 1), so a new difference cannot hide in a stream that already has a cause.
+- A chunking ends otherwise than the whole write inside one core, a driver process does not exit 0 in a stream whose exit difference no cause explains, or the key matrix or synchronized-output row fails.
+- A difference has no cause, or a cause explains no difference or another number than its entry says (44, 1 and 1), so a new difference cannot hide in a stream that already has a cause.
 - A field of the final state, or one of the 34 modes, keeps its default value in every stream of a core, because two cores always agree on such a field.
 
-The two observed differences also show that the sides are two cores: with one core on both sides each cause explains nothing, and the generator fails.
+The three observed differences also show that the sides are two cores: with one core on both sides each cause explains nothing, and the generator fails.
 No stream sets the processing-error flag, so the comparison of that flag proves nothing.
 
 ### Library-level host comparisons
@@ -2108,7 +2117,7 @@ Three `VRO` rows settle at library level what the library alone can:
 
 - `VRO-key-matrix-library` runs 28 key events under 24 encoder settings through each core's key encoder; all 672 cells are equal, and flipping option-as-alt changes the legacy bytes of every untranslated left Alt key.
 - `VRO-synchronized-output-library` requires both cores to report the mode 2026 hold on and off through the render-hold callback, in the same order.
-- `VRO-exit-status-library` requires every driver process to exit 0.
+- `VRO-exit-status-library` requires every driver process to exit 0, and fails: the candidate's ten runs of `reflow-grapheme-pages` end with SIGTRAP.
 
 The other `VRO` rows stay open because they need a running app: captured frames, the key matrix through layouts, dead keys and an IME, synchronized-output redraw, password-prompt detection, and the replies through the app's stream handler.
 
@@ -2117,6 +2126,7 @@ The other `VRO` rows stay open because they need a running app: captured frames,
 `tests/226-rebuild-vt-replay.test.ts` changes one fixture state at a time and requires the comparison to name the stream, the position and the kind: one cell's text (`cell-text|row 1 col 0`), one cell's style only (`cell-style`), a missing reply (`reply-missing|reply byte 0`), one extra reply byte (`reply-extra`), one dropped scrollback line (`scrollback`, `row-count` and the shifted cells), and one chunking that differs inside a core (`candidate|cursor|random-2|cell-text|row 2 col 0`).
 It holds one control for each field the comparison reads: 29 edits of one fixture state, each required to be the one difference of its kind, and each field probe required to read its own field.
 It also flips option-as-alt in a synthetic key table, and breaks each rule of the generator on a copy of the committed record: a foreign driver, release or reference commit, a driver of the other library, the same core on both sides, a difference with no cause, one more difference in a stream that has a cause, a failed key, hold or exit row, and a field or mode no stream leaves set.
+For a crash it runs a fake driver that traps on one stream and requires the signal and panic line at each chunking and the next stream to run, judges a crash at every chunking through a planted cause, and refuses the same crash with no cause, at some chunkings only, or with another message at one chunking.
 
 ```bash
 PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/76-vt-replay.ts --run --work <empty scratch dir>
@@ -2233,8 +2243,8 @@ The zmx experiment and replay records, the zmx option rows and the `VTC` rows ha
 
 ### Outcome
 
-The outcome is `undecided`: of 272 rows, 80 are met, none is not met, and 192 are pending.
-No row is `not-met`, so no input shows the direct route failing; the pending rows below hold the decision.
+The outcome is `keep-extracted-host`: of 272 rows, 78 are met, 3 are not met, and 191 are pending.
+The 3 rows not met show the direct route failing where the extracted host does not: `VTC-9f5ca91112c9` (released 1.0.2 panics on a widening reflow that the 1.313 engine completes), `VRO-exit-status-library` (the same panic, in 10 of 780 driver processes), and the library update rehearsal (1.0.1 and 1.0.2 answer OSC 72 differently); the pending rows below are the rest.
 
 | Rows | Pending | Who | What closes them |
 |------|---------|-----|------------------|
@@ -2243,12 +2253,12 @@ No row is `not-met`, so no input shows the direct route failing; the pending row
 | `VTP` | 10 of 38 | An agent for 5, a person for `VTP-input-3`, `VTP-pane-1`, `VTP-pane-5` and `VTP-pan-key-events`, the operator for `VTP-memory-search-2` | Configuration and keybindings are the host's; the font and cell drawing rows lack shaping across cells and ligatures; the window row's pane draws offscreen; paste, selection, typing and the input method path need a person in a shown window; the memory row needs `BUD-memory-after-workload` |
 | `VRO` | 5 of 8 | An agent | Frames, the host key matrix, synchronized-output redraw, password prompts and the app's stream handler, each in a running app that uses `yen-vt`, in the guest or as an operator step |
 | `VDA` | 2 of 18 | A person | `VDA-guest.active-routing` needs the window to become key, which the guest's Setup Assistant prevents for an agent; `VDA-person.window-seen` needs a person who types and pastes |
-| `VTC` | 7 of 7 | The operator for 3, an agent for 4 | `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-dd63f6986ebf`: the replay shows the pinned release lacks each change, and no release the rehearsal found carries it; a release that does, or the operator's decision on the release's behavior. `VTC-1cc29db489e0`, `VTC-9f5ca91112c9`, `VTC-b445ef196762` and `VTC-c83edf15b4db`: the engine pin holds each change and no replay cause names it; a run of each row's fixture on both sides |
+| `VTC` | 6 of 7 | The operator for 3, an agent for 3 | `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-dd63f6986ebf`: the replay shows the pinned release lacks each change, and no release the rehearsal found carries it; a release that does, or the operator's decision on the release's behavior. `VTC-1cc29db489e0` and `VTC-b445ef196762`: the engine pin holds each change and no replay cause names it; a run of each row's fixture on both sides. `VTC-c83edf15b4db`: its fixture ran on both sides and does not reach the change, because neither C API installs a drag effect; a library entry point or a host that installs one. `VTC-9f5ca91112c9` is not met |
 | Maintenance | 2 of 5 | The operator | `scripts/48-vendor-zmx.sh` rejects a release-module zmx, whose strings name `libghostty`: the operator decides whether a shipped zmx may hold those strings, then the check changes or the strings go and `67` runs again; the operator sets a limit on the 5,849 lines the direct route adds today against the extracted host's 97,163 |
 | `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
 | Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
 
-The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
+The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the key matrix and synchronized-output `VRO` rows, 16 `VDA` claims, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
 
 ```bash
 bun scripts/rebuild/97-phase4-exit.ts --check

@@ -363,6 +363,13 @@ function vtcNeeds(row: Row | undefined, named: boolean): string {
 		return "The replay names this VTC row, and the upstream-vt set has no such row.";
 	if (named)
 		return "The replay shows the pinned release lacks this upstream change, and the update rehearsal finds no release that carries it: a release that does, or the operator's decision on the release's behavior.";
+	if (row.evidence === "executed" && row.candidate_evidence)
+		return (
+			text(
+				"The row's fixture ran on both sides and did not settle the row.",
+				row.result ? String(row.result) : null,
+			) ?? ""
+		);
 	return (
 		text(
 			"The engine pin holds this upstream change, its row is open and no replay cause names it: a run of the row's fixture on both sides.",

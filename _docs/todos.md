@@ -296,7 +296,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
   Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
   Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
-  Evidence (executed): `scripts/rebuild/76-vt-replay.ts` replays 37 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 35 streams are equal, and both differences map to `VTC-b3210e27a30e` and `VTC-7e87c995ddfc` ([16-rebuild](16-rebuild.md#vt-core-replay)).
+  Evidence (executed): `scripts/rebuild/76-vt-replay.ts` replays 39 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 36 streams are equal, and the three differences map to `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics ([16-rebuild](16-rebuild.md#vt-core-replay)).
   Evidence (executed): `tests/226-rebuild-vt-replay.test.ts` fails on one changed cell, a style-only change, a missing reply, an extra reply byte, a dropped scrollback line and a chunking that differs inside a core, each by stream, position and kind, and on a change of each other field the comparison reads.
   The generator fails on a record of another driver, release or reference commit, a difference with no cause, a cause of another count, and a compared field or mode that no stream leaves away from its default.
   Evidence (executed): the key encoders agree on all 672 cells and the option-as-alt flip changes the legacy bytes; frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies stay open as `VRO` rows.
@@ -324,14 +324,14 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
   `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
   `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
-  `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and all 370 replay states are equal ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
+  `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and 370 of 390 replay runs leave equal states: both releases panic on the reflow fixture, and 1.0.1 answers OSC 72 where 1.0.2 does not ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
   `rebuild/vt-direct/build.json` builds the direct app from `yen-vt` and the verified release with no checkout, overlay or generated tree; `68 --direct` finds one static release engine and no framework, and a build on a header naming 1.0.3 refuses to start in the guest with exit 3 ([Direct pane app](16-rebuild.md#direct-pane-app)).
   Still open: the recipe's name check that rejects a release-module zmx.
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
   Align architecture, security and public contracts, then run the declared gates.
-  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `undecided` from 272 `PFE` rows, with 80 met, 0 not met and 192 pending, so the rule does not allow proceed until the pending rows close and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
+  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `keep-extracted-host` from 272 `PFE` rows, with 78 met, 3 not met and 191 pending, so the rule does not allow proceed and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
