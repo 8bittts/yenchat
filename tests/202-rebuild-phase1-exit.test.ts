@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { type Row, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	ATTRIBUTIONS,
@@ -16,6 +23,7 @@ import {
 import {
 	BDF_RECORD,
 	BDF_ROWS,
+	checkProof,
 	DEFECTS,
 	defectFindings,
 	defectOutput,
@@ -309,6 +317,51 @@ describe("baseline defects", () => {
 		expect(findingsFor({ ...base, shown_by })).toContain(
 			"native-tests-not-executed has 75 matching rows, not 74",
 		);
+	});
+
+	test("a mirror file a later shipping change moved on is read at the reference commit", () => {
+		// The generated mirror follows the overlays, so a shipping fix after the
+		// reference changes its copy. The reference's bytes are then the overlay
+		// file at the app commit, accepted only by the recorded digest.
+		const path =
+			"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift";
+		const real = proofContext(root);
+		const digest = real.sources.get(path);
+		if (!digest) throw new Error("the source inventory lost the file");
+		const dir = mkdtempSync(join(tmpdir(), "yen-202-mirror-"));
+		try {
+			const file = join(dir, "yen-terminal/ghostty", path);
+			mkdirSync(dirname(file), { recursive: true });
+			writeFileSync(file, "// a later shipping change\n");
+			const ctx = {
+				...real,
+				root: dir,
+				sources: new Map([[path, digest]]),
+				allowMissingMirror: false,
+			};
+			const proof = {
+				kind: "line",
+				root: "mirror",
+				path,
+				line: 70,
+				text: 'gitExecutableURL = URL(fileURLWithPath: "/usr/bin/git")',
+			} as Parameters<typeof checkProof>[1];
+			expect(checkProof(ctx, proof)).toBeNull();
+			// The digest decides: another recorded digest refuses the same bytes.
+			expect(
+				checkProof(
+					{ ...ctx, sources: new Map([[path, sha256("other bytes")]]) },
+					proof,
+				),
+			).toContain("is missing or differs from the reference");
+			// A file absent from the mirror is not replaced.
+			rmSync(file);
+			expect(checkProof(ctx, proof)).toContain(
+				"is missing or differs from the reference",
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("an executed row needs a run's output and a touched row must exist", () => {
