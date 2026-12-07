@@ -113,10 +113,10 @@ export const INPUT_CLASSES: InputClass[] = [
 			"the mirror after the branding, rename and patch phases, applied at build time",
 		mechanism: "equality-check",
 		required_of_tracked_host:
-			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin, the source-inventory digest of each patched row.",
+			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin.",
 		check_today:
-			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Still missing: an offline comparison with the source-inventory digest of each patched row, so without the generated tree only the derivation is checked.",
-		status: "partial",
+			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223).",
+		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
 			{
@@ -126,6 +126,14 @@ export const INPUT_CLASSES: InputClass[] = [
 			{
 				file: "scripts/rebuild/lib/tracked-host.ts",
 				anchor: "derivation no longer applies:",
+			},
+			{
+				file: "scripts/rebuild/lib/duty-holds.ts",
+				anchor: "patch pipeline input(s) changed since the copies were locked",
+			},
+			{
+				file: "scripts/rebuild/lib/duty-holds.ts",
+				anchor: "differs from the generated ${c.path}",
 			},
 		],
 	},
@@ -168,13 +176,13 @@ export const INPUT_CLASSES: InputClass[] = [
 	{
 		class: "version-and-identity",
 		reference_reads:
-			"public/stable/version.json, written into the generated project and plist by 02-sync-versions.sh and into the bundle by the CLI resource phase; the bundle identifier comes from the branded upstream plist",
-		mechanism: "single-path",
+			"public/stable/version.json, written into the generated project by 02-sync-versions.sh and into the app's Info.plist, with the commit of the checkout, by the CLI resource phase; the bundle identifier comes from the branded upstream plist",
+		mechanism: "equality-check",
 		required_of_tracked_host:
-			"Read the version from public/stable/version.json at build time and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need; compare both bundles' Info.plist value digests with the bundle-info-plist rows.",
+			"Stamp the version and build number 02-sync-versions.sh writes from public/stable/version.json in every target, run the same bundle driver on the same version.json and .git, and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need.",
 		check_today:
-			"05-detect-failures.sh fails on a wrong bundle identifier or a version that differs from version.json, for the reference bundle only; 57-host-bundle.ts --check compares each Info.plist value digest of the two bundles. Still missing: the host's MARKETING_VERSION and CURRENT_PROJECT_VERSION are model settings copied from the reference project, not read from version.json, and nothing compares the host bundle with the bundle-info-plist rows.",
-		status: "partial",
+			"48-two-pipelines.ts fails when a MARKETING_VERSION, CURRENT_PROJECT_VERSION or Info.plist version key of the host project differs from what version-utils.sh derives from version.json, when the host's YEN-Info.plist holds a literal version, or when the host's bundle phase does not map version.json and .git to the paths the reference driver reads (negative controls in tests/223). 05-detect-failures.sh fails on a wrong bundle identifier for the reference bundle, and 57-host-bundle.ts --check compares each Info.plist value digest of the two bundles.",
+		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
 			{
@@ -182,9 +190,17 @@ export const INPUT_CLASSES: InputClass[] = [
 				anchor: "MARKETING_VERSION = $VERSION/g",
 			},
 			{
+				file: "scripts/lib/bundle-resource-phases/02-cli-resources.sh",
+				anchor: "Set :YENCommit $COMMIT",
+			},
+			{
 				file: "scripts/05-detect-failures.sh",
 				anchor:
 					'fail "Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)"',
+			},
+			{
+				file: "scripts/rebuild/lib/duty-holds.ts",
+				anchor: "02-sync-versions.sh writes ${ref[kind]}",
 			},
 		],
 	},

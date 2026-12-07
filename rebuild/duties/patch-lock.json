@@ -1,0 +1,1510 @@
+{
+	"copies": [
+		{
+			"host": "yen-app/inherited/macos/Sources/App/AppDelegate+Ghostty.swift",
+			"path": "macos/Sources/App/AppDelegate+Ghostty.swift",
+			"sha256": "b2ed860a86ebf2abfc397e6024dff4babbb908bacbbdf43efe5c1df10f1baeb0"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/App/CommandLineOpenFileFilter.swift",
+			"path": "macos/Sources/App/CommandLineOpenFileFilter.swift",
+			"sha256": "a034e22963f5f68ad64e8440b87fe788138e058656e2eb1e6ef987fc2eacac5c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/App/main.swift",
+			"path": "macos/Sources/App/main.swift",
+			"sha256": "6bfe32f85fddd97ab12f2893bfbab636d0dac541846e3bce4cb15e97226da6bf"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/About/About.xib",
+			"path": "macos/Sources/Features/About/About.xib",
+			"sha256": "06a39fae2cde2e5d304f229639af15decf362d228b789a28496fde6144279e18"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/About/AboutViewModel.swift",
+			"path": "macos/Sources/Features/About/AboutViewModel.swift",
+			"sha256": "502a835d5b8b76067204aa9c135ce6c6203ecdbeaed64dc944e6dc8d1622da13"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/About/CyclingIconView.swift",
+			"path": "macos/Sources/Features/About/CyclingIconView.swift",
+			"sha256": "09b6ae75222cf98420611252bda57f289c58e565516c1855c45b16023305444e"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/CloseTerminalIntent.swift",
+			"path": "macos/Sources/Features/App Intents/CloseTerminalIntent.swift",
+			"sha256": "0bb0513b780ff71800f2f0af22038f2b2882b21afa72b1f99082943ca943b14c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
+			"path": "macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
+			"sha256": "595d0856009f93f7c3e1837be0dae2039dcbfa0790daa257057875f8205d8e95"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/FocusTerminalIntent.swift",
+			"path": "macos/Sources/Features/App Intents/FocusTerminalIntent.swift",
+			"sha256": "22e4bd69577759a84c02b52b4af0be369289816a73112e26838fc589762b1b24"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/InputIntent.swift",
+			"path": "macos/Sources/Features/App Intents/InputIntent.swift",
+			"sha256": "31a2fdd75448c0e921beb589d9f48adec49a1bed277b6677c651d19696dbc240"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/NewTerminalIntent.swift",
+			"path": "macos/Sources/Features/App Intents/NewTerminalIntent.swift",
+			"sha256": "e0e13bda8b05203448a520bc96662e023b223119689322676f12951abb33d824"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/App Intents/QuickTerminalIntent.swift",
+			"path": "macos/Sources/Features/App Intents/QuickTerminalIntent.swift",
+			"sha256": "a0a8748fa12bd5692c88172db10e3ff00a15ffe9100dad3e49d787bb82dcf002"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"path": "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"sha256": "e02152269f033ded80058923f777c17ac57ddd7fdeca02c69c87baccda62969d"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift",
+			"sha256": "e07df114c366bad7946838426c5217d7fa327a9a7b4aaf64829f5fa1de02d1ec"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift",
+			"sha256": "af4c7fd28018186bf190160d1df407f5143ce6ae2915754a27bb816b55ada0a2"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift",
+			"sha256": "7f87ffb697a3e4bc6b66a2bbf7adff4d0717d7a8a27a4c3398d4abff073db372"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptMousePosCommand.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptMousePosCommand.swift",
+			"sha256": "2cb35493b66fa5293a176d87f28935462216587af1b378f498c7edfd834bfdc8"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift",
+			"sha256": "40786bc1d500c189ace7a4f7ae48fbc6d46aa0b51f48bd6e9ab09f7aeecf5db4"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift",
+			"sha256": "a144119127bd476f481cfc548009d377758f7ca995761ab0872c0a8cfe2cb6f1"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptTab.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptTab.swift",
+			"sha256": "181b912441ee71ccd48235dfc2b0d880d0a877a5c7d2427d16611af738505546"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"sha256": "855611c9edd98f43d774dc7588322e8179210c95f7a81e1886fbc0ac8f8b682a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptWindow.swift",
+			"path": "macos/Sources/Features/AppleScript/ScriptWindow.swift",
+			"sha256": "d35db0edd10d9ecf7a97b497390cdcea55c54cc10d964e6531a9466800f0a04f"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/YEN.Input.Mods+AppleScript.swift",
+			"path": "macos/Sources/Features/AppleScript/YEN.Input.Mods+AppleScript.swift",
+			"sha256": "aec094f404a21f483a95bb783e47cc2400c1db86bd59978c6b0cce54960d3854"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib",
+			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib",
+			"sha256": "d75f8b72b91ebc4d5fd631416e5e6f023b677adc156dd5b0b895d354b3aac395"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift",
+			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift",
+			"sha256": "7aa59cd12cbda066239704d95c53b054644ec751eb83616df949de0b5c4824d3"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
+			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
+			"sha256": "b616ca3a16e7a1e5a4ce5ea6d3db332852f7a9c3dc208fc20c8548df7370a17c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/AppIcon.swift",
+			"path": "macos/Sources/Features/Custom App Icon/AppIcon.swift",
+			"sha256": "697c0d3c23d5629623051e32b6a09525d9be7b9a200c66569f31203dac8d559f"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/ColorizedYENIconImage.swift",
+			"path": "macos/Sources/Features/Custom App Icon/ColorizedYENIconImage.swift",
+			"sha256": "bca2517c8decaa91dab4bffa610e9b871ed1e045af686d94b12e6667de6835f1"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/ColorizedYENIconView.swift",
+			"path": "macos/Sources/Features/Custom App Icon/ColorizedYENIconView.swift",
+			"sha256": "5c51ce5a5b5ec9bc7d2be20f32093c19e00221911558ed2b9e5f70808b98d7b1"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
+			"path": "macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
+			"sha256": "91f4bca98e3956632c1d2854adae7ec06a67d7564eb9126a890b9fdb52f21af4"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift",
+			"path": "macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift",
+			"sha256": "27b3cbb3eb6a0ba9fe30c355c394db37946be22259e84e65b64c7006af6c25da"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+			"path": "macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+			"sha256": "866c0fc9e32e5ce9d163565d4e1e1c57f0ec38e733057a282fb5a9da27408ccf"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+			"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+			"sha256": "41b6d49c0df9e4ec3f7ba875fc55153f1c542be99f871cf10ae92ffa67b96af9"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/QuickTerminal/QuickTerminal.xib",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminal.xib",
+			"sha256": "47a8cf5b6f095f4271a863aa92c8057289d5a199aff8aa29596c5924d615c54d"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+			"sha256": "1bff2348dd7d4910205b474e66298e16b7117c3d2217de42b3928fa44063a57a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/QuickTerminal/QuickTerminalScreen.swift",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalScreen.swift",
+			"sha256": "2f9f6287a8990c15dc1d596c7cadd0a21c135041fad21763b6b9fcc475011a3b"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/QuickTerminal/QuickTerminalSize.swift",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalSize.swift",
+			"sha256": "7f134c8c4d85e1122724cd42c0c9abd68d3bdf0975b60860f4b744bc1b425adf"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/QuickTerminal/QuickTerminalSpaceBehavior.swift",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalSpaceBehavior.swift",
+			"sha256": "f677a9d494957dae77b2dcb86abf77ccf12aefdd4bd470f221c3f400586ec731"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
+			"path": "macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
+			"sha256": "bf07fbbec7f605dd14523a8302c52dff55e16c88cdee5779e32cdd6756546811"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Services/ServiceProvider.swift",
+			"path": "macos/Sources/Features/Services/ServiceProvider.swift",
+			"sha256": "deb799861f4be6e3919e324137ce0dc506a32a90ffe491f9649a8788a3352c25"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Settings/ConfigurationErrors.xib",
+			"path": "macos/Sources/Features/Settings/ConfigurationErrors.xib",
+			"sha256": "b53f9cf000be7f2c6e2fabcb7f18bdb43a28fd1ae092e017449f16736567c5ee"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift",
+			"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+			"sha256": "c86e706ee4e78815290654f0db63d2fcd5ca740c2bcacaf2c3798a37d0f2d94e"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/ErrorView.swift",
+			"path": "macos/Sources/Features/Terminal/ErrorView.swift",
+			"sha256": "e340540d1380ddeb3b74e4a49ed16eb4e0525bc5beae1389a509b1ccd056ca68"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift",
+			"path": "macos/Sources/Features/Terminal/TerminalController.swift",
+			"sha256": "023c3105177c3666943d9b6480b1fab423a228459c6bee2b9a0aa5918fabbb49"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift",
+			"path": "macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift",
+			"sha256": "d7edad39f2cc84447144344ff1cd54d2724e683b46f975cd31d2e90fba51336f"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift",
+			"path": "macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift",
+			"sha256": "88fbdbfd5663a09898a308784dfb7c0e5d0b18b8f3318f8a7bcc8d5106e9d203"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/Terminal.xib",
+			"path": "macos/Sources/Features/Terminal/Window Styles/Terminal.xib",
+			"sha256": "0a1df5f9a78ab17bd1a913244c9f7e035c56375ddf872f6278de9f5c28a55324"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalHiddenTitlebar.xib",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalHiddenTitlebar.xib",
+			"sha256": "5da1c1b2ec177fd7a6e3e1fb542e6d9f5014cc414ab614594bca4aae4d73a523"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarTahoe.xib",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarTahoe.xib",
+			"sha256": "d2a67e4fd0303eb820683ca6a592355bc704cdb58e3765a2584f80e58030f680"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarVentura.xib",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarVentura.xib",
+			"sha256": "3ae587ead94c387307e9fb68c496cc127966476a2eff4a7ee3eaf98c5ad6f583"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalTransparentTitlebar.xib",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalTransparentTitlebar.xib",
+			"sha256": "881cd33ae2a94ad2e5079fb83fb5e6bcad0d262d6b4876742778abb5a278a7f8"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"sha256": "66c4921ad132167d17b13c887b8696d26d42ae4527fb6c9d0216857bfc53744c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
+			"sha256": "7eeff70493ecf856a6c5e01eed68a54e3a7356b1ed408de644290a31b2f11781"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
+			"sha256": "ba98dfbb04b2c651c069e20e47ef391fad72c35b0db0d7eb7c836b37e8edbc82"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift",
+			"sha256": "741c8e6d96e44da08ab7d8598d360d33dec06e5c09be9036707dd57e74770b91"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Update/UpdateDriver.swift",
+			"path": "macos/Sources/Features/Update/UpdateDriver.swift",
+			"sha256": "a60825b4cf7e62059ff6f617fb47b9ac883da32b569cdf97db4767ab0e21657f"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Update/UpdatePopoverView.swift",
+			"path": "macos/Sources/Features/Update/UpdatePopoverView.swift",
+			"sha256": "acc69156bee99e27683fcff7d2c3ee66dd7d504be961961b13e363e0b214ec1a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Features/Update/UpdateViewModel.swift",
+			"path": "macos/Sources/Features/Update/UpdateViewModel.swift",
+			"sha256": "dd77cfac581c8943383c3b348ac6eb88534d7ff3578d0b9a39ac20c5079b9b56"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift",
+			"sha256": "3fe5df4204c32bea813179d9b4c4ac59f31c5464158dddb595f8e9550a18952c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift",
+			"sha256": "6685cb9b0d396ce06f1354d36fb0700a8d1b5136039a5ff39ed98ddd8c956779"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/NSScreen+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/NSScreen+Extension.swift",
+			"sha256": "315b4288b4acdeea4662f8ee0950b0680fcc7aabbc492d9157c3762eb10f9cd7"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/NSWindow+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/NSWindow+Extension.swift",
+			"sha256": "adef7002424f019c0cd16d82ded65f62ddc3766aa249b99e720188630edb0ac1"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/OSColor+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/OSColor+Extension.swift",
+			"sha256": "57e2c82de8e7348af8cd5d8b3d01a5404447bc55dfd78f44ab6ef2b24e5494bf"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/String+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/String+Extension.swift",
+			"sha256": "5ce52785884274894c9998cdb7f32e99fd0dc2464adbdfb93af26d0ea182452e"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Extensions/UserDefaults+Extension.swift",
+			"path": "macos/Sources/Helpers/Extensions/UserDefaults+Extension.swift",
+			"sha256": "c04bb8ad23c7fa31fb17b52133c1b036a86861382c40d245e458aa48b4ef272a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/Fullscreen.swift",
+			"path": "macos/Sources/Helpers/Fullscreen.swift",
+			"sha256": "8c77c8bafaf790e39724a0d15216e3dad31e1668fd1d288d3f0711c73bc89c08"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/LastWindowPosition.swift",
+			"path": "macos/Sources/Helpers/LastWindowPosition.swift",
+			"sha256": "cac62c3084734c06ab25b155bddcf4d8dc028da37b79ba2d04a75df8306dbfa2"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/ObjCExceptionCatcher.h",
+			"path": "macos/Sources/Helpers/ObjCExceptionCatcher.h",
+			"sha256": "6bf4cf49296d19ca2515a6c7211667250c2befaf297c54a3e127913ad0b14ebb"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/ObjCExceptionCatcher.m",
+			"path": "macos/Sources/Helpers/ObjCExceptionCatcher.m",
+			"sha256": "260ac632c838b935809bcbbad2f9dd2a30b434966538c27c8aea0646b3b05067"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/PermissionRequest.swift",
+			"path": "macos/Sources/Helpers/PermissionRequest.swift",
+			"sha256": "a00f9979457cc934c3d273b1977b8c1e121ce3eb57b21de617e57974c8b0e3a9"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/Helpers/UntrustedURLAlert.swift",
+			"path": "macos/Sources/Helpers/UntrustedURLAlert.swift",
+			"sha256": "dc509ce7767ad55c34c6a4af7f01ebe1368ce6853cd80318256bf0c9a3de09f6"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/FullscreenMode+Extension.swift",
+			"path": "macos/Sources/YEN/FullscreenMode+Extension.swift",
+			"sha256": "20f5ad6dfbadae6fc74204a12aad85234b38a28bcb6c4c6a82561a94578464d9"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Action.swift",
+			"path": "macos/Sources/YEN/Ghostty.Action.swift",
+			"sha256": "2c3cccb22181f476f9285e9c02ca43cfff7f4d5be8e229966276216efaf4d650"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift",
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"sha256": "99883d900b2e95496bfd78a2853db428e9536fc29bfabbaca869e9aab9c22d0e"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.ChildExitedMessage.swift",
+			"path": "macos/Sources/YEN/Ghostty.ChildExitedMessage.swift",
+			"sha256": "5b45f6f593017cd92b7fe160368a7e5434c3681b4dc9c9bccb4aace7429d61d9"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift",
+			"path": "macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift",
+			"sha256": "21f81390ec8b6d5220baf551cb2c98174a4ca4756bf3ecbb9e0cdcc39430c242"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Command.swift",
+			"path": "macos/Sources/YEN/Ghostty.Command.swift",
+			"sha256": "671ead533633507c1ed2a91cd14ba8a2d427200562190848800b66800ae0c3c8"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift",
+			"path": "macos/Sources/YEN/Ghostty.Config.swift",
+			"sha256": "829c4b9db18b48254c5600b2b278900b8c8a13b67ca7f7b73b88c192bca6ddca"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.ConfigTypes.swift",
+			"path": "macos/Sources/YEN/Ghostty.ConfigTypes.swift",
+			"sha256": "033a303ca6f5766da6c8981d07d2d41e623c22ba540228a2b40b89cf8f68acc2"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Error.swift",
+			"path": "macos/Sources/YEN/Ghostty.Error.swift",
+			"sha256": "77df427cc9c9a953bc080c53dcecd3e306a89e43b2a85518f7b087c691be691e"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Event.swift",
+			"path": "macos/Sources/YEN/Ghostty.Event.swift",
+			"sha256": "7e910832af051b153679646a559e26613ace8e39415182758c811cc4e1ced656"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Input.swift",
+			"path": "macos/Sources/YEN/Ghostty.Input.swift",
+			"sha256": "65943a73a97f5f466a0b87b64419d0a1ad3439124c3eb32680982edb35a560c5"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Inspector.swift",
+			"path": "macos/Sources/YEN/Ghostty.Inspector.swift",
+			"sha256": "86e1d6720fc6cfd85d04ac07c7c92d86b9314d324128a2ffd1c42a28af55ace7"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.MenuShortcutManager.swift",
+			"path": "macos/Sources/YEN/Ghostty.MenuShortcutManager.swift",
+			"sha256": "b724e88b54ef7654c1a945c87022be98cea0323e38785d774dbdf324608ddc92"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Shell.swift",
+			"path": "macos/Sources/YEN/Ghostty.Shell.swift",
+			"sha256": "ae441ba5ae8855632c90f4a46655fddc8b9e435841f0fa6f822e42724516ce76"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.Surface.swift",
+			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
+			"sha256": "3fd69e2d0ce59a3896cd7607af28911af7b883620fd0d80587bbf6bac1f4ae14"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/GhosttyDelegate.swift",
+			"path": "macos/Sources/YEN/GhosttyDelegate.swift",
+			"sha256": "e0a1eabba56841d271731b402e6f159cdc242ddac141c4ce665520049e0e33f8"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/GhosttyPackage.swift",
+			"path": "macos/Sources/YEN/GhosttyPackage.swift",
+			"sha256": "400ea565e6d6eb9036b0a918393a42b184c6366829d400e2c4568aceac969180"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/GhosttyPackageMeta.swift",
+			"path": "macos/Sources/YEN/GhosttyPackageMeta.swift",
+			"sha256": "67526a479f02d9b1fa6bfd93a09e12b8a7b94c0e59d3e44a846aa9e4eb03268a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/NSEvent+Extension.swift",
+			"path": "macos/Sources/YEN/NSEvent+Extension.swift",
+			"sha256": "b8c9e3d45b54ecc65b278182bdd2eb41fc6c02d44d536a2a1d28040b854fd5ac"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
+			"path": "macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
+			"sha256": "a83aea40e3db522352931d541b0e5710e1bea3dcf14e8610f4b294b87e8846d8"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/InspectorView.swift",
+			"path": "macos/Sources/YEN/Surface View/InspectorView.swift",
+			"sha256": "87433fda7e14c90ebbb00098b0990c02c383b96163ca6c1a6e4acb09637e6344"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/OSSurfaceView.swift",
+			"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift",
+			"sha256": "09f3239b3a20ef5a18506e95476e209073ca2c3c5154368ea88973805231f57d"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceDragSource.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceDragSource.swift",
+			"sha256": "69ce6f5db4adb947418cfdd1f990d3d45243d4cbabffa7e67e17d6061eb7e39a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift",
+			"sha256": "ad293cee344d07f1a7b2a9c3db2e2d34b27d211510596d1c2fdb6d7aad111ad0"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceProgressBar.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceProgressBar.swift",
+			"sha256": "488bad0aa23f6a510d9290249ebfed0eb5269c5a814dfa971e625451a727943c"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceScrollView.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceScrollView.swift",
+			"sha256": "09323f3a363788746279c7b07d1d63c742a59328e6bca01b88bb8e4e1d7feeae"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"sha256": "b931af8b1e2e1a509eabf57ba97285258632467f95af605530785992b4e574c3"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView.swift",
+			"sha256": "1ff37e62318aaa4ece523ee2971d1076fd6e4e8e0756e8227a0efeadafe2c914"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView+Image.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView+Image.swift",
+			"sha256": "69324a207ec74e42e905373c212c0b39a9d3c548209324d3e64c2e0dc9354c59"
+		},
+		{
+			"host": "yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift",
+			"sha256": "767f65d9c8a50c5f342874e5644153fa81e00bc103e378c36a906b3ec339c2e0"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/CommandLineOpenFileFilterTests.swift",
+			"path": "macos/Tests/CommandLineOpenFileFilterTests.swift",
+			"sha256": "17ad405673d3d345aff527885b8f42c14b02010238c152c0dffbcbc6253a73e5"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/CommandPaletteTests.swift",
+			"path": "macos/Tests/CommandPaletteTests.swift",
+			"sha256": "6688dc48e0bb45b1bd76fd6ded9f1b0498348b839e871d72f82a1c9ab38f02d5"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift",
+			"path": "macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift",
+			"sha256": "fe4eee69e2c5b0f22c240fe15cdb78adbd067a942a7d26dd15514d97f4829c32"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Ghostty/KeyEventSynthesizeTests.swift",
+			"path": "macos/Tests/Ghostty/KeyEventSynthesizeTests.swift",
+			"sha256": "84170d7417133dfb8aa2d85447539e150ad3dd4f74c2ef4a0fac81627fa28d43"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift",
+			"path": "macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift",
+			"sha256": "dd089f7448712fc21ddea516a21dad8e5723f41aea7342d7edb249841681b029"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Ghostty/SurfaceViewAppKitTests.swift",
+			"path": "macos/Tests/Ghostty/SurfaceViewAppKitTests.swift",
+			"sha256": "d583a4239a4b85b970009ab728057180ba971279110d70fe820e4396cb93a9c9"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Ghostty/UntrustedURLTests.swift",
+			"path": "macos/Tests/Ghostty/UntrustedURLTests.swift",
+			"sha256": "503d62aeeb6a29ac1764562d00c85ccc3c7e5fb02c58d462fb7041da67fda689"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/Helpers/KeyboardLayoutTests.swift",
+			"path": "macos/Tests/Helpers/KeyboardLayoutTests.swift",
+			"sha256": "e40fb3cf74d69fb45cca3275c87dad6abe6dda0fef723968af7efcf07e02cd25"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/NSColorTests.swift",
+			"path": "macos/Tests/NSColorTests.swift",
+			"sha256": "36994c75dbe1332d75bc2b4ef90323bed82e97ffb64b30e87e5886073b3f85b1"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/QuickTerminalScreenStateCacheTests.swift",
+			"path": "macos/Tests/QuickTerminalScreenStateCacheTests.swift",
+			"sha256": "913d550d449a16b5a742141cbe9dfc532548988ba6a8288d213ea176ba5a9d3a"
+		},
+		{
+			"host": "yen-app/inherited/macos/Tests/URLTests.swift",
+			"path": "macos/Tests/URLTests.swift",
+			"sha256": "84e3e3754596dc96dc0704345d43b2bdde5802ed726393c9a126986e82fb86a7"
+		},
+		{
+			"host": "yen-app/inherited/macos/YEN-Info.plist",
+			"path": "macos/YEN-Info.plist",
+			"sha256": "70c10182f8ff1c64f461a1f161a110a445eab7670520c9fd564c53b70de4eb10"
+		},
+		{
+			"host": "yen-app/inherited/macos/YEN.entitlements",
+			"path": "macos/YEN.entitlements",
+			"sha256": "85db9b1b9ee2d9b97ffc650c715885ae2eb3d03fb0d018dd427575a11ae06ebd"
+		},
+		{
+			"host": "yen-app/inherited/macos/YEN.xctestplan",
+			"path": "macos/YEN.xctestplan",
+			"sha256": "5cd68f5eaa9a403a5250916e06700bfa6679abde187e0aeae63598b748bc3cde"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENDebug.entitlements",
+			"path": "macos/YENDebug.entitlements",
+			"sha256": "f6e7c55941876ed0f15f4ec44fce0393b045c8c0ce7750a550823f35590c69ba"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENReleaseLocal.entitlements",
+			"path": "macos/YENReleaseLocal.entitlements",
+			"sha256": "f6e7c55941876ed0f15f4ec44fce0393b045c8c0ce7750a550823f35590c69ba"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/AppKitExtensions.swift",
+			"path": "macos/YENUITests/AppKitExtensions.swift",
+			"sha256": "fa18e333bd4dd90f9f75aecade789c205fdc5e79c645b0b6b1c2c8d8f185cbaf"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyCommandPaletteTests.swift",
+			"path": "macos/YENUITests/GhosttyCommandPaletteTests.swift",
+			"sha256": "0dd5a28f008ed78aba7eb5689f947092cc8d8742a83136cec4394dcd49db8e32"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyCustomConfigCase.swift",
+			"path": "macos/YENUITests/GhosttyCustomConfigCase.swift",
+			"sha256": "8997e4e7ef06cbd3e165ec70ae8d65ab310140e818b177e7e9d753c46c014b42"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyMouseStateTests.swift",
+			"path": "macos/YENUITests/GhosttyMouseStateTests.swift",
+			"sha256": "9bb5b8b72ee790339b41bd98b2652584574e3ad15ad4db15205111696070ba36"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyThemeTests.swift",
+			"path": "macos/YENUITests/GhosttyThemeTests.swift",
+			"sha256": "e2ccfde25c08211319a7a55c41b089644ac1bc03c344c2a36bd929775ce804bf"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyTitlebarTabsUITests.swift",
+			"path": "macos/YENUITests/GhosttyTitlebarTabsUITests.swift",
+			"sha256": "b6fa0c514bc9f54de0dde9f4a013cd9609a28034c3634cb5f6828c4abc3a610d"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyTitleUITests.swift",
+			"path": "macos/YENUITests/GhosttyTitleUITests.swift",
+			"sha256": "0f9b99505ee5acf119666646e3bc68112b3daa5a151d911e58e9012a2b5c2079"
+		},
+		{
+			"host": "yen-app/inherited/macos/YENUITests/GhosttyWindowPositionUITests.swift",
+			"path": "macos/YENUITests/GhosttyWindowPositionUITests.swift",
+			"sha256": "6629a8987f124591286c1227d1c1ea2eaaf2815d61867592488600e9f57dacf7"
+		}
+	],
+	"evidence": "executed",
+	"inputs": [
+		{
+			"path": "scripts/lib/apple-script-action-policy.py",
+			"sha256": "2577f72af637e28d59400aea8704c5935b9d2091a952b10d9739980a9a37927a"
+		},
+		{
+			"path": "scripts/lib/native-fullscreen-helper.py",
+			"sha256": "a37689f8a3d3662e8bebc259901c10b419cd1746d51dab712a9eea2c952aa35f"
+		},
+		{
+			"path": "scripts/lib/overlay-branding.sh",
+			"sha256": "68c907aa307825b2b98b0705e5cd63c5ab4be4f442c04be006ab30b96ebc5df1"
+		},
+		{
+			"path": "scripts/lib/overlay-data/app-delegate-hooks.txt",
+			"sha256": "07f6770e0254330f4f4fcbd775640b5a8fdc13bc9f155c3ff466a8be9d321896"
+		},
+		{
+			"path": "scripts/lib/overlay-data/dependency-urls.sed",
+			"sha256": "ab8030dd149b29f1ad934fb947222153ade38614f14ea98137ae32b0785ba5cb"
+		},
+		{
+			"path": "scripts/lib/overlay-data/menu-shortcut-hooks.txt",
+			"sha256": "1e340817f622fbc7227a05e3ed6f454bb95a6e9c561f88ca9a6e56d1d8c00797"
+		},
+		{
+			"path": "scripts/lib/overlay-data/retired-paths.tsv",
+			"sha256": "ffd7135850754e4adee74e8344bb161394970f325d560838cc6a86c6de6fd93c"
+		},
+		{
+			"path": "scripts/lib/overlay-data/user-urls.sed",
+			"sha256": "362707676a494188bef2ed4e3df410bd791975b95dd89811a6846383f8039a9d"
+		},
+		{
+			"path": "scripts/lib/overlay-files.sh",
+			"sha256": "907a0396ad0e2db8da5d90b4ab00e6a592e12c511934af0a10b5744549c3cfdb"
+		},
+		{
+			"path": "scripts/lib/overlay-patch-preflight.sh",
+			"sha256": "b076c1eb56231cf1480d99348c52f068fbbe787e2e575bebb03e3274eeb81651"
+		},
+		{
+			"path": "scripts/lib/overlay-patch-runtime.sh",
+			"sha256": "ec3667218feadd9b111c127ef2e08e8abbbca6510871b38d35d97d4b9b2e99e6"
+		},
+		{
+			"path": "scripts/lib/overlay-patch-targets.txt",
+			"sha256": "147fdc74f9813a77e996ebe0e8f765fcef844ba53937f6d5c18c1bc7dbbfa619"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/01-branding.sh",
+			"sha256": "ebd9ba9342adf04a3b0d3ea0ec5acc907a7292a32a26299c45478df52d623366"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/02-renames.sh",
+			"sha256": "474bc19a45105b717eaf3cd633574eec2fb764e1e60a833bc77456e20d026d65"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/03-project.sh",
+			"sha256": "1b6fbcb531d74f926eeac5550c987310dad8822c4f5b4a0245dd52975168b1cc"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/04-icons.sh",
+			"sha256": "23d4ea61896a3f00497605b961eb16501db7727e288b1acc430e0db421c2e21b"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/05-emoji.sh",
+			"sha256": "aa4004a49a4009b390d7a36a5207088eea28d0d8b656c77d4047256327c26454"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/06-copy.sh",
+			"sha256": "e14ecbb74e017065dd0def3d1ed892bf7625361fecce1a7851be10f441e77ffa"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/07-patches.sh",
+			"sha256": "c51fcc2fc92b860c002b891bf3e79bcb264a2506f39633dd75dfc988d25b71c4"
+		},
+		{
+			"path": "scripts/lib/overlay-phases/08-verification.sh",
+			"sha256": "795c825f488a36a6a9813d93e5cb3abbc8a9ece7bab790335cc23ee0f727b1e0"
+		},
+		{
+			"path": "scripts/lib/overlay-plist.sh",
+			"sha256": "d0e7fe2085524e6ce5df0c1950ac91f0387579183f15c254e0b43559d5aa9b6e"
+		},
+		{
+			"path": "scripts/lib/overlay-rename-preflight.sh",
+			"sha256": "ff8a3b24c141e768b5206d8b2b2eb83d3d33f25cce15e8c50a3c3adcaba98fd1"
+		},
+		{
+			"path": "scripts/lib/overlay-verification.sh",
+			"sha256": "b8bad7d482465092147e546523d9eb71cc357c867ca17afdd053789d08c82703"
+		},
+		{
+			"path": "scripts/lib/patch-file.py",
+			"sha256": "a84a428ed56d95974153feb1e438c400b06595d574beb29f666342fced49811e"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-resize.new",
+			"sha256": "d1227bfd2297199bb19689a217b63f786fbefa784b966a2e7093905483a6d39d"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-resize.old",
+			"sha256": "84f95b12a74dfffc96490627c5badbfef4076b3e026766aea727873d8fe0ef5a"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-transparency.new",
+			"sha256": "3ea08d7cd12dd20009b4b764562910a9fbffe54c098fec6c70afbc8a3bca4e2a"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-transparency.old",
+			"sha256": "6aa31f9a6597d16b683899b5cc5c02b9488b6ce2c3840748cd4837a9c5dc44ae"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-fullscreen-toggle-guard.new",
+			"sha256": "b5d8b3280f2e40dd8945438ead3a0998989baa5269e4fb1fd8dac3e4607a6e22"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-fullscreen-toggle-guard.old",
+			"sha256": "1ce847bd0d57a40ac788fdc37a4f13da62453956046bdd96bbb818bfba779329"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-visible-resize.new",
+			"sha256": "904b96fcda13587ebd503e763687ad2c9f176c8617aa0903bd0e6ea702965dbf"
+		},
+		{
+			"path": "scripts/lib/patches/base-terminal-visible-resize.old",
+			"sha256": "576348bdb2edabd183a043d72b1ab4cc83464458519af2983cd9d8f1aa7eb11e"
+		},
+		{
+			"path": "scripts/lib/patches/cli-help-action-loop.new",
+			"sha256": "0111550d97f8cbc14c4984ad7ef10941d89cc4e1809f05fe8abc62636779d3b0"
+		},
+		{
+			"path": "scripts/lib/patches/cli-help-action-loop.old",
+			"sha256": "cdfc5664b93c2aee3188b61b9c7e7e0ffe77df5d1716d7886a7cf3adc4a4066a"
+		},
+		{
+			"path": "scripts/lib/patches/cli-help-policy-note.new",
+			"sha256": "701934b532c88c3244f0f252a093653beb1d4a37b100026cb974c5368397afd2"
+		},
+		{
+			"path": "scripts/lib/patches/cli-help-policy-note.old",
+			"sha256": "be1a95a08cbd07b22455cdc1e1f47a569f3e6cf84f3b58f9c18bc696db6426df"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-action-policy-methods.new",
+			"sha256": "7bf9d0b269c926a5ac23aff107f7712a178a0b982cbabe7408ae0736a5793272"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-action-policy-methods.old",
+			"sha256": "91c2cfc3a81813f442b92490b79844aa73ab1dd3d555bd89b67d1b83d7ee929a"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-action-tier-enum.new",
+			"sha256": "333add49f72f553aadc10d4b6af6b3fa5bbce3e47e5235f02df9b513b2803a0c"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-action-tier-enum.old",
+			"sha256": "8ff9f4d679683a8ac8379d2505f410d386f823ca7ed9deded92076ed37f67f00"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-build-config-import.new",
+			"sha256": "48c73c3fb10f0ac995db199dd71b8132f69828828b830f0f62ecd1b01c50a5df"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-build-config-import.old",
+			"sha256": "22b6a2e5357ec592fa0aa6e8768a278a3b899414b2cd7108ddf095487ee67e13"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-run-policy.new",
+			"sha256": "ba6dd59f8aba9d39a4491cb52dee9232a5c02a2d68172acee2060786ec9b31af"
+		},
+		{
+			"path": "scripts/lib/patches/cli-yen-run-policy.old",
+			"sha256": "0381ca4e9595b74903f7531aefaf41b287862adc7a8f46021d44e7d7421fe939"
+		},
+		{
+			"path": "scripts/lib/patches/config-owner-teardown.new",
+			"sha256": "1e796cfc2aac25395349ac139ee13a07a3fae8d036b7224c4f543950bb96f952"
+		},
+		{
+			"path": "scripts/lib/patches/config-owner-teardown.old",
+			"sha256": "268406c0c04005fd9aecaf550adc894aa7e11e2315de4b1d7cd6dac4482ee56c"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-default-test.new",
+			"sha256": "4e1774f7e073e9e448e8c93bfc3497eb8c19eba37170b4ef12ba7c7968711d22"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-default-test.old",
+			"sha256": "39e863f2c730c951aacc4d55a8426c752206cfe68fb0fde7d87d8a786c5fbadc"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-doc.new",
+			"sha256": "d485fbfd04e2c65fa4e21dbefb3d687f847cd9e07f740945341679a52f4597d5"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-doc.old",
+			"sha256": "ce7be555c5acc9c8f2b5521d8d75fcaa8ae879c91cfa01b9e45e22eb2a893707"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-compat-test.new",
+			"sha256": "78077c82c467f8f0be52c0ee16498b29ef17d193d37f921612e91d8f43106349"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-compat-test.old",
+			"sha256": "5dfe0cbd6ed89df9d6ea2b39c2254abf2d7813d6e688cb0c5090e747f609dad4"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-compat.new",
+			"sha256": "c8c1c02b99f7d2d93a614b218d7e76644b0a89294382adf2de87c121b68f242f"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-compat.old",
+			"sha256": "067f78e08b20150382b6825a0a2f4f35261eef2d9b655b2bbfe6228de6920fa3"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-doc.new",
+			"sha256": "b90b90d8d9e5bcc94a62c2cbf3f89a65389afd4327d2152af1ec9a3a008a2e6b"
+		},
+		{
+			"path": "scripts/lib/patches/copy-on-select-true-doc.old",
+			"sha256": "c94dd0dc969699d47afe842ec5c11a4e59ad388491100927793ccefc997f34d4"
+		},
+		{
+			"path": "scripts/lib/patches/directional-split-chord.new",
+			"sha256": "5852e5b0011edfb35185aa414d659f36b83e3d4acb55c6da37e90f6553266489"
+		},
+		{
+			"path": "scripts/lib/patches/directional-split-chord.old",
+			"sha256": "b32a5d64048afdab55a9339d8a09061ca6653a1f4a309132f8abe34de5be87d4"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-app-managed-notification.new",
+			"sha256": "714dd4de550866f17ee0892a966a672dd129449afe2b9b8a51c227b092d7023a"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-app-managed-notification.old",
+			"sha256": "c312b1da2ecb1f030967af63cf156e2252f2a4571a203033c2e09265ee2c667f"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-app-terminal-browser-link.new",
+			"sha256": "e5903f1c4cc6e4b4a3216920ba349bec4fd1c3231c6523c5fa9b51c59ea36180"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-app-terminal-browser-link.old",
+			"sha256": "ad0ffe4ebfdbd6f1641650ed007f8f16c3d1b645dca3c37976560672425f7491"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-package-sendable-retrofit.new",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-package-sendable-retrofit.old",
+			"sha256": "8539d34d95b3e004c580adbd093ec8325d370b530f8d5b13ce0e38a6753b6dea"
+		},
+		{
+			"path": "scripts/lib/patches/hidden-titlebar-effective-fullscreen.new",
+			"sha256": "07452249affd3be7791d6c5c69a1f6f358cc6ab7dde29efe2b486862c6b2c401"
+		},
+		{
+			"path": "scripts/lib/patches/hidden-titlebar-effective-fullscreen.old",
+			"sha256": "f03a9421ae65a6d49ebaa84232dea4aef7d13d83ec8e8e7b6ee8e9cbb1f54d73"
+		},
+		{
+			"path": "scripts/lib/patches/native-onboarding-launch.new",
+			"sha256": "87c94f7351b307c57aef34ac4d4846541c5bf2917946cefd835e8e3843064bb5"
+		},
+		{
+			"path": "scripts/lib/patches/new-terminal-intent-modes.new",
+			"sha256": "16337b6480232ec304f586eb10c7a80448513065a97e0aceb9459eac2d58affc"
+		},
+		{
+			"path": "scripts/lib/patches/new-terminal-intent-modes.old",
+			"sha256": "7952ad58bfae66a14b6030d0a6c0184b3bcc39f254d360ec85cc1b3aae23b337"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-path.new",
+			"sha256": "2cb356ba16904e26e26714543b2411497a83ba483f9744729c86f998fa548c87"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-path.old",
+			"sha256": "70d2d29332dd110247fb65fc8a2a40b5e241a656683d08b3fa7a61f2d7ac5300"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-permissions.new",
+			"sha256": "3bf2d764477a85bc0936c9861b2e2396d7860c22ec73d83e72058dc4ed23e0b6"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-permissions.old",
+			"sha256": "5a2933260bb57174843d1b5262c5d449aa75e0c19962f4734c8554692c081eb9"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-retention.new",
+			"sha256": "0193b40e8b722c59eaf4c6b912ee81c9c516f8f817d6b7849dd05673a40f3e3b"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-retention.old",
+			"sha256": "3bf2d764477a85bc0936c9861b2e2396d7860c22ec73d83e72058dc4ed23e0b6"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-temp-root.new",
+			"sha256": "c8fc0c74146139378b0917b887978673ecadec4464116fbbf2609f8f6ea192af"
+		},
+		{
+			"path": "scripts/lib/patches/opinionated-clipboard-image-temp-root.old",
+			"sha256": "0f022dc25dbb9ad0db60f53e8202b50f7edb34f93f677d900c6e7bf8d709a348"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-focus.new",
+			"sha256": "ba7ae0aead6cc3c6e6702a550f1eee85fa9ad1f788d017318e66969ae5d573d6"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-focus.old",
+			"sha256": "a47498edd5166162fedecde077dab7b54a53a5708facfcca75fbcd526ea193d2"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-grab-handle-value.new",
+			"sha256": "8971cb43b39b54ff573b3f1b4697893f52ca07fc11de7223e898f2e68a54fed7"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-grab-handle-value.old",
+			"sha256": "6d4d73ec1e6b83fc8dbe93d69df5a91957e8bb58b1bc919c5f139266aee63010"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-grab-handle.new",
+			"sha256": "60bfe1c8c8f43b054dded049291c6632bde1d396fa9f5338bf46bde9052f1550"
+		},
+		{
+			"path": "scripts/lib/patches/pane-header-grab-handle.old",
+			"sha256": "9198877826c4008d8dd975894bd4be11d35e63467360f22056e0bd5849fd0fd5"
+		},
+		{
+			"path": "scripts/lib/patches/pane-tab-icons.new",
+			"sha256": "835560793bbdeebe7cb943dded58e86f2de5a587e2ba9cd1c1dcc1e3ba3db7db"
+		},
+		{
+			"path": "scripts/lib/patches/pane-tab-icons.old",
+			"sha256": "265f5c708417fddf0073cf457ead129bef8885768e3e2017f270c2e2b82c9753"
+		},
+		{
+			"path": "scripts/lib/patches/paste-selection-validation.new",
+			"sha256": "f088c7db3a96d343ae553c2076c8628b185fa346eb229c5ea9f3d85d3399bb4e"
+		},
+		{
+			"path": "scripts/lib/patches/paste-selection-validation.old",
+			"sha256": "710d19465feff2b77029acf2245a0d95122605dc16639d8adf895588eae6dd18"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-selector-pre-fixed-git-drawer.old",
+			"sha256": "f410f71ffcdb9b199d47e1571ea65123c766043f5f8b552f36182c2ae68c3633"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-selector.new",
+			"sha256": "b4e719eecc57757d6cfb52d481481a474ae31d28f39e36190fc7d3ff9ba72402"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-selector.old",
+			"sha256": "e0277db97b24417d6f6aae24b7b2f9afc80b0dba61765dfad73c240edd56ac9a"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-shortcut-pre-fixed-git-drawer.old",
+			"sha256": "1287a158a02a0e72bf170e07b87ca5971e917a6d061970409a728e5e354de61b"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-shortcut.new",
+			"sha256": "ace368187457b15227d3023116bdadefeac5a8275759c6405c351e8ab22bbaed"
+		},
+		{
+			"path": "scripts/lib/patches/performable-clipboard-shortcut.old",
+			"sha256": "dbf25d0c6cf705c03823167e56880dc8744edd835567fc1b1f777bec497eb528"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-close.new",
+			"sha256": "406ff5669d5def40532076562547f41e82ed468529846e1d8853922f97615031"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-close.old",
+			"sha256": "fc04f1ebe2860cf7d842eb4e4dd7dc844a9e5a91ce0cb52d201f4334a120349d"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-exec.new",
+			"sha256": "2a3670e37bbe84a8e53fb4e9be69474d937d4393fdf88a7bba122051177938e5"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-exec.old",
+			"sha256": "dd7fa1aab77dcf64216fed8b6d44367cabe1f9baa1de15778cebb9bc9b3d0428"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-prepare-call.new",
+			"sha256": "40989bc898d2902a6aeccc2422d7d61a83f9d637b45896bec71ce66ebb0c7cdd"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-prepare-call.old",
+			"sha256": "160cfdaee5c9336890ac545ad000541484cc4cb4556758e4b3ef2fa2766fe44c"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-prepare.new",
+			"sha256": "73a0839a873d727dcb3e657bccc7d44f13dbbee1eb5d3b75b22dea3855e0d78b"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-prepare.old",
+			"sha256": "0e6a4a700a10e154e31a30bb5f7513984e3f189370a99abad9774393dea06241"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-subprocess-field.new",
+			"sha256": "abaa77ea00a2e3938814ecf86970d81290e538e0bcb173fbc28b983b0d771c2e"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-subprocess-field.old",
+			"sha256": "b50c39b33be2ee5a5e8c9d776d8bd03f934231396891858083103042cd4621ca"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-subprocess-return.new",
+			"sha256": "0af7fd1ccc89a8fa6d2a29439cf1255b59ef9bd1ee42b2464a90917807b5098c"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-subprocess-return.old",
+			"sha256": "bb217105b9fe1ad858dd4204ae61890311e545b7926f9f7982599f5c4fd54d4f"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-termios-poll.new",
+			"sha256": "8d8745bb34ffaec6041f38d052fea2770e3daf8679f3649c0c62596130295494"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-termios-poll.old",
+			"sha256": "906f33e9db8c400c11754ca38a3bba841be7807b35cd920891ee5ed329b5b3fb"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-threaddata-field.new",
+			"sha256": "fd0e53d2d74ba4aed95409f83910f79dbedbdc361a5a39d436e5b94122d35d5b"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-threaddata-field.old",
+			"sha256": "71e4ffb4da58231b6b3066707d6851912f56f52c6e4af81f58a08e7f244f3e6c"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-threaddata-init.new",
+			"sha256": "69abf18b2983619546ee66ba6a6dac063c0f7949fa3c637ef9fe5eb66587a06c"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-threaddata-init.old",
+			"sha256": "771ef52ff28e90b4913305e9523dfaffe0608d8ca704186e33c48b3d3be8423e"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-tree-leave.new",
+			"sha256": "94dc057a5a9ead844e958ff9b598099ca77a910b9cee7aff874e38b4e79dae3a"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-tree-leave.old",
+			"sha256": "81d540a487d46c965b9c8df9f910a82565f6349979c0b0f0196af87955f99cda"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-window-close.new",
+			"sha256": "bfe8f6256006daaa6a528e1ae45f44c5ff2dae2762d8b09a33b5d5739e3e5e0a"
+		},
+		{
+			"path": "scripts/lib/patches/persistent-session-window-close.old",
+			"sha256": "25dfa5b4f1e1100f507058de67ed387ef02c6624cd2c9f9b6d9064a66e9a5d1e"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-doc.new",
+			"sha256": "dd73a5cbd15cc0c9ab389142c4989a9173c2e668b944c8be7ab2ab99e8c86dee"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-doc.old",
+			"sha256": "13f59ed2c8762e24f500d8b1873ee1aba9bec87e8c346777d5c8a67d72a28992"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-shared-motion-in.new",
+			"sha256": "855de6590147fe73d5921d2491255d3578aac1cfba916835b66d8acd39151455"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-shared-motion-in.old",
+			"sha256": "2c5e531919fbdb772deaa9fa6982aa26e52b28f6d8e78c0b5cba7dd3d625a30d"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-shared-motion-out.new",
+			"sha256": "be40236797760101cc5c1a07c81dec0e0f510bf20b85e2c012540048d71faf6a"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal-shared-motion-out.old",
+			"sha256": "94a074f9211be25589208244412a823e45a35fa862636c78b8e7b0b6ce8b1f74"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal.new",
+			"sha256": "7aef060286f679f84b26ee6a210293c8ea7da2105e7cc46bde091698c5b55c61"
+		},
+		{
+			"path": "scripts/lib/patches/quick-terminal.old",
+			"sha256": "d4c817d229dbe483179ab81e7a2c2fe1928e3297e46792efd518f7e18849aa60"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-close-confirm-pane.new",
+			"sha256": "7f47cfde1cbd2ec85ceadb2742778e3dea629ef806802a45b9770248ea63ffcc"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-close-confirm-pane.old",
+			"sha256": "12b2274dc541acb200cb48a5cd3a1e9d8116e6f69db7f1b32566b84316cba00d"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-close-confirm.new",
+			"sha256": "af391965cf6dcfdbd5692bc58f4466a79278589aa29a303aee7e6405eda992c9"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-close-confirm.old",
+			"sha256": "6d12bd1991d99dcc1a069df6be620374346a9f39bd5be8ce46a50d18bfb95418"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-tab-title-override.new",
+			"sha256": "023b308c8d30d08c09652f0a68eeb6de9c9e69775a36c9a1e183ad8ea84570b2"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-tab-title-override.old",
+			"sha256": "64ce8c426362afcf89806116e076d8202df0ab7fd4eacd1d1ea92ab0f6a9991c"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-tab-title.new",
+			"sha256": "feaa0fdfd4c2bb00d37398629687cfe151b65eb90d061be853ca1ffb1d12cc54"
+		},
+		{
+			"path": "scripts/lib/patches/remote-pane-tab-title.old",
+			"sha256": "b4563af0d6073c4e2cf2ca5d44221940723e6215752929708d60abbd2185db9a"
+		},
+		{
+			"path": "scripts/lib/patches/remove-scroll-pocket-observer.new",
+			"sha256": "0692a2ac22007fe6f00636d1dd69c9779c4632fb11729b44295b34d440da8544"
+		},
+		{
+			"path": "scripts/lib/patches/remove-scroll-pocket-observer.old",
+			"sha256": "d691fbf92f85c4ca31238ad4cb53fbd579c0e0be1a7836d37ba40c0fb890db38"
+		},
+		{
+			"path": "scripts/lib/patches/right-click-context-select-stale.old",
+			"sha256": "6ab2550f5b9e7ac0738b93ff696de0f84dec18f3b0ff6370ccf40587a93d30a2"
+		},
+		{
+			"path": "scripts/lib/patches/right-click-context-select.new",
+			"sha256": "f9aa061b9ac7956d40704100bf76acfdbf390c4108441cf1dbc44d35794a3356"
+		},
+		{
+			"path": "scripts/lib/patches/right-click-context-select.old",
+			"sha256": "3a8323a4e1b5dcaec6a793ff9fceb161a2945182683dcb54bf8c672436284daf"
+		},
+		{
+			"path": "scripts/lib/patches/runtime-padding.new",
+			"sha256": "ecbd3c4a3e9a2378428d6a5322c8a9e32ec2c30989a79855f919595be8c60974"
+		},
+		{
+			"path": "scripts/lib/patches/runtime-padding.old",
+			"sha256": "ac60d69a8422f4d48ec6647425e5344120cbfc3cdf49660fc8c4e0a0d2feffef"
+		},
+		{
+			"path": "scripts/lib/patches/selection-repaint.new",
+			"sha256": "ecd6b19a92b956687d2a4a7103b70d415b2339f34a5188f22d26bbb3e70794e9"
+		},
+		{
+			"path": "scripts/lib/patches/selection-repaint.old",
+			"sha256": "0718b70c25d2c81b3d2baa23b2248aae6519e9c3d77b4d2fccf4feb8b87bce7a"
+		},
+		{
+			"path": "scripts/lib/patches/shift-enter.new",
+			"sha256": "47474bf669f56195a66f9adcb4c6bd095c7dd8fac3f2da4bbce89d5dca70663b"
+		},
+		{
+			"path": "scripts/lib/patches/shift-enter.old",
+			"sha256": "4365ebeb0dbc76dfe6ca07d41e127d083017405b6cdf4aaa34ef3c1a0fd7c777"
+		},
+		{
+			"path": "scripts/lib/patches/sparkle-acknowledge-retry.new",
+			"sha256": "91bab2f04bef1a8fde1a92bab092f3ae9edd62696438abdff2bc34dd4021a53f"
+		},
+		{
+			"path": "scripts/lib/patches/sparkle-acknowledge-retry.old",
+			"sha256": "b249ce2594903c60c556f9a6f9a92556834e8aafb564c68e5730a0a74e9e79d7"
+		},
+		{
+			"path": "scripts/lib/patches/split-focus-hit-test.new",
+			"sha256": "cf470d02c6ed1dcbe74f9354b2c86e070c85d3e1e54250e560de02c020dc567e"
+		},
+		{
+			"path": "scripts/lib/patches/split-focus-hit-test.old",
+			"sha256": "44dc13bf09668da901baf5aaebaeb13ff7c4960c4f2f2d9a102b0dae07c83b79"
+		},
+		{
+			"path": "scripts/lib/patches/surface-route-environment-helper.new",
+			"sha256": "66dee72cedbc72e9cc7b019fe22f604f36d49a3e1d4d38619ce2608af9962119"
+		},
+		{
+			"path": "scripts/lib/patches/surface-route-environment-helper.old",
+			"sha256": "49b33ea5a809afbe54cadd05f63cd4d6a00ecae4f21c812e63047df870539224"
+		},
+		{
+			"path": "scripts/lib/patches/surface-route-stamp.new",
+			"sha256": "c7acad03929bacf930f8e06a935f34957b1203c9e9cd67e3578ab50ac4b30255"
+		},
+		{
+			"path": "scripts/lib/patches/surface-route-stamp.old",
+			"sha256": "eb039bb3e017b36a182056130e966360317565517197d40426afa4369cfa775e"
+		},
+		{
+			"path": "scripts/lib/patches/surface-view-appkit-notification-callback.new",
+			"sha256": "23aeb158e93999765761e2ea56a1dd2dd4b7cc13b06d31b3d978eb826b197a8b"
+		},
+		{
+			"path": "scripts/lib/patches/surface-view-appkit-notification-callback.old",
+			"sha256": "7161120d32fd370c3eee8e8e80ed6a67cb8947103cc76153bc27f8c74b7b0da2"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-parent-effective-fullscreen.new",
+			"sha256": "4f79e487aeb8fdfb0126472272526b1453f1b10141edce598cba27800be2de4c"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-parent-effective-fullscreen.old",
+			"sha256": "8e9782d7005a3fc17e96db66b897e094b6161059ca9d127496252344a8b3ed31"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-resize-window-fullscreen.new",
+			"sha256": "6e2402052cb47e88ea1232e6c3b0437c40f6484d327b4f1143e180b32e5d6e94"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-resize-window-fullscreen.old",
+			"sha256": "e6ff8920ef9ef4f33a69b1db44f71224d8b0af84162001f3f16ee8fea59f33e6"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-toggle-fullscreen.new",
+			"sha256": "e06d95be9d1498bb1d6029487ea1fade52828aed7d39a08e53935bf79bbdcac3"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-toggle-fullscreen.old",
+			"sha256": "83dd84292c73cf3d566a11ad1114568443a7fae3862ac2a9079f591cac283a18"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-effective-fullscreen.new",
+			"sha256": "ca525b1b8b23abea2622cf62e4da14b6e43bc5000ad2cc08dd32091b772711a5"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-effective-fullscreen.old",
+			"sha256": "af42158cc48e8e6de11b3f3b8c494cb32c0fb2e6efb37e9b6a7a6445f91ea1f5"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen-basic.new",
+			"sha256": "474fd541b2924d3dd7a8d402f23da5c556fd5b90bc191772152283aeb3747719"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen-basic.old",
+			"sha256": "f367cbfeba92d5df25b18f43efe41d997c08427f823acbef4622d4a09a4eba69"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen-continuation.new",
+			"sha256": "a6de2abf93c9df52935a366ae6995c9483579dc318c0192eb7b5569cb91d401f"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen-continuation.old",
+			"sha256": "ca5f5419d2439be83472ee7fd91fe73981648fce1d9d6c9fc9d44e8fc1338d87"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen.new",
+			"sha256": "9ec5160ccbde89c35df4b2e2cc1aa4c105138f6cdc0d326ba78baefc9d821d0f"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-controller-window-not-effective-fullscreen.old",
+			"sha256": "dfb9f60d3eb18864f504b27e93a7f3f67b028d922c7e0d01b57c64443181528c"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-resign-key-focus.new",
+			"sha256": "a662bf85d62390cc7bbde0674d6684e3fe98bad3796ec67a79d7f0290d5ecbda"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-resign-key-focus.old",
+			"sha256": "689dde84f4f0ecb1623499b92b6e9e5779c6effc5d6f0a287f0234df61ae9636"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-title-override-restorable.new",
+			"sha256": "6db3097ecbd558fce1c22d879cf1d178613d52e2c97af95bb79ddabc7a60610d"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-title-override-restorable.old",
+			"sha256": "6b4d925fe8484be4b90ac3b83bbb3f1ec3d5e07de36626c16e9b6248e3bcf166"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-window-effective-fullscreen.new",
+			"sha256": "c81c8945fa39c040f921275a743484c97220513fb7b4528f402bd11b84443dc5"
+		},
+		{
+			"path": "scripts/lib/patches/terminal-window-effective-fullscreen.old",
+			"sha256": "21b94d03d3bd9281aa7e968dd711e7ea548add6decc0efe8e8f4f07a7d1da7a7"
+		},
+		{
+			"path": "scripts/lib/patches/undo-timeout-default.new",
+			"sha256": "0060bba828b69d15ebca89a86c2a4156bd51913e76cae7ef0beaf4787350c52f"
+		},
+		{
+			"path": "scripts/lib/patches/undo-timeout-default.old",
+			"sha256": "e6ae55ffda0ac0f0f53c13a053fdbb7874a749b698989d391c189e9a38304d17"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-tahoe-2.new",
+			"sha256": "b843e05b28fef644569beb6aa58ad42d2be7c7eb03e5a07cbc6edf73c2fb8be6"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-tahoe-2.old",
+			"sha256": "655c0fb237fff76a35929a5af653e3048f653a2fd86d649b4bed93eb7169e42b"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-tahoe.new",
+			"sha256": "537870a2a4f16c7ca1019e6a5080505b77d30a766446d57e7685ef4f9ebdb856"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-tahoe.old",
+			"sha256": "6457458f959194651f1edeea3546bc9242fb5834031d9b21a3e0338d25ef8b26"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-ventura-2.new",
+			"sha256": "766bc1dca1cec50801e204e6f75b368fe44d9f45571cc2662379f80a990d9b02"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-ventura-2.old",
+			"sha256": "f3e8c8feff15128f30457a4c5e9fb4949f5303aa7f846c9a8ea5b8628fda10a3"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-ventura.new",
+			"sha256": "537870a2a4f16c7ca1019e6a5080505b77d30a766446d57e7685ef4f9ebdb856"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-tabs-ventura.old",
+			"sha256": "6457458f959194651f1edeea3546bc9242fb5834031d9b21a3e0338d25ef8b26"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-titlebar-default-2.new",
+			"sha256": "1c65cd8b9af530a30219d4609cac09c2dc969e2291f555d8bc098ba52787b3ee"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-titlebar-default-2.old",
+			"sha256": "58b9431bbb2e78328ad407f18df1110df419294a8831509e9091d9f6c4ef1578"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-titlebar-default.new",
+			"sha256": "cdef5aea297ba98a728bbdac1759341e4ef2658223c5f8a8782df6980b116139"
+		},
+		{
+			"path": "scripts/lib/patches/workspace-titlebar-default.old",
+			"sha256": "83fa78ea7d7274cec8d9acf55924a6f75c974436b548609371548fbc208bbe6d"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-append-env.new",
+			"sha256": "7a3626307de76204297686af54e19f43e5c053d3fe1179231dad606918dda73f"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-append-env.old",
+			"sha256": "635f264f19979acc0952415a9d6e869fd2d5fea3e1add12ce78cd6c594245fd5"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-comment.new",
+			"sha256": "82bcc929c6431ad5537667eb31e878cb060b1c58136a838807fd49391ee7f25f"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-comment.old",
+			"sha256": "dbc18a2b4519337009c9fcd7edde18ca332f118a498793bf97a0cead24ff094c"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-path-entry.new",
+			"sha256": "7a7a40c217e2c1d4b4ace90afc072c23931c6ebe763b30f075c7dae148fab282"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-path-entry.old",
+			"sha256": "cb44ff328769c2a24777dfee373bb2b489ca512dc14b36170edc10cd11e81a4e"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-put-path.new",
+			"sha256": "9a8479424e164a55ce9b841f2a751b318a32366288937f8fe0a580e9999bcd11"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir-put-path.old",
+			"sha256": "dce4d2d9400a55a938e698bf6ae1e14afcf31c982c46fc87b8fc71cf137c08f4"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir.new",
+			"sha256": "493e67b078eadc5822c1161e0e24d636e8acfd822aed7ddc702a031a254035bf"
+		},
+		{
+			"path": "scripts/lib/patches/yen-bin-dir.old",
+			"sha256": "377479da5f62950bbc0920aae6f0391120ed290deea424434d79e6477abe64b1"
+		},
+		{
+			"path": "scripts/lib/python-utils.sh",
+			"sha256": "87efd25636f0c9971bd8659dff2d018872e0be2f975ad11d588867a8cb7e1c0f"
+		},
+		{
+			"path": "scripts/lib/remove-wrapper-sendable.py",
+			"sha256": "4b9bb9cb8d2052e0ad9093fb250b99f4a50f0e18f44e09688bb5092f9f1dff2f"
+		},
+		{
+			"path": "scripts/lib/rewrite-pbxproj-membership-exclusions.py",
+			"sha256": "9e17673fca0f124ccf715b13225bd679f650b7c93bd5c1d5bb3d703d2ed2f7f9"
+		},
+		{
+			"path": "scripts/lib/sparkle-runtime-floor.sh",
+			"sha256": "4d9f992d4e7d016dc3ba18ce16fdfdd5bd0422f12c67f4f933d4ea060cb79967"
+		},
+		{
+			"path": "yen-terminal/.ghostty-baseline",
+			"sha256": "fda34e2b96a2507306a6b94af45714252780f08fe01792df4b029aba5969ce96"
+		},
+		{
+			"path": "yen-terminal/VENDOR_INFO.txt",
+			"sha256": "8efcc6754af2ca5f1e3952f5a528d67e086112af49645ac42c2ef3adb2be14a0"
+		},
+		{
+			"path": "yen-terminal/apply-overlays.sh",
+			"sha256": "8d2bf752e5be5042cd9a9928f6a39f0b2c05784ecada1767421af3a4f7b7fa25"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/YEN.png",
+			"sha256": "5628f2ed840ea9868374202a9f00e29b95712a049b21e39510fe81dc93210f06"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/YENMenuMark.svg",
+			"sha256": "32755ff9e678c8cf3ef1eb1332693e1306970cb2dc4bca73ba5c9f309200c969"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/Yen.icns",
+			"sha256": "6527d03bba78a2db62d732e14715106c9f557a6db6b667eb576d2fbaf41776ed"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon.json",
+			"sha256": "3064ea5f76986c95fc00f1895ac8ec7c6d24659560bb0df4052fd636d82abccb"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_1024.png",
+			"sha256": "5628f2ed840ea9868374202a9f00e29b95712a049b21e39510fe81dc93210f06"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_1024@2x.png",
+			"sha256": "5628f2ed840ea9868374202a9f00e29b95712a049b21e39510fe81dc93210f06"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_128.png",
+			"sha256": "07b2c8dcc1a2fcf29c5c74f6688f6f6075ef7d29d1eb3ea261695d33daeefc85"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_128@2x.png",
+			"sha256": "5f84aec4af5a9e9da5312799a2ba41abcb11fbf7dba1288e8c17446ad375748e"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_16.png",
+			"sha256": "13231c8c45b427a7c611e597b995c9090faa4b4c6c10bb7936fa11d0ef80627f"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_16@2x.png",
+			"sha256": "552bafe7b3d22c76ad9179a7a29b1b7487c58e1dbc71e9c8aa8cb2b3d8596347"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_256.png",
+			"sha256": "5f84aec4af5a9e9da5312799a2ba41abcb11fbf7dba1288e8c17446ad375748e"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_256@2x.png",
+			"sha256": "427d6e5b42707d53f5ed4b5caa910ae86b3abeb0e78c5363c27b6942c9a94b7b"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_32.png",
+			"sha256": "552bafe7b3d22c76ad9179a7a29b1b7487c58e1dbc71e9c8aa8cb2b3d8596347"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_32@2x.png",
+			"sha256": "1fa66460357249dd102027be228ba190a1f833bf54bd86fac7e02e1687dfd725"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_512.png",
+			"sha256": "427d6e5b42707d53f5ed4b5caa910ae86b3abeb0e78c5363c27b6942c9a94b7b"
+		},
+		{
+			"path": "yen-terminal/customizations/icons/icon_512@2x.png",
+			"sha256": "5628f2ed840ea9868374202a9f00e29b95712a049b21e39510fe81dc93210f06"
+		}
+	],
+	"reads": "Each patched copy under yen-app/inherited, and each input of the patch pipeline that generates the reference's copy at build time.",
+	"written_when": "bun scripts/rebuild/48-two-pipelines.ts --lock, with the generated tree, after every copy equals the generated file."
+}

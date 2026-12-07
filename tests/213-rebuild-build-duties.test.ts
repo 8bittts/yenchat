@@ -20,6 +20,7 @@ import {
 	proofFindings,
 } from "../scripts/rebuild/47-path-gates";
 import {
+	classChecks,
 	PIPELINES_RECORD,
 	statement,
 } from "../scripts/rebuild/48-two-pipelines";
@@ -29,6 +30,7 @@ import {
 	fromOverlaySites,
 	type PdgInput,
 } from "../scripts/rebuild/lib/duty-gates";
+import { PATCH_LOCK, repoFiles } from "../scripts/rebuild/lib/duty-holds";
 import { DUTIES, REQUIRED_KEYS } from "../scripts/rebuild/lib/duty-ledger";
 import {
 	buildLedger,
@@ -107,7 +109,7 @@ describe("committed sets match their generators", () => {
 	});
 
 	test("two-pipelines record", () => {
-		const { record, fatal } = statement(src);
+		const { record, fatal } = statement(src, classChecks(repoFiles(ROOT)));
 		expect(fatal).toEqual([]);
 		expect(text(PIPELINES_RECORD)).toBe(canonicalJson(record));
 	});
@@ -307,6 +309,14 @@ describe("two-pipeline statement", () => {
 		expect(fatal.every((f) => f.includes("|cite|"))).toBe(true);
 	});
 
+	test("a class check finding fails the statement", () => {
+		const { fatal } = statement(src, {
+			findings: ["patched-file|lock|fixture"],
+			receipts: {},
+		});
+		expect(fatal).toEqual(["patched-file|lock|fixture"]);
+	});
+
 	test("every statement about the tracked project is marked", () => {
 		const record = JSON.parse(text(PIPELINES_RECORD));
 		expect(record.public_releases.pipeline).toBe("reference");
@@ -324,12 +334,14 @@ describe("committed build-responsibility files carry no private data", () => {
 		PDG_FILE,
 		PDG_RECORD,
 		PIPELINES_RECORD,
+		PATCH_LOCK,
 		"scripts/rebuild/46-build-duties.ts",
 		"scripts/rebuild/47-path-gates.ts",
 		"scripts/rebuild/48-two-pipelines.ts",
 		"scripts/rebuild/lib/duty-branch.ts",
 		"scripts/rebuild/lib/duty-gate-rules.ts",
 		"scripts/rebuild/lib/duty-gates.ts",
+		"scripts/rebuild/lib/duty-holds.ts",
 		"scripts/rebuild/lib/duty-ledger.ts",
 		"scripts/rebuild/lib/duty-model.ts",
 		"scripts/rebuild/lib/duty-negative-rules.ts",
@@ -341,6 +353,7 @@ describe("committed build-responsibility files carry no private data", () => {
 		"scripts/rebuild/lib/duty-unit.ts",
 		"tests/213-rebuild-build-duties.test.ts",
 		"tests/222-rebuild-moving-gate-negatives.test.ts",
+		"tests/223-rebuild-two-pipeline-holds.test.ts",
 	];
 	const context = machinePrivacyContext();
 	for (const file of files)

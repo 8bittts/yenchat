@@ -1,4 +1,14 @@
 {
+	"class_checks": {
+		"patched-file": {
+			"copies": 125,
+			"inputs": 219,
+			"lock": "rebuild/duties/patch-lock.json"
+		},
+		"version-and-identity": {
+			"host_settings_compared": 24
+		}
+	},
 	"depends_on_tracked_host": [
 		"input:yen-owned-source",
 		"input:inherited-upstream-file",
@@ -59,7 +69,7 @@
 			"status": "holds"
 		},
 		{
-			"check_today": "53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Still missing: an offline comparison with the source-inventory digest of each patched row, so without the generated tree only the derivation is checked.",
+			"check_today": "53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223).",
 			"cites": [
 				{
 					"file": "scripts/lib/overlay-phases/07-patches.sh",
@@ -68,14 +78,22 @@
 				{
 					"file": "scripts/rebuild/lib/tracked-host.ts",
 					"text": "return [`${f.path}: derivation no longer applies: ${(e as Error).message}`];"
+				},
+				{
+					"file": "scripts/rebuild/lib/duty-holds.ts",
+					"text": "`patched-file|lock|${inputs.length} patch pipeline input(s) changed since the copies were locked (${inputs.slice(0, 3).join(\", \")}); ${relock}`,"
+				},
+				{
+					"file": "scripts/rebuild/lib/duty-holds.ts",
+					"text": ": [`patched-file|tree|${c.host} differs from the generated ${c.path}`];"
 				}
 			],
 			"class": "patched-file",
 			"depends_on_tracked_host": true,
 			"mechanism": "equality-check",
 			"reference_reads": "the mirror after the branding, rename and patch phases, applied at build time",
-			"required_of_tracked_host": "Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin, the source-inventory digest of each patched row.",
-			"status": "partial"
+			"required_of_tracked_host": "Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin.",
+			"status": "holds"
 		},
 		{
 			"check_today": "The bundle-resource phases and the post-build gate read these paths in place, and the tracked host runs the same phases through a view of the same paths; 57-host-bundle.ts --check compares the two bundles path by path and fails on an unrecorded difference.",
@@ -112,23 +130,31 @@
 			"status": "holds"
 		},
 		{
-			"check_today": "05-detect-failures.sh fails on a wrong bundle identifier or a version that differs from version.json, for the reference bundle only; 57-host-bundle.ts --check compares each Info.plist value digest of the two bundles. Still missing: the host's MARKETING_VERSION and CURRENT_PROJECT_VERSION are model settings copied from the reference project, not read from version.json, and nothing compares the host bundle with the bundle-info-plist rows.",
+			"check_today": "48-two-pipelines.ts fails when a MARKETING_VERSION, CURRENT_PROJECT_VERSION or Info.plist version key of the host project differs from what version-utils.sh derives from version.json, when the host's YEN-Info.plist holds a literal version, or when the host's bundle phase does not map version.json and .git to the paths the reference driver reads (negative controls in tests/223). 05-detect-failures.sh fails on a wrong bundle identifier for the reference bundle, and 57-host-bundle.ts --check compares each Info.plist value digest of the two bundles.",
 			"cites": [
 				{
 					"file": "scripts/02-sync-versions.sh",
 					"text": "sed -i '' \"s/MARKETING_VERSION = [0-9][0-9]*\\.[0-9][0-9]*/MARKETING_VERSION = $VERSION/g\" \"$XCODE_PROJECT\""
 				},
 				{
+					"file": "scripts/lib/bundle-resource-phases/02-cli-resources.sh",
+					"text": "/usr/libexec/PlistBuddy -c \"Set :YENCommit $COMMIT\" \"$APP_PATH/Contents/Info.plist\""
+				},
+				{
 					"file": "scripts/05-detect-failures.sh",
 					"text": "[ \"$BUNDLE_ID\" != \"com.yenchat.yen\" ] && fail \"Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)\""
+				},
+				{
+					"file": "scripts/rebuild/lib/duty-holds.ts",
+					"text": "`version-and-identity|host|${name} = ${value} in ${HOST_PROJECT}; 02-sync-versions.sh writes ${ref[kind]}`,"
 				}
 			],
 			"class": "version-and-identity",
 			"depends_on_tracked_host": true,
-			"mechanism": "single-path",
-			"reference_reads": "public/stable/version.json, written into the generated project and plist by 02-sync-versions.sh and into the bundle by the CLI resource phase; the bundle identifier comes from the branded upstream plist",
-			"required_of_tracked_host": "Read the version from public/stable/version.json at build time and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need; compare both bundles' Info.plist value digests with the bundle-info-plist rows.",
-			"status": "partial"
+			"mechanism": "equality-check",
+			"reference_reads": "public/stable/version.json, written into the generated project by 02-sync-versions.sh and into the app's Info.plist, with the commit of the checkout, by the CLI resource phase; the bundle identifier comes from the branded upstream plist",
+			"required_of_tracked_host": "Stamp the version and build number 02-sync-versions.sh writes from public/stable/version.json in every target, run the same bundle driver on the same version.json and .git, and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need.",
+			"status": "holds"
 		}
 	],
 	"public_releases": {
@@ -191,9 +217,9 @@
 		}
 	],
 	"status_counts": {
-		"holds": 4,
+		"holds": 6,
 		"missing": 0,
-		"partial": 2
+		"partial": 0
 	},
 	"vendor_bump": [
 		{

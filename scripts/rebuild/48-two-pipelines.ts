@@ -5,13 +5,37 @@
 // citation resolves to exactly one line of a tracked file, or the run fails; a step
 // that cites nothing must depend on the tracked host.
 //
+// Two classes hold only while their check passes on every run: the patch
+// lock (patched files) and the version comparison (version and identity),
+// both in `duty-holds.ts`; a finding fails the run.
+//
 // Usage: bun scripts/rebuild/48-two-pipelines.ts [--check]
+//        bun scripts/rebuild/48-two-pipelines.ts --lock
+//
+// --lock needs the generated tree: it writes rebuild/duties/patch-lock.json
+// only when every patched copy equals the file the reference pipeline
+// generated.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
-import { type Cite, type DutySource, resolveCite } from "./lib/duty-model";
+import {
+	lockBody,
+	lockText,
+	PATCH_LOCK,
+	patchedFindings,
+	type RepoFiles,
+	repoFiles,
+	treeFindings,
+	versionFindings,
+} from "./lib/duty-holds";
+import {
+	type Cite,
+	type DutySource,
+	MIRROR,
+	resolveCite,
+} from "./lib/duty-model";
 import {
 	INPUT_CLASSES,
 	PUBLIC_RELEASES,
@@ -59,11 +83,38 @@ function steps(list: Step[], src: DutySource, fatal: string[], where: string) {
 	});
 }
 
-export function statement(src: DutySource): {
+/** The checks two classes hold on; their findings fail the run. */
+export function classChecks(rf: RepoFiles): {
+	findings: string[];
+	receipts: Record<string, unknown>;
+} {
+	const lock = lockBody(rf);
+	const patched = patchedFindings(rf);
+	const version = versionFindings(rf);
+	return {
+		findings: [...patched, ...version.findings],
+		receipts: {
+			"patched-file": {
+				copies: (lock.body.copies as unknown[]).length,
+				inputs: (lock.body.inputs as unknown[]).length,
+				lock: PATCH_LOCK,
+			},
+			"version-and-identity": version.receipt,
+		},
+	};
+}
+
+export function statement(
+	src: DutySource,
+	checks: { findings: string[]; receipts: Record<string, unknown> } = {
+		findings: [],
+		receipts: {},
+	},
+): {
 	record: Record<string, unknown>;
 	fatal: string[];
 } {
-	const fatal: string[] = [];
+	const fatal: string[] = [...checks.findings];
 	const names = INPUT_CLASSES.map((c) => c.class);
 	for (const name of REQUIRED_CLASSES)
 		if (!names.includes(name))
@@ -76,6 +127,7 @@ export function statement(src: DutySource): {
 		return { ...c, cites: cites(c.cites, src, fatal, c.class) };
 	});
 	const record = {
+		class_checks: checks.receipts,
 		depends_on_tracked_host: [
 			...classes
 				.filter((c) => c.depends_on_tracked_host)
@@ -105,8 +157,27 @@ export function statement(src: DutySource): {
 	return { record, fatal };
 }
 
+function lock(): void {
+	const rf = repoFiles(REPO_ROOT);
+	const { body, findings } = lockBody(rf);
+	const fatal = [...findings, ...treeFindings(rf, join(REPO_ROOT, MIRROR))];
+	for (const f of fatal) console.log(`FAIL|${f}`);
+	if (fatal.length > 0) process.exit(1);
+	writeChecked(PATCH_LOCK, lockText(body));
+	console.log(
+		`RAN|patch-lock|inputs=${(body.inputs as unknown[]).length} copies=${(body.copies as unknown[]).length} tree=compared`,
+	);
+}
+
 function main(): void {
-	const { record, fatal } = statement(repoSource(REPO_ROOT));
+	if (process.argv.includes("--lock")) {
+		lock();
+		return;
+	}
+	const { record, fatal } = statement(
+		repoSource(REPO_ROOT),
+		classChecks(repoFiles(REPO_ROOT)),
+	);
 	for (const f of fatal) console.log(`FAIL|${f}`);
 	if (fatal.length > 0) process.exit(1);
 	const text = canonicalJson(record);
