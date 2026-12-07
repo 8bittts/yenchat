@@ -935,3 +935,92 @@ Dependencies are type-level: a Swift file depends on the files of its module tha
 Members added in extensions, free functions and globals are not resolved, so a step can still miss one of those; the build of each step is the final check.
 A dependency cycle shares one step, and the record lists each cycle, the ambiguous names and the files left unresolved.
 The check fails when a file is in no step or in two, when a retired file is in a step, and when a file's dependency sits in a later step.
+
+## Run guards
+
+Every harness run that starts the reference or the candidate goes through the run guards, so a comparison cannot pass because both backends share a writer and cannot write the operator's state unnoticed.
+The app under test is a parameter: the guards take a bundle path and a pid, and the tests prove each guard with a stand-in stub.
+
+| Path | Content |
+|------|---------|
+| `scripts/rebuild/15-run-guard.ts` | The entry point: `check-plan`, `before`, `after`, and `mutate` for a run-level negative control |
+| `scripts/rebuild/lib/run-guard.ts` | `checkPlan`, `beforeRun`, `recordStarted` and `afterRun`, which a harness calls in process |
+| `scripts/rebuild/lib/run-guard-target.ts`, `run-guard-script.ts`, `run-guard-writes.ts`, `run-guard-leftover.ts`, `run-guard-plan.ts` | One guard each |
+| `scripts/rebuild/lib/run-guard-proc.ts` | The executable, parent, start time and working folder of a pid, read through libproc |
+| `scripts/rebuild/lib/run-guard-stub.ts` | The stand-in app the tests start: a C stub in a `.app` folder, signed ad hoc |
+| `scripts/rebuild/lib/run-guard-rules.ts` | One entry per guard rule, with its mistake and the test that is its negative control |
+| `rebuild/rows/run-guards.jsonl` | `run-guards` (`RGD`): one row per rule, `executed` when its test passed in the recorded run |
+| `rebuild/isolation/run-guards.json` | Counts per guard, the result of every test in `tests/207`, and the set digest |
+
+```bash
+bun scripts/rebuild/15-run-guard.ts check-plan --plan <plan.json>
+bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file outside the repository> [--quiet <seconds>]
+bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [--started <pid,...>]
+```
+
+Each command prints `RAN|run-guard|<command>` with counts, or one `FAIL|run-guard|<command>|<problem>` line per problem with the failing path or field, and exits 1.
+The state file holds paths, sizes and digests, never content, and stays in scratch.
+`04-capture-runtime.ts` calls the same functions: it cannot launch without the session `beforeRun` returns, it passes the target guard before every Apple Event and signal, and its only write of the capture refuses unless `afterRun` passed.
+Its fixture config carries `auto-update = off`, which the plan guard requires.
+
+### Target guard
+
+`recordTarget` takes the pid the harness launched and the intended bundle, and `guardTarget` runs before every automation step.
+It refuses `/Applications/YEN.app` and `~/Applications/YEN.app` before it looks at a process, and on a shared Mac any bundle whose identifier is `com.yenchat.yen`.
+It resolves the pid's running image with `proc_pidpath`, because `ps -o comm=` reports argv[0] after an exec, and requires it to be the main executable of the intended bundle.
+It records the bundle identifier, the code-signing identifier and team, the executable's inode and the start time to the microsecond, and refuses when any of them changes, which catches a reused pid, an exec into another program and a bundle replaced or re-signed during the run.
+
+### Script addressing
+
+`systemEventsScript` builds System Events text in which every expression names `(first process whose unix id is <pid>)` itself, and `appCommandScript` sends `activate`, `new window` or `quit` only to the exact bundle path the target guard checked.
+`lintScript` refuses a process addressed by name or by any other filter, `tell application "<name>"`, `application id`, an application path other than the guarded bundle, a pid other than the target, a process reference stored with `set`, `copy` or `a reference to`, and a `tell` block on the process reference.
+`lintJxa` accepts only `Application(<pid>)`.
+Comments and string literals do not trigger a refusal, so a button titled "process" is fine.
+
+### Write guard
+
+`before` copies each fixture home to an untouched control copy beside it, places a canary folder in each location class outside the fixture that the isolation record names, and on a shared Mac snapshots every root of `operator_roots` through `operator-state.ts`.
+The canary classes are `fixed-paths` (the fixture's parent, `/tmp` for a capture) and `temporary-files` (the per-user temporary folder, which neither `CFFIXED_USER_HOME` nor `TMPDIR` moves for Foundation).
+The operator-home classes are hashed, not canaried, because placing a file there is itself a write to the operator's state.
+`after` fails on any difference in a control copy, a canary or an operator root and names each path, then removes the control copies and canaries.
+Writes inside the run's own fixture are allowed.
+
+The operator's live app writes two roots while the operator works: `.local/state/yen/zmx` (its session logs and sockets) and `Library/Preferences/com.yenchat.yen.plist`.
+The guard does not attribute a change to a writer.
+`--quiet <seconds>` refuses to start until every operator root stays unchanged for that long, and any change during the run fails it.
+So a pass proves no hashed root changed at all, and a failure in a live root may be the live app; repeat the run in a quiet window or move it to a guest.
+`04-capture-runtime.ts --control <seconds>` measures the background change before a run.
+
+What a shared Mac cannot prove:
+
+- a write followed by a restore to the same bytes, such as the verify copy's own preference domain, which `04` exports and restores;
+- a read, so the provider-log rule is enforced by the plan guard on paths, not by digests;
+- whether a change in a live root came from the harness or from the operator's app;
+- writes to stores no digest covers: the login keychain, system privacy grants, Launch Services, the clipboard and delivered notifications (`hash_skipped` and `shared_mac_unredirected` in the isolation record).
+
+### Leftover guard
+
+After a run no process of this user may run an executable inside a bundle under test or a fixture, work in a fixture, carry the run's token, descend from the harness, or be a pid the run recorded with the same start time.
+No socket may remain under a fixture, and no lock file under it may be held; `lsof` names the holder.
+A session daemon double-forks and is reparented to launchd, so the parent tree misses it: the token (`YEN_RUN_GUARD_TOKEN`, passed to everything the run launches) and the working folder catch it.
+`ps` shows no environment for Apple platform binaries such as `/bin/zsh` and `/bin/sleep`, so the token reaches only the app's own executables, and a reparented shell is caught by its working folder alone.
+
+### Plan guard
+
+A plan names, per backend, the bundle, the fixture home and config, the session folder, the PTYs and session sockets it writes, the provider logs its token readers read, and its launch environment.
+It is refused when two backends write one PTY, session socket, fixture home or bundle, or the same or nested session folders; when a path resolves outside its fixture home after symlinks; when a provider or token-reader path resolves into the operator's home, or the fixture home lies inside it; when the config's last value of a key in the record's `harness.<host>.config-key` differs, such as `auto-update`; when `YEN_CONFIG_PATH` names another file than the plan's config; or, on a shared Mac, when a variable of the shared-Mac list is missing or points outside the fixture home.
+
+### Checks
+
+`tests/207-rebuild-run-guards.test.ts` makes each mistake for real: stub processes in `.app` folders compiled with `cc` and signed ad hoc, started by path with no window, one with the release identifier, one that execs `/bin/sleep` on `SIGUSR1`, one that holds a Unix socket, and one that double-forks; bytes written to a control copy and a canary; a file added under a stand-in operator home; and plans that share writers or link into a stand-in home.
+Each stub ends itself after two minutes, and every test ends its stubs by recorded pid.
+No test launches an app, sends an Apple Event or reads the operator's home.
+
+```bash
+bun test tests/207-rebuild-run-guards.test.ts --reporter=junit --reporter-outfile=<scratch>/207.xml
+bun scripts/rebuild/16-run-guard-rows.ts --junit <scratch>/207.xml
+bun scripts/rebuild/16-run-guard-rows.ts --check
+```
+
+`16` fails when a rule names a test the file does not hold, when its test did not pass in the recorded run, when the report's test names differ from the file's, or when a rule names an ISO row that does not exist.
+`--check` reuses the results in the committed record, so a renamed or added test needs a new junit run.
