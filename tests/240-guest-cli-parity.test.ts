@@ -288,6 +288,9 @@ describe("a complete record of the plan in which both apps agree stands", () => 
 	test("no finding", () => {
 		expect(findings(record())).toEqual([]);
 	});
+	test("the committed tree has no finding", () => {
+		expect(checkFindings(ROOT, []).findings).toEqual([]);
+	});
 	test("the check report of a tree with a finding fails and prints it", () => {
 		const r = checkReport(tree(null), [], []);
 		expect(r.status).toBe(1);
