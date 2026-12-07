@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AuditFinding } from "./build-audit";
-import { insideRoot } from "./build-audit";
+import { insideRoot, relativeToRoot } from "./build-audit";
 import { CANDIDATE_DIR } from "./candidate-root";
 import { pathCounts } from "./candidate-root-build";
 import type { HostFile } from "./tracked-host";
@@ -77,7 +77,10 @@ export function planSourceFindings(
 		];
 	const out: AuditFinding[] = [];
 	for (const p of compiled) {
-		const derived = /\/DerivedSources\/[^/]+$/.test(p) && !p.startsWith("src/");
+		const derived =
+			/\/DerivedSources\/[^/]+$/.test(p) &&
+			!p.startsWith("src/") &&
+			!p.startsWith("/");
 		if (admitted.has(p) || derived) continue;
 		out.push({
 			reason: "stale-source",
@@ -88,6 +91,22 @@ export function planSourceFindings(
 		});
 	}
 	return out;
+}
+
+/**
+ * Every source the Swift compiler read, from every SwiftFileList: relative to
+ * the root when inside it, absolute otherwise, so a source from outside the
+ * root reaches `planSourceFindings` instead of being dropped.
+ */
+export function compiledSwiftAll(root: string, files: string[]): string[] {
+	const out = new Set<string>();
+	for (const rel of files.filter((f) => f.endsWith(".SwiftFileList")))
+		for (const line of readFileSync(join(root, rel), "utf8").split("\n")) {
+			const p = line.trim().replace(/\\ /g, " ");
+			if (p.length === 0) continue;
+			out.add(insideRoot(p, root) ? relativeToRoot(p, root) : p);
+		}
+	return [...out].sort();
 }
 
 /** The app executable's debug map: object-file entries, and how many name the root. */

@@ -70,6 +70,7 @@ import {
 	CANDIDATE_AUDIT,
 	CANDIDATE_CONTROLS,
 	candidateHeaderFindings,
+	compiledSwiftAll,
 	debugMapFacts,
 	planSourceFindings,
 } from "./lib/candidate-root-audit";
@@ -174,7 +175,7 @@ function checksOf(
 			...resourceFindings(paths, resources),
 			...staleProductFindings(root, description),
 			...planSourceFindings(
-				compiledSwiftSources(root, files),
+				compiledSwiftAll(root, files),
 				plan.plan,
 				lastOrder(plan.admission),
 			),

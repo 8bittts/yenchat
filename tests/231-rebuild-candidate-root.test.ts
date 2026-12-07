@@ -31,6 +31,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-root";
 import {
 	candidateHeaderFindings,
+	compiledSwiftAll,
 	planSourceFindings,
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import {
@@ -391,6 +392,31 @@ describe("audit checks the candidate adds", () => {
 		expect(planSourceFindings(bad, PLAN, 5).map((f) => f.where)).toEqual(bad);
 		expect(planSourceFindings(ok, [], 5).map((f) => f.reason)).toEqual([
 			"stale-source",
+		]);
+	});
+
+	test("a source the compiler read from outside the root reaches the check", () => {
+		const root = temp();
+		const list =
+			"host/dd/Build/Intermediates.noindex/YEN.build/ReleaseLocal/YEN.build/Objects-normal/arm64/YEN.SwiftFileList";
+		mkdirSync(join(root, list, ".."), { recursive: true });
+		const outside =
+			"/Users/dev/yenchat/yen-terminal/overlays/macos/Sources/A.swift";
+		const derivedOutside =
+			"/Users/dev/dd/YEN.build/DerivedSources/GeneratedAssetSymbols.swift";
+		writeFileSync(
+			join(root, list),
+			`${root}/src/yen-terminal/overlays/macos/Sources/A.swift\n${outside}\n${derivedOutside}\n`,
+		);
+		const compiled = compiledSwiftAll(root, [list]);
+		expect(compiled).toEqual([
+			derivedOutside,
+			outside,
+			"src/yen-terminal/overlays/macos/Sources/A.swift",
+		]);
+		expect(planSourceFindings(compiled, PLAN, 5).map((f) => f.where)).toEqual([
+			derivedOutside,
+			outside,
 		]);
 	});
 });
