@@ -606,6 +606,9 @@ const TREE_FILES = [
 	"rebuild/captures/reference-artifact-files.jsonl",
 	"rebuild/build/candidate/root.json",
 	"rebuild/build/candidate/parity-bundle.json",
+	"rebuild/build/candidate/root-2.json",
+	"rebuild/build/candidate/parity-bundle-2.json",
+	"rebuild/build/candidate/seals-2.json",
 ];
 const NONE: Tables = { causes: [], breaks: [] };
 
