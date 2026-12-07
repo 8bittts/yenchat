@@ -1,0 +1,418 @@
+{
+	"admitted": 649,
+	"ambiguous_names": {
+		"YEN.Action": [
+			"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
+			"macos/Sources/Features/Dictation/DictationClipboardRestore.swift",
+			"macos/Sources/Features/WebPreview/WebPreviewModel.swift",
+			"macos/Sources/YEN/Ghostty.Action.swift",
+			"macos/Sources/YEN/Ghostty.Input.swift"
+		],
+		"YEN.CacheEntry": [
+			"macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift",
+			"macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift"
+		],
+		"YEN.Candidate": [
+			"macos/Sources/Features/MovingWallpaper/CacheJanitor.swift",
+			"macos/Sources/Features/Terminal/GeometryClamp.swift"
+		],
+		"YEN.CapturedInsertionTarget": [
+			"macos/Sources/Features/Dictation/DictationController.swift",
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift"
+		],
+		"YEN.CapturedInsertionTargetDescriptor": [
+			"macos/Sources/Features/Dictation/DictationController.swift",
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift"
+		],
+		"YEN.Change": [
+			"macos/Sources/Features/Dictation/DictationAudioDeviceMonitor.swift",
+			"macos/Sources/Features/Terminal/AgentWorkingDirectory.swift"
+		],
+		"YEN.ClipboardRestorePlan": [
+			"macos/Sources/Features/Dictation/DictationController.swift",
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift"
+		],
+		"YEN.CodingKeys": [
+			"macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift",
+			"macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
+			"macos/Sources/Features/Sessions/RemotePanes.swift",
+			"macos/Sources/Features/Sessions/TailscalePeers.swift",
+			"macos/Sources/Features/Splits/SplitTree.swift",
+			"macos/Sources/Features/Terminal/TerminalRestorable.swift",
+			"macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+		],
+		"YEN.Coordinator": [
+			"macos/Sources/Features/Command Palette/CommandPalette.swift",
+			"macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+			"macos/Sources/Features/Scratchpad/ScratchpadView.swift",
+			"macos/Sources/Features/Settings/SettingsSegmentedControl.swift",
+			"macos/Sources/Features/WebPreview/WebPreviewRepresentable.swift"
+		],
+		"YEN.DerivedConfig": [
+			"macos/Sources/App/AppDelegate.swift",
+			"macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+			"macos/Sources/Features/Terminal/BaseTerminalController.swift",
+			"macos/Sources/Features/Terminal/TerminalController.swift",
+			"macos/Sources/Features/Terminal/TerminalViewContainer.swift",
+			"macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+		],
+		"YEN.Entry": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+			"macos/Sources/Features/GitDrawer/GitBranchResolver.swift",
+			"macos/Sources/Features/Settings/ManagedConfigDocument.swift",
+			"macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift",
+			"macos/Sources/Features/TabSidebar/TabSidebarController.swift",
+			"macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift"
+		],
+		"YEN.Error": [
+			"macos/Sources/Features/Update/UpdateViewModel.swift",
+			"macos/Sources/YEN/Ghostty.Error.swift"
+		],
+		"YEN.Failure": [
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift",
+			"macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift",
+			"macos/Sources/Features/TokenUsage/TokenPlanConnection.swift"
+		],
+		"YEN.ID": [
+			"macos/Sources/Features/App Intents/Entities/CommandEntity.swift",
+			"macos/Sources/YEN/Surface View/OSSurfaceView.swift"
+		],
+		"YEN.InsertionOutcome": [
+			"macos/Sources/Features/Dictation/DictationController.swift",
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift"
+		],
+		"YEN.InsertionValidationState": [
+			"macos/Sources/Features/Dictation/DictationController.swift",
+			"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift"
+		],
+		"YEN.Kind": [
+			"macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
+			"macos/Sources/YEN/Ghostty.Action.swift"
+		],
+		"YEN.MenuShortcutKey": [
+			"macos/Sources/App/AppMenuShortcutController.swift",
+			"macos/Sources/YEN/Ghostty.MenuShortcutManager.swift"
+		],
+		"YEN.Node": [
+			"macos/Sources/Features/Sessions/TailscalePeers.swift",
+			"macos/Sources/Features/Splits/SplitTree.swift"
+		],
+		"YEN.ObserverRegistrar": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
+			"macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift"
+		],
+		"YEN.ObserverRemover": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
+			"macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift"
+		],
+		"YEN.Outcome": [
+			"macos/Sources/Features/MovingWallpaper/DemoWallpapers.swift",
+			"macos/Sources/Features/Sessions/SessionsProcess.swift",
+			"macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift"
+		],
+		"YEN.PermissionRequest": [
+			"macos/Sources/Features/Update/UpdateViewModel.swift",
+			"macos/Sources/Helpers/PermissionRequest.swift"
+		],
+		"YEN.Schedule": [
+			"macos/Sources/Features/Dictation/DictationClipboardRestore.swift",
+			"macos/Sources/Features/Dictation/DictationLivePreviewController.swift"
+		],
+		"YEN.Scrollbar": [
+			"macos/Sources/YEN/Ghostty.Action.swift",
+			"macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"YEN.Snapshot": [
+			"macos/Sources/Features/Sessions/RemoteHostsStore.swift",
+			"macos/Sources/Features/Terminal/TerminalPresentationSettings.swift"
+		],
+		"YEN.State": [
+			"macos/Sources/Features/Sessions/RemoteSessions.swift",
+			"macos/Sources/Features/TokenUsage/TokenClaudeLimits.swift",
+			"macos/Sources/YEN/Ghostty.Action.swift"
+		],
+		"YEN.Storage": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
+			"macos/Sources/Features/Dictation/DictationClipboardRestore.swift"
+		],
+		"YEN.ViewModel": [
+			"macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift"
+		],
+		"YENTests.CountingHostServices": [
+			"macos/Tests/Settings/RemoteHostsPaletteContractTests.swift",
+			"macos/Tests/TabSidebar/TabSidebarHostsSectionTests.swift"
+		],
+		"YENTests.Fixtures": [
+			"macos/Tests/Sessions/RemotePanesContractTests.swift",
+			"macos/Tests/Settings/RemoteHostsPaletteContractTests.swift"
+		],
+		"YENTests.Key": [
+			"macos/Tests/App/AppMenuShortcutControllerTests.swift",
+			"macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift"
+		],
+		"YENTests.TerminalAuxiliaryAnchorTestIdentity": [
+			"macos/Tests/Scratchpad/ScratchpadControllerTests.swift",
+			"macos/Tests/Settings/TabSidebarBehaviorTests.swift"
+		],
+		"YENTests.ThemeCatalogFixture": [
+			"macos/Tests/Settings/SettingsThemeCatalogTests.swift",
+			"macos/Tests/Settings/SettingsThemeStateTests.swift",
+			"macos/Tests/Settings/WindowBorderPreferencesTests.swift"
+		]
+	},
+	"by_target": {
+		"DockTilePlugin": 1,
+		"YEN": 474,
+		"YENTests": 155,
+		"YENUITests": 8,
+		"project": 11
+	},
+	"cycles": [
+		{
+			"files": [
+				"macos/Sources/App/AppDelegate.swift",
+				"macos/Sources/App/AppMenuShortcutController.swift",
+				"macos/Sources/App/MemoryFixesBenchmark.swift",
+				"macos/Sources/App/SettingsHitchBenchmark.swift",
+				"macos/Sources/App/SettingsMemoryBenchmark.swift",
+				"macos/Sources/Features/About/AboutController.swift",
+				"macos/Sources/Features/About/AboutView.swift",
+				"macos/Sources/Features/App Intents/CommandPaletteIntent.swift",
+				"macos/Sources/Features/App Intents/Entities/CommandEntity.swift",
+				"macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
+				"macos/Sources/Features/App Intents/KeybindIntent.swift",
+				"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift",
+				"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
+				"macos/Sources/Features/Command Palette/CommandPalette.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
+				"macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift",
+				"macos/Sources/Features/Dictation/DictationClipboardRestore.swift",
+				"macos/Sources/Features/Dictation/DictationController.swift",
+				"macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift",
+				"macos/Sources/Features/Dictation/DictationOverlay.swift",
+				"macos/Sources/Features/Dictation/DictationPasteExecutor.swift",
+				"macos/Sources/Features/Dictation/DictationPermissionController.swift",
+				"macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift",
+				"macos/Sources/Features/Dictation/DictationTranslationProcessing.swift",
+				"macos/Sources/Features/GitDrawer/GitBranchResolver.swift",
+				"macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
+				"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
+				"macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+				"macos/Sources/Features/Onboarding/OnboardingController.swift",
+				"macos/Sources/Features/Onboarding/OnboardingPanel.swift",
+				"macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+				"macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
+				"macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
+				"macos/Sources/Features/Review/IDESemanticLocation.swift",
+				"macos/Sources/Features/Review/MergeConflictWorkspace.swift",
+				"macos/Sources/Features/Scratchpad/ScratchpadController.swift",
+				"macos/Sources/Features/Scratchpad/ScratchpadView.swift",
+				"macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
+				"macos/Sources/Features/Services/ServiceProvider.swift",
+				"macos/Sources/Features/Sessions/PaneSessionState.swift",
+				"macos/Sources/Features/Sessions/PersistentSessionReaper.swift",
+				"macos/Sources/Features/Sessions/PersistentSessions.swift",
+				"macos/Sources/Features/Sessions/RemoteHostsStore.swift",
+				"macos/Sources/Features/Sessions/RemotePanes.swift",
+				"macos/Sources/Features/Sessions/RemoteSessions.swift",
+				"macos/Sources/Features/Sessions/SessionsProcess.swift",
+				"macos/Sources/Features/Sessions/TailscalePeers.swift",
+				"macos/Sources/Features/Settings/ConfigurationErrorsController.swift",
+				"macos/Sources/Features/Settings/ConfigurationErrorsView.swift",
+				"macos/Sources/Features/Settings/ConflictDetector.swift",
+				"macos/Sources/Features/Settings/DesktopExtras.swift",
+				"macos/Sources/Features/Settings/KeyRecorderView.swift",
+				"macos/Sources/Features/Settings/KeybindConfigMerger.swift",
+				"macos/Sources/Features/Settings/KeybindRegistry.swift",
+				"macos/Sources/Features/Settings/LayoutShortcutController.swift",
+				"macos/Sources/Features/Settings/LayoutTemplate.swift",
+				"macos/Sources/Features/Settings/LoginItemService.swift",
+				"macos/Sources/Features/Settings/ManagedConfigSetting.swift",
+				"macos/Sources/Features/Settings/SettingsConfigurationReset.swift",
+				"macos/Sources/Features/Settings/SettingsController.swift",
+				"macos/Sources/Features/Settings/SettingsKeybindStore.swift",
+				"macos/Sources/Features/Settings/SettingsLayoutApplier.swift",
+				"macos/Sources/Features/Settings/SettingsPanel.swift",
+				"macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+				"macos/Sources/Features/Settings/SettingsPresentationCoordinator.swift",
+				"macos/Sources/Features/Settings/SettingsSegmentedControl.swift",
+				"macos/Sources/Features/Settings/SettingsShortcutsPane.swift",
+				"macos/Sources/Features/Settings/SettingsStudioPanes.swift",
+				"macos/Sources/Features/Settings/SettingsStudioPreview.swift",
+				"macos/Sources/Features/Settings/SettingsThemeCatalog.swift",
+				"macos/Sources/Features/Settings/SettingsThemeCatalogStore.swift",
+				"macos/Sources/Features/Settings/SettingsWindowController.swift",
+				"macos/Sources/Features/Settings/SettingsWindowFactory.swift",
+				"macos/Sources/Features/Settings/StoredPreference.swift",
+				"macos/Sources/Features/Settings/ThemeConfigRepair.swift",
+				"macos/Sources/Features/Settings/ThemeInfo.swift",
+				"macos/Sources/Features/Settings/ThemePreviewCoordinator.swift",
+				"macos/Sources/Features/Settings/WindowBorderGradientResolver.swift",
+				"macos/Sources/Features/SlidingPanel/EdgeRevealView.swift",
+				"macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift",
+				"macos/Sources/Features/Splits/PaneActivity.swift",
+				"macos/Sources/Features/Splits/SplitPaneLabelState.swift",
+				"macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift",
+				"macos/Sources/Features/Splits/SplitTree.swift",
+				"macos/Sources/Features/Splits/SplitView.Divider.swift",
+				"macos/Sources/Features/Splits/SplitView.swift",
+				"macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
+				"macos/Sources/Features/TabSidebar/DockedTabSidebarModel.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarController.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarObservationSession.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarPanel.swift",
+				"macos/Sources/Features/TabSidebar/TabSidebarView.swift",
+				"macos/Sources/Features/Terminal/AgentWorkingDirectory.swift",
+				"macos/Sources/Features/Terminal/BaseTerminalController.swift",
+				"macos/Sources/Features/Terminal/ConfigReloadToast.swift",
+				"macos/Sources/Features/Terminal/HotkeyDisabledToast.swift",
+				"macos/Sources/Features/Terminal/LayoutStatusToast.swift",
+				"macos/Sources/Features/Terminal/MessageToast.swift",
+				"macos/Sources/Features/Terminal/ScreenshotToast.swift",
+				"macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift",
+				"macos/Sources/Features/Terminal/TerminalChromeAppearance.swift",
+				"macos/Sources/Features/Terminal/TerminalController.swift",
+				"macos/Sources/Features/Terminal/TerminalPresentationSettings.swift",
+				"macos/Sources/Features/Terminal/TerminalRestorable.swift",
+				"macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
+				"macos/Sources/Features/Terminal/TerminalTabColor.swift",
+				"macos/Sources/Features/Terminal/TerminalView.swift",
+				"macos/Sources/Features/Terminal/TerminalViewContainer.swift",
+				"macos/Sources/Features/Terminal/WholeWindowBackgroundView.swift",
+				"macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift",
+				"macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+				"macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
+				"macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
+				"macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift",
+				"macos/Sources/Features/Terminal/WindowBorderEffectsView.swift",
+				"macos/Sources/Features/Terminal/WindowBorderOverlay.swift",
+				"macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift",
+				"macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift",
+				"macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift",
+				"macos/Sources/Features/TokenUsage/TokenUsageMenu.swift",
+				"macos/Sources/Features/TokenUsage/TokenUsageOverview.swift",
+				"macos/Sources/Features/Update/UpdateBadge.swift",
+				"macos/Sources/Features/Update/UpdateController.swift",
+				"macos/Sources/Features/Update/UpdateDelegate.swift",
+				"macos/Sources/Features/Update/UpdateDriver.swift",
+				"macos/Sources/Features/Update/UpdatePill.swift",
+				"macos/Sources/Features/Update/UpdatePopoverView.swift",
+				"macos/Sources/Features/Update/UpdateTitlebarStatus.swift",
+				"macos/Sources/Features/WebPreview/BrowserCommandService.swift",
+				"macos/Sources/Features/WebPreview/BrowserSplitPane.swift",
+				"macos/Sources/Features/WebPreview/TerminalBrowserLinkRouter.swift",
+				"macos/Sources/Features/WebPreview/WebPreviewCommands.swift",
+				"macos/Sources/Features/WebPreview/WebPreviewController.swift",
+				"macos/Sources/Features/WebPreview/WebPreviewToolbar.swift",
+				"macos/Sources/Features/WebPreview/WebPreviewView.swift",
+				"macos/Sources/Helpers/Backport.swift",
+				"macos/Sources/Helpers/Fullscreen.swift",
+				"macos/Sources/Helpers/NotificationPolicies.swift",
+				"macos/Sources/Helpers/PermissionRefreshing.swift",
+				"macos/Sources/Helpers/TabTitleEditor.swift",
+				"macos/Sources/Helpers/URLHoverBanner.swift",
+				"macos/Sources/YEN/Ghostty.App.swift",
+				"macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift",
+				"macos/Sources/YEN/Ghostty.Config.swift",
+				"macos/Sources/YEN/Ghostty.Input.swift",
+				"macos/Sources/YEN/Ghostty.Surface.swift",
+				"macos/Sources/YEN/GhosttyPackage.swift",
+				"macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
+				"macos/Sources/YEN/Surface View/InspectorView.swift",
+				"macos/Sources/YEN/Surface View/OSSurfaceView.swift",
+				"macos/Sources/YEN/Surface View/SurfaceDragSource.swift",
+				"macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift",
+				"macos/Sources/YEN/Surface View/SurfaceProgressBar.swift",
+				"macos/Sources/YEN/Surface View/SurfaceScrollView.swift",
+				"macos/Sources/YEN/Surface View/SurfaceView.swift",
+				"macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			],
+			"size": 175
+		},
+		{
+			"files": [
+				"macos/Sources/Features/TokenUsage/TokenCodex.swift",
+				"macos/Sources/Features/TokenUsage/TokenOpenCode.swift",
+				"macos/Sources/Features/TokenUsage/TokenPlanMeter.swift",
+				"macos/Sources/Features/TokenUsage/TokenRecord.swift"
+			],
+			"size": 4
+		},
+		{
+			"files": [
+				"macos/Sources/Features/Dictation/DictationRecognizer.swift",
+				"macos/Sources/Features/Dictation/DictationRecognizerProtocol.swift"
+			],
+			"size": 2
+		},
+		{
+			"files": [
+				"macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift",
+				"macos/Sources/Features/QuickTerminal/QuickTerminalSize.swift"
+			],
+			"size": 2
+		},
+		{
+			"files": [
+				"macos/Sources/Features/MovingWallpaper/VideoWallpaperView.swift",
+				"macos/Sources/Features/MovingWallpaper/WallpaperWindowController.swift"
+			],
+			"size": 2
+		},
+		{
+			"files": [
+				"macos/Sources/Features/AppleScript/ScriptTab.swift",
+				"macos/Sources/Features/AppleScript/ScriptWindow.swift"
+			],
+			"size": 2
+		},
+		{
+			"files": [
+				"macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
+				"macos/Sources/Features/Review/PRReviewTypes.swift"
+			],
+			"size": 2
+		}
+	],
+	"evidence": "source-inspected",
+	"precision": "Type-level: a Swift file depends on the files of its module that declare a type, protocol or typealias it names or extends; a name declared in several files links to all of them. Members added in extensions, free functions, globals and operators are not resolved. A xib depends on the files declaring its customClass names; ObjC files, headers, asset catalogs, plists, entitlements and project files need only their target.",
+	"retired": [
+		"macos/build.nu"
+	],
+	"retired_dependencies": {},
+	"set_sha256": "70ebda9aa515036fe89e57b2ec62aa693b80a58d5c143aa10d656c7b52c5c764",
+	"steps": 67,
+	"universe": 650,
+	"unresolved": {
+		"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib": [
+			"PasteProtectionController"
+		],
+		"macos/Sources/YEN/YEN.ConfigTypes.swift": [
+			"no regular source file in the generated tree"
+		],
+		"macos/Sources/YEN/YENPackageMeta.swift": [
+			"no regular source file in the generated tree"
+		]
+	}
+}

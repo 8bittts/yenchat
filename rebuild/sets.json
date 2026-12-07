@@ -1088,6 +1088,27 @@
 			"id_prefix": "USF",
 			"kind": "record",
 			"name": "host-surface"
+		},
+		{
+			"description": "One row per admission step of the tracked Xcode project, in order: the files, tests and resources it admits, their targets, the inventory groups and acceptance rows it satisfies, and what it needs first (scripts/rebuild/37-admission-order.ts).",
+			"enums": {},
+			"fields": [
+				"acceptance",
+				"files",
+				"groups",
+				"level",
+				"needs",
+				"order",
+				"resources",
+				"shared",
+				"target",
+				"targets",
+				"tests"
+			],
+			"file": "rows/host-admission.jsonl",
+			"id_prefix": "ADM",
+			"kind": "record",
+			"name": "host-admission"
 		}
 	]
 }
