@@ -35,6 +35,8 @@ export interface CollectFrom {
 	inputs: string | null;
 	/** A Zig global cache that holds exactly the packages of the engine and zmx. */
 	zigCache: string;
+	/** The URL the engine's manifests pin for each package hash. */
+	packageUrls: Record<string, string>;
 	/** The folder of the Zig installation that reports the pinned version. */
 	zig: string;
 	/** An empty scratch folder. */
@@ -144,6 +146,36 @@ function collectSwift(dir: string, pins: ArchivePins, from: CollectFrom): void {
 	accept(dir, PATHS.swiftArtifact, checksum, null, from.sparkle.artifact);
 }
 
+/** How one package reaches the archive; each action writes the same file. */
+interface PackageActions {
+	cached: () => unknown;
+	download: (url: string) => unknown;
+	/** The hash Zig computes from the file. */
+	hash: () => string;
+}
+
+/**
+ * Take a package from the cache, or from its pinned URL when the cached copy
+ * does not give the pinned hash: Zig caches a package that has no manifest
+ * with its top folder under the hash, and reading that copy again strips
+ * another folder level than reading the original.
+ */
+export function acceptPackage(
+	hash: string,
+	url: string | null,
+	act: PackageActions,
+): "cached" | "downloaded" {
+	act.cached();
+	let computed = act.hash();
+	if (computed === hash) return "cached";
+	if (url?.startsWith("https://") && url.endsWith(".tar.gz")) {
+		act.download(url);
+		computed = act.hash();
+		if (computed === hash) return "downloaded";
+	}
+	throw new Error(`Zig computes ${computed} for the package ${hash}`);
+}
+
 /** The packages of the cache, which must be exactly the pinned ones, each with the hash Zig computes. */
 function collectZigPackages(
 	dir: string,
@@ -169,15 +201,18 @@ function collectZigPackages(
 	};
 	for (const hash of want) {
 		const to = join(dir, PATHS.zigPackages, `${hash}.tar.gz`);
-		copyFileSync(join(cache, `${hash}.tar.gz`), to);
+		acceptPackage(hash, from.packageUrls[hash] ?? null, {
+			cached: () => copyFileSync(join(cache, `${hash}.tar.gz`), to),
+			download: (url) =>
+				mustRun("curl", ["-fsSL", "--proto", "=https", "-o", to, url]),
+			hash: () =>
+				mustRun(
+					zig,
+					["fetch", "--cache-dir", join(from.scratch, "zig-local"), to],
+					{ cwd: from.scratch, env },
+				).trim(),
+		});
 		chmodSync(to, 0o644);
-		const computed = mustRun(
-			zig,
-			["fetch", "--cache-dir", join(from.scratch, "zig-local"), to],
-			{ cwd: from.scratch, env },
-		).trim();
-		if (computed !== hash)
-			throw new Error(`Zig computes ${computed} for the package ${hash}`);
 	}
 }
 
