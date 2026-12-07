@@ -398,6 +398,14 @@ export function backlogFindings(markdown: string, gaps: Row[]): string[] {
 	return findings;
 }
 
+/** Each opted-out judgment names one row of the 04-security.md baseline table, and that row says `Opted out`. */
+export function optOutFindings(
+	_markdown: string,
+	_judgments: Judgment[],
+): string[] {
+	return [];
+}
+
 function readRows(path: string): Row[] {
 	return readFileSync(join(REPO_ROOT, path), "utf8")
 		.split("\n")

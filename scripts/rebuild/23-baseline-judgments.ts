@@ -20,6 +20,8 @@ export interface Judgment {
 	user_effect: string;
 	recommendation: "adopt" | "opt-out" | "not-applicable";
 	reasoning: string;
+	/** The `Upstream feature` cell of the opt-out's row in the 04-security.md table. */
+	table?: string;
 	decision?: "open" | "adopt" | "adopted" | "opted-out" | "not-applicable";
 }
 

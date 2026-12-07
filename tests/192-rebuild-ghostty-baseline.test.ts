@@ -18,10 +18,12 @@ import {
 	buildGapRows,
 	coverageFindings,
 	GAPS_SET,
+	optOutFindings,
 	readSides,
 	SUMMARY,
 	summary,
 } from "../scripts/rebuild/22-baseline-compare";
+import { JUDGMENTS } from "../scripts/rebuild/23-baseline-judgments";
 import { withSourceKeys } from "../scripts/rebuild/38-baseline-source-keys";
 
 // The rebuild plan (_docs/todos.md, Phase 1) requires the reference app to be
@@ -154,6 +156,44 @@ describe("Ghostty feature baseline capture", () => {
 				expect(String(row.reasoning)).toContain("04-security.md");
 			expect(String(row.user_effect).length).toBeGreaterThan(0);
 		}
+	});
+});
+
+describe("Ghostty feature baseline opt-outs", () => {
+	const security = readFileSync(join(repoRoot, "_docs/04-security.md"), "utf8");
+
+	test("each opted-out judgment has its row in the baseline table", () => {
+		expect(optOutFindings(security, JUDGMENTS)).toEqual([]);
+	});
+
+	test("an opt-out with no table row fails", () => {
+		const row = security
+			.split("\n")
+			.find((l) => l.startsWith("| Encoded Shift + Return |"));
+		expect(row).toBeDefined();
+		expect(optOutFindings(security.replace(`${row}\n`, ""), JUDGMENTS)).toEqual(
+			["opt-out Encoded Shift + Return has 0 rows in the baseline table"],
+		);
+	});
+
+	test("a table row with another disposition does not record an opt-out", () => {
+		const other = security.replace(
+			"| Encoded Shift + Return | Opted out |",
+			"| Encoded Shift + Return | Not applicable |",
+		);
+		expect(other).not.toBe(security);
+		expect(optOutFindings(other, JUDGMENTS)).toEqual([
+			"opt-out Encoded Shift + Return has 0 rows in the baseline table",
+		]);
+	});
+
+	test("an opted-out judgment that names no table row fails", () => {
+		const unnamed = JUDGMENTS.map((j) =>
+			j.table === "Encoded Shift + Return" ? { ...j, table: "" } : j,
+		);
+		expect(optOutFindings(security, unnamed)).toEqual([
+			"opt-out GFB-default-keybind.shift-enter.0a5829b5 names no table row",
+		]);
 	});
 });
 
