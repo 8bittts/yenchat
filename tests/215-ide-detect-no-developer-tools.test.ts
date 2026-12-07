@@ -15,7 +15,9 @@ import {
 	APP_PATH,
 	CLI_OVERLAY_PROBES,
 	cliOverlayScript,
+	PROBE_COMMAND_LIMIT_SECONDS,
 	PROBES,
+	probeScript,
 	RUN_DIR,
 } from "../scripts/rebuild/lib/guest-run";
 import {
@@ -486,6 +488,7 @@ describe("the guest probe puts the checkout's CLI over the installed one", () =>
 		cli: ReturnType<typeof checkoutCli>,
 		archive: Buffer,
 		files = cli.record.files,
+		overBundle = true,
 	) {
 		const scratch = realpathSync(ideTemp("yen-ide-nodevtools-guest-"));
 		const app = join(scratch, "YEN.app");
@@ -497,19 +500,24 @@ describe("the guest probe puts the checkout's CLI over the installed one", () =>
 		touch(join(resources, "bin", "yen"));
 		chmodSync(join(resources, "bin", "yen"), 0o755);
 		writeFileSync(join(runDir, "cli.tgz"), archive);
-		const script = cliOverlayScript(cli.record.archive_sha256, files)
+		const script = cliOverlayScript(
+			cli.record.archive_sha256,
+			files,
+			overBundle,
+		)
 			.replaceAll(APP_PATH, app)
 			.replaceAll(RUN_DIR, runDir);
 		const result = spawnSync("/bin/sh", ["-c", script], {
 			encoding: "utf8",
 			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
 		});
-		return { result, resources };
+		return { result, resources, runDir };
 	}
 
 	test("the fixed probes run the first-prompt command of the reference probe", () => {
 		expect([...CLI_OVERLAY_PROBES].sort()).toEqual([
 			"ide-detect-fixed",
+			"ide-detect-fixed-extracted",
 			"ide-detect-fixed-project",
 		]);
 		expect(PROBES["ide-detect-fixed"]).toBe(PROBES["ide-detect"]);
@@ -543,6 +551,27 @@ describe("the guest probe puts the checkout's CLI over the installed one", () =>
 		);
 	});
 
+	test("the extracted mode proves the archive and leaves the bundle alone", () => {
+		const cli = checkoutCli(fakeCheckout());
+
+		const { result, resources, runDir } = runOverlay(
+			cli,
+			cli.archive,
+			cli.record.files,
+			false,
+		);
+
+		expect(result.stderr).toBe("");
+		expect(result.status).toBe(0);
+		expect(result.stdout).toContain("cli_over_bundle=no\n");
+		expect(readFileSync(join(resources, "lib/ide/common.sh"), "utf8")).toBe(
+			"old\n",
+		);
+		expect(
+			readFileSync(join(runDir, "cli/yen-cli/lib/ide/common.sh"), "utf8"),
+		).toBe("fixed_common\n");
+	});
+
 	test("the overlay fails on an archive with another digest", () => {
 		const cli = checkoutCli(fakeCheckout());
 		const other = Buffer.concat([cli.archive, Buffer.from("x")]);
@@ -565,6 +594,29 @@ describe("the guest probe puts the checkout's CLI over the installed one", () =>
 		expect(result.status).not.toBe(0);
 		expect(result.stdout).toContain("cli_archive=verified");
 		expect(result.stdout).not.toContain("marker=cli");
+	});
+
+	test("a probe command that runs past the limit ends with SIGALRM", () => {
+		const scratch = realpathSync(ideTemp("yen-ide-nodevtools-limit-"));
+		const script = probeScript("control", 5, true);
+		const line = script.split("\n").find((text) => text.startsWith("perl -e "));
+		expect(line).toContain(` ${PROBE_COMMAND_LIMIT_SECONDS} '/usr/bin/true'`);
+		const slow = (line ?? "")
+			.replace(
+				` ${PROBE_COMMAND_LIMIT_SECONDS} '/usr/bin/true'`,
+				" 1 'f() { sleep 5; }; f'",
+			)
+			.replaceAll(RUN_DIR, scratch);
+
+		const result = spawnSync("/bin/sh", ["-c", `${slow}\necho "exit=$?"`], {
+			encoding: "utf8",
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+		});
+
+		expect(result.stdout).toBe("exit=142\n");
+		expect(readFileSync(join(scratch, "probe-stderr.txt"), "utf8")).toContain(
+			"+f:",
+		);
 	});
 
 	test("the overlay refuses an unsafe path or an empty file list", () => {

@@ -45,6 +45,7 @@ import {
 	validInstanceName,
 } from "./lib/guest-remote";
 import {
+	CLI_EXTRACTED_PROBES,
 	CLI_OVERLAY_PROBES,
 	captureScript,
 	cliOverlayScript,
@@ -55,6 +56,7 @@ import {
 	installFromUrlScript,
 	installPushedScript,
 	launchScript,
+	PROBE_COMMAND_LIMIT_SECONDS,
 	PROBES,
 	probeScript,
 	RUN_DIR,
@@ -636,10 +638,20 @@ function probe(forbid: string[]): void {
 					target,
 					clone,
 					"cli",
-					cliOverlayScript(cli.record.archive_sha256, cli.record.files),
+					cliOverlayScript(
+						cli.record.archive_sha256,
+						cli.record.files,
+						!CLI_EXTRACTED_PROBES.has(name),
+					),
 				);
 			}
-			const probed = step(s, target, clone, "probe", probeScript(name));
+			const probed = step(
+				s,
+				target,
+				clone,
+				"probe",
+				probeScript(name, 20, cli !== null),
+			);
 			return {
 				user: id.get("user") ?? "",
 				host: id.get("host") ?? "",
@@ -650,6 +662,10 @@ function probe(forbid: string[]): void {
 	);
 	if (result.probed.get("installer_before") !== "no")
 		throw new Error("the dialog was up before the probe");
+	if (result.probed.get("probe_exit") === String(128 + 14))
+		throw new Error(
+			`the probe command ran past ${PROBE_COMMAND_LIMIT_SECONDS} s; last traced steps: ${result.probed.get("probe_trace_tail") ?? "none"}`,
+		);
 	const seen = result.probed.get("installer_seen");
 	if (seen !== "yes" && seen !== "no")
 		throw new Error("the probe printed no installer result");
@@ -661,7 +677,9 @@ function probe(forbid: string[]): void {
 		},
 		boot,
 		cleanup: after,
-		...(cli ? { cli: cli.record } : {}),
+		...(cli
+			? { cli: { ...cli.record, over_bundle: !CLI_EXTRACTED_PROBES.has(name) } }
+			: {}),
 		command: PROBES[name],
 		evidence: "executed",
 		generator: "scripts/rebuild/28-guest-run.ts --probe",
