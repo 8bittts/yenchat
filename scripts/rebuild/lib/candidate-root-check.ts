@@ -265,4 +265,26 @@ export function recordFindings(input: {
 }
 
 /** The cause of each difference between the candidate map and the reference map. */
-export const MAP_CAUSES: MapCause[] = [];
+export const MAP_CAUSES: MapCause[] = [
+	{
+		group: "macho",
+		subject: "Contents/MacOS/yen",
+		field: "uuids",
+		cause:
+			"The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the current GitDrawerSnapshotService.swift, one of the six declared bundle differences (rebuild/tracked/bundle-differences.json).",
+	},
+	{
+		group: "macho",
+		subject:
+			"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+		field: "uuids",
+		cause:
+			"The linker derives the UUID from the executable's content, and the Dock tile plug-in holds its own root's path in its debug symbol entries, as it does in each reference root (26-root-compare.ts).",
+	},
+	{
+		group: "zig.zmx",
+		field: "only-reference",
+		cause:
+			"The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest the declared inputs pin, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
+	},
+];
