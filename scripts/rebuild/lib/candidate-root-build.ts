@@ -4,10 +4,25 @@
 // facts that explain how a rebuilt engine library differs from the declared one.
 
 import { spawnSync } from "node:child_process";
-import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { join } from "node:path";
+import {
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	readlinkSync,
+	realpathSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { CANDIDATE_DIR } from "./candidate-root";
+import { mustRun, REPO_ROOT } from "./host";
+
+/** The canonical checkout: the folder that holds the shared git directory. */
+export function canonicalCheckout(): string {
+	const common = mustRun("git", ["rev-parse", "--git-common-dir"], {
+		cwd: REPO_ROOT,
+	}).trim();
+	return dirname(realpathSync(resolve(REPO_ROOT, common)));
+}
 
 export const CANDIDATE_RECORD = `${CANDIDATE_DIR}/root.json`;
 /** The 54 work folder inside the root, and the bundle it builds. */

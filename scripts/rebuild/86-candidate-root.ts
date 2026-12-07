@@ -29,7 +29,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import {
 	checkToolchain,
@@ -82,6 +82,7 @@ import {
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
 	CANDIDATE_RECORD,
+	canonicalCheckout,
 	ENGINE_BUILD_LINE,
 	HOST_BUNDLE,
 	HOST_WORK,
@@ -301,7 +302,7 @@ function generateMirror(ctx: Ctx): void {
 export function engineScript(src: string): string {
 	return `set -euo pipefail
 phase="${src}/scripts/lib/build-release-phases/04-build.sh"
-/usr/bin/grep -qF -- ${JSON.stringify(ENGINE_BUILD_LINE)} "$phase" || { echo "ERROR: 04-build.sh no longer runs the declared zig line" >&2; exit 1; }
+/usr/bin/grep -qF -- '${ENGINE_BUILD_LINE}' "$phase" || { echo "ERROR: 04-build.sh no longer runs the declared zig line" >&2; exit 1; }
 source "${src}/scripts/lib/version-utils.sh"
 VERSION=$(get_version "${src}/public/stable/version.json")
 VERSION_SEMVER=$(get_version_semver "$VERSION")
@@ -490,14 +491,6 @@ export function buildInCandidateRoot<T>(
 	unregister: Unregister = unregisterUnder,
 ): { value: T; field: string } {
 	return unregisterAfter(root, steps, unregister);
-}
-
-/** The canonical checkout: the folder that holds the shared git directory. */
-export function canonicalCheckout(): string {
-	const common = mustRun("git", ["rev-parse", "--git-common-dir"], {
-		cwd: REPO_ROOT,
-	}).trim();
-	return dirname(realpathSync(resolve(REPO_ROOT, common)));
 }
 
 // ---------------------------------------------------------------- modes
