@@ -277,24 +277,19 @@ function emptyCaches(ctx: BuildCtx): Record<string, number> {
 	return before;
 }
 
-/** Let Zig read each archived package into a cache; the hash it computes must be the package's name. */
+/**
+ * Copy the archived packages into an empty Zig cache. They are in the form
+ * `zig build` caches; `zig fetch` writes another one, which `zig build` then
+ * refuses. Zig computes each hash when the fetch step unpacks the package.
+ */
 function placeZigPackages(ctx: BuildCtx, cache: string, label: string): void {
-	for (const hash of ctx.zigPackages) {
-		const file = join(ctx.archive, PATHS.zigPackages, `${hash}.tar.gz`);
-		const found = must(
-			ctx,
-			"zig",
-			["fetch", "--cache-dir", join(ctx.layout.tmp, "zig-fetch"), file],
-			{ env: { ZIG_GLOBAL_CACHE_DIR: cache } },
-		).trim();
-		if (found !== hash)
-			throw new Error(`Zig computes ${found} for the archived package ${hash}`);
-	}
-	note(
-		ctx,
-		label,
-		`${ctx.zigPackages.length} packages from the archive, each with the hash Zig computes`,
-	);
+	mkdirSync(join(cache, "p"), { recursive: true });
+	for (const hash of ctx.zigPackages)
+		copyFileSync(
+			join(ctx.archive, PATHS.zigPackages, `${hash}.tar.gz`),
+			join(cache, "p", `${hash}.tar.gz`),
+		);
+	note(ctx, label, `${ctx.zigPackages.length} packages from the archive`);
 }
 
 /** The name SwiftPM gives a cached binary artifact: its URL with every other character as "_". */

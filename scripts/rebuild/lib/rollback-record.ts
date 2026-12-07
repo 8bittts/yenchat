@@ -73,14 +73,11 @@ export const STEP_MARKERS: [string, RegExp][] = [
 	["empty-caches", /^[1-9]\d* package caches of the root hold no entry$/],
 	["swift-package", /^Sparkle \S+ at [0-9a-f]{40} from the archive$/],
 	["tool-locations", /^every tool location is inside the root/],
-	[
-		"engine-packages",
-		/^[1-9]\d* packages from the archive, each with the hash/,
-	],
+	["engine-packages", /^[1-9]\d* packages from the archive$/],
 	["engine-fetch", /^exit=0$/],
 	["app-build", /^BUILD COMPLETE \(build-only\)$/],
 	["zmx-patch", /^ZMX_PATCHED$/],
-	["zmx-packages", /^[1-9]\d* packages from the archive, each with the hash/],
+	["zmx-packages", /^[1-9]\d* packages from the archive$/],
 	["zmx-fetch", /^exit=0$/],
 	["zmx-build", /^exit=0$/],
 ];

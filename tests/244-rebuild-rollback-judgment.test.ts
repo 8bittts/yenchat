@@ -197,11 +197,11 @@ describe("the steps of the record", () => {
 		"empty-caches": "7 package caches of the root hold no entry",
 		"swift-package": `Sparkle 2.9.6 at ${"d".repeat(40)} from the archive`,
 		"tool-locations": "every tool location is inside the root or the cache",
-		"engine-packages": "42 packages from the archive, each with the hash Zig",
+		"engine-packages": "42 packages from the archive",
 		"engine-fetch": "exit=0",
 		"app-build": "BUILD COMPLETE (build-only)",
 		"zmx-patch": "ZMX_PATCHED",
-		"zmx-packages": "42 packages from the archive, each with the hash Zig",
+		"zmx-packages": "42 packages from the archive",
 		"zmx-fetch": "exit=0",
 		"zmx-build": "exit=0",
 	};
