@@ -36,6 +36,7 @@ import {
 	differencesOf,
 	FIXTURE_FOLDER,
 	fixtureFolderFiles,
+	normalizeStatePath,
 	type StaticEntry,
 	staticFindings,
 	staticTable,
@@ -286,6 +287,12 @@ const VERSION_CAUSE: Cause = {
 describe("a complete record of the plan in which both apps agree stands", () => {
 	test("no finding", () => {
 		expect(findings(record())).toEqual([]);
+	});
+	test("the check report of a tree with a finding fails and prints it", () => {
+		const r = checkReport(tree(null), [], []);
+		expect(r.status).toBe(1);
+		expect(r.errors).toContain(`FAIL ${CLI_RECORD}: no committed record`);
+		expect(r.receipt).toMatch(/^FAIL\|guest-cli\|records=1 .* findings=1$/);
 	});
 	test("the check report prints the receipt and exits 0", () => {
 		const r = checkReport(tree(record()), [], []);
@@ -551,6 +558,94 @@ describe("a difference stands only with a named cause, and a cause must explain 
 	});
 });
 
+describe("each fact the two apps are compared by is a difference of its own", () => {
+	const command = (r: CliRecord) =>
+		(r.commands["cli-help"] as Record<App, CommandResult>).candidate;
+	const action = (r: CliRecord, a: "validate" | "show") =>
+		(
+			r.fixtures.valid as Record<
+				App,
+				{ validate: CommandResult; show: CommandResult }
+			>
+		).candidate[a];
+	const launched = (r: CliRecord) =>
+		(
+			r.launches.valid as Record<
+				App,
+				{ result: LaunchResult; after: StateSnapshot }
+			>
+		).candidate;
+	const cases: [string, (r: CliRecord) => void][] = [
+		["command:cli-help/exit", (r) => Object.assign(command(r), { exit: 3 })],
+		[
+			"command:cli-help/stdout",
+			(r) => Object.assign(command(r), { stdout: stream(999) }),
+		],
+		[
+			"command:cli-help/stderr",
+			(r) => Object.assign(command(r), { stderr: stream(999) }),
+		],
+		[
+			"command:cli-help/installer_seen",
+			(r) => Object.assign(command(r), { installer_seen: true }),
+		],
+		[
+			"fixture:valid:validate/exit",
+			(r) => Object.assign(action(r, "validate"), { exit: 1 }),
+		],
+		[
+			"fixture:valid:show/exit",
+			(r) => Object.assign(action(r, "show"), { exit: 1 }),
+		],
+		[
+			"launch:valid/outcome",
+			(r) => Object.assign(launched(r), { result: launch({ crash_new: 1 }) }),
+		],
+		[
+			"launch:valid/config_after",
+			(r) =>
+				Object.assign(launched(r).result, {
+					config_after: { size: 1, sha256: D(1) },
+				}),
+		],
+		[
+			"launch:valid/pref_values_after",
+			(r) =>
+				Object.assign(launched(r).after, {
+					pref_keys: [
+						{ key: "SUEnableAutomaticChecks", value_sha256: "f".repeat(64) },
+					],
+				}),
+		],
+		[
+			"launch:valid/state_files_after",
+			(r) =>
+				Object.assign(launched(r).after, {
+					files: [{ path: "APP_SUPPORT/new", size: 1, sha256: D(1) }],
+				}),
+		],
+		[
+			"home-files/paths",
+			(r) => Object.assign(r.home_files, { candidate: ["other"] }),
+		],
+	];
+	for (const [name, edit] of cases)
+		test(name, () => {
+			const r = record();
+			edit(r);
+			expect(findings(r)).toEqual([
+				`${CLI_RECORD}: ${name}: a difference the record does not state`,
+			]);
+		});
+	test("state paths are compared without the run's own hex names, numbers and UUIDs", () => {
+		expect(
+			normalizeStatePath(
+				"zmx/bin/zmx-0123456789abcdef/12345/0A1B2C3D-0000-4000-8000-0123456789AB/v12",
+			),
+		).toBe("zmx/bin/zmx-<hex>/<n>/<uuid>/v12");
+	});
+});
+
 describe("a difference that follows the run order needs a run in each order", () => {
 	const DETECT = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
 	/** A record in which `app`'s valid launch left `files` outside the snapshot roots. */
@@ -610,6 +705,32 @@ describe("a difference that follows the run order needs a run in each order", ()
 				`${CLI_RECORD}: launch:valid/outside: the stated values are not the facts'`,
 			);
 		});
+	test("the detect file on the second app of the first run", () => {
+		expect(judge(left("release", "candidate", [DETECT]), reversed())).toContain(
+			`${CLI_RECORD}: launch:valid/outside: a difference with no named cause`,
+		);
+	});
+	test("the cause names nothing beside a file only the second app wrote, in another field or outside a launch", () => {
+		const explains = (over: Partial<Difference>, first: App | null) =>
+			CLI_CAUSES[0]?.explains(
+				{
+					subject: "launch:valid",
+					field: "outside",
+					release: DETECT,
+					candidate: "",
+					cause: null,
+					...over,
+				},
+				first,
+			);
+		expect(explains({}, "release")).toBe(true);
+		expect(explains({ candidate: "HOME/.cache/yen/new" }, "release")).toBe(
+			false,
+		);
+		expect(explains({ field: "state_files_after" }, "release")).toBe(false);
+		expect(explains({ subject: "home-files" }, "release")).toBe(false);
+		expect(explains({ release: "", candidate: DETECT }, null)).toBe(false);
+	});
 	test("the detect file in one order only", () => {
 		expect(judge(forward(), record("candidate"))).toEqual([
 			`${CLI_REVERSE}: cause detect-file-first-app follows the run order, and this run does not show it`,
