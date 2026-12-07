@@ -63,6 +63,10 @@ protocol GitDrawerCommandRunning: Sendable {
 struct GitDrawerShellClient: GitDrawerCommandRunning {
     var disableOptionalLocks = false
     var terminationGracePeriod: TimeInterval? = nil
+    /// Checked before every run: on a Mac without the developer tools, `/usr/bin/git` is a shim
+    /// that opens the install dialog, and the tab sidebar and split labels run git on their own.
+    var developerToolsInstalled: @Sendable () -> Bool = { DeveloperToolAvailability.gitIsInstalled() }
+    var executableURL: URL = Self.gitExecutableURL
 
     nonisolated static let defaultTimeout: TimeInterval = 2
     nonisolated static let defaultStdoutLimit = 256 * 1024
@@ -79,7 +83,8 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
         guard command.isReadOnly else {
             throw GitDrawerShellError.mutatingCommandRejected(command.arguments)
         }
-        guard FileManager.default.isExecutableFile(atPath: Self.gitExecutableURL.path) else {
+        guard developerToolsInstalled(),
+              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw GitDrawerShellError.missingGit
         }
 
@@ -90,7 +95,7 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
         return try await withThrowingTaskGroup(of: GitDrawerCommandOutput.self) { group in
             group.addTask {
                 let output = try await IDEBlockingProcessRunner.run(
-                    executableURL: Self.gitExecutableURL,
+                    executableURL: executableURL,
                     arguments: ["-C", currentDirectory] + command.arguments,
                     currentDirectory: currentDirectory,
                     environment: nonInteractiveGitEnvironment(),
