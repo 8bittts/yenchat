@@ -508,12 +508,13 @@ function recipeRow(z: ZmxFacts | null): ExitRow {
 		input: ZMX_EXPERIMENT,
 		slug: "zmx-recipe-name-check",
 		needs:
-			"The name check of scripts/48-vendor-zmx.sh rejects a zmx built from the release module, whose strings name libghostty: change the check so the release build passes, then run 67-zmx-experiment.ts again.",
+			"The name check of scripts/48-vendor-zmx.sh rejects a zmx built from the release module, whose strings name libghostty: the operator decides whether a shipped zmx may hold those strings; then the check changes or the strings go, and 67-zmx-experiment.ts runs again.",
 		question: "maintenance",
 		record: ZMX_EXPERIMENT,
 		state: stateOf(z?.recipe_name_check, ["passes"]),
 		value: z?.recipe_name_check ?? "unreadable",
-		who: "agent",
+		// The check is a release gate on a shipped binary's strings; relaxing it is not an agent's call.
+		who: "operator",
 	});
 }
 

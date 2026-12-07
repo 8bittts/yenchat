@@ -23,8 +23,8 @@
 			"pending": 195
 		},
 		"by_who": {
-			"agent": 176,
-			"operator": 12,
+			"agent": 175,
+			"operator": 13,
 			"person": 7
 		},
 		"rows": 272
@@ -269,15 +269,8 @@
 		{
 			"question": "maintenance",
 			"rows": [
+				"PFE-maintenance.owned-code",
 				"PFE-maintenance.zmx-recipe-name-check"
-			],
-			"state": "pending",
-			"who": "agent"
-		},
-		{
-			"question": "maintenance",
-			"rows": [
-				"PFE-maintenance.owned-code"
 			],
 			"state": "pending",
 			"who": "operator"
