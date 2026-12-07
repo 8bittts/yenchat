@@ -24,6 +24,7 @@ import {
 	readText,
 	universeFiles,
 } from "../scripts/rebuild/37-admission-order";
+import { appCommit } from "../scripts/rebuild/60-persisted-state";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	type AdmFile,
@@ -1008,15 +1009,16 @@ describe("admission order (37)", () => {
 			const file = join(dir, "yen-terminal/ghostty", path);
 			mkdirSync(dirname(file), { recursive: true });
 			writeFileSync(file, "// a later shipping change\n");
-			const read = readText(dir, row);
+			const commit = appCommit(repoRoot);
+			const read = readText(dir, row, commit);
 			expect(sha256(read ?? "")).toBe(String(row.sha256));
 			// The digest decides: a row with another digest still fails.
 			expect(() =>
-				readText(dir, { ...row, sha256: sha256("other bytes") }),
+				readText(dir, { ...row, sha256: sha256("other bytes") }, commit),
 			).toThrow(/differs from the source inventory/);
 			// A file absent from the tree is not replaced.
 			rmSync(file);
-			expect(readText(dir, row)).toBeNull();
+			expect(readText(dir, row, commit)).toBeNull();
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

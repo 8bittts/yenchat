@@ -36,11 +36,11 @@ import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
 import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { gitShow, REPO_ROOT } from "./lib/host";
+import { referenceBytes } from "./lib/reference-source";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
 const MIRROR = "yen-terminal/ghostty";
-const OVERLAYS_ROOT = "yen-terminal/overlays";
 
 export type Proof =
 	| {
@@ -956,27 +956,11 @@ function lineText(
 
 /** A mirror file's text, only when its bytes are the ones the reference compiled. */
 function mirrorText(ctx: ProofContext, path: string): string | null {
-	const full = join(ctx.root, MIRROR, path);
-	if (!existsSync(full)) return null;
-	const text = readFileSync(full, "utf8");
-	return sha256(text) === ctx.sources.get(path)
-		? text
-		: referenceOverlayText(ctx, path);
-}
-
-/**
- * The bytes the reference compiled for a mirror file that a later shipping
- * change moved on: the overlay file at `app.commit`, only when its digest is
- * the `source-files` row's. A patched or inherited file has no such overlay.
- */
-function referenceOverlayText(ctx: ProofContext, path: string): string | null {
-	let text: string;
-	try {
-		text = gitShow(ctx.commit, `${OVERLAYS_ROOT}/${path}`);
-	} catch {
-		return null;
-	}
-	return sha256(text) === ctx.sources.get(path) ? text : null;
+	const digest = ctx.sources.get(path);
+	if (!digest) return null;
+	return (
+		referenceBytes(ctx.root, ctx.commit, path, digest)?.toString("utf8") ?? null
+	);
 }
 
 function mirrorAbsent(ctx: ProofContext): boolean {
