@@ -224,7 +224,9 @@ describe("app probe harness", () => {
 // status, the split labels' worktree names). Every process start whose
 // executable is a shim path, a constant holding one, or a local copy of such
 // a constant must follow, in the same function, a `developerToolsInstalled()`
-// call. User-invoked features, where git is a stated requirement, are listed
+// call. A shim reached by name counts too: an argument list that starts with
+// a shim name (`/usr/bin/env git`), and a shell command string that does
+// (`/bin/sh -c "git status"`). User-invoked features, where git is a stated requirement, are listed
 // below with the reason.
 
 const SOURCES = "yen-terminal/overlays/macos/Sources";
@@ -316,6 +318,13 @@ function unguardedShimStarts(
 	const constants = new Set(
 		Object.values(files).flatMap((text) => declaredAs(text, literal)),
 	);
+	// A shim found through PATH: the first word of an argument list, or of a
+	// shell command string after `-c` or `-lc`.
+	const names = shims.map(esc).join("|");
+	const byName = new RegExp(
+		`(?:\\barguments:|\\.arguments\\s*=)\\s*\\[\\s*"(?:${names})"|"-l?c",\\s*"(?:${names})[ "]`,
+		"g",
+	);
 	const out: Violation[] = [];
 	for (const [path, text] of Object.entries(files)) {
 		const alt = [...localNames(text, constants)].map(esc).join("|");
@@ -324,7 +333,7 @@ function unguardedShimStarts(
 			`(?:\\bexecutableURL:|\\.executableURL\\s*=)\\s*${value}`,
 			"g",
 		);
-		for (const m of text.matchAll(start)) {
+		for (const m of [...text.matchAll(start), ...text.matchAll(byName)]) {
 			const index = m.index ?? 0;
 			const fn = enclosingFunction(text, index);
 			const site = `${path}#${fn.name}`;
@@ -418,6 +427,33 @@ describe("the app starts no developer-tools shim on its own", () => {
 			"b.swift#load:4",
 		]);
 		expect(scan({ "c.swift": notAShim })).toEqual([]);
+		// A shim reached by name through env or a shell is a start too.
+		const throughEnv = `struct D {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/env"), arguments: ["git", "status"])
+    }
+}`;
+		const assigned = `struct D {
+    func load() {
+        let p = Process()
+        p.arguments = ["python3", "-c", "pass"]
+    }
+}`;
+		const throughShell = `struct D {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "git status"])
+    }
+}`;
+		const otherTool = `struct D {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/env"), arguments: ["gh", "pr", "view"])
+        tags(["merge", "git"])
+    }
+}`;
+		expect(scan({ "d.swift": throughEnv })).toEqual(["d.swift#load:3"]);
+		expect(scan({ "d.swift": assigned })).toEqual(["d.swift#load:4"]);
+		expect(scan({ "d.swift": throughShell })).toEqual(["d.swift#load:3"]);
+		expect(scan({ "d.swift": otherTool })).toEqual([]);
 		expect(
 			scan({ "a.swift": unguarded }, { "a.swift#load": "user asked" }),
 		).toEqual([]);
