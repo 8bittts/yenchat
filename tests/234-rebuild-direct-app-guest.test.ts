@@ -89,6 +89,7 @@ const ROUTED_FACTS: Record<string, Record<string, unknown>> = {
 	window: { visible: true, key: true, app_active: true },
 	"typed-command": { key_events_through_window: 0 },
 	selection: { route: "window" },
+	teardown: { pane_errors: 0 },
 };
 
 function record(): GuestRecord {
@@ -96,7 +97,13 @@ function record(): GuestRecord {
 		app: {
 			archive_sha256: APP_ARCHIVE_SHA,
 			executable_sha256: APP_EXE_SHA,
-			installed: {},
+			installed: {
+				bundle_id: "com.yenchat.yendirect",
+				codesign: "verified",
+				gatekeeper: "rejected",
+				quarantine: "0",
+				signature: "adhoc",
+			},
 		},
 		negative: {
 			archive_sha256: MISMATCH_ARCHIVE_SHA,
@@ -454,6 +461,80 @@ describe("guest record rules, one field at a time", () => {
 			expect(rows.find((row) => row.id === id)?.state).toBe("not-observed");
 			expect(rows.filter((row) => row.state === "not-observed").length).toBe(1);
 		}
+	});
+});
+
+describe("what the guest saw of the installed app and of its end", () => {
+	test("an installed bundle that is not the receipt's signed bundle fails", () => {
+		const reason =
+			"the installed bundle is not the ad hoc signed bundle of the receipt";
+		const edits: ((g: GuestRecord) => void)[] = [
+			(g) => {
+				g.app.installed.bundle_id = "com.example.other";
+			},
+			(g) => {
+				g.app.installed.codesign = "failed";
+			},
+			(g) => {
+				g.app.installed.signature = "other";
+			},
+			(g) => {
+				g.app.installed = {};
+			},
+		];
+		for (const edit of edits) expect(broken(edit)).toEqual([reason]);
+	});
+
+	test("an app that did not end by itself, or left a process, fails", () => {
+		const reason = "the app did not end after its self-test";
+		expect(
+			broken((g) => {
+				g.self_test.app_ended = false;
+			}),
+		).toEqual([reason]);
+		expect(
+			broken((g) => {
+				g.self_test.app_processes_after = 1;
+			}),
+		).toEqual([reason]);
+	});
+
+	test("a crash report of the app in the guest fails", () => {
+		expect(
+			broken((g) => {
+				g.self_test.crash_reports = 1;
+			}),
+		).toEqual(["the guest holds a crash report of the app"]);
+		// A count the guest could not read is not zero.
+		expect(
+			broken((g) => {
+				g.self_test.crash_reports = -1;
+			}),
+		).toEqual(["the guest holds a crash report of the app"]);
+	});
+
+	test("a pane error during the self-test fails, and so does a report that names no count", () => {
+		const reason = "the pane reported an error during the self-test";
+		expect(
+			broken((g) => {
+				const s = g.self_test.report?.steps.find((x) => x.name === "teardown");
+				if (s) s.facts = { pane_errors: 2 };
+			}),
+		).toEqual([reason]);
+		expect(
+			broken((g) => {
+				const s = g.self_test.report?.steps.find((x) => x.name === "teardown");
+				if (s) s.facts = {};
+			}),
+		).toEqual([reason]);
+	});
+
+	test("a run with no report names the missing report once, not a pane error", () => {
+		expect(
+			broken((g) => {
+				g.self_test.report = null;
+			}),
+		).toEqual(["the self-test wrote no report"]);
 	});
 });
 
