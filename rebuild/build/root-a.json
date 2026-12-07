@@ -1,5 +1,5 @@
 {
-	"declared_inputs_sha256": "bdbd9e8f310bd86f28aeac7528f30984cafa80f2da616eaf42ba015b55691802",
+	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"build-release.sh runs with --build-only: no Developer ID signature, notarization, DMG or upload; the build signs ad hoc, as the documented local build does.",
 		"build-release.sh runs with --skip-vendor: the vendor gate (14-vendor.sh --check) is a vendor-update script; the builder instead requires every vendored file to carry its declared digest.",
@@ -9,9 +9,9 @@
 		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script."
 	],
 	"disk": {
-		"free_after_kb": 31737000,
-		"free_before_kb": 35891068,
-		"root_kb": 5660156
+		"free_after_kb": 26729460,
+		"free_before_kb": 32070612,
+		"root_kb": 5660152
 	},
 	"env_names": [
 		"CFFIXED_USER_HOME",
@@ -25,6 +25,13 @@
 		"YEN_ZIP_NOTIFY"
 	],
 	"evidence": "executed",
+	"host_tools": [
+		"git",
+		"msgfmt",
+		"msgunfmt",
+		"node",
+		"python3"
+	],
 	"isolation": [
 		{
 			"added": 0,
@@ -40,7 +47,7 @@
 		},
 		{
 			"added": 0,
-			"changed": 4,
+			"changed": 0,
 			"entries_after": 6,
 			"entries_before": 6,
 			"files_naming_root": 0,
@@ -48,7 +55,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 6
+			"written_files": 0
 		},
 		{
 			"added": 0,
@@ -136,13 +143,19 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 15
+			"written_files": 9
 		}
 	],
 	"isolation_failures": [],
 	"isolation_rule": "tool_locations is the positive evidence: each tool names its folders inside the root, or Xcode's own caches inside the per-user cache folder. The operator's caches are listed before and after as counts; on a shared Mac other sessions write them, so a changed entry is judged by content: a file written during the build that holds the root's path fails the run.",
 	"name": "a",
 	"steps": [
+		{
+			"marker": "5 declared host tools on PATH; 566 other Homebrew tools do not resolve",
+			"product": null,
+			"sha256": null,
+			"step": "host-tools"
+		},
 		{
 			"marker": "HEAD=44849a16b55adeb85fdf7ef3fd8802f7babf747f",
 			"product": null,
@@ -176,7 +189,7 @@
 		{
 			"marker": "BUILD COMPLETE (build-only)",
 			"product": "src/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
-			"sha256": "f5e24c05236e8b73e78f7e9d436681d2f29396dce09c1888008dfc29c1dcf67e",
+			"sha256": "04fc184791f53075b3e31b0221d4153df23baa2e48abe8b212274b97861dafce",
 			"step": "app-build"
 		},
 		{

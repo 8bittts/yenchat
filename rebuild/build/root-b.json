@@ -1,5 +1,5 @@
 {
-	"declared_inputs_sha256": "bdbd9e8f310bd86f28aeac7528f30984cafa80f2da616eaf42ba015b55691802",
+	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"build-release.sh runs with --build-only: no Developer ID signature, notarization, DMG or upload; the build signs ad hoc, as the documented local build does.",
 		"build-release.sh runs with --skip-vendor: the vendor gate (14-vendor.sh --check) is a vendor-update script; the builder instead requires every vendored file to carry its declared digest.",
@@ -9,9 +9,9 @@
 		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script."
 	],
 	"disk": {
-		"free_after_kb": 27175792,
-		"free_before_kb": 31736960,
-		"root_kb": 5660140
+		"free_after_kb": 20589628,
+		"free_before_kb": 26729356,
+		"root_kb": 5660164
 	},
 	"env_names": [
 		"CFFIXED_USER_HOME",
@@ -25,6 +25,13 @@
 		"YEN_ZIP_NOTIFY"
 	],
 	"evidence": "executed",
+	"host_tools": [
+		"git",
+		"msgfmt",
+		"msgunfmt",
+		"node",
+		"python3"
+	],
 	"isolation": [
 		{
 			"added": 0,
@@ -144,6 +151,12 @@
 	"name": "b",
 	"steps": [
 		{
+			"marker": "5 declared host tools on PATH; 566 other Homebrew tools do not resolve",
+			"product": null,
+			"sha256": null,
+			"step": "host-tools"
+		},
+		{
 			"marker": "HEAD=44849a16b55adeb85fdf7ef3fd8802f7babf747f",
 			"product": null,
 			"sha256": null,
@@ -176,7 +189,7 @@
 		{
 			"marker": "BUILD COMPLETE (build-only)",
 			"product": "src/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
-			"sha256": "6921f41db9a685134829451818101d2b510731026b80aaa0bdf5e822f3f20ec5",
+			"sha256": "32d4ad8ef0430d2bc8c3bd9602275ec528905b16cc3c50a4f4b176499ca17f41",
 			"step": "app-build"
 		},
 		{
