@@ -195,3 +195,39 @@ export function shownPath(base: string, path: string): string {
 	const rel = relative(base, path);
 	return rel.startsWith("..") ? path : rel;
 }
+
+/**
+ * What the next release's app must accept from a daemon the reference
+ * release started, each tied to the proofs or recipe edits that establish it.
+ */
+export const NEXT_RELEASE_ACCEPTS: { must: string; because: string[] }[] = [
+	{
+		must: "Attach to an old session with the recorded zmx copy that started it, not with the new bundled zmx, while that copy exists.",
+		because: [
+			"app.attaches-with-recorded-build",
+			"app.records-binary-copy",
+			"zmx.wire-tags-frozen",
+		],
+	},
+	{
+		must: "Accept the replay as VT text on the pane's PTY: no library snapshot (GHOSTSNP) crosses the client-daemon wire, so the engine's snapshot format version never matters to the app.",
+		because: [
+			"zmx.snapshot-is-vt",
+			"zmx.snapshot-sent-as-output",
+			"zmx.client-writes-stdout",
+			"app.wraps-pane-in-attach",
+		],
+	},
+	{
+		must: "Accept unwrapped rows in the replay and re-wrap them at the pane's width.",
+		because: ["zmx-patch:src/terminal.zig#1", "zmx-patch:src/terminal.zig#2"],
+	},
+	{
+		must: "Read the session's tty path from <ZMX_DIR>/<name>.tty, which the old daemon wrote at start.",
+		because: ["zmx-patch:src/daemonize.zig#1", "zmx-patch:src/daemonize.zig#2"],
+	},
+	{
+		must: "If the recorded copy is gone, attach with a zmx whose wire tags match the old daemon's; a new zmx that changes a tag or adopts the library snapshot format needs its own migration.",
+		because: ["zmx.wire-tags-frozen"],
+	},
+];

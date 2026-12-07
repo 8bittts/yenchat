@@ -61,6 +61,45 @@
 	"edits": 9,
 	"input_id": "engine-9564c9eda70c-f68d81def9874536",
 	"inputs": 73,
+	"next_release_accepts": [
+		{
+			"because": [
+				"app.attaches-with-recorded-build",
+				"app.records-binary-copy",
+				"zmx.wire-tags-frozen"
+			],
+			"must": "Attach to an old session with the recorded zmx copy that started it, not with the new bundled zmx, while that copy exists."
+		},
+		{
+			"because": [
+				"zmx.snapshot-is-vt",
+				"zmx.snapshot-sent-as-output",
+				"zmx.client-writes-stdout",
+				"app.wraps-pane-in-attach"
+			],
+			"must": "Accept the replay as VT text on the pane's PTY: no library snapshot (GHOSTSNP) crosses the client-daemon wire, so the engine's snapshot format version never matters to the app."
+		},
+		{
+			"because": [
+				"zmx-patch:src/terminal.zig#1",
+				"zmx-patch:src/terminal.zig#2"
+			],
+			"must": "Accept unwrapped rows in the replay and re-wrap them at the pane's width."
+		},
+		{
+			"because": [
+				"zmx-patch:src/daemonize.zig#1",
+				"zmx-patch:src/daemonize.zig#2"
+			],
+			"must": "Read the session's tty path from <ZMX_DIR>/<name>.tty, which the old daemon wrote at start."
+		},
+		{
+			"because": [
+				"zmx.wire-tags-frozen"
+			],
+			"must": "If the recorded copy is gone, attach with a zmx whose wire tags match the old daemon's; a new zmx that changes a tag or adopts the library snapshot format needs its own migration."
+		}
+	],
 	"rows": 114,
 	"set_digest": "d69514d2effbe5ffba820caa12103eac613791025f478b2d7899087f3daec169",
 	"zmx_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"

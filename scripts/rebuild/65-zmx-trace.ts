@@ -51,6 +51,7 @@ import {
 	ATTACH_PROOFS,
 	engineInputId,
 	locateProofs,
+	NEXT_RELEASE_ACCEPTS,
 	type Proof,
 	readInputs,
 	sha256Hex,
@@ -310,12 +311,21 @@ function main(): void {
 	];
 	const rowsText = canonicalJsonl(rows);
 	const contract = proofs(tree, reference.app.commit);
+	const known = new Set([
+		...contract.map((p) => p.id),
+		...edits.map((e) => e.key),
+	]);
+	for (const a of NEXT_RELEASE_ACCEPTS)
+		for (const id of a.because)
+			if (!known.has(id))
+				throw new Error(`next-release rule cites unknown ${id}`);
 	const recordText = canonicalJson({
 		app_commit: reference.app.commit,
 		attach_contract: contract,
 		edits: edits.length,
 		input_id: inputs.id,
 		inputs: inputs.count,
+		next_release_accepts: NEXT_RELEASE_ACCEPTS,
 		rows: rows.length,
 		set_digest: sha256(rowsText),
 		zmx_commit: pin.source_commit,
