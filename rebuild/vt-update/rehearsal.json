@@ -159,6 +159,8 @@
 		"94-vt-effect-decisions.ts --check",
 		"95-vt-pane-ledger.ts",
 		"96-app-replies.ts --direct",
+		"78-direct-app.ts",
+		"79-direct-guest.ts",
 		"77-vt-update-rehearsal.ts --run"
 	],
 	"release_listing": "GET https://release.files.ghostty.org/libghostty-vt/ answers 404, so the host publishes no folder listing; a GET of <version>/SHA256SUMS answers 200 for 1.0.0, 1.0.1, 1.0.2 and 404 for 1.0.3, 1.0.4, 1.0.5, 1.1.0, 1.1.1, 1.1.2, 2.0.0.",

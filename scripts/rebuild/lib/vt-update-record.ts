@@ -315,6 +315,8 @@ export const REGENERATE: readonly string[] = [
 	"94-vt-effect-decisions.ts --check",
 	"95-vt-pane-ledger.ts",
 	"96-app-replies.ts --direct",
+	"78-direct-app.ts",
+	"79-direct-guest.ts",
 	"77-vt-update-rehearsal.ts --run",
 ];
 

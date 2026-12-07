@@ -341,6 +341,34 @@ function stepFindings(report: SelfTestReport | null, pin: string): string[] {
 	return out;
 }
 
+/** The bundle the guest installed: the receipt's identifier, signed ad hoc, its signature intact. */
+function installedFindings(g: GuestRecord): string[] {
+	const i = g.app.installed;
+	return i.bundle_id === BUNDLE_ID &&
+		i.codesign === "verified" &&
+		i.signature === "adhoc"
+		? []
+		: ["the installed bundle is not the ad hoc signed bundle of the receipt"];
+}
+
+/**
+ * How the run ended, as the guest saw it: the app left by itself with no
+ * process and no crash report, and the pane reported no error. The app's
+ * steps do not judge the error count, so this rule does.
+ */
+function endFindings(g: GuestRecord): string[] {
+	const s = g.self_test;
+	const out: string[] = [];
+	if (!s.app_ended || s.app_processes_after !== 0)
+		out.push("the app did not end after its self-test");
+	if (s.crash_reports !== 0)
+		out.push("the guest holds a crash report of the app");
+	const teardown = s.report?.steps.find((x) => x.name === "teardown");
+	if (s.report && teardown?.facts.pane_errors !== 0)
+		out.push("the pane reported an error during the self-test");
+	return out;
+}
+
 /** Why a guest record does not show the receipt's bundles passing, or []. */
 export function guestFindings(
 	g: GuestRecord,
@@ -362,8 +390,10 @@ export function guestFindings(
 		out.push(
 			"the negative control digest differs between the build receipt and the guest",
 		);
+	out.push(...installedFindings(g));
 	out.push(...negativeFindings(g, r, inputs.version));
 	out.push(...stepFindings(g.self_test.report, inputs.version));
+	out.push(...endFindings(g));
 	if (!g.self_test.app_pid_recorded || g.self_test.app_windows_at_sample < 1)
 		out.push("the window list showed no window of the app");
 	if (!g.cleanup.deleted) out.push("the guest clone was not deleted");
