@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -212,6 +213,33 @@ describe("the required resource list", () => {
 		const keys = entries.map((entry) => entry.path);
 		expect(new Set(keys).size).toBe(keys.length);
 	});
+
+	// 02-cli-resources.sh copies these source folders into the bundle whole,
+	// so a removed CLI file fails here and not first in a release build.
+	test("each CLI source folder holds at least its list minimum", () => {
+		const sources: Record<string, string> = {
+			"Contents/Resources/commands": "yen-cli/commands",
+			"Contents/Resources/lib": "yen-cli/lib",
+			"Contents/Resources/fixtures": "yen-cli/fixtures",
+		};
+		const folders = readList().filter(
+			(entry) => entry.cls === "cli-resources" && entry.kind === "dir",
+		);
+		expect(folders.map((entry) => entry.path).sort()).toEqual(
+			Object.keys(sources).sort(),
+		);
+		for (const entry of folders) {
+			const source = sources[entry.path] as string;
+			const files = readdirSync(join(repoRoot, source), {
+				recursive: true,
+				withFileTypes: true,
+			}).filter((item) => item.isFile()).length;
+			expect(
+				files,
+				`${source} holds ${files} files; lower the minimum of ${entry.path} in ${LIST_REL} when the removal is intended`,
+			).toBeGreaterThanOrEqual(entry.min);
+		}
+	});
 });
 
 describe("verify_bundle_required_resources", () => {
@@ -317,6 +345,7 @@ describe("verify_bundle_required_resources", () => {
 				"icons file /Contents/Resources/Assets.car",
 				"icons file Contents/Resources/../Assets.car",
 				"icons file Contents/Resources/Assets.car extra 1",
+				"locales dir Contents/Resources/locale 1 extra",
 			]) {
 				writeFileSync(malformed, `${line}\n`);
 				const out = runCheck(app, malformed);
