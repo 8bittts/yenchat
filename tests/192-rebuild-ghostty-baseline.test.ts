@@ -122,6 +122,27 @@ describe("Ghostty feature baseline capture", () => {
 		}
 	});
 
+	// The docs dump prints no line for a key whose default formats to nothing,
+	// such as quick-terminal-size, so the dump alone cannot be the key list.
+	// The upstream surface list reads every field of Config.zig at the pin.
+	test("every config key in upstream source at the pin has a row on both sides", () => {
+		const sourceKeys = readRows("rebuild/rows/host-surface.jsonl")
+			.filter((row) => row.kind === "config-key")
+			.map((row) => String(row.name));
+		// Floor against a short list: Config.zig declares over two hundred keys.
+		expect(sourceKeys.length).toBeGreaterThan(200);
+		const named = (rows: Row[]) =>
+			new Set(
+				rows.filter((r) => r.surface === "config").map((r) => String(r.name)),
+			);
+		const missing = (rows: Row[]) =>
+			sourceKeys.filter((key) => !named(rows).has(key));
+		expect({ ghostty: missing(ghostty), yen: missing(yen) }).toEqual({
+			ghostty: [],
+			yen: [],
+		});
+	});
+
 	test("an open row recommends adopt or opt-out, and an opted-out row cites the baseline table", () => {
 		expect(gaps.length).toBeGreaterThan(0);
 		for (const row of gaps) {
