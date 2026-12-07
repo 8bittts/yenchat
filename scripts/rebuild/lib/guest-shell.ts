@@ -138,6 +138,14 @@ function identityOf(watched: Map<string, string>): Record<string, string> {
 	return identity;
 }
 
+/** A 0-or-1 line of the identity file; anything else means the fragment did not run as written. */
+function flagOf(watched: Map<string, string>, key: string): boolean {
+	const v = watched.get(`shell_id_${key}`);
+	if (v !== "0" && v !== "1")
+		throw new Error(`the shell's ${key} flag is ${v ?? "absent"}, not 0 or 1`);
+	return v === "1";
+}
+
 /**
  * The shell facts of a shell probe's watch, with the sessions preference the
  * home step read back; throws when the watch cannot back them.
@@ -154,9 +162,9 @@ export function shellFactsOf(
 		shell: {
 			environment_names: namesOf(watched),
 			identity: identityOf(watched),
-			interactive: watched.get("shell_interactive") === "1",
-			login: watched.get("shell_login") === "1",
-			yen_precmd_loaded: watched.get("shell_yen_precmd") === "1",
+			interactive: flagOf(watched, "interactive"),
+			login: flagOf(watched, "login"),
+			yen_precmd_loaded: flagOf(watched, "yen_precmd"),
 		},
 	};
 }
