@@ -1,0 +1,468 @@
+{
+	"bundle": {
+		"causes": {
+			"ad-hoc-signature": "The candidate signs each Mach-O file ad hoc, and the snapshot keeps a Mach-O file only without its signature; the copies without signatures, with __LINKEDIT's vmsize zeroed, are byte-equal (57's macho-signature rule).",
+			"build-commit": "The bundle driver writes the commit of the checkout it builds into YENCommit: the candidate names the commit its root fetched and the snapshot's host the commit it was built at; every other key of the six property lists is equal.",
+			"catalog-build-time": "actool writes the build time into the catalog header, and each Icon Composer export renames and re-encodes the app-icon renditions; `assetutil --info` without the Timestamp and those renditions' names and digests is equal (57's asset-catalog-time rule).",
+			"debug-map-root": "The executable's debug map names the object files of the folder it was linked in, so each root's link holds its own root path, and a second link also renews the UUID and the stub order; section names, literal strings, symbols and linked libraries are equal (57's macho-structure rule).",
+			"intents-order": "The App Intents action data lists parameters and key-value pairs in build order; with keys and list elements sorted the two files are equal (57's app-intents-order rule).",
+			"signature-record": "A _CodeSignature/CodeResources is written by each signing and lists the digests of the files it seals; both bundles hold it, and the snapshot keeps no digest of it, so only its presence is compared (57's signature rule)."
+		},
+		"counts": {
+			"dir": {
+				"equal": 202
+			},
+			"file": {
+				"app-intents-order": 1,
+				"asset-catalog-time": 1,
+				"equal": 244
+			},
+			"link": {
+				"equal": 6
+			},
+			"macho": {
+				"macho-signature": 16,
+				"macho-structure": 2
+			},
+			"plist": {
+				"difference": 1,
+				"equal": 5
+			},
+			"signature": {
+				"signature": 6
+			}
+		},
+		"differences": [
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature/CodeResources"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature/CodeResources"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature/CodeResources"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources"
+			},
+			{
+				"cause": "build-commit",
+				"key": "plist:Contents/Info.plist#YENCommit",
+				"kind": "plist",
+				"path": "Contents/Info.plist"
+			},
+			{
+				"cause": "debug-map-root",
+				"key": "rule:macho-structure",
+				"kind": "macho",
+				"path": "Contents/MacOS/yen"
+			},
+			{
+				"cause": "debug-map-root",
+				"key": "rule:macho-structure",
+				"kind": "macho",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature/CodeResources"
+			},
+			{
+				"cause": "catalog-build-time",
+				"key": "rule:asset-catalog-time",
+				"kind": "file",
+				"path": "Contents/Resources/Assets.car"
+			},
+			{
+				"cause": "intents-order",
+				"key": "rule:app-intents-order",
+				"kind": "file",
+				"path": "Contents/Resources/Metadata.appintents/extract.actionsdata"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/btop"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/fastfetch"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/fd"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/lazygit"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/rg"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/ya"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/yazi"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/yen-pdfthumb"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/yen-svgthumb"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/yen-vidthumb"
+			},
+			{
+				"cause": "ad-hoc-signature",
+				"key": "rule:macho-signature",
+				"kind": "macho",
+				"path": "Contents/Resources/bin/zmx"
+			},
+			{
+				"cause": "signature-record",
+				"key": "rule:signature",
+				"kind": "signature",
+				"path": "Contents/_CodeSignature/CodeResources"
+			}
+		],
+		"paths": 484,
+		"snapshot_built_at": "04fab5d"
+	},
+	"candidate": {
+		"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
+		"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6",
+		"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
+		"signature": "adhoc",
+		"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+	},
+	"evidence": "executed",
+	"guest": {
+		"causes": {
+			"developer-tools-check": "1.313's docked tab sidebar runs the /usr/bin/git shim, which opens the developer-tools dialog in a guest without the tools; the candidate's GitDrawerShellClient tests the three developer-tools paths first and runs no git, as the checkout-built host does.",
+			"gatekeeper-ad-hoc": "The release is signed with the Developer ID and notarized, so Gatekeeper accepts it; the candidate is signed ad hoc, so Gatekeeper rejects it, and the harness launches it by path from an archive with no quarantine attribute, as it does the checkout-built host."
+		},
+		"differences": [
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-home",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/gs-app-home.json"
+			},
+			{
+				"against": "release",
+				"candidate": "false",
+				"cause": "developer-tools-check",
+				"fact": "dialog",
+				"probe": "app-repo-sidebar",
+				"reference": "true",
+				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-repo-sidebar",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
+			},
+			{
+				"against": "release",
+				"candidate": "0",
+				"cause": "developer-tools-check",
+				"fact": "install_requests_from_app",
+				"probe": "app-repo-sidebar",
+				"reference": "6",
+				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
+			},
+			{
+				"against": "release",
+				"candidate": "0",
+				"cause": "developer-tools-check",
+				"fact": "shim_sightings",
+				"probe": "app-repo-sidebar",
+				"reference": "1",
+				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-repo",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/gs-app-repo.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-replies-off",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/ar-replies-off.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-replies-on",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/ar-replies-on.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-shell-off",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/sh-shell-off.json"
+			},
+			{
+				"against": "release",
+				"candidate": "rejected",
+				"cause": "gatekeeper-ad-hoc",
+				"fact": "gatekeeper",
+				"probe": "app-shell-on",
+				"reference": "accepted",
+				"reference_record": "rebuild/guest/probes/sh-shell-on.json"
+			}
+		],
+		"probes": [
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 19,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-home",
+				"record": "rebuild/guest/probes/cp-app-home.json",
+				"references": [
+					"rebuild/guest/probes/gs-app-home.json",
+					"rebuild/guest/probes/sg-built-home.json"
+				],
+				"results": {
+					"equal": 18,
+					"explained": 1,
+					"not_recorded": 7
+				}
+			},
+			{
+				"causes": [
+					"developer-tools-check",
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 24,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-repo-sidebar",
+				"record": "rebuild/guest/probes/cp-app-repo-sidebar.json",
+				"references": [
+					"rebuild/guest/probes/sg-release-repo-sidebar.json",
+					"rebuild/guest/probes/sg-built-repo-sidebar.json"
+				],
+				"results": {
+					"equal": 20,
+					"explained": 4,
+					"not_recorded": 2
+				}
+			},
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 19,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-repo",
+				"record": "rebuild/guest/probes/cp-app-repo.json",
+				"references": [
+					"rebuild/guest/probes/gs-app-repo.json",
+					"rebuild/guest/probes/sg-built-repo.json"
+				],
+				"results": {
+					"equal": 18,
+					"explained": 1,
+					"not_recorded": 7
+				}
+			},
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 40,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-replies-off",
+				"record": "rebuild/guest/probes/cp-replies-off.json",
+				"references": [
+					"rebuild/guest/probes/ar-replies-off.json"
+				],
+				"results": {
+					"equal": 39,
+					"explained": 1,
+					"not_recorded": 0
+				}
+			},
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 40,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-replies-on",
+				"record": "rebuild/guest/probes/cp-replies-on.json",
+				"references": [
+					"rebuild/guest/probes/ar-replies-on.json"
+				],
+				"results": {
+					"equal": 39,
+					"explained": 1,
+					"not_recorded": 0
+				}
+			},
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 22,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-shell-off",
+				"record": "rebuild/guest/probes/cp-shell-off.json",
+				"references": [
+					"rebuild/guest/probes/sh-shell-off.json"
+				],
+				"results": {
+					"equal": 21,
+					"explained": 1,
+					"not_recorded": 0
+				}
+			},
+			{
+				"causes": [
+					"gatekeeper-ad-hoc"
+				],
+				"compared": 22,
+				"install": {
+					"codesign": "verified",
+					"gatekeeper": "rejected",
+					"quarantine": 0,
+					"signature": "adhoc"
+				},
+				"probe": "app-shell-on",
+				"record": "rebuild/guest/probes/cp-shell-on.json",
+				"references": [
+					"rebuild/guest/probes/sh-shell-on.json"
+				],
+				"results": {
+					"equal": 21,
+					"explained": 1,
+					"not_recorded": 0
+				}
+			}
+		]
+	}
+}

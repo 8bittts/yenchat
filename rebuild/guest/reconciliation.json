@@ -639,6 +639,62 @@
 		{
 			"installer_seen": false,
 			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-app-home.json",
+			"probe": "app-home",
+			"probe_exit": 0,
+			"sha256": "78cfc5534ac31355b09e9ba056e5bbff621aa0fa583f476deaaeefdfeaf53b87"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-app-repo-sidebar.json",
+			"probe": "app-repo-sidebar",
+			"probe_exit": 0,
+			"sha256": "e82680aabc8afd80706ae423c3a7d48629bebf2b82b23d0d1c5198720cab570e"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-app-repo.json",
+			"probe": "app-repo",
+			"probe_exit": 0,
+			"sha256": "0dbf519e30b214d2583da858144f4c0754f81e9dc0e6d1f7de205cbc076a8443"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-replies-off.json",
+			"probe": "app-replies-off",
+			"probe_exit": 0,
+			"sha256": "ba0e73c5e4032d0c9ed2a86d190cce95f0111c06922524a3f62fd249805d0086"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-replies-on.json",
+			"probe": "app-replies-on",
+			"probe_exit": 0,
+			"sha256": "0213d4cd2a8596dfe111823382bd043e7fc611913a379715ebeabba739c54293"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-shell-off.json",
+			"probe": "app-shell-off",
+			"probe_exit": 0,
+			"sha256": "9aa11e7a6c154e5fec6af3e5357c6134e885de8d5b243295eb4b323e165fbca3"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/cp-shell-on.json",
+			"probe": "app-shell-on",
+			"probe_exit": 0,
+			"sha256": "e1b1f18992f85443c1ed1d9386539f8cee30e67a185d5b75e665413c87b8e228"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
 			"path": "rebuild/guest/probes/fix-control.json",
 			"probe": "control",
 			"probe_exit": 0,
