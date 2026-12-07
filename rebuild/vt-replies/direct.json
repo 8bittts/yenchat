@@ -10,7 +10,7 @@
 		"cols": 80,
 		"rows": 24
 	},
-	"package_sources_sha256": "bc7bc834750a30aba3006308a42bf2eb9b89b3863e9083d309c2b3f24de9e18c",
+	"package_sources_sha256": "ded551dc483f66cd503b39754aa29adedd3ef80c6064debfada748ffe525ca0c",
 	"pane": {
 		"clipboard": {
 			"read": "ask",
@@ -20,20 +20,27 @@
 		"cols": 80,
 		"identity_version": "1.0.313",
 		"rows": 24,
-		"shell": "/bin/zsh -l -i"
+		"shell": "/bin/zsh -l -i",
+		"theme": "yen-terminal/customizations/themes/YEN"
 	},
-	"probe_test_sha256": "f8861e5196b746e449b24ac1d3bc78ca6ab05a5a299f9b75602aefa6da2a5bf9",
+	"probe_test_sha256": "250c840ffe549694b9349e159e2f24eefaca36591963a532d0df419a1c3bb2f3",
 	"replies": {
 		"fragment_sha256": "31ba1626f536beecfa41a51ecdfc894a396834614ce6b35b59ab0c2782b5808d",
 		"outcomes": {
 			"color-background": {
-				"replies": []
+				"replies": [
+					"1b5d31313b7267623a323632362f326232622f333633361b5c"
+				]
 			},
 			"color-cursor": {
-				"replies": []
+				"replies": [
+					"1b5d31323b7267623a666666662f353135312f303030301b5c"
+				]
 			},
 			"color-foreground": {
-				"replies": []
+				"replies": [
+					"1b5d31303b7267623a666666662f666666662f666666661b5c"
+				]
 			},
 			"color-scheme": {
 				"replies": [
@@ -57,7 +64,7 @@
 			},
 			"decrqss-cursor-style": {
 				"replies": [
-					"1b503124723220711b5c"
+					"1b503124723120711b5c"
 				]
 			},
 			"decrqss-margins": {
@@ -122,7 +129,7 @@
 			},
 			"mode-2027": {
 				"replies": [
-					"1b5b3f323032373b322479"
+					"1b5b3f323032373b312479"
 				]
 			},
 			"mode-2031": {
@@ -132,7 +139,7 @@
 			},
 			"palette-1": {
 				"replies": [
-					"1b5d343b313b7267623a636363632f363636362f363636361b5c"
+					"1b5d343b313b7267623a653065302f366336632f373537351b5c"
 				]
 			},
 			"text-area-cells": {

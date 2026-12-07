@@ -69,41 +69,6 @@ export const CAUSES: ReplyCause[] = [
 			"1.313 does not answer DA3: src/termio/stream_handler.zig logs it as unimplemented. The library answers DCS ! | 00000000 ST whenever a device-attributes callback is registered, and the pane needs that callback for DA1 and DA2 (Direct VT pane → Identity, EFD-device-attributes).",
 	},
 	{
-		id: "grapheme-cluster-mode",
-		pair: "direct-off",
-		queries: ["mode-2027"],
-		kind: "finding",
-		explanation:
-			"1.313 starts every terminal with mode 2027 set, because grapheme-width-method defaults to unicode (src/termio/Termio.zig sets modes.grapheme_cluster); the pane leaves the library's default, reset, so wide grapheme clusters measure differently.",
-		close:
-			"Set mode 2027 when the pane creates its terminal, as Termio.zig does for grapheme-width-method = unicode, and let the host pass that setting.",
-	},
-	{
-		id: "cursor-blink-default",
-		pair: "direct-off",
-		queries: ["decrqss-cursor-style"],
-		kind: "finding",
-		explanation:
-			"1.313 starts with a blinking cursor (src/termio/Termio.zig sets modes.cursor_blinking to cursor-style-blink, true when unset), so DECRQSS answers 1 (blinking block); the pane's terminal keeps the library's steady block, 2.",
-		close:
-			"Set the blinking-cursor mode (DEC mode 12) when the pane creates its terminal, unless the host's cursor-style-blink is false.",
-	},
-	{
-		id: "theme-colors",
-		pair: "direct-off",
-		queries: [
-			"color-foreground",
-			"color-background",
-			"color-cursor",
-			"palette-1",
-		],
-		kind: "finding",
-		explanation:
-			"1.313 answers OSC 10, 11, 12 and 4 from its theme. The pane gives the terminal no default foreground, background, cursor color or palette, so the library has no default color to report for OSC 10 to 12 and answers palette entry 1 from its built-in palette.",
-		close:
-			"Pass the configured theme's foreground, background, cursor color and palette to the terminal when the pane creates it.",
-	},
-	{
 		id: "window-grid",
 		pair: "direct-off",
 		queries: ["decrqss-margins", "text-area-cells"],
