@@ -1,0 +1,678 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
+import { checkReport, normalizeText } from "../scripts/rebuild/98-guest-cli";
+import {
+	APPS,
+	type App,
+	COMMANDS,
+	CONFIG_FIXTURES,
+	type CommandResult,
+	commandMarker,
+	commandsScript,
+	fixtureBytes,
+	fixturesScript,
+	LAUNCHES,
+	type LaunchResult,
+	launchOutcome,
+	outsideOf,
+	planSha256,
+	prepareLaunchScript,
+} from "../scripts/rebuild/lib/guest-cli";
+import {
+	type Cause,
+	CLI_RECORD,
+	CLI_ROWS,
+	type CliRecord,
+	checkFindings,
+	cliRows,
+	type Difference,
+	differencesOf,
+	FIXTURE_FOLDER,
+	fixtureFolderFiles,
+	type StaticEntry,
+	staticFindings,
+	staticTable,
+} from "../scripts/rebuild/lib/guest-cli-check";
+import type { StateSnapshot } from "../scripts/rebuild/lib/guest-survival";
+import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
+
+// Config and CLI parity in the guest (`_docs/16-rebuild.md` → Config and CLI
+// parity in the guest): the record of `98-guest-cli.ts --run` and the rules
+// `--check` judges it by. Each rule is proved on a copy of the committed tree
+// with a fixture that breaks the one fact it guards.
+
+const ROOT = join(import.meta.dir, "..");
+const pins = readPins(ROOT);
+const temp = mkdtempSync(join(tmpdir(), "yen-240-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+const TREE_FILES = [
+	"rebuild/reference.json",
+	"rebuild/captures/reference-artifact-files.jsonl",
+	"rebuild/build/candidate/root.json",
+	"rebuild/build/candidate/parity-bundle.json",
+	"rebuild/rows/candidate-link-map.jsonl",
+	"rebuild/rows/clean-root-builds.jsonl",
+];
+
+const D = (n: number) => n.toString(16).padStart(64, "0");
+
+function stream(n: number, text: string | null = null) {
+	return { size: n, sha256: D(n), text, text_omitted: null };
+}
+
+function result(n = 1, exit = 0): CommandResult {
+	return {
+		exit,
+		timed_out: exit === 142,
+		seconds: 0.1,
+		installer_seen: false,
+		stdout: stream(n),
+		stderr: stream(0),
+	};
+}
+
+function launch(over: Partial<LaunchResult> = {}): LaunchResult {
+	const base = {
+		pid_found: true,
+		alive_seconds: 20,
+		alive_at_end: true,
+		ended_by: "term",
+		crash_new: 0,
+		ips_new: 0,
+		outside: [],
+		other_changed: 3,
+		config_after: null,
+		...over,
+	};
+	return { ...base, outcome: launchOutcome(base), ...over };
+}
+
+function state(label: string): StateSnapshot {
+	return {
+		label,
+		prefs_export: null,
+		pref_keys: [{ key: "SUEnableAutomaticChecks", value_sha256: D(7) }],
+		files: [],
+	};
+}
+
+/** A complete record in which both apps behave the same. */
+function record(): CliRecord {
+	const both = <T>(make: (app: App) => T) =>
+		Object.fromEntries(APPS.map((a) => [a, make(a)])) as Record<App, T>;
+	return {
+		kind: "guest-cli",
+		id: "cli-parity",
+		evidence: "executed",
+		finished: true,
+		generator: "scripts/rebuild/98-guest-cli.ts --run",
+		plan_sha256: planSha256(),
+		fixtures_archive_sha256: D(9),
+		apps: {
+			release: { ...pins.release },
+			candidate: {
+				archive_sha256: D(5),
+				codesign: "verified",
+				commit: pins.candidate.commit,
+				executable_sha256: pins.candidate.executable_sha256,
+				gatekeeper: "rejected",
+				manifest_sha256: pins.candidate.manifest_sha256,
+				quarantine: 0,
+				signature: "adhoc",
+				tar_sha256: pins.candidate.tar_sha256,
+			},
+		},
+		boot: {},
+		cleanup: { deleted: true },
+		host_before: {},
+		idle_wait_seconds: 0,
+		steps: [],
+		commands: Object.fromEntries(
+			COMMANDS.map((c, i) => [c.id, both(() => result(i + 1))]),
+		),
+		fixtures: Object.fromEntries(
+			CONFIG_FIXTURES.map((f, i) => [
+				f.id,
+				both(() => ({ validate: result(100 + i), show: result(200 + i) })),
+			]),
+		),
+		launches: Object.fromEntries(
+			LAUNCHES.map((id) => [
+				id,
+				both(() => ({
+					result: launch(),
+					before: state("before"),
+					after: state("after"),
+				})),
+			]),
+		),
+		home_files: {
+			release: [".local/state/yen/ide/trust"],
+			candidate: [".local/state/yen/ide/trust"],
+		},
+		differences: [],
+	};
+}
+
+let n = 0;
+/** A copy of the committed inputs with `rec` as the record, its rows and the fixture folder. */
+function tree(
+	rec: CliRecord | null,
+	opts: { staleRows?: boolean; staleFolder?: boolean } = {},
+): string {
+	const root = join(temp, `t${n++}`);
+	for (const f of TREE_FILES) {
+		mkdirSync(dirname(join(root, f)), { recursive: true });
+		cpSync(join(ROOT, f), join(root, f));
+	}
+	for (const f of fixtureFolderFiles()) {
+		const p = join(root, FIXTURE_FOLDER, f.path);
+		mkdirSync(dirname(p), { recursive: true });
+		writeFileSync(
+			p,
+			opts.staleFolder && f.path === "valid/config.yen"
+				? "theme = Nord\n"
+				: f.text,
+		);
+	}
+	if (rec) {
+		mkdirSync(dirname(join(root, CLI_RECORD)), { recursive: true });
+		writeFileSync(join(root, CLI_RECORD), canonicalJson(rec));
+	}
+	const rows = cliRows(rec, staticTable(root));
+	mkdirSync(dirname(join(root, CLI_ROWS)), { recursive: true });
+	writeFileSync(
+		join(root, CLI_ROWS),
+		opts.staleRows ? rows.replace("\n", "\n\n") : rows,
+	);
+	return root;
+}
+
+const findings = (
+	rec: CliRecord | null,
+	causes?: Cause[],
+	forbid: string[] = [],
+) => checkFindings(tree(rec), forbid, causes).findings;
+
+function expectOnly(found: string[], pattern: RegExp): void {
+	expect(found.length).toBeGreaterThan(0);
+	for (const f of found) expect(f).toMatch(pattern);
+}
+
+/** Make the candidate's stdout of one command differ, and state the difference as the run would. */
+function withDifference(
+	rec: CliRecord,
+	id: string,
+	lines: { release: string[]; candidate: string[] },
+	causes: Cause[] = [],
+): CliRecord {
+	const c = rec.commands[id] as Record<App, CommandResult>;
+	c.candidate = { ...c.candidate, stdout: stream(999) };
+	rec.differences = differencesOf(rec, (_s, _f, app) => lines[app], causes);
+	return rec;
+}
+
+const VERSION_CAUSE: Cause = {
+	id: "test-version-line",
+	fact: "a test cause",
+	explains: (d: Difference) =>
+		d.subject === "command:app-version" &&
+		d.field === "stdout" &&
+		d.release_only?.join() === "version: a" &&
+		d.candidate_only?.join() === "version: b",
+};
+
+describe("a complete record of the plan in which both apps agree stands", () => {
+	test("no finding", () => {
+		expect(findings(record())).toEqual([]);
+	});
+	test("the check report prints the receipt and exits 0", () => {
+		const r = checkReport(tree(record()), []);
+		expect(r.status).toBe(0);
+		expect(r.receipt).toMatch(
+			/^RAN\|guest-cli\|commands=\d+ fixtures=\d+ launches=\d+ differences=0 files=\d+ rows=\d+ stale=0 findings=0$/,
+		);
+	});
+});
+
+describe("a record of another release or candidate than the pins is refused", () => {
+	const cases: [string, (r: CliRecord) => void][] = [
+		["release DMG", (r) => (r.apps.release.dmg_sha256 = D(1))],
+		["release version", (r) => (r.apps.release.version = "1.312")],
+		["release executable", (r) => (r.apps.release.executable_sha256 = D(2))],
+		["candidate tar", (r) => (r.apps.candidate.tar_sha256 = D(3))],
+		["candidate manifest", (r) => (r.apps.candidate.manifest_sha256 = D(4))],
+		["candidate commit", (r) => (r.apps.candidate.commit = "0".repeat(40))],
+		[
+			"candidate executable",
+			(r) => (r.apps.candidate.executable_sha256 = D(6)),
+		],
+	];
+	for (const [name, edit] of cases)
+		test(`another ${name}`, () => {
+			const r = record();
+			edit(r);
+			expectOnly(findings(r), /not the pinned (release|candidate)$/);
+		});
+});
+
+describe("a record of another plan, or one that did not finish, is refused", () => {
+	test("another plan digest", () => {
+		const r = record();
+		r.plan_sha256 = D(8);
+		expectOnly(findings(r), /a record of another plan$/);
+	});
+	test("not an executed run", () => {
+		const r = record();
+		r.evidence = "unverified";
+		expectOnly(findings(r), /not an executed run$/);
+	});
+	test("an unfinished run", () => {
+		const r = record();
+		r.finished = false;
+		expectOnly(findings(r), /did not finish or left its clone$/);
+	});
+	test("a clone left behind", () => {
+		const r = record();
+		r.cleanup = { deleted: false };
+		expectOnly(findings(r), /did not finish or left its clone$/);
+	});
+	test("no committed record", () => {
+		expectOnly(findings(null), /no committed record$/);
+	});
+});
+
+describe("every command, fixture and launch of the plan needs a result for each app", () => {
+	test("a command with no candidate result", () => {
+		const r = record();
+		delete (r.commands["cli-version"] as Partial<Record<App, CommandResult>>)
+			.candidate;
+		expectOnly(
+			findings(r),
+			/command cli-version: no result for the candidate$/,
+		);
+	});
+	test("a fixture with no release show result", () => {
+		const r = record();
+		const e = r.fixtures["nul-byte"]?.release as Partial<{
+			show: CommandResult;
+		}>;
+		delete e.show;
+		expectOnly(findings(r), /fixture nul-byte: no result for the release$/);
+	});
+	test("a fixture with no validate result", () => {
+		const r = record();
+		const e = r.fixtures.empty?.candidate as Partial<{
+			validate: CommandResult;
+		}>;
+		delete e.validate;
+		expectOnly(findings(r), /fixture empty: no result for the candidate$/);
+	});
+	test("a launch with no result", () => {
+		const r = record();
+		delete (r.launches["prefs-older"] as Partial<Record<App, unknown>>).release;
+		expectOnly(findings(r), /launch prefs-older: no result for the release$/);
+	});
+	test("no home-file list", () => {
+		const r = record();
+		delete (r.home_files as Partial<Record<App, string[]>>).candidate;
+		expectOnly(findings(r), /home files: no result for the candidate$/);
+	});
+});
+
+describe("a difference stands only with a named cause, and a cause must explain one", () => {
+	test("a difference with no named cause", () => {
+		const r = withDifference(record(), "app-version", {
+			release: ["version: a"],
+			candidate: ["version: b"],
+		});
+		expectOnly(
+			findings(r),
+			/command:app-version\/stdout: a difference with no named cause$/,
+		);
+	});
+	test("the same difference with a cause whose lines match stands", () => {
+		const r = withDifference(
+			record(),
+			"app-version",
+			{ release: ["version: a"], candidate: ["version: b"] },
+			[VERSION_CAUSE],
+		);
+		expect(findings(r, [VERSION_CAUSE])).toEqual([]);
+	});
+	test("a cause whose lines do not match names nothing", () => {
+		const r = withDifference(
+			record(),
+			"app-version",
+			{ release: ["version: a"], candidate: ["version: c"] },
+			[VERSION_CAUSE],
+		);
+		const found = findings(r, [VERSION_CAUSE]);
+		expect(found).toContain(
+			`${CLI_RECORD}: command:app-version/stdout: a difference with no named cause`,
+		);
+		expect(found).toContain(
+			`${CLI_RECORD}: cause test-version-line explains no difference`,
+		);
+		expect(found.length).toBe(2);
+	});
+	test("a cause that explains no difference", () => {
+		expectOnly(
+			findings(record(), [VERSION_CAUSE]),
+			/cause test-version-line explains no difference$/,
+		);
+	});
+	test("a difference the record does not state", () => {
+		const r = withDifference(
+			record(),
+			"app-version",
+			{ release: [], candidate: [] },
+			[VERSION_CAUSE],
+		);
+		r.differences = [];
+		expectOnly(
+			findings(r, [VERSION_CAUSE]),
+			/(a difference the record does not state|explains no difference)$/,
+		);
+		expect(
+			findings(r, [VERSION_CAUSE]).some((f) =>
+				f.endsWith(
+					"command:app-version/stdout: a difference the record does not state",
+				),
+			),
+		).toBe(true);
+	});
+	test("a stated difference the facts do not show", () => {
+		const r = record();
+		r.differences = [
+			{
+				subject: "command:cli-help",
+				field: "exit",
+				release: "0",
+				candidate: "1",
+				cause: null,
+			},
+		];
+		expectOnly(
+			findings(r),
+			/command:cli-help\/exit: a stated difference the facts do not show$/,
+		);
+	});
+	test("a record that names another cause than the table", () => {
+		const r = withDifference(
+			record(),
+			"app-version",
+			{ release: ["version: a"], candidate: ["version: b"] },
+			[VERSION_CAUSE],
+		);
+		(r.differences[0] as Difference).cause = "something-else";
+		expectOnly(
+			findings(r, [VERSION_CAUSE]),
+			/names something-else, the table test-version-line$/,
+		);
+	});
+	test("a launch that dies for one app is a difference", () => {
+		const r = record();
+		const e = r.launches["wrong-type"] as Record<App, { result: LaunchResult }>;
+		e.candidate.result = launch({
+			alive_at_end: false,
+			ended_by: "died",
+			alive_seconds: 3,
+		});
+		r.differences = differencesOf(r, () => null, []);
+		expectOnly(
+			findings(r),
+			/launch:wrong-type\/outcome: a difference with no named cause$/,
+		);
+	});
+	test("a preference key one app adds is a difference", () => {
+		const r = record();
+		const e = r.launches["prefs-older"] as Record<
+			App,
+			{ after: StateSnapshot }
+		>;
+		e.candidate.after = {
+			...state("after"),
+			pref_keys: [
+				...state("after").pref_keys,
+				{ key: "NSWindowLastPosition", value_sha256: D(3) },
+			],
+		};
+		r.differences = differencesOf(r, () => null, []);
+		const found = findings(r);
+		expect(found).toContain(
+			`${CLI_RECORD}: launch:prefs-older/pref_keys_after: a difference with no named cause`,
+		);
+	});
+	test("a file one app writes outside the snapshot roots is a difference", () => {
+		const r = record();
+		const e = r.launches.valid as Record<App, { result: LaunchResult }>;
+		e.candidate.result = launch({ outside: ["HOME/.cache/yen/new"] });
+		r.differences = differencesOf(r, () => null, []);
+		expectOnly(
+			findings(r),
+			/launch:valid\/outside: a difference with no named cause$/,
+		);
+	});
+});
+
+describe("a crash, a death or a timeout must be stated as such", () => {
+	const cases: [string, Partial<LaunchResult>, RegExp][] = [
+		[
+			"a crash record stated as lived",
+			{ crash_new: 1, outcome: "lived" },
+			/says lived, the facts say crashed$/,
+		],
+		[
+			"an .ips record stated as died",
+			{ ips_new: 1, alive_at_end: false, outcome: "died" },
+			/says died, the facts say crashed$/,
+		],
+		[
+			"a death stated as lived",
+			{ alive_at_end: false, outcome: "lived" },
+			/says lived, the facts say died$/,
+		],
+		[
+			"no pid stated as lived",
+			{ pid_found: false, outcome: "lived" },
+			/says lived, the facts say no-pid$/,
+		],
+	];
+	for (const [name, over, pattern] of cases)
+		test(name, () => {
+			const r = record();
+			for (const app of APPS)
+				(r.launches.valid as Record<App, { result: LaunchResult }>)[
+					app
+				].result = launch(over);
+			expectOnly(findings(r), pattern);
+		});
+	test("a timeout stated as none", () => {
+		const r = record();
+		for (const app of APPS)
+			(r.commands["cli-ide"] as Record<App, CommandResult>)[app] = {
+				...result(3, 142),
+				timed_out: false,
+			};
+		expectOnly(
+			findings(r),
+			/the timeout is not the one its exit status gives$/,
+		);
+	});
+	test("a timeout stated with a normal exit", () => {
+		const r = record();
+		for (const app of APPS)
+			(r.fixtures["long-line"] as Record<App, { validate: CommandResult }>)[
+				app
+			].validate = { ...result(3, 0), timed_out: true };
+		expectOnly(
+			findings(r),
+			/the timeout is not the one its exit status gives$/,
+		);
+	});
+	test("a crash both apps share stands as a stated result", () => {
+		const r = record();
+		for (const app of APPS)
+			(r.launches["nul-byte"] as Record<App, { result: LaunchResult }>)[
+				app
+			].result = launch({ crash_new: 1, alive_at_end: false });
+		expect(findings(r)).toEqual([]);
+	});
+});
+
+describe("a private token is refused", () => {
+	test("a home path in a kept text", () => {
+		const r = record();
+		(
+			r.commands["cli-config"] as Record<App, CommandResult>
+		).release.stdout.text = "/Users/someone/Library";
+		(
+			r.commands["cli-config"] as Record<App, CommandResult>
+		).candidate.stdout.text = "/Users/someone/Library";
+		expectOnly(findings(r), /home path$/);
+	});
+	test("a forbidden name", () => {
+		const r = record();
+		(r.commands["cli-help"] as Record<App, CommandResult>).release.stdout.text =
+			"guesthost was here";
+		expectOnly(findings(r, undefined, ["guesthost"]), /forbidden name$/);
+	});
+});
+
+describe("stale rows and a stale fixture folder are refused", () => {
+	test("stale rows", () => {
+		expectOnly(
+			checkFindings(tree(record(), { staleRows: true }), []).findings,
+			/guest-cli\.jsonl is stale$/,
+		);
+	});
+	test("a stale fixture file", () => {
+		expectOnly(
+			checkFindings(tree(record(), { staleFolder: true }), []).findings,
+			/valid\/config\.yen is stale$/,
+		);
+	});
+});
+
+describe("the static part judges every box file once", () => {
+	const entry = (over: Partial<StaticEntry>): StaticEntry => ({
+		path: "Contents/Resources/bin/yen",
+		group: "cli",
+		result: "equal",
+		release_sha256: D(1),
+		candidate_sha256: D(1),
+		judged_by: null,
+		cause: null,
+		...over,
+	});
+	test("the committed manifests: the bundled CLI, shell integration, terminfo and scripting definition are equal", () => {
+		const t = staticTable(ROOT);
+		for (const g of ["shell-integration", "terminfo", "scripting"] as const) {
+			const of = t.filter((e) => e.group === g);
+			expect(of.length).toBeGreaterThan(0);
+			expect(of.every((e) => e.result === "equal")).toBe(true);
+		}
+		expect(t.find((e) => e.path === "Contents/Resources/bin/yen")?.result).toBe(
+			"equal",
+		);
+		expect(staticFindings(t)).toEqual([]);
+	});
+	test("a difference with no judging row and no cause", () => {
+		expect(staticFindings([entry({ result: "differs" })])).toContain(
+			"static Contents/Resources/bin/yen: differs with no judging row and no cause",
+		);
+	});
+	test("a file only one bundle has", () => {
+		expect(
+			staticFindings([
+				entry({ result: "release-only", candidate_sha256: null }),
+			]),
+		).toContain(
+			"static Contents/Resources/bin/yen: release-only with no judging row and no cause",
+		);
+	});
+	test("a static cause that names no difference", () => {
+		expect(staticFindings([entry({})])).toContain(
+			"static cause ide-detect-fix names no difference",
+		);
+	});
+	test("no box file at all", () => {
+		expect(staticFindings([])).toContain(
+			"static: no bundle file of the box in the manifests",
+		);
+	});
+});
+
+describe("the guest side and the parsers", () => {
+	test("a launch's outcome: no pid, a crash record over a death, a death, a life", () => {
+		const base = {
+			pid_found: true,
+			alive_at_end: true,
+			crash_new: 0,
+			ips_new: 0,
+		};
+		expect(launchOutcome({ ...base, pid_found: false })).toBe("no-pid");
+		expect(launchOutcome({ ...base, alive_at_end: false, ips_new: 1 })).toBe(
+			"crashed",
+		);
+		expect(launchOutcome({ ...base, alive_at_end: false })).toBe("died");
+		expect(launchOutcome(base)).toBe("lived");
+	});
+	test("new files: the snapshot roots are skipped, the app's own files outside them are kept and normalized", () => {
+		const o = outsideOf([
+			"HOME/Library/Application Support/com.yenchat.yen/config.yen",
+			"HOME/.local/state/yen/zmx/bin/zmx-0123456789abcdef",
+			"HOME/.cache/yen/sentry/scope_v3.json",
+			"DARWIN/C/com.yenchat.yen/com.apple.metal/12345/libraries.data",
+			"HOME/Library/Preferences/com.apple.Spotlight.plist",
+			"",
+		]);
+		expect(o.outside).toEqual([
+			"DARWIN/C/com.yenchat.yen/com.apple.metal/<n>/libraries.data",
+			"HOME/.cache/yen/sentry/scope_v3.json",
+		]);
+		expect(o.other).toBe(1);
+	});
+	test("a command marker needs seven fields and two digests; exit 142 is a timeout", () => {
+		expect(() => commandMarker("0|1|x")).toThrow("no complete marker");
+		expect(() => commandMarker(`0|1|${D(1)}|0|nothex|0.1|no`)).toThrow(
+			"no digest",
+		);
+		const m = commandMarker(`142|1|${D(1)}|0|${D(0)}|30.01|yes`);
+		expect(m.timed_out).toBe(true);
+		expect(m.installer_seen).toBe(true);
+	});
+	test("the scripts refuse an unsafe digest or launch, and run each command through env -i under the limit", () => {
+		expect(() => fixturesScript("x")).toThrow("unsafe fixture digest");
+		expect(() => prepareLaunchScript("release", "no-such-launch")).toThrow(
+			"unsafe launch",
+		);
+		const s = commandsScript("candidate");
+		expect(s).toContain("/usr/bin/env -i");
+		expect(s).toContain("perl -e 'alarm shift; exec @ARGV' 30");
+		expect(s.match(/^run c_/gm)?.length).toBe(COMMANDS.length);
+	});
+	test("the fixtures hold the declared bytes: invalid UTF-8, a NUL, a 1 MiB line, no newline at the cut", () => {
+		const bytes = (id: string) =>
+			fixtureBytes(
+				CONFIG_FIXTURES.find((f) => f.id === id)?.files[0] ?? { name: "x" },
+			);
+		expect(bytes("invalid-utf8").includes(0xff)).toBe(true);
+		expect(bytes("nul-byte").includes(0)).toBe(true);
+		expect(bytes("long-line").length).toBeGreaterThan(1024 * 1024);
+		expect(bytes("cut-line").at(-1)).not.toBe(0x0a);
+		expect(bytes("empty").length).toBe(0);
+	});
+	test("normalized text: the fixture homes become $HOME and the run folder $RUN", () => {
+		const t = normalizeText(
+			"/Users/Shared/yen-run/cli/hv-release-valid/.config/yen/config.yen /Users/Shared/yen-run/cli/fx/x /Users/guest/a",
+			{ home: "/Users/guest", user: "guest", host: "h" },
+		);
+		expect(t).toBe("$HOME/.config/yen/config.yen $RUN/cli/fx/x $HOME/a");
+	});
+});
