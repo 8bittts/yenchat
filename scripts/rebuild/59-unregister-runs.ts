@@ -6,8 +6,9 @@
 //   bun scripts/rebuild/59-unregister-runs.ts --sample --script <24|27|82> --work <dir> --scratch <dir> [--out <file>]
 //     Reads lsregister -dump (read-only) and prints, or writes to --out, the
 //     records under the work folder and the scratch folder, the records at the
-//     installed app's path, the tree's commit and the digests of the run's
-//     sources. Paths stay in the sample; the record keeps counts only.
+//     installed app's path, the bundle paths of the whole database and the
+//     digests of the run's sources. Paths stay in the sample; the record keeps
+//     counts only.
 //   bun scripts/rebuild/59-unregister-runs.ts --record --script <24|27|82> --log <run log> --before <sample> --after <sample> --removed <sample> [--during <samples file>]
 //     Adds or replaces that script's run in rebuild/build/unregister-runs.json
 //     and rewrites rebuild/rows/unregister-runs.jsonl.
@@ -20,7 +21,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
 import { LSREGISTER } from "./lib/app-registration";
 import { writeChecked } from "./lib/checked-write";
-import { argValue, git, REPO_ROOT } from "./lib/host";
+import { argValue, REPO_ROOT } from "./lib/host";
 import {
 	countUnder,
 	entryFrom,
@@ -84,7 +85,6 @@ function sampleMode(): void {
 	const dump = readDump();
 	const sample: Sample = {
 		script,
-		commit: git(["rev-parse", "HEAD"]),
 		sources: sourceDigests(script),
 		work: countUnder(dump, workPath),
 		scratch: countUnder(dump, scratch),

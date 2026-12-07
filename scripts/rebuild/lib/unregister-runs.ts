@@ -117,7 +117,7 @@ export function parseRunLog(text: string, receipt: string): RunLine {
 	const fields: Record<string, string> = {};
 	if (status === "RAN" && line)
 		for (const token of line.split("|").slice(2).join("|").split(" ")) {
-			const m = /^([a-z_]+)=(.*)$/.exec(token);
+			const m = /^([a-z0-9_]+)=(.*)$/.exec(token);
 			if (m?.[1] && m[2] !== undefined) fields[m[1]] = m[2];
 		}
 	return { exit, status, line, fields };
@@ -134,12 +134,14 @@ export interface Counts {
 	scratch_after: number;
 	installed_app_before: number;
 	installed_app_after: number;
+	/** The bundle paths of the whole database, so a record left outside the scratch folder shows. */
+	database_paths_before: number;
+	database_paths_after: number;
 }
 
 /** One read of the database, as `59-unregister-runs.ts --sample` writes it. Paths stay in the sample. */
 export interface Sample {
 	script: string;
-	commit: string;
 	sources: Record<string, string>;
 	work: number;
 	scratch: number;
@@ -170,10 +172,23 @@ export function sampleProblems(script: string, s: RunSamples): string[] {
 			out.push(`${flag} is a sample of ${sample.script}`);
 		if (!(sample.dump_paths > 0)) out.push(`${flag} read no dump`);
 	}
-	if (s.before.work_path !== s.after.work_path)
-		out.push("--before and --after sample other work folders");
-	if (s.during.some((x) => x.script !== script || !(x.dump_paths > 0)))
-		out.push("--during holds a sample of another script or no dump");
+	for (const [flag, sample] of named.slice(1)) {
+		if (sample.work_path !== s.before.work_path)
+			out.push(`${flag} samples another work folder than --before`);
+		if (sample.scratch_path !== s.before.scratch_path)
+			out.push(`${flag} samples another scratch folder than --before`);
+	}
+	const strays = s.during.filter(
+		(x) =>
+			x.script !== script ||
+			!(x.dump_paths > 0) ||
+			x.work_path !== s.before.work_path ||
+			x.scratch_path !== s.before.scratch_path,
+	);
+	if (strays.length > 0)
+		out.push(
+			"--during holds a sample of another script, of another folder or with no dump",
+		);
 	return out;
 }
 
@@ -189,6 +204,8 @@ export function countsFrom(s: RunSamples): Counts {
 		scratch_after: s.removed.scratch,
 		installed_app_before: s.before.installed_app,
 		installed_app_after: s.removed.installed_app,
+		database_paths_before: s.before.dump_paths,
+		database_paths_after: s.removed.dump_paths,
 	};
 }
 
@@ -218,7 +235,6 @@ export function entryFrom(
 		remaining: numberField(run.fields, "remaining"),
 		fields: run.fields,
 		counts: countsFrom(s),
-		commit: s.before.commit,
 		sources: s.before.sources,
 	};
 }
@@ -233,7 +249,6 @@ export interface RunEntry {
 	remaining: number | null;
 	fields: Record<string, string>;
 	counts: Counts;
-	commit: string;
 	sources: Record<string, string>;
 }
 
@@ -244,7 +259,7 @@ export interface UnregisterRecord {
 }
 
 export const RULE =
-	"Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path. unregistered and remaining are the script's own receipt fields.";
+	"Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path, and the bundle paths of the whole database. unregistered and remaining are the script's own receipt fields. A run is bound to this tree by the digests of its script and of the two unregister libraries.";
 
 export function rowsFrom(record: UnregisterRecord): Row[] {
 	return record.runs.map((r) => ({
@@ -302,7 +317,7 @@ function receiptFindings(r: RunEntry, spec: ScriptSpec): string[] {
 	return out;
 }
 
-/** The counts read outside the script: nothing under the work or scratch folder, and the installed app unchanged. */
+/** The counts read outside the script: nothing under the work or scratch folder, and the installed app and the database's total unchanged. */
 function countFindings(r: RunEntry): string[] {
 	const out: string[] = [];
 	const c = r.counts;
@@ -316,6 +331,10 @@ function countFindings(r: RunEntry): string[] {
 	if (c.installed_app_after !== c.installed_app_before)
 		out.push(
 			`${r.script}: installed_app_after=${c.installed_app_after}, but installed_app_before=${c.installed_app_before}`,
+		);
+	if (c.database_paths_after !== c.database_paths_before)
+		out.push(
+			`${r.script}: database_paths_after=${c.database_paths_after}, but database_paths_before=${c.database_paths_before}`,
 		);
 	return out;
 }

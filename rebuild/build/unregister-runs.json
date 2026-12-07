@@ -1,11 +1,12 @@
 {
 	"evidence": "executed",
-	"rule": "Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path. unregistered and remaining are the script's own receipt fields.",
+	"rule": "Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path, and the bundle paths of the whole database. unregistered and remaining are the script's own receipt fields. A run is bound to this tree by the digests of its script and of the two unregister libraries.",
 	"runs": [
 		{
 			"builds_app": true,
-			"commit": "3f02e3213c7b839f1e21974a186949eb52d1ca4c",
 			"counts": {
+				"database_paths_after": 2202,
+				"database_paths_before": 2202,
 				"installed_app_after": 2,
 				"installed_app_before": 2,
 				"samples_during": 19,
@@ -42,8 +43,9 @@
 		},
 		{
 			"builds_app": false,
-			"commit": "9f840c5e8db6f81b1358d8675ec1e94ba6555ba7",
 			"counts": {
+				"database_paths_after": 2202,
+				"database_paths_before": 2202,
 				"installed_app_after": 2,
 				"installed_app_before": 2,
 				"samples_during": 5,
@@ -62,7 +64,9 @@
 				"library": "1.0.2",
 				"other_version_control": "fails",
 				"public_symbols_equal": "1",
+				"rebuilt_sha256": "15f7f6f5bc53",
 				"remaining": "0",
+				"sha256": "4e002dbef565",
 				"unregistered": "0",
 				"written": "0",
 				"zig": "0.17.0"
@@ -80,8 +84,9 @@
 		},
 		{
 			"builds_app": true,
-			"commit": "252dfb308b2630f74783cfd63321862fc7366db5",
 			"counts": {
+				"database_paths_after": 2202,
+				"database_paths_before": 2202,
 				"installed_app_after": 2,
 				"installed_app_before": 2,
 				"samples_during": 27,
