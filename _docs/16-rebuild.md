@@ -1536,12 +1536,16 @@ bun scripts/rebuild/95-vt-pane-ledger.ts --check
 
 The host's ReleaseLocal build produces the whole app bundle with no overlay step and no engine rebuild.
 It keeps the reference project's Xcode phases, rendered from `bundle` in `rebuild/tracked/project-model.json`, and adds one script phase that runs the reference's bundle-resource driver unchanged.
-The only generated-tree files it reads are the engine artifact: `macos/YENKit.xcframework` and `zig-out/share`, each declared by size and SHA-256 in `yen-app/engine.json`.
+The only generated-tree files it reads are the engine artifact: `macos/YENKit.xcframework` and `zig-out/share`, each declared by size and SHA-256, in `yen-app/engine.json` and `yen-app/engine-share.json`.
 
 - Resources phase: the asset catalog (also in the plug-in), the Icon Composer icon, the AppleScript dictionary and nine engine `zig-out/share` folders, the same phase and objects as the reference.
-- Composed resource folders: `actool` compiles a catalog as one folder, so `yen-app/inherited/macos/Assets.xcassets` and `yen-app/inherited/images/YEN.icon` hold the inherited copies and a relative symbolic link for each file whose authority is an overlay or a customization; `53 --check` requires each link to name that file and nothing else to be in the folder.
+- Composed resource folders: `actool` compiles a catalog as one folder, so `yen-app/inherited/macos/Assets.xcassets` and `yen-app/inherited/images/YEN.icon` hold the inherited copies and an entry for each file whose authority is an overlay or a customization; `53 --check` requires each entry to match its authority and nothing else to be in the folder.
+- Catalog entries are relative symbolic links; `YEN.icon` entries are copies, because Icon Composer's export, which `actool` runs for the app icon, refuses an entry that is not a regular file (measured), and `53 --check` requires each copy to equal its customization byte for byte.
 - Bundle script phase: `scripts/rebuild/lib/tracked-bundle.sh` builds a view folder in `DERIVED_FILE_DIR` that holds one link for each path `yen-terminal/customizations/bundle-yen-resources.sh` reads, each to its authoritative file, and runs that driver on the built app with a cleared environment; a read of a path the view does not hold fails the build.
+- The phase declares the products the driver edits in place (`Info.plist`, `YEN.icns`, the `locale` and `yen` folders) as inputs, so Xcode runs it after the tasks that write them, and runs it on every build, because Xcode refuses a second producer of one output.
+- The driver's `PATH` drops Xcode's own tool folders, so `swiftc` resolves to the `/usr/bin` shim that picks the SDK, as in the reference.
 - Declared host tools: `54` puts wrappers for the five traced host tools of `rebuild/build/declared-inputs.json` (`git`, `msgfmt`, `msgunfmt`, `node`, `python3`) on `PATH`, after each digest matches.
+- Coverage: the scheme's test plan turns coverage on and `xcodebuild` applies it to a plain build, so `54` passes `CLANG_COVERAGE_MAPPING=NO` to a build; the reference builds `-target YEN`, which has no test plan.
 
 | Row | Reference producer | Host |
 |-----|--------------------|------|
@@ -1561,3 +1565,25 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 | `dmg`, `notarization`, `sparkle-update-feed` | `04-dmg.sh`, `05-metadata.sh`, `07-appcast.sh` | Release-only; not in the host build |
 | `arch-gate`, `fingerprint-gate` | Release gates on the built product | Release gates; the host bundle passes the required-resources gate (`57`) |
 | `generated-tree` | `03-overlays.sh:17` | None: the host reads no generated-tree file but the engine artifact |
+
+#### Comparison
+
+`scripts/rebuild/57-host-bundle.ts --snapshot --work <folder>` records the host ReleaseLocal bundle and the reference bundle `yen-terminal/ghostty/zig-out/YEN.app` into `rebuild/tracked/bundle-snapshot.json`; property lists keep one digest per key, so no value is committed.
+`57 --check` compares the two path by path offline and writes one `HBN` row per path with its `BND` row and host mechanism.
+A path in one bundle only, a changed type and changed bytes are differences, except under four rules:
+
+- `signature`: a `_CodeSignature/CodeResources` counts by presence only.
+- `macho-signature`: a Mach-O file is compared without its signature and with each slice's `__LINKEDIT` vmsize zeroed, because `codesign --remove-signature` keeps the size the removed signature needed.
+- `asset-catalog-time`: `assetutil --info` without its `Timestamp` and without the name and digest of each app-icon rendition, which a second export of the same icon renews (measured: seven renditions).
+- `app-intents-order`: App Intents metadata as JSON with keys and array elements sorted.
+
+Every remaining difference needs a cause in `rebuild/tracked/bundle-differences.json`; a difference without one, an empty cause and a cause that matches nothing fail.
+The snapshot also runs `verify_bundle_required_resources` on the host bundle and on an APFS clone without `terminfo`, which must fail on that class; the clone is unregistered and removed.
+
+`54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
+
+```bash
+bun scripts/rebuild/57-host-bundle.ts --check
+bun scripts/rebuild/54-tracked-build.ts --work <scratch folder> --through all --config ReleaseLocal --action build --clean --record
+bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch folder>
+```
