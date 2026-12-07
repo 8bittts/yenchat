@@ -12,6 +12,7 @@ import {
 	privacyFindings,
 } from "../scripts/lib/rebuild-data";
 import { currentBindings } from "../scripts/rebuild/lib/replay-bindings";
+import { CAUSES } from "../scripts/rebuild/lib/replay-causes";
 import {
 	CHUNKINGS,
 	chunkOps,
@@ -285,6 +286,23 @@ describe("committed record", () => {
 		expect(stale.problems).toContain(
 			"cause planted matches no observed difference",
 		);
+	});
+
+	test("each cause names streams of the list and upstream rows that exist", () => {
+		const upstream = new Set(
+			readFileSync(join(ROOT, "rebuild/rows/upstream-vt.jsonl"), "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => (JSON.parse(l) as { id: string }).id),
+		);
+		const streams = new Set(STREAMS.map((s) => s.name));
+		expect(CAUSES.length).toBeGreaterThan(0);
+		for (const c of CAUSES) {
+			const cited = c.source.match(/VTC-[0-9a-f]{12}/g) ?? [];
+			expect(cited.length).toBeGreaterThan(0);
+			for (const id of cited) expect(upstream.has(id)).toBe(true);
+			for (const name of c.streams) expect(streams.has(name)).toBe(true);
+		}
 	});
 
 	test("a changed stream makes the record stale", () => {

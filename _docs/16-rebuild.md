@@ -1750,14 +1750,15 @@ For each stream and chunking the driver prints the screen and scrollback cells (
 
 ### Streams and chunkings
 
-`lib/replay-streams.ts` holds 35 streams: 28 of its own and the seven streams of `69-zmx-replay.ts`.
+`lib/replay-streams.ts` holds 37 streams: 30 of its own and the seven streams of `69-zmx-replay.ts`.
 They cover the alternate screen, reflow on resize, cursor movement and save and restore, scroll regions, SGR colors (16, 256 and direct), wide and combining characters, emoji with variation selectors and ZWJ, tabs, erase and insert, OSC 8 links, the OSC title, bracketed paste and mouse modes, DA, XTVERSION, DSR and DECRQM queries, color queries, synchronized output, Kitty graphics and keyboard queries, charsets, malformed input, semantic prompts, RIS and in-band resize.
-`lib/replay-chunk.ts` writes each stream whole, byte by byte, in fixed pieces of 2, 3, 7 and 64 bytes, and in four seeded random splits of 1 to 13 bytes; across all streams the chunkings make 17,048 cuts, 6,007 inside an escape sequence and 420 inside a UTF-8 sequence.
+The comparison reads the state a stream leaves, so `final-state` and `modes-left-set` leave set what the other streams set and reset again: a protected cell, a palette entry, the dynamic colors, Kitty keyboard flags, a pen, a pending wrap, the parser inside a CSI, and each of the 34 modes away from its default.
+`lib/replay-chunk.ts` writes each stream whole, byte by byte, in fixed pieces of 2, 3, 7 and 64 bytes, and in four seeded random splits of 1 to 13 bytes; across all streams the chunkings make 18,057 cuts, 6,811 inside an escape sequence and 420 inside a UTF-8 sequence.
 
 ### Results
 
-Within each core every chunking of every stream gives the same state as the whole write, and all 700 driver processes exit 0.
-33 streams are equal across the cores; the two that differ have a cause in `lib/replay-causes.ts`, and the generator fails on a cause that matches no observed difference:
+Within each core every chunking of every stream gives the same state as the whole write, and all 740 driver processes exit 0.
+35 streams are equal across the cores; the two that differ have a cause in `lib/replay-causes.ts`:
 
 | Stream | Difference | Cause |
 |--------|------------|-------|
@@ -1767,6 +1768,19 @@ Within each core every chunking of every stream gives the same state as the whol
 The matching control streams `clear-without-command` and `kitty-first-chunk-limit` are equal.
 `prompt-wide-wrap` is equal: the one `Screen.zig` hunk that marks a wrapped prompt row is in the test helper `testWriteString`, and the runtime path is the same in 1.0.2.
 `VTC-1cc29db489e0` (prompt click-to-move) and the other pin-only rows that need a mouse click or the app's handler have no library entry point, so replay does not reach them.
+
+### What the generator refuses
+
+`76-vt-replay.ts` fails, with or without `--check`, on a record that cannot carry the comparison:
+
+- The record does not name this tree's driver source, pinned release (`yen-vt/vt-inputs.json`) or reference commits (`rebuild/reference.json`), or a stream, a chunking or the key lists changed since the run.
+- A driver defines functions of the other library, the reference inputs are not app engine files plus build files, or a library-only input is under `src/terminal`.
+- A chunking differs from the whole write inside one core, a driver process does not exit 0, or a library-level `VRO` row fails.
+- A difference has no cause, or a cause explains no difference or another number than its entry says (44 and 1), so a new difference cannot hide in a stream that already has a cause.
+- A field of the final state, or one of the 34 modes, keeps its default value in every stream of a core, because two cores always agree on such a field.
+
+The two observed differences also show that the sides are two cores: with one core on both sides each cause explains nothing, and the generator fails.
+No stream sets the processing-error flag, so the comparison of that flag proves nothing.
 
 ### Library-level host comparisons
 
@@ -1781,7 +1795,8 @@ The other `VRO` rows stay open because they need a running app: captured frames,
 ### Negative controls
 
 `tests/226-rebuild-vt-replay.test.ts` changes one fixture state at a time and requires the comparison to name the stream, the position and the kind: one cell's text (`cell-text|row 1 col 0`), one cell's style only (`cell-style`), a missing reply (`reply-missing|reply byte 0`), one extra reply byte (`reply-extra`), one dropped scrollback line (`scrollback`, `row-count` and the shifted cells), and one chunking that differs inside a core (`candidate|cursor|random-2|cell-text|row 2 col 0`).
-It also flips option-as-alt in a synthetic key table, removes the cause table to make every difference unexplained, plants a stale cause, and changes a stream's digest.
+It holds one control for each field the comparison reads: 29 edits of one fixture state, each required to be the one difference of its kind, and each field probe required to read its own field.
+It also flips option-as-alt in a synthetic key table, and breaks each rule of the generator on a copy of the committed record: a foreign driver, release or reference commit, a driver of the other library, the same core on both sides, a difference with no cause, one more difference in a stream that has a cause, a failed key, hold or exit row, and a field or mode no stream leaves set.
 
 ```bash
 PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/76-vt-replay.ts --run --work <empty scratch dir>
