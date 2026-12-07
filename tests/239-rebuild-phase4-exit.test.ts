@@ -412,7 +412,7 @@ describe("the judgments", () => {
 			"agent",
 		]);
 		expect(op?.needs).toContain(
-			"no record ties the operation to a passed test",
+			"names no passed yen-vt test that exercises the operation",
 		);
 		// The same rule for any input: a pass that is a source read is not a tested implementation.
 		const passed = real.vro.find((r) => r.status === "pass");
@@ -427,6 +427,63 @@ describe("the judgments", () => {
 			"pending",
 			UNTESTED,
 		]);
+	});
+
+	test("a provided operation with executed evidence is met", () => {
+		const adp = real.adp.map((op) =>
+			op.id === "ADP-config.color-scheme"
+				? { ...op, evidence: "executed" }
+				: op,
+		);
+		const row = allExitRows({ ...real, adp }).find(
+			(r) => r.input === "ADP-config.color-scheme",
+		);
+		expect([row?.state, row?.evidence, row?.who, row?.needs]).toEqual([
+			"met",
+			"executed",
+			"none",
+			null,
+		]);
+		// The committed record: a provided operation whose named tests passed is met.
+		const focus = allExitRows(real).find((r) => r.input === "ADP-input.focus");
+		expect([focus?.value, focus?.state, focus?.evidence]).toEqual([
+			"provided",
+			"met",
+			"executed",
+		]);
+	});
+
+	test("a provided operation with an empty check list is pending", () => {
+		const scheme = real.adp.find((op) => op.id === "ADP-config.color-scheme");
+		expect(scheme?.evidence).toBe("source-inspected");
+		const row = allExitRows(real).find(
+			(r) => r.input === "ADP-config.color-scheme",
+		);
+		expect([row?.state, row?.evidence]).toEqual([
+			"pending",
+			"source-inspected",
+		]);
+	});
+
+	test("a partial operation is pending whatever its evidence", () => {
+		const adp = real.adp.map((op) =>
+			op.id === "ADP-input.text" ? { ...op, evidence: "executed" } : op,
+		);
+		const row = allExitRows({ ...real, adp }).find(
+			(r) => r.input === "ADP-input.text",
+		);
+		expect([row?.value, row?.state]).toEqual(["partial", "pending"]);
+		expect(row?.needs).toContain("Finish it in yen-vt or the host");
+	});
+
+	test("an operation the record gives no evidence for is unverified", () => {
+		const adp = real.adp.map((op) =>
+			op.id === "ADP-input.focus" ? { ...op, evidence: null } : op,
+		);
+		const row = allExitRows({ ...real, adp }).find(
+			(r) => r.input === "ADP-input.focus",
+		);
+		expect([row?.state, row?.evidence]).toEqual(["pending", "unverified"]);
 	});
 
 	test("the key event row waits for a person, as its gap says", () => {
