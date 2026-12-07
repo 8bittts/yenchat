@@ -597,6 +597,34 @@ function executeIn<T>(
 export const PROBES_DIR = "rebuild/guest/probes";
 
 /**
+ * Refuse a probe whose dialog was already up, whose command ran past its
+ * limit, or, for a checkout CLI, that did not finish with a workspace
+ * identity; return whether the dialog appeared.
+ */
+function checkProbed(
+	probed: Map<string, string>,
+	checkout: boolean,
+): "yes" | "no" {
+	if (probed.get("installer_before") !== "no")
+		throw new Error("the dialog was up before the probe");
+	if (probed.get("probe_exit") === String(128 + 14))
+		throw new Error(
+			`the probe command ran past ${PROBE_COMMAND_LIMIT_SECONDS} s; last traced steps: ${probed.get("probe_trace_tail") ?? "none"}`,
+		);
+	if (
+		checkout &&
+		(probed.get("probe_exit") !== "0" || probed.get("probe_identity") !== "1")
+	)
+		throw new Error(
+			`the checkout's detect did not finish with a workspace identity: exit ${probed.get("probe_exit")}, identity lines ${probed.get("probe_identity")}`,
+		);
+	const seen = probed.get("installer_seen");
+	if (seen !== "yes" && seen !== "no")
+		throw new Error("the probe printed no installer result");
+	return seen;
+}
+
+/**
  * The developer-tools probe: in a fresh clone with the reference installed
  * and never launched, run one fixed command (`PROBES`) and record whether
  * the install dialog appeared. One probe per clone, because the dialog stays.
@@ -658,23 +686,7 @@ function probe(forbid: string[]): void {
 			};
 		},
 	);
-	if (result.probed.get("installer_before") !== "no")
-		throw new Error("the dialog was up before the probe");
-	if (result.probed.get("probe_exit") === String(128 + 14))
-		throw new Error(
-			`the probe command ran past ${PROBE_COMMAND_LIMIT_SECONDS} s; last traced steps: ${result.probed.get("probe_trace_tail") ?? "none"}`,
-		);
-	if (
-		cli &&
-		(result.probed.get("probe_exit") !== "0" ||
-			result.probed.get("probe_identity") !== "1")
-	)
-		throw new Error(
-			`the checkout's detect did not finish with a workspace identity: exit ${result.probed.get("probe_exit")}, identity lines ${result.probed.get("probe_identity")}`,
-		);
-	const seen = result.probed.get("installer_seen");
-	if (seen !== "yes" && seen !== "no")
-		throw new Error("the probe printed no installer result");
+	const seen = checkProbed(result.probed, cli !== null);
 	const record = canonicalJson({
 		app: {
 			sha256: params.app.sha256,
