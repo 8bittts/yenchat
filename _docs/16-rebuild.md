@@ -1165,3 +1165,42 @@ What the runs show:
 
 `runtime-backing.json` lists which facts of the provisional Phase 1 runtime capture the runs back: launch and window, the process tree and sockets with sessions off and on, the empty tree after a sessions-off run, and the written state.
 The capture record keeps `provisional: true`, because it is `04-capture-runtime.ts` output from the main Mac; the front app, the pane shell's environment and identity, window contents and the Accessibility prompt answer stay unbacked.
+
+## Build responsibilities
+
+The reference pipeline does its work inside the generated tree; the tracked host must take each duty over on purpose, or a duty is lost without a failing gate.
+Three generators record the transfer, and `tests/213-rebuild-build-duties.test.ts` keeps their committed output equal to the generators and runs every negative control offline.
+None of them reads the generated tree or builds anything.
+
+### Responsibility ledger
+
+`scripts/rebuild/46-build-duties.ts` writes `rebuild/rows/build-duties.jsonl` (`BRS`) and `rebuild/duties/build-duties.json` from the authored entries in `scripts/rebuild/lib/duty-ledger.ts`.
+Each row names a responsibility, the step that produces it as a cited file line, its inputs by class (tracked, generated, vendored, or a keychain item by name only), the checks with what each does when its input is absent, whether the step runs inside the generated tree, and a proposal: keep, repoint or replace, with a reason.
+Every `BND` bundle path with a producer is claimed by exactly one row; an unclaimed path, a path claimed twice, a claim that matches nothing and a required responsibility with no row fail the run.
+A row that writes no bundle path gives a reason, such as an engine-embedded shader or a signature.
+A row with no check, and a check that passes or only reports when its input is absent, carry a finding in the row.
+A bundle path attributed to a bundle phase that never names the path's folder is reported as a misattribution of the inventory.
+
+### Path-dependent gates
+
+`scripts/rebuild/47-path-gates.ts` writes `rebuild/rows/path-gates.jsonl` (`PDG`) and `rebuild/duties/path-gates.json`.
+It lists each `GTP` predicate except `not-tree`, each predicate on an overlay source path (`scripts/rebuild/lib/duty-scan.ts`, matched one to one with the rules in `scripts/rebuild/lib/duty-gate-rules.ts`), each authored site whose path arrives as a function argument, and one `reader` row per file that names an overlay source path without a predicate.
+Each predicate row gives the path, what the gate does when it is absent, the guard that fails in its place, a candidate negative test found by name, and what must change when the input moves to the tracked host.
+Every shell predicate with one operand and one resolved path runs in one bash process against a scratch copy, once with the path present and once removed.
+The run fails when a predicate answers the same both times, and when a row recorded as `fails` takes a branch with no failure once the path is removed (`scripts/rebuild/lib/duty-branch.ts`).
+A row that passes when its input is gone with no guard is a finding in the row.
+The negative-test column is a name match, not proof that the test removes that exact path; `needs_negative_test` marks each row that moves and has no candidate.
+
+### Two pipelines
+
+`scripts/rebuild/48-two-pipelines.ts` writes `rebuild/duties/two-pipelines.json` from `scripts/rebuild/lib/duty-pipelines.ts`.
+The reference pipeline produces every public release until the Phase 6 release decision; the tracked host builds candidates only.
+For each input class (YEN-owned source, inherited upstream file, patched file, resource, vendored tool, version and identity values) the record names the path both pipelines read, or the check that must fail when two copies differ, and whether that check exists today.
+It lists the steps by which a vendor bump and a shipping fix reach both pipelines in one commit.
+Every citation must resolve to one line of a tracked file, and a statement about the tracked project is marked `depends_on_tracked_host` and states what the ledger requires rather than a layout.
+
+```bash
+bun scripts/rebuild/46-build-duties.ts --check
+bun scripts/rebuild/47-path-gates.ts --check
+bun scripts/rebuild/48-two-pipelines.ts --check
+```
