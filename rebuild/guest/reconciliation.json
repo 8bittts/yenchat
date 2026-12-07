@@ -623,6 +623,54 @@
 		{
 			"installer_seen": false,
 			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/fix-control.json",
+			"probe": "control",
+			"probe_exit": 0,
+			"sha256": "f91a1553f404267cd9daed6fcbdd50d46e7030fa929583c5c33d7bb15825f55f"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/fix-ide-detect-fixed-proj.json",
+			"probe": "ide-detect-fixed-project",
+			"probe_exit": 0,
+			"sha256": "972ed30d8376036df969b82f384229f41744ecf3b8aa390a9990022e10f9d0d7"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/fix-ide-detect-fixed.json",
+			"probe": "ide-detect-fixed",
+			"probe_exit": 0,
+			"sha256": "6e57ff81f9316cb4e787abb89cf6996b35cf83f2fcea69945d111822495fdacb"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.7,
+			"path": "rebuild/guest/probes/fix-ide-detect-project.json",
+			"probe": "ide-detect-project",
+			"probe_exit": 0,
+			"sha256": "d66190fffedc03a03fe4a80f7ae049991f1efeaffa72e17c72606c7267e928dd"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.9,
+			"path": "rebuild/guest/probes/fix-ide-detect-unfixed.json",
+			"probe": "ide-detect",
+			"probe_exit": 0,
+			"sha256": "e29f9c6a0b0f647fd521aa0d1b4dd4ab23f04f6ae7aeb9b5ab1c5a3ec17344dc"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.9,
+			"path": "rebuild/guest/probes/fix-repro-ide-detect.json",
+			"probe": "ide-detect",
+			"probe_exit": 0,
+			"sha256": "8a03545f091ed0a751a9317981a98708a3b0d9788cca9bcf1a9781085c99c95b"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
 			"path": "rebuild/guest/probes/probe-control.json",
 			"probe": "control",
 			"probe_exit": 0,

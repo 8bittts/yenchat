@@ -65,6 +65,12 @@ const SMOKE = "scripts/native/01-macos-smoke.sh";
 const NATIVE = "rebuild/native-tests.json";
 const FAST = ["lanes", 0];
 const PANE_FINDING = ["measurements", "finding_reset_osc133_resize"];
+const PROBES = "rebuild/guest/probes";
+/** The CLI files of the first-prompt fix that the fixed guest probes ran. */
+const FIXED_COMMON_SHA256 =
+	"466b2510fda0024b5015ed4628b3d5624dcf692ea29ec56ead3f92b25ab20b2a";
+const FIXED_IDENTITY_SHA256 =
+	"a1194403ae23bb6d136def48dfb221eaf39a3d33356df87d7177bdca34d09db9";
 
 /** The reviewed defects. Each proof is re-checked on every run. */
 export const DEFECTS: Row[] = [
@@ -708,7 +714,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.first-prompt-developer-tools-dialog",
 		links: [],
 		notes:
-			"Guest probes without the app: the bundled CLI's detect opened the dialog in 1.6 s, the python3 shim alone in 0.2 s, and /usr/bin/true never. A 1.313 run with shell-integration = none showed no dialog, while every run with the integration did. The earlier evaluation's log line naming /usr/bin/strings did not recur.",
+			"Guest probes without the app: the bundled CLI's detect opened the dialog in 1.6 s, the python3 shim alone in 0.2 s, and /usr/bin/true never. A 1.313 run with shell-integration = none showed no dialog, while every run with the integration did. The earlier evaluation's log line naming /usr/bin/strings did not recur. The detect also ran python3 for the local workspace identity in every folder, so it opened the dialog in a folder with package.json too. Fixed on main after 1.313: the detect builds the identity and scans for a descendant root with shell builtins, and tests/215-ide-detect-no-developer-tools.test.ts fails when the detect, the opt-in history and env hooks or the zsh and bash first prompt start a /usr/bin developer-tool shim. In the guest the committed CLI, unpacked beside the installed 1.313, finished the detect with a workspace identity and opened no dialog in the home folder or in a folder with a marker, while the installed CLI opened it in both. The fix ships with the next release; the candidate must not open the dialog either.",
 		owner: "_docs/16-rebuild.md",
 		shown_by: [
 			{
@@ -756,6 +762,73 @@ export const DEFECTS: Row[] = [
 				keys: ["collected", "developer_tools", "installer_seen_seconds"],
 				equals: null,
 			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/workspace-identity.sh",
+				line: 84,
+				text: "python3 - \"${root}\" <<'PY'",
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/fix-ide-detect-project.json`,
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/fix-ide-detect-unfixed.json`,
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/fix-control.json`,
+				keys: ["installer_seen"],
+				equals: false,
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 480,
+				text: 'for entry in "${dir%/}"/*; do',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/workspace-identity.sh",
+				line: 115,
+				text: 'printf "local://%s\\n" "$(workspace_identity_quote_path "${root}")"',
+			},
+			...["fix-ide-detect-fixed", "fix-ide-detect-fixed-proj"].flatMap(
+				(id): Proof[] => [
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["installer_seen"],
+						equals: false,
+					},
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["probe_identity"],
+						equals: 1,
+					},
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["cli", "files", "lib/ide/common.sh"],
+						equals: FIXED_COMMON_SHA256,
+					},
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["cli", "files", "lib/ide/workspace-identity.sh"],
+						equals: FIXED_IDENTITY_SHA256,
+					},
+				],
+			),
 		],
 		subject: "app",
 		touches: [
