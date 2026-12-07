@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { captureShell } from "../scripts/rebuild/29-guest-reconcile";
 import {
 	type CaptureShell,
+	captureIdentity,
 	NAME_CAUSES,
 	readShellProbes,
 	type ShellProbe,
@@ -49,7 +50,7 @@ const temp = mkdtempSync(join(tmpdir(), "yen-229-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const ZSH = "/bin/zsh";
-const CANARY_VALUE = "/Users/someone/secret-canary-value";
+const CANARY_VALUE = "/Users/dev/secret-canary-value";
 
 /** Run the rc fragment's first-prompt function in a real zsh with a chosen environment; return the files it wrote. */
 function runFragment(env: Record<string, string>): {
@@ -160,10 +161,23 @@ describe("shell probes", () => {
 		expect(id.get("TERMINFO")).toBe("<home>");
 		expect(id.get("TERM_PROGRAM")).toBe("<unset>");
 		expect(out.identity).not.toContain(CANARY_VALUE);
-		const tmp = keyValues(
-			runFragment({ HOME: temp, TERMINFO: "/private/tmp/x" }).identity,
+		for (const path of [
+			"/tmp/x",
+			"/private/tmp/x",
+			"/var/folders/ab/T/x",
+			"/private/var/folders/ab/T/x",
+		]) {
+			const tmp = keyValues(
+				runFragment({ HOME: "/Users/dev", TERMINFO: path }).identity,
+			);
+			expect(tmp.get("TERMINFO")).toBe("<tmp>");
+		}
+		const slash = keyValues(
+			runFragment({ HOME: temp, TERM: "a/b", TERM_PROGRAM: "a".repeat(33) })
+				.identity,
 		);
-		expect(tmp.get("TERMINFO")).toBe("<tmp>");
+		expect(slash.get("TERM")).toBe("<other>");
+		expect(slash.get("TERM_PROGRAM")).toBe("<other>");
 		const other = keyValues(
 			runFragment({ HOME: temp, TERMINFO: "/opt/terminfo" }).identity,
 		);
@@ -224,7 +238,8 @@ describe("shell probes", () => {
 			["shell_env_names", "", /no environment names/],
 			["shell_env_names", "HOME,a b,", /not a variable name/],
 			["shell_id_TERM", "", /TERM/],
-			["shell_id_TERM", "/Users/x/terminfo", /TERM/],
+			["shell_id_TERM", "/Users/dev/terminfo", /TERM/],
+			["shell_id_TERM_PROGRAM", "a".repeat(33), /TERM_PROGRAM/],
 			["shell_id_TERMINFO", "/Applications/YEN.app/x", /TERMINFO/],
 			["shell_id_TERMINFO", "", /TERMINFO/],
 			["shell_id_login", "", /login flag/],
@@ -323,6 +338,53 @@ describe("shell backing", () => {
 		expect(shellBacking([], CAPTURE, []).fact.backed).toBe(false);
 	});
 
+	test("sessions on alone leaves the fact unbacked too", () => {
+		const [, on] = goodProbes();
+		if (!on) throw new Error("no probe");
+		const r = shellBacking([on], CAPTURE, CAUSES);
+		expect(r.findings).toEqual([]);
+		expect(r.fact.backed).toBe(false);
+		expect(r.fact.still_needs).toBe("a shell probe with sessions off");
+	});
+
+	test("only a release record of the capture's version backs the fact", () => {
+		for (const edit of [{ source: "built" }, { version: "1.312" }]) {
+			const probes = goodProbes();
+			Object.assign(probes[0] as ShellProbe, edit);
+			const r = shellBacking(probes, CAPTURE, CAUSES);
+			expect(r.fact.backed).toBe(false);
+			expect(r.findings).toEqual(["p-off: not the release the capture ran"]);
+		}
+	});
+
+	test("a cause for the other side does not explain a difference", () => {
+		const wrongSide = CAUSES.map((c) =>
+			c.name === "P1_OUT" ? { ...c, side: "guest" as const } : c,
+		);
+		const findings = shellBacking(goodProbes(), CAPTURE, wrongSide).findings;
+		expect(findings).toContain(
+			"p-off: P1_OUT is only in the capture and has no cause",
+		);
+		expect(findings).toContain(
+			"cause for P1_OUT (guest, sessions both) explains no difference",
+		);
+	});
+
+	test("the capture's terminfo path becomes the class the guest records", () => {
+		const classOf = (v: string | null) =>
+			captureIdentity({
+				...CAPTURE,
+				identity: { ...CAPTURE.identity, TERMINFO: v },
+			}).TERMINFO;
+		expect(classOf("<verify-copy>/Contents/Resources/terminfo")).toBe(
+			"<bundle>",
+		);
+		expect(classOf("<fixture-home>/terminfo")).toBe("<home>");
+		expect(classOf("/usr/share/terminfo")).toBe("<other>");
+		expect(classOf(null)).toBe("<unset>");
+		expect(captureIdentity({ ...CAPTURE, identity: {} }).TERM).toBe("<unset>");
+	});
+
 	test("a shell probe record without shell facts is a finding", () => {
 		const probes = goodProbes();
 		(probes[0] as ShellProbe).shell = null;
@@ -416,12 +478,23 @@ describe("shell backing", () => {
 			["a", null],
 			["c", null],
 		]);
+		expect(probes.map((p) => [p.id, p.sessions])).toEqual([
+			["a", false],
+			["c", true],
+		]);
 		expect(shellBacking(probes, CAPTURE, []).findings.join("\n")).toMatch(
 			/a has no shell facts/,
 		);
 		const capture = join(root, "rebuild/captures/reference-runtime.json");
 		writeFileSync(capture, JSON.stringify({ shell: { identity: {} } }));
 		expect(() => captureShell(root)).toThrow(/no shell names/);
+		for (const shell of [
+			{ environment_names: [], identity: {} },
+			{ environment_names: ["HOME"] },
+		]) {
+			writeFileSync(capture, JSON.stringify({ shell }));
+			expect(() => captureShell(root)).toThrow(/no shell names or identity/);
+		}
 		writeFileSync(capture, JSON.stringify({ shell: CAPTURE }));
 		expect(captureShell(root)).toEqual(CAPTURE);
 	});
@@ -495,12 +568,12 @@ describe("UI samples", () => {
 		const dir = mkdtempSync(join(temp, "err-"));
 		const cases: [string, string][] = [
 			[
-				"Error: unable to open database file: /Users/x/TCC.db",
+				"Error: unable to open database file: /Users/dev/TCC.db",
 				"unable-to-open",
 			],
 			["Error: authorization denied", "denied"],
 			["could not create image from display", "no-image"],
-			["/Users/x/secret went wrong", "other"],
+			["/Users/dev/secret went wrong", "other"],
 			["", "none"],
 		];
 		for (const [text, want] of cases) {
@@ -511,7 +584,7 @@ describe("UI samples", () => {
 				{ encoding: "utf8" },
 			).stdout;
 			expect(keyValues(out).get("k")).toBe(want);
-			expect(out).not.toContain("/Users/x");
+			expect(out).not.toContain("/Users/dev");
 		}
 	});
 
@@ -534,13 +607,13 @@ describe("UI samples", () => {
 		});
 		const broken: [string, string, RegExp][] = [
 			["front_before", "", /front_before/],
-			["front_after", "/Users/x/App.app", /front_after/],
+			["front_after", "/Users/dev/App.app", /front_after/],
 			["ax_prompt_windows", "", /ax_prompt_windows/],
 			["screencapture_exit", "x", /screencapture_exit/],
 			["tcc_system_exit", "", /tcc_system_exit/],
 			["front_ws_after", "", /front_ws_after/],
 			["front_apps_before", "", /front_apps_before/],
-			["tcc_user_error", "/Users/x: no such file", /tcc_user_error/],
+			["tcc_user_error", "/Users/dev: no such file", /tcc_user_error/],
 			["screencapture_error", "", /screencapture_error/],
 		];
 		for (const [key, value, reason] of broken)
