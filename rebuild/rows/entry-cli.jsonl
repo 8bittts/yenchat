@@ -194,7 +194,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.breakpoint-list","kind":"word","name":"breakpoint-list","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debugger.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.breakpoint-remove","kind":"word","name":"breakpoint-remove","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debugger.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.bt","kind":"word","name":"bt","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debugger.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.build","kind":"word","name":"build","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.bun","kind":"word","name":"bun","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/verify-test.sh","yen-cli/lib/ide/workflow-quality.sh","yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.c","kind":"word","name":"c","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide","yen-cli/lib/ide/debugger.sh","yen-cli/lib/ide/search-history.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.cargo","kind":"word","name":"cargo","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/workspace-doctor.sh"]}
@@ -223,7 +222,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.disabled","kind":"word","name":"disabled","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.disconnected","kind":"word","name":"disconnected","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debug-execution.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.discover","kind":"word","name":"discover","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/workflow-quality.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.dist","kind":"word","name":"dist","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.doctor","kind":"word","name":"doctor","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.down","kind":"word","name":"down","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/devcontainer.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.e","kind":"word","name":"e","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
@@ -244,7 +242,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.format","kind":"word","name":"format","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide","yen-cli/lib/ide/quality.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.freeze","kind":"word","name":"freeze","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.gate","kind":"word","name":"gate","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.ghostty","kind":"word","name":"ghostty","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.git-missing","kind":"word","name":"git-missing","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/quality.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.go","kind":"word","name":"go","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/ast.sh","yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.golang","kind":"word","name":"golang","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/lsp.sh"]}
@@ -307,7 +304,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.no-matching-changed-files","kind":"word","name":"no-matching-changed-files","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/quality.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.node","kind":"word","name":"node","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.node-inspect","kind":"word","name":"node-inspect","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debug-execution.sh","yen-cli/lib/ide/debug-targets.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.node.modules","kind":"word","name":"node_modules","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.non-interference","kind":"word","name":"non-interference","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.none","kind":"word","name":"none","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.noninterference","kind":"word","name":"noninterference","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
@@ -376,7 +372,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.rustc","kind":"word","name":"rustc","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.s","kind":"word","name":"s","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide","yen-cli/lib/ide/debugger.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.scope-unavailable","kind":"word","name":"scope-unavailable","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/quality.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.scratch","kind":"word","name":"scratch","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.search","kind":"word","name":"search","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.search-latency-ms","kind":"word","name":"search-latency-ms","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.search.latency.ms","kind":"word","name":"search_latency_ms","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
@@ -404,12 +399,10 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.symbol","kind":"word","name":"symbol","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/search-history.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.symbols","kind":"word","name":"symbols","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/search-history.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.table","kind":"word","name":"table","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/search-history.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.temp","kind":"word","name":"temp","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.test","kind":"word","name":"test","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.text","kind":"word","name":"text","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/benchmark.sh","yen-cli/lib/ide/debug-ui.sh","yen-cli/lib/ide/debugger.sh","yen-cli/lib/ide/devcontainer.sh","yen-cli/lib/ide/editor-handoff.sh","yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/quality.sh","yen-cli/lib/ide/search-history.sh","yen-cli/lib/ide/share.sh","yen-cli/lib/ide/verify-test.sh","yen-cli/lib/ide/vscode.sh","yen-cli/lib/ide/workflow-quality.sh","yen-cli/lib/ide/workspace-doctor.sh","yen-cli/lib/ide/workspace-trust.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.timeline","kind":"word","name":"timeline","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.tmate","kind":"word","name":"tmate","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/share.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.tmp","kind":"word","name":"tmp","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.toolchain","kind":"word","name":"toolchain","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.toolchain-path","kind":"word","name":"toolchain-path","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/lsp.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.transcript","kind":"word","name":"transcript","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/debugger.sh"]}
@@ -432,8 +425,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.up","kind":"word","name":"up","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/devcontainer.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.update","kind":"word","name":"update","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/lsp.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.upterm","kind":"word","name":"upterm","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/share.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.vendor","kind":"word","name":"vendor","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.venv","kind":"word","name":"venv","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.verify","kind":"word","name":"verify","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide","yen-cli/lib/ide/workspace-doctor.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.verify-duration-ms","kind":"word","name":"verify-duration-ms","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.verify-security","kind":"word","name":"verify-security","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/workspace-doctor.sh"]}
@@ -457,7 +448,6 @@
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.yes","kind":"word","name":"yes","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/ide","yen-cli/lib/ide/devcontainer.sh","yen-cli/lib/ide/env.sh","yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/quality.sh","yen-cli/lib/ide/search-history.sh","yen-cli/lib/ide/share.sh","yen-cli/lib/ide/workflow-quality.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.zed","kind":"word","name":"zed","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/editor-handoff.sh"]}
 {"command":"ide","evidence":"source-inspected","id":"ECL-ide.zig","kind":"word","name":"zig","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/ast.sh","yen-cli/lib/ide/lsp.sh","yen-cli/lib/ide/workspace-doctor.sh"]}
-{"command":"ide","evidence":"source-inspected","id":"ECL-ide.zig-out","kind":"word","name":"zig-out","owner":"_docs/12-commands.md","sources":["yen-cli/lib/ide/common.sh"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init","kind":"command","name":"init","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init.bash","kind":"word","name":"bash","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init.fish","kind":"word","name":"fish","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}

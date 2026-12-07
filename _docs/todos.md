@@ -437,7 +437,8 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
 
 - [x] Stop the first prompt from opening the Command Line Tools install dialog on a Mac without them.
   In YEN 1.313 the first-prompt `yen ide detect` ran the `/usr/bin/python3` shim for the workspace identity and the descendant project scan.
-  The detect now uses shell builtins, and `tests/215-ide-detect-no-developer-tools.test.ts` fails when it, the opt-in history and env hooks or the zsh and bash first prompt start a developer-tool shim. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
+  The detect now builds the identity with shell builtins and lists folders with `/usr/bin/find`, which is not a shim.
+  `tests/215-ide-detect-no-developer-tools.test.ts` fails when the detect, the opt-in history and env hooks or the zsh and bash first prompt start a developer-tool shim. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
 
 ### Ghostty feature baseline decisions
 

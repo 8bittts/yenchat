@@ -634,7 +634,7 @@
 			"path": "rebuild/guest/probes/fix-ide-detect-fixed-proj.json",
 			"probe": "ide-detect-fixed-project",
 			"probe_exit": 0,
-			"sha256": "972ed30d8376036df969b82f384229f41744ecf3b8aa390a9990022e10f9d0d7"
+			"sha256": "89af04be914faf77680d45e390e9fb4ef5e30d262e7ddcf82ebf37cd304cf709"
 		},
 		{
 			"installer_seen": false,
@@ -642,7 +642,7 @@
 			"path": "rebuild/guest/probes/fix-ide-detect-fixed.json",
 			"probe": "ide-detect-fixed",
 			"probe_exit": 0,
-			"sha256": "6e57ff81f9316cb4e787abb89cf6996b35cf83f2fcea69945d111822495fdacb"
+			"sha256": "4e58566de4dbc7a88155489b9bc3fffbabe1def6f8e8dc35fecb3d7640070a3c"
 		},
 		{
 			"installer_seen": true,

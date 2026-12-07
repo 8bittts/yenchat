@@ -1144,6 +1144,7 @@ A fixture run needs `command = /bin/zsh` and `auto-update = off`, which the harn
 `--probe ide-detect-project` runs the installed CLI's detect in a folder with a project marker.
 `--probe ide-detect-fixed` and `ide-detect-fixed-project` run the same detect with the committed `yen-cli`, unpacked beside the installed app after each file is proved by digest and the installed bundle by `codesign`, and require it to finish with a workspace identity.
 The installed bundle stays untouched, because a CLI copied over the bundle's copy never started within the probe's limit.
+Before a fixed probe, a `system-tools` step records, without running them, every `/usr/bin` file with the digest of `/usr/bin/git`, which is the shim, and the digest of `/usr/bin/find`; the probe fails when `find` is missing or is the shim.
 A probe command ends after 120 seconds, and `--trace` makes each bash script it starts trace itself.
 
 ```bash
