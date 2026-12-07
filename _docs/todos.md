@@ -331,7 +331,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
   Align architecture, security and public contracts, then run the declared gates.
-  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `undecided` from 268 `PFE` rows, with 87 met, 0 not met and 181 pending, so the rule does not allow proceed until the pending rows close ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
+  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `undecided` from 272 `PFE` rows, with 77 met, 0 not met and 195 pending, so the rule does not allow proceed until the pending rows close and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 

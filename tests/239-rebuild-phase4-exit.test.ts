@@ -120,6 +120,20 @@ describe("the committed decision", () => {
 	});
 });
 
+describe("the owner doc and the plan", () => {
+	test("state the outcome and the row counts of the committed record", () => {
+		const record = JSON.parse(committed(EXIT_RECORD));
+		const c = record.counts;
+		expect(record.outcome).toBe("undecided");
+		expect(committed("_docs/16-rebuild.md")).toContain(
+			`The outcome is \`undecided\`: of ${c.rows} rows, ${c.by_state.met} are met, none is not met, and ${c.by_state.pending} are pending.`,
+		);
+		expect(committed("_docs/todos.md")).toContain(
+			`computes \`undecided\` from ${c.rows} \`PFE\` rows, with ${c.by_state.met} met, ${c.by_state["not-met"]} not met and ${c.by_state.pending} pending`,
+		);
+	});
+});
+
 describe("the outcome", () => {
 	test("is proceed only when every row of every question is met", () => {
 		expect(decide(allMet())).toEqual({

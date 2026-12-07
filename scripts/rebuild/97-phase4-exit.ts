@@ -70,7 +70,7 @@ export function exitOutput(root: string): ExitOutput {
 		owned_code: {
 			...inputs.owned,
 			limit: OWNED_CODE_LIMIT,
-			rule: "Non-blank lines of the Swift, C and header files under yen-direct/Sources, yen-vt/Sources and yen-vt/Tests, against 44-adapter-tradeoff.ts's extracted-host total computed again from the tree.",
+			rule: "Non-blank lines of the Swift, C and header files under yen-direct/Sources, yen-vt/Sources and yen-vt/Tests, against 44-adapter-tradeoff.ts's extracted-host total computed again from the tree. The counts are not like for like: the direct count is today's packages with their tests, and the extracted-host total is the app's Swift under macos/Sources plus BUD-lines-total.",
 		},
 		questions: QUESTIONS,
 		rule: RULE,
