@@ -9,9 +9,11 @@
 // a declared test or a known offline check, when the run record is for
 // other package sources or lacks a strict-libdispatch or sanitizer run with
 // its negative control, or when an identity answer differs from its EID row.
+// An ADP operation's named test must be a yen-vt test function that names one
+// of the operation's symbols and passed in every run of the record.
 //
 // Usage: bun scripts/rebuild/95-vt-pane-ledger.ts [--check]
-// Prints RAN|vt-pane-ledger|requirements=<n> proven=<n> partial=<n> pan=<n> adp_provided=<n> adp_partial=<n> findings=0 stale=0.
+// Prints RAN|vt-pane-ledger|requirements=<n> proven=<n> partial=<n> pan=<n> adp_provided=<n> adp_partial=<n> adp_executed=<n> findings=0 stale=0.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +27,7 @@ import { writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import {
 	ADAPTER_COVERAGE,
+	type AdapterCoverage,
 	CHECKBOXES,
 	controlFindings,
 	coverageFindings,
@@ -67,6 +70,7 @@ export const TS_CHECKS = [
 
 interface RunReport {
 	passed_tests: string[];
+	skipped_tests?: string[];
 	artifact?: { xcframework_sha256?: string };
 	package_sources_sha256?: string;
 	runs: {
@@ -74,6 +78,9 @@ interface RunReport {
 		exit: number | null;
 		sanitizer_reports: number;
 		libdispatch_strict?: boolean;
+		passed?: number;
+		failed?: number;
+		skipped?: number;
 	}[];
 	negative_controls?: { label: string; observed: boolean; test?: string }[];
 	memory?: MemoryRecord;
@@ -82,6 +89,8 @@ interface RunReport {
 export interface LedgerInputs {
 	todos: string;
 	declared: string[];
+	/** The source of each `@Test` function in yen-vt/Tests, by name. */
+	testBodies: Record<string, string>;
 	report: RunReport | null;
 	/** The digest of the package sources as 93-vt-pane-run.ts records it. */
 	sourcesDigest: string;
@@ -107,9 +116,11 @@ export function readLedgerInputs(root: string = REPO_ROOT): LedgerInputs {
 		root,
 		"rebuild/rows/entry-identity.jsonl",
 	);
+	const tests = readSources(root, `${PACKAGE_DIR}/Tests`);
 	return {
 		todos: readFileSync(join(root, TODOS_FILE), "utf8"),
-		declared: declaredTests(readSources(root, `${PACKAGE_DIR}/Tests`)),
+		declared: declaredTests(tests),
+		testBodies: testBodies(tests),
 		report: existsSync(reportPath)
 			? (JSON.parse(readFileSync(reportPath, "utf8")) as RunReport)
 			: null,
@@ -264,11 +275,124 @@ function panFindings(inputs: LedgerInputs, known: Set<string>): Finding[] {
 	return findings;
 }
 
+/** The brace-balanced body of the function whose signature ends at `from`, or null. */
+function bodyFrom(text: string, from: number): string | null {
+	const open = text.indexOf("{", from);
+	if (open < 0) return null;
+	let depth = 0;
+	for (let i = open; i < text.length; i++) {
+		if (text[i] === "{") depth++;
+		else if (text[i] === "}" && --depth === 0) return text.slice(open, i + 1);
+	}
+	return null;
+}
+
+/**
+ * The source of each `@Test` function, by name, from its opening brace to
+ * its closing one. A body whose braces do not balance is left out, so a check
+ * that names it fails.
+ */
+export function testBodies(
+	sources: Record<string, string>,
+): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const text of Object.values(sources)) {
+		for (const m of text.matchAll(/@Test\b[\s\S]*?\bfunc\s+(\w+)\s*\(/g)) {
+			const body = bodyFrom(text, (m.index ?? 0) + m[0].length);
+			if (body !== null) out[m[1] as string] = body;
+		}
+	}
+	return out;
+}
+
+/** Whether a test body, without its line comments, names a symbol as a word. */
+function namesSymbol(body: string, symbols: string[]): boolean {
+	const code = body.replace(/\/\/.*$/gm, "");
+	return symbols.some((s) => new RegExp(`\\b${s}\\b`).test(code));
+}
+
+/**
+ * Every run of the record passed the same tests and skipped only the tests
+ * it names as skipped. The record keeps names from the last plain run and
+ * counts from every run, so equal counts with no failure stand for the names.
+ */
+function runFindings(report: RunReport | null): string[] {
+	const runs = report?.runs ?? [];
+	if (runs.length === 0) return [`${REPORT_FILE} holds no run`];
+	const passed = report?.passed_tests.length;
+	const skipped = report?.skipped_tests?.length ?? 0;
+	return runs
+		.filter(
+			(r) =>
+				r.exit !== 0 ||
+				r.failed !== 0 ||
+				r.passed !== passed ||
+				r.skipped !== skipped,
+		)
+		.map(
+			(r) =>
+				`${r.label} of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
+		);
+}
+
+/** One named test of an operation, judged against the run record and its source. */
+function checkProblems(
+	check: string,
+	symbols: string[],
+	report: RunReport | null,
+	bodies: Record<string, string>,
+): string[] {
+	const problems: string[] = [];
+	const body = bodies[check];
+	if (body === undefined)
+		problems.push(`${check} is not a test function in ${PACKAGE_DIR}/Tests`);
+	else if (!namesSymbol(body, symbols))
+		problems.push(`${check} names none of ${symbols.join(", ")}`);
+	if (!report?.passed_tests.includes(check))
+		problems.push(`${check} did not pass in ${REPORT_FILE}`);
+	if (report?.skipped_tests?.includes(check))
+		problems.push(`${check} was skipped in ${REPORT_FILE}`);
+	return problems;
+}
+
+/**
+ * An operation's named tests, fail closed: each is a test function in
+ * yen-vt/Tests whose source names one of the operation's symbols, it passed
+ * in the run record and was not skipped, and every run of the record passed
+ * the same tests.
+ */
+export function adapterCheckFindings(
+	op: AdapterCoverage,
+	report: RunReport | null,
+	bodies: Record<string, string>,
+): Finding[] {
+	if (op.checks.length === 0) return [];
+	const problems = [
+		...op.checks.flatMap((c) => checkProblems(c, op.symbols, report, bodies)),
+		...runFindings(report),
+	];
+	return problems.map((problem) => ({ where: op.adp, problem }));
+}
+
+/** `executed` only for a provided operation with a check that passes every rule. */
+export function adapterEvidence(
+	op: AdapterCoverage,
+	report: RunReport | null,
+	bodies: Record<string, string>,
+): "executed" | "source-inspected" {
+	return op.coverage === "provided" &&
+		op.checks.length > 0 &&
+		adapterCheckFindings(op, report, bodies).length === 0
+		? "executed"
+		: "source-inspected";
+}
+
 function adapterFindings(inputs: LedgerInputs): Finding[] {
 	const findings: Finding[] = [];
 	for (const a of ADAPTER_COVERAGE) {
 		if (!inputs.adpIds.includes(a.adp))
 			findings.push({ where: a.adp, problem: "not an ADP row" });
+		findings.push(...adapterCheckFindings(a, inputs.report, inputs.testBodies));
 		for (const s of a.symbols) {
 			const re = new RegExp(
 				`public (final )?(func|var|let|class|struct|enum|protocol) ${s}\\b`,
@@ -366,13 +490,20 @@ export function ledgerRows(inputs: LedgerInputs): Row[] {
 export function coverageRecord(inputs: LedgerInputs): string {
 	const provided = new Map(ADAPTER_COVERAGE.map((a) => [a.adp, a]));
 	return canonicalJson({
-		note: "ADP operations the yen-vt package provides; every other operation is the tracked host's or not yet built.",
-		operations: inputs.adpIds.map((id) => ({
-			coverage: provided.get(id)?.coverage ?? "not-provided",
-			id,
-			note: provided.get(id)?.note || null,
-			symbols: provided.get(id)?.symbols ?? [],
-		})),
+		note: "ADP operations the yen-vt package provides; every other operation is the tracked host's or not yet built. An operation is executed only when it is provided and every yen-vt test it names passed in rebuild/vt-pane/report.json and names one of its symbols.",
+		operations: inputs.adpIds.map((id) => {
+			const op = provided.get(id);
+			return {
+				checks: op?.checks ?? [],
+				coverage: op?.coverage ?? "not-provided",
+				evidence: op
+					? adapterEvidence(op, inputs.report, inputs.testBodies)
+					: "source-inspected",
+				id,
+				note: op?.note || null,
+				symbols: op?.symbols ?? [],
+			};
+		}),
 	});
 }
 
@@ -397,7 +528,10 @@ function main(): void {
 	const count = (s: string) => req.filter((r) => r.state === s).length;
 	const cov = (c: string) =>
 		ADAPTER_COVERAGE.filter((a) => a.coverage === c).length;
-	const receipt = `requirements=${req.length} proven=${count("proven")} partial=${count("partial")} pan=${rows.length - req.length} adp_provided=${cov("provided")} adp_partial=${cov("partial")} findings=${findings.length}`;
+	const executed = ADAPTER_COVERAGE.filter(
+		(a) => adapterEvidence(a, inputs.report, inputs.testBodies) === "executed",
+	).length;
+	const receipt = `requirements=${req.length} proven=${count("proven")} partial=${count("partial")} pan=${rows.length - req.length} adp_provided=${cov("provided")} adp_partial=${cov("partial")} adp_executed=${executed} findings=${findings.length}`;
 	if (findings.length > 0 || (check && stale > 0)) {
 		console.error(`FAIL|vt-pane-ledger|${receipt} stale=${stale}`);
 		process.exit(1);

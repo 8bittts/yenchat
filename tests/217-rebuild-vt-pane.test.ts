@@ -652,9 +652,9 @@ describe("adapter operations need their tests in the run record", () => {
 				(t) => t !== "focusReportedOnlyInMode1004",
 			),
 		};
-		expect(problems(op, r)).toEqual([
+		expect(problems(op, r)).toContain(
 			`focusReportedOnlyInMode1004 did not pass in ${REPORT_FILE}`,
-		]);
+		);
 		expect(adapterEvidence(op, r, bodies)).toBe("source-inspected");
 		expect(problems(op, null)).toContain(
 			`focusReportedOnlyInMode1004 did not pass in ${REPORT_FILE}`,
@@ -679,14 +679,14 @@ describe("adapter operations need their tests in the run record", () => {
 	test("a run that failed or skipped a test the record does not name fails", () => {
 		const runs = report.runs.map((run) =>
 			run.label === "run-2"
-				? { ...run, failed: 1, passed: run.passed - 1 }
+				? { ...run, failed: 1, passed: (run.passed ?? 0) - 1 }
 				: run,
 		);
 		expect(problems(op, { ...report, runs })).toEqual([
 			`run-2 of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
 		]);
 		const skipped = report.runs.map((run) =>
-			run.label === "tsan" ? { ...run, skipped: run.skipped + 1 } : run,
+			run.label === "tsan" ? { ...run, skipped: (run.skipped ?? 0) + 1 } : run,
 		);
 		expect(problems(op, { ...report, runs: skipped })).toEqual([
 			`tsan of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
@@ -699,6 +699,7 @@ describe("adapter operations need their tests in the run record", () => {
 	test("a name that is not a test function in yen-vt fails", () => {
 		expect(problems({ ...op, checks: ["focusIsReported"] })).toEqual([
 			"focusIsReported is not a test function in yen-vt/Tests",
+			`focusIsReported did not pass in ${REPORT_FILE}`,
 		]);
 	});
 
@@ -714,7 +715,14 @@ describe("adapter operations need their tests in the run record", () => {
 		expect(
 			problems(
 				{ ...op, checks: ["fixtureTest"] },
-				{ ...report, passed_tests: [...report.passed_tests, "fixtureTest"] },
+				{
+					...report,
+					passed_tests: [...report.passed_tests, "fixtureTest"],
+					runs: report.runs.map((run) => ({
+						...run,
+						passed: (run.passed ?? 0) + 1,
+					})),
+				},
 				commented,
 			),
 		).toEqual(["fixtureTest names none of focus"]);

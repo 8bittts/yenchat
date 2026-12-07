@@ -1,14 +1,23 @@
 {
-	"note": "ADP operations the yen-vt package provides; every other operation is the tracked host's or not yet built.",
+	"note": "ADP operations the yen-vt package provides; every other operation is the tracked host's or not yet built. An operation is executed only when it is provided and every yen-vt test it names passed in rebuild/vt-pane/report.json and names one of its symbols.",
 	"operations": [
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-callbacks.action",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"clipboardAnswersFromTheStoredDecision",
+				"clipboardDeniesWhatTheDecisionDenies",
+				"clipboardHostWorkRunsOnTheMainQueue",
+				"clipboardAnswersWhileTheHostIsBusy"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-callbacks.clipboard-read",
 			"note": "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 			"symbols": [
@@ -17,7 +26,12 @@
 			]
 		},
 		{
+			"checks": [
+				"clipboardAnswersFromTheStoredDecision",
+				"clipboardDeniesWhatTheDecisionDenies"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-callbacks.clipboard-write",
 			"note": "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 			"symbols": [
@@ -26,19 +40,25 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-callbacks.close-surface",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-config.apply",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "provided",
+			"evidence": "source-inspected",
 			"id": "ADP-config.color-scheme",
 			"note": null,
 			"symbols": [
@@ -46,49 +66,69 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-config.load",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-config.read",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.app",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.config",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.inspector",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.keybinding",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.pointer",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"exitStatusIsReported",
+				"signalReachesOnlyTheRecordedChild",
+				"outputEndsAfterExit"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-events.process",
 			"note": "No terminal IO export.",
 			"symbols": [
@@ -97,7 +137,11 @@
 			]
 		},
 		{
+			"checks": [
+				"holdTimesOut"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-events.render",
 			"note": "No color-change or renderer-health events.",
 			"symbols": [
@@ -106,21 +150,31 @@
 			]
 		},
 		{
+			"checks": [
+				"findsMatchesInScrollback",
+				"searchTicksOffTheQueueAndFeedsOnIt"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-events.search",
 			"note": null,
 			"symbols": [
-				"SearchResult"
+				"SearchResult",
+				"search"
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.state",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "provided",
+			"evidence": "source-inspected",
 			"id": "ADP-events.terminal",
 			"note": null,
 			"symbols": [
@@ -129,7 +183,9 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-events.window",
 			"note": "Only the resize-window request.",
 			"symbols": [
@@ -137,61 +193,84 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-app",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-clipboard",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-config",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-dispatch",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-font",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-keytable",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-other",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-pty",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-query",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"viewportScrollsThroughHistory",
+				"findsMatchesInScrollback"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-terminal",
 			"note": "No select-all or reset action.",
 			"symbols": [
@@ -201,13 +280,20 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.binding-window",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"focusReportedOnlyInMode1004",
+				"unfocusedCursorIsAHollowBlock"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-input.focus",
 			"note": null,
 			"symbols": [
@@ -215,13 +301,22 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-input.ime",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"optionAsAltSendsEscapePrefix",
+				"optionAsAltOffSendsText",
+				"encoderFollowsTerminalModes",
+				"interruptFromTheKeyboardReachesTheForegroundJob"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-input.key",
 			"note": null,
 			"symbols": [
@@ -231,7 +326,14 @@
 			]
 		},
 		{
+			"checks": [
+				"mouseSgrPress",
+				"mouseUntrackedSendsNothing",
+				"doubleClickSelectsWord",
+				"dragSelectsCells"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-input.mouse",
 			"note": null,
 			"symbols": [
@@ -240,7 +342,13 @@
 			]
 		},
 		{
+			"checks": [
+				"environmentIsExactlyWhatThePaneGives",
+				"outputEndsAfterExit",
+				"childEnvironmentIdentity"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-input.selection-read",
 			"note": null,
 			"symbols": [
@@ -249,7 +357,12 @@
 			]
 		},
 		{
+			"checks": [
+				"bracketedPaste",
+				"unsafePasteNeedsConfirmation"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-input.text",
 			"note": "Paste only; typed text goes through key events.",
 			"symbols": [
@@ -257,25 +370,35 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.app",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.cli",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.focus",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"linkedLibraryIsThePinnedRelease"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.init",
 			"note": "Library bootstrap and version; no process-argument handling.",
 			"symbols": [
@@ -283,7 +406,12 @@
 			]
 		},
 		{
+			"checks": [
+				"teardownReapsTheChild",
+				"teardownKillsAChildThatIgnoresHangup"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.quit",
 			"note": "Closes a pane; no confirmation query.",
 			"symbols": [
@@ -291,13 +419,21 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-lifecycle.tick",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"signalReachesOnlyTheRecordedChild",
+				"exitStatusIsReported",
+				"teardownReapsTheChild"
+			],
 			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-process.query",
 			"note": "No tty name.",
 			"symbols": [
@@ -307,19 +443,29 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-render.blur",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-render.font-query",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"resizeReachesTheChild",
+				"frameSizeResizesTheGrid",
+				"candidateWindowSitsAtTheCursor"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-render.geometry",
 			"note": null,
 			"symbols": [
@@ -328,19 +474,28 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-render.inspector",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-render.visibility",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [
+				"sharedDrawerDrawsEachPanesOwnImage",
+				"negativeControlDefaultLimitKeepsLittle"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-surface.create",
 			"note": null,
 			"symbols": [
@@ -349,7 +504,13 @@
 			]
 		},
 		{
+			"checks": [
+				"teardownReapsTheChild",
+				"teardownKillsAChildThatIgnoresHangup",
+				"callbackContextLivesAsLongAsTheTerminal"
+			],
 			"coverage": "provided",
+			"evidence": "executed",
 			"id": "ADP-surface.free",
 			"note": null,
 			"symbols": [
@@ -357,289 +518,385 @@
 			]
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-surface.split",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-QUIT-TIMER",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-RENDER",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SET-WINDOW-TITLE",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SHOW-GTK-INSPECTOR",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SHOW-ON-SCREEN-KEYBOARD",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-SIZE-LIMIT",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-TOGGLE-TAB-OVERVIEW",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.action-tag.GHOSTTY-ACTION-TOGGLE-WINDOW-DECORATIONS",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.activate-key-table",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.activate-key-table-once",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.adjust-selection",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.copy-title-to-clipboard",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.copy-url-to-clipboard",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.crash",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.csi",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.cursor-key",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.deactivate-all-key-tables",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.deactivate-key-table",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.end-key-sequence",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.goto-window",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.ignore",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.move-tab",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.move-tab-to-new-window",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.prompt-window-title",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.scroll-page-fractional",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.scroll-page-lines",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.set-font-size",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.set-surface-title",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.set-tab-title",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.set-window-theme",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.set-window-title",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.show-gtk-inspector",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.show-on-screen-keyboard",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.toggle-background-opacity",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.toggle-maximize",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.toggle-mouse-reporting",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.toggle-tab-overview",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.toggle-window-decorations",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.write-scrollback-file",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.binding-action.write-selection-file",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.cli-action.boo",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-app-open-config",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-benchmark-cli",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-inspector-metal-shutdown",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-surface-draw",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-surface-refresh",
 			"note": null,
 			"symbols": []
 		},
 		{
+			"checks": [],
 			"coverage": "not-provided",
+			"evidence": "source-inspected",
 			"id": "ADP-unused.function.ghostty-translate",
 			"note": null,
 			"symbols": []
