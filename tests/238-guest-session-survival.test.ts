@@ -802,7 +802,7 @@ describe("the app must end by the planned method, and the daemon only where the 
 describe("the answers and samples of a transition are in order", () => {
 	test("an after answer that is the before answer", () => {
 		const r = edit(upgradeRecord(), 0, (t) => {
-			t.after.trap = t.before.trap;
+			if (t.before.trap) t.after.trap = t.before.trap;
 		});
 		expect(findings(r)).toContain(`${X}: upgrade: fails trap`);
 	});

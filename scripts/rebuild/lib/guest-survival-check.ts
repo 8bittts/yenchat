@@ -5,8 +5,10 @@
 // counter the shell advances never restarts and never pauses longer than
 // COUNTER_GAP_SECONDS, the app runs the expected executable before and after,
 // and the relaunched app holds a client of the session that was absent while
-// no app ran. The rules read only the recorded facts, so `--check` judges the
-// committed records offline and compares with what each record claims.
+// no app ran. The answers and samples must be in order, the app must end by
+// the planned method, and the daemon only where the plan ends it. The rules
+// read only the recorded facts, so `--check` judges the committed records
+// offline and compares with what each record claims.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -187,10 +189,19 @@ export interface TransitionRecord {
 	failed: Fact[];
 }
 
+/** One launch of the run: the app, its PID and whether AppKit had saved state to restore. */
+export interface Launch {
+	app: AppKind | null;
+	pid: number | null;
+	restored_state: boolean | null;
+}
+
 export interface SurvivalRecord {
 	kind: typeof SURVIVAL_KIND;
 	id: string;
 	probe: string;
+	evidence: string;
+	launches: Launch[];
 	finished: boolean;
 	apps: {
 		release: { dmg_sha256: string; version: string; executable_sha256: string };
@@ -244,6 +255,14 @@ function trapHolds(t: TrapAnswer | undefined, set: SetLine): boolean {
 	return t?.answered === true && t.digest === set.digest && t.pid === set.pid;
 }
 
+/** The before answer comes before the app ended and the after answer after it, so one answer cannot stand for both. */
+function trapsInOrder(t: TransitionRecord): boolean {
+	const before = t.before.trap?.t ?? null;
+	const after = t.after.trap?.t ?? null;
+	const ended = t.gone.sample.t;
+	return before !== null && after !== null && before < ended && ended < after;
+}
+
 /** The facts that fail for one transition; an empty list is a pass. */
 export function failedFacts(
 	t: TransitionRecord,
@@ -278,7 +297,10 @@ export function failedFacts(
 			same(b.shell.ppid, b.daemon.pid) &&
 			same(a.shell.ppid, b.daemon.pid) &&
 			a.shell.name === "zsh",
-		trap: trapHolds(t.before.trap, set) && trapHolds(t.after.trap, set),
+		trap:
+			trapHolds(t.before.trap, set) &&
+			trapHolds(t.after.trap, set) &&
+			trapsInOrder(t),
 		counter: counterHolds(t.counter, b, a, bound),
 		client:
 			g.client.count === 0 &&
@@ -301,13 +323,14 @@ const SAMPLE_KEYS = [
 	"other_shells",
 ];
 
-/** The facts a transition's proof lacks: a sample, a trap answer, the counter or the end. */
+/** The facts a transition's proof lacks: a sample, a trap answer, the counter, the end or the judgment. */
 export function missingProof(t: TransitionRecord): string[] {
 	const out: string[] = [];
 	const at = (o: Observed | undefined, name: string, trap: boolean) => {
 		if (!o?.sample) return out.push(`${name} sample`);
+		const sample = o.sample as unknown as Record<string, unknown>;
 		for (const k of SAMPLE_KEYS)
-			if (!(k in (o.sample as unknown as Record<string, unknown>)))
+			if (sample[k] === undefined || sample[k] === null)
 				out.push(`${name} ${k}`);
 		if (trap && !o.trap) out.push(`${name} trap answer`);
 	};
@@ -317,8 +340,15 @@ export function missingProof(t: TransitionRecord): string[] {
 	if (!Array.isArray(t.counter) || t.counter.length === 0)
 		out.push("counter lines");
 	if (!t.end?.method || !t.end?.ended_by) out.push("end");
+	if (!Array.isArray(t.failed) || typeof t.result !== "string")
+		out.push("judgment");
 	return out;
 }
+
+const listOf = <T>(value: unknown): T[] =>
+	Array.isArray(value) ? (value as T[]) : [];
+const transitionsOf = (r: SurvivalRecord) =>
+	listOf<TransitionRecord>(r.transitions);
 
 function appFindings(r: SurvivalRecord, pins: Pins): string[] {
 	const out: string[] = [];
@@ -329,7 +359,7 @@ function appFindings(r: SurvivalRecord, pins: Pins): string[] {
 		rel?.executable_sha256 !== pins.release.executable_sha256
 	)
 		out.push("not the pinned release");
-	const usesCandidate = (r.transitions ?? []).some(
+	const usesCandidate = transitionsOf(r).some(
 		(t) => t.from === "candidate" || t.to === "candidate",
 	);
 	const c = r.apps?.candidate;
@@ -345,17 +375,66 @@ function appFindings(r: SurvivalRecord, pins: Pins): string[] {
 }
 
 function planFindings(r: SurvivalRecord, plan: SurvivalPlan): string[] {
-	const got = (r.transitions ?? []).map(
+	const got = transitionsOf(r).map(
 		(t) => `${t.id}:${t.to}:${t.end?.method}:${t.expect}`,
 	);
 	const want = plan.transitions.map(
 		(t) => `${t.id}:${t.to}:${t.end}:${t.expect}`,
 	);
-	return got.join(",") === want.join(",")
-		? []
-		: [
-				`transitions ${got.join(",") || "none"} are not the plan's ${want.join(",")}`,
-			];
+	if (got.join(",") !== want.join(","))
+		return [
+			`transitions ${got.join(",") || "none"} are not the plan's ${want.join(",")}`,
+		];
+	return [
+		...transitionsOf(r).flatMap((t, i) =>
+			endFindings(t, plan.transitions[i] as PlannedTransition),
+		),
+		...launchFindings(r, plan),
+	];
+}
+
+/** The app ended by the planned method, and the harness ended the daemon only where the plan says so. */
+function endFindings(
+	t: TransitionRecord,
+	planned: PlannedTransition,
+): string[] {
+	const out: string[] = [];
+	if (t.end?.ended_by !== planned.end)
+		out.push(
+			`${t.id}: the app ended by ${t.end?.ended_by ?? "nothing"}, not by the planned ${planned.end}`,
+		);
+	if (planned.end === "quit" && t.end?.quit_request !== "sent")
+		out.push(
+			`${t.id}: the quit request was ${t.end?.quit_request ?? "absent"}, not sent`,
+		);
+	const ended = t.daemon_end !== null && t.daemon_end !== undefined;
+	if (planned.endDaemon && t.daemon_end?.daemon_gone !== true)
+		out.push(`${t.id}: the harness did not end the daemon as planned`);
+	if (!planned.endDaemon && ended)
+		out.push(
+			`${t.id}: the daemon was ended in a transition that does not plan it`,
+		);
+	return out;
+}
+
+/** One launch per app of the plan, with the PID the samples saw and AppKit's restore decision. */
+function launchFindings(r: SurvivalRecord, plan: SurvivalPlan): string[] {
+	const ts = transitionsOf(r);
+	const want = [
+		`${plan.start}:${ts[0]?.before?.sample?.app?.pid}`,
+		...ts.map((t) => `${t.to}:${t.after?.sample?.app?.pid}`),
+	];
+	const launches = listOf<Launch>(r.launches);
+	const got = launches.map((l) => `${l?.app}:${l?.pid}`);
+	if (got.join(",") !== want.join(","))
+		return [
+			`the launches are not the run's: ${got.join(",") || "none"}, not ${want.join(",")}`,
+		];
+	return launches.flatMap((l, i) =>
+		typeof l.restored_state === "boolean"
+			? []
+			: [`launch ${i + 1} has no restore decision`],
+	);
 }
 
 function transitionFindings(
@@ -367,10 +446,22 @@ function transitionFindings(
 	if (missing.length > 0)
 		return [`${t.id}: the proof lacks ${missing.join(", ")}`];
 	const out: string[] = [];
-	const failed = failedFacts(t, r.set, pins, r.counter_gap_seconds);
-	const result = failed.length === 0 ? "pass" : "fail";
 	if (r.counter_gap_seconds !== COUNTER_GAP_SECONDS)
 		out.push(`${t.id}: another counter bound than ${COUNTER_GAP_SECONDS} s`);
+	if (
+		!(t.before.sample.t < t.gone.sample.t && t.gone.sample.t < t.after.sample.t)
+	)
+		out.push(`${t.id}: the samples are out of order`);
+	return [
+		...out,
+		...judgmentFindings(t, failedFacts(t, r.set, pins, r.counter_gap_seconds)),
+	];
+}
+
+/** What the judged facts say against the record's claim and against what the plan expects. */
+function judgmentFindings(t: TransitionRecord, failed: Fact[]): string[] {
+	const out: string[] = [];
+	const result = failed.length === 0 ? "pass" : "fail";
 	if (t.result !== result || t.failed.join(",") !== failed.join(","))
 		out.push(
 			`${t.id}: the record says ${t.result} (${t.failed.join(",") || "none"}), the facts say ${result} (${failed.join(",") || "none"})`,
@@ -401,24 +492,22 @@ export function recordFindings(
 	const plan = plans[r.id];
 	if (!plan) return [`${path}: ${r.id} is not a declared survival run`];
 	out.push(...appFindings(r, pins), ...planFindings(r, plan));
+	if (r.evidence !== "executed") out.push("the record is not an executed run");
 	if (r.finished !== true || r.cleanup?.deleted !== true)
 		out.push("the run did not finish or left its clone");
-	if (
-		!/^[0-9a-f]{64}$/.test(r.set?.digest ?? "") ||
-		r.set?.session !== "present"
-	)
-		out.push("no nonce digest or no session in the set line");
+	const hasSet =
+		/^[0-9a-f]{64}$/.test(r.set?.digest ?? "") && r.set?.session === "present";
+	if (!hasSet) out.push("no nonce digest or no session in the set line");
 	if (r.set?.nonce_type !== "scalar")
 		out.push(
 			`the nonce is ${r.set?.nonce_type ?? "absent"}, not an unexported scalar`,
 		);
-	if (
-		!Array.isArray(r.state) ||
-		r.state.length < (r.transitions?.length ?? 0) + 2
-	)
+	if (!Array.isArray(r.state) || r.state.length < transitionsOf(r).length + 2)
 		out.push("a state snapshot is missing");
-	for (const t of r.transitions ?? [])
-		out.push(...transitionFindings(r, t, pins));
+	// A transition is judged against the set line, so a record without one stops at that finding.
+	if (hasSet)
+		for (const t of transitionsOf(r))
+			out.push(...transitionFindings(r, t, pins));
 	for (const f of privateTokenFindings(text, {
 		privacy: machinePrivacyContext(),
 		forbid,
@@ -516,14 +605,14 @@ function factRow(
 	};
 }
 
-/** One row per transition and fact (`session-survival`, SSV). */
+/** One row per transition and fact (`session-survival`, SSV); a transition whose proof lacks a fact has a finding and no rows. */
 export function survivalRows(files: SurvivalFile[]): string {
 	return canonicalJsonl(
 		files.flatMap((f) => {
 			const r = f.record as unknown as SurvivalRecord;
-			return (r.transitions ?? []).flatMap((t) =>
-				FACTS.map((fact) => factRow(f.path, r, t, fact)),
-			);
+			return transitionsOf(r)
+				.filter((t) => missingProof(t).length === 0)
+				.flatMap((t) => FACTS.map((fact) => factRow(f.path, r, t, fact)));
 		}),
 	);
 }

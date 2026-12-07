@@ -14,11 +14,13 @@
 // Usage:
 //   bun scripts/rebuild/39-guest-survival.ts --run <sv-same|sv-upgrade|sv-upgrade-kill|sv-killed>
 //     --ssh <target> --work <scratch dir> --forbid <user>,<host> [--tar <candidate tar>] [--baseline yen-ref-base]
-//   bun scripts/rebuild/39-guest-survival.ts [--check] --forbid <user>,<host>
+//   bun scripts/rebuild/39-guest-survival.ts [--check] [--forbid <user>,<host>]
 //
 // The default mode writes `rebuild/rows/session-survival.jsonl` from the
 // committed records; `--check` judges every record offline and compares the
-// rows (`lib/guest-survival-check.ts`).
+// rows (`lib/guest-survival-check.ts`). A run reaches the guest host by name,
+// so it needs `--forbid` with that host's user and host names; the offline
+// modes take it as an option, as the other guest checks do.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -482,6 +484,7 @@ function buildRecord(
 			result: "pass" as const,
 			failed: [],
 		};
+		// The partial record carries every sample and answer, so the facts can be judged before the claim is written.
 		const failed = failedFacts(partial, raw.set, pins);
 		return {
 			...partial,
@@ -629,9 +632,11 @@ function check(forbid: string[], write: boolean): void {
 
 function main(): void {
 	const forbid = forbidFromArgs();
-	if (forbid.length === 0)
-		throw new Error("--forbid <guest-host user>,<guest-host name> is required");
 	if (argValue("--run") !== undefined) {
+		if (forbid.length === 0)
+			throw new Error(
+				"--run needs --forbid <guest-host user>,<guest-host name>",
+			);
 		runSurvival(forbid);
 		return;
 	}
