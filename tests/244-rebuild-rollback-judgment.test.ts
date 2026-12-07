@@ -490,6 +490,10 @@ describe("the bundles", () => {
 				"the root has 0 Mach-O files, the offline bundle 1",
 			]);
 			expect(compareWithRoot([], [], none).findings).toHaveLength(1);
+			const second = { ...tool(A), path: "Contents/MacOS/other" };
+			expect(
+				compareWithRoot([...mine, second], macho("U1"), none).findings,
+			).toEqual(["the root has 1 Mach-O files, the offline bundle 2"]);
 		});
 	});
 

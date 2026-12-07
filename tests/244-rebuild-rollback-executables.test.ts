@@ -1,7 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
 	type BinaryFacts,
 	binaryFindings,
+	compareLinks,
 	debugFolder,
 	movzValue,
 	slotAddress,
@@ -132,5 +137,65 @@ describe("the decoders", () => {
 		const a = debugFolder("0 - 03 OSO /r/one/x/a.o\n0 - 03 OSO /r/one/y/b.o\n");
 		expect(a).toEqual({ folder: "/r/one", objects: ["/x/a.o", "/y/b.o"] });
 		expect(debugFolder("0 T _main\n")).toBeNull();
+	});
+});
+
+describe("two compiled files", () => {
+	const scratch = mkdtempSync(join(tmpdir(), "yen-links-"));
+	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+	/** Compile one function body; both builds use the same source and object names. */
+	const build = (name: string, body: string): string => {
+		const source = join(scratch, "main.c");
+		const out = join(scratch, name);
+		writeFileSync(
+			source,
+			`int work(int x) { ${body} }\nint main(int c, char **v) { return work(c); }\n`,
+		);
+		const r = spawnSync(
+			"/usr/bin/xcrun",
+			["clang", "-arch", "arm64", "-O0", "-o", out, source],
+			{ encoding: "utf8" },
+		);
+		if (r.status !== 0) throw new Error(r.stderr);
+		return out;
+	};
+
+	test("of one source have no differing byte", () => {
+		const f = compareLinks(
+			"tool",
+			build("a", "return x + 1;"),
+			build("b", "return x + 1;"),
+			scratch,
+		);
+		expect(f.bytes).toBeGreaterThan(1000);
+		expect(f.differing).toBe(0);
+		expect(binaryFindings(f)).toEqual([]);
+	});
+
+	test("with another instruction have an unexplained byte", () => {
+		const f = compareLinks(
+			"tool",
+			build("a", "return x + 1;"),
+			build("b", "return x - 1;"),
+			scratch,
+		);
+		expect(f.equal_size).toBe(true);
+		expect(f.uuid).toBeGreaterThan(0);
+		expect(f.unexplained).toBeGreaterThan(0);
+		expect(binaryFindings(f)[0]).toEndWith("have no proven cause");
+	});
+
+	test("with another constant fail, because no folder explains it", () => {
+		const f = compareLinks(
+			"tool",
+			build("a", "return 146;"),
+			build("b", "return 107;"),
+			scratch,
+		);
+		expect(f.length_constants.deltas).toEqual([39]);
+		expect(binaryFindings(f)).toEqual([
+			"tool: a constant does not differ by the folder's length",
+		]);
 	});
 });
