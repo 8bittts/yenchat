@@ -209,16 +209,54 @@ export function privacyFindings(
 /** A file as it is on the default branch, or null when it is not there. */
 export type BaseReader = (path: string) => string | null;
 
-function gitOutput(repoRoot: string, args: string[]): string | null {
+function gitBytes(repoRoot: string, args: string[], input = ""): Buffer | null {
 	const result = spawnSync("git", ["-C", repoRoot, ...args], {
-		encoding: "utf8",
-		maxBuffer: 64 * 1024 * 1024,
+		input,
+		maxBuffer: 512 * 1024 * 1024,
 	});
 	return result.status === 0 ? result.stdout : null;
 }
 
+function gitOutput(repoRoot: string, args: string[]): string | null {
+	return gitBytes(repoRoot, args)?.toString("utf8") ?? null;
+}
+
+/** Every file under rebuild/ at `commit`, read by one `git cat-file`, so the cost does not grow by a process per file. */
+function rebuildFilesAt(repoRoot: string, commit: string): Map<string, string> {
+	const tree = gitOutput(repoRoot, [
+		"ls-tree",
+		"-r",
+		"-z",
+		commit,
+		"--",
+		REBUILD_DIR,
+	]);
+	const entries = (tree ?? "")
+		.split("\0")
+		.map((line) => /^\d+ blob ([0-9a-f]+)\t([\s\S]+)$/.exec(line))
+		.flatMap((m) => (m ? [{ id: m[1] as string, path: m[2] as string }] : []));
+	const out = gitBytes(
+		repoRoot,
+		["cat-file", "--batch"],
+		entries.map((e) => `${e.id}\n`).join(""),
+	);
+	const files = new Map<string, string>();
+	if (!out) return files;
+	let at = 0;
+	for (const { id, path } of entries) {
+		const end = out.indexOf("\n", at);
+		const [got, type, size] = out.toString("utf8", at, end).split(" ");
+		if (end < 0 || got !== id || type !== "blob")
+			throw new Error(`git cat-file gave no blob for ${path}`);
+		const stop = end + 1 + Number(size);
+		files.set(path, out.toString("utf8", end + 1, stop));
+		at = stop + 1;
+	}
+	return files;
+}
+
 /**
- * Reads each file as it was where this checkout left `origin/main`.
+ * Reads each file under rebuild/ as it was where this checkout left `origin/main`.
  * When `repoRoot` is not the top of a git checkout, or has no `origin/main`,
  * every file reads as absent, so every line counts as added.
  */
@@ -229,7 +267,8 @@ export function gitBaseReader(repoRoot: string): BaseReader {
 			? gitOutput(repoRoot, ["merge-base", "HEAD", "origin/main"])?.trim()
 			: undefined;
 	if (!base) return () => null;
-	return (path) => gitOutput(repoRoot, ["show", `${base}:${path}`]);
+	const files = rebuildFilesAt(repoRoot, base);
+	return (path) => files.get(path) ?? null;
 }
 
 /** The lines of `text` that `base` does not already hold. */
