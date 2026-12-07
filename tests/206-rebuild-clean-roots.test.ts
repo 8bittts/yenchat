@@ -1119,6 +1119,17 @@ describe("host tools", () => {
 		});
 	});
 
+	test("a name in both Homebrew and the system list resolves to Homebrew, as it did on PATH", () => {
+		const brew = fakeBrew();
+		writeFileSync(join(brew.bin, "uname"), "#!/bin/sh\necho brew\n", {
+			mode: 0o755,
+		});
+		const c = traceCandidates(brew.bin, ["/usr/bin/uname"]);
+		expect(c.filter((x) => x.name === "uname")).toEqual([
+			{ name: "uname", real: realpathSync(join(brew.bin, "uname")) },
+		]);
+	});
+
 	test("the root PATH names the declared tools folder and no Homebrew folder", () => {
 		const layout = layoutOf(join(temp("env"), "root"));
 		const path = String(rootEnv(layout, "/zig").PATH).split(":");
