@@ -73,7 +73,7 @@ export interface Verified {
 	headerVersion: string;
 }
 
-function requireDisk(work: string): void {
+export function requireDisk(work: string): void {
 	const free = diskFreeKb(work);
 	if (free < DISK_FLOOR_KB) {
 		throw new Error(
