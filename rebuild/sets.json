@@ -1766,6 +1766,28 @@
 			"id_prefix": "VDA",
 			"kind": "record",
 			"name": "vt-direct-app"
+		},
+		{
+			"description": "One row per real run of 24-clean-root, 27-offline-rebuild and 82-budget-build with its unregister step: the receipt's unregistered and remaining fields and the LaunchServices counts read outside the script around the run (scripts/rebuild/59-unregister-runs.ts).",
+			"enums": {
+				"status": [
+					"FAIL",
+					"RAN"
+				]
+			},
+			"fields": [
+				"builds_app",
+				"counts",
+				"exit",
+				"file",
+				"remaining",
+				"status",
+				"unregistered"
+			],
+			"file": "rows/unregister-runs.jsonl",
+			"id_prefix": "LSR",
+			"kind": "record",
+			"name": "unregister-runs"
 		}
 	]
 }

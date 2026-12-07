@@ -1,0 +1,1 @@
+{"builds_app":true,"counts":{"installed_app_after":2,"installed_app_before":2,"samples_during":19,"scratch_after":0,"scratch_before":0,"work_after":0,"work_after_removal":0,"work_before":0,"work_peak_during":2},"evidence":"executed","exit":0,"file":"scripts/rebuild/24-clean-root.ts","id":"LSR-24","owner":"_docs/16-rebuild.md","remaining":0,"status":"RAN","unregistered":2}

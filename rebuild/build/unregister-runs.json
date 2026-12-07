@@ -1,0 +1,44 @@
+{
+	"evidence": "executed",
+	"rule": "Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path. unregistered and remaining are the script's own receipt fields.",
+	"runs": [
+		{
+			"builds_app": true,
+			"commit": "3f02e3213c7b839f1e21974a186949eb52d1ca4c",
+			"counts": {
+				"installed_app_after": 2,
+				"installed_app_before": 2,
+				"samples_during": 19,
+				"scratch_after": 0,
+				"scratch_before": 0,
+				"work_after": 0,
+				"work_after_removal": 0,
+				"work_before": 0,
+				"work_peak_during": 2
+			},
+			"exit": 0,
+			"fields": {
+				"changed_without_root_path": "0",
+				"inputs": "19",
+				"isolation_failures": "0",
+				"name": "u",
+				"out": "rebuild/build/root-u.json",
+				"per_user_cache_changed": "5",
+				"remaining": "0",
+				"root_kb": "5661768",
+				"steps": "10",
+				"unregistered": "2"
+			},
+			"file": "scripts/rebuild/24-clean-root.ts",
+			"remaining": 0,
+			"script": "24",
+			"sources": {
+				"scripts/rebuild/24-clean-root.ts": "5c46d89375fcf3fdd81f4063f842d11bb879da90b47ac4e10ea777ac54af998a",
+				"scripts/rebuild/lib/app-registration.ts": "c61916bb1c54f63ac8e20dfe03a1cbe668d7611c83224ab30bc6cdf8380835de",
+				"scripts/rebuild/lib/build-unregister.ts": "429059c2465b51749e1e540292fe37cdaeed8309efb9f7e673cc38e17f79ce32"
+			},
+			"status": "RAN",
+			"unregistered": 2
+		}
+	]
+}
