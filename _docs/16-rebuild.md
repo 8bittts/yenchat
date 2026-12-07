@@ -1193,7 +1193,7 @@ The capture record keeps `provisional: true`, because it is `04-capture-runtime.
 The reference pipeline does its work inside the generated tree; the tracked host must take each duty over on purpose, or a duty is lost without a failing gate.
 Three generators record the transfer, and `tests/213-rebuild-build-duties.test.ts` keeps their committed output equal to the generators and runs every negative control offline.
 The test ignores line numbers, because a cited line is found by its text; each `--check` compares the files exactly, so run the three generators without `--check` after an edit to a cited script.
-None of them reads the generated tree or builds anything.
+None of them builds anything, and only `48-two-pipelines.ts --lock` reads the generated tree.
 
 ### Responsibility ledger
 
@@ -1212,7 +1212,19 @@ Each predicate row gives the path, what the gate does when it is absent, the gua
 Every shell predicate with one operand and one resolved path runs in one bash process against a scratch copy, once with the path present and once removed.
 The run fails when a predicate answers the same both times, and when a row recorded as `fails` takes a branch with no failure once the path is removed (`scripts/rebuild/lib/duty-branch.ts`).
 A row that passes when its input is gone with no guard is a finding in the row.
-The negative-test column is a name match, not proof that the test removes that exact path; `needs_negative_test` marks each row that moves and has no candidate.
+
+### Negative tests of moving gates
+
+A predicate row moves when its `on_move` asks for a change once the input moves to the tracked host, and every moving row carries one negative test (`scripts/rebuild/lib/duty-negative.ts`):
+- a name match: a test that names the gate file and the path's last segment and removes something, which does not prove it removes that exact path;
+- an executed run of the gate's own lines, the statement or the `if` block the predicate belongs to (`scripts/rebuild/lib/duty-unit.ts`), with the input present and absent, whose outcomes differ as the row's behavior says;
+- a citation of an existing test by file and test name, which the generator finds and which must still name the gate file;
+- or a reason why no test can run before the input moves, with what proves the gate at cutover.
+Citations and reasons live in `scripts/rebuild/lib/duty-negative-rules.ts`, and each must match exactly one moving row.
+The run executes a unit's conditions as written and a branch body only when every command in it is safe: tests, `fail`, `add_issue`, `echo`, `exit`, `grep` and `sed` without `-i`.
+Any other body is replaced by a marker and counts as not run, so a signer, a copy or a function the file defines elsewhere never runs; `fail` and `add_issue` are counted, not the file's own accumulator.
+A `guarded` row also runs its guard, the line or `if` block the `guard` field names, with the input absent, and the guard must fail.
+A run that contradicts the row's behavior, a citation that no longer resolves, an unused rule and a moving row with no test and no reason each fail the run, and so `--check`.
 
 ### Two pipelines
 
@@ -1220,12 +1232,19 @@ The negative-test column is a name match, not proof that the test removes that e
 The reference pipeline produces every public release until the Phase 6 release decision; the tracked host builds candidates only.
 For each input class (YEN-owned source, inherited upstream file, patched file, resource, vendored tool, version and identity values) the record names the path both pipelines read, or the check that must fail when two copies differ, and whether that check exists today.
 It lists the steps by which a vendor bump and a shipping fix reach both pipelines in one commit.
+Two classes hold on checks that run on every 48 run, in `scripts/rebuild/lib/duty-holds.ts`.
+- Patched files: `rebuild/duties/patch-lock.json` holds the digest of each patch pipeline input (the overlay driver, every file in the phase, overlay-data, patch and customization icon folders, each `scripts/lib` file those name, followed through the files they add, and the engine pin) and of each `inherited-patched` copy.
+  The run fails when an input or a copy differs from the lock, so a patch that changes without the host's copy, or a copy edited without its patch, fails until the lock is written again.
+  `--lock` writes the lock only when every copy equals the file the reference pipeline generated.
+- Version and identity: the run derives the version and build number from `public/stable/version.json` with the repository's `version-utils.sh`, as `02-sync-versions.sh` does, and fails when a `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` or `INFOPLIST_KEY_` version setting of the host project differs.
+  It also fails when the host's `YEN-Info.plist` holds a literal version, or when the host's bundle phase does not link `public/stable/version.json` and `.git` at the paths the reference driver reads, from which both bundles get the version, build and commit stamped into `Info.plist`.
 Every citation must resolve to one line of a tracked file, and a statement about the tracked project is marked `depends_on_tracked_host` and states what the ledger requires rather than a layout.
 
 ```bash
 bun scripts/rebuild/46-build-duties.ts --check
 bun scripts/rebuild/47-path-gates.ts --check
 bun scripts/rebuild/48-two-pipelines.ts --check
+bun scripts/rebuild/48-two-pipelines.ts --lock    # with the generated tree, after 53-tracked-host.ts --write
 ```
 
 ## Clean-root builds and maps
