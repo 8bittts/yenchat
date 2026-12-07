@@ -1826,18 +1826,41 @@ The steps are those of `24-clean-root.ts`, with these differences:
 - `git` in the root's home reads Sparkle's URL from the packed repository, and SwiftPM takes the artifact from the root's cache after it checks the checksum.
 - The Zig packages are copied into the empty caches in the form `zig build` writes; `zig fetch` writes another form, which `zig build` refuses with a hash mismatch.
 
+`--compare` records the rebuilt app beside the app of the archived DMG, path by path under the rules of `57-host-bundle.ts`, and runs no file of either (`rebuild/build/rollback/bundles.json`).
+The rebuilt bundle has the release's 484 paths, and 457 of them are equal.
+The other 27 each have a proven cause, and the same 27 differ from the checkout-built reference in `bundle-snapshot.json`:
+
+| Paths | Cause | Shown by |
+|-------|-------|----------|
+| 6 `_CodeSignature/CodeResources` and 16 Mach-O files | Signature | Both bundles hold the 6 files, whose content is not compared; the Mach-O copies without signatures and with `__LINKEDIT`'s vmsize zeroed are equal |
+| The app and the Dock tile plug-in executables | The folder of the build | The byte comparison below |
+| `Assets.car` | The build time `actool` writes | The digests of `assetutil --info` without the build-time fields are equal |
+| `Metadata.appintents/extract.actionsdata` | List order | The digests with keys and lists sorted are equal |
+| `yen/version.json` | The release is built before its DMG exists, so its record has an empty `sha256` | The rebuilt file with that value emptied has the released digest |
+
+Each of the two executables and zmx is also compared as a copy without signature and debug map, and each differing byte must fit one decoded cause; a byte that fits none fails `--check`.
+- The app differs in 1,081 of 30,227,240 bytes: its UUID, seven constants that are each 39 larger, as the root's folder path is 39 characters longer, and 1,052 stubs that load the other of two import slots, which both bind `_objc_msgSend`.
+- The Dock tile plug-in differs in its UUID alone.
+- zmx differs from the pinned zmx that 1.313 bundles in 44 bytes: its UUID and the name of one Zig cache folder in one string.
+
+The debug maps of the app and the plug-in name the same objects below their two folders, and the fixups of each pair are equal.
+The recorded roots a and b have the same number of paths, and 16 of their 18 Mach-O files have the rebuilt files' UUIDs; the app and the plug-in, which `root-compare.json` lists as differing, do not.
+
+Three points are not proven, and the record names them, because only a second build at the same root path could show them:
+- The roots keep no digest per file, so the rebuilt bytes are compared with the release and the checkout build, not with the roots.
+- The UUIDs of the app and the plug-in may depend on more than the root's path.
+- The cache folder name in zmx may depend on more than the root's path, and the zmx files of the two roots are not kept.
+
 `--controls` runs `--build` on three changed copies of the archive, and each fails before a root exists, for its own reason: a removed Zig package, one flipped bit in the zmx archive, and an added package the manifest does not list.
-`--check` judges the manifest, the build record, the comparison and the controls against the pins the tree holds, and needs no archive (`tests/244-rebuild-rollback-archive.test.ts`, `244-rebuild-rollback-judgment.test.ts`, `244-rebuild-rollback-records.test.ts`).
+`--check` judges the manifest, the build record, the comparison and the controls against the pins the tree holds, and needs no archive (`tests/244-rebuild-rollback-archive.test.ts`, `244-rebuild-rollback-executables.test.ts`, `244-rebuild-rollback-judgment.test.ts`, `244-rebuild-rollback-records.test.ts`).
 `--verify` checks an archive against the manifest, so run it on each copy of the archive.
 
 ```bash
 bun scripts/rebuild/07-rollback-archive.ts --collect <empty dir> --zig-cache <dir> --scratch <empty dir> --inputs <dir>
 bun scripts/rebuild/07-rollback-archive.ts --verify <archive dir>
 bun scripts/rebuild/07-rollback-archive.ts --build --archive <archive dir> --work <dir> --name a
-bun scripts/rebuild/07-rollback-archive.ts --snapshot offline --work <dir> --name a
+bun scripts/rebuild/07-rollback-archive.ts --compare --out <dir>/root-a/out --archive <archive dir> --scratch <dir>
 bun scripts/rebuild/07-rollback-archive.ts --remove --work <dir> --name a
-bun scripts/rebuild/07-rollback-archive.ts --snapshot release --work <dir> --archive <archive dir>
-bun scripts/rebuild/07-rollback-archive.ts --compare --work <dir>
 bun scripts/rebuild/07-rollback-archive.ts --controls --archive <archive dir> --work <dir>
 bun scripts/rebuild/07-rollback-archive.ts --check
 ```

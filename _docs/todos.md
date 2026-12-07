@@ -413,6 +413,9 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Halt rollout on data loss, failed reattach, permission drift or a missed acceptance budget.
   Name the recovery owner and verify the restored app and state.
   Use voluntary support reports and local diagnostics to assess the observation window without adding desktop telemetry.
+  Evidence: an archive outside the repository holds the signed 1.313 DMG, the vendored zmx and the build inputs, each accepted by its pin; it only names Xcode, its SDK and the host tools. [Rollback archive](16-rebuild.md#rollback-archive)
+  1.313 and zmx build once from that archive with the network denied, and each byte that differs between the rebuilt and the released executables has a decoded cause.
+  The rebuilt app has an ad hoc signature and is not launched, and the archive has one copy on one Mac.
 - [ ] Retire the old app-generation pipeline after the agreed observation window and recovery sign-off.
   Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
   Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
