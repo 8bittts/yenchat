@@ -780,7 +780,10 @@ function admissionRow(root: string): HexRow {
 	);
 }
 
-function alignRow(): HexRow {
+export function alignRow(
+	_texts?: Record<string, string | undefined>,
+	_exists?: (path: string) => boolean,
+): HexRow {
 	return hex(
 		"align-docs-gates",
 		"Align architecture, build instructions and affected public docs, then run the declared gates.",
