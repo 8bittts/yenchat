@@ -803,7 +803,11 @@ Each timed step runs under `DISK_WATCHDOG` (`lib/budget-host.ts`), which ends th
 
 It builds the verify copy from the verified DMG in its own `YEN_VERIFY_DIR`, launches it with `open -g` from an empty environment against the short fixture home of `04-capture-runtime.ts`, and replaces that fixture's `.zshrc`.
 The shell prints a 32 MiB file, reads 40 keys, and then sleeps.
+Its `open --env` arguments come from `runtimeOpenEnv` in `83-budget-runtime.ts`, which passes the 14 shared-Mac variables of the isolation record through `isolatedOpenEnv` (`lib/isolated-launch.ts`, [State isolation](#state-isolation)) and adds only the workload's `BUD_*` variables and `YEN_P1_RUN`.
+It refuses the launch when the home is not a fixture folder made by `makeFixture`, when any listed variable points outside that home, when the config file `YEN_CONFIG_PATH` names is missing, and when that config does not set `auto-update = off`; `tests/198-rebuild-budgets.test.ts` holds a negative control for each.
 A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or mouse event reaches the desktop; the latency runs from the send to the shell's `$EPOCHREALTIME` after `read -k 1`.
+The copy's path lies in the run's own work folder, and the family checks before and after the keys that the recorded pid is the only `yenverify` process, so the path cannot resolve to another session's copy; any other `yenverify` process fails the run.
+The family quits the copy by its pid (`osascript -l JavaScript -e 'Application(<pid>).quit()'`) and sends SIGTERM to that pid when it has not quit after 20 s.
 That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
 `lib/budget-probe.swift` takes the launch time from the kernel's process start to the first on-screen window of that pid, polled every 2 ms.
 It refuses to start while the screen is locked or any `yenverify` runs, signals only the recorded pid, restores the `com.yenchat.yenverify` domain after each run, and hashes the operator's state (`lib/operator-state.ts`) before and after each run and the family; a difference fails.
@@ -815,17 +819,18 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - A measured family refuses to start above `--max-load` (default 2 for the 1-minute load) and waits for the load to fall again before each reported run.
 - Run 0 is a probe run: a sampler records CPU per command and disk throughput each second, the run is never reported, and a fixed rule in `lib/budget-host.ts` turns its summary into the limiter sentence.
 - At least 5 reported runs; the row keeps every value, the median and the range, and a difference inside the range is no difference.
-- The build family (`82`) gates on other work instead of the load: a run starts when the processes outside the script's own process tree average at most 300% of one core over 15 s, and is dropped and repeated when they pass 400% at any 3 s poll.
+- The build family (`82`) gates on other work instead of the load: a run starts when the processes outside the script's own process tree average at most 300% of one core over 15 s.
+  During a run, other work is recorded as its mean and peak and drops no run; noise is judged only by the range rule below, and each row's `host_load` carries the other-work mean and peak range of its runs.
   The 1-minute load is recorded at the start and end of each run but not gated, because the build alone drives it past 12 and light work by others keeps it near 4.
   A run that cannot start within 10 minutes stops the family; rows short of 5 valid runs then stay `pending` with the stop reason.
-- The committed build run file was taken under that 400% peak rule, and the rule dropped all 9 runs: on this Mac system storage and indexing services, media and on-device inference services and one operator process pass 400% in every run, much of it in reaction to the build's own file churn, and nothing may stop them.
-  The record counts those runs under a second, named rule, `other-work-recorded` (`lib/budget-recount.ts`), without editing the run file: other work is recorded, not judged; run 0 stays the probe; every later run is reported, none selected out; a run with any other error still does not count.
-  Noise is then judged only by the range rule below, and each row's `host_load` carries the other-work mean and peak range of its runs.
+- The committed build run file was taken under an earlier rule that dropped a run when other work passed 400% at any 3 s poll, and that rule dropped all 9 runs: on this Mac system storage and indexing services, media and on-device inference services and one operator process pass 400% in every run, much of it in reaction to the build's own file churn, and nothing may stop them.
+  The record counts those runs under the current rule, named `other-work-recorded` (`lib/budget-recount.ts`), without editing the run file: run 0 stays the probe; every later run is reported, none selected out; only the peak-rule drop is forgiven, and a run with any other error still does not count.
   `85-budget-build-recount.ts` derives the per-run other-work mean and peak from the step logs and the probe's limiters from its sampler files, and writes `rebuild/budget-runs/build-recount.json`, which names the run file's digest and the digest of the `82` that took it.
-  Later runs of `82` record other work and drop no run for it.
 - Build steps that do not depend on each other swap order on odd runs, and the family starts no new run 75 minutes after its first run starts (`TIME_BOX_MS`); a run in progress then finishes.
 - A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; so is a timing row whose range is wider than its tolerated regression; a `blocked` row names what blocked it.
 - Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
+- With a 10 s absolute tolerance, the stop thresholds of the short build rows (`BUD-build-warm-zmx`, `BUD-build-cold-tools`, `BUD-bump-engine-steps`) lie far above their medians, so a regression in those steps is caught by the total rows that contain them (`BUD-build-warm-total`, `BUD-build-cold-total`, `BUD-bump-total`).
+  Whether to tighten those tolerances is an operator decision; the harness changes no tolerance.
 - A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
 - `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
 

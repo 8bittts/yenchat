@@ -98,6 +98,12 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Define repeatable workloads, host load, run counts, ranges and tolerated regressions.
   Give each budget an owner and a numeric stop threshold.
   Report bundled tools separately from the engine.
+  The budget record is at stage `partial` with 51 rows: 44 measured, 1 inconclusive and 6 pending (`bun scripts/rebuild/89-budget-record.ts --check`).
+  The 10 build rows, the size rows and the history counts are measured, each with an owner and a numeric stop threshold.
+  The 6 runtime rows wait for the operator at an unlocked, idle Mac, who runs `bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/validate.ts` from the repository root.
+  `BUD-bump-zmx-upstream-commits` has 1 run of the 5 required, because history holds only one zmx bump, and needs an operator decision on its threshold.
+  The rollback observation window is a proposal the operator confirms or changes before Phase 6.
+  Details are in [Acceptance budgets](16-rebuild.md#acceptance-budgets).
 - [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
   Mark baseline defects and manual prerequisites explicitly.
   The reconciliation, defect and prerequisite records are in [Phase 1 exit records](16-rebuild.md#phase-1-exit-records).
