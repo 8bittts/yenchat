@@ -130,11 +130,13 @@ describe("only safe commands run", () => {
 
 	test("an escaped quote opens no string", () => {
 		expect(safeText(`echo \\" ; ${HIDDEN} ; echo \\"`)).toBe(false);
+		expect(safeText(`echo \\' ; ${HIDDEN} ; echo \\'`)).toBe(false);
 	});
 
 	test("a line that starts with a hash inside a string is not a comment", () => {
 		expect(safeText(`echo "a\n#"; ${HIDDEN}; echo "\nb"`)).toBe(false);
 		expect(safeText(`echo \${v/ #/x}; ${HIDDEN}`)).toBe(false);
+		expect(safeText(`[ $# -gt 0 ] && ${HIDDEN}`)).toBe(false);
 		expect(safeText(`# ${HIDDEN}\n[ -f "$X" ] || fail "missing"`)).toBe(true);
 		expect(safeText(`[ -f "$X" ] || fail "missing" # ${HIDDEN}`)).toBe(true);
 	});
@@ -143,6 +145,7 @@ describe("only safe commands run", () => {
 		expect(safeText(`echo "\${V:-"it's"}" ; ${HIDDEN} ; echo "isn't" ""`)).toBe(
 			false,
 		);
+		expect(safeText('echo "${V:-"none"}"')).toBe(false);
 		expect(safeText('echo "${V:-none}"')).toBe(true);
 	});
 
@@ -154,6 +157,7 @@ describe("only safe commands run", () => {
 		expect(safeText(`sed 's|a|b|;w out|' "$F"`)).toBe(false);
 		expect(safeText('sed "s/$DIR//" "$F"')).toBe(false);
 		expect(safeText('sed s/a/b/ "$F"')).toBe(false);
+		expect(safeText(`sed 's|a|b|' -i.bak "$F"`)).toBe(false);
 		expect(safeText(`sed -n 's|a|b|p' "$F"`)).toBe(true);
 		expect(safeText('echo "$t" | sed "s|$ROOT/||"')).toBe(true);
 	});
