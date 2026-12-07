@@ -251,7 +251,7 @@ export const LOCATIONS: Location[] = [
 		kind: "preference",
 		path: PREFS_PLIST,
 		format:
-			"AppKit-owned keys: `NSWindow Frame com.yenchat.yen.browser.window` (frame string) and `NSStatusItem Preferred Position YENTokenUsage` and `NSStatusItem Visible YENTokenUsage`",
+			"AppKit-owned keys: `NSWindow Frame com.yenchat.yen.browser.window` (frame string) and the status item keys, which the 1.313 guest runs on macOS 27 wrote as `NSStatusItem VisibleCC Item-<n>` and not under the `YENTokenUsage` autosave name",
 		version_marker: null,
 		readers: [
 			`${O}Features/WebPreview/WebPreviewController.swift`,
@@ -271,7 +271,7 @@ export const LOCATIONS: Location[] = [
 			"autosave:YENTokenUsage",
 		],
 		notes:
-			"Key names follow AppKit's autosave scheme and are unverified until the Phase 2 capture lists the domain; losing them resets a window frame and a menu bar position.",
+			"The guest runs list the status item keys (rebuild/guest/reconciliation.json); the browser window frame key follows AppKit's autosave scheme and is unverified until a run opens the browser. Losing them resets a window frame and a menu bar position.",
 	},
 	{
 		key: "prefs.sparkle",
@@ -401,7 +401,7 @@ export const LOCATIONS: Location[] = [
 		kind: "session",
 		path: "$HOME/.local/state/yen/zmx/<pane-UUID>",
 		format:
-			"folder 0700 of zmx Unix sockets, one per persistent pane, named by the pane UUID",
+			"the 0700 folder $HOME/.local/state/yen/zmx and the zmx Unix sockets in it, one per persistent pane, named by the pane UUID",
 		version_marker: null,
 		readers: [
 			`${O}Features/Sessions/PersistentSessions.swift`,
