@@ -733,6 +733,13 @@ describe("record judge", () => {
 				...DECL.files.filter((f) => f.path !== LIB),
 				file(LIB, "lib-rebuilt", 120),
 			],
+			library_difference: {
+				sections: {
+					members: 277,
+					members_only_one_side: 0,
+					sections: { "__DWARF,__debug_line": 89, "__DWARF,__debug_str": 268 },
+				},
+			},
 		},
 		unregistered: "unregistered=2 remaining=0",
 		isolation_failures: [],
@@ -802,6 +809,61 @@ describe("record judge", () => {
 		expect(judge(r)).toEqual([
 			`the recorded engine's ${LIB} is not the declared file`,
 		]);
+	});
+
+	test("a library admitted by structure may differ in size in its debug sections only", () => {
+		const sections = (over: Record<string, unknown>) => {
+			const r = record();
+			r.engine.library_difference = {
+				sections: {
+					members: 277,
+					members_only_one_side: 0,
+					sections: { "__DWARF,__debug_str": 268 },
+					...over,
+				},
+			};
+			return judge(r);
+		};
+		expect(sections({})).toEqual([]);
+		expect(sections({ sections: {} })).toEqual([]);
+		expect(
+			sections({
+				sections: { "__DWARF,__debug_str": 268, "__TEXT,__text": 1 },
+			}),
+		).toEqual([
+			"the rebuilt engine library differs in size outside its debug sections: __TEXT,__text",
+		]);
+		expect(sections({ members_only_one_side: 1 })).toEqual([
+			"the rebuilt engine library and the declared one do not hold the same members",
+		]);
+		expect(sections({ members: 0 })).toEqual([
+			"the receipt compared no member of the rebuilt engine library",
+		]);
+	});
+
+	test("a receipt that does not say how a rebuilt library differs fails", () => {
+		const none = record();
+		none.engine = {
+			admission: none.engine.admission,
+			files: none.engine.files,
+		};
+		expect(judge(none)).toEqual([
+			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
+		]);
+		const text = record();
+		text.engine.library_difference = "not compared: no declared library here";
+		expect(judge(text)).toEqual([
+			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
+		]);
+	});
+
+	test("a library admitted as equal needs no section comparison", () => {
+		const r = record();
+		r.engine = {
+			admission: { library: "equal", findings: [] },
+			files: [...DECL.files],
+		};
+		expect(judge(r)).toEqual([]);
 	});
 
 	test("an isolation failure fails", () => {
