@@ -45,18 +45,18 @@ struct ThreadingTests {
         #expect(pane.bytesRead > 0)
     }
 
-    /// Negative control for the sanitizer run: two threads call the library on
-    /// one terminal with no queue. Only the runner enables it, in a separate
-    /// sanitizer run that must report a data race.
+    /// Negative control for the sanitizer run. The library is not built with
+    /// the sanitizer, so the sanitizer sees races only in this package's own
+    /// state; here two threads bypass the terminal queue and update the
+    /// effect counters that the callbacks update on it. Only the runner
+    /// enables this test, in a separate sanitizer run that must report a race.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["YEN_VT_TSAN_NEGATIVE"] == "1"))
-    func negativeControlUnserializedCallsRace() throws {
-        var raw: GhosttyTerminal?
-        try vt(ghostty_terminal_new(nil, &raw, 80, 24), "ghostty_terminal_new")
-        let t = try #require(raw)
-        defer { ghostty_terminal_free(t) }
-        let text = Array(String(repeating: "race ", count: 2000).utf8)
+    func negativeControlBypassingTheQueueRaces() throws {
+        let pane = try Fixture.pane(Fixture.command("sleep 10"))
+        defer { pane.close() }
+        let effects = pane.effects
         DispatchQueue.concurrentPerform(iterations: 2) { _ in
-            text.withUnsafeBufferPointer { ghostty_terminal_vt_write(t, $0.baseAddress, $0.count) }
+            for _ in 0..<2000 { effects.saw("negative-control") }
         }
     }
 }

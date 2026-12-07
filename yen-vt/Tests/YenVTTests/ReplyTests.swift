@@ -52,6 +52,16 @@ struct IdentityTests {
         #expect(got == want)
     }
 
+    // DA3: the reference does not answer (it logs "unimplemented"); the
+    // library always answers. This records the difference, so a change in
+    // either shows up here (EFD-device-attributes).
+    @Test func tertiaryDeviceAttributesDifferFromReference() throws {
+        let want = hex("\(esc)P!|00000000\(esc)\\")
+        let (got, pane) = try replies("\\e[=c", until: want)
+        defer { pane.close() }
+        #expect(got == want)
+    }
+
     // EID-term, EID-term-program, EID-colorterm reach the child.
     @Test func childEnvironmentIdentity() throws {
         let pane = try Fixture.pane(Fixture.command(#"print -r -- "T=$TERM P=$TERM_PROGRAM C=$COLORTERM"; sleep 5"#))
