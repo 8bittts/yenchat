@@ -34,12 +34,44 @@ export interface SettingChange {
 	reason: string;
 }
 
+/** One entry of a target's Resources phase, with the reference's object identifiers. */
+export interface BundleResource {
+	target: string;
+	build_file: string;
+	file_ref: string;
+	name: string;
+	/** Path relative to yen-app/. */
+	path: string;
+	type: string;
+}
+
+/** A link of the bundle script phase's view: the path the driver reads, and the repository path it names. */
+export interface ViewEntry {
+	at: string;
+	from: string;
+}
+
+export interface BundleScript {
+	target: string;
+	name: string;
+	/** The phase after which this one runs. */
+	after: string;
+	view: ViewEntry[];
+	/** Declared outputs besides the receipt, in Xcode build-setting syntax. */
+	outputs: string[];
+	reason: string;
+}
+
 export interface ProjectModel {
 	settings: Record<string, Record<string, PDict>>;
 	changes: SettingChange[];
 	removed_phases: { target: string; phase: string; reason: string }[];
-	deferred_resources: { target: string; resources: string[]; reason: string }[];
+	bundle: { resources: BundleResource[]; scripts: BundleScript[] };
 }
+
+/** The bundle script phase runs this tracked file. */
+export const BUNDLE_SCRIPT = "scripts/rebuild/lib/tracked-bundle.sh";
+export const BUNDLE_RECEIPT = "$(DERIVED_FILE_DIR)/tracked-bundle.receipt";
 
 /** Object identifiers the host shares with the reference project. */
 const ID = {
@@ -350,6 +382,61 @@ function addFiles(
 	);
 }
 
+function addResources(
+	objects: Record<string, PDict>,
+	model: ProjectModel,
+	names: Map<string, string>,
+): void {
+	for (const r of model.bundle.resources) {
+		objects[r.file_ref] = fileRef(r.path, r.type, { name: r.name });
+		objects[r.build_file] = { isa: "PBXBuildFile", fileRef: r.file_ref };
+		names.set(r.file_ref, r.name);
+		names.set(r.build_file, `${r.name} in Resources`);
+	}
+}
+
+/** The shell text of a bundle script phase: the tracked script with the view's entries. */
+export function bundleScriptText(s: BundleScript): string {
+	const args = s.view.map((v) => ` \\\n\t'${v.at}=${v.from}'`).join("");
+	return `exec /bin/bash "$SRCROOT/../${BUNDLE_SCRIPT}"${args}\n`;
+}
+
+/** The declared inputs of a bundle script phase: the script and each view entry's repository path. */
+export function bundleScriptInputs(s: BundleScript): string[] {
+	return [BUNDLE_SCRIPT, ...s.view.map((v) => v.from)].map(
+		(p) => `$(SRCROOT)/../${p}`,
+	);
+}
+
+export function scriptId(s: BundleScript): string {
+	return newId(`script:${s.target}:${s.name}`);
+}
+
+function addScripts(
+	objects: Record<string, PDict>,
+	model: ProjectModel,
+	names: Map<string, string>,
+): void {
+	for (const s of model.bundle.scripts) {
+		const id = scriptId(s);
+		objects[id] = {
+			isa: "PBXShellScriptBuildPhase",
+			alwaysOutOfDate: "1",
+			buildActionMask: "2147483647",
+			files: [],
+			inputFileListPaths: [],
+			inputPaths: bundleScriptInputs(s),
+			name: s.name,
+			outputFileListPaths: [],
+			outputPaths: [BUNDLE_RECEIPT, ...s.outputs],
+			runOnlyForDeploymentPostprocessing: "0",
+			shellPath: "/bin/bash",
+			shellScript: bundleScriptText(s),
+		};
+		names.set(id, s.name);
+	}
+}
+
 function phase(isa: string, files: string[]): PDict {
 	return {
 		isa,
@@ -402,7 +489,12 @@ function addTarget(
 		"PBXFrameworksBuildPhase",
 		isApp ? [ID.sparkleBuild, ID.carbonBuild, ID.engineBuild] : [],
 	);
-	objects[t.resources] = phase("PBXResourcesBuildPhase", []);
+	objects[t.resources] = phase(
+		"PBXResourcesBuildPhase",
+		model.bundle.resources
+			.filter((r) => r.target === name)
+			.map((r) => r.build_file),
+	);
 	const phases = [t.sources, t.frameworks, t.resources];
 	if (isApp) {
 		objects[ID.copyDockTile] = {
@@ -412,6 +504,12 @@ function addTarget(
 			name: "Copy DockTilePlugin",
 		};
 		phases.push(ID.copyDockTile);
+	}
+	for (const s of model.bundle.scripts.filter((x) => x.target === name)) {
+		const after = phases.findIndex((id) => names.get(id) === s.after);
+		if (after < 0)
+			throw new Error(`${s.name}: no phase named ${s.after} in ${name}`);
+		phases.splice(after + 1, 0, scriptId(s));
 	}
 	const deps: string[] = [];
 	if (t.dependency) {
@@ -505,6 +603,7 @@ function addProject(objects: Record<string, PDict>, model: ProjectModel): void {
 
 function addMainGroups(
 	objects: Record<string, PDict>,
+	model: ProjectModel,
 	names: Map<string, string>,
 ): void {
 	objects[ID.frameworks] = {
@@ -528,6 +627,7 @@ function addMainGroups(
 			ID.entRelease,
 			ID.entDebug,
 			ID.entReleaseLocal,
+			...[...new Set(model.bundle.resources.map((r) => r.file_ref))],
 			...GROUPS.map((g) => groupId(g.key)),
 			ID.frameworks,
 			ID.products,
@@ -548,11 +648,13 @@ export function renderProject(
 	const names = new Map<string, string>();
 	addGroups(objects, exceptionSets(plan, through), names);
 	addFiles(objects, names);
+	addResources(objects, model, names);
+	addScripts(objects, model, names);
+	names.set(ID.copyDockTile, "Copy DockTilePlugin");
 	for (const name of Object.keys(TARGETS))
 		addTarget(objects, model, name, names);
 	addProject(objects, model);
-	addMainGroups(objects, names);
-	names.set(ID.copyDockTile, "Copy DockTilePlugin");
+	addMainGroups(objects, model, names);
 	return writePbxproj(
 		{ rootObject: ID.project, objectVersion: "70" },
 		objects,

@@ -83,8 +83,20 @@ export function swiftList(
 		.sort();
 }
 
+/**
+ * The name of a source Xcode generated into a target's DerivedSources folder,
+ * such as the asset-symbol file `actool` writes, so a host build and the
+ * reference build name it alike; undefined for any other path.
+ */
+export function derivedName(abs: string): string | undefined {
+	const m = /\/DerivedSources\/([^/]+)$/.exec(abs);
+	return m ? `derived:${m[1]}` : undefined;
+}
+
 /** The generated-tree path of an absolute path inside any checkout's generated tree. */
 export function treePath(abs: string): string | undefined {
+	const derived = derivedName(abs);
+	if (derived) return derived;
 	const mark = "/yen-terminal/ghostty/";
 	const i = abs.indexOf(mark);
 	return i < 0 ? undefined : abs.slice(i + mark.length);

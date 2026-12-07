@@ -9,9 +9,10 @@ import {
 	lstatSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	statSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { applyDiff, gitBlobId } from "./tracked-diff";
 
 export const HOST_DIR = "yen-app";
@@ -26,6 +27,9 @@ export const REF_TREE = "yen-terminal/ghostty";
 export const OVERLAYS = "yen-terminal/overlays";
 export const ENGINE_ARTIFACT = `${REF_TREE}/macos/YENKit.xcframework`;
 export const ENGINE_HEADERS = `${ENGINE_ARTIFACT}/macos-arm64/Headers`;
+/** The engine build's install folder, which the bundle copies resources from. */
+export const ENGINE_SHARE = `${REF_TREE}/zig-out/share`;
+export const ENGINE_SHARE_FILE = `${HOST_DIR}/engine-share.json`;
 
 export type FileClass =
 	| "overlay"
@@ -35,7 +39,7 @@ export type FileClass =
 	| "host-project"
 	| "engine-header"
 	| "alias"
-	| "deferred";
+	| "step-copy";
 
 /** One admitted file of `host-admission` and where the host keeps it. */
 export interface HostFile {
@@ -51,6 +55,18 @@ export interface HostFile {
 	upstreamBlob: string | null;
 	upstreamPath: string | null;
 	via: string[];
+	/**
+	 * A relative symbolic link inside a composed folder that names `host`,
+	 * or null. Set only for an overlay or step-copy file of a folder `actool`
+	 * compiles as one unit.
+	 */
+	link: string | null;
+	/**
+	 * True when the composed entry at `link` must be a regular file equal to
+	 * `host` instead of a link: Icon Composer's export, which actool runs for
+	 * the app icon, refuses an `.icon` entry that is not a regular file.
+	 */
+	regular: boolean;
 }
 
 /** Project files inside the project bundle that the host copies byte for byte. */
@@ -67,15 +83,53 @@ const HOST_PROJECT: Record<string, string> = {
 };
 
 /**
- * Resources only the bundle needs; the build-responsibilities slice admits
- * them. Nothing the compiler or linker reads is deferred.
+ * Generated-tree files that a reference overlay step copies from one tracked
+ * file. The host reads that file, so nothing is copied into yen-app/; the
+ * agreement check requires the two to be equal.
  */
-export const DEFERRED = [
-	/^macos\/Assets\.xcassets\//,
-	/^images\//,
-	/^macos\/Yen\.icns$/,
-	/^macos\/YEN\.sdef$/,
-];
+export const STEP_COPIES: Record<string, { source: string; step: string }> = {
+	"images/YEN.icon/Assets/YEN.png": {
+		source: "yen-terminal/customizations/icons/YEN.png",
+		step: "scripts/lib/overlay-phases/04-icons.sh:23",
+	},
+	"images/YEN.icon/icon.json": {
+		source: "yen-terminal/customizations/icons/icon.json",
+		step: "scripts/lib/overlay-phases/04-icons.sh:17",
+	},
+	"macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-1024px.png": {
+		source: "yen-terminal/customizations/icons/icon_1024.png",
+		step: "scripts/lib/overlay-phases/04-icons.sh:41",
+	},
+	"macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-256px-128pt@2x.png":
+		{
+			source: "yen-terminal/customizations/icons/icon_256.png",
+			step: "scripts/lib/overlay-phases/04-icons.sh:39",
+		},
+	"macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-512px.png": {
+		source: "yen-terminal/customizations/icons/icon_512.png",
+		step: "scripts/lib/overlay-phases/04-icons.sh:40",
+	},
+	"macos/Yen.icns": {
+		source: "yen-terminal/customizations/icons/Yen.icns",
+		step: "scripts/lib/overlay-phases/04-icons.sh:33",
+	},
+	// The overlay copy writes it; the source inventory records the branding
+	// steps because the overlay equals the branded upstream dictionary.
+	"macos/YEN.sdef": {
+		source: "yen-terminal/overlays/macos/YEN.sdef",
+		step: "scripts/lib/overlay-phases/06-copy.sh:18",
+	},
+};
+
+/**
+ * Folders `actool` compiles as one unit. The host keeps each under
+ * yen-app/inherited/ with the inherited copies, and a link in place of each
+ * file whose authority is an overlay or a customization.
+ */
+export const COMPOSED = ["images/YEN.icon/", "macos/Assets.xcassets/"];
+
+/** Composed folders whose entries must be regular files (`HostFile.regular`). */
+export const REGULAR_ONLY = ["images/YEN.icon/"];
 
 export interface AdmissionRow {
 	id: string;
@@ -114,8 +168,8 @@ function classify(
 	src: SourceRow,
 	inputs: PlanInputs,
 ): { cls: FileClass; host: string | null } {
-	if (DEFERRED.some((re) => re.test(path)))
-		return { cls: "deferred", host: null };
+	const step = STEP_COPIES[path];
+	if (step) return { cls: "step-copy", host: step.source };
 	const overlay = src.mechanisms.find((m) => m.startsWith("overlay:"));
 	if (overlay)
 		return { cls: "overlay", host: `${OVERLAYS}/${overlay.slice(8)}` };
@@ -156,6 +210,12 @@ function hostFile(
 		upstreamBlob: inh?.upstream_blob ?? null,
 		upstreamPath: inh?.upstream_path ?? null,
 		via: inh?.via ?? [],
+		link:
+			(cls === "overlay" || cls === "step-copy") &&
+			COMPOSED.some((c) => path.startsWith(c))
+				? `${INHERITED_DIR}/${path}`
+				: null,
+		regular: REGULAR_ONLY.some((c) => path.startsWith(c)),
 	};
 }
 
@@ -287,7 +347,24 @@ export function expectedSwift(
 			out.set(t, list);
 		}
 	}
+	for (const t of catalogTargets(plan, through)) {
+		const list = out.get(t) ?? [];
+		list.push(ASSET_SYMBOLS);
+		out.set(t, list);
+	}
 	for (const list of out.values()) list.sort();
+	return out;
+}
+
+/** The Swift source Xcode generates from an admitted asset catalog, as `derivedName` names it. */
+export const ASSET_SYMBOLS = "derived:GeneratedAssetSymbols.swift";
+
+/** Targets with an admitted asset-catalog file, for which Xcode generates the asset symbols. */
+function catalogTargets(plan: HostFile[], through: number): Set<string> {
+	const out = new Set<string>();
+	for (const f of plan)
+		if (f.order <= through && f.path.startsWith("macos/Assets.xcassets/"))
+			for (const t of f.targets) out.add(t);
 	return out;
 }
 
@@ -414,6 +491,7 @@ function treeFindings(opts: AgreementOptions, f: HostFile): string[] {
 			"inherited-patched",
 			"project-copy",
 			"engine-header",
+			"step-copy",
 		].includes(f.cls)
 	)
 		return [];
@@ -429,25 +507,66 @@ function treeFindings(opts: AgreementOptions, f: HostFile): string[] {
 			];
 }
 
+/** The relative target a composed-folder link must hold. */
+export function linkTarget(link: string, host: string): string {
+	return relative(dirname(link), host);
+}
+
+/** A composed entry that is missing, of the wrong kind, or names or holds another file. */
+function linkFindings(root: string, f: HostFile): string[] {
+	const link = f.link as string;
+	const full = join(root, link);
+	const host = f.host as string;
+	if (!existsSync(full) && !isLink(full))
+		return [`${f.path}: composed entry missing at ${link}`];
+	if (f.regular) {
+		if (isLink(full))
+			return [`${f.path}: ${link} is a link, not a copy of ${host}`];
+		return existsSync(join(root, host)) &&
+			sha256File(full) === sha256File(join(root, host))
+			? []
+			: [`${f.path}: ${link} differs from ${host}`];
+	}
+	if (!isLink(full))
+		return [`${f.path}: ${link} is a copy, not a link to ${host}`];
+	const want = linkTarget(link, host);
+	const have = readlinkSync(full);
+	if (have !== want || resolve(dirname(full), have) !== join(root, host))
+		return [`${f.path}: ${link} names ${have}, not ${want}`];
+	return [];
+}
+
+function isLink(full: string): boolean {
+	try {
+		return lstatSync(full).isSymbolicLink();
+	} catch {
+		return false;
+	}
+}
+
+/** A generated path admitted more than once. */
+function duplicateFindings(plan: HostFile[]): string[] {
+	const byPath = new Map<string, number>();
+	for (const f of plan) byPath.set(f.path, (byPath.get(f.path) ?? 0) + 1);
+	return [...byPath]
+		.filter(([, n]) => n > 1)
+		.map(([path, n]) => `${path}: admitted ${n} times`);
+}
+
 /** A generated path with two host paths, or a host file with no plan entry. */
 function pathFindings(opts: AgreementOptions): string[] {
-	const out: string[] = [];
-	const byPath = new Map<string, number>();
-	const hosts = new Set<string>();
-	for (const f of opts.plan) {
-		byPath.set(f.path, (byPath.get(f.path) ?? 0) + 1);
-		if (f.host) hosts.add(f.host);
-	}
-	for (const [path, n] of byPath)
-		if (n > 1) out.push(`${path}: admitted ${n} times`);
+	const out = duplicateFindings(opts.plan);
 	const dir = join(opts.root, INHERITED_DIR);
 	if (!existsSync(dir)) return out;
+	const hosts = new Set(opts.plan.map((f) => f.host).filter(Boolean));
+	const links = new Set(opts.plan.map((f) => f.link).filter(Boolean));
 	const overlayPaths = new Set(
 		opts.plan.filter((f) => f.cls === "overlay").map((f) => f.path),
 	);
 	for (const p of listFiles(dir)) {
 		const host = relative(opts.root, p);
 		const gen = host.slice(INHERITED_DIR.length + 1);
+		if (links.has(host)) continue;
 		if (overlayPaths.has(gen))
 			out.push(
 				`${gen}: YEN-owned file present at two paths (${host} and its overlay)`,
@@ -475,6 +594,9 @@ export function agreementFindings(opts: AgreementOptions): string[] {
 	for (const f of opts.plan) {
 		if (f.cls === "inherited" || f.cls === "inherited-patched")
 			out.push(...copyFindings(opts.root, f));
+		if (f.cls === "step-copy" && !existsSync(join(opts.root, f.host as string)))
+			out.push(`${f.path}: tracked source missing at ${f.host}`);
+		if (f.link) out.push(...linkFindings(opts.root, f));
 		out.push(...treeFindings(opts, f));
 	}
 	return out;

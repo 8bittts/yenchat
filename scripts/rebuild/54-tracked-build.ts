@@ -32,18 +32,25 @@ import {
 	diskFreeKb,
 	mustSpawn,
 } from "./lib/budget-host";
+import { type HostTool, writeToolsFolder } from "./lib/build-root";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
 import {
 	ENGINE_FILE,
+	ENGINE_SHARE_FILE,
 	type EngineDecl,
 	engineFindings,
 	expectedSwift,
 	PBXPROJ,
 	REF_TREE,
 } from "./lib/tracked-host";
-import { BUNDLES, type BundleFacts, bundleFacts } from "./lib/tracked-products";
+import {
+	BUNDLES,
+	type BundleFacts,
+	bundleFacts,
+	derivedName,
+} from "./lib/tracked-products";
 import { renderProject } from "./lib/tracked-project";
 
 export const RECEIPTS_FILE = "rebuild/tracked/admission-builds.json";
@@ -117,7 +124,7 @@ export function builtTargets(action: string): string[] {
 }
 
 /** The build environment: scratch HOME, TMPDIR and caches, no operator variables. */
-export function buildEnv(work: string): NodeJS.ProcessEnv {
+export function buildEnv(work: string, tools: string): NodeJS.ProcessEnv {
 	const home = join(work, "home");
 	const tmp = join(work, "tmp");
 	mkdirSync(home, { recursive: true });
@@ -127,9 +134,29 @@ export function buildEnv(work: string): NodeJS.ProcessEnv {
 		HOME: home,
 		CFFIXED_USER_HOME: home,
 		TMPDIR: `${tmp}/`,
-		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+		PATH: `${tools}:/usr/bin:/bin:/usr/sbin:/sbin`,
 		LANG: "en_US.UTF-8",
 	};
+}
+
+/** The host tools the reference build traced, which the bundle script phase runs. */
+export const DECLARED_INPUTS = "rebuild/build/declared-inputs.json";
+
+/**
+ * Write the declared-tools folder under the work folder: one wrapper per
+ * traced host tool, after its digest matches (`lib/build-root.ts`).
+ */
+export function toolsFolder(work: string, root = REPO_ROOT): string {
+	const declared = (
+		JSON.parse(readFileSync(join(root, DECLARED_INPUTS), "utf8")) as {
+			host_tools: HostTool[];
+		}
+	).host_tools;
+	if (declared.length === 0)
+		throw new Error(`${DECLARED_INPUTS}: no host tools declared`);
+	const dir = join(work, "tools");
+	writeToolsFolder(dir, declared);
+	return dir;
 }
 
 export function xcodebuildArgs(
@@ -179,9 +206,11 @@ export function compiledSwift(
 			.split("\n")
 			.filter(Boolean)
 			.map((line) => {
-				const rel = relative(root, line.replace(/\\ /g, " "));
+				const abs = line.replace(/\\ /g, " ");
+				const rel = relative(root, abs);
 				return (
 					byHost.get(rel) ??
+					derivedName(abs) ??
 					`unplanned:${rel.startsWith("..") ? "outside-repository" : rel}`
 				);
 			});
@@ -259,10 +288,12 @@ function preflight(work: string, loaded: Loaded): void {
 		throw new Error(
 			"the build links the engine artifact in the generated tree, which is absent",
 		);
-	const decl = JSON.parse(
-		readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
-	) as EngineDecl;
-	const engine = engineFindings(REPO_ROOT, decl);
+	const engine = [ENGINE_FILE, ENGINE_SHARE_FILE].flatMap((file) =>
+		engineFindings(
+			REPO_ROOT,
+			JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8")) as EngineDecl,
+		),
+	);
 	if (engine.length > 0)
 		throw new Error(`engine artifact refused: ${engine.join("; ")}`);
 	if (loaded.plan.length === 0) throw new Error("the admission plan is empty");
@@ -296,7 +327,7 @@ function buildOne(
 			"/usr/bin/xcodebuild",
 			...xcodebuildArgs(work, config, action),
 		],
-		{ cwd: work, env: buildEnv(work) },
+		{ cwd: work, env: buildEnv(work, toolsFolder(work)) },
 	);
 	const text = `${r.stdout}\n${r.stderr}`;
 	writeFileSync(log, text);

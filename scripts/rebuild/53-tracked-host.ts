@@ -13,12 +13,14 @@
 // and the model's reference settings to equal the generated project's.
 
 import {
+	copyFileSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -32,9 +34,12 @@ import { makeDiff } from "./lib/tracked-diff";
 import {
 	type AdmissionRow,
 	agreementFindings,
+	COMPOSED,
 	DERIVATIONS_DIR,
 	derivationPath,
 	ENGINE_FILE,
+	ENGINE_SHARE,
+	ENGINE_SHARE_FILE,
 	type EngineDecl,
 	engineFindings,
 	engineOnDisk,
@@ -42,11 +47,13 @@ import {
 	hostPlan,
 	INHERITED_DIR,
 	type InheritedRow,
+	linkTarget,
 	MODEL_FILE,
 	PBXPROJ,
 	REF_TREE,
 	SCHEME,
 	type SourceRow,
+	STEP_COPIES,
 } from "./lib/tracked-host";
 import {
 	list,
@@ -234,6 +241,10 @@ function renderedOutputs(
 			),
 		]);
 		out.push([ENGINE_FILE, canonicalJson(engineOnDisk(root))]);
+		out.push([
+			ENGINE_SHARE_FILE,
+			canonicalJson(engineOnDisk(root, ENGINE_SHARE)),
+		]);
 	}
 	return out;
 }
@@ -281,10 +292,17 @@ function write(root: string, upstream: string): void {
 		mkdirSync(dirname(join(root, derivationPath(f.path))), { recursive: true });
 		writeFileSync(join(root, derivationPath(f.path)), diff);
 	}
+	const links = loaded.plan.filter((f) => f.link);
+	for (const f of links) {
+		const at = join(root, f.link as string);
+		mkdirSync(dirname(at), { recursive: true });
+		if (f.regular) copyFileSync(join(root, f.host as string), at);
+		else symlinkSync(linkTarget(f.link as string, f.host as string), at);
+	}
 	for (const [path, text] of renderedOutputs(root, loaded, tree))
 		writeChecked(path, text);
 	console.log(
-		`RAN|tracked-host|write files=${loaded.plan.length} copies=${copies.length} derivations=${patched.length}`,
+		`RAN|tracked-host|write files=${loaded.plan.length} copies=${copies.length} derivations=${patched.length} links=${links.length}`,
 	);
 }
 
@@ -297,6 +315,143 @@ function settingsFindings(model: ProjectModel, tree: string): string[] {
 		: [
 				`${MODEL_FILE}: reference settings differ from the generated project; record the change`,
 			];
+}
+
+/** The Resources phases of a project, per target name: build file, file reference, name and type. */
+export function resourcePhases(pbxproj: string): Map<string, string[]> {
+	const p = parsePbxproj(pbxproj);
+	const o = objectsOf(p);
+	const out = new Map<string, string[]>();
+	const proj = o[str(p.rootObject)] as PDict;
+	for (const t of list(proj.targets)) {
+		const target = o[t] as PDict;
+		const entries: string[] = [];
+		for (const ph of list(target.buildPhases)) {
+			if (str(o[ph]?.isa) !== "PBXResourcesBuildPhase") continue;
+			for (const bf of list(o[ph]?.files)) {
+				const ref = str(o[bf]?.fileRef);
+				const f = o[ref] as PDict;
+				const name = str(f?.name) || str(f?.path).split("/").pop() || "";
+				entries.push(`${bf} ${ref} ${name} ${str(f?.lastKnownFileType)}`);
+			}
+		}
+		out.set(str(target.name), entries);
+	}
+	return out;
+}
+
+/** Host Resources phases that differ from the reference's in entries, objects, names or types. */
+export function resourcePhaseFindings(
+	model: ProjectModel,
+	referencePbxproj: string,
+): string[] {
+	const ref = resourcePhases(referencePbxproj);
+	const out: string[] = [];
+	for (const [target, entries] of ref) {
+		const host = model.bundle.resources
+			.filter((r) => r.target === target)
+			.map((r) => `${r.build_file} ${r.file_ref} ${r.name} ${r.type}`);
+		if (canonicalJson(host) !== canonicalJson(entries))
+			out.push(
+				`${MODEL_FILE}: the ${target} Resources phase differs from the reference (${host.length} host, ${entries.length} reference entries)`,
+			);
+	}
+	for (const r of model.bundle.resources)
+		if (!ref.has(r.target))
+			out.push(
+				`${MODEL_FILE}: resource ${r.name} names target ${r.target}, which the reference lacks`,
+			);
+	return out;
+}
+
+function underTree(path: string): boolean {
+	return path.startsWith(`${REF_TREE}/`);
+}
+
+/** The authority of a resource or view path under the generated tree: the engine share folder, or nothing. */
+function shareFindings(root: string, label: string, path: string): string[] {
+	if (path !== ENGINE_SHARE && !path.startsWith(`${ENGINE_SHARE}/`))
+		return [
+			`${label}: ${path} reads the generated tree outside the engine artifact`,
+		];
+	const decl = JSON.parse(
+		readFileSync(join(root, ENGINE_SHARE_FILE), "utf8"),
+	) as EngineDecl;
+	const rel = path.slice(ENGINE_SHARE.length + 1);
+	return rel === "" ||
+		decl.files.some((f) => f.path === rel || f.path.startsWith(`${rel}/`))
+		? []
+		: [`${label}: ${path} is not in ${ENGINE_SHARE_FILE}`];
+}
+
+/** A resource path relative to yen-app/ as a repository path. */
+function resourceRepoPath(path: string): string {
+	return path.startsWith("../") ? path.slice(3) : `yen-app/${path}`;
+}
+
+function resourceFindings(root: string, model: ProjectModel): string[] {
+	const out: string[] = [];
+	const composed = new Set(
+		COMPOSED.map((c) => `${INHERITED_DIR}/${c.slice(0, -1)}`),
+	);
+	for (const r of model.bundle.resources) {
+		const p = resourceRepoPath(r.path);
+		const label = `${MODEL_FILE}: resource ${r.name}`;
+		if (underTree(p)) out.push(...shareFindings(root, label, p));
+		else if (p.startsWith(`${INHERITED_DIR}/`) && !composed.has(p))
+			out.push(`${label}: ${p} is not a composed folder`);
+		else if (!existsSync(join(root, p))) out.push(`${label}: ${p} is missing`);
+	}
+	return out;
+}
+
+function viewEntryFindings(
+	root: string,
+	label: string,
+	v: { at: string; from: string },
+	sources: Map<string, string>,
+): string[] {
+	const out: string[] = [];
+	const leaves = (x: string) =>
+		x.startsWith("/") || x.split("/").includes("..");
+	if (leaves(v.at) || leaves(v.from))
+		out.push(`${label}: leaves the repository`);
+	if (underTree(v.from)) out.push(...shareFindings(root, label, v.from));
+	else if (!existsSync(join(root, v.from)))
+		out.push(`${label}: ${v.from} is missing`);
+	if (underTree(v.at) && v.at !== v.from && sources.get(v.at) !== v.from)
+		out.push(
+			`${label}: names ${v.from}, not the file the reference step copies there`,
+		);
+	return out;
+}
+
+function viewFindings(root: string, model: ProjectModel): string[] {
+	const out: string[] = [];
+	const sources = new Map(
+		Object.entries(STEP_COPIES).map(([gen, s]) => [
+			`${REF_TREE}/${gen}`,
+			s.source,
+		]),
+	);
+	for (const s of model.bundle.scripts) {
+		const ats = new Set<string>();
+		for (const v of s.view) {
+			const label = `${MODEL_FILE}: ${s.name} view ${v.at}`;
+			if (ats.has(v.at)) out.push(`${label}: listed twice`);
+			ats.add(v.at);
+			out.push(...viewEntryFindings(root, label, v, sources));
+		}
+	}
+	return out;
+}
+
+/** The model's Resources entries and bundle view against the plan's authorities. */
+export function bundleModelFindings(root: string, loaded: Loaded): string[] {
+	return [
+		...resourceFindings(root, loaded.model),
+		...viewFindings(root, loaded.model),
+	];
 }
 
 function staleDerivations(root: string, plan: HostFile[]): string[] {
@@ -337,13 +492,21 @@ export function checkFindings(
 		if (!existsSync(p) || readFileSync(p, "utf8") !== text)
 			findings.push(`${path}: stale`);
 	}
-	const decl = JSON.parse(
-		readFileSync(join(root, ENGINE_FILE), "utf8"),
-	) as EngineDecl;
+	findings.push(...bundleModelFindings(root, loaded));
 	if (tree) {
+		for (const file of [ENGINE_FILE, ENGINE_SHARE_FILE])
+			findings.push(
+				...engineFindings(
+					root,
+					JSON.parse(readFileSync(join(root, file), "utf8")) as EngineDecl,
+				),
+			);
 		findings.push(
-			...engineFindings(root, decl),
 			...settingsFindings(loaded.model, tree),
+			...resourcePhaseFindings(
+				loaded.model,
+				readFileSync(join(tree, "macos/YEN.xcodeproj/project.pbxproj"), "utf8"),
+			),
 		);
 		for (const a of ALIASES)
 			if (!lstatSync(join(tree, a)).isSymbolicLink())

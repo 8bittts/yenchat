@@ -7,10 +7,24 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		29C15B1D2CDC3B2900520DD4 /* bat in Resources */ = {isa = PBXBuildFile; fileRef = 29C15B1C2CDC3B2000520DD4; };
+		55154BE02B33911F001622DC /* yen in Resources */ = {isa = PBXBuildFile; fileRef = 55154BDF2B33911F001622DC; };
+		552964E62B34A9B400030505 /* vim in Resources */ = {isa = PBXBuildFile; fileRef = 552964E52B34A9B400030505; };
 		819324582F24E78800A9ED8F /* DockTilePlugin.plugin in Copy DockTilePlugin */ = {isa = PBXBuildFile; fileRef = 8193244D2F24E6C000A9ED8F; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		819324642F24FF2100A9ED8F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5B30538299BEAAB0047F10C; };
+		8F3A9B4C2FA6B88000A18D13 /* YEN.sdef in Resources */ = {isa = PBXBuildFile; fileRef = 8F3A9B4B2FA6B88000A18D13; };
+		9351BE8E3D22937F003B3499 /* nvim in Resources */ = {isa = PBXBuildFile; fileRef = 9351BE8E2D22937F003B3499; };
 		A51BFC272B30F1B800E92F16 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A51BFC262B30F1B800E92F16; };
+		A546F1142D7B68D7003B11A0 /* locale in Resources */ = {isa = PBXBuildFile; fileRef = A546F1132D7B68D7003B11A0; };
+		A553F4142E06EB1600257779 /* YEN.icon in Resources */ = {isa = PBXBuildFile; fileRef = A553F4122E06EB1600257779; };
 		A56B880B2A840447007A0E29 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A56B880A2A840447007A0E29; };
 		A571AB1D2A206FCF00248498 /* YENKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5D495A1299BEC7E00DD1313; };
+		A586167C2B7703CC009BDB1D /* fish in Resources */ = {isa = PBXBuildFile; fileRef = A586167B2B7703CC009BDB1D; };
+		A5985CE62C33060F00C57AD3 /* man in Resources */ = {isa = PBXBuildFile; fileRef = A5985CE52C33060F00C57AD3; };
+		A5A1F8852A489D6800D1E8BC /* terminfo in Resources */ = {isa = PBXBuildFile; fileRef = A5A1F8842A489D6800D1E8BC; };
+		A5B30539299BEAAB0047F10C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5B30538299BEAAB0047F10C; };
+		FC5218FA2D10FFCE004C93E0 /* zsh in Resources */ = {isa = PBXBuildFile; fileRef = FC5218F92D10FFC7004C93E0; };
+		FC9ABA9C2D0F53F80020D4C8 /* bash-completion in Resources */ = {isa = PBXBuildFile; fileRef = FC9ABA9B2D0F538D0020D4C8; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,16 +66,29 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		29C15B1C2CDC3B2000520DD4 /* bat */ = {isa = PBXFileReference; lastKnownFileType = folder; name = bat; path = "../yen-terminal/ghostty/zig-out/share/bat"; sourceTree = "<group>"; };
 		3B39CAA42B33949B00DABEB8 /* YENReleaseLocal.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENReleaseLocal.entitlements; path = inherited/macos/YENReleaseLocal.entitlements; sourceTree = "<group>"; };
+		55154BDF2B33911F001622DC /* yen */ = {isa = PBXFileReference; lastKnownFileType = folder; name = yen; path = "../yen-terminal/ghostty/zig-out/share/yen"; sourceTree = "<group>"; };
+		552964E52B34A9B400030505 /* vim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vim; path = "../yen-terminal/ghostty/zig-out/share/vim"; sourceTree = "<group>"; };
 		810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YENUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8193244D2F24E6C000A9ED8F /* DockTilePlugin.plugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DockTilePlugin.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
+		8F3A9B4B2FA6B88000A18D13 /* YEN.sdef */ = {isa = PBXFileReference; lastKnownFileType = text.sdef; name = YEN.sdef; path = "../yen-terminal/overlays/macos/YEN.sdef"; sourceTree = "<group>"; };
+		9351BE8E2D22937F003B3499 /* nvim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nvim; path = "../yen-terminal/ghostty/zig-out/share/nvim"; sourceTree = "<group>"; };
 		A51BFC282B30F26D00E92F16 /* YENDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENDebug.entitlements; path = inherited/macos/YENDebug.entitlements; sourceTree = "<group>"; };
+		A546F1132D7B68D7003B11A0 /* locale */ = {isa = PBXFileReference; lastKnownFileType = folder; name = locale; path = "../yen-terminal/ghostty/zig-out/share/locale"; sourceTree = "<group>"; };
 		A54F45F32E1F047A0046BD5C /* YENTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YENTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A553F4122E06EB1600257779 /* YEN.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = YEN.icon; path = inherited/images/YEN.icon; sourceTree = "<group>"; };
 		A56B880A2A840447007A0E29 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
 		A571AB1C2A206FC600248498 /* YEN-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; name = "YEN-Info.plist"; path = "inherited/macos/YEN-Info.plist"; sourceTree = "<group>"; };
+		A586167B2B7703CC009BDB1D /* fish */ = {isa = PBXFileReference; lastKnownFileType = folder; name = fish; path = "../yen-terminal/ghostty/zig-out/share/fish"; sourceTree = "<group>"; };
+		A5985CE52C33060F00C57AD3 /* man */ = {isa = PBXFileReference; lastKnownFileType = folder; name = man; path = "../yen-terminal/ghostty/zig-out/share/man"; sourceTree = "<group>"; };
+		A5A1F8842A489D6800D1E8BC /* terminfo */ = {isa = PBXFileReference; lastKnownFileType = folder; name = terminfo; path = "../yen-terminal/ghostty/zig-out/share/terminfo"; sourceTree = "<group>"; };
 		A5B30531299BEAAA0047F10C /* YEN.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YEN.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5B30538299BEAAB0047F10C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = inherited/macos/Assets.xcassets; sourceTree = "<group>"; };
 		A5B3053D299BEAAB0047F10C /* YEN.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YEN.entitlements; path = inherited/macos/YEN.entitlements; sourceTree = "<group>"; };
 		A5D495A1299BEC7E00DD1313 /* YENKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = YENKit.xcframework; path = "../yen-terminal/ghostty/macos/YENKit.xcframework"; sourceTree = "<group>"; };
+		FC5218F92D10FFC7004C93E0 /* zsh */ = {isa = PBXFileReference; lastKnownFileType = folder; name = zsh; path = "../yen-terminal/ghostty/zig-out/share/zsh"; sourceTree = "<group>"; };
+		FC9ABA9B2D0F538D0020D4C8 /* bash-completion */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "bash-completion"; path = "../yen-terminal/ghostty/zig-out/share/bash-completion"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -146,6 +173,19 @@
 				A5B3053D299BEAAB0047F10C /* YEN.entitlements */,
 				A51BFC282B30F26D00E92F16 /* YENDebug.entitlements */,
 				3B39CAA42B33949B00DABEB8 /* YENReleaseLocal.entitlements */,
+				FC9ABA9B2D0F538D0020D4C8 /* bash-completion */,
+				A553F4122E06EB1600257779 /* YEN.icon */,
+				29C15B1C2CDC3B2000520DD4 /* bat */,
+				A586167B2B7703CC009BDB1D /* fish */,
+				8F3A9B4B2FA6B88000A18D13 /* YEN.sdef */,
+				55154BDF2B33911F001622DC /* yen */,
+				A546F1132D7B68D7003B11A0 /* locale */,
+				A5985CE52C33060F00C57AD3 /* man */,
+				9351BE8E2D22937F003B3499 /* nvim */,
+				A5A1F8842A489D6800D1E8BC /* terminfo */,
+				552964E52B34A9B400030505 /* vim */,
+				FC5218F92D10FFC7004C93E0 /* zsh */,
+				A5B30538299BEAAB0047F10C /* Assets.xcassets */,
 				81F82BC72E82815D001EDFA7 /* Sources */,
 				3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */,
 				A54F45F42E1F047A0046BD5C /* Tests */,
@@ -253,6 +293,7 @@
 				A5B3052E299BEAAA0047F10C,
 				A5B3052F299BEAAA0047F10C,
 				819324572F24E74E00A9ED8F /* Copy DockTilePlugin */,
+				C7CA0ACB1015DE268981E1C9 /* Bundle YEN resources */,
 			);
 			buildRules = (
 			);
@@ -334,6 +375,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				819324642F24FF2100A9ED8F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -348,10 +390,70 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FC9ABA9C2D0F53F80020D4C8 /* bash-completion in Resources */,
+				A553F4142E06EB1600257779 /* YEN.icon in Resources */,
+				29C15B1D2CDC3B2900520DD4 /* bat in Resources */,
+				A586167C2B7703CC009BDB1D /* fish in Resources */,
+				8F3A9B4C2FA6B88000A18D13 /* YEN.sdef in Resources */,
+				55154BE02B33911F001622DC /* yen in Resources */,
+				A546F1142D7B68D7003B11A0 /* locale in Resources */,
+				A5985CE62C33060F00C57AD3 /* man in Resources */,
+				9351BE8E3D22937F003B3499 /* nvim in Resources */,
+				A5A1F8852A489D6800D1E8BC /* terminfo in Resources */,
+				552964E62B34A9B400030505 /* vim in Resources */,
+				FC5218FA2D10FFCE004C93E0 /* zsh in Resources */,
+				A5B30539299BEAAB0047F10C /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C7CA0ACB1015DE268981E1C9 /* Bundle YEN resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../scripts/rebuild/lib/tracked-bundle.sh",
+				"$(SRCROOT)/../.git",
+				"$(SRCROOT)/../public/stable/version.json",
+				"$(SRCROOT)/../scripts/lib",
+				"$(SRCROOT)/../scripts/theme-contrast.js",
+				"$(SRCROOT)/../yen-cli",
+				"$(SRCROOT)/../yen-terminal/customizations",
+				"$(SRCROOT)/../yen-terminal/customizations/icons/Yen.icns",
+				"$(SRCROOT)/../yen-terminal/ghostty/zig-out/share",
+				"$(SRCROOT)/../yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
+				"$(SRCROOT)/../yen-thumbcommon",
+				"$(SRCROOT)/../yen-pdfthumb/build.sh",
+				"$(SRCROOT)/../yen-pdfthumb/main.swift",
+				"$(SRCROOT)/../yen-svgthumb/build.sh",
+				"$(SRCROOT)/../yen-svgthumb/main.swift",
+				"$(SRCROOT)/../yen-vidthumb/build.sh",
+				"$(SRCROOT)/../yen-vidthumb/main.swift",
+			);
+			name = "Bundle YEN resources";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/tracked-bundle.receipt",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Notices",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YENMenuMark.svg",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/bin",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/commands",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/fixtures",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/lib",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yazi-config",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "exec /bin/bash \"$SRCROOT/../scripts/rebuild/lib/tracked-bundle.sh\" \\\n	'.git=.git' \\\n	'public/stable/version.json=public/stable/version.json' \\\n	'scripts/lib=scripts/lib' \\\n	'scripts/theme-contrast.js=scripts/theme-contrast.js' \\\n	'yen-cli=yen-cli' \\\n	'yen-terminal/customizations=yen-terminal/customizations' \\\n	'yen-terminal/ghostty/macos/Yen.icns=yen-terminal/customizations/icons/Yen.icns' \\\n	'yen-terminal/ghostty/zig-out/share=yen-terminal/ghostty/zig-out/share' \\\n	'yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m=yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m' \\\n	'yen-thumbcommon=yen-thumbcommon' \\\n	'yen-pdfthumb/build.sh=yen-pdfthumb/build.sh' \\\n	'yen-pdfthumb/main.swift=yen-pdfthumb/main.swift' \\\n	'yen-svgthumb/build.sh=yen-svgthumb/build.sh' \\\n	'yen-svgthumb/main.swift=yen-svgthumb/main.swift' \\\n	'yen-vidthumb/build.sh=yen-vidthumb/build.sh' \\\n	'yen-vidthumb/main.swift=yen-vidthumb/main.swift'\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		810ACC9B2E9D3301004F8F92 = {

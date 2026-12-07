@@ -1,4 +1,203 @@
 {
+	"bundle": {
+		"resources": [
+			{
+				"build_file": "FC9ABA9C2D0F53F80020D4C8",
+				"file_ref": "FC9ABA9B2D0F538D0020D4C8",
+				"name": "bash-completion",
+				"path": "../yen-terminal/ghostty/zig-out/share/bash-completion",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A553F4142E06EB1600257779",
+				"file_ref": "A553F4122E06EB1600257779",
+				"name": "YEN.icon",
+				"path": "inherited/images/YEN.icon",
+				"target": "YEN",
+				"type": "folder.iconcomposer.icon"
+			},
+			{
+				"build_file": "29C15B1D2CDC3B2900520DD4",
+				"file_ref": "29C15B1C2CDC3B2000520DD4",
+				"name": "bat",
+				"path": "../yen-terminal/ghostty/zig-out/share/bat",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A586167C2B7703CC009BDB1D",
+				"file_ref": "A586167B2B7703CC009BDB1D",
+				"name": "fish",
+				"path": "../yen-terminal/ghostty/zig-out/share/fish",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "8F3A9B4C2FA6B88000A18D13",
+				"file_ref": "8F3A9B4B2FA6B88000A18D13",
+				"name": "YEN.sdef",
+				"path": "../yen-terminal/overlays/macos/YEN.sdef",
+				"target": "YEN",
+				"type": "text.sdef"
+			},
+			{
+				"build_file": "55154BE02B33911F001622DC",
+				"file_ref": "55154BDF2B33911F001622DC",
+				"name": "yen",
+				"path": "../yen-terminal/ghostty/zig-out/share/yen",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A546F1142D7B68D7003B11A0",
+				"file_ref": "A546F1132D7B68D7003B11A0",
+				"name": "locale",
+				"path": "../yen-terminal/ghostty/zig-out/share/locale",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A5985CE62C33060F00C57AD3",
+				"file_ref": "A5985CE52C33060F00C57AD3",
+				"name": "man",
+				"path": "../yen-terminal/ghostty/zig-out/share/man",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "9351BE8E3D22937F003B3499",
+				"file_ref": "9351BE8E2D22937F003B3499",
+				"name": "nvim",
+				"path": "../yen-terminal/ghostty/zig-out/share/nvim",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A5A1F8852A489D6800D1E8BC",
+				"file_ref": "A5A1F8842A489D6800D1E8BC",
+				"name": "terminfo",
+				"path": "../yen-terminal/ghostty/zig-out/share/terminfo",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "552964E62B34A9B400030505",
+				"file_ref": "552964E52B34A9B400030505",
+				"name": "vim",
+				"path": "../yen-terminal/ghostty/zig-out/share/vim",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "FC5218FA2D10FFCE004C93E0",
+				"file_ref": "FC5218F92D10FFC7004C93E0",
+				"name": "zsh",
+				"path": "../yen-terminal/ghostty/zig-out/share/zsh",
+				"target": "YEN",
+				"type": "folder"
+			},
+			{
+				"build_file": "A5B30539299BEAAB0047F10C",
+				"file_ref": "A5B30538299BEAAB0047F10C",
+				"name": "Assets.xcassets",
+				"path": "inherited/macos/Assets.xcassets",
+				"target": "YEN",
+				"type": "folder.assetcatalog"
+			},
+			{
+				"build_file": "819324642F24FF2100A9ED8F",
+				"file_ref": "A5B30538299BEAAB0047F10C",
+				"name": "Assets.xcassets",
+				"path": "inherited/macos/Assets.xcassets",
+				"target": "DockTilePlugin",
+				"type": "folder.assetcatalog"
+			}
+		],
+		"scripts": [
+			{
+				"after": "Copy DockTilePlugin",
+				"name": "Bundle YEN resources",
+				"outputs": [
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Notices",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YENMenuMark.svg",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/bin",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/commands",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/fixtures",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/lib",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yazi-config"
+				],
+				"reason": "The reference runs yen-terminal/customizations/bundle-yen-resources.sh on the built app after xcodebuild; the host runs the same driver as the last phase before signing, through a view of declared inputs. It runs every build because the driver edits Info.plist, YEN.icns and the locale and yen folders in place, which other tasks produce, so Xcode cannot list them as this phase's outputs.",
+				"target": "YEN",
+				"view": [
+					{
+						"at": ".git",
+						"from": ".git"
+					},
+					{
+						"at": "public/stable/version.json",
+						"from": "public/stable/version.json"
+					},
+					{
+						"at": "scripts/lib",
+						"from": "scripts/lib"
+					},
+					{
+						"at": "scripts/theme-contrast.js",
+						"from": "scripts/theme-contrast.js"
+					},
+					{
+						"at": "yen-cli",
+						"from": "yen-cli"
+					},
+					{
+						"at": "yen-terminal/customizations",
+						"from": "yen-terminal/customizations"
+					},
+					{
+						"at": "yen-terminal/ghostty/macos/Yen.icns",
+						"from": "yen-terminal/customizations/icons/Yen.icns"
+					},
+					{
+						"at": "yen-terminal/ghostty/zig-out/share",
+						"from": "yen-terminal/ghostty/zig-out/share"
+					},
+					{
+						"at": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
+						"from": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m"
+					},
+					{
+						"at": "yen-thumbcommon",
+						"from": "yen-thumbcommon"
+					},
+					{
+						"at": "yen-pdfthumb/build.sh",
+						"from": "yen-pdfthumb/build.sh"
+					},
+					{
+						"at": "yen-pdfthumb/main.swift",
+						"from": "yen-pdfthumb/main.swift"
+					},
+					{
+						"at": "yen-svgthumb/build.sh",
+						"from": "yen-svgthumb/build.sh"
+					},
+					{
+						"at": "yen-svgthumb/main.swift",
+						"from": "yen-svgthumb/main.swift"
+					},
+					{
+						"at": "yen-vidthumb/build.sh",
+						"from": "yen-vidthumb/build.sh"
+					},
+					{
+						"at": "yen-vidthumb/main.swift",
+						"from": "yen-vidthumb/main.swift"
+					}
+				]
+			}
+		]
+	},
 	"changes": [
 		{
 			"configuration": "*",
@@ -53,34 +252,6 @@
 		{
 			"cause": "Xcode generates GeneratedAssetSymbols.swift from an asset catalog; the host defers the catalogs to the build-responsibilities slice, so the file is absent until they are admitted.",
 			"key": "swift-only-reference:YEN:macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
-		}
-	],
-	"deferred_resources": [
-		{
-			"reason": "Bundling only; the build-responsibilities and resources slice admits them. The compiler and linker read none of them.",
-			"resources": [
-				"Assets.xcassets",
-				"YEN.icon",
-				"YEN.sdef",
-				"zig-out/share/bash-completion",
-				"zig-out/share/bat",
-				"zig-out/share/fish",
-				"zig-out/share/locale",
-				"zig-out/share/man",
-				"zig-out/share/nvim",
-				"zig-out/share/terminfo",
-				"zig-out/share/vim",
-				"zig-out/share/yen",
-				"zig-out/share/zsh"
-			],
-			"target": "YEN"
-		},
-		{
-			"reason": "Bundling only; the same slice admits it.",
-			"resources": [
-				"Assets.xcassets"
-			],
-			"target": "DockTilePlugin"
 		}
 	],
 	"removed_phases": [

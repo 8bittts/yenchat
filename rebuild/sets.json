@@ -1486,13 +1486,13 @@
 			"enums": {
 				"class": [
 					"alias",
-					"deferred",
 					"engine-header",
 					"host-project",
 					"inherited",
 					"inherited-patched",
 					"overlay",
-					"project-copy"
+					"project-copy",
+					"step-copy"
 				]
 			},
 			"fields": [
