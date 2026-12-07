@@ -335,7 +335,7 @@ describe("owner docs agree with the rows that measure them", () => {
 		const item = rowsOf("rebuild/rows/baseline-yen.jsonl").find((r) =>
 			/^YNB-menu\.[A-Za-z]+-Quick-Terminal\./.test(String(r.id)),
 		);
-		const menu = String(item?.name).split(" > ")[0];
+		const menu = String(item?.name).split(" > ")[0] ?? "";
 		expect(menu.length).toBeGreaterThan(0);
 		expect(committed("_docs/13-desktop-features.md")).toContain(
 			`**Quick Terminal** (\`Ctrl + Backtick\`, global, shown in the ${menu} menu).`,
