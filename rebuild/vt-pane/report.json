@@ -27,7 +27,7 @@
 			"test": "negativeControlBypassingTheQueueRaces"
 		}
 	],
-	"package_sources_sha256": "52ad72c55e4fa285def3fa47a9a15271e00e6b7cf9607f4a756b330223c9dee6",
+	"package_sources_sha256": "a4be0ec07f575e8dbbb549b9012b9ac85681d0831c257c573d2993bb0e8361d7",
 	"passed_tests": [
 		"bracketedPaste",
 		"callbackContextLivesAsLongAsTheTerminal",
