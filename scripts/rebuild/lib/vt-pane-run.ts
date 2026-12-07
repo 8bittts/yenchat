@@ -22,6 +22,20 @@ export const PACKAGE_LOCAL_ONLY = [
 /** The one test the sanitizer negative control enables. */
 export const TSAN_NEGATIVE_TEST = "negativeControlBypassingTheQueueRaces";
 export const TSAN_NEGATIVE_ENV = "YEN_VT_TSAN_NEGATIVE";
+/**
+ * With this set, libdispatch traps when a descriptor closes while a dispatch
+ * source still monitors it, where it otherwise only logs. The plain runs set
+ * it, so a pane that closes its pty too early fails the run.
+ */
+export const STRICT_ENV = { LIBDISPATCH_STRICT: "1" };
+/** The one test the strict-libdispatch negative control enables. */
+export const STRICT_NEGATIVE_TEST =
+	"negativeControlClosingAMonitoredDescriptorTraps";
+export const STRICT_NEGATIVE_ENV = "YEN_VT_STRICT_NEGATIVE";
+/** Tests a normal run skips: each runs alone in its own runner step. */
+export const GATED_TESTS = [TSAN_NEGATIVE_TEST, STRICT_NEGATIVE_TEST];
+/** How `swift test` reports a test process that libdispatch trapped. */
+export const TRAP_LINE = /exited with unexpected signal code 5\b/;
 
 export interface VtInputs {
 	library: string;
@@ -101,7 +115,7 @@ export function parseTestLog(log: string): TestCounts {
 
 /**
  * A run passes only with a passing summary, at least one test passed, no
- * failure, and every expected test either passed or (only the gated
+ * failure, and every expected test either passed or (only a gated
  * negative control) skipped.
  */
 export function runProblems(counts: TestCounts, expected: string[]): string[] {
@@ -114,7 +128,7 @@ export function runProblems(counts: TestCounts, expected: string[]): string[] {
 	const seen = new Set([...counts.passed, ...counts.skipped]);
 	const missing = expected.filter((name) => !seen.has(name));
 	if (missing.length > 0) problems.push(`not run: ${missing.join(", ")}`);
-	const extraSkips = counts.skipped.filter((n) => n !== TSAN_NEGATIVE_TEST);
+	const extraSkips = counts.skipped.filter((n) => !GATED_TESTS.includes(n));
 	if (extraSkips.length > 0) problems.push(`skipped: ${extraSkips.join(", ")}`);
 	return problems;
 }

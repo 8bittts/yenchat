@@ -1,7 +1,8 @@
 // Fetch and verify the pinned libghostty-vt release, build the yen-vt
-// package clean in scratch, run its Swift Testing suite three times and once
-// under the thread sanitizer, run the sanitizer's negative control, and write
-// the evidence to rebuild/vt-pane (`_docs/16-rebuild.md` → Direct VT pane).
+// package clean in scratch, run its Swift Testing suite three times with
+// libdispatch in strict mode and once under the thread sanitizer, run the
+// negative control of each, and write the evidence to rebuild/vt-pane
+// (`_docs/16-rebuild.md` → Direct VT pane).
 // Every build and test run gets its own HOME, TMPDIR and caches inside the
 // work folder; nothing reads or writes the operator's home. A failed step,
 // a zero test count or a missing artifact exits non-zero.
@@ -46,7 +47,11 @@ import {
 	readInputs,
 	readSources,
 	runProblems,
+	STRICT_ENV,
+	STRICT_NEGATIVE_ENV,
+	STRICT_NEGATIVE_TEST,
 	type TestCounts,
+	TRAP_LINE,
 	TSAN_NEGATIVE_ENV,
 	TSAN_NEGATIVE_TEST,
 	type VtInputs,
@@ -253,6 +258,7 @@ function plainRuns(
 			pkg,
 			["test", "--skip-build"],
 			join(work, `test-${i}.log`),
+			STRICT_ENV,
 		);
 		const counts = parseTestLog(step.log);
 		const problems = runProblems(counts, expected);
@@ -263,6 +269,18 @@ function plainRuns(
 		}
 		runs.push(record(`run-${i}`, step, counts));
 		last = counts;
+	}
+	// Strict mode must be in force, or the runs above prove nothing about
+	// descriptors: the control closes a monitored descriptor and must trap.
+	const control = swift(
+		root,
+		pkg,
+		["test", "--skip-build", "--filter", STRICT_NEGATIVE_TEST],
+		join(work, "strict-negative.log"),
+		{ ...STRICT_ENV, [STRICT_NEGATIVE_ENV]: "1" },
+	);
+	if (control.status === 0 || !TRAP_LINE.test(control.log)) {
+		throw new Error("the strict-libdispatch negative control did not trap");
 	}
 	mkdirSync(join(REPO_ROOT, EVIDENCE_DIR, "frames"), { recursive: true });
 	for (const frame of FRAMES) {
