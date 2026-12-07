@@ -59,7 +59,7 @@ describe("app probe harness", () => {
 
 	test("the file-test probe runs the same tests as the app's availability check", () => {
 		const swift = readFileSync(
-			"yen-terminal/overlays/macos/Sources/Features/GitDrawer/DeveloperToolAvailability.swift",
+			"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
 			"utf8",
 		);
 		const link = swift.match(/selectLinkPath = "([^"]+)"/)?.[1];
