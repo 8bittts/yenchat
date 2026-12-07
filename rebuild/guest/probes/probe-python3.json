@@ -1,0 +1,90 @@
+{
+	"app": {
+		"gatekeeper": "accepted",
+		"sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"version": "1.313"
+	},
+	"boot": {
+		"kickstart": false,
+		"ready_seconds": 48,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 0,
+		"start_seconds": 46
+	},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 79,
+			"memory_free_percent": 67,
+			"pressure_level": 1
+		},
+		"stop_seconds": 10
+	},
+	"command": "/usr/bin/python3 -c 0",
+	"evidence": "executed",
+	"generator": "scripts/rebuild/28-guest-run.ts --probe",
+	"host_before": {
+		"disk_free_gib": 79,
+		"memory_free_percent": 67,
+		"pressure_level": 1
+	},
+	"id": "probe-python3",
+	"installer_seen": true,
+	"installer_seen_seconds": 0.2,
+	"probe": "python3",
+	"probe_exit": 1,
+	"steps": [
+		{
+			"markers": {},
+			"name": "clone",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"build": "26B123",
+				"macos": "27.2",
+				"marker": "identify"
+			},
+			"name": "identify",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "tools"
+			},
+			"name": "tools",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"dmg_sha256": "verified",
+				"gatekeeper": "accepted",
+				"marker": "install",
+				"quarantine": "0",
+				"version": "1.313"
+			},
+			"name": "install",
+			"seconds": 31
+		},
+		{
+			"markers": {
+				"installer_before": "no",
+				"installer_seen": "yes",
+				"installer_seen_seconds": "0.2",
+				"marker": "probe",
+				"probe_exit": "1"
+			},
+			"name": "probe",
+			"seconds": 1
+		}
+	],
+	"watch_seconds": 20
+}

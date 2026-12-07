@@ -189,6 +189,17 @@ export const RWS_ENTRIES: RwsEntry[] = [
 			"$HOME/.cache, $HOME/.local and $HOME/.local/state are shared XDG folders; an upgrade neither removes nor re-modes them.",
 	},
 	{
+		id: "RWS-home.webkit-shared",
+		kind: "file",
+		pattern: /^\$HOME\/Library\/WebKit(?:\/Databases)?$/,
+		writer:
+			"unidentified: a WebKit client in the session created the shared WebKit folder during one run (hunt-fresh-on-nosi); YEN's own WebKit store is $HOME/Library/WebKit/<bundle-id> (UPS-browser.webkit), and Setup Assistant also runs WebKit",
+		carry: "must-not-touch",
+		related: "UPS-browser.webkit",
+		notes:
+			"Shared by every WebKit client of the user; an upgrade neither removes nor rewrites it.",
+	},
+	{
 		id: "RWS-home.zsh-history",
 		kind: "file",
 		pattern: exact("$HOME/.zsh_history"),

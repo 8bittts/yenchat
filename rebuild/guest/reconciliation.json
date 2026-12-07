@@ -1,13 +1,13 @@
 {
 	"counts": {
-		"exempt": 1168,
-		"files": 832,
-		"items": 1220,
+		"exempt": 1171,
+		"files": 837,
+		"items": 1225,
 		"keychain": 2,
-		"matched_rws": 16,
+		"matched_rws": 18,
 		"matched_ups": 36,
 		"prefs": 386,
-		"runs": 4,
+		"runs": 5,
 		"unmatched": 0
 	},
 	"exemptions": [
@@ -73,7 +73,7 @@
 		}
 	],
 	"generator": "scripts/rebuild/29-guest-reconcile.ts",
-	"grn_sha256": "a3951eab46b8e4d8df373436baf51c0c67ef035e34f1ebfbc7c054b0f78382b1",
+	"grn_sha256": "45e77fe18c5d39bdfd39648e53620c0413c4ad4e96f9256e10fcbc94a2f93da6",
 	"matched_by_rule": [
 		{
 			"id": "RWS-darwin-cache.metal",
@@ -83,10 +83,22 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
+			]
+		},
+		{
+			"id": "RWS-home.webkit-shared",
+			"in_control": 0,
+			"items": 2,
+			"kinds": [
+				"file"
+			],
+			"runs": [
+				"hunt-fresh-on-nosi"
 			]
 		},
 		{
@@ -97,6 +109,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -161,6 +174,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -186,6 +200,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
@@ -210,6 +225,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -224,6 +240,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -251,6 +268,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
@@ -275,6 +293,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -287,6 +306,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -310,6 +330,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -324,6 +345,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -338,6 +360,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -352,6 +375,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -364,6 +388,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -376,6 +401,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -388,6 +414,7 @@
 				"file"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			]
@@ -425,6 +452,7 @@
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -433,14 +461,15 @@
 		},
 		{
 			"id": "exempt.system-services",
-			"in_control": 74,
-			"items": 1140,
+			"in_control": 76,
+			"items": 1143,
 			"kinds": [
 				"file",
 				"keychain",
 				"pref"
 			],
 			"runs": [
+				"hunt-fresh-on-nosi",
 				"ref-current-off",
 				"ref-fresh-off",
 				"ref-fresh-on",
@@ -448,8 +477,37 @@
 			]
 		}
 	],
-	"probes": [],
+	"probes": [
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/probe-control.json",
+			"probe": "control",
+			"probe_exit": 0,
+			"sha256": "280c7541ac5ac4e145daa3cf289bb1b96a62ed1f64b3309deeabe64c4f5f73c2"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 1.6,
+			"path": "rebuild/guest/probes/probe-ide-detect.json",
+			"probe": "ide-detect",
+			"probe_exit": 0,
+			"sha256": "5cf26007183549c3bbfa668357c364d75552a556c14deb2c4f83ed0ec36de0a4"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.2,
+			"path": "rebuild/guest/probes/probe-python3.json",
+			"probe": "python3",
+			"probe_exit": 1,
+			"sha256": "f2e998c1e4a8066033dc6db2e8d9c415395d98c627c04648c8a3745397d5ed64"
+		}
+	],
 	"runs": [
+		{
+			"path": "rebuild/guest/runs/hunt-fresh-on-nosi.json",
+			"sha256": "5024205e2eb65828fb1661233d6451f622994212cb994a2bddfe5dcbd13e2639"
+		},
 		{
 			"path": "rebuild/guest/runs/ref-current-off.json",
 			"sha256": "c584fcf47b1046ed1b73cf2dd6e42eacc38f68fed55d42900989fad6a0ce31a1"
@@ -467,7 +525,7 @@
 			"sha256": "fa2446bd2709a4e6b7aff65237f63ecc53f7fceccb4880406ebbcf09025fa087"
 		}
 	],
-	"rws_sha256": "bf0e42fef4206f403bb67b8e27aed0748c049e6e4a3e3224379e21aedfba3c7f",
+	"rws_sha256": "bbd9b755e56b569fae574da9e38a717cb06416ffebd1446847991016cc5639bd",
 	"variance": [
 		{
 			"files_digest_differs": [

@@ -700,6 +700,66 @@ export const DEFECTS: Row[] = [
 		subject: "app",
 		touches: ["YNB-config.background-image", "UPS-app-support.backgrounds"],
 	},
+	{
+		action: "fix",
+		defect:
+			"On a Mac without the Command Line Tools, the first prompt of a pane opens the system dialog that offers to install them: the zsh and bash integration run `yen ide detect --cached --format env`, and in a folder with no project marker (such as the home folder) find_project_root runs `python3`, the /usr/bin shim that asks for the tools.",
+		evidence: "executed",
+		id: "BDF-app.first-prompt-developer-tools-dialog",
+		links: [],
+		notes:
+			"Guest probes without the app: the bundled CLI's detect opened the dialog in 1.6 s, the python3 shim alone in 0.2 s, and /usr/bin/true never. A 1.313 run with shell-integration = none showed no dialog, while every run with the integration did. The earlier evaluation's log line naming /usr/bin/strings did not recur.",
+		owner: "_docs/16-rebuild.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
+				line: 245,
+				text: "_yen_run_app_command ide detect --cached --format env",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 539,
+				text: 'descendant=$(find_unique_descendant_project_root "${path}" || true)',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 428,
+				text: 'python3 - "${start_dir}" <<\'PY\'',
+			},
+			{
+				kind: "field",
+				path: "rebuild/guest/probes/probe-ide-detect.json",
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: "rebuild/guest/probes/probe-python3.json",
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "field",
+				path: "rebuild/guest/probes/probe-control.json",
+				keys: ["installer_seen"],
+				equals: false,
+			},
+			{
+				kind: "field",
+				path: "rebuild/guest/runs/hunt-fresh-on-nosi.json",
+				keys: ["collected", "developer_tools", "installer_seen_seconds"],
+				equals: null,
+			},
+		],
+		subject: "app",
+		touches: ["GST-developer-tools-dialog-source", "ECA-ide-auto-context", "ECA-ide-detect"],
+	},
 ];
 
 export interface ProofContext {
