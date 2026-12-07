@@ -4889,7 +4889,7 @@ Version: 0.7.0 (d866eeefdb8dfce075cbd4e37dc73c4deb4b0bd2)
 File: Contents/Resources/yen/shell-integration/bash/bash-preexec.sh
 SHA-256: 539ce1317850120403b85b3835c0bf92ee9b36b886101066c0ef643ac910db48
 
-The engine's copy of bash-preexec.sh is release 0.7.0 with one line changed: the call to __bp_adjust_histcontrol is commented out. The file itself states no license; the project's LICENSE.md at that release is below.
+The engine's copy of bash-preexec.sh is release 0.7.0 with one change: the call to __bp_adjust_histcontrol is commented out, with a comment that says why. The file itself states no license; the project's LICENSE.md at that release is below.
 
 The MIT License
 

@@ -212,7 +212,7 @@
 			"name": "bash-preexec (bundled bash shell-integration script)",
 			"license": "MIT",
 			"home": "https://github.com/rcaloras/bash-preexec",
-			"note": "The engine's copy of bash-preexec.sh is release 0.7.0 with one line changed: the call to __bp_adjust_histcontrol is commented out. The file itself states no license; the project's LICENSE.md at that release is below.",
+			"note": "The engine's copy of bash-preexec.sh is release 0.7.0 with one change: the call to __bp_adjust_histcontrol is commented out, with a comment that says why. The file itself states no license; the project's LICENSE.md at that release is below.",
 			"source": {
 				"resource": "src/shell-integration/bash/bash-preexec.sh",
 				"sha256": "539ce1317850120403b85b3835c0bf92ee9b36b886101066c0ef643ac910db48",
