@@ -115,7 +115,7 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin.",
 		check_today:
-			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223).",
+			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223). It cannot tell a tree generated before an input changed, so the vendor bump and shipping fix steps generate the tree first.",
 		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
@@ -206,6 +206,22 @@ export const INPUT_CLASSES: InputClass[] = [
 	},
 ];
 
+/** A recorded host bundle proves only the tree it was built from (`host-inputs.ts`). */
+const HOST_RECORD: Step = {
+	step: "When the commit changes a host input (an overlay, yen-app, yen-cli, a customization, a scripts/lib file or version.json), the recorded host bundle no longer stands for the tree and 58-host-exit.ts --check fails. Build the host again and record it with 57-host-bundle.ts --snapshot and 58-host-exit.ts --signatures, or write the rows again with 58-host-exit.ts, which records them as open.",
+	depends_on_tracked_host: true,
+	cites: [
+		{
+			file: "scripts/rebuild/58-host-exit.ts",
+			anchor: "Build the host from this tree and record again:",
+		},
+		{
+			file: "scripts/rebuild/lib/host-inputs.ts",
+			anchor: "export function hostInputPaths(root: string): string[] {",
+		},
+	],
+};
+
 export const VENDOR_BUMP: Step[] = [
 	{
 		step: "Run the /update-yen vendor phase once; it moves the engine pin and the vendored tools both pipelines read.",
@@ -228,7 +244,7 @@ export const VENDOR_BUMP: Step[] = [
 		],
 	},
 	{
-		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock from the regenerated tree.",
+		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock. Generate the tree again from the changed inputs first: --lock compares each copy with the tree and cannot tell a tree that predates the change.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},
@@ -243,6 +259,7 @@ export const VENDOR_BUMP: Step[] = [
 			},
 		],
 	},
+	HOST_RECORD,
 	{
 		step: "Commit the pins, the dispositions and the tracked copies together; 64-shipping-commits.ts --check then needs an upgrade decision for the product commit.",
 		depends_on_tracked_host: false,
@@ -262,7 +279,7 @@ export const SHIPPING_FIX: Step[] = [
 		cites: [],
 	},
 	{
-		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ.",
+		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, generate the tree again, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ, and --lock cannot tell a tree that predates the change.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},
@@ -276,6 +293,7 @@ export const SHIPPING_FIX: Step[] = [
 			},
 		],
 	},
+	HOST_RECORD,
 	{
 		step: "Release through /update-yen from the reference pipeline; the tracked host's candidate is not shipped. A version.json bump needs the tracked host's version settings moved in the same commit, or 48-two-pipelines.ts fails.",
 		depends_on_tracked_host: false,

@@ -1506,5 +1506,5 @@
 		}
 	],
 	"reads": "Each patched copy under yen-app/inherited, and each input of the patch pipeline that generates the reference's copy at build time.",
-	"written_when": "bun scripts/rebuild/48-two-pipelines.ts --lock, with the generated tree, after every copy equals the generated file."
+	"written_when": "bun scripts/rebuild/48-two-pipelines.ts --lock, with the generated tree, after every copy equals the generated file. The tree must be generated from the inputs as they stand: the script compares the copies with the tree and cannot tell a tree that predates an input change."
 }

@@ -17,8 +17,10 @@
 		"input:version-and-identity",
 		"vendor-bump:3",
 		"vendor-bump:4",
+		"vendor-bump:5",
 		"shipping-fix:1",
-		"shipping-fix:2"
+		"shipping-fix:2",
+		"shipping-fix:4"
 	],
 	"evidence": "source-inspected",
 	"input_classes": [
@@ -69,7 +71,7 @@
 			"status": "holds"
 		},
 		{
-			"check_today": "53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223).",
+			"check_today": "53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223). It cannot tell a tree generated before an input changed, so the vendor bump and shipping fix steps generate the tree first.",
 			"cites": [
 				{
 					"file": "scripts/lib/overlay-phases/07-patches.sh",
@@ -191,7 +193,7 @@
 			"cites": [],
 			"depends_on_tracked_host": true,
 			"n": 2,
-			"step": "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ."
+			"step": "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, generate the tree again, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ, and --lock cannot tell a tree that predates the change."
 		},
 		{
 			"cites": [
@@ -207,12 +209,27 @@
 		{
 			"cites": [
 				{
+					"file": "scripts/rebuild/58-host-exit.ts",
+					"text": "\"Build the host from this tree and record again: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean, then bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch> and bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>.\";"
+				},
+				{
+					"file": "scripts/rebuild/lib/host-inputs.ts",
+					"text": "export function hostInputPaths(root: string): string[] {"
+				}
+			],
+			"depends_on_tracked_host": true,
+			"n": 4,
+			"step": "When the commit changes a host input (an overlay, yen-app, yen-cli, a customization, a scripts/lib file or version.json), the recorded host bundle no longer stands for the tree and 58-host-exit.ts --check fails. Build the host again and record it with 57-host-bundle.ts --snapshot and 58-host-exit.ts --signatures, or write the rows again with 58-host-exit.ts, which records them as open."
+		},
+		{
+			"cites": [
+				{
 					"file": ".agents/skills/update-yen/SKILL.md",
 					"text": "| build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `scripts/native/01-macos-smoke.sh` |"
 				}
 			],
 			"depends_on_tracked_host": false,
-			"n": 4,
+			"n": 5,
 			"step": "Release through /update-yen from the reference pipeline; the tracked host's candidate is not shipped. A version.json bump needs the tracked host's version settings moved in the same commit, or 48-two-pipelines.ts fails."
 		}
 	],
@@ -248,7 +265,7 @@
 			"cites": [],
 			"depends_on_tracked_host": true,
 			"n": 3,
-			"step": "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock from the regenerated tree."
+			"step": "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock. Generate the tree again from the changed inputs first: --lock compares each copy with the tree and cannot tell a tree that predates the change."
 		},
 		{
 			"cites": [
@@ -264,12 +281,27 @@
 		{
 			"cites": [
 				{
+					"file": "scripts/rebuild/58-host-exit.ts",
+					"text": "\"Build the host from this tree and record again: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean, then bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch> and bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>.\";"
+				},
+				{
+					"file": "scripts/rebuild/lib/host-inputs.ts",
+					"text": "export function hostInputPaths(root: string): string[] {"
+				}
+			],
+			"depends_on_tracked_host": true,
+			"n": 5,
+			"step": "When the commit changes a host input (an overlay, yen-app, yen-cli, a customization, a scripts/lib file or version.json), the recorded host bundle no longer stands for the tree and 58-host-exit.ts --check fails. Build the host again and record it with 57-host-bundle.ts --snapshot and 58-host-exit.ts --signatures, or write the rows again with 58-host-exit.ts, which records them as open."
+		},
+		{
+			"cites": [
+				{
 					"file": "scripts/rebuild/64-shipping-commits.ts",
 					"text": "// and has an upgrade decision (`lib/upgrade-shipping.ts` → DECISIONS: the"
 				}
 			],
 			"depends_on_tracked_host": false,
-			"n": 5,
+			"n": 6,
 			"step": "Commit the pins, the dispositions and the tracked copies together; 64-shipping-commits.ts --check then needs an upgrade decision for the product commit."
 		}
 	]

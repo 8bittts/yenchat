@@ -7,7 +7,8 @@
 // input and of every patched copy, and is written only when each copy equals
 // the file the pipeline generated. A change to an input without the copies,
 // or to a copy without an input, fails until the lock is written again from
-// a generated tree that agrees.
+// a generated tree that agrees. The lock cannot tell a tree that predates an
+// input change, so the tree is generated again before the lock is written.
 //
 // Version and identity: the reference pipeline writes the version.json
 // version and build number into the generated project (02-sync-versions.sh)
@@ -132,7 +133,7 @@ export function lockBody(rf: RepoFiles): {
 			reads:
 				"Each patched copy under yen-app/inherited, and each input of the patch pipeline that generates the reference's copy at build time.",
 			written_when:
-				"bun scripts/rebuild/48-two-pipelines.ts --lock, with the generated tree, after every copy equals the generated file.",
+				"bun scripts/rebuild/48-two-pipelines.ts --lock, with the generated tree, after every copy equals the generated file. The tree must be generated from the inputs as they stand: the script compares the copies with the tree and cannot tell a tree that predates an input change.",
 		},
 		findings,
 	};
@@ -160,7 +161,7 @@ export function patchedFindings(rf: RepoFiles): string[] {
 	const inputs = changed(body.inputs as Entry[], lock.inputs ?? []);
 	const copies = changed(body.copies as Entry[], lock.copies ?? []);
 	const relock =
-		"write the copies again with 53-tracked-host.ts --write and the lock with 48-two-pipelines.ts --lock";
+		"generate the tree again, then write the copies with 53-tracked-host.ts --write and the lock with 48-two-pipelines.ts --lock";
 	if (inputs.length > 0)
 		findings.push(
 			`patched-file|lock|${inputs.length} patch pipeline input(s) changed since the copies were locked (${inputs.slice(0, 3).join(", ")}); ${relock}`,
@@ -168,6 +169,10 @@ export function patchedFindings(rf: RepoFiles): string[] {
 	if (copies.length > 0)
 		findings.push(
 			`patched-file|lock|${copies.length} patched copy(ies) changed since the lock (${copies.slice(0, 3).join(", ")}); ${relock}`,
+		);
+	if (findings.length === 0 && raw.toString("utf8") !== lockText(body))
+		findings.push(
+			`patched-file|lock|${PATCH_LOCK} is not the text --lock writes; write it again with 48-two-pipelines.ts --lock`,
 		);
 	return findings;
 }

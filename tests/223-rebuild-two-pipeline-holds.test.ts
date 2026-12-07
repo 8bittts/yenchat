@@ -139,6 +139,15 @@ describe("patched files: the patch lock", () => {
 		]);
 	});
 
+	test("a lock whose text is not what --lock writes fails", () => {
+		const rf = patchRepo();
+		const lock = readFileSync(join(rf.root, PATCH_LOCK), "utf8");
+		write(rf, PATCH_LOCK, lock.replace('"written_when"', '"written_once"'));
+		expect(patchedFindings(rf)).toEqual([
+			`patched-file|lock|${PATCH_LOCK} is not the text --lock writes; write it again with 48-two-pipelines.ts --lock`,
+		]);
+	});
+
 	test("--lock refuses a copy that differs from the generated file", () => {
 		const rf = patchRepo();
 		const tree = join(rf.root, "tree");
