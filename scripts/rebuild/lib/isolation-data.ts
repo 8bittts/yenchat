@@ -65,6 +65,11 @@ export interface Rule {
 	expected: string;
 	negative_control: string;
 	notes?: string;
+	/**
+	 * What the run guards that cite this rule (`RGD` rows) do not prove yet,
+	 * or absent when they prove all of it.
+	 */
+	remains?: string;
 }
 
 /** The state classes the Phase 2 plan names; each needs at least one row. */
@@ -1758,6 +1763,8 @@ export const RULES: Rule[] = [
 			"Every automation step names the copy's bundle path and the PID the harness launched, and the harness refuses a step addressed by name or bundle identifier alone.",
 		negative_control:
 			"Aim a step at a decoy bundle and a decoy PID the harness did not launch; the run fails before the step is sent.",
+		remains:
+			"The guards are proven on stub processes only: no real app has received the guarded path tell or the JXA quit by pid.",
 	},
 	{
 		key: "single-pty-writer",
@@ -1768,6 +1775,8 @@ export const RULES: Rule[] = [
 			"Each backend owns its own PTY; no PTY ever has writers from both backends.",
 		negative_control:
 			"Attach the second backend as a writer to the first backend's PTY; the harness refuses and the run fails.",
+		remains:
+			"The plan guard refuses a plan that declares a shared PTY, session socket or session folder; a writer the plan does not declare is not observed during the run.",
 	},
 	{
 		key: "no-real-provider-logs",
@@ -1778,6 +1787,8 @@ export const RULES: Rule[] = [
 			"The app counts only the fixture's canary logs, and no process of the run opens a provider log outside the fixture.",
 		negative_control:
 			"Place a canary log with a unique token outside the fixture; the run fails if any count or output of the run contains that token.",
+		remains:
+			"The plan guard refuses provider and token-reader paths that resolve into the operator's home; a read of a provider log cannot be seen, so the canary-log check of a real run is still to do.",
 	},
 	{
 		key: "control-fixture",
@@ -1797,6 +1808,8 @@ export const RULES: Rule[] = [
 			"Every listed path hashes the same after the run, and the record names each path it hashed.",
 		negative_control:
 			"Write one byte to a canary file under a hashed root but outside the fixture; the comparison fails and names the canary.",
+		remains:
+			"On a shared Mac the operator's own YEN writes its zmx folder and preference file while the operator works; the quiet window lowers the chance, but a difference cannot be attributed to the run or to the operator.",
 	},
 	{
 		key: "processes-sockets",
@@ -1818,5 +1831,7 @@ export const RULES: Rule[] = [
 			"Set a canary variable in the harness only; the run fails if the fixture shell sees it.",
 		notes:
 			"04-capture-runtime.ts already runs this check with YEN_P1_HARNESS_CANARY.",
+		remains:
+			"The plan guard checks the declared environment; the fixture shell's view of it is checked only inside a real 04-capture-runtime.ts run.",
 	},
 ];

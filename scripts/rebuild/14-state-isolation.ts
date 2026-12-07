@@ -61,6 +61,8 @@ const UNSAFE: string[] = ["missing", "not-isolated", "unverified"];
 export interface IsoData {
 	commit: string;
 	ups: Row[];
+	/** The run-guard rows (`RGD`, from `16-run-guard-rows.ts`); each harness rule takes their evidence. */
+	guards: Row[];
 	operatorRoots: string[];
 	ctx: ProofContext;
 }
@@ -78,6 +80,7 @@ export function readIsoData(root: string): IsoData {
 	return {
 		commit: ctx.commit,
 		ups: setRows(root, "upgrade-state"),
+		guards: setRows(root, "run-guards"),
 		operatorRoots: [...OPERATOR_ROOTS],
 		ctx,
 	};
@@ -332,19 +335,45 @@ function stateRow(profile: Profile, ups: Row | null): Row {
 	};
 }
 
-function ruleRow(rule: Rule): Row {
+/** The run-guard rows that cite a harness rule. */
+function citingGuards(rule: Rule, guards: Row[]): Row[] {
+	const id = `ISO-rule.${rule.key}`;
+	return guards.filter((g) => g.iso_rule === id);
+}
+
+/**
+ * The notes of a harness rule: its own notes, the run-guard rows that prove
+ * it with their negative controls, and what those rows do not prove yet.
+ */
+function ruleNotes(rule: Rule, cited: Row[]): string {
+	const ids = cited.map((g) => String(g.id)).sort();
+	return [
+		rule.notes ?? "",
+		`Run guards ${ids.join(", ")} prove it, each with its negative control in tests/207-rebuild-run-guards.test.ts (_docs/16-rebuild.md, Run guards).`,
+		rule.remains
+			? `Partial: ${rule.remains}`
+			: "The run guards prove all of it.",
+	]
+		.filter(Boolean)
+		.join(" ");
+}
+
+function ruleRow(rule: Rule, guards: Row[]): Row {
+	const cited = citingGuards(rule, guards);
+	const executed =
+		cited.length > 0 && cited.every((g) => g.evidence === "executed");
 	return {
 		candidate_evidence: null,
 		check: "automated",
 		class: "harness",
-		evidence: "unverified",
+		evidence: executed ? "executed" : "unverified",
 		expected: rule.expected,
 		fixture: rule.fixture,
 		hosts: null,
 		id: `ISO-rule.${rule.key}`,
 		location: null,
 		negative_control: rule.negative_control,
-		notes: rule.notes ?? "",
+		notes: ruleNotes(rule, cited),
 		owner: rule.owner,
 		reference_evidence: null,
 		row_kind: "rule",
@@ -355,19 +384,29 @@ function ruleRow(rule: Rule): Row {
 	};
 }
 
-function ruleFindings(rule: Rule): Finding[] {
+function ruleFindings(rule: Rule, guards: Row[]): Finding[] {
 	const where = `ISO-rule.${rule.key}`;
-	return [rule.fixture, rule.expected, rule.negative_control].some(
-		(text) => !text.trim(),
+	const findings: Finding[] = [];
+	if (
+		[rule.fixture, rule.expected, rule.negative_control].some(
+			(text) => !text.trim(),
+		)
 	)
-		? [
-				{
-					where,
-					problem:
-						"a rule without its fixture, expected result or negative control",
-				},
-			]
-		: [];
+		findings.push({
+			where,
+			problem:
+				"a rule without its fixture, expected result or negative control",
+		});
+	const cited = citingGuards(rule, guards);
+	if (cited.length === 0)
+		findings.push({ where, problem: "no run-guard row proves this rule" });
+	for (const g of cited)
+		if (g.evidence !== "executed")
+			findings.push({
+				where,
+				problem: `${String(g.id)} is ${String(g.evidence)}, not executed`,
+			});
+	return findings;
 }
 
 function profileFindings(profile: Profile, data: IsoData): Finding[] {
@@ -638,8 +677,8 @@ export function isolate(
 		findings.push(...identityFindings(String(row.id), ups, hosts.shared_mac));
 	}
 	for (const rule of rules) {
-		findings.push(...ruleFindings(rule));
-		rows.push(ruleRow(rule));
+		findings.push(...ruleFindings(rule, data.guards));
+		rows.push(ruleRow(rule, data.guards));
 	}
 	if (rows.length === 0)
 		findings.push({ where: "state-isolation", problem: "no rows" });

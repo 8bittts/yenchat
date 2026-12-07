@@ -606,8 +606,9 @@
 	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
 	"counts": {
 		"by_evidence": {
+			"executed": 7,
 			"source-inspected": 106,
-			"unverified": 13
+			"unverified": 6
 		},
 		"by_row_kind": {
 			"class": 4,
@@ -1235,7 +1236,7 @@
 			"ISO-class.update-feed"
 		]
 	},
-	"set_digest": "664c5fb37e0c6ff44a633d3daa53881db3bdbd70db2d9c4ffd6a4c32b7ac03d0",
+	"set_digest": "783cb13902622373a3a20a13044b842f2aa8fd512ef7e87e4bbd401b781239ed",
 	"shared_mac_unredirected": [
 		{
 			"id": "ISO-external.file-browser",
