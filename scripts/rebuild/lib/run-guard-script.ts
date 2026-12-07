@@ -227,7 +227,14 @@ export function lintScript(text: string, target: ScriptTarget): string[] {
 	];
 }
 
-const JXA_ESCAPES = ["currentApplication", "doShellScript", "ObjC"];
+// `eval` and `Function` can assemble any other token from strings.
+const JXA_ESCAPES = [
+	"currentApplication",
+	"doShellScript",
+	"ObjC",
+	"eval",
+	"Function",
+];
 
 /**
  * Every reason a JavaScript for Automation text could reach another process:

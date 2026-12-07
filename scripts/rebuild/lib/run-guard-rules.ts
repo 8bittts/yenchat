@@ -232,7 +232,7 @@ export const RULES: GuardRule[] = [
 	{
 		key: "script.jxa-escape",
 		guard: "script",
-		rule: "In JXA, require every Application token to be exactly Application(<target pid>), and refuse currentApplication, doShellScript and ObjC.",
+		rule: "In JXA, require every Application token to be exactly Application(<target pid>), and refuse currentApplication, doShellScript, ObjC, eval and Function.",
 		mistake: "const A = Application; A('YEN').quit().",
 		test: "refuses a JXA Application alias, currentApplication, doShellScript and ObjC",
 		iso_rule: TARGET,

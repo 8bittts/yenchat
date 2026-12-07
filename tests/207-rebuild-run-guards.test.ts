@@ -1233,6 +1233,13 @@ describe("the script lint is an allow-list", () => {
 		expect(lintJxa(`ObjC.import("AppKit"); ${app}.quit()`, target)).toEqual([
 			"uses `ObjC`",
 		]);
+		// Text assembled at run time hides every token the lint reads.
+		expect(
+			lintJxa(`eval('Applic' + 'ation("YEN").quit()'); ${app}`, target),
+		).toEqual(["uses `eval`"]);
+		expect(
+			lintJxa(`new Function("return 1")(); ${app}.quit()`, target),
+		).toEqual(["uses `Function`"]);
 	});
 });
 

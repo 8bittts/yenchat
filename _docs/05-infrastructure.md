@@ -296,7 +296,8 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - `System Events` can resize the Settings window in the background (`set size of window 1`), which shows the rows below the fold without a scroll.
 - The Settings accessibility tree is empty to `System Events`, so drive it from screenshots.
   Claude Code's computer-use tools accept the copy by bundle identifier and refuse a click that would land on another app's window.
-- Quit the copy through AppleScript by its path (`tell application "$APP" to quit`), never with a signal sent by name.
+- Quit the copy by its process identifier (`osascript -l JavaScript -e 'Application(<pid>).quit()'`), never with a signal sent by name.
+  A quit by path is `tell application "$APP" to if it is running then quit`; the run-guard lint refuses a path tell without the running check ([Run guards](16-rebuild.md#run-guards)).
   Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running; a copy here received a quit its own session never sent.
 - A scripted pass passes the target guard before every Apple Event, quit and signal, and its script text passes the run-guard lint ([Run guards](16-rebuild.md#run-guards)).
 - Identify the pid of a copy with `proc_pidpath`, never with `ps -o comm=`, which reports argv[0] after an exec ([Run guards](16-rebuild.md#run-guards)).

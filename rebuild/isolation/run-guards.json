@@ -8,7 +8,7 @@
 		"write": 11
 	},
 	"rows": 55,
-	"set_digest": "44409ee582730ec44fadf8519d48227dc14690bb2451b13a82f03964b7ffd3fe",
+	"set_digest": "abea1cf260dfb885f4c2a22952cda7d1a4aa1b21840d6104497e342985e9ce99",
 	"test_file": "tests/207-rebuild-run-guards.test.ts",
 	"tests": {
 		"04-capture-runtime.ts cannot launch without before or report without after": "passed",
@@ -66,7 +66,7 @@
 		"the CLI prints receipts, and after fails on a mutated canary and names it": "passed",
 		"the canary classes come from the isolation record and a dropped class fails": "passed",
 		"the class paths come from the isolation record and a record without one fails": "passed",
-		"the committed rows and record regenerate byte for byte, every test passed": "failed",
+		"the committed rows and record regenerate byte for byte, every test passed": "passed",
 		"the junit reader takes each case of this file and its result": "passed",
 		"the key sender's script is the guarded path tell, and a run guard problem fails the run": "passed",
 		"two backends writing one PTY are refused": "passed",
@@ -74,6 +74,6 @@
 		"two backends writing one session socket are refused": "passed",
 		"writes inside the run's own fixture pass, with every snapshot counted": "passed"
 	},
-	"tests_passed": 61,
+	"tests_passed": 62,
 	"tests_total": 62
 }

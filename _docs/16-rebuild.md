@@ -983,7 +983,7 @@ Every `app` or `application` token must be followed by the literal `"System Even
 A `tell` must name an application by a literal, and a tell of the guarded path must use the running-check form.
 It refuses the verbs that act on the frontmost app or leave the target: `keystroke`, `key code`, `key down`, `key up`, `click at`, `do shell script`, `run script`, `load script`, `open location`, `launch`, and raw `«event»` codes.
 It also refuses a process addressed by name or by any other filter, a pid other than the target, a process reference stored with `set`, `copy` or `a reference to`, and a `tell` block on the process reference.
-`lintJxa` requires every `Application` token to be exactly `Application(<pid>)`, which refuses an alias such as `const A = Application`, and refuses `currentApplication`, `doShellScript` and `ObjC`.
+`lintJxa` requires every `Application` token to be exactly `Application(<pid>)`, which refuses an alias such as `const A = Application`, and refuses `currentApplication`, `doShellScript`, `ObjC`, `eval` and `Function`.
 Comments and string literals do not trigger a refusal, so a button titled "process" is fine.
 
 ### Write guard
