@@ -21,6 +21,35 @@ struct ScrollbackTests {
         #expect(memory.residentBytes > 0)
     }
 
+    // Resident bytes from the library's memory report for three fixed
+    // workloads, printed as VTP-MEMORY lines that 93-vt-pane-run.ts records
+    // beside BUD-memory-after-workload. The last mirrors that budget's print:
+    // 32 MiB of 80-byte lines, every eighth one colored, with no app around it.
+    @Test func residentBytesPerWorkload() throws {
+        func measure(_ name: String, _ feed: (Pane) -> Void) throws -> UInt64 {
+            let pane = try Fixture.pane(Fixture.command("sleep 10"))
+            defer { pane.close() }
+            feed(pane)
+            let report = try pane.memory()
+            print("VTP-MEMORY|workload=\(name)|resident_bytes=\(report.residentBytes)|image_bytes=\(report.imageBytes)")
+            return report.residentBytes
+        }
+        let empty = try measure("empty") { _ in }
+        let lines = try measure("lines-10000") { $0.writeOutput(lines(10_000)) }
+        let print32 = try measure("print-32mib") { pane in
+            let plain = String(repeating: "x", count: 78) + "\r\n"
+            let colored = "\u{1b}[32m" + String(repeating: "x", count: 69) + "\u{1b}[0m\r\n"
+            let block = Array((Array(repeating: plain, count: 7) + [colored]).joined().utf8)
+            precondition(block.count == 8 * 80)
+            var chunk: [UInt8] = []
+            for _ in 0..<(65_536 / block.count) { chunk += block }
+            for _ in 0..<(32 * 1_048_576 / chunk.count) { pane.core.write(chunk) }
+        }
+        #expect(empty > 0)
+        #expect(lines > empty)
+        #expect(print32 > lines)
+    }
+
     // Negative control: the library's default byte limit keeps about one
     // page, so the check above fails when the pane leaves it in place.
     @Test func negativeControlDefaultLimitKeepsLittle() throws {
