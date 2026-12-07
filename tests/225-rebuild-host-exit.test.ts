@@ -240,6 +240,38 @@ describe("removing one Info.plist key fails the exit", () => {
 			),
 		).toThrow("changes nothing");
 	});
+
+	test("a scratch edit is restored when a signal ends the run", async () => {
+		// A tool timeout sends SIGTERM and a closed terminal sends SIGHUP; either
+		// one must leave the tracked file as it was, as SIGINT does.
+		const dir = mkdtempSync(join(tmpdir(), "host-exit-signal-"));
+		temps.push(dir);
+		const file = join(dir, "f.txt");
+		const script = join(dir, "run.ts");
+		writeFileSync(
+			script,
+			[
+				'import { spawnSync } from "node:child_process";',
+				`import { withScratchEdit } from ${JSON.stringify(join(root, "scripts/rebuild/58-host-exit.ts"))};`,
+				`withScratchEdit("f.txt", (t) => t.replace("one", "two"), () => spawnSync("/bin/sleep", ["1"]).status, ${JSON.stringify(dir)});`,
+			].join("\n"),
+		);
+		for (const signal of ["SIGTERM", "SIGHUP", "SIGINT"] as const) {
+			writeFileSync(file, "one\n");
+			const child = Bun.spawn([process.execPath, script], {
+				stdout: "ignore",
+				stderr: "ignore",
+			});
+			const until = Date.now() + 10_000;
+			while (readFileSync(file, "utf8") !== "two\n") {
+				if (Date.now() > until) throw new Error("the scratch edit never began");
+				await Bun.sleep(20);
+			}
+			child.kill(signal);
+			expect(await child.exited).not.toBe(0);
+			expect(readFileSync(file, "utf8")).toBe("one\n");
+		}
+	}, 30_000);
 });
 
 describe("admission count against the matrix", () => {
