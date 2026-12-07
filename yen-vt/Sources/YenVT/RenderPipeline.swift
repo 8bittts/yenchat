@@ -184,7 +184,7 @@ final class RenderPipeline: @unchecked Sendable {
                 reused += 1
                 continue
             }
-            let row = RowModel(id: key, cells: try readCells(), selection: selection)
+            let row = RowModel(id: key, revision: 0, cells: try readCells(), selection: selection)
             lines.append(row)
             next[key] = row
             rebuilt += 1
@@ -251,7 +251,7 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursor, "render_state_get(CURSOR)")
         guard cursor.viewport_has_value else { return nil }
         return CursorModel(x: Int(cursor.viewport_x), y: Int(cursor.viewport_y), visible: cursor.visible,
-                           style: UInt32(cursor.visual_style.rawValue))
+                           style: UInt32(cursor.visual_style.rawValue), blinking: false)
     }
 
     /// Image placements come from the render state only (guide-images).

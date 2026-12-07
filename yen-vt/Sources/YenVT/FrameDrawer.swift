@@ -62,11 +62,32 @@ public struct FontSpec: Sendable, Equatable {
     }
 }
 
+/// What the drawer shaped and uploaded, counted for the tests.
+struct DrawStats: Sendable, Equatable {
+    var shapedRows = 0
+    var reusedRows = 0
+    var texturesMade = 0
+}
+
+final class DrawCaches: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _stats = DrawStats()
+    var stats: DrawStats { lock.lock(); defer { lock.unlock() }; return _stats }
+    func count(_ edit: (inout DrawStats) -> Void) { lock.lock(); edit(&_stats); lock.unlock() }
+}
+
 public struct CoreGraphicsDrawer: FrameDrawing {
     public let font: FontSpec
+    let caches = DrawCaches()
+    let caching: Bool
 
     public init(font: FontSpec) {
+        self.init(font: font, caching: true)
+    }
+
+    init(font: FontSpec, caching: Bool) {
         self.font = font
+        self.caching = caching
     }
 
     public func draw(_ frame: FrameModel, images: [UInt64: ImagePixels], into ctx: CGContext, scale: CGFloat) {
@@ -78,6 +99,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         fill(ctx, frame.background, CGRect(x: 0, y: 0, width: CGFloat(frame.cols) * cw, height: height))
         let regular = font.font(bold: false, italic: false)
         let descent = CTFontGetDescent(regular)
+        caches.count { $0.shapedRows += frame.lines.count }
         for (y, line) in frame.lines.enumerated() {
             let top = height - CGFloat(y + 1) * ch
             for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
@@ -113,6 +135,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
     private func drawImages(_ ctx: CGContext, _ frame: FrameModel, _ images: [UInt64: ImagePixels], height: CGFloat) {
         for p in frame.images {
             guard let px = images[p.generation], let image = cgImage(px) else { continue }
+            caches.count { $0.texturesMade += 1 }
             let src = CGRect(x: Int(p.sourceX), y: Int(p.sourceY),
                              width: Int(p.sourceWidth == 0 ? UInt32(px.width) : p.sourceWidth),
                              height: Int(p.sourceHeight == 0 ? UInt32(px.height) : p.sourceHeight))

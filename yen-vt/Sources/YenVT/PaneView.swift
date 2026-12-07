@@ -96,3 +96,16 @@ public final class PaneView: NSView {
         do { try body() } catch { onError?(error) }
     }
 }
+
+extension PaneView: @preconcurrency NSTextInputClient {
+    public func insertText(_ string: Any, replacementRange: NSRange) {}
+    public func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {}
+    public func unmarkText() {}
+    public func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    public func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    public func hasMarkedText() -> Bool { false }
+    public func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
+    public func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
+    public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect { .zero }
+    public func characterIndex(for point: NSPoint) -> Int { NSNotFound }
+}

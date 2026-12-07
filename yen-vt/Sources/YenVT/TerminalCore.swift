@@ -57,6 +57,8 @@ final class TerminalCore: @unchecked Sendable {
     /// handing the terminal bytes keeps the terminal alive past its pane, and
     /// the callbacks read this object then, so the terminal owns it.
     private var callbackContext: AnyObject?
+    /// Writes a callback made to this terminal from inside a write.
+    private(set) var refusedNestedWrites = 0
 
     init(geometry: Geometry, scrollback: ScrollbackLimits, label: String) throws {
         queue = DispatchQueue(label: "yen-vt.terminal.\(label)")

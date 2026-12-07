@@ -71,6 +71,8 @@ public final class Pane: @unchecked Sendable {
     private var process: PTYProcess!
     private let sink: EventSink
     private var imageCache: [UInt64: ImagePixels] = [:]
+    /// Images whose pixels were copied out of the terminal; owned by imageLock.
+    private(set) var imagePixelCopies = 0
     private let imageLock = NSLock()
     private let ended = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
@@ -319,6 +321,9 @@ public final class Pane: @unchecked Sendable {
         return frame
     }
 
+    /// The host's cursor blink phase, flipped on its blink timer.
+    public var cursorBlinkOn = true
+
     public var renderHoldActive: Bool { renderer.isHeld }
     public var renderHoldTimeouts: Int { renderer.holdTimeouts }
 
@@ -368,6 +373,7 @@ public final class Pane: @unchecked Sendable {
             }
         }
         imageLock.lock()
+        imagePixelCopies += copied.count
         for (generation, px) in copied { imageCache[generation] = px }
         let live = Set(frame.images.map(\.generation))
         imageCache = imageCache.filter { live.contains($0.key) }

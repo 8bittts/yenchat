@@ -24,11 +24,16 @@ public struct CellModel: Sendable, Equatable {
     public var flags: UInt16
     /// GhosttyCellWide: 0 narrow, 1 wide, 2 spacer tail, 3 spacer head.
     public var wide: UInt8
+    /// The SGR 58 underline color, or nil for the text color.
+    public var underlineColor: RGB? = nil
 }
 
 public struct RowModel: Sendable, Equatable {
     /// GhosttyRenderStateRowId, stable while the row moves.
     public let id: [UInt64]
+    /// Changes each time the row is rebuilt from the render state, so a
+    /// cache keyed on id and revision follows the row's dirty flag.
+    public let revision: UInt64
     public var cells: [CellModel]
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
@@ -48,6 +53,8 @@ public struct CursorModel: Sendable, Equatable {
     public let visible: Bool
     /// GhosttyCursorStyle raw value.
     public let style: UInt32
+    /// Whether the terminal modes ask the cursor to blink.
+    public let blinking: Bool
 }
 
 public struct ImagePlacementModel: Sendable, Equatable {
@@ -82,6 +89,12 @@ public struct FrameModel: Sendable {
     public let rowsReused: Int
     /// Whether the frame came from a render hold.
     public let held: Bool
+    /// Whether the pane has focus; an unfocused cursor is a hollow block.
+    public var focused: Bool = true
+    /// The host's blink phase; a blinking cursor is hidden while it is off.
+    public var cursorBlinkOn: Bool = true
+    /// Marked text of an input method, drawn at the cursor.
+    public var preedit: String? = nil
 
     public var text: [String] { lines.map(\.text) }
 }
