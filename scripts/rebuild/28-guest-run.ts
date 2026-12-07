@@ -23,7 +23,7 @@
 // `54-tracked-build.ts` work folder in place of the release
 // (`lib/guest-built.ts`); the folder's stamp must be this tree's host inputs.
 // `--built <tar>` installs the candidate clean root's bundle (`builtFromTar`),
-// and the reply probes accept it too.
+// and the shell and reply probes accept it too.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -1108,13 +1108,13 @@ function main(): void {
 	const forbid = forbidFromArgs();
 	if (forbid.length === 0)
 		throw new Error("--forbid <guest-host user>,<guest-host name> is required");
-	// Every other mode installs the release and would ignore the flag; the
-	// shell probes back the release's capture, so they refuse it too. The
-	// reply probes record the release's answers, except with the candidate's
-	// tar, whose record names the candidate (`built.candidate`).
+	// Every other mode installs the release and would ignore the flag. The
+	// shell probes back the release's capture and the reply probes record the
+	// release's answers, so they refuse a work folder; the candidate's tar
+	// is accepted, because its record names the candidate (`built.candidate`).
 	const candidateTar = (argValue("--built") ?? "").endsWith(".tar");
 	const builtProbes = Object.keys(APP_PROBES).filter(
-		(n) => !APP_PROBES[n]?.shell && (!APP_PROBES[n]?.replies || candidateTar),
+		(n) => (!APP_PROBES[n]?.shell && !APP_PROBES[n]?.replies) || candidateTar,
 	);
 	if (
 		argValue("--built") !== undefined &&

@@ -156,6 +156,8 @@ export function readShellProbes(root: string): ShellProbe[] {
 		const spec = APP_PROBES[String(r.probe)];
 		if (!spec?.shell) continue;
 		const app = (r.app ?? {}) as Record<string, unknown>;
+		// A built app's shell record is a candidate record (49), not the release's.
+		if (app.source === "built") continue;
 		const shell = r.shell as ShellFacts | undefined;
 		out.push({
 			id: String(r.id),
