@@ -258,6 +258,22 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(f.run().errors).toEqual([]);
 	});
 
+	test("passes a tool whose new signature needs more memory pages", () => {
+		const f = new AuditFixture(stub);
+		const fd = join(f.bin, "fd");
+		const entitlements = join(f.dir, "large.plist");
+		put(
+			entitlements,
+			`<plist version="1.0"><dict><key>com.example.large</key><string>${"x".repeat(40_000)}</string></dict></plist>`,
+		);
+		must("codesign", ["-f", "-s", "-", "--entitlements", entitlements, fd]);
+		// More than two 16 KiB pages, so the size of __LINKEDIT in memory grows too.
+		expect(readFileSync(fd).length - readFileSync(stub).length).toBeGreaterThan(
+			32_768,
+		);
+		expect(f.run().errors).toEqual([]);
+	});
+
 	test("fails on a changed byte that a new signature covers", () => {
 		const f = new AuditFixture(stub);
 		const fd = join(f.bin, "fd");
