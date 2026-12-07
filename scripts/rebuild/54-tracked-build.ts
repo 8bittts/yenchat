@@ -48,6 +48,7 @@ import { type HostTool, writeToolsFolder } from "./lib/build-root";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
+import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -619,6 +620,8 @@ function main(): void {
 	preflight(work, loaded);
 	requireDropStart(work, config, drop);
 	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
+	const restore = () => writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
+	const settled = restoreOnSignal(restore);
 	const receipts: Receipt[] = [];
 	try {
 		for (const through of throughList(loaded)) {
@@ -628,7 +631,8 @@ function main(): void {
 			if (r.findings.length > 0) break;
 		}
 	} finally {
-		writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
+		restore();
+		settled();
 		const apps = unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}

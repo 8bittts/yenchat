@@ -73,6 +73,7 @@ import {
 	signDifferences,
 	signFindings,
 } from "./lib/host-exit-sign";
+import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -770,7 +771,7 @@ function controlTestFile(work: string): void {
 	console.log(`RAN|host-exit|control test-file failed as required on ${file}`);
 }
 
-/** Replace a tracked file for one function call and restore its bytes, on success and on failure. */
+/** Replace a tracked file for one function call and restore its bytes: on success, on failure and when a signal ends the run. */
 export function withScratchEdit<T>(
 	path: string,
 	edit: (text: string) => string,
@@ -783,16 +784,14 @@ export function withScratchEdit<T>(
 	if (changed === original.toString("utf8"))
 		throw new Error(`${path}: the scratch edit changes nothing`);
 	const restore = () => writeFileSync(full, original);
-	process.once("SIGINT", () => {
-		restore();
-		process.exit(130);
-	});
+	const settled = restoreOnSignal(restore);
 	writeFileSync(full, changed);
 	let value: T;
 	try {
 		value = fn();
 	} finally {
 		restore();
+		settled();
 	}
 	const restored = sha256(readFileSync(full)) === sha256(original);
 	if (!restored) throw new Error(`${path}: not restored`);
