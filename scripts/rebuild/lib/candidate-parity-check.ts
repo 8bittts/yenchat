@@ -27,6 +27,7 @@ import {
 	parityDifferences,
 	receiptFindings,
 	SNAPSHOT_FILE,
+	signatureFindings,
 } from "./candidate-parity";
 import {
 	type GuestJudgment,
@@ -56,13 +57,16 @@ export interface BundleJudgment {
 	paths: number;
 }
 
-/** The bundle side: the record is the receipt's bundle of this tree's inputs, and each difference has its one cause. */
+/** The bundle side: the record is the receipt's bundle of this tree's inputs, signed ad hoc throughout, and each difference has its one cause. */
 export function bundleJudgment(
 	input: BundleInput,
 	causes: ParityCause[] = PARITY_CAUSES,
 ): BundleJudgment {
 	const { receipt, current, bundle, snapshot } = input;
-	const findings = receiptFindings(bundle, receipt);
+	const findings = [
+		...receiptFindings(bundle, receipt),
+		...signatureFindings(bundle),
+	];
 	if (
 		receipt.host_inputs.sha256 !== current.sha256 ||
 		receipt.host_inputs.files !== current.files

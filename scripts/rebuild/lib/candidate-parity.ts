@@ -283,6 +283,20 @@ export function receiptFindings(
 	return out;
 }
 
+/** Why the candidate is not signed ad hoc throughout: the bundle or a Mach-O file whose recorded signature is another kind or unread. */
+export function signatureFindings(bundle: ParityBundle): string[] {
+	const paths = [
+		".",
+		...bundle.entries.filter((e) => e.type === "macho").map((e) => e.path),
+	];
+	return paths
+		.filter((p) => bundle.facts.signatures[p] !== "adhoc")
+		.map(
+			(p) =>
+				`${p === "." ? "the bundle" : p}: the candidate's signature is ${bundle.facts.signatures[p] ?? "unread"}, not ad hoc`,
+		);
+}
+
 function manifestFindings(
 	entries: SnapEntry[],
 	manifest: BundleEntry[],

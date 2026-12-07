@@ -2,9 +2,11 @@
 // Candidate parity): each `cp-` probe record of the candidate app
 // (`28-guest-run.ts --probe <name> --built <candidate tar>`) against the
 // committed record of the same probe for the 1.313 release and, where one
-// exists, for the checkout-built host. A fact both records hold and that
-// differs needs exactly one cause of `GUEST_CAUSES` whose fact holds; a fact
-// one record does not hold is counted as not recorded.
+// exists, for the checkout-built host. Each probe of `GUEST_REFERENCES` needs
+// exactly one candidate record. A fact both records hold and that differs
+// needs exactly one cause of `GUEST_CAUSES` whose fact holds; a fact only the
+// reference holds is a finding, and a fact only the candidate's record holds
+// is counted as not recorded.
 
 import { machinePrivacyContext } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
@@ -20,11 +22,13 @@ export interface GuestRecord {
 	record: Record<string, unknown>;
 }
 
-/** The committed reference records of each probe the candidate runs, by role. */
-export const GUEST_REFERENCES: Record<
+export type GuestReferences = Record<
 	string,
 	{ release: string; built: string | null }
-> = {
+>;
+
+/** The committed reference records of each probe the candidate runs, by role. */
+export const GUEST_REFERENCES: GuestReferences = {
 	"app-home": { release: "gs-app-home", built: "sg-built-home" },
 	"app-repo": { release: "gs-app-repo", built: "sg-built-repo" },
 	"app-repo-sidebar": {
@@ -162,17 +166,23 @@ export const GUEST_CAUSES: GuestCause[] = [
 	},
 ];
 
-/** The facts two records both hold, and those that differ. */
+/** The facts two records both hold, those that differ, and those only the reference holds. */
 export function factDifferences(
 	probe: string,
 	against: "release" | "built",
 	cand: Rec,
 	ref: Rec,
-): { compared: number; unrecorded: number; differences: GuestDifference[] } {
+): {
+	compared: number;
+	unrecorded: number;
+	missing: string[];
+	differences: GuestDifference[];
+} {
 	const a = guestFacts(cand);
 	const b = guestFacts(ref);
 	let compared = 0;
 	let unrecorded = 0;
+	const missing: string[] = [];
 	const differences: GuestDifference[] = [];
 	for (const fact of [
 		...new Set([...Object.keys(a), ...Object.keys(b)]),
@@ -181,13 +191,14 @@ export function factDifferences(
 		const y = b[fact];
 		if (x === undefined || y === undefined) {
 			unrecorded++;
+			if (y !== undefined) missing.push(fact);
 			continue;
 		}
 		compared++;
 		if (x !== y)
 			differences.push({ probe, against, fact, candidate: x, reference: y });
 	}
-	return { compared, unrecorded, differences };
+	return { compared, unrecorded, missing, differences };
 }
 
 /** Why a record is not a probe of the candidate the parity record names. */
@@ -287,8 +298,9 @@ function judgeCause(
 function referencesOf(
 	probe: string,
 	byName: Map<string, GuestRecord>,
+	declared: GuestReferences,
 ): { refs: ["release" | "built", GuestRecord][]; findings: string[] } {
-	const spec = GUEST_REFERENCES[probe];
+	const spec = declared[probe];
 	if (!spec)
 		return { refs: [], findings: [`${probe}: no reference is declared`] };
 	const refs: ["release" | "built", GuestRecord][] = [];
@@ -305,15 +317,30 @@ function referencesOf(
 	return { refs, findings };
 }
 
+/** Why a declared probe does not have its one candidate record. */
+function countFindings(
+	candidates: GuestRecord[],
+	declared: GuestReferences,
+): string[] {
+	const out: string[] = [];
+	for (const probe of Object.keys(declared)) {
+		const n = candidates.filter((g) => String(g.record.probe) === probe).length;
+		if (n === 0) out.push(`${probe}: no candidate record`);
+		if (n > 1) out.push(`${probe}: ${n} candidate records`);
+	}
+	return out;
+}
+
 /** Judge one candidate record against its references. */
 function judgeProbe(
 	g: GuestRecord,
 	byName: Map<string, GuestRecord>,
 	causes: GuestCause[],
 	used: Set<string>,
+	declared: GuestReferences,
 ): { judgment: ProbeJudgment; findings: string[]; differences: unknown[] } {
 	const probe = String(g.record.probe);
-	const { refs, findings } = referencesOf(probe, byName);
+	const { refs, findings } = referencesOf(probe, byName, declared);
 	const results: Record<string, number> = {
 		equal: 0,
 		explained: 0,
@@ -324,6 +351,12 @@ function judgeProbe(
 	for (const [role, ref] of refs) {
 		findings.push(...systemFindings(g, ref));
 		const f = factDifferences(probe, role, g.record, ref.record);
+		findings.push(
+			...f.missing.map(
+				(fact) =>
+					`${probe} ${fact} against the ${role}: the candidate record does not hold it`,
+			),
+		);
 		results.not_recorded = (results.not_recorded ?? 0) + f.unrecorded;
 		results.equal = (results.equal ?? 0) + f.compared - f.differences.length;
 		for (const d of f.differences) {
@@ -356,19 +389,21 @@ function judgeProbe(
 	};
 }
 
-/** The guest side: every candidate record is the candidate's, finished, private-token free, and each difference has its one cause. */
+/** The guest side: every declared probe has one candidate record, each is the candidate's, finished, private-token free and holds its reference's facts, and each difference has its one cause. */
 export function guestJudgment(input: {
 	receipt: Pick<ParityReceipt, "commit" | "bundle" | "host_inputs">;
 	bundle: ParityBundle;
 	records: GuestRecord[];
 	forbid: string[];
 	causes?: GuestCause[];
+	/** The probes that each need one candidate record; `GUEST_REFERENCES` when absent. */
+	references?: GuestReferences;
 }): GuestJudgment {
 	const causes = input.causes ?? GUEST_CAUSES;
+	const declared = input.references ?? GUEST_REFERENCES;
 	const byName = new Map(input.records.map((r) => [r.name, r]));
 	const candidates = input.records.filter((r) => r.name.startsWith("cp-"));
-	const findings: string[] = [];
-	if (candidates.length === 0) findings.push("no candidate probe record");
+	const findings: string[] = countFindings(candidates, declared);
 	const probes: ProbeJudgment[] = [];
 	const differences: unknown[] = [];
 	const used = new Set<string>();
@@ -383,7 +418,7 @@ export function guestJudgment(input: {
 			forbid: input.forbid,
 		}))
 			findings.push(`${g.path}: ${f.problem}`);
-		const j = judgeProbe(g, byName, causes, used);
+		const j = judgeProbe(g, byName, causes, used, declared);
 		probes.push(j.judgment);
 		findings.push(...j.findings);
 		differences.push(...j.differences);

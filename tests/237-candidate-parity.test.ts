@@ -28,7 +28,9 @@ import {
 } from "../scripts/rebuild/lib/candidate-parity-check";
 import {
 	GUEST_CAUSES,
+	GUEST_REFERENCES,
 	type GuestRecord,
+	type GuestReferences,
 	guestJudgment,
 } from "../scripts/rebuild/lib/candidate-parity-guest";
 import {
@@ -428,6 +430,10 @@ describe("the guest comparison holds only for finished candidate probes with sho
 	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
 	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
 	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
+	/** These fixtures hold the home probe alone. */
+	const HOME: GuestReferences = Object.fromEntries(
+		Object.entries(GUEST_REFERENCES).filter(([probe]) => probe === "app-home"),
+	);
 
 	/** The candidate's home probe and its two references, with an edit to the candidate's record. */
 	function records(edit?: (r: Record<string, unknown>) => void): GuestRecord[] {
@@ -451,6 +457,7 @@ describe("the guest comparison holds only for finished candidate probes with sho
 			records: rs,
 			forbid: ["fixtureuser", "fixturehost"],
 			causes,
+			references: HOME,
 		}).findings;
 	}
 
@@ -464,7 +471,7 @@ describe("the guest comparison holds only for finished candidate probes with sho
 				records().filter((g) => !g.name.startsWith("cp-")),
 				[],
 			),
-		).toEqual(["no candidate probe record"]);
+		).toEqual(["app-home: no candidate record"]);
 	});
 
 	test("a record of another tar than the parity record's fails", () => {
