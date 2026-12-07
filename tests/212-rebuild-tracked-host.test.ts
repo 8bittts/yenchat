@@ -161,6 +161,18 @@ describe("committed tracked host", () => {
 		expect(findings).toEqual([]);
 		expect(canonicalJsonl(rows)).toBe(read(ROWS_FILE));
 		expect(canonicalJson(record)).toBe(read(LEDGER_FILE));
+		// The same data without its exceptions, and with one more, must fail.
+		const bare = ledger(root, []).findings;
+		expect(bare.length).toBe(
+			(record.comparison as { differences: number }).differences,
+		);
+		expect(bare.length).toBeGreaterThan(0);
+		expect(bare.every((f) => f.startsWith("unexplained difference "))).toBe(
+			true,
+		);
+		expect(
+			ledger(root, [{ key: "name:none", cause: "matches nothing" }]).findings,
+		).toContain("stale exception name:none");
 	});
 
 	test("the host copies equal the files the reference pipeline generated", () => {

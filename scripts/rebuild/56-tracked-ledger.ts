@@ -213,7 +213,7 @@ export interface Ledger {
 	findings: string[];
 }
 
-export function ledger(root: string): Ledger {
+export function ledger(root: string, replace?: Exception[]): Ledger {
 	const loaded = loadPlan(root);
 	const builds = readJson<{ builds: FullBuild[] }>(root, HOST_BUILD_FILE, {
 		builds: [],
@@ -222,9 +222,12 @@ export function ledger(root: string): Ledger {
 		builds: [],
 	}).builds;
 	const ref = readJson<Reference | null>(root, REFERENCE_FILE, null);
+	// `replace` stands in for the recorded exceptions, so a test can prove the rule is applied.
 	const exceptions =
+		replace ??
 		(loaded.model as unknown as { comparison_exceptions?: Exception[] })
-			.comparison_exceptions ?? [];
+			.comparison_exceptions ??
+		[];
 	const rows = ledgerRows(loaded, builds);
 	const findings: string[] = [];
 	if (!ref)
