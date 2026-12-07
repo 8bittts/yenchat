@@ -1366,6 +1366,52 @@
 			"id_prefix": "PDG",
 			"kind": "record",
 			"name": "path-gates"
+		},
+		{
+			"description": "One row per build-side negative control on a clean root (did the whole audit fail for its stated reason) and per bundle file that differs between two clean roots after signatures are removed (scripts/rebuild/26-root-compare.ts from rebuild/build/controls.json and rebuild/build/root-compare.json).",
+			"enums": {
+				"kind": [
+					"control",
+					"difference"
+				],
+				"result": [
+					"differs",
+					"equal",
+					"failed-as-expected",
+					"missed"
+				]
+			},
+			"fields": [
+				"kind",
+				"observed",
+				"result",
+				"subject",
+				"why"
+			],
+			"file": "rows/clean-root-builds.jsonl",
+			"id_prefix": "CRB",
+			"kind": "record",
+			"name": "clean-root-builds"
+		},
+		{
+			"description": "One row per dependency and linked Mach-O file of a clean root of the reference: Zig packages of the engine and zmx, Swift package pins, vendored digests, the engine pin, and each bundle Mach-O with its links, rpaths and UUIDs (scripts/rebuild/25-build-audit.ts).",
+			"enums": {
+				"kind": [
+					"engine",
+					"macho",
+					"swift-package",
+					"vendored",
+					"zig-package"
+				]
+			},
+			"fields": [
+				"kind",
+				"subject"
+			],
+			"file": "rows/dependency-link-map.jsonl",
+			"id_prefix": "DLM",
+			"kind": "record",
+			"name": "dependency-link-map"
 		}
 	]
 }

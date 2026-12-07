@@ -260,6 +260,15 @@
 			"sha256": "fc8dbc04e03ad4efc08a647ffe7f995b811a95bc04c0e85a56d5277c6593fa5f"
 		}
 	],
+	"offline_rebuild": {
+		"headers_equal": true,
+		"network_denied": true,
+		"public_symbols_equal": true,
+		"record": "rebuild/build/offline-rebuild.json",
+		"sha256": "4e002dbef565272e2212ebf50031526a699638530afa622e926c29e1b9c1311b",
+		"status": "rebuilt",
+		"version": "1.0.2"
+	},
 	"release_dir": "https://release.files.ghostty.org/libghostty-vt/1.0.2/",
 	"sha256sums": {
 		"sha256": "1d898a3addba3e69014768eddbb3450eed242c87c563e2f43eaf573acc449f62",

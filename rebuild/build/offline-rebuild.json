@@ -1,0 +1,89 @@
+{
+	"build": {
+		"command": "zig build --prefix <root>/out --system <root>/libghostty-vt-<version>-deps -Doptimize=ReleaseFast -Dcpu=baseline -Demit-xcframework=true",
+		"cwd": "<root>/libghostty-vt-<version>",
+		"env_names": [
+			"CFFIXED_USER_HOME",
+			"HOME",
+			"NODE_ENV",
+			"PATH",
+			"TMPDIR",
+			"ZIG_GLOBAL_CACHE_DIR"
+		],
+		"sandbox_profile": "(version 1)\n(allow default)\n(deny network*)\n",
+		"zig": "0.17.0",
+		"zig_minimum": "0.17.0"
+	},
+	"comparison": {
+		"byte_identical": false,
+		"headers_equal": true,
+		"official_sha256": "fcbb29db7655373cad6460c0fcc7eec4d5a0b08b396708b4cab3da0aea2c6c5f",
+		"slice": "macos-arm64_x86_64",
+		"symbols": {
+			"archs": [
+				"arm64",
+				"x86_64"
+			],
+			"by_arch": {
+				"arm64": {
+					"only_official": [
+						"___aarch64_cpu_features",
+						"___init_cpu_features_resolver"
+					],
+					"only_rebuilt": [],
+					"public_equal": true,
+					"public_official": 215,
+					"public_rebuilt": 215
+				},
+				"x86_64": {
+					"only_official": [
+						"___cpu_features2",
+						"___cpu_indicator_init",
+						"___cpu_model"
+					],
+					"only_rebuilt": [],
+					"public_equal": true,
+					"public_official": 215,
+					"public_rebuilt": 215
+				}
+			}
+		}
+	},
+	"evidence": "executed",
+	"inputs": [
+		{
+			"name": "ghostty-vt-1.0.2.xcframework.zip",
+			"sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+		},
+		{
+			"name": "libghostty-vt-1.0.2-deps.tar.gz",
+			"sha256": "c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d"
+		},
+		{
+			"name": "libghostty-vt-1.0.2.tar.gz",
+			"sha256": "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e"
+		}
+	],
+	"network_denial": {
+		"curl_inside": {
+			"exit": 6,
+			"reason": "curl: (6) Could not resolve host: deps.files.ghostty.org"
+		},
+		"curl_outside_http_status": "200",
+		"url": "https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz",
+		"zig_fetch_inside": {
+			"exit": 1,
+			"reason": "error: server connection failed: UnknownHostName"
+		}
+	},
+	"status": "rebuilt",
+	"version": "1.0.2",
+	"version_check": {
+		"header_version": "1.0.2",
+		"library_version": "1.0.2",
+		"other_version_control": {
+			"finding": "header version 1.0.1 differs from the version the linked library reports, 1.0.2",
+			"header_version": "1.0.1"
+		}
+	}
+}

@@ -1,0 +1,124 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"engine": {
+		"archive_sha256": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938",
+		"commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49"
+	},
+	"fetched": {
+		"swift_packages": "Package.resolved at the app commit (Sparkle at the pinned revision)",
+		"zig_packages": "the engine's build.zig.zon at the engine pin, each package by its hash (rebuild/reference.json engine.dependencies)"
+	},
+	"files": [
+		{
+			"name": "engine.tar.gz",
+			"role": "engine-archive",
+			"sha256": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938"
+		},
+		{
+			"name": "public/stable/version.json",
+			"role": "release-record",
+			"sha256": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3"
+		},
+		{
+			"name": "SUPublicEDKey",
+			"role": "sparkle-key",
+			"sha256": "e313af63a004ce43e66113f485a13010d6b47de454aeee08f4383e364fa99fba"
+		},
+		{
+			"name": "vendor/btop/.version",
+			"role": "vendored",
+			"sha256": "b415d603cf77aa9da35eb66d901513b057d26dd77e187ef0a694f4b06d0b9534"
+		},
+		{
+			"name": "vendor/btop/btop",
+			"role": "vendored",
+			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18"
+		},
+		{
+			"name": "vendor/fastfetch/.version",
+			"role": "vendored",
+			"sha256": "bbf694ba2005a3783518baf4fcec46e458f17cd1962846b8eeda9690dff44a62"
+		},
+		{
+			"name": "vendor/fastfetch/fastfetch",
+			"role": "vendored",
+			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6"
+		},
+		{
+			"name": "vendor/fd/.version",
+			"role": "vendored",
+			"sha256": "f3dcd724ff53fa0edcb7387f6d510b62b8175b3f70659244d06a0c4e38415514"
+		},
+		{
+			"name": "vendor/fd/fd",
+			"role": "vendored",
+			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791"
+		},
+		{
+			"name": "vendor/lazygit/.version",
+			"role": "vendored",
+			"sha256": "96ae32a298ad34961d6bae36a46f0030f97be81bed6afd8f2fef723cf0320dea"
+		},
+		{
+			"name": "vendor/lazygit/lazygit",
+			"role": "vendored",
+			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7"
+		},
+		{
+			"name": "vendor/ripgrep/.version",
+			"role": "vendored",
+			"sha256": "63f771c327e92574fbd77919586079c38f669058a5e6b67ccec385ef8fcde882"
+		},
+		{
+			"name": "vendor/ripgrep/rg",
+			"role": "vendored",
+			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24"
+		},
+		{
+			"name": "vendor/yazi/.version",
+			"role": "vendored",
+			"sha256": "2614ebc036f7fda6a19125ff5ccf1c0cacb08827cb94eddd0c397ecffd6d3eb7"
+		},
+		{
+			"name": "vendor/yazi/ya",
+			"role": "vendored",
+			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f"
+		},
+		{
+			"name": "vendor/yazi/yazi",
+			"role": "vendored",
+			"sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff"
+		},
+		{
+			"name": "vendor/zmx/.version",
+			"role": "vendored",
+			"sha256": "9362e356dc70deb5e30e3de8caca220d85d7034be0a1b708b9c9f1981de36135"
+		},
+		{
+			"name": "vendor/zmx/zmx",
+			"role": "vendored",
+			"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c"
+		},
+		{
+			"name": "zmx.tar.gz",
+			"role": "zmx-archive",
+			"sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7"
+		}
+	],
+	"release_record": {
+		"commit": "dd5d8acd5ef655be607070bd2ec34fa23d2a57ad",
+		"path": "public/stable/version.json",
+		"sha256": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3"
+	},
+	"schema": 1,
+	"toolchain": {
+		"sdk_build": "26B118",
+		"xcode_build": "27B52",
+		"zig": "0.17.0"
+	},
+	"zmx": {
+		"archive_sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7",
+		"build_input_id": "engine-9564c9eda70c-f68d81def9874536",
+		"commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"
+	}
+}

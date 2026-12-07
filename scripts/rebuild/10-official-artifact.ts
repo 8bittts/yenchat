@@ -12,9 +12,15 @@
 //   The work folder must be empty and outside the repository and the home
 //   folder. `--check` compares a fresh run with the committed files.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	type Row,
+	sha256,
+} from "../lib/rebuild-data";
+import { OFFLINE_RECORD } from "./27-offline-rebuild";
 import {
 	parseOutput,
 	probeSource,
@@ -241,9 +247,16 @@ export const REQUIREMENTS: Requirement[] = [
 		expected:
 			"zig build --system <deps folder> from the two verified tarballs builds the library in a clean root with the network off.",
 		check: "automated",
-		pending:
-			"Needs a Zig build in the clean-root reference and candidate builds of this checkbox.",
-		evidence: "",
+		holds: (r) => {
+			const o = r.offline_rebuild as Row | undefined;
+			return (
+				o?.status === "rebuilt" &&
+				o.network_denied === true &&
+				o.public_symbols_equal === true &&
+				o.headers_equal === true
+			);
+		},
+		evidence: `offline_rebuild (summary of ${OFFLINE_RECORD})`,
 	},
 	{
 		key: "version.build-audit",
@@ -269,6 +282,33 @@ export const REQUIREMENTS: Requirement[] = [
 
 function fixtureText(record: Row): string {
 	return `libghostty-vt ${record.version} release files at ${record.release_dir}, pinned in rebuild/reference.json.`;
+}
+
+/**
+ * The summary of the offline rebuild record (27-offline-rebuild.ts) that the
+ * official record carries, with the digest of the record it summarizes. A
+ * missing record leaves the summary out, so deps.offline-rebuild fails.
+ */
+export function offlineSummary(text: string | null): Row | undefined {
+	if (text === null) return undefined;
+	const o = JSON.parse(text) as Row;
+	const denial = o.network_denial as Row;
+	const comparison = o.comparison as Row;
+	const byArch = (comparison.symbols as Row).by_arch as Record<
+		string,
+		{ public_equal: boolean }
+	>;
+	return {
+		headers_equal: comparison.headers_equal === true,
+		network_denied:
+			(denial.curl_inside as Row).exit !== 0 &&
+			(denial.zig_fetch_inside as Row).exit !== 0,
+		public_symbols_equal: Object.values(byArch).every((a) => a.public_equal),
+		record: OFFLINE_RECORD,
+		sha256: sha256(text),
+		status: o.status,
+		version: o.version,
+	};
 }
 
 /** One acceptance row per requirement; a proof that does not hold in the record fails. */
@@ -334,6 +374,11 @@ function main(): void {
 		release_dir: pin.release_dir,
 		version_probe: probe,
 	};
+	const offlinePath = join(REPO_ROOT, OFFLINE_RECORD);
+	const offline = offlineSummary(
+		existsSync(offlinePath) ? readFileSync(offlinePath, "utf8") : null,
+	);
+	if (offline) record.offline_rebuild = offline;
 	record.archives_without_license = archivesWithoutLicense(record);
 	const rows = ofdRows(record);
 	const stale = writeOrCheck(

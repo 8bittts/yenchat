@@ -1,0 +1,558 @@
+// The clean-root builder's data (`_docs/16-rebuild.md` → Clean-root builds and
+// maps): the declared-inputs manifest, the check that refuses an undeclared
+// input, the root layout and its environment, and the listings of the
+// operator's build caches taken before and after a build.
+//
+// A root is one folder outside every checkout with its own HOME, TMPDIR, Zig
+// caches, DerivedData, Swift package cache, module cache and output folder.
+// The shapes follow the budget harness (`82-budget-build.ts`), which builds the
+// same commit with the same environment and the same xcodebuild shim.
+
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, relative, sep } from "node:path";
+import { sha256 } from "../../lib/rebuild-data";
+
+export const BUILD_DIR = "rebuild/build";
+export const DECLARED_INPUTS = `${BUILD_DIR}/declared-inputs.json`;
+
+/** One declared file input: what it is, where the build reads it, and its digest. */
+export interface DeclaredFile {
+	name: string;
+	role:
+		| "engine-archive"
+		| "zmx-archive"
+		| "release-record"
+		| "vendored"
+		| "sparkle-key";
+	sha256: string;
+}
+
+/** Everything a clean root may read besides the toolchains and the network fetches it names. */
+export interface DeclaredInputs {
+	schema: 1;
+	app_commit: string;
+	engine: { commit: string; archive_sha256: string };
+	zmx: { commit: string; archive_sha256: string; build_input_id: string };
+	release_record: { commit: string; path: string; sha256: string };
+	toolchain: { zig: string; xcode_build: string; sdk_build: string };
+	files: DeclaredFile[];
+	/** Packages the build fetches over the network, by their pinned hash. */
+	fetched: { zig_packages: string; swift_packages: string };
+}
+
+export interface ReferencePins {
+	app: { commit: string };
+	engine: { commit: string; source_archive_sha256: string };
+	release: { record_commit: string; record_path: string };
+	toolchain: {
+		zig: { version: string };
+		xcode: { build: string };
+		sdk: { build: string };
+	};
+	vendors: Record<string, Record<string, string>>;
+}
+
+/** The archive file names the builder looks for in its inputs folder. */
+export const ARCHIVE_NAMES = {
+	engine: "engine.tar.gz",
+	zmx: "zmx.tar.gz",
+} as const;
+
+/**
+ * The manifest from the reference pins, the release record's digest and the
+ * vendored files (path relative to the vendor folder, digest). Each pinned
+ * vendored binary must carry its pinned digest.
+ */
+export function declaredInputsFrom(
+	ref: ReferencePins,
+	releaseRecordSha256: string,
+	vendored: { path: string; sha256: string }[],
+	sparkleKeySha256: string,
+): DeclaredInputs {
+	const zmx = ref.vendors.zmx ?? {};
+	for (const [path, expected] of pinnedVendorDigests(ref)) {
+		const found = vendored.find((v) => v.path === path);
+		if (found?.sha256 !== expected)
+			throw new Error(
+				`vendored ${path} does not carry its pinned digest from rebuild/reference.json`,
+			);
+	}
+	const files: DeclaredFile[] = [
+		{
+			name: ARCHIVE_NAMES.engine,
+			role: "engine-archive",
+			sha256: ref.engine.source_archive_sha256,
+		},
+		{
+			name: ARCHIVE_NAMES.zmx,
+			role: "zmx-archive",
+			sha256: String(zmx.source_tarball_sha256),
+		},
+		{
+			name: ref.release.record_path,
+			role: "release-record",
+			sha256: releaseRecordSha256,
+		},
+		{ name: "SUPublicEDKey", role: "sparkle-key", sha256: sparkleKeySha256 },
+		...vendored.map((v) => ({
+			name: `vendor/${v.path}`,
+			role: "vendored" as const,
+			sha256: v.sha256,
+		})),
+	];
+	return {
+		schema: 1,
+		app_commit: ref.app.commit,
+		engine: {
+			commit: ref.engine.commit,
+			archive_sha256: ref.engine.source_archive_sha256,
+		},
+		zmx: {
+			commit: String(zmx.source_commit),
+			archive_sha256: String(zmx.source_tarball_sha256),
+			build_input_id: String(zmx.build_input_id),
+		},
+		release_record: {
+			commit: ref.release.record_commit,
+			path: ref.release.record_path,
+			sha256: releaseRecordSha256,
+		},
+		toolchain: {
+			zig: ref.toolchain.zig.version,
+			xcode_build: ref.toolchain.xcode.build,
+			sdk_build: ref.toolchain.sdk.build,
+		},
+		files: files.sort((a, b) => a.name.localeCompare(b.name)),
+		fetched: {
+			zig_packages:
+				"the engine's build.zig.zon at the engine pin, each package by its hash (rebuild/reference.json engine.dependencies)",
+			swift_packages:
+				"Package.resolved at the app commit (Sparkle at the pinned revision)",
+		},
+	};
+}
+
+/** The vendored binaries rebuild/reference.json pins, by path under the vendor folder. */
+export function pinnedVendorDigests(ref: ReferencePins): [string, string][] {
+	const out: [string, string][] = [];
+	const files: [string, string, string][] = [
+		["btop", "btop/btop", "output_sha256"],
+		["fastfetch", "fastfetch/fastfetch", "output_sha256"],
+		["fd", "fd/fd", "output_sha256"],
+		["lazygit", "lazygit/lazygit", "output_sha256"],
+		["ripgrep", "ripgrep/rg", "output_sha256"],
+		["yazi", "yazi/yazi", "output_sha256"],
+		["yazi", "yazi/ya", "companion_output_sha256"],
+		["zmx", "zmx/zmx", "output_sha256"],
+	];
+	for (const [vendor, path, field] of files) {
+		const digest = ref.vendors[vendor]?.[field];
+		if (!digest) throw new Error(`rebuild/reference.json pins no ${path}`);
+		out.push([path, digest]);
+	}
+	return out;
+}
+
+/** A provided input: a name in the manifest's terms and the digest of its bytes. */
+export interface ProvidedInput {
+	name: string;
+	sha256: string;
+}
+
+/**
+ * Compare the inputs a root was given with the manifest. Every provided input
+ * must be declared with the same digest, and every declared input must be
+ * provided. Returns one sentence per finding; none means the set is exact.
+ */
+export function inputFindings(
+	declared: DeclaredInputs,
+	provided: ProvidedInput[],
+): string[] {
+	const findings: string[] = [];
+	const byName = new Map(declared.files.map((f) => [f.name, f]));
+	const seen = new Set<string>();
+	for (const input of provided) {
+		seen.add(input.name);
+		const spec = byName.get(input.name);
+		if (!spec) findings.push(`undeclared input ${input.name}`);
+		else if (spec.sha256 !== input.sha256)
+			findings.push(
+				`input ${input.name} has digest ${input.sha256}, the manifest declares ${spec.sha256}`,
+			);
+	}
+	for (const name of byName.keys())
+		if (!seen.has(name))
+			findings.push(`declared input ${name} was not provided`);
+	if (provided.length === 0) findings.push("no input was provided");
+	return findings;
+}
+
+/** Every regular file under a folder, as a path relative to it and its digest. */
+export function digestTree(dir: string): ProvidedInput[] {
+	const out: ProvidedInput[] = [];
+	const walk = (rel: string) => {
+		for (const name of readdirSync(join(dir, rel)).sort()) {
+			const child = rel ? `${rel}/${name}` : name;
+			const st = lstatSync(join(dir, child));
+			if (st.isDirectory()) walk(child);
+			else if (st.isFile())
+				out.push({
+					name: child,
+					sha256: sha256(readFileSync(join(dir, child))),
+				});
+			else throw new Error(`${child}: an input is neither a file nor a folder`);
+		}
+	};
+	walk("");
+	return out;
+}
+
+// ---------------------------------------------------------------- root layout
+
+export interface RootLayout {
+	root: string;
+	src: string;
+	home: string;
+	tmp: string;
+	shim: string;
+	logs: string;
+	out: string;
+	zmx: string;
+}
+
+/** The file a builder writes into each root it creates; removal requires it. */
+export const ROOT_MARKER = ".yen-clean-root";
+
+/** The root folder for one name inside a work folder. */
+export function rootIn(work: string, name: string): string {
+	if (!/^[a-z]$/.test(name)) throw new Error("a root name is one letter");
+	return join(work, `root-${name}`);
+}
+
+function markerText(name: string): string {
+	return `clean-root ${name}\n`;
+}
+
+/** Create the root inside the work folder and write its marker; the root must not exist. */
+export function createRoot(work: string, name: string): string {
+	const root = rootIn(realpathSync(work), name);
+	if (existsSync(root)) throw new Error(`${root} already exists`);
+	mkdirSync(root);
+	writeFileSync(join(root, ROOT_MARKER), markerText(name));
+	return root;
+}
+
+/**
+ * Why a folder must not be removed as the named root: it is not directly in
+ * the work folder, it is a symlink or not a folder, or it lacks the marker
+ * the builder wrote. An empty list means it may be removed.
+ */
+export function removalRefusals(
+	work: string,
+	name: string,
+	root: string,
+): string[] {
+	if (!existsSync(work)) return ["the work folder does not exist"];
+	let st: ReturnType<typeof lstatSync>;
+	try {
+		st = lstatSync(root);
+	} catch {
+		return ["the root does not exist"];
+	}
+	const out: string[] = [];
+	if (root !== rootIn(realpathSync(work), name))
+		out.push(
+			`the root is not ${`root-${name}`} directly inside the work folder`,
+		);
+	if (st.isSymbolicLink()) out.push("the root is a symlink");
+	else if (!st.isDirectory()) out.push("the root is not a folder");
+	const marker = join(root, ROOT_MARKER);
+	const ok =
+		!st.isSymbolicLink() &&
+		existsSync(marker) &&
+		lstatSync(marker).isFile() &&
+		readFileSync(marker, "utf8") === markerText(name);
+	if (!ok) out.push(`the root holds no ${ROOT_MARKER} marker for ${name}`);
+	return out;
+}
+
+/** Remove a root this builder created, after removalRefusals finds nothing. */
+export function removeRoot(work: string, name: string, root: string): void {
+	const refusals = removalRefusals(work, name, root);
+	if (refusals.length > 0) throw new Error(refusals.join("; "));
+	rmSync(root, { recursive: true, force: true });
+}
+
+export function layoutOf(root: string): RootLayout {
+	return {
+		root,
+		src: join(root, "src"),
+		home: join(root, "home"),
+		tmp: join(root, "tmp"),
+		shim: join(root, "shim"),
+		logs: join(root, "logs"),
+		out: join(root, "out"),
+		zmx: join(root, "zmx"),
+	};
+}
+
+function inside(child: string, parent: string): boolean {
+	const rel = relative(parent, child);
+	return rel === "" || (!rel.startsWith("..") && !rel.startsWith(sep));
+}
+
+/**
+ * A root must be a new or empty folder that is neither inside nor around any
+ * checkout, the home folder or another root.
+ */
+export function rootLocationFindings(
+	root: string,
+	forbidden: { label: string; path: string }[],
+): string[] {
+	const findings: string[] = [];
+	if (existsSync(root) && readdirSync(root).length > 0)
+		findings.push("the root folder is not empty");
+	const real = existsSync(root) ? realpathSync(root) : root;
+	for (const f of forbidden) {
+		if (inside(real, f.path) || inside(root, f.path))
+			findings.push(`the root is inside ${f.label}`);
+		else if (inside(f.path, real) || inside(f.path, root))
+			findings.push(`the root contains ${f.label}`);
+	}
+	return findings;
+}
+
+/** The environment variable names a root build sets; values are never recorded. */
+export const ENV_NAMES = [
+	"CFFIXED_USER_HOME",
+	"HOME",
+	"LANG",
+	"NODE_ENV",
+	"PATH",
+	"SHELL",
+	"TMPDIR",
+	"YEN_PREBUILD_COMPONENT_GATE_MODE",
+	"YEN_ZIP_NOTIFY",
+] as const;
+
+/**
+ * The build environment: the root's HOME and TMPDIR, no operator variable.
+ * `zig build` starts xcodebuild with PATH alone, so HOME would fall back to
+ * the account's home and its DerivedData; the shim pins the root's home.
+ */
+export function rootEnv(layout: RootLayout, zigDir: string): NodeJS.ProcessEnv {
+	for (const d of [layout.shim, layout.tmp, layout.home])
+		mkdirSync(d, { recursive: true });
+	writeFileSync(
+		join(layout.shim, "xcodebuild"),
+		`#!/bin/bash\nexport HOME=${JSON.stringify(layout.home)} CFFIXED_USER_HOME=${JSON.stringify(layout.home)} TMPDIR=${JSON.stringify(`${layout.tmp}/`)}\nexec /usr/bin/xcodebuild "$@"\n`,
+		{ mode: 0o755 },
+	);
+	const env: NodeJS.ProcessEnv = {
+		CFFIXED_USER_HOME: layout.home,
+		HOME: layout.home,
+		LANG: "en_US.UTF-8",
+		NODE_ENV: "production",
+		PATH: [
+			layout.shim,
+			zigDir,
+			dirname(process.execPath),
+			"/opt/homebrew/bin",
+			"/usr/bin",
+			"/bin",
+			"/usr/sbin",
+			"/sbin",
+		].join(":"),
+		SHELL: "/bin/bash",
+		TMPDIR: `${layout.tmp}/`,
+		YEN_PREBUILD_COMPONENT_GATE_MODE: "off",
+		YEN_ZIP_NOTIFY: "off",
+	};
+	const names = Object.keys(env).sort();
+	if (names.join(",") !== [...ENV_NAMES].join(","))
+		throw new Error("the root environment and ENV_NAMES disagree");
+	return env;
+}
+
+// ---------------------------------------------------------------- operator caches
+
+/** One top-level entry of a watched location: names stay in scratch, counts are recorded. */
+export interface EntrySummary {
+	files: number;
+	bytes: number;
+	newest_ms: number;
+}
+
+export type LocationListing = Map<string, EntrySummary>;
+
+/** The operator's build caches and checkouts a root build must not read or write. */
+export function watchedLocations(
+	canonical: string,
+	worktree: string,
+	userCacheDir: string,
+): { label: string; path: string; names: NameRule }[] {
+	const home = homedir();
+	return [
+		{
+			label: "operator DerivedData",
+			path: join(home, "Library/Developer/Xcode/DerivedData"),
+			names: "yen",
+		},
+		{
+			label: "operator Zig global cache",
+			path: join(home, ".cache/zig"),
+			names: "none",
+		},
+		{
+			label: "operator Swift package cache",
+			path: join(home, "Library/Caches/org.swift.swiftpm"),
+			names: "none",
+		},
+		{
+			label: "operator Swift package configuration",
+			path: join(home, "Library/org.swift.swiftpm"),
+			names: "none",
+		},
+		{
+			label: "operator Xcode caches",
+			path: join(home, "Library/Caches/com.apple.dt.Xcode"),
+			names: "none",
+		},
+		{
+			label: "canonical engine mirror",
+			path: join(canonical, "yen-terminal/ghostty"),
+			names: "all",
+		},
+		{
+			label: "canonical vendored tools",
+			path: join(canonical, "yen-terminal/customizations/vendor"),
+			names: "all",
+		},
+		{
+			label: "worktree engine mirror",
+			path: join(worktree, "yen-terminal/ghostty"),
+			names: "all",
+		},
+		{ label: "per-user cache folder", path: userCacheDir, names: "tool" },
+	];
+}
+
+function summarize(path: string): EntrySummary {
+	const s: EntrySummary = { files: 0, bytes: 0, newest_ms: 0 };
+	const visit = (p: string) => {
+		let st: ReturnType<typeof lstatSync>;
+		try {
+			st = lstatSync(p);
+		} catch {
+			return;
+		}
+		s.newest_ms = Math.max(s.newest_ms, st.mtimeMs);
+		if (st.isDirectory()) {
+			let names: string[] = [];
+			try {
+				names = readdirSync(p);
+			} catch {
+				return;
+			}
+			for (const n of names) visit(join(p, n));
+		} else {
+			s.files++;
+			s.bytes += st.size;
+		}
+	};
+	visit(path);
+	return s;
+}
+
+/** Per top-level entry of a location: files, bytes and newest modification time. */
+export function listLocation(path: string): LocationListing | null {
+	if (!existsSync(path)) return null;
+	const out: LocationListing = new Map();
+	for (const name of readdirSync(path).sort())
+		out.set(name, summarize(join(path, name)));
+	return out;
+}
+
+/** The entries added, removed or changed between two listings. */
+export function listingChanges(
+	before: LocationListing | null,
+	after: LocationListing | null,
+): { added: string[]; removed: string[]; changed: string[] } {
+	const b = before ?? new Map();
+	const a = after ?? new Map();
+	const added = [...a.keys()].filter((k) => !b.has(k));
+	const removed = [...b.keys()].filter((k) => !a.has(k));
+	const changed = [...a.keys()].filter((k) => {
+		const x = b.get(k);
+		const y = a.get(k);
+		return (
+			x &&
+			y &&
+			(x.files !== y.files ||
+				x.bytes !== y.bytes ||
+				x.newest_ms !== y.newest_ms)
+		);
+	});
+	return { added, removed, changed };
+}
+
+/** Which entry names of a location a committed record may hold. */
+export type NameRule = "tool" | "yen" | "all" | "none";
+
+/**
+ * Files under the given entries of a location written at or after `sinceMs`,
+ * and how many of them hold one of the needles (the root's path spellings).
+ * A change no written file attributes to the root came from another process
+ * on the shared Mac; the record keeps both counts.
+ */
+export function attributeChanges(
+	location: string,
+	entries: string[],
+	sinceMs: number,
+	needles: string[],
+): { written_files: number; files_naming_root: number } {
+	let written = 0;
+	let naming = 0;
+	const bufs = needles.map((n) => Buffer.from(n));
+	const visit = (p: string) => {
+		let st: ReturnType<typeof lstatSync>;
+		try {
+			st = lstatSync(p);
+		} catch {
+			return;
+		}
+		if (st.isDirectory()) {
+			for (const n of readdirSync(p)) visit(join(p, n));
+			return;
+		}
+		if (!st.isFile() || st.mtimeMs < sinceMs) return;
+		written++;
+		if (st.size > 256 * 1024 * 1024) return;
+		const data = readFileSync(p);
+		if (bufs.some((b) => data.includes(b))) naming++;
+	};
+	for (const e of entries) visit(join(location, e));
+	return { written_files: written, files_naming_root: naming };
+}
+
+/** Developer-tool folders of the per-user cache folder, whose names may be recorded. */
+export const TOOL_FOLDER =
+	/^(com\.apple\.(DeveloperTools|dt\.[\w.-]+|xcodebuild|ibtool[\w.-]*|actool|swift[\w.-]*)|org\.llvm\.clang[\w.-]*|org\.swift\.[\w.-]+|clang|swift[\w.-]*)$/;
+
+/** A name that may appear in a committed record for a location's naming rule. */
+export function recordableName(name: string, rule: NameRule): boolean {
+	if (rule === "none") return false;
+	if (rule === "tool") return TOOL_FOLDER.test(name);
+	if (rule === "yen") return /^YEN-[a-z]+$/.test(name);
+	return /^[\w.-]+$/.test(name);
+}

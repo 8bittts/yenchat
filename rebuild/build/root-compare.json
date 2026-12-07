@@ -1,0 +1,41 @@
+{
+	"differing": [
+		{
+			"kind": "macho",
+			"path": "Contents/MacOS/yen",
+			"why": "embeds its own root's absolute path"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+			"why": "embeds its own root's absolute path"
+		},
+		{
+			"kind": "file",
+			"path": "Contents/Resources/Assets.car",
+			"why": "content differs"
+		},
+		{
+			"kind": "file",
+			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
+			"why": "content differs"
+		}
+	],
+	"equal": 266,
+	"evidence": "executed",
+	"files_compared": 270,
+	"method": "Each root's bundle is recorded before the root is removed: each Mach-O file by the digest of a scratch copy after codesign --remove-signature, with its UUIDs; each _CodeSignature/CodeResources is set aside; every other file by its digest, and a property list also as JSON, so a differing one names its keys.",
+	"paths": 484,
+	"signature_files": [
+		"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature/CodeResources",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature/CodeResources",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature/CodeResources",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources",
+		"Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature/CodeResources",
+		"Contents/_CodeSignature/CodeResources"
+	],
+	"zmx": {
+		"equal": false,
+		"why": "differs, and neither copy holds its root's path"
+	}
+}

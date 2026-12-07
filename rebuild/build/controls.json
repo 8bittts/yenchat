@@ -1,0 +1,70 @@
+{
+	"baseline_reasons": [],
+	"controls": [
+		{
+			"build": null,
+			"change": "a file the declared resource list does not hold is added to the bundle",
+			"expected": "undeclared-resource",
+			"name": "undeclared-resource",
+			"reasons": [
+				"undeclared-resource"
+			]
+		},
+		{
+			"build": null,
+			"change": "the embedded Sparkle binary is replaced by the copy of another Sparkle version that tools/sparkle holds",
+			"expected": "link-map-uuid",
+			"name": "stale-framework",
+			"reasons": [
+				"link-map-uuid"
+			]
+		},
+		{
+			"build": null,
+			"change": "the engine header the app compiles against is replaced by the libghostty-vt header of the offline rebuild",
+			"expected": "foreign-header",
+			"name": "header-from-other-build",
+			"reasons": [
+				"foreign-header",
+				"stale-product"
+			]
+		},
+		{
+			"build": null,
+			"change": "a symlink to the other root's output folder is added under the build products",
+			"expected": "symlink-leaves-root",
+			"name": "symlink-into-other-root",
+			"reasons": [
+				"symlink-leaves-root"
+			]
+		},
+		{
+			"build": "BUILD COMPLETE (local)",
+			"change": "an overlay Swift file is added and built, then removed from the overlays and built again with build-release.sh --local",
+			"expected": "stale-source",
+			"name": "removed-source",
+			"reasons": [
+				"stale-product",
+				"stale-source"
+			]
+		},
+		{
+			"build": "** BUILD SUCCEEDED **",
+			"change": "an incremental xcodebuild of the YEN target sets HEADER_SEARCH_PATHS to a folder in the other root",
+			"expected": "search-path",
+			"name": "build-setting-names-other-root",
+			"reasons": [
+				"absolute-path",
+				"search-path",
+				"stale-product"
+			]
+		}
+	],
+	"evidence": "executed",
+	"removed_source": {
+		"added_build": "BUILD COMPLETE (local)",
+		"compiled_after_add": true,
+		"compiled_after_remove": true,
+		"mirror_keeps_file": true
+	}
+}

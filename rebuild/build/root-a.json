@@ -1,0 +1,202 @@
+{
+	"declared_inputs_sha256": "bdbd9e8f310bd86f28aeac7528f30984cafa80f2da616eaf42ba015b55691802",
+	"deviations": [
+		"build-release.sh runs with --build-only: no Developer ID signature, notarization, DMG or upload; the build signs ad hoc, as the documented local build does.",
+		"build-release.sh runs with --skip-vendor: the vendor gate (14-vendor.sh --check) is a vendor-update script; the builder instead requires every vendored file to carry its declared digest.",
+		"YEN_PREBUILD_COMPONENT_GATE_MODE=off: the pre-build component gate runs native tests that launch a test host, which this harness may not do on a shared Mac.",
+		"tools/sparkle/bin/generate_keys prints the SUPublicEDKey the released Info.plist carries, because the root's HOME has no keychain; the build's key checks still compare the app against it.",
+		"zmx builds in the root, not at the fixed path 48-vendor-zmx.sh uses for a reproducible digest, so its output digest is recorded, not compared with the pin; the app bundles the pinned vendored zmx, as the release does.",
+		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script."
+	],
+	"disk": {
+		"free_after_kb": 31616040,
+		"free_before_kb": 16931364,
+		"root_kb": 5660104
+	},
+	"env_names": [
+		"CFFIXED_USER_HOME",
+		"HOME",
+		"LANG",
+		"NODE_ENV",
+		"PATH",
+		"SHELL",
+		"TMPDIR",
+		"YEN_PREBUILD_COMPONENT_GATE_MODE",
+		"YEN_ZIP_NOTIFY"
+	],
+	"evidence": "executed",
+	"isolation": [
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 293,
+			"entries_before": 293,
+			"files_naming_root": 0,
+			"location": "operator DerivedData",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 1,
+			"entries_after": 6,
+			"entries_before": 6,
+			"files_naming_root": 0,
+			"location": "operator Zig global cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 1
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "operator Swift package cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 2,
+			"entries_before": 2,
+			"files_naming_root": 0,
+			"location": "operator Swift package configuration",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 5,
+			"entries_before": 5,
+			"files_naming_root": 0,
+			"location": "operator Xcode caches",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "canonical engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "canonical vendored tools",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "worktree engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 6,
+			"entries_after": 633,
+			"entries_before": 633,
+			"files_naming_root": 0,
+			"location": "per-user cache folder",
+			"named_changes": [
+				"com.apple.DeveloperTools",
+				"com.apple.dt.AssetCatalogAgent-AssetRuntime",
+				"org.llvm.clang"
+			],
+			"present": true,
+			"removed": 0,
+			"written_files": 13
+		}
+	],
+	"isolation_failures": [],
+	"name": "a",
+	"steps": [
+		{
+			"marker": "HEAD=44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+			"product": null,
+			"sha256": null,
+			"step": "source"
+		},
+		{
+			"marker": "inputs=19 findings=0",
+			"product": null,
+			"sha256": null,
+			"step": "inputs"
+		},
+		{
+			"marker": "MIRROR_READY",
+			"product": null,
+			"sha256": null,
+			"step": "mirror"
+		},
+		{
+			"marker": "exit=0",
+			"product": null,
+			"sha256": null,
+			"step": "engine-fetch"
+		},
+		{
+			"marker": "BUILD COMPLETE (build-only)",
+			"product": "src/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
+			"sha256": "e9544e123bdd5f9ac9e098307a81dfef7bcd60c3b1db5c088830d5b4cb98f6ab",
+			"step": "app-build"
+		},
+		{
+			"marker": "ZMX_PATCHED",
+			"product": null,
+			"sha256": null,
+			"step": "zmx-patch"
+		},
+		{
+			"marker": "exit=0",
+			"product": null,
+			"sha256": null,
+			"step": "zmx-fetch"
+		},
+		{
+			"marker": "exit=0",
+			"product": "zmx/zmx-89bced5a36a3d10baabeeb30582bf1776671ea40/out-arm64/bin/zmx",
+			"sha256": "e9d0af164d7e5a6571a6373f480bdc68775a517550e26e279dceeae816cb45bf",
+			"step": "zmx-build"
+		}
+	],
+	"toolchain": {
+		"sdk_build": "26B118",
+		"sdk_version": "27.2",
+		"swift": "swiftlang-6.4.2.1.9",
+		"xcode_build": "27B52",
+		"zig": "0.17.0"
+	},
+	"unredirectable": "per-user cache folder"
+}
