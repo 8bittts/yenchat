@@ -1569,15 +1569,21 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 #### Comparison
 
 `scripts/rebuild/57-host-bundle.ts --snapshot --work <folder>` records the host ReleaseLocal bundle and the reference bundle `yen-terminal/ghostty/zig-out/YEN.app` into `rebuild/tracked/bundle-snapshot.json`; property lists keep one digest per key, so no value is committed.
+The snapshot names the commit each bundle was built at (`built_at`, read from `YENCommit`).
+A bundled source that changes later is not in the snapshot until the host is built and recorded again, so a statement about the current sources needs a snapshot whose host commit holds them.
 `57 --check` compares the two path by path offline and writes one `HBN` row per path with its `BND` row and host mechanism.
-A path in one bundle only, a changed type and changed bytes are differences, except under four rules:
+A path in one bundle only, a changed type and changed bytes are differences, except under five rules:
 
 - `signature`: a `_CodeSignature/CodeResources` counts by presence only.
 - `macho-signature`: a Mach-O file is compared without its signature and with each slice's `__LINKEDIT` vmsize zeroed, because `codesign --remove-signature` keeps the size the removed signature needed.
+- `macho-structure`: a thin Mach-O file whose bytes still differ is compared by its section names, the strings of its literal sections (C strings, Objective-C class, method and type names, Swift reflection names), its exported and imported symbol names and its linked libraries.
+  It settles the app executable and the dock tile plug-in, which cannot be byte-equal: each holds the paths of its checkout and its build folder in its debug map, and two host builds of the same sources in one folder differ in the app executable's Objective-C stub order and UUID (measured: 1,051 bytes in `__objc_stubs`, one in `__stubs` and the 16 of the UUID; the plug-in was byte-equal).
+  The rule does not compare code bytes or layout; `56 --check` compares the compiled sources per target and the linked libraries with the reference build.
 - `asset-catalog-time`: `assetutil --info` without its `Timestamp` and without the name and digest of each app-icon rendition, which a second export of the same icon renews (measured: seven renditions).
-- `app-intents-order`: App Intents metadata as JSON with keys and array elements sorted.
+- `app-intents-order`: App Intents metadata, and no other file, as JSON with keys and array elements sorted.
 
 Every remaining difference needs a cause in `rebuild/tracked/bundle-differences.json`; a difference without one, an empty cause and a cause that matches nothing fail.
+A recorded difference accepts any content of its file, so none may name a Mach-O file (`tests/219-rebuild-host-bundle.test.ts`).
 The snapshot also runs `verify_bundle_required_resources` on the host bundle and on an APFS clone without `terminfo`, which must fail on that class; the clone is unregistered and removed.
 
 `54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
