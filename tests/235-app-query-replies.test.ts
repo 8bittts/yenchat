@@ -21,6 +21,7 @@ import {
 	LEFT_OUT,
 	outcomeOf,
 	outcomeProblems,
+	privacyText,
 	QUERIES,
 	type Query,
 	queriesDigest,
@@ -252,6 +253,33 @@ describe("the reader and the grammar", () => {
 			outcomeProblems(da1, { class: "unmatched", bytes: 9, raw: one }),
 		).toEqual(bad);
 		expect(outcomeProblems(da1, null)).toEqual(["da1: no outcome"]);
+	});
+
+	test("the text a privacy scan reads holds every reply as bytes", () => {
+		const text = privacyText("RECORD", {
+			xtversion: { replies: [hex(`${E}P>|name 1.0${ST}`)] },
+			da1: { replies: [hex(`${E}[?62c`), hex(`${E}[?1c`)] },
+			da3: { replies: [] },
+			"dsr-status": { class: "unmatched", bytes: 4 },
+			broken: { replies: ["zz", 7] },
+			none: null,
+		});
+		expect(text.split("\n")).toEqual([
+			"RECORD",
+			`${E}P>|name 1.0${ST}`,
+			`${E}[?62c`,
+			`${E}[?1c`,
+		]);
+		expect(privacyText("RECORD", undefined)).toBe("RECORD");
+		// Both writers of a reply record scan that text, not the record alone.
+		for (const [file, call] of [
+			[
+				"scripts/rebuild/28-guest-run.ts",
+				"privacyText(record, replies?.replies.outcomes)",
+			],
+			["scripts/rebuild/96-app-replies.ts", "privacyText(record, outcomes)"],
+		] as const)
+			expect(readFileSync(join(REPO, file), "utf8")).toContain(call);
 	});
 
 	test("the fragment refuses an unsafe folder, a wait out of range and a query name that is not a plain word", () => {

@@ -1494,7 +1494,8 @@ The script compiles the driver of `76-vt-replay.ts` against each release and rep
 All 370 states and all 672 key cells are equal across the two releases, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 370 runs.
 No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
 The known differences of the replay, `VTC-b3210e27a30e` and `VTC-7e87c995ddfc`, are the same in 1.0.1 and 1.0.2, so no release the script found closes either one.
-An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95` and this rehearsal.
+An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct` and this rehearsal.
+`77 --check` fails when the record's rerun list is not the list in `scripts/rebuild/lib/vt-update-record.ts`, and `tests/230` fails when a numbered script reads the pin and the list does not name it.
 
 Without `--run` the script checks `rebuild/vt-update/rehearsal.json` offline and writes the `vt-update` (`VUR`) rows, one per finding.
 It fails on a pinned side that is not the release `yen-vt/vt-inputs.json` names, an unverified archive, a version whose suite did not run or has a failure the record does not list, a header change the record does not list, and a changed package file the record does not list.
@@ -1962,6 +1963,7 @@ Each difference between the direct pane and sessions off, and between sessions o
 What the records show:
 
 - With sessions on every reply equals the reply with sessions off: no reply is doubled or changed, so zmx adds no answer of its own.
+  The sessions-on record names the zmx daemon among the app's processes and the sessions-off record names none, so the two records differ in what they claim to differ in.
 - 17 queries are equal on all three sides, among them XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags and the Kitty graphics query.
 - 10 differ between the direct pane and the release:
 
@@ -1983,13 +1985,17 @@ The three findings are gaps of the direct pane, and their `AQR` rows say what cl
 `96-app-replies.ts` fails, with or without `--check`, on:
 
 - A reference record that is not the pinned 1.313 release or not the probe's sessions preference, or a record made with another query list or fragment.
+- A sessions-on record whose process tree names no zmx daemon, a sessions-off record whose tree names one, or a tree with no pane shell.
 - A query with no line in a record, a name outside the list, or a reply that does not match its grammar.
-- A direct record made from other package sources than the tree's or with another probe test.
-- A private token, a difference with no cause or two, and a cause that explains no difference or another count than it names.
+- A direct record made from other package sources than the tree's, with another library archive than `yen-vt/vt-inputs.json` pins, or with another probe test.
+- A private token in a record or inside a reply's bytes, a difference with no cause or two, and a cause that explains no difference or another count than it names.
+
+A record holds each reply as hex, so the privacy scan of `28-guest-run.ts` and of `96-app-replies.ts` reads the decoded replies as well as the record text.
+A change to a Swift source of `yen-vt` or to the library pin makes `96 --check` fail until `96 --direct` runs again.
 
 `tests/235-app-query-replies.test.ts` runs the fragment against a fake tty from zsh's `zpty` module, with prompt, late, doubled, malformed and missing replies, and breaks each rule above on a fixture.
 `VRO-app-stream-handler` keeps `pending`, because the candidate app does not exist yet; it needs the same probe once the tracked host adopts `yen-vt`.
-The window grid and the appearance were not varied, no query ran while a program held the alternate screen, and each reference probe ran once.
+The records hold one window grid and one appearance, no query runs while a program holds the alternate screen, and each reference record is one run.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-off --run-id ar-replies-off --work <scratch> --forbid <ssh-user>,<host>

@@ -39,6 +39,7 @@ import {
 } from "./93-vt-pane-run";
 import {
 	fragmentDigest,
+	privacyText,
 	QUERIES,
 	queriesDigest,
 	READER_WAITS,
@@ -158,7 +159,7 @@ function direct(): void {
 		test: { exit: ran.status, passed: 1, suite: PROBE_SUITE },
 		timing_claims: "none",
 	});
-	const findings = privateTokenFindings(record, {
+	const findings = privateTokenFindings(privacyText(record, outcomes), {
 		privacy: machinePrivacyContext(),
 		forbid: forbidFromArgs(),
 	});

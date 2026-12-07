@@ -337,6 +337,23 @@ export function outcomeProblems(query: Query, outcome: unknown): string[] {
 }
 
 /**
+ * The text a privacy scan of a record must read: the record, then each of its
+ * replies as bytes. A record holds a reply as hex, so a scan of the record
+ * alone cannot see a name inside one.
+ */
+export function privacyText(record: string, outcomes: unknown): string {
+	const lines = [record];
+	for (const o of Object.values((outcomes ?? {}) as Record<string, unknown>)) {
+		const replies = (o as { replies?: unknown } | null)?.replies;
+		if (!Array.isArray(replies)) continue;
+		for (const r of replies)
+			if (typeof r === "string" && /^(?:[0-9a-f]{2})+$/.test(r))
+				lines.push(latin1(r));
+	}
+	return lines.join("\n");
+}
+
+/**
  * Read the fragment's `replies.txt` into one outcome per query. Fails on a
  * line of another shape, an unknown or repeated name, or a query with no line.
  */

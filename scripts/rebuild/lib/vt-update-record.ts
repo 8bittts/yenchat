@@ -314,8 +314,16 @@ export const REGENERATE: readonly string[] = [
 	"93-vt-pane-run.ts",
 	"94-vt-effect-decisions.ts --check",
 	"95-vt-pane-ledger.ts",
+	"96-app-replies.ts --direct",
 	"77-vt-update-rehearsal.ts --run",
 ];
+
+/** The record's rerun list must be the list above, so a script added to it reaches the record and its row. */
+function regenerateProblems(rec: Rehearsal): string[] {
+	return JSON.stringify(rec.regenerate) === JSON.stringify(REGENERATE)
+		? []
+		: ["the record's rerun list is not the list of scripts that read the pin"];
+}
 
 /**
  * Every rule `77 --check` holds the committed record to: the pinned side is
@@ -331,6 +339,7 @@ export function rehearsalProblems(rec: Rehearsal, pin: PinInputs): string[] {
 		...headerProblems(rec),
 		...updateProblems(rec),
 		...replayProblems(rec),
+		...regenerateProblems(rec),
 	];
 }
 

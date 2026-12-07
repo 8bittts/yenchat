@@ -34,6 +34,7 @@ import {
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import { blockSwift, FIXTURE_RECORD } from "./62-fixture-home";
+import { privacyText } from "./lib/app-replies";
 import { writeChecked } from "./lib/checked-write";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
 import {
@@ -1022,10 +1023,13 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		unified_log_lines: Number(w.get("log_lines")),
 		watch_seconds: APP_PROBE_WATCH_SECONDS,
 	});
-	const findings = privateTokenFindings(record, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, result.user, result.host].filter(Boolean),
-	});
+	const findings = privateTokenFindings(
+		privacyText(record, replies?.replies.outcomes),
+		{
+			privacy: machinePrivacyContext(),
+			forbid: [...forbid, result.user, result.host].filter(Boolean),
+		},
+	);
 	if (findings.length > 0)
 		throw new Error(
 			`probe record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,

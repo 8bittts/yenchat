@@ -18,11 +18,12 @@ import {
 	type Outcome,
 	outcomeKey,
 	outcomeProblems,
+	privacyText,
 	QUERIES,
 	queriesDigest,
 } from "./app-replies";
 import { DIRECT_RECORD, probeTestSource } from "./app-replies-direct";
-import { PACKAGE_DIR, readSources } from "./vt-pane-run";
+import { INPUTS_FILE, PACKAGE_DIR, readSources } from "./vt-pane-run";
 
 export const COMPARISON_RECORD = "rebuild/vt-replies/comparison.json";
 export const ROWS_FILE = "rebuild/rows/app-query-replies.jsonl";
@@ -196,7 +197,7 @@ function sideProblems(
 	for (const name of Object.keys(outcomes))
 		if (!QUERIES.some((q) => q.name === name))
 			out.push(`${at}: ${name} is not in the query list`);
-	const findings = privateTokenFindings(s.text, {
+	const findings = privateTokenFindings(privacyText(s.text, outcomes), {
 		privacy: machinePrivacyContext(),
 		forbid,
 	});
@@ -235,12 +236,34 @@ function releaseProblems(
 	const sessions = (s.record.sessions ?? {}) as Record<string, unknown>;
 	if (sessions.value !== (side === "on" ? "1" : "0"))
 		out.push(`${s.path}: sessions ${String(sessions.value)} is not ${side}`);
+	// The preference alone does not show that the pane shell ran in a session:
+	// the app's descendants must name the zmx daemon with sessions on, and
+	// must not with sessions off.
+	const names = typeof app.tree === "string" ? app.tree.split(",") : [];
+	if (!names.includes("zsh"))
+		out.push(`${s.path}: the app's process tree names no pane shell`);
+	const daemon = names.some((n) => /^zmx(?:-|$)/.test(n));
+	if (side === "on" && !daemon)
+		out.push(`${s.path}: the app's process tree names no session daemon`);
+	if (side === "off" && daemon)
+		out.push(`${s.path}: the app's process tree names a session daemon`);
 	return out;
 }
 
-/** The direct record must come from this tree's package sources and this probe test. */
+/** The direct record must come from this tree's package sources, its pinned library archive and this probe test. */
 function directSourceProblems(root: string, s: SideRecord): string[] {
 	const out: string[] = [];
+	// The sources digest covers the Swift files only, so the pin needs its own rule.
+	const pinned = (
+		JSON.parse(readFileSync(join(root, INPUTS_FILE), "utf8")) as {
+			xcframework?: { sha256?: unknown };
+		}
+	).xcframework?.sha256;
+	const artifact = (s.record.artifact ?? {}) as Record<string, unknown>;
+	if (typeof pinned !== "string" || artifact.xcframework_sha256 !== pinned)
+		out.push(
+			`${s.path}: made with another library archive than ${INPUTS_FILE} pins`,
+		);
 	const tree = sha256(canonicalJson(readSources(root, PACKAGE_DIR)));
 	if (s.record.package_sources_sha256 !== tree)
 		out.push(`${s.path}: made from other package sources than the tree's`);
