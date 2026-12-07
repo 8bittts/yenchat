@@ -1928,3 +1928,71 @@ It also flips option-as-alt in a synthetic key table, and breaks each rule of th
 PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/76-vt-replay.ts --run --work <empty scratch dir>
 bun scripts/rebuild/76-vt-replay.ts --check
 ```
+
+### App query replies
+
+The replay cannot say what the shipped app answers, because the app answers through `src/termio/stream_handler.zig`, which the library target does not compile.
+`scripts/rebuild/96-app-replies.ts` compares the replies of the running 1.313 app with the replies of the direct VT pane instead.
+
+`scripts/rebuild/lib/app-replies.ts` declares 27 queries once, each with its bytes and a reply grammar:
+
+- XTVERSION, DA1, DA2 and DA3, the operating-status report and both cursor-position reports.
+- DECRQM for modes 2026, 2004, 1004, 1, 1049, 2027 and 2031, the color-scheme report and the Kitty keyboard flags.
+- XTGETTCAP for `TN` and `colors`, and DECRQSS for SGR, the margins and the cursor style.
+- OSC 10, 11 and 12, palette entry 1, the Kitty graphics query and the text-area size in cells.
+
+It leaves out OSC 52, whose answer is clipboard content, the title and icon-label reports, whose answer can carry a path or a host name, and the pixel, screen-size and rectangle-checksum queries, whose answers depend on the display or on what the screen shows.
+
+One zsh first-prompt fragment runs on both sides.
+It drains pending input, puts the tty in raw mode without echo, clears the screen and homes the cursor.
+Then it writes each query and reads the reply one byte at a time: up to 2 seconds for the first byte, then while each next byte arrives within 0.3 seconds.
+It writes one line per query, the name and the reply as hex or `none`.
+A reply enters a record only when its bytes are one or more matches of the query's grammar; other bytes become the class `unmatched` and a byte count.
+
+- Reference: `28-guest-run.ts --probe app-replies-off` and `app-replies-on` launch the release in a guest clone with persistent sessions off and on, with the fragment in the pane shell's `.zshrc` (`scripts/rebuild/lib/guest-replies.ts`).
+  The watch prints counts only, and the harness copies the reply file to local scratch before it judges each reply, so no reply byte reaches a step marker.
+  The records are `rebuild/guest/probes/ar-replies-off.json` and `ar-replies-on.json`; the harness refuses `--built` for both.
+- Direct: `96 --direct --work <scratch>` stages `yen-vt` as `93-vt-pane-run.ts` does and adds one scratch Swift test.
+  The test starts the pane with a login, interactive zsh whose `ZDOTDIR` holds the fragment, at 80 by 24 cells with the dark scheme and 1.313's clipboard defaults (read ask, write allow) on a private queue, and writes `rebuild/vt-replies/direct.json`.
+  No window opens, nothing reaches the pasteboard, and no checkout file changes.
+
+The default mode writes `rebuild/vt-replies/comparison.json` and one `app-query-replies` (`AQR`) row per query; `--check` reads the committed records offline.
+Each difference between the direct pane and sessions off, and between sessions on and off, needs exactly one cause in `scripts/rebuild/lib/app-replies-compare.ts`.
+
+What the records show:
+
+- With sessions on every reply equals the reply with sessions off: no reply is doubled or changed, so zmx adds no answer of its own.
+- 17 queries are equal on all three sides, among them XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags and the Kitty graphics query.
+- 10 differ between the direct pane and the release:
+
+| Queries | Release | Direct pane | Cause |
+|---------|---------|-------------|-------|
+| `da3` | no reply | `DCS ! \| 00000000 ST` | `da3-library-answers`: the library answers once a device-attributes callback exists ([Identity](#identity)) |
+| `decrqss-margins`, `text-area-cells` | 96 by 37 | 80 by 24 | `window-grid`: the guest window sets the grid |
+| `color-scheme` | light (2) | dark (1) | `system-appearance`: the guest session is light, and the host sets the pane's scheme |
+| `mode-2027` | set | reset | `grapheme-cluster-mode` (finding) |
+| `decrqss-cursor-style` | blinking block (1) | steady block (2) | `cursor-blink-default` (finding) |
+| `color-foreground`, `color-background`, `color-cursor`, `palette-1` | theme colors | no reply, built-in palette | `theme-colors` (finding) |
+
+The three findings are gaps of the direct pane, and their `AQR` rows say what closes each:
+
+- Set mode 2027 when the pane creates its terminal, as `src/termio/Termio.zig` does for the default `grapheme-width-method = unicode`.
+- Set the blinking-cursor mode (DEC mode 12) at creation unless the host's `cursor-style-blink` is false, as `Termio.zig` does.
+- Pass the theme's foreground, background, cursor color and palette to the terminal when the pane creates it.
+
+`96-app-replies.ts` fails, with or without `--check`, on:
+
+- A reference record that is not the pinned 1.313 release or not the probe's sessions preference, or a record made with another query list or fragment.
+- A query with no line in a record, a name outside the list, or a reply that does not match its grammar.
+- A direct record made from other package sources than the tree's or with another probe test.
+- A private token, a difference with no cause or two, and a cause that explains no difference or another count than it names.
+
+`tests/235-app-query-replies.test.ts` runs the fragment against a fake tty from zsh's `zpty` module, with prompt, late, doubled, malformed and missing replies, and breaks each rule above on a fixture.
+`VRO-app-stream-handler` keeps `pending`, because the candidate app does not exist yet; it needs the same probe once the tracked host adopts `yen-vt`.
+The window grid and the appearance were not varied, no query ran while a program held the alternate screen, and each reference probe ran once.
+
+```bash
+bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-off --run-id ar-replies-off --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/96-app-replies.ts --direct --work <empty scratch dir>
+bun scripts/rebuild/96-app-replies.ts --check
+```

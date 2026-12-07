@@ -102,11 +102,15 @@ export const OPEN_COMPARISONS: Row[] = [
 		"Both apps detect the prompt in both panes, and the check fails when the session's tty record is removed",
 		"A running app with persistent sessions and the zmx tty record; it is a host feature outside the VT core.",
 	),
-	open(
-		"app-stream-handler",
-		"replies through the app's stream handler",
-		"The device-queries, mode-queries and color-queries streams written by a fixture program in a pane of the verify copy and of the candidate app, recording the replies each pane's PTY receives",
-		"The candidate app answers each query as the 1.313 app does, or each difference has a cause",
-		"The 1.313 app answers through src/termio/stream_handler.zig, which the library target does not compile, so the replay compares the library's handler on both sides; this needs the verify-copy capture harness (scripts/rebuild/04-capture-runtime.ts) extended with the streams.",
-	),
+	{
+		...open(
+			"app-stream-handler",
+			"replies through the app's stream handler",
+			"The 27 queries of scripts/rebuild/lib/app-replies.ts sent by a first-prompt zsh fragment in the pane shell of the 1.313 release in the guest (sessions off and on) and of the candidate app, recording the replies each pane's PTY receives",
+			"The candidate app answers each query as the 1.313 app does, or each difference has a cause",
+			"The 1.313 replies are recorded with sessions off and on and compared with the direct yen-vt pane (scripts/rebuild/96-app-replies.ts, AQR rows), which leaves three findings open (mode 2027, the blinking cursor default, the theme colors); the candidate app needs the same probe once the tracked host adopts yen-vt.",
+		),
+		evidence: "executed",
+		reference_evidence: "rebuild/vt-replies/comparison.json",
+	},
 ];
