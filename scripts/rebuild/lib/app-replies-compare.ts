@@ -22,7 +22,12 @@ import {
 	QUERIES,
 	queriesDigest,
 } from "./app-replies";
-import { DIRECT_RECORD, probeTestSource } from "./app-replies-direct";
+import {
+	DIRECT_PANE,
+	DIRECT_RECORD,
+	PROBE_SUITE,
+	probeTestSource,
+} from "./app-replies-direct";
 import { INPUTS_FILE, PACKAGE_DIR, readSources } from "./vt-pane-run";
 
 export const COMPARISON_RECORD = "rebuild/vt-replies/comparison.json";
@@ -218,7 +223,7 @@ function releaseProblems(
 	return out;
 }
 
-/** The direct record must come from this tree's package sources, its pinned library archive and this probe test. */
+/** The direct record must come from this tree's package sources, its pinned library archive and a passing run of this probe test in the pane it declares. */
 function directSourceProblems(root: string, s: SideRecord): string[] {
 	const out: string[] = [];
 	// The sources digest covers the Swift files only, so the pin needs its own rule.
@@ -237,6 +242,12 @@ function directSourceProblems(root: string, s: SideRecord): string[] {
 		out.push(`${s.path}: made from other package sources than the tree's`);
 	if (s.record.probe_test_sha256 !== sha256(probeTestSource()))
 		out.push(`${s.path}: made with another probe test`);
+	const test = (s.record.test ?? {}) as Record<string, unknown>;
+	if (test.exit !== 0 || test.passed !== 1 || test.suite !== PROBE_SUITE)
+		out.push(`${s.path}: the probe test did not pass`);
+	// The probe test is written from DIRECT_PANE, so the record's pane block must name the same pane.
+	if (canonicalJson(s.record.pane ?? null) !== canonicalJson(DIRECT_PANE))
+		out.push(`${s.path}: not the pane the probe starts`);
 	return out;
 }
 
