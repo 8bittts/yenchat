@@ -60,6 +60,7 @@ import {
 import {
 	type BundleEntry,
 	compareManifests,
+	orderFreeJsonDigest,
 } from "../scripts/rebuild/lib/build-compare";
 import { machoFacts } from "../scripts/rebuild/lib/build-maps";
 import { stringArrays } from "../scripts/rebuild/lib/build-msgpack";
@@ -70,17 +71,28 @@ import {
 	type DeclaredInputs,
 	declaredInputsFrom,
 	ENV_NAMES,
+	fileDigest,
+	HOST_TOOLS_TRACE,
+	type HostTool,
+	hostToolFindings,
 	inputFindings,
+	layoutOf,
 	pinnedVendorDigests,
 	type ReferencePins,
 	ROOT_MARKER,
 	ROOT_SETTINGS,
+	reachableFromHomebrew,
 	recordableLocations,
 	removalRefusals,
 	removeRoot,
+	rootEnv,
 	rootLocationFindings,
 	type ToolLocations,
 	toolLocationFindings,
+	traceCandidates,
+	tracedNames,
+	writeToolsFolder,
+	writeTraceFolder,
 	zigGlobalCache,
 } from "../scripts/rebuild/lib/build-root";
 import { gitShow, REPO_ROOT } from "../scripts/rebuild/lib/host";
@@ -302,6 +314,8 @@ describe("the bundle comparison", () => {
 			},
 			{ path: "Contents/M", type: "macho", sha256: "1", uuids: "arm64:A" },
 			file("Contents/only-a", "1"),
+			file("Contents/order.json", "1", { json_order_free_sha256: "J" }),
+			file("Contents/value.json", "1", { json_order_free_sha256: "J" }),
 		];
 		const b: BundleEntry[] = [
 			file("Contents/a", "2"),
@@ -314,6 +328,8 @@ describe("the bundle comparison", () => {
 				plist: { K: 1, L: 3 },
 			},
 			{ path: "Contents/M", type: "macho", sha256: "2", uuids: "arm64:B" },
+			file("Contents/order.json", "2", { json_order_free_sha256: "J" }),
+			file("Contents/value.json", "2", { json_order_free_sha256: "K" }),
 		];
 		expect(
 			compareManifests(a, b).differing.map((d) => [d.path, d.why]),
@@ -324,7 +340,22 @@ describe("the bundle comparison", () => {
 			["Contents/I.plist", "keys differ: L"],
 			["Contents/M", "different UUIDs: the linked code differs"],
 			["Contents/only-a", "only in root a"],
+			[
+				"Contents/order.json",
+				"JSON equal except for the order of array elements",
+			],
+			["Contents/value.json", "content differs"],
 		]);
+	});
+
+	test("the order-free JSON digest ignores array order and nothing else", () => {
+		expect(orderFreeJsonDigest('{"a":[1,{"b":[2,3]}],"c":1}')).toBe(
+			orderFreeJsonDigest('{"c":1,"a":[{"b":[3,2]},1]}'),
+		);
+		expect(orderFreeJsonDigest('{"a":[1,2]}')).not.toBe(
+			orderFreeJsonDigest('{"a":[1,3]}'),
+		);
+		expect(orderFreeJsonDigest("not json")).toBeUndefined();
 	});
 });
 
@@ -1000,6 +1031,110 @@ describe("tool locations", () => {
 			),
 		).toBe("/w/root-a/home/.cache/zig");
 		expect(zigGlobalCache(".{}")).toBeNull();
+	});
+});
+
+describe("host tools", () => {
+	/** A fake Homebrew prefix with two tools, and a declaration of one of them. */
+	function fakeBrew(): { prefix: string; bin: string; declared: HostTool[] } {
+		const prefix = temp("brew");
+		const bin = join(prefix, "bin");
+		mkdirSync(bin, { recursive: true });
+		for (const name of ["declared-tool", "undeclared-tool"])
+			writeFileSync(join(bin, name), `#!/bin/sh\necho ${name} "$@"\n`, {
+				mode: 0o755,
+			});
+		const real = join(bin, "declared-tool");
+		return {
+			prefix,
+			bin,
+			declared: [
+				{
+					name: "declared-tool",
+					path: real,
+					version: "declared-tool",
+					sha256: fileDigest(real) ?? "",
+				},
+			],
+		};
+	}
+
+	const run = (path: string, name: string) =>
+		Bun.spawnSync(["/bin/bash", "-c", `${name} ok`], {
+			env: { PATH: path, NODE_ENV: "test" },
+		});
+
+	test("only declared tools are reachable from the tools folder; the probe sees an undeclared one when Homebrew is on PATH", () => {
+		const brew = fakeBrew();
+		const tools = join(temp("tools"), "host-tools");
+		writeToolsFolder(tools, brew.declared);
+		const names = ["declared-tool", "undeclared-tool"];
+		expect(
+			reachableFromHomebrew(names, `${tools}:/usr/bin:/bin`, brew.prefix),
+		).toEqual([]);
+		expect(
+			run(`${tools}:/usr/bin:/bin`, "declared-tool").stdout.toString(),
+		).toBe("declared-tool ok\n");
+		expect(run(`${tools}:/usr/bin:/bin`, "undeclared-tool").exitCode).toBe(127);
+		expect(
+			reachableFromHomebrew(
+				names,
+				`${tools}:${brew.bin}:/usr/bin:/bin`,
+				brew.prefix,
+			),
+		).toEqual([join(brew.bin, "undeclared-tool")]);
+	});
+
+	test("a declared tool whose file changed or is missing fails before the build", () => {
+		const brew = fakeBrew();
+		writeFileSync(join(brew.bin, "declared-tool"), "#!/bin/sh\necho changed\n");
+		expect(() =>
+			writeToolsFolder(join(temp("tools"), "t"), brew.declared),
+		).toThrow(/no longer has its declared digest/);
+		expect(hostToolFindings(brew.declared, () => null)).toEqual([
+			`host tool declared-tool: ${join(brew.bin, "declared-tool")} is missing`,
+		]);
+	});
+
+	test("the trace folder logs each tool the build runs and still runs it", () => {
+		const brew = fakeBrew();
+		const dir = join(temp("trace"), "trace");
+		const log = join(dir, "..", "tools.log");
+		const candidates = traceCandidates(brew.bin, ["/usr/bin/true"]);
+		expect(candidates.map((c) => c.name)).toEqual([
+			"declared-tool",
+			"undeclared-tool",
+			"true",
+		]);
+		expect(writeTraceFolder(dir, log, candidates)).toBe(3);
+		expect(
+			run(`${dir}:/usr/bin:/bin`, "undeclared-tool").stdout.toString(),
+		).toBe("undeclared-tool ok\n");
+		run(`${dir}:/usr/bin:/bin`, "undeclared-tool");
+		run(`${dir}:/usr/bin:/bin`, "true");
+		expect(tracedNames(readFileSync(log, "utf8"))).toEqual({
+			true: 1,
+			"undeclared-tool": 2,
+		});
+	});
+
+	test("the root PATH names the declared tools folder and no Homebrew folder", () => {
+		const layout = layoutOf(join(temp("env"), "root"));
+		const path = String(rootEnv(layout, "/zig").PATH).split(":");
+		expect(path).toContain(join(layout.root, "host-tools"));
+		expect(path.filter((p) => p.startsWith("/opt/homebrew"))).toEqual([]);
+	});
+
+	test("the committed manifest declares exactly the tools the trace build ran", () => {
+		const trace = committed<{
+			tools: HostTool[];
+			calls: Record<string, number>;
+		}>(HOST_TOOLS_TRACE);
+		const manifest = committed<{ host_tools: HostTool[] }>(DECLARED_INPUTS);
+		expect(manifest.host_tools).toEqual(trace.tools);
+		expect(trace.tools.map((t) => t.name).sort()).toEqual(
+			Object.keys(trace.calls).sort(),
+		);
 	});
 });
 
