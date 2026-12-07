@@ -580,6 +580,14 @@ export const RULES: Rule[] = [
 		reason:
 			"Every unchanged row must be a regular file of the generated tree; a missing file or a symlink fails the expectation that names the row.",
 	},
+	{
+		id: "rebuild.42-mirror",
+		file: "scripts/rebuild/42-adapter-operations.ts",
+		match: /existsSync\(join\(mirror, "include\/yen\.h"\)\)/,
+		behavior: "fails",
+		reason:
+			"An absent mirror throws before the sources record is read or written, so the generator exits non-zero.",
+	},
 	...RELEASE_RULES,
 ];
 
