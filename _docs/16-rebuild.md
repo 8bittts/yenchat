@@ -885,3 +885,52 @@ bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/re
 A later phase measures the candidate with the same workloads and compares each median with the row's stop threshold; the candidate's harness must keep the workload text of each row, or the comparison is not like for like.
 That phase runs the candidate and the reference in the same session on the same host, alternating, and compares them with each other.
 Today's absolute numbers are thresholds and context for that comparison, not the comparison itself.
+
+## Upstream tracking for the tracked host
+
+The generated tree receives every upstream file again at each bump; the tracked host copies them once, so an inherited file ages unless a check compares it with upstream at every bump.
+Four generators hold this, and `tests/209-rebuild-upstream-tracking.test.ts` keeps their committed output equal to the generators and runs every negative control offline.
+Each one needs a blobless upstream clone outside the repository: `git clone --filter=blob:none https://github.com/ghostty-org/ghostty <scratch>/ghostty`.
+
+### Inherited-file manifest
+
+`scripts/rebuild/34-inherited-manifest.ts --ghostty-repo <clone>` writes `rebuild/rows/host-inherited.jsonl` (`UIF`), `rebuild/host/inherited-files.tsv` for shell gates, and the summary `rebuild/host/inherited.json`.
+It has one row per upstream file the 1.313 app compiles, bundles or ships, at the engine pin in `rebuild/reference.json`, with the blob, SHA-256, license, use and inventory label.
+Use is `unchanged`, `patched` (with the branding, rename or patch step that edits it) or `replaced` (an overlay or YEN customization, cited by its pair-manifest row).
+The scope is the host side of the upstream tree: `macos/`, `include/ghostty.h`, `include/module.modulemap`, `images/Ghostty.icon/`, `po/`, `src/extra/`, `src/renderer/shaders/`, `src/shell-integration/` and `src/terminfo/`.
+Engine Zig reaches the host only through the pinned engine artifact, so the manifest leaves it out and the summary counts it (`engine_scope_files`).
+The run fails when a used file is missing upstream, when its digest disagrees with the source inventory, when an overlay has no pair row or a pair row pins another digest, when the bundle ships a file neither manifest covers, and when no inventory group labels a row.
+The summary lists the directories inherited wholesale and in part, and the in-scope upstream files the app does not use.
+
+### Bump check
+
+`scripts/rebuild/35-inherited-bump.ts --ghostty-repo <clone> --to <rev>` diffs the manifest's revision against `--to`.
+It lists each changed, renamed and removed manifest file and each new file in the scope, and fails unless `rebuild/host/inherited-dispositions.tsv` has a line for it, keyed by path and new blob: `kind`, `path`, `blob`, `take`, `adapt` or `skip`, the reviewer role and a reason.
+A disposition for an older blob of the same path is stale and does not count.
+A file labeled retire needs no disposition, because the host never admits it.
+`--template` prints the missing lines; `--record` rewrites `rebuild/host/inherited-bump-proof.json`, the real-pair proof from the pin to a later upstream commit.
+
+### Surface list and surface gate
+
+`scripts/rebuild/36-upstream-surface.ts --ghostty-repo <clone>` writes `rebuild/rows/host-surface.jsonl` (`USF`) and `rebuild/host/surface.json` from upstream source at the pin: config keys with type and default, keybind actions, action tags, CLI actions, and the `GHOSTTY_API` functions of `include/ghostty.h` and `include/ghostty/vt`.
+Each extractor fails when its anchor is gone or its list is implausibly short.
+A default is the Zig source expression, not its evaluated value, so a target-dependent default reads as its `switch`.
+The record compares the list with the Ghostty feature baseline and the engine-used surface and reports each side's extra items without editing either set.
+With `--to <rev>` the script diffs the two revisions and fails unless each addition has a line in `rebuild/host/surface-dispositions.tsv`: kind, name, `adopt`, `opt-out`, `not-applicable` or `pending`, and a reason.
+`pending` records that the operator was asked and deferred the decision; the item stays visible in the file until a later decision replaces it.
+
+### Who reviews
+
+The maintainer running `/update-yen` fills both disposition files during the Layer 4 vendor audit and asks the operator about each surface addition.
+A `take` or `adapt` may be the maintainer's decision; a `skip` is the operator's, and the check refuses a skip whose reviewer is not `operator`.
+`verify-audit-layers.sh` fails a Ghostty audit unless the audit log carries both `RAN|upstream-inherited-bump|` and `RAN|upstream-surface-bump|` for the new baseline pin, with `findings=0` and as many dispositions as changes.
+After a bump lands, regenerate `34` and `36` at the new pin, so the next bump diffs from it.
+
+### Admission order
+
+`scripts/rebuild/37-admission-order.ts` writes `rebuild/rows/host-admission.jsonl` (`ADM`) and `rebuild/host/admission.json`: the order in which Phase 3 admits each non-retired Xcode file of the source inventory into the empty tracked project.
+A step holds files of one target, level and inventory group, with the tests that exercise them, the resources, the target memberships, the acceptance rows of its groups, and the target or product module it needs first.
+Dependencies are type-level: a Swift file depends on the files of its module that declare a type it names or extends, and a name declared in several files links to all of them, which can only add order.
+Members added in extensions, free functions and globals are not resolved, so a step can still miss one of those; the build of each step is the final check.
+A dependency cycle shares one step, and the record lists each cycle, the ambiguous names and the files left unresolved.
+The check fails when a file is in no step or in two, when a retired file is in a step, and when a file's dependency sits in a later step.

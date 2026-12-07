@@ -178,6 +178,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Keep the Swift module name, executable name, restored class names and nib module references identical to the reference, or add a tested migration.
   Share product code between candidate backends and keep the pinned reference artifact independent.
   Update the project’s source-editing rule when the tracked host becomes authoritative.
+  Evidence so far: `rebuild/rows/host-inherited.jsonl` pins 325 inherited files by upstream path, revision, blob and license, `rebuild/rows/host-admission.jsonl` orders 649 admitted files into 67 steps, and `35-inherited-bump.ts` fails a bump on any undisposed change ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 - [ ] Initially link the exact same arm64 engine as the reference.
   Confine its internal calls to a terminal adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
   Keep product features outside the adapter.
@@ -190,6 +191,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Keep the `/update-yen` baseline review working for the tracked host, where no upstream feature arrives without work.
   Generate the upstream surface list from upstream source at two revisions: config keys, keybind actions, action tags, CLI actions and library functions.
   Fail a bump on an addition with no disposition, and prove it with one added key.
+  Evidence so far: `36-upstream-surface.ts` lists 699 surface items at the pin, its `--to` gate fails on a one-key fixture until a disposition exists (`tests/209`), and `verify-audit-layers.sh` requires both receipts ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
   Demonstrate both changes in a running verify copy without applying app overlays or rebuilding the engine.
   Run every matrix row that does not depend on the VT backend against both builds on the same engine.
