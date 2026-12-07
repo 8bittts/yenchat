@@ -1041,3 +1041,37 @@ bun scripts/rebuild/16-run-guard-rows.ts --check
 Run `16 --junit` before `14`.
 Two rules are fully proven: `control-fixture` and `processes-sockets`.
 The other five say what remains: real-app automation for `target-bundle-pid`, an undeclared writer for `single-pty-writer`, provider-log reads for `no-real-provider-logs`, live-app attribution for `operator-state-hash`, and the fixture shell's view for `clean-launch-environment`, which only a real `04` run checks.
+
+## Terminal adapter and capability assignment
+
+The terminal adapter is defined by what product code calls, not by the engine's embedder API.
+`scripts/rebuild/42-adapter-operations.ts` places each used engine item (`ESU`, `used: true`) in exactly one adapter operation (`ADP`) under one of the areas the plan names: surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
+Each operation row carries its items, the calling files by owner with counts and the top three, the call thread and the callback thread with source lines, what crosses the boundary and who owns it, the ordering it relies on, and the library symbols or the host capability that replaces it.
+`inherited_only` marks an operation only inherited code calls, and `outside_wrappers` lists product files that call the engine outside `macos/Sources/YEN/`; the adapter must absorb those calls.
+Each unused item gets an excluded row with its reason, and the adapter recreates none of them.
+Unused binding actions are the exception the reason names: a config keybind or the palette can still reach each one, so the keybinding capability keeps them.
+
+`scripts/rebuild/43-capability-assignments.ts` writes one `CAP` row per host-owned capability of the engine classification, one per configuration facet (parsing, defaults, aliases, keybindings, reload and errors), and one for accessibility, which the plan names and the classification does not.
+Each row lists its options with license and update path, the recommended direct VT implementation, the extracted-host fallback, the pane rows and budgets that bear on it, the Phase 4 workloads quoted from the plan, and an owner role; every row is `proposed`.
+An option is `extracted-host` when its upstream files import the VT core, as measured from `@import` chains at the engine pin in `rebuild/adapter/upstream.json`; a `direct-vt` option whose files do fails the generator.
+
+`scripts/rebuild/44-adapter-tradeoff.ts` compares the lines YEN owns for the extracted host with the upstream lines direct VT must replace per capability, and states which way the numbers point.
+Its `limits` say what the count cannot show, and its `pane_facts` list what only a real pane can settle: the renderer, font shaping, accessibility, the IO and render threads, and input methods.
+
+`scripts/rebuild/45-adapter-contract.ts` records the thread and ordering contract the adapter keeps with several panes.
+Each invariant cites the source lines or library guide sections that show it and names the test that would catch a violation; an `unverified` invariant names the run that settles it.
+
+### Rerun
+
+The first two generators read the generated mirror, the library guides and a blobless upstream clone at the engine pin; with `--derive-only` they rebuild the rows from the committed records alone.
+The guide pages are not versioned with the library, so `sources.json` keeps each page's digest and headings, and a changed page shows up as a stale record.
+
+```bash
+bun scripts/rebuild/42-adapter-operations.ts --guides <folder of lib.ghostty.org/vt/<page>.html files>
+bun scripts/rebuild/43-capability-assignments.ts --ghostty-repo <blobless ghostty clone>
+bun scripts/rebuild/44-adapter-tradeoff.ts
+bun scripts/rebuild/45-adapter-contract.ts
+bun scripts/rebuild/validate.ts
+```
+
+`tests/210-rebuild-adapter.test.ts` regenerates every committed adapter file offline and holds the negative controls.
