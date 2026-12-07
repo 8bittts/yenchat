@@ -76,3 +76,18 @@ export function gridOf(log: string): { cols: number; rows: number } | null {
 	const m = /YEN_REPLIES_GRID cols=(\d+) rows=(\d+)/.exec(log);
 	return m ? { cols: Number(m[1]), rows: Number(m[2]) } : null;
 }
+
+/** YEN's default theme, which the app writes into a config that names none (`ThemeConfigRepair.defaultThemeName`). */
+export const THEME_FILE = "yen-terminal/customizations/themes/YEN";
+
+export interface ThemeColors {
+	foreground: string;
+	background: string;
+	cursor: string | null;
+	palette: Record<number, string>;
+}
+
+/** Not yet: the probe passes no theme. */
+export function parseTheme(_text: string): ThemeColors {
+	throw new Error("not yet");
+}

@@ -35,8 +35,11 @@ import {
 	readRecords,
 } from "../scripts/rebuild/lib/app-replies-compare";
 import {
+	DIRECT_PANE,
 	DIRECT_RECORD,
+	parseTheme,
 	probeTestSource,
+	THEME_FILE,
 } from "../scripts/rebuild/lib/app-replies-direct";
 import { repliesFactsOf } from "../scripts/rebuild/lib/guest-replies";
 import {
@@ -815,5 +818,79 @@ describe("the committed records", () => {
 		expect(r.stderr).toBe("");
 		expect(r.stdout).toContain("RAN|app-replies|");
 		expect(r.status).toBe(0);
+	});
+});
+
+describe("the direct probe's theme", () => {
+	const text = readFileSync(join(REPO, THEME_FILE), "utf8");
+
+	test("the theme file is the one the app writes into a config with no theme", () => {
+		expect(THEME_FILE).toBe("yen-terminal/customizations/themes/YEN");
+		expect(DIRECT_PANE.theme).toBe(THEME_FILE);
+		const repair = readFileSync(
+			join(
+				REPO,
+				"yen-terminal/overlays/macos/Sources/Features/Settings/ThemeConfigRepair.swift",
+			),
+			"utf8",
+		);
+		expect(repair).toContain('static let defaultThemeName = "YEN"');
+	});
+
+	test("its colors are the ones 1.313 answered in the guest", () => {
+		const theme = parseTheme(text);
+		const outcomes = JSON.parse(
+			readFileSync(
+				join(REPO, "rebuild/guest/probes/ar-replies-off.json"),
+				"utf8",
+			),
+		).replies.outcomes as Record<string, { replies: string[] }>;
+		const reply = (q: string) =>
+			Buffer.from(outcomes[q]?.replies[0] ?? "", "hex").toString("latin1");
+		// 1.313 reports each 8-bit channel doubled to 16 bits.
+		const rgb = (hex: string) =>
+			`rgb:${[0, 2, 4].map((i) => hex.slice(i, i + 2).repeat(2)).join("/")}`;
+		expect(reply("color-foreground")).toContain(`]10;${rgb(theme.foreground)}`);
+		expect(reply("color-background")).toContain(`]11;${rgb(theme.background)}`);
+		expect(reply("color-cursor")).toContain(`]12;${rgb(theme.cursor ?? "")}`);
+		expect(reply("palette-1")).toContain(`]4;1;${rgb(theme.palette[1] ?? "")}`);
+	});
+
+	test("the probe passes the theme file's colors to the pane", () => {
+		const src = probeTestSource();
+		expect(src).toContain("theme: PaneTheme(");
+		expect(src).toContain(
+			"background: RGBColor(red: 0x26, green: 0x2b, blue: 0x36)",
+		);
+		expect(src).toContain(
+			"cursor: RGBColor(red: 0xff, green: 0x51, blue: 0x00)",
+		);
+		expect(src).toContain("1: RGBColor(red: 0xe0, green: 0x6c, blue: 0x75)");
+		expect(src).toContain("15: RGBColor(red: 0xff, green: 0xff, blue: 0xff)");
+	});
+
+	test("a changed theme file changes the probe, so 96 --check asks for a new direct run", () => {
+		expect(probeTestSource(text)).toBe(probeTestSource());
+		expect(
+			sha256(probeTestSource(text.replace("#262b36", "#262b37"))),
+		).not.toBe(sha256(probeTestSource(text)));
+	});
+
+	test("a theme without a foreground or background, or with a bad color or palette index, is refused", () => {
+		expect(() => parseTheme(text.replace(/^background = .*$/m, ""))).toThrow(
+			"the theme names no background",
+		);
+		expect(() => parseTheme(text.replace(/^foreground = .*$/m, ""))).toThrow(
+			"the theme names no foreground",
+		);
+		expect(() =>
+			parseTheme(text.replace("foreground = #ffffff", "foreground = #fff")),
+		).toThrow("foreground: #fff is not a #rrggbb color");
+		expect(() => parseTheme(`${text}\npalette = 256=#000000\n`)).toThrow(
+			"palette index 256 is outside 0 to 255",
+		);
+		expect(parseTheme(text.replace(/^cursor-color = .*$/m, "")).cursor).toBe(
+			null,
+		);
 	});
 });
