@@ -1,0 +1,67 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"attach_contract": [
+		{
+			"file": "src/terminal.zig",
+			"id": "zmx.snapshot-is-vt",
+			"line": 202,
+			"says": "The attach snapshot is VT text: the engine's formatter in `.vt` mode, not a library snapshot.",
+			"side": "zmx",
+			"text": "var vis_fmt = ghostty_vt.formatter.TerminalFormatter.init(term, .vt);"
+		},
+		{
+			"file": "src/loop.zig",
+			"id": "zmx.snapshot-sent-as-output",
+			"line": 1064,
+			"says": "The daemon sends the snapshot to the attaching client as an ordinary Output message, the same tag as live PTY output.",
+			"side": "zmx",
+			"text": "ipc.appendMessage(gpa, &client.write_buf, .Output, term_output)"
+		},
+		{
+			"file": "src/ipc.zig",
+			"id": "zmx.wire-tags-frozen",
+			"line": 45,
+			"says": "The client-daemon wire has frozen numeric tags and no version field; an unknown tag is ignored, never version-checked.",
+			"side": "zmx",
+			"text": "\"ipc.Tag must stay non-exhaustive -- old daemons rely on `_` to ignore unknown tags\","
+		},
+		{
+			"file": "src/loop.zig",
+			"id": "zmx.client-writes-stdout",
+			"line": 173,
+			"says": "The attach client appends each Output payload to its standard output unchanged, so the app reads the replay as PTY bytes.",
+			"side": "zmx",
+			"text": "try stdout_buf.appendSlice(gpa, msg.payload);"
+		},
+		{
+			"file": "yen-terminal/overlays/src/termio/yen_session.zig",
+			"id": "app.wraps-pane-in-attach",
+			"line": 153,
+			"says": "A persistent pane's command is `zmx attach <pane UUID>`, so the pane's PTY carries whatever that client prints.",
+			"side": "app",
+			"text": "\"{s} attach {s} /bin/bash --noprofile --norc -c {s}\","
+		},
+		{
+			"file": "yen-terminal/overlays/src/termio/yen_session.zig",
+			"id": "app.attaches-with-recorded-build",
+			"line": 40,
+			"says": "The app attaches with the zmx build that started the session when its recorded copy still exists, so client and daemon match across updates.",
+			"side": "app",
+			"text": "/// The zmx build that started this pane's session. Attaching with the same"
+		},
+		{
+			"file": "yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
+			"id": "app.records-binary-copy",
+			"line": 99,
+			"says": "The app keeps a digest-named copy of each bundled zmx beside the sockets and records per pane which copy started the session.",
+			"side": "app",
+			"text": "/// A digest-named copy of the bundled zmx under the socket directory. It"
+		}
+	],
+	"edits": 9,
+	"input_id": "engine-9564c9eda70c-f68d81def9874536",
+	"inputs": 73,
+	"rows": 110,
+	"set_digest": "45447dc6ebd0323d2b4111344c2c2ea9c0183c3f89f2c52d1d9795d4157e5279",
+	"zmx_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"
+}

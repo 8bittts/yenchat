@@ -1412,6 +1412,33 @@
 			"id_prefix": "DLM",
 			"kind": "record",
 			"name": "dependency-link-map"
+		},
+		{
+			"description": "One row per step of the shipped zmx build: the pinned archive, each source edit of scripts/48-vendor-zmx.sh, the engine module, the engine input id and each file it hashes, the toolchain, the build flags, the vendored binary, its bundle row and each gate that checks it (scripts/rebuild/65-zmx-trace.ts).",
+			"enums": {
+				"step": [
+					"archive",
+					"build",
+					"bundle",
+					"edit",
+					"engine",
+					"gate",
+					"input",
+					"input-id",
+					"output",
+					"toolchain"
+				]
+			},
+			"fields": [
+				"basis",
+				"facts",
+				"step",
+				"subject"
+			],
+			"file": "rows/zmx-trace.jsonl",
+			"id_prefix": "ZBT",
+			"kind": "record",
+			"name": "zmx-trace"
 		}
 	]
 }
