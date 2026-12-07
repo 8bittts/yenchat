@@ -19,6 +19,8 @@ import {
 } from "../scripts/rebuild/94-vt-effect-decisions";
 import {
 	ARCHIVE_PROBLEM,
+	adapterCheckFindings,
+	adapterEvidence,
 	archiveFindings,
 	coverageRecord,
 	freshnessFindings,
@@ -29,6 +31,7 @@ import {
 	sanitizerFindings,
 	sourcesDigest,
 	strictFindings,
+	testBodies,
 } from "../scripts/rebuild/95-vt-pane-ledger";
 import {
 	EFD_ROWS,
@@ -37,6 +40,8 @@ import {
 	sourceDecision,
 } from "../scripts/rebuild/lib/vt-pane-effects";
 import {
+	ADAPTER_COVERAGE,
+	type AdapterCoverage,
 	CHECKBOXES,
 	controlFindings,
 	coverageFindings,
@@ -62,6 +67,7 @@ import {
 	PACKAGE_LOCAL_ONLY,
 	parseMemoryLines,
 	parseTestLog,
+	REPORT_FILE,
 	readInputs,
 	readSources,
 	runProblems,
@@ -611,6 +617,155 @@ describe("run report", () => {
 				report: { ...report, artifact: { xcframework_sha256: "0".repeat(64) } },
 			}),
 		).toBe(true);
+	});
+});
+
+describe("adapter operations need their tests in the run record", () => {
+	const report = ledgerInputs.report as NonNullable<typeof ledgerInputs.report>;
+	const bodies = ledgerInputs.testBodies;
+	/** A provided operation that names two tests that call `focus` and assert. */
+	const op: AdapterCoverage = {
+		adp: "ADP-input.focus",
+		coverage: "provided",
+		symbols: ["focus"],
+		checks: ["focusReportedOnlyInMode1004", "unfocusedCursorIsAHollowBlock"],
+		note: "",
+	};
+	const problems = (
+		o: AdapterCoverage,
+		r: typeof report | null = report,
+		b: Record<string, string> = bodies,
+	) => adapterCheckFindings(o, r, b).map((f) => f.problem);
+
+	test("every named test passed, ran in every run and names a symbol", () => {
+		expect(
+			ADAPTER_COVERAGE.flatMap((a) => adapterCheckFindings(a, report, bodies)),
+		).toEqual([]);
+		expect(problems(op)).toEqual([]);
+		expect(adapterEvidence(op, report, bodies)).toBe("executed");
+	});
+
+	test("a named test that did not pass fails", () => {
+		const r = {
+			...report,
+			passed_tests: report.passed_tests.filter(
+				(t) => t !== "focusReportedOnlyInMode1004",
+			),
+		};
+		expect(problems(op, r)).toEqual([
+			`focusReportedOnlyInMode1004 did not pass in ${REPORT_FILE}`,
+		]);
+		expect(adapterEvidence(op, r, bodies)).toBe("source-inspected");
+		expect(problems(op, null)).toContain(
+			`focusReportedOnlyInMode1004 did not pass in ${REPORT_FILE}`,
+		);
+	});
+
+	test("a named test that was skipped fails", () => {
+		const r = {
+			...report,
+			skipped_tests: [...(report.skipped_tests ?? []), "mouseSgrPress"],
+		};
+		const mouse = {
+			...op,
+			symbols: ["MouseInput"],
+			checks: ["mouseSgrPress"],
+		};
+		expect(problems(mouse, r)).toContain(
+			`mouseSgrPress was skipped in ${REPORT_FILE}`,
+		);
+	});
+
+	test("a run that failed or skipped a test the record does not name fails", () => {
+		const runs = report.runs.map((run) =>
+			run.label === "run-2"
+				? { ...run, failed: 1, passed: run.passed - 1 }
+				: run,
+		);
+		expect(problems(op, { ...report, runs })).toEqual([
+			`run-2 of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
+		]);
+		const skipped = report.runs.map((run) =>
+			run.label === "tsan" ? { ...run, skipped: run.skipped + 1 } : run,
+		);
+		expect(problems(op, { ...report, runs: skipped })).toEqual([
+			`tsan of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
+		]);
+		expect(problems(op, { ...report, runs: [] })).toEqual([
+			`${REPORT_FILE} holds no run`,
+		]);
+	});
+
+	test("a name that is not a test function in yen-vt fails", () => {
+		expect(problems({ ...op, checks: ["focusIsReported"] })).toEqual([
+			"focusIsReported is not a test function in yen-vt/Tests",
+		]);
+	});
+
+	test("a test whose source names none of the operation's symbols fails", () => {
+		expect(problems({ ...op, checks: ["bracketedPaste"] })).toEqual([
+			"bracketedPaste names none of focus",
+		]);
+		// A symbol in a comment is not a call.
+		const commented = {
+			...bodies,
+			fixtureTest: "{\n    // focus is reported\n    #expect(true)\n}",
+		};
+		expect(
+			problems(
+				{ ...op, checks: ["fixtureTest"] },
+				{ ...report, passed_tests: [...report.passed_tests, "fixtureTest"] },
+				commented,
+			),
+		).toEqual(["fixtureTest names none of focus"]);
+	});
+
+	test("test bodies are the brace-balanced source of each @Test function", () => {
+		const found = testBodies({
+			"a.swift":
+				"@Test func one() throws {\n    let f = { x in x }\n    #expect(f(1) == 1)\n}\n@Test(.enabled(if: true))\nfunc two() { focus() }\nfunc helper() { focus() }\n",
+		});
+		expect(Object.keys(found).sort()).toEqual(["one", "two"]);
+		expect(found.one).toContain("#expect(f(1) == 1)");
+		expect(found.two).toBe("{ focus() }");
+		expect(testBodies({ "b.swift": "@Test func open() { {" })).toEqual({});
+	});
+
+	test("only a provided operation with a check that passes every rule is executed", () => {
+		expect(adapterEvidence({ ...op, checks: [] }, report, bodies)).toBe(
+			"source-inspected",
+		);
+		expect(
+			adapterEvidence({ ...op, coverage: "partial" }, report, bodies),
+		).toBe("source-inspected");
+		const record = JSON.parse(coverageRecord(ledgerInputs)) as {
+			operations: {
+				id: string;
+				coverage: string;
+				evidence: string;
+				checks: string[];
+			}[];
+		};
+		const executed = record.operations.filter((o) => o.evidence === "executed");
+		expect(
+			executed.every((o) => o.coverage === "provided" && o.checks.length > 0),
+		).toBe(true);
+		expect(
+			record.operations
+				.filter((o) => o.coverage === "partial")
+				.map((o) => o.evidence),
+		).not.toContain("executed");
+	});
+
+	test("the ledger fails when an operation's named test leaves the run record", () => {
+		const r = {
+			...report,
+			passed_tests: report.passed_tests.filter((t) => t !== "mouseSgrPress"),
+		};
+		expect(ledgerFindings({ ...ledgerInputs, report: r })).toContainEqual({
+			where: "ADP-input.mouse",
+			problem: `mouseSgrPress did not pass in ${REPORT_FILE}`,
+		});
 	});
 });
 
