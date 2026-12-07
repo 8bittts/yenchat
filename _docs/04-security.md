@@ -279,7 +279,8 @@ Contracts the receipts do not cover by themselves:
 | arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
 | `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
 | `05-detect-failures.sh` | Refuses non-`enforce` security modes unless `YEN_ALLOW_GATE_DOWNGRADE=1` | `tests/120` |
-| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set or a missing `file` binary | `tests/123` |
+| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set, a missing `file` binary, or an app bundle with no locale catalog | `tests/123`, `tests/218` |
+| `scripts/lib/bundle-required-resources.sh` | `05` fails when a path in `bundle-required-resources.txt` is missing or a listed folder holds fewer files than its minimum, and on an empty or malformed list | `tests/218` |
 | `scripts/lib/third-party-notices.sh` | Fails when it finds no vendor baseline or no tracked notice, and when a notice is missing, empty or altered in the bundle | `tests/171` |
 | Appcast | `sparkle:edSignature` is verified against the DMG; a missing `Sparkle.framework` fails | `tests/123` |
 | `apply-overlays.sh` | Prints `Overlays applied (N patched, M idempotent skips)` from one tally; `build-release.sh` fails if the line is absent | `tests/45` |
