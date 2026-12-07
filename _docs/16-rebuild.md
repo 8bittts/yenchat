@@ -845,6 +845,7 @@ So the warm row is not a no-op build, the cost of the edit alone cannot be separ
 Other agents share the disk, so a run starts only when its measured peak (about 4 GiB) fits above a 10 GiB free floor.
 Each timed step runs under `DISK_WATCHDOG` (`lib/budget-host.ts`), which ends that step's own process group below the floor; the family then fails and deletes the clone, as it does on any failure.
 The clone, the zmx check and the runs go through `measure`, which then removes the LaunchServices records under the clone on every exit path before the clone is deleted, fails naming a path that stays, and prints `unregistered=<n> remaining=0` (`lib/build-unregister.ts`, proven by `tests/220-rebuild-app-registration.test.ts`).
+A run that is killed skips that cleanup, so the next run removes the records under the root it finds before it deletes that root.
 
 ### How the runtime family stays isolated
 
@@ -1238,7 +1239,8 @@ The trace found five tools: `git` from the system, and `msgfmt` and `msgunfmt` f
 Every other build puts only the declared tools on `PATH`, through wrappers in the root that run the declared file after its digest matches, probes that no other Homebrew tool resolves, and checks the digests again after the build.
 A call by absolute path bypasses the wrappers, and `/usr/bin` stays on `PATH`, so a declared system tool is checked by digest but not removed.
 `--remove` deletes a root only when it is a folder directly in `--work` that holds its marker, because the Trash does not return disk.
-The root's steps (`buildInRoot`), the offline rebuild's build (`27-offline-rebuild.ts`, `buildOffline`) and `--remove` remove the LaunchServices records under their root on every exit path and fail naming a path that stays, so a built `YEN.app` never outlives its root in the database; each receipt carries `unregistered=<n> remaining=0` (`lib/build-unregister.ts`, proven by `tests/220-rebuild-app-registration.test.ts`).
+The root's steps (`buildInRoot`), the offline rebuild's build (`27-offline-rebuild.ts`, `buildOffline`) and `--remove` remove the LaunchServices records under their root on every exit path the script takes and fail naming a path that stays; each receipt carries `unregistered=<n> remaining=0` (`lib/build-unregister.ts`, proven by `tests/220-rebuild-app-registration.test.ts`).
+A run that is killed leaves its records with its root, and `--remove` removes them before it deletes the root.
 One root needs about 5.7 GB at its largest, and the builder requires the 10 GiB floor plus 6 GiB free before it starts.
 
 `25-build-audit.ts` audits a built root against the other root and writes `rebuild/build/audit-<letter>.json` and the `DLM` rows.
