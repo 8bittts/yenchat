@@ -351,6 +351,34 @@ describe("the bundle comparison holds only for the receipt's bundle and shown ca
 		]);
 	});
 
+	test("a bundle or a Mach-O file whose recorded signature is not ad hoc fails", () => {
+		const executable = bundleJudgment(
+			bundleInput((i) => {
+				i.bundle.facts.signatures["Contents/MacOS/yen"] = "Developer ID";
+			}),
+		);
+		// The executable's difference has the debug-map cause, so no cause reads its signature.
+		expect(executable.findings).toEqual([
+			"Contents/MacOS/yen: the candidate's signature is Developer ID, not ad hoc",
+		]);
+		const whole = bundleJudgment(
+			bundleInput((i) => {
+				i.bundle.facts.signatures["."] = "Developer ID";
+			}),
+		);
+		expect(whole.findings).toEqual([
+			"the bundle: the candidate's signature is Developer ID, not ad hoc",
+		]);
+		const unread = bundleJudgment(
+			bundleInput((i) => {
+				i.bundle.facts.signatures = { ".": "adhoc" };
+			}),
+		);
+		expect(unread.findings).toContain(
+			"Contents/MacOS/yen: the candidate's signature is unread, not ad hoc",
+		);
+	});
+
 	test("a difference with no cause fails", () => {
 		const causes = PARITY_CAUSES.filter((c) => c.id !== "build-commit");
 		const j = bundleJudgment(bundleInput(), causes);
@@ -607,5 +635,73 @@ describe("the shell probes take the candidate's tar, and the release readers kee
 		);
 		expect(readShellProbes(root).map((p) => p.id)).toEqual(before);
 		expect(before).toEqual(["sh-off", "sh-on"]);
+	});
+});
+
+describe("every declared probe has one candidate record that holds its reference's facts", () => {
+	const all = readProbeRecords(ROOT);
+	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
+	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+
+	/** Every committed record, with an edit to one candidate record. */
+	function committed(
+		name?: string,
+		edit?: (r: Record<string, unknown>) => void,
+	): GuestRecord[] {
+		const records = all.map(clone);
+		const picked = records.find((g) => g.name === name);
+		if (name && !picked) throw new Error(`no record ${name}`);
+		if (picked && edit) {
+			edit(picked.record);
+			picked.text = JSON.stringify(picked.record);
+		}
+		return records;
+	}
+
+	function judge(records: GuestRecord[]): string[] {
+		return guestJudgment({
+			receipt,
+			bundle,
+			records,
+			forbid: ["fixtureuser", "fixturehost"],
+		}).findings;
+	}
+
+	test("the committed records give no finding", () => {
+		expect(judge(committed())).toEqual([]);
+	});
+
+	test("a declared probe with no candidate record, or with two, fails", () => {
+		expect(
+			judge(committed().filter((g) => g.name !== "cp-replies-on")),
+		).toEqual(["app-replies-on: no candidate record"]);
+		const twin = committed().find((g) => g.name === "cp-app-home");
+		if (!twin) throw new Error("no home record");
+		twin.name = "cp-app-home-2";
+		twin.path = "rebuild/guest/probes/cp-app-home-2.json";
+		expect(judge([...committed(), twin])).toEqual([
+			"app-home: 2 candidate records",
+		]);
+	});
+
+	test("a candidate record without a fact its reference holds fails", () => {
+		const noShell = committed("cp-shell-off", (r) => {
+			r.shell = undefined;
+		});
+		expect(judge(noShell)).toContain(
+			"app-shell-off shell:login against the release: the candidate record does not hold it",
+		);
+		const noReplies = committed("cp-replies-off", (r) => {
+			r.replies = undefined;
+		});
+		expect(judge(noReplies)).toContain(
+			"app-replies-off reply:color-background against the release: the candidate record does not hold it",
+		);
+		const noPaneShell = committed("cp-shell-on", (r) => {
+			(r.app as Record<string, unknown>).pane_shell = undefined;
+		});
+		expect(judge(noPaneShell)).toEqual([
+			"app-shell-on pane_shell against the release: the candidate record does not hold it",
+		]);
 	});
 });
