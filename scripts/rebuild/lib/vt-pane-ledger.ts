@@ -525,6 +525,11 @@ export interface AdapterCoverage {
 	adp: string;
 	coverage: "provided" | "partial";
 	symbols: string[];
+	/**
+	 * The `yen-vt` tests that exercise the operation: each calls or reads one
+	 * of its symbols and asserts on the result. Empty when no test does.
+	 */
+	checks: string[];
 	note: string;
 }
 
@@ -534,120 +539,181 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 		adp: "ADP-callbacks.clipboard-read",
 		coverage: "partial",
 		symbols: ["PaneClipboard", "DecidedClipboard"],
+		checks: [
+			"clipboardAnswersFromTheStoredDecision",
+			"clipboardDeniesWhatTheDecisionDenies",
+			"clipboardHostWorkRunsOnTheMainQueue",
+			"clipboardAnswersWhileTheHostIsBusy",
+		],
 		note: "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 	},
 	{
 		adp: "ADP-callbacks.clipboard-write",
 		coverage: "partial",
 		symbols: ["PaneClipboard", "DecidedClipboard"],
+		checks: [
+			"clipboardAnswersFromTheStoredDecision",
+			"clipboardDeniesWhatTheDecisionDenies",
+		],
 		note: "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 	},
 	{
 		adp: "ADP-config.color-scheme",
 		coverage: "provided",
 		symbols: ["colorScheme"],
+		checks: [],
 		note: "",
 	},
 	{
 		adp: "ADP-events.process",
 		coverage: "partial",
 		symbols: ["ProcessExit", "waitForExit"],
+		checks: [
+			"exitStatusIsReported",
+			"signalReachesOnlyTheRecordedChild",
+			"outputEndsAfterExit",
+		],
 		note: "No terminal IO export.",
 	},
 	{
 		adp: "ADP-events.render",
 		coverage: "partial",
 		symbols: ["cellSize", "renderHoldTimeouts"],
+		checks: ["holdTimesOut"],
 		note: "No color-change or renderer-health events.",
 	},
 	{
 		adp: "ADP-events.search",
 		coverage: "provided",
-		symbols: ["SearchResult"],
+		symbols: ["SearchResult", "search"],
+		checks: ["findsMatchesInScrollback", "searchTicksOffTheQueueAndFeedsOnIt"],
 		note: "",
 	},
 	{
 		adp: "ADP-events.terminal",
 		coverage: "provided",
 		symbols: ["PaneEvent", "EventSink"],
+		checks: [],
 		note: "",
 	},
 	{
 		adp: "ADP-events.window",
 		coverage: "partial",
 		symbols: ["PaneEvent"],
+		checks: [],
 		note: "Only the resize-window request.",
 	},
 	{
 		adp: "ADP-input.binding-terminal",
 		coverage: "partial",
 		symbols: ["scrollToTop", "scrollToBottom", "search"],
+		checks: ["viewportScrollsThroughHistory", "findsMatchesInScrollback"],
 		note: "No select-all or reset action.",
 	},
 	{
 		adp: "ADP-input.focus",
 		coverage: "provided",
 		symbols: ["focus"],
+		checks: ["focusReportedOnlyInMode1004", "unfocusedCursorIsAHollowBlock"],
 		note: "",
 	},
 	{
 		adp: "ADP-input.key",
 		coverage: "provided",
 		symbols: ["KeyInput", "optionAsAlt", "KeyMap"],
+		checks: [
+			"optionAsAltSendsEscapePrefix",
+			"optionAsAltOffSendsText",
+			"encoderFollowsTerminalModes",
+			"interruptFromTheKeyboardReachesTheForegroundJob",
+		],
 		note: "",
 	},
 	{
 		adp: "ADP-input.mouse",
 		coverage: "provided",
 		symbols: ["MouseInput", "selectionGesture"],
+		checks: [
+			"mouseSgrPress",
+			"mouseUntrackedSendsNothing",
+			"doubleClickSelectsWord",
+			"dragSelectsCells",
+		],
 		note: "",
 	},
 	{
 		adp: "ADP-input.selection-read",
 		coverage: "provided",
 		symbols: ["selectionText", "screenText"],
+		checks: [
+			"environmentIsExactlyWhatThePaneGives",
+			"outputEndsAfterExit",
+			"childEnvironmentIdentity",
+		],
 		note: "",
 	},
 	{
 		adp: "ADP-input.text",
 		coverage: "partial",
 		symbols: ["paste"],
+		checks: ["bracketedPaste", "unsafePasteNeedsConfirmation"],
 		note: "Paste only; typed text goes through key events.",
 	},
 	{
 		adp: "ADP-lifecycle.init",
 		coverage: "partial",
 		symbols: ["VTLibrary"],
+		checks: ["linkedLibraryIsThePinnedRelease"],
 		note: "Library bootstrap and version; no process-argument handling.",
 	},
 	{
 		adp: "ADP-lifecycle.quit",
 		coverage: "partial",
 		symbols: ["close"],
+		checks: ["teardownReapsTheChild", "teardownKillsAChildThatIgnoresHangup"],
 		note: "Closes a pane; no confirmation query.",
 	},
 	{
 		adp: "ADP-process.query",
 		coverage: "partial",
 		symbols: ["childPID", "foregroundProcessGroup", "exitStatus"],
+		checks: [
+			"signalReachesOnlyTheRecordedChild",
+			"exitStatusIsReported",
+			"teardownReapsTheChild",
+		],
 		note: "No tty name.",
 	},
 	{
 		adp: "ADP-render.geometry",
 		coverage: "provided",
 		symbols: ["resize", "geometry"],
+		checks: [
+			"resizeReachesTheChild",
+			"frameSizeResizesTheGrid",
+			"candidateWindowSitsAtTheCursor",
+		],
 		note: "",
 	},
 	{
 		adp: "ADP-surface.create",
 		coverage: "provided",
 		symbols: ["Pane", "PaneConfiguration"],
+		checks: [
+			"sharedDrawerDrawsEachPanesOwnImage",
+			"negativeControlDefaultLimitKeepsLittle",
+		],
 		note: "",
 	},
 	{
 		adp: "ADP-surface.free",
 		coverage: "provided",
 		symbols: ["close"],
+		checks: [
+			"teardownReapsTheChild",
+			"teardownKillsAChildThatIgnoresHangup",
+			"callbackContextLivesAsLongAsTheTerminal",
+		],
 		note: "",
 	},
 ];
