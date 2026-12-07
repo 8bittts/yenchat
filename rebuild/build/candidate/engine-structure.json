@@ -1,0 +1,12 @@
+{
+	"declaration": "yen-app/engine.json",
+	"evidence": "executed",
+	"library": {
+		"members": 278,
+		"members_sha256": "29b7ab8cd8bde21ff4edde1217ff7f3b51a0bbcd40b3ef0620cab61367eff15e",
+		"sha256": "82674539fec19e31d3c2c86b0291e4c8fcb9c66328e2dc082450af82a1d16cb7",
+		"size": 151143704,
+		"symbols": 71773,
+		"symbols_sha256": "f3aea09a34666815782a8451376be60de563853be24b7de6640877365b5b13f9"
+	}
+}

@@ -8,6 +8,16 @@
 //          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean] [--record]
 //          [--drop <generated path>] [--drop-test <generated path>]
+//          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
+//
+// --admit-rebuilt-engine is for a clean root that builds its own engine
+// (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
+// when it holds the declared library's archive members and symbols
+// (lib/candidate-root.ts); every other artifact file must still be equal.
+//
+// --disk-margin-gib lowers the space a build needs above the shared floor
+// before it starts (6 GiB by default, at least 2); the watchdog still stops
+// the build at the floor. A clean root that already holds its engine passes it.
 //
 // --drop takes one overlay Swift source out of the plan for this run only,
 // as a scratch removal: the rendered project excludes it, the expected
@@ -45,6 +55,7 @@ import {
 	mustSpawn,
 } from "./lib/budget-host";
 import { type HostTool, writeToolsFolder } from "./lib/build-root";
+import { admitEngine } from "./lib/candidate-root";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -91,6 +102,17 @@ export const SWIFT_TARGETS = [
 
 /** Space a build needs above the shared floor before it starts. */
 const BUILD_MARGIN_KB = 6 * 1024 * 1024;
+
+/** The margin for this run: `--disk-margin-gib <n>` (at least 2), or the default. */
+export function buildMarginKb(raw: string | undefined): number {
+	if (raw === undefined) return BUILD_MARGIN_KB;
+	const gib = Number(raw);
+	if (!Number.isInteger(gib) || gib < 2 || gib > 6)
+		throw new Error(
+			`--disk-margin-gib: ${raw} is not a whole number from 2 to 6`,
+		);
+	return gib * 1024 * 1024;
+}
 
 export interface TargetResult {
 	expected: number;
@@ -311,12 +333,19 @@ function preflight(work: string, loaded: Loaded): void {
 		throw new Error(
 			"the build links the engine artifact in the generated tree, which is absent",
 		);
-	const engine = [ENGINE_FILE, ENGINE_SHARE_FILE].flatMap((file) =>
+	const declared = (file: string) =>
 		engineFindings(
 			REPO_ROOT,
 			JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8")) as EngineDecl,
-		),
-	);
+		);
+	const admit = process.argv.includes("--admit-rebuilt-engine");
+	const admission = admit ? admitEngine(REPO_ROOT) : null;
+	const engine = [
+		...(admission ? admission.findings : declared(ENGINE_FILE)),
+		...declared(ENGINE_SHARE_FILE),
+	];
+	if (admission && engine.length === 0)
+		console.log(`RAN|tracked-build|engine library=${admission.library}`);
 	if (engine.length > 0)
 		throw new Error(`engine artifact refused: ${engine.join("; ")}`);
 	if (loaded.plan.length === 0) throw new Error("the admission plan is empty");
@@ -330,7 +359,7 @@ function buildOne(
 	action: string,
 ): Receipt {
 	const free = diskFreeKb(work);
-	if (free < DISK_FLOOR_KB + BUILD_MARGIN_KB)
+	if (free < DISK_FLOOR_KB + buildMarginKb(argValue("--disk-margin-gib")))
 		throw new Error(
 			`disk: ${Math.round(free / 1048576)} GiB free, below the floor plus the build margin`,
 		);
