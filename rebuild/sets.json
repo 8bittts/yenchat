@@ -1203,6 +1203,7 @@
 				"accessibility_prompt",
 				"app_version",
 				"config",
+				"crash_records_added",
 				"ended_by",
 				"files_changed",
 				"fixture",
@@ -1215,8 +1216,7 @@
 				"record",
 				"record_sha256",
 				"saved_state_files",
-				"sockets_at_end",
-				"yencrash"
+				"sockets_at_end"
 			],
 			"file": "rows/guest-runs.jsonl",
 			"id_prefix": "GRN",

@@ -157,7 +157,13 @@ function runRow(path: string, text: string, r: RunRecord): Row {
 		record_sha256: sha256(text),
 		saved_state_files: c.saved_state.files.length,
 		sockets_at_end: (c.sockets.end ?? []).length,
-		yencrash: c.crash.yencrash,
+		crash_records_added: c.files.filter(
+			(f) =>
+				f.change === "added" &&
+				/\/\.local\/state\/yen\/crash\/[^/]+\.yencrash$|\/Library\/Logs\/DiagnosticReports\/.+\.ips$/.test(
+					f.path,
+				),
+		).length,
 	};
 }
 

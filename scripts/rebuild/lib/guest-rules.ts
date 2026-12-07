@@ -234,11 +234,13 @@ const APPLE = "(?:systemgroup\\.)?com\\.apple\\.";
 const SYSTEM_FOLDERS = [
 	"Accessibility",
 	"Application Support/CloudDocs",
+	"Application Support/homeenergyd",
 	"Application Support/iCloud",
 	"Caches/familycircled",
 	"Caches/GameKit",
 	"CloudStorage",
 	"GameKit",
+	"homeenergyd",
 	"HTTPStorages/familycircled",
 	"Mobile Documents",
 	"Application Scripts/<uuid>",

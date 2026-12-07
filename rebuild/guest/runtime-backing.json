@@ -8,6 +8,7 @@
 			"fact": "launch.launched",
 			"runs": [
 				"ref-current-off",
+				"ref-current-on",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
@@ -20,6 +21,7 @@
 			"fact": "launch.window_created",
 			"runs": [
 				"ref-current-off",
+				"ref-current-on",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
@@ -41,6 +43,7 @@
 			"basis": "the app's process tree was yen > login > zmx client > zmx daemon > zsh",
 			"fact": "process.descendants (sessions on)",
 			"runs": [
+				"ref-current-on",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			],
@@ -51,6 +54,7 @@
 			"basis": "lsof showed the zmx daemon's socket under $HOME/.local/state/yen/zmx",
 			"fact": "sockets (sessions on)",
 			"runs": [
+				"ref-current-on",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
 			],
@@ -82,6 +86,7 @@
 			"fact": "state written (files, preference keys, keychain items)",
 			"runs": [
 				"ref-current-off",
+				"ref-current-on",
 				"ref-fresh-off",
 				"ref-fresh-on",
 				"ref-fresh-on-2"
