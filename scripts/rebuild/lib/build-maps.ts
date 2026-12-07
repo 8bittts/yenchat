@@ -55,6 +55,9 @@ export function machoFacts(bundle: string, path: string): MachoFacts {
 	]
 		.map((m) => ({ arch: m[2] as string, uuid: m[1] as string }))
 		.sort((a, b) => a.arch.localeCompare(b.arch));
+	const missing = archs.filter((a) => !uuids.some((u) => u.arch === a));
+	if (missing.length > 0)
+		throw new Error(`${path}: no UUID for ${missing.join(", ")}`);
 	return {
 		path,
 		archs,

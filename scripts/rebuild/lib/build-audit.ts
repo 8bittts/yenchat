@@ -414,17 +414,31 @@ export function linkMapFindings(
 					where: m.path,
 					detail: `links ${lib}, which the declared link map does not list`,
 				});
-		if (!d.uuid_must_match) continue;
-		const want = new Map(d.uuids.map((u) => [u.arch, u.uuid]));
-		for (const u of m.uuids)
-			if (want.get(u.arch) !== u.uuid)
-				findings.push({
-					reason: "link-map-uuid",
-					where: m.path,
-					detail: `the ${u.arch} UUID differs from the declared prebuilt copy`,
-				});
+		if (d.uuid_must_match) findings.push(...uuidSetFindings(m, d));
 	}
 	return findings;
+}
+
+/** A copied binary must carry exactly the declared (arch, UUID) pairs: no fewer, no more, none empty. */
+function uuidSetFindings(m: MachoFacts, d: DeclaredMacho): AuditFinding[] {
+	const pair = (u: { arch: string; uuid: string }) => `${u.arch} ${u.uuid}`;
+	const want = new Set(d.uuids.map(pair));
+	const have = new Set(m.uuids.map(pair));
+	const finding = (detail: string): AuditFinding => ({
+		reason: "link-map-uuid",
+		where: m.path,
+		detail,
+	});
+	if (have.size === 0 || want.size === 0)
+		return [finding("no UUID to compare with the declared prebuilt copy")];
+	const missing = [...want].filter((p) => !have.has(p));
+	const extra = [...have].filter((p) => !want.has(p));
+	if (missing.length === 0 && extra.length === 0) return [];
+	return [
+		finding(
+			`the (arch, UUID) set differs from the declared prebuilt copy: missing ${missing.join(", ") || "none"}; extra ${extra.join(", ") || "none"}`,
+		),
+	];
 }
 
 /** Bundle paths against the declared resource list. */
