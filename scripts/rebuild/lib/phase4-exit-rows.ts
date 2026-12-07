@@ -67,6 +67,10 @@ export const WHO_OVERRIDES: Record<string, { who: Who; why: string }> = {
 		who: "operator",
 		why: "BUD-memory-after-workload is the operator's measurement.",
 	},
+	"VTP-pan-key-events": {
+		who: "person",
+		why: "Its gap needs a person typing with an input method in a window.",
+	},
 	"VTP-pane-1": { who: "person", why: "Its run needs a person typing." },
 	"VTP-pane-5": {
 		who: "person",
@@ -127,8 +131,9 @@ export interface OwnedCode {
 }
 
 const EVIDENCE = new Set(["executed", "source-inspected", "unverified"]);
+/** The input's own evidence; an input that states none, or cannot be read, is unverified. */
 const evidenceOf = (value: unknown): string =>
-	typeof value === "string" && EVIDENCE.has(value) ? value : "source-inspected";
+	typeof value === "string" && EVIDENCE.has(value) ? value : "unverified";
 
 interface Judged {
 	question: Question;
@@ -308,6 +313,9 @@ function capabilityRows(cap: Row[]): ExitRow[] {
 	);
 }
 
+/** The upstream-vt status of a change that cannot run in YEN; such a row is no input. */
+export const VTC_NOT_APPLICABLE = "not-applicable";
+
 /** The VTC rows a cause of a differing replay stream names. */
 export function replayVtcIds(
 	vrp: Row[],
@@ -320,23 +328,43 @@ export function replayVtcIds(
 	return [...ids].sort();
 }
 
+function vtcNeeds(row: Row | undefined, named: boolean): string {
+	if (!row)
+		return "The replay names this VTC row, and the upstream-vt set has no such row.";
+	if (named)
+		return "The replay shows the pinned release lacks this upstream change, and the update rehearsal finds no release that carries it: a release that does, or the operator's decision on the release's behavior.";
+	return (
+		text(
+			"The engine pin holds this upstream change, its row is open and no replay cause names it: a run of the row's fixture on both sides.",
+			row.fixture ? `Fixture: ${String(row.fixture)}` : null,
+			row.expected ? `Expected: ${String(row.expected)}` : null,
+		) ?? ""
+	);
+}
+
+/**
+ * Every upstream change that can run in YEN, and every row a replay cause
+ * names. A difference the replay shows waits for the operator; a change no
+ * replay cause names waits for an agent's run.
+ */
 function vtcRows(inputs: ExitInputs): ExitRow[] {
-	const named = replayVtcIds(inputs.vrp, inputs.replayCauseSources);
-	return named.map((id) => {
+	const named = new Set(replayVtcIds(inputs.vrp, inputs.replayCauseSources));
+	const open = inputs.vtc
+		.filter((r) => r.status !== VTC_NOT_APPLICABLE)
+		.map((r) => String(r.id));
+	return [...new Set([...open, ...named])].sort().map((id) => {
 		const row = inputs.vtc.find((r) => r.id === id);
 		return exitRow({
 			evidence: row?.evidence,
 			field: "status",
 			input: id,
 			slug: id,
-			needs: row
-				? "The replay shows the pinned release lacks this upstream change, and the update rehearsal finds no release that carries it: a release that does, or the operator's decision on the release's behavior."
-				: "The replay names this VTC row, and the upstream-vt set has no such row.",
+			needs: vtcNeeds(row, named.has(id)),
 			question: "coverage",
 			record: VTC_ROWS,
 			state: stateOf(row?.status, ["pass"], ["fail"]),
 			value: row?.status ?? "missing",
-			who: "operator",
+			who: named.has(id) ? "operator" : "agent",
 		});
 	});
 }

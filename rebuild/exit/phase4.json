@@ -9,7 +9,7 @@
 			"coverage": {
 				"met": 84,
 				"not-met": 0,
-				"pending": 127
+				"pending": 131
 			},
 			"maintenance": {
 				"met": 3,
@@ -20,14 +20,14 @@
 		"by_state": {
 			"met": 87,
 			"not-met": 0,
-			"pending": 181
+			"pending": 185
 		},
 		"by_who": {
-			"agent": 163,
+			"agent": 166,
 			"operator": 12,
-			"person": 6
+			"person": 7
 		},
-		"rows": 268
+		"rows": 272
 	},
 	"definitions": {
 		"keep-extracted-host": "At least one coverage or cost row is not-met: keep the extracted host on the pinned engine and record the unresolved decision in the plan.",
@@ -218,10 +218,13 @@
 				"PFE-coverage.VRO-key-matrix-host",
 				"PFE-coverage.VRO-password-prompt",
 				"PFE-coverage.VRO-synchronized-output-redraw",
+				"PFE-coverage.VTC-1cc29db489e0",
+				"PFE-coverage.VTC-9f5ca91112c9",
+				"PFE-coverage.VTC-b445ef196762",
+				"PFE-coverage.VTC-c83edf15b4db",
 				"PFE-coverage.VTP-pan-configuration",
 				"PFE-coverage.VTP-pan-draw-cells",
 				"PFE-coverage.VTP-pan-font",
-				"PFE-coverage.VTP-pan-key-events",
 				"PFE-coverage.VTP-pan-keybindings",
 				"PFE-coverage.VTP-pan-window"
 			],
@@ -246,6 +249,7 @@
 				"PFE-coverage.VDA-guest.active-routing",
 				"PFE-coverage.VDA-person.window-seen",
 				"PFE-coverage.VTP-input-3",
+				"PFE-coverage.VTP-pan-key-events",
 				"PFE-coverage.VTP-pane-1",
 				"PFE-coverage.VTP-pane-5"
 			],
