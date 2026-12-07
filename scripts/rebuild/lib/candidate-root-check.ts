@@ -166,6 +166,8 @@ export interface CandidateRecord {
 	engine: {
 		admission: { library: string; findings: string[] };
 		files: { path: string; size: number; sha256: string }[];
+		/** How a rebuilt library differs from the declared one (`86`): section sizes per member. */
+		library_difference?: unknown;
 	};
 	unregistered: string;
 	isolation_failures: string[];
@@ -204,11 +206,56 @@ function commitFindings(r: CandidateRecord): string[] {
 	return out;
 }
 
+/**
+ * A library admitted by structure has other bytes than the declared one. The
+ * receipt must hold the section sizes of both, member by member, and they
+ * may differ in the debug sections only: a rebuild in another folder changes
+ * the path strings there, and a size change anywhere else is other code or
+ * data. Equal sizes do not prove equal bytes, which nothing here compares.
+ */
+function differenceFindings(difference: unknown): string[] {
+	const s = (
+		difference as {
+			sections?: {
+				members?: unknown;
+				members_only_one_side?: unknown;
+				sections?: unknown;
+			};
+		} | null
+	)?.sections;
+	if (
+		typeof difference !== "object" ||
+		!s ||
+		typeof s.sections !== "object" ||
+		s.sections === null
+	)
+		return [
+			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
+		];
+	const out: string[] = [];
+	if (!(typeof s.members === "number" && s.members > 0))
+		out.push("the receipt compared no member of the rebuilt engine library");
+	if (s.members_only_one_side !== 0)
+		out.push(
+			"the rebuilt engine library and the declared one do not hold the same members",
+		);
+	const outside = Object.keys(s.sections)
+		.filter((name) => !name.startsWith("__DWARF,"))
+		.sort();
+	if (outside.length > 0)
+		out.push(
+			`the rebuilt engine library differs in size outside its debug sections: ${outside.join(", ")}`,
+		);
+	return out;
+}
+
 function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
 	const out: string[] = [];
 	const { library, findings } = r.engine.admission;
 	if (!["equal", "structure"].includes(library) || findings.length > 0)
 		out.push(`the engine was not admitted (${library})`);
+	if (library === "structure")
+		out.push(...differenceFindings(r.engine.library_difference));
 	const recorded = new Map(r.engine.files.map((x) => [x.path, x]));
 	for (const f of decl.files) {
 		const built = recorded.get(f.path);
@@ -240,10 +287,13 @@ function controlFindings(c: CandidateControls): string[] {
 }
 
 /**
- * Why the committed records are no evidence for this tree: another commit
- * or other host inputs, an engine that was not admitted, a LaunchServices
- * record left behind, an isolation failure, an audit finding, or a control
- * that did not fail for its reason alone.
+ * Why the committed records are no evidence for this tree: other host inputs
+ * than the tree holds, a receipt whose commit, source step and bundle stamp
+ * disagree, an engine that was not admitted or differs outside its debug
+ * sections, a LaunchServices record left behind, an isolation failure, an
+ * audit finding, or a control that did not fail for its reason alone. The
+ * host inputs digest is what binds the receipt to the tree: the commit the
+ * root fetched need not be a commit of this branch.
  */
 export function recordFindings(input: {
 	record: CandidateRecord;

@@ -6,9 +6,10 @@
 // Each candidate map entry becomes a `CLM` row compared with the reference
 // row of the same subject; each difference needs an authored cause
 // (`MAP_CAUSES`). The run fails when a record is no evidence for this tree
-// (`recordFindings`): another commit or other host inputs, an engine that
-// was not admitted, a LaunchServices record left, an isolation failure, an
-// audit finding, or a control that did not fail for its reason alone.
+// (`recordFindings`): other host inputs, a receipt whose commit, source step
+// and bundle stamp disagree, an engine that was not admitted or differs
+// outside its debug sections, a LaunchServices record left, an isolation
+// failure, an audit finding, or a control that did not fail for its reason alone.
 //
 // Usage: bun scripts/rebuild/88-candidate-maps.ts [--check]
 // Prints RAN|candidate-maps|rows=<n> differences=<n> causes=<n> stale=0, or FAIL and exit 1.

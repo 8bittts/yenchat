@@ -1397,8 +1397,12 @@ The last control restores an APFS clone of the whole DerivedData folder, because
 `88-candidate-maps.ts` writes a `CLM` row for each candidate map entry and each reference `DLM` row with no candidate entry, with the differing fields and their cause (`rebuild/rows/candidate-link-map.jsonl`, `rebuild/build/candidate/map-compare.json`).
 The vendored binaries, the Sparkle pin, the engine archive and every Mach-O file's architectures, linked libraries and run paths are equal.
 Two of the 44 differences are the UUIDs of the app and Dock tile executables, which follow their content and so each root's path; the other 42 are the zmx Zig packages, which the candidate does not fetch.
-The bundle has the same 484 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`; the 32 files that differ by digest are signed Mach-O files, signature records, `Info.plist` files, `Assets.car` and the App Intents metadata, and they are not compared without signatures.
-`88 --check` fails when a record is no evidence for this tree: another commit or other host inputs, an engine not admitted, a LaunchServices record left, an isolation failure, an audit finding, a control that did not fail for exactly its reasons, or a difference without a cause.
+The bundle has the same 484 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`, and 244 of its 276 files are byte-equal.
+`Assets.car` and the App Intents action data differ by digest.
+The other 30 files (18 Mach-O files, 6 `Info.plist` files and 6 signature records) are not compared: the snapshot holds them without signatures or by key, and the receipt holds their raw digests.
+`88 --check` fails when a record is no evidence for this tree: other host inputs than the tree holds, a receipt whose commit, source step and bundle stamp disagree, an engine not admitted, a library admitted by structure whose section sizes differ outside `__DWARF` or whose members differ, a LaunchServices record left, an isolation failure, an audit finding, a control that did not fail for exactly its reasons, or a difference without a cause.
+The host inputs digest binds the receipt to the tree; the receipt's commit is the commit the root fetched, which a later rebase can leave outside `main`.
+The admission and the section rule compare names, kinds and sizes, so they do not prove that the rebuilt library holds the declared library's code bytes.
 
 ```bash
 bun scripts/rebuild/86-candidate-root.ts --engine-structure --check
