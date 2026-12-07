@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
+import { APP_PROBES } from "./guest-run";
 import { type HostInputs, workInputs } from "./host-inputs";
 
 export const BUILT_CONFIGURATION = "ReleaseLocal";
@@ -273,6 +274,72 @@ function builtFindings(r: ProbeRecord): string[] {
 	);
 }
 
+/** What the record's step `step` printed for `key`. */
+function marker(r: ProbeRecord, step: string, key: string): string | undefined {
+	return r.steps?.find((s) => s.name === step)?.markers[key];
+}
+
+/**
+ * Why an app probe's pane and sidebar are not the ones its probe names. The
+ * guest saw both: the folder of each prompt during the watch, and the
+ * sidebar preference it read back before the launch.
+ */
+function sceneFindings(r: ProbeRecord): string[] {
+	const spec = APP_PROBES[r.probe];
+	if (!spec) return [];
+	const out: string[] = [];
+	if (
+		r.pane_folder !== spec.folder ||
+		marker(r, "app-watch", "prompt_folders") !== `${spec.folder},`
+	)
+		out.push(
+			`${r.id}: the pane's prompts were not all in the ${spec.folder} folder`,
+		);
+	const mode = spec.sidebar === "persistent" ? "persistent" : "unset";
+	if (r.sidebar?.probe !== spec.sidebar || r.sidebar?.mode !== mode)
+		out.push(`${r.id}: the tab sidebar preference was not ${mode}`);
+	return out;
+}
+
+/**
+ * Why the records are not runs on one guest system. A built app opens no
+ * dialog on a guest that has the developer tools, so "no dialog" counts only
+ * on the system where the git shim and the release opened it: every record
+ * names one macOS build, and the app probes one `/usr/bin/git`.
+ */
+function systemFindings(proof: FixProof): string[] {
+	const apps = [...proof.built, proof.release];
+	const builds = new Set(
+		[proof.control, proof.shim, ...apps].map((r) =>
+			marker(r, "identify", "build"),
+		),
+	);
+	const gits = new Set(
+		apps.map((r) => marker(r, "system-tools", "git_sha256")),
+	);
+	const one = (set: Set<string | undefined>) =>
+		set.size === 1 && !set.has(undefined);
+	return one(builds) && one(gits)
+		? []
+		: ["the records do not name one guest system"];
+}
+
+/** Why the release's docked-sidebar probe does not show the dialog the built app must not show. */
+function releaseFindings(rel: ProbeRecord, releaseSha256: string): string[] {
+	const out: string[] = [];
+	if (
+		rel.probe !== "app-repo-sidebar" ||
+		rel.app?.source === "built" ||
+		rel.app?.sha256 !== releaseSha256
+	)
+		out.push(`${rel.id}: not the release's docked-sidebar probe`);
+	if (!rel.installer_seen || !((rel.install_requests_from_app ?? 0) > 0))
+		out.push(
+			`${rel.id}: the release showed no dialog, so "no dialog" may be a dead watcher`,
+		);
+	return [...out, ...sceneFindings(rel)];
+}
+
 /** Why the records do not prove the fix, or an empty list. */
 export function fixProofFindings(proof: FixProof): string[] {
 	const out: string[] = [];
@@ -289,21 +356,21 @@ export function fixProofFindings(proof: FixProof): string[] {
 		out.push(
 			`built probes are ${probes.join(",")}, not ${FIX_PROOF_PROBES.join(",")}`,
 		);
-	for (const r of proof.built) out.push(...builtFindings(r));
+	// A watch that ends before the release shows the dialog proves nothing.
+	const shown =
+		proof.release.installer_seen_seconds ?? Number.POSITIVE_INFINITY;
+	for (const r of proof.built) {
+		out.push(...builtFindings(r), ...sceneFindings(r));
+		if (!((r.watch_seconds ?? 0) > shown))
+			out.push(`${r.id}: the watch ended before the release showed the dialog`);
+	}
 	const archives = new Set(proof.built.map((r) => r.built?.archive_sha256));
 	const inputs = new Set(proof.built.map((r) => r.built?.host_inputs.sha256));
 	if (archives.size !== 1 || inputs.size !== 1)
 		out.push("the built probes did not install one archive of one build");
-	const rel = proof.release;
-	if (
-		rel.probe !== "app-repo-sidebar" ||
-		rel.app?.source === "built" ||
-		rel.app?.sha256 !== proof.releaseSha256
-	)
-		out.push(`${rel.id}: not the release's docked-sidebar probe`);
-	if (!rel.installer_seen || !((rel.install_requests_from_app ?? 0) > 0))
-		out.push(
-			`${rel.id}: the release showed no dialog, so "no dialog" may be a dead watcher`,
-		);
-	return out;
+	return [
+		...out,
+		...releaseFindings(proof.release, proof.releaseSha256),
+		...systemFindings(proof),
+	];
 }

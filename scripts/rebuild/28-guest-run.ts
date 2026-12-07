@@ -1081,6 +1081,14 @@ function main(): void {
 	const forbid = forbidFromArgs();
 	if (forbid.length === 0)
 		throw new Error("--forbid <guest-host user>,<guest-host name> is required");
+	// Every other mode installs the release and would ignore the flag.
+	if (
+		argValue("--built") !== undefined &&
+		!((argValue("--probe") ?? "") in APP_PROBES)
+	)
+		throw new Error(
+			`--built applies to an app probe only: ${Object.keys(APP_PROBES).join(", ")}`,
+		);
 	if (argValue("--probe")) {
 		probe(forbid);
 		return;
