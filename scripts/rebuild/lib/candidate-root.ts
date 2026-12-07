@@ -31,7 +31,7 @@ export interface LibraryStructure {
 	/** Archive member names in archive order. */
 	members: number;
 	members_sha256: string;
-	/** `nm -A -P` lines as `[member]: name kind`, without values and sizes. */
+	/** `nm -A -P` lines as `[member]: name kind`, without values, sizes and local label numbers. */
 	symbols: number;
 	symbols_sha256: string;
 }
@@ -49,6 +49,16 @@ export function symbolLine(line: string): string | null {
 			line,
 		);
 	return m ? `${m[1]}: ${m[2]} ${m[3]}` : null;
+}
+
+/**
+ * A symbol line with each assembler-local anonymous label (`l___anon_<n>`)
+ * renamed `l___anon_#`: Zig numbers these per build (measured: the engine's
+ * `compiler_rt.o` labels shift by 2^25 between two builds of one source), so
+ * they are compared by count per member and kind, not by number.
+ */
+export function withoutLabelNumbers(line: string): string {
+	return line.replace(/\bl___anon_\d+\b/g, "l___anon_#");
 }
 
 function run(cmd: string, args: string[]): string {
@@ -72,7 +82,7 @@ export function libraryStructure(path: string): LibraryStructure {
 		.map(symbolLine);
 	const unread = symbols.filter((s) => s === null).length;
 	if (unread > 0) throw new Error(`nm: ${unread} lines were not symbol lines`);
-	const lines = (symbols as string[]).sort();
+	const lines = (symbols as string[]).map(withoutLabelNumbers).sort();
 	if (members.length === 0 || lines.length === 0)
 		throw new Error(`${path}: no member or no symbol was read`);
 	return {
