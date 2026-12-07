@@ -4,12 +4,15 @@
 // A gate runs from its own file: a whole script, a function the file defines,
 // or a block of `05-detect-failures.sh` cut out between two of its own lines.
 // No gate text is copied here. Every shell gate runs under a sandbox that
-// refuses to execute a file inside the scratch folder that holds the bundle,
-// refuses the network, and refuses a write outside that folder.
+// refuses the network, a write outside the scratch folder, and the execution
+// of a file inside it, where the bundle lies.
+// That last rule also makes `[ -x file ]` answer no. The two gates that ask it
+// run with a rule that refuses scripts only, and `tests/245` shows that the
+// one of them that meets a Mach-O file executes none.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	DECLARED_INPUTS,
 	type DeclaredInputs,
@@ -57,13 +60,18 @@ const END = "YEN-GATE-END";
 
 // ------------------------------------------------------------------- sandbox
 
+/** What a gate may not execute: any file in the scratch folder, or any script but perl's `shasum`. */
+export type ExecRule = "no-scratch-file" | "no-script";
+
 /** The sandbox profile of one run; `scratch` is a resolved path. */
-export function sandboxProfile(scratch: string): string {
+export function sandboxProfile(scratch: string, rule: ExecRule): string {
 	return [
 		"(version 1)",
 		"(allow default)",
 		"(deny network*)",
-		`(deny process-exec (subpath "${scratch}"))`,
+		rule === "no-script"
+			? '(deny process-exec-interpreter (require-not (literal "/usr/bin/perl")))'
+			: `(deny process-exec (subpath "${scratch}"))`,
 		"(deny file-write* (require-not (require-any",
 		`  (subpath "${scratch}")`,
 		'  (subpath "/dev")',
@@ -77,11 +85,27 @@ export interface Spawned {
 	out: string;
 }
 
+let toolchain: string | null = null;
+
+/** The folder the `/usr/bin` shims of lipo, strings and vtool resolve to, so a run does not resolve each call again. */
+function toolchainBin(): string {
+	if (toolchain === null) {
+		const r = spawnSync("/usr/bin/xcrun", ["-f", "lipo"], { encoding: "utf8" });
+		if (r.status !== 0) throw new Error(`xcrun -f lipo: ${r.stderr}`);
+		toolchain = dirname(r.stdout.trim());
+	}
+	return toolchain;
+}
+
 /** Run a command under the sandbox with an environment of its own. */
-export function sandboxed(scratch: string, command: string[]): Spawned {
+export function sandboxed(
+	scratch: string,
+	command: string[],
+	rule: ExecRule = "no-scratch-file",
+): Spawned {
 	const r = spawnSync(
 		"/usr/bin/sandbox-exec",
-		["-p", sandboxProfile(scratch), ...command],
+		["-p", sandboxProfile(scratch, rule), ...command],
 		{
 			cwd: scratch,
 			encoding: "utf8",
@@ -90,7 +114,7 @@ export function sandboxed(scratch: string, command: string[]): Spawned {
 				NODE_ENV: "test",
 				HOME: scratch,
 				TMPDIR: join(scratch, "tmp"),
-				PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+				PATH: `${toolchainBin()}:/usr/bin:/bin:/usr/sbin:/sbin`,
 				LC_ALL: "en_US.UTF-8",
 			},
 		},
@@ -176,53 +200,62 @@ export function verdict(
 	return { passed: status === "0" && issues.length === 0, issues };
 }
 
-function bash(ctx: GateContext, program: string, reason: RegExp): GateRun {
+function bash(
+	ctx: GateContext,
+	program: string,
+	reason: RegExp,
+	rule?: ExecRule,
+): GateRun {
 	const named = `ROOT="$1"; APP="$2"; INPUTS="$3"; ALLOWLIST="$4"\n${program}`;
-	const run = sandboxed(ctx.scratch, [
-		"/bin/bash",
-		"-c",
-		named,
-		"gate",
-		ctx.root,
-		ctx.app,
-		ctx.inputs,
-		ctx.allowlist,
-	]);
+	const args = [ctx.root, ctx.app, ctx.inputs, ctx.allowlist];
+	const run = sandboxed(
+		ctx.scratch,
+		["/bin/bash", "-c", named, "gate", ...args],
+		rule,
+	);
 	return verdict(run, reason, ctx);
 }
 
 const ERROR = /^\s*(?:ERROR: )(.+)$/;
 const ANY = new RegExp(`^(?!${END} )(.+)$`);
 const DETAIL = /^ {4}X (.+)$/;
-/** A remaining finding of 13, without the line number in the `strings` output. */
 const FINGERPRINT = /^ {2}! (.+)$/;
 
 /** A whole script or a sourced function: `status` is what it returned. */
 const shell =
-	(program: string, reason: RegExp) =>
+	(program: string, reason: RegExp, rule?: ExecRule) =>
 	(ctx: GateContext): GateRun =>
 		bash(
 			ctx,
 			`status=0\n${program} || status=$?\necho "${END} $status"`,
 			reason,
+			rule,
 		);
 
 /** A block of 05, with the functions it calls. */
 const block =
-	(first: string, last: string, functions: string[] = []) =>
+	(first: string, last: string, functions: string[] = [], rule?: ExecRule) =>
 	(ctx: GateContext): GateRun => {
 		const text = detectText(ctx.root);
 		const body = blockOf(text, first, last);
-		return bash(ctx, detectProgram(text, functions, body), DETAIL);
+		return bash(ctx, detectProgram(text, functions, body), DETAIL, rule);
 	};
+
+/** A finding of 13 without its line number, and without a sample too long to read. */
+export function fingerprintLine(line: string): string {
+	const m = /^([^|]+\|[^|]+?)(?::\d+)?\|(.*)$/.exec(line);
+	if (!m) return line;
+	const sample = (m[2] as string).trim();
+	return `${m[1]}|${sample.length > 80 ? "<long sample>" : sample}`;
+}
 
 function fingerprints(ctx: GateContext): GateRun {
 	const r = shell(
 		'bash "$ROOT/scripts/13-scan-artifact-fingerprints.sh" --app "$APP" --allowlist "$ALLOWLIST"',
 		FINGERPRINT,
 	)(ctx);
-	const issues = r.issues.map((l) => l.replace(/^([^|]+\|[^|]+):\d+\|/, "$1|"));
-	return { passed: r.passed, issues: [...new Set(issues)].sort() };
+	const issues = [...new Set(r.issues.map(fingerprintLine))].sort();
+	return { passed: r.passed, issues };
 }
 
 /** The credential and URL scan of 05 on the bundle's Info.plist, the one bundle file 05 gives it. */
@@ -242,7 +275,12 @@ function plistUrls(ctx: GateContext): GateRun {
 			'while IFS= read -r line; do fail "$line"; done < "$TMPDIR/urls"',
 		].join("\n"),
 	);
-	return bash(ctx, program, DETAIL);
+	const r = bash(ctx, program, DETAIL);
+	// The scan prints the whole line that holds a credential; a record must not.
+	const issues = r.issues.map((l) =>
+		l.replace(/^(credential-pattern\|[^|]+\|).*$/, "$1<line with the value>"),
+	);
+	return { passed: r.passed, issues };
 }
 
 /** The pin test of `tests/171`, run from the inputs folder, which it reads as the repository. */
@@ -293,7 +331,10 @@ function vendoredInputs(ctx: GateContext): GateRun {
 	}));
 	return found(
 		inputFindings({ ...manifest, files }, provided).map((f) =>
-			f.replace(/ [0-9a-f]{64}, the manifest declares [0-9a-f]{64}$/, ""),
+			f.replace(
+				/has digest [0-9a-f]{64}, the manifest declares [0-9a-f]{64}$/,
+				"has another digest",
+			),
 		),
 	);
 }
@@ -386,6 +427,7 @@ export const GATES: Gate[] = [
 		run: shell(
 			'bash "$ROOT/scripts/12-verify-vendor-audit.sh" --app "$APP"',
 			ERROR,
+			"no-script",
 		),
 	},
 	{
@@ -419,6 +461,8 @@ export const GATES: Gate[] = [
 		run: block(
 			"# CLI bundled",
 			'    [ ! -d "$RESOURCES/commands" ] && fail "CLI commands directory missing"',
+			[],
+			"no-script",
 		),
 	},
 	{
