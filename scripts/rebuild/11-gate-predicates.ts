@@ -642,6 +642,49 @@ export const RULES: Rule[] = [
 		behavior: "fails",
 		reason: "Throws when the --vt-header file is absent.",
 	},
+	{
+		id: "rebuild.tracked-host-write",
+		file: "scripts/rebuild/53-tracked-host.ts",
+		match: /"53-tracked-host --write",/,
+		behavior: "fails",
+		reason:
+			"`--write` copies inherited files from the generated tree; it throws when the tree is absent, under the opt-out too.",
+	},
+	{
+		id: "rebuild.tracked-host-alias",
+		file: "scripts/rebuild/53-tracked-host.ts",
+		match: /lstatSync\(join\(tree, a\)\)\.isSymbolicLink\(\)/,
+		behavior: "fails",
+		reason:
+			"Runs only with the tree present; `lstatSync` throws on an absent alias, and a regular file is a finding.",
+	},
+	{
+		id: "rebuild.tracked-host-check",
+		file: "scripts/rebuild/53-tracked-host.ts",
+		match: /"53-tracked-host --check against the generated tree",/,
+		behavior: "fails-unless-opt-out",
+		reason:
+			"Without the tree `--check` fails; under the opt-out it prints a SKIP line, skips only the byte comparison and the engine digest, and its receipt says `tree=absent`.",
+		says: OPT_OUT_TS,
+		evidence: "executed",
+	},
+	{
+		id: "rebuild.tracked-build-tree",
+		file: "scripts/rebuild/54-tracked-build.ts",
+		match: /"54-tracked-build",/,
+		behavior: "fails",
+		reason:
+			"The build links the engine artifact in the generated tree; the preflight throws when the tree is absent, under the opt-out too.",
+	},
+	{
+		id: "rebuild.tracked-ledger-snapshot",
+		file: "scripts/rebuild/56-tracked-ledger.ts",
+		match: /"56-tracked-ledger",/,
+		behavior: "fails",
+		reason:
+			"`--snapshot` reads the reference build in the generated tree and throws when it is absent; the ledger check itself reads committed data only.",
+	},
+	optOut("tests/212-rebuild-tracked-host.test.ts", "tests.212-tree"),
 ];
 
 export const MANIFEST_FILE = "scripts/lib/ghostty-paths.sh";
