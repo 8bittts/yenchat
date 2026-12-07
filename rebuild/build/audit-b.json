@@ -397,7 +397,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "9A07CDAB-4B38-3C7C-9D4E-9F80F4BC3BB5"
+					"uuid": "19C164ED-DE23-31D6-8DB9-2A7F4A53BBEA"
 				}
 			]
 		},
@@ -742,6 +742,14 @@
 	"links": 74,
 	"machos": 18,
 	"name": "b",
+	"path_checks": {
+		"lines_manifest.json": 27,
+		"lines_resp": 1,
+		"lines_scan": 197,
+		"lines_task-store.msgpack": 78,
+		"path_args": 4573,
+		"zig_inputs": 53561
+	},
 	"reasons": [],
 	"scanned": {
 		"build-description": 38,

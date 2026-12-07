@@ -30,6 +30,8 @@ export interface BundleEntry {
 	uuids?: string | undefined;
 	/** Whether the file holds its own root's absolute path. */
 	embeds_root?: boolean | undefined;
+	/** For a JSON file, the digest of its form with object keys and array elements sorted. */
+	json_order_free_sha256?: string | undefined;
 	/** A property list as plutil's JSON form. */
 	plist?: Record<string, unknown> | undefined;
 }
@@ -114,8 +116,40 @@ function fileEntry(
 		type: plist ? "plist" : "file",
 		sha256: sha256(data),
 		embeds_root,
+		json_order_free_sha256: plist
+			? undefined
+			: orderFreeJsonDigest(data.toString("utf8")),
 		plist,
 	};
+}
+
+function orderFree(v: unknown): unknown {
+	if (Array.isArray(v))
+		return v
+			.map((x) => JSON.stringify(orderFree(x)))
+			.sort()
+			.map((x) => JSON.parse(x));
+	if (v && typeof v === "object")
+		return Object.fromEntries(
+			Object.keys(v)
+				.sort()
+				.map((k) => [k, orderFree((v as Record<string, unknown>)[k])]),
+		);
+	return v;
+}
+
+/**
+ * The digest of a JSON text with object keys and every array's elements
+ * sorted, or undefined when the text is not JSON. Two files with the same
+ * digest differ at most in element order (a flat key-value list could also
+ * swap which value follows which key; the digest does not see that).
+ */
+export function orderFreeJsonDigest(text: string): string | undefined {
+	try {
+		return sha256(JSON.stringify(orderFree(JSON.parse(text))));
+	} catch {
+		return undefined;
+	}
 }
 
 /** Record every path of a bundle for a later comparison with another root's. */
@@ -169,11 +203,7 @@ function contentWhy(a: BundleEntry, b: BundleEntry): FileDifference | null {
 					: "different UUIDs: the linked code differs";
 		return { path, kind: "macho", why };
 	}
-	const why =
-		a.embeds_root || b.embeds_root
-			? "embeds its own root's absolute path"
-			: "content differs";
-	return { path, kind: "file", why };
+	return { path, kind: "file", why: fileWhy(a, b) };
 }
 
 function entryDifference(
@@ -235,4 +265,15 @@ export function compareManifests(
 		signature_files: a.filter((e) => e.type === "signature").map((e) => e.path),
 		differing: differing.sort((x, y) => x.path.localeCompare(y.path)),
 	};
+}
+
+function fileWhy(a: BundleEntry, b: BundleEntry): string {
+	if (a.embeds_root || b.embeds_root)
+		return "embeds its own root's absolute path";
+	if (
+		a.json_order_free_sha256 !== undefined &&
+		a.json_order_free_sha256 === b.json_order_free_sha256
+	)
+		return "JSON equal except for the order of array elements";
+	return "content differs";
 }

@@ -18,7 +18,7 @@
 		{
 			"kind": "file",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"why": "content differs"
+			"why": "JSON equal except for the order of array elements"
 		}
 	],
 	"equal": 266,
