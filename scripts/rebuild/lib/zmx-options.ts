@@ -67,7 +67,10 @@ function isTestCode(path: string, d: Decl, testOnly: Set<string>): boolean {
 	return d.isTest || (d.name !== null && testOnly.has(`${path}:${d.name}`));
 }
 
-/** The line ranges that are test code: test blocks and functions only test code calls. */
+/**
+ * The line ranges that are test code: test blocks and functions that test
+ * code calls and nothing else does. An uncalled function counts as product code.
+ */
 export function testRanges(
 	files: SourceFile[],
 ): Map<string, [number, number][]> {
@@ -105,6 +108,7 @@ function calledOnlyFromTests(
 ): boolean {
 	const re = new RegExp(`\\b${d.name}\\b`);
 	let calls = 0;
+	let testCalls = 0;
 	for (const f of files) {
 		const own = decls.get(f.path) ?? [];
 		f.text.split("\n").forEach((line, i) => {
@@ -114,10 +118,11 @@ function calledOnlyFromTests(
 			const inTest = own.some(
 				(o) => n >= o.start && n <= o.end && isTestCode(f.path, o, testOnly),
 			);
-			if (!inTest) calls++;
+			if (inTest) testCalls++;
+			else calls++;
 		});
 	}
-	return calls === 0;
+	return calls === 0 && testCalls > 0;
 }
 
 /**
