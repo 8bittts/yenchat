@@ -7,12 +7,18 @@
 // process and what the fixture shell sees. It posts no key or mouse events.
 // It acts only on the pid it launched, restores the copy's preference domain,
 // and fails when the operator's YEN state changed or a process is left behind.
+// Every run goes through the run guards (`lib/run-guard.ts`): the plan check
+// and the write guard's snapshots before the launch, the target guard before
+// every Apple Event and signal, and the write and leftover comparison before
+// the capture may be written.
 // Raw output stays in the scratch work directory; the committed capture is
 // sanitized and marked provisional until the Phase 2 isolation proof.
 //
 // Usage: bun scripts/rebuild/04-capture-runtime.ts --work <scratch dir>
 //        bun scripts/rebuild/04-capture-runtime.ts --control <seconds>
 //          (hash the operator state twice, launch nothing)
+//        --quiet <seconds> refuses to start unless the operator roots stay
+//          unchanged for that long first
 
 import {
 	existsSync,
@@ -39,13 +45,38 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
-import { isolatedOpenEnv, sharedMacTemplate } from "./lib/isolated-launch";
+import {
+	fixtureEnvironment,
+	isolatedOpenEnv,
+	sharedMacTemplate,
+} from "./lib/isolated-launch";
 import {
 	diffSnapshots,
 	type Snapshot,
 	snapshotDigest,
 	snapshotOperatorState,
 } from "./lib/operator-state";
+import {
+	type AfterReport,
+	afterReceipt,
+	afterRun,
+	beforeReceipt,
+	beforeRun,
+	type GuardSession,
+	recordStarted,
+} from "./lib/run-guard";
+import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
+import {
+	configWithRequiredKeys,
+	planRequirements,
+	type RunPlan,
+} from "./lib/run-guard-plan";
+import { appCommandScript, type ScriptTarget } from "./lib/run-guard-script";
+import {
+	guardTarget,
+	recordTarget,
+	type TargetIdentity,
+} from "./lib/run-guard-target";
 
 const OUTPUT = "rebuild/captures/reference-runtime.json";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
@@ -61,6 +92,8 @@ const CLEAN_ENV = [
 	`TMPDIR=${process.env.TMPDIR ?? "/tmp"}`,
 ];
 const CREDENTIAL_NAME = /(?:API_KEY|_TOKEN|_SECRET|SECRET_KEY|_PASSWORD)/;
+// A shared Mac: the target guard refuses the release identifier.
+const TARGET_OPTIONS = { sharedMac: true };
 const IDENTITY_VARS = [
 	"COLORTERM",
 	"TERM",
@@ -203,12 +236,49 @@ function restoreDomain(backup: string, existed: boolean): boolean {
 	return now && normalize(backup) === normalize(check);
 }
 
+/**
+ * The run plan of a capture: one backend, the verify copy, on the fixture
+ * home with every shared-Mac redirect. The fixture config gets each key the
+ * isolation record requires, such as `auto-update = off`.
+ */
+function capturePlan(app: string, fixture: Fixture): RunPlan {
+	const env = fixtureEnvironment(sharedMacTemplate(REPO_ROOT), fixture.home);
+	const config = env.YEN_CONFIG_PATH;
+	const sessions = env.YEN_SESSIONS_DIR;
+	if (!config || !sessions)
+		throw new Error("the shared-Mac list names no config or session folder");
+	const keys = planRequirements(REPO_ROOT, "shared_mac").configKeys;
+	writeFileSync(
+		config,
+		configWithRequiredKeys(readFileSync(config, "utf8"), keys),
+	);
+	return {
+		host: "shared_mac",
+		operator_home: homedir(),
+		backends: [
+			{
+				name: "reference",
+				bundle: app,
+				fixture_home: fixture.home,
+				config,
+				session_dir: sessions,
+				ptys: [],
+				session_sockets: [],
+				provider_logs: [],
+				env,
+			},
+		],
+	};
+}
+
+/** Launch the copy; needs the session `beforeRun` returned. */
 function launch(
+	session: GuardSession,
 	app: string,
 	fixture: Fixture,
-	token: string,
 	runDir: string,
 ): number {
+	const token = session.token;
 	// open passes its own environment to the app, so start it from an empty
 	// one: the harness runs inside an agent shell whose variables (credentials,
 	// another YEN's TERMINFO and ZMX_DIR) must never reach the fixture shell.
@@ -220,6 +290,7 @@ function launch(
 		fixture.home,
 		{
 			P1_OUT: fixture.out,
+			[TOKEN_VARIABLE]: token,
 			YEN_P1_RUN: token,
 			ZDOTDIR: fixture.zdotdir,
 		},
@@ -293,9 +364,33 @@ function descendants(
 	return found;
 }
 
-function stopCopy(app: string, pid: number): string {
-	run("osascript", ["-e", `tell application "${app}" to quit`]);
+function scriptTarget(target: TargetIdentity): ScriptTarget {
+	return { pid: target.pid, bundle: target.bundle };
+}
+
+/** The target guard's refusal, or null when the pid is still the recorded copy. */
+function refusal(state: RunState): string | null {
+	if (!state.target) return "no recorded target";
+	try {
+		guardTarget(state.target, state.app, TARGET_OPTIONS);
+		return null;
+	} catch (error) {
+		return (error as Error).message;
+	}
+}
+
+/** Quit the recorded copy by its path, then SIGTERM its pid; each step passes the target guard first. */
+function stopCopy(state: RunState): string {
+	const pid = state.pid;
+	const first = refusal(state);
+	if (first || !state.target) return `refused: ${first}`;
+	run("osascript", [
+		"-e",
+		appCommandScript(scriptTarget(state.target), "quit"),
+	]);
 	if (waitFor(() => !alive(pid), 20000)) return "applescript-quit";
+	const second = refusal(state);
+	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
 	if (waitFor(() => !alive(pid), 10000)) return "sigterm";
 	return "still-running";
@@ -350,7 +445,9 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		identity[name] = name in env ? clean(String(env[name])) : null;
 	const yenVars: Json = {};
 	for (const name of Object.keys(env)
-		.filter((n) => n.startsWith("YEN_") && n !== "YEN_P1_RUN")
+		.filter(
+			(n) => n.startsWith("YEN_") && n !== "YEN_P1_RUN" && n !== TOKEN_VARIABLE,
+		)
 		.sort()) {
 		yenVars[name] = clean(String(env[name]));
 	}
@@ -390,6 +487,7 @@ function rawManifest(dirs: string[]): Json[] {
 interface RunState {
 	before: Snapshot;
 	pid: number;
+	target: TargetIdentity | null;
 	fixture: Fixture;
 	app: string;
 	runDir: string;
@@ -441,7 +539,11 @@ function captureRecord(
 			source_dmg_sha256: state.dmgSha256,
 		},
 		fixture: {
-			config: ["confirm-close-surface = false", "window-save-state = never"],
+			config: [
+				"auto-update = off",
+				"confirm-close-surface = false",
+				"window-save-state = never",
+			],
 			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
 			persistent_sessions:
 				"off: the verify copy keeps sessions only when its preference is set, and this run sets none",
@@ -479,9 +581,12 @@ function operate(state: RunState): void {
 	state.executableInCopy = lsof.includes(
 		`${state.app}/Contents/MacOS/yenverify`,
 	);
+	const refused = refusal(state);
+	if (refused || !state.target)
+		throw new Error(`the target guard refused the window step: ${refused}`);
 	const window = run("osascript", [
 		"-e",
-		`tell application "${state.app}" to new window`,
+		appCommandScript(scriptTarget(state.target), "new window"),
 	]);
 	state.windowCreated = window.status === 0;
 	state.probeDone = waitFor(
@@ -493,7 +598,11 @@ function operate(state: RunState): void {
 }
 
 /** Every reason this run cannot stand as evidence; empty means it passed. */
-function runProblems(record: Json, changed: string[]): string[] {
+function runProblems(
+	record: Json,
+	changed: string[],
+	guard: AfterReport,
+): string[] {
 	const launch = record.launch as Json;
 	const cleanup = record.cleanup as Json;
 	const shell = record.shell as Json;
@@ -519,7 +628,21 @@ function runProblems(record: Json, changed: string[]): string[] {
 			"the fixture shell saw credential-shaped variables",
 		],
 	];
-	return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
+	return [
+		...checks.filter(([ok]) => !ok).map(([, problem]) => problem),
+		...guard.problems.map((problem) => `run guard: ${problem}`),
+	];
+}
+
+/** The only write of the capture: refused unless the run guard's after passed. */
+function writeCapture(
+	guard: AfterReport,
+	problems: string[],
+	text: string,
+): void {
+	if (!guard.passed || problems.length > 0)
+		throw new Error("refusing to write the capture: the run did not pass");
+	writeFileSync(join(REPO_ROOT, OUTPUT), text);
 }
 
 function control(seconds: number): void {
@@ -547,9 +670,16 @@ function main(): void {
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
 	const fixture = makeFixture();
+	const quiet = argValue("--quiet");
+	const session = beforeRun(REPO_ROOT, capturePlan(app, fixture), {
+		harnessPid: process.pid,
+		quietSeconds: quiet ? Number(quiet) : undefined,
+	});
+	console.log(beforeReceipt(session));
 	const state: RunState = {
 		before,
 		pid: 0,
+		target: null,
 		fixture,
 		app,
 		runDir,
@@ -566,20 +696,18 @@ function main(): void {
 	try {
 		process.env[CANARY] = "1";
 		state.frontBefore = frontApp();
-		state.pid = launch(
-			app,
-			fixture,
-			sha256(`${runDir}${Date.now()}`).slice(0, 16),
-			runDir,
-		);
+		state.pid = launch(session, app, fixture, runDir);
+		recordStarted(session, state.pid);
+		state.target = recordTarget(state.pid, app, TARGET_OPTIONS);
 		operate(state);
 	} finally {
-		if (state.pid) state.stoppedBy = stopCopy(app, state.pid);
+		if (state.pid) state.stoppedBy = stopCopy(state);
 		sleep(1000);
 		state.prefsRestored = restoreDomain(backup, existed);
 	}
 	const after = snapshotOperatorState();
 	const changed = diffSnapshots(before, after);
+	const guard = afterRun(session);
 	const record = captureRecord(state, changed, after);
 	// Keep the raw fixture output with the run's other raw files, and leave
 	// nothing behind under /tmp.
@@ -592,12 +720,13 @@ function main(): void {
 			`refusing to write ${OUTPUT}: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	writeFileSync(join(runDir, "capture.json"), text);
-	const problems = runProblems(record, changed);
+	const problems = runProblems(record, changed, guard);
 	if (problems.length > 0) {
 		console.error(`FAIL|runtime-capture|${problems.join("; ")} raw=${runDir}`);
 		process.exit(1);
 	}
-	writeFileSync(join(REPO_ROOT, OUTPUT), text);
+	console.log(afterReceipt(guard));
+	writeCapture(guard, problems, text);
 	console.log(
 		`RAN|runtime-capture|pid=${state.pid} probe=1 operator_changed=0 stranded=0`,
 	);
