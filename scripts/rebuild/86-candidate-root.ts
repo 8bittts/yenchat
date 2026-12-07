@@ -29,7 +29,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import {
 	checkToolchain,
@@ -389,13 +389,7 @@ function libraryDifference(
 	const want = declared.files.find((f) => f.path === ENGINE_LIBRARY);
 	if (!existsSync(reference) || fileDigest(reference) !== want?.sha256)
 		return { library_difference: "not compared: no declared library here" };
-	const canonical = realpathSync(
-		join(
-			REPO_ROOT,
-			mustRun("git", ["rev-parse", "--git-common-dir"]).trim(),
-			"..",
-		),
-	);
+	const canonical = canonicalCheckout();
 	const zig = zigDir();
 	return {
 		library_difference: {
@@ -498,14 +492,21 @@ export function buildInCandidateRoot<T>(
 	return unregisterAfter(root, steps, unregister);
 }
 
+/** The canonical checkout: the folder that holds the shared git directory. */
+export function canonicalCheckout(): string {
+	const common = mustRun("git", ["rev-parse", "--git-common-dir"], {
+		cwd: REPO_ROOT,
+	}).trim();
+	return dirname(realpathSync(resolve(REPO_ROOT, common)));
+}
+
 // ---------------------------------------------------------------- modes
 
 function prepare(): { layout: RootLayout; canonical: string } {
 	const workArg = argValue("--work");
 	if (!workArg) throw new Error("--work is required");
 	const work = realpathSync(workArg);
-	const common = mustRun("git", ["rev-parse", "--git-common-dir"]).trim();
-	const canonical = dirname(realpathSync(join(REPO_ROOT, common)));
+	const canonical = canonicalCheckout();
 	const where = rootLocationFindings(rootIn(work, NAME), [
 		{ label: "the worktree", path: REPO_ROOT },
 		{ label: "the canonical checkout", path: canonical },
