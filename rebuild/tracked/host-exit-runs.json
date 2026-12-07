@@ -9,7 +9,8 @@
 		"nib_has_old_title": false,
 		"receipt": [
 			"RAN|tracked-build|ReleaseLocal build through=67 files=649 marker=** BUILD SUCCEEDED ** errors=0 YEN=401/401 DockTilePlugin=11/11",
-			"RAN|tracked-build|unregistered bundles=2"
+			"RAN|tracked-build|unregistered bundles=2",
+			"RAN|tracked-build|stamped host inputs files=1216 scratch=none"
 		],
 		"restored": true,
 		"runs": 1,

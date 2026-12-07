@@ -1410,6 +1410,7 @@ Each admitted file of `host-admission` has exactly one class and one host path:
 The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
 A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
 A shipping fix that changes a YEN-owned overlay file fails `53 --check` until `yen-terminal/apply-overlays.sh` copies the file into the generated tree, and fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
+Each of these changes also changes the host inputs, so the bundle and signature rows of the Phase 3 exit check turn open until the host is built and recorded again ([Recorded builds](#recorded-builds)).
 
 ### Engine
 
@@ -1585,7 +1586,7 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 
 `scripts/rebuild/57-host-bundle.ts --snapshot --work <folder>` records the host ReleaseLocal bundle and the reference bundle `yen-terminal/ghostty/zig-out/YEN.app` into `rebuild/tracked/bundle-snapshot.json`; property lists keep one digest per key, so no value is committed.
 The snapshot names the commit each bundle was built at (`built_at`, read from `YENCommit`).
-A bundled source that changes later is not in the snapshot until the host is built and recorded again, so a statement about the current sources needs a snapshot whose host commit holds them.
+It also names the host inputs its host bundle was built from (`host_inputs`, [Recorded builds](#recorded-builds)): a bundled source that changes later changes that digest, so the snapshot is never read as a record of sources it was not built from.
 `57 --check` compares the two path by path offline and writes one `HBN` row per path with its `BND` row and host mechanism.
 A path in one bundle only, a changed type and changed bytes are differences, except under five rules:
 
@@ -1598,7 +1599,10 @@ A path in one bundle only, a changed type and changed bytes are differences, exc
 - `app-intents-order`: App Intents metadata, and no other file, as JSON with keys and array elements sorted.
 
 Every remaining difference needs a cause in `rebuild/tracked/bundle-differences.json`; a difference without one, an empty cause and a cause that matches nothing fail.
-A recorded difference accepts any content of its file, so none may name a Mach-O file (`tests/219-rebuild-host-bundle.test.ts`).
+A recorded difference accepts any content of its file, so a cause for a Mach-O file must also name what differs.
+The snapshot keeps the difference of each thin Mach-O file whose structures differ (`structure_deltas`): per structure part, one digest for each string that only one bundle holds.
+The cause lists those strings in clear text (`structure`), and the check fails unless they are exactly the snapshot's; `57 --snapshot` prints them to the terminal.
+A Mach-O file with no structure to compare cannot be recorded, and neither can a difference in order or count alone (`tests/219-rebuild-host-bundle.test.ts`).
 The snapshot also runs `verify_bundle_required_resources` on the host bundle and on an APFS clone without `terminfo`, which must fail on that class; the clone is unregistered and removed.
 
 `54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
@@ -1622,12 +1626,23 @@ A row is `proven` only when `58 --check` recomputes it from committed records wi
 | A removed Swift source, built the same way | `HEX-source-removal-build` | The fresh and the incremental build of `rebuild/tracked/drop-builds.json` ([Comparison](#comparison)) |
 | Both shown in a running verify copy | `HEX-running-verify-copy` | Open: no agent may show a window on the shared Mac |
 | Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them; none has run against a host build |
-| `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, and every Mach-O and App Intents path equal or equal under a rule |
-| Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles and a cause in `rebuild/tracked/signature-causes.json` for each difference |
+| `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, every App Intents path equal or equal under a rule, every Mach-O path equal, equal under a rule or different by a named structure difference that names no library, and a snapshot of this tree's host inputs |
+| Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles, a cause in `rebuild/tracked/signature-causes.json` for each difference, and a record of this tree's host inputs |
 | Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
 | Removing one `Info.plist` key fails the exit | `HEX-control-plist-key` | The recorded control, and the committed snapshot replayed without its key |
 | Admitted files against the matrix | `HEX-admission-count` | The `THA` rows joined with each source's `INV` label, and a walk of every synchronized group folder (`GROUPS` in `lib/tracked-host.ts`) |
 | Docs and gates | `HEX-align-docs-gates` | Open until the running rows close |
+
+### Recorded builds
+
+The four bundle rows and the three signature rows rest on a recorded host bundle, so each is proven only for the tree that bundle was built from.
+`scripts/rebuild/lib/host-inputs.ts` gives the host inputs as one digest over the tracked files a host build reads: `yen-app/`, `yen-terminal/overlays/`, the bundle phase script and each tracked source of the bundle driver's view.
+`54` stamps its work folder with that digest after a passing build, and marks a build with `--drop`, `--drop-test` or a partial `--through` as a scratch build.
+`57 --snapshot` and `58 --signatures` refuse a folder with no stamp, with a scratch build's stamp, or with the stamp of other inputs than the tree holds, and each record keeps the digest (`host_inputs`).
+A build that ran with a scratch edit in place carries that edit's digest, so a folder is refused after a control or a menu edit; record the snapshot and the signatures first.
+`58 --check` compares each record's digest with the tree: when they differ, the row is `open` and names the build to record, and the receipt prints `inputs=changed(<rows>)`.
+An open row is not a finding, but the committed rows are then stale, so the check fails until `58` rewrites them as open or the host is built and recorded again.
+The menu edit, the source removal and the two controls each prove a mechanism on the build they ran in, so they do not follow the host inputs.
 
 ### Signatures
 
@@ -1642,6 +1657,7 @@ An entitlement cause names one key, so an entitlement that differs with no cause
 `54-tracked-build.ts --drop-test <path>` builds the test targets for one run without one test-target Swift file, and `58 --control test-file` must then fail, naming the file, because the compiled test list lacks an admitted file.
 `58 --control plist-key --key <key>` removes one key from the host's `Info.plist` authority (`yen-app/inherited/macos/YEN-Info.plist`) for one incremental ReleaseLocal build through `54`, restores the file on success and on failure, and must fail naming the key, because the bundle's keys no longer match the reference's under the recorded differences.
 `58 --menu-edit` changes one title in `yen-terminal/overlays/macos/Sources/App/MainMenu.xib` for one incremental ReleaseLocal build through `54` and restores it.
+Each scratch edit of a tracked file, and `54`'s rendered project, is restored when the run ends, when it fails, and when SIGINT, SIGTERM or SIGHUP ends it (`scripts/rebuild/lib/scratch-restore.ts`).
 `tests/225-rebuild-host-exit.test.ts` replays both controls on the committed records, so weakening either check fails the suite.
 
 ### Unplanned files
@@ -1659,6 +1675,7 @@ The offline tests the other rows cite read the source tree and the reference rec
 ```bash
 bun scripts/rebuild/58-host-exit.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
+bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --menu-edit --work <scratch> --from <title> --to <title>
 bun scripts/rebuild/58-host-exit.ts --control plist-key --work <scratch> --key <key>
