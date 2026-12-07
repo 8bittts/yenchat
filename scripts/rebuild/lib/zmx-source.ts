@@ -7,9 +7,9 @@
 // The archive is untrusted data: it is only extracted into a fresh folder and
 // read; nothing from it runs except under `zig build` in the experiment.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { download, freshDir, mustRun, REPO_ROOT } from "./host";
+import { download, freshDir, mustRun, REPO_ROOT, run } from "./host";
 
 export const RECIPE = "scripts/48-vendor-zmx.sh";
 export const ZMX_BASELINE = "yen-terminal/.zmx-baseline";
@@ -322,4 +322,24 @@ export function occurrences(haystack: string, needle: string): number {
 	)
 		n++;
 	return n;
+}
+
+/** Run the recipe's own edits on a scratch copy, from an empty environment. */
+export function applyRecipeEdits(work: string, tree: string, id: string): void {
+	const text = readFileSync(join(REPO_ROOT, RECIPE), "utf8");
+	const script = join(freshDir(work, "zmx-recipe-edits"), "patch.sh");
+	writeFileSync(
+		script,
+		`set -euo pipefail\nENGINE_ID=${JSON.stringify(id)}\n${shellFunction(text, "patch_anchor")}\n${shellFunction(text, "patch_zmx_source")}\npatch_zmx_source "$1"\n`,
+	);
+	const result = run("/bin/bash", [script, tree], {
+		env: {
+			NODE_ENV: "production",
+			PATH: "/usr/bin:/bin",
+			HOME: join(work, "no-home"),
+			LC_ALL: "C",
+		},
+	});
+	if (result.status !== 0)
+		throw new Error(`recipe edits failed: ${result.stderr.slice(0, 400)}`);
 }

@@ -14,7 +14,7 @@
 // Usage: bun scripts/rebuild/65-zmx-trace.ts --work <scratch dir> [--check]
 // Prints RAN|zmx-trace|rows=<n> edits=<n> inputs=<n> id=<id> ..., or FAIL.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -27,13 +27,12 @@ import { requireGeneratedPath } from "./lib/generated-tree";
 import {
 	argValue,
 	checkWorkDir,
-	freshDir,
 	gitShow,
 	mustRun,
 	REPO_ROOT,
-	run,
 } from "./lib/host";
 import {
+	applyRecipeEdits,
 	ENGINE_BASELINE,
 	enginePin,
 	fetchZmxSource,
@@ -43,7 +42,6 @@ import {
 	type RecipeEdit,
 	recipeBuild,
 	recipeEdits,
-	shellFunction,
 	VENDORED_ZMX,
 	ZMX_BASELINE,
 	type ZmxPin,
@@ -80,26 +78,6 @@ function row(
 		step,
 		subject,
 	};
-}
-
-/** Run the recipe's own edits on a scratch copy, from an empty environment. */
-function applyRecipe(work: string, tree: string, id: string): void {
-	const text = readFileSync(join(REPO_ROOT, RECIPE), "utf8");
-	const script = join(freshDir(work, "zmx-trace-patch"), "patch.sh");
-	writeFileSync(
-		script,
-		`set -euo pipefail\nENGINE_ID=${JSON.stringify(id)}\n${shellFunction(text, "patch_anchor")}\n${shellFunction(text, "patch_zmx_source")}\npatch_zmx_source "$1"\n`,
-	);
-	const result = run("/bin/bash", [script, tree], {
-		env: {
-			NODE_ENV: "production",
-			PATH: "/usr/bin:/bin",
-			HOME: join(work, "no-home"),
-			LC_ALL: "C",
-		},
-	});
-	if (result.status !== 0)
-		throw new Error(`recipe edits failed: ${result.stderr.slice(0, 400)}`);
 }
 
 function editRows(edits: RecipeEdit[], before: string, after: string): Row[] {
@@ -307,7 +285,7 @@ function main(): void {
 	const { tree: patched } = fetchZmxSource(work, pin);
 	const recipe = readFileSync(join(REPO_ROOT, RECIPE), "utf8");
 	const edits = recipeEdits(recipe);
-	applyRecipe(work, patched, pin.build_input_id);
+	applyRecipeEdits(work, patched, pin.build_input_id);
 	const inputs = inputRows();
 	const rows: Row[] = [
 		row(

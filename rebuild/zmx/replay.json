@@ -1,0 +1,154 @@
+{
+	"comparison": "byte for byte, no normalization",
+	"evidence": "executed",
+	"experiment": {
+		"record": "rebuild/zmx/experiment.json"
+	},
+	"negative_control": {
+		"changed_input_byte": 33,
+		"first_difference": 60,
+		"replay_equal": false,
+		"shipped_replay_sha256": "d28ee3e38470048ecd5891296696e2bf1fa0f3f170efe2324b954dbf4d7324c7",
+		"stream": "colors"
+	},
+	"sessions": 16,
+	"shipped": {
+		"path": "yen-terminal/customizations/vendor/zmx/zmx",
+		"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c"
+	},
+	"streams": [
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 67,
+				"sha256": "62eac05931384bc5d5cbcb7fbbfd613b2f3a237f91f2b7f312e9149ff03fe44e"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 43,
+				"sha256": "f9083a74c3eae7ffd6add9ac8ae2fae86fe947b1fdd6617c8ed9ff5df50a4a10"
+			},
+			"name": "plain",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 67,
+				"sha256": "62eac05931384bc5d5cbcb7fbbfd613b2f3a237f91f2b7f312e9149ff03fe44e"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 247,
+				"sha256": "97f221aa2a0fddf5d5f3f79c9daec0cc2016ec41b221127f58daaa4af056e3b9"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 223,
+				"sha256": "bee4832eb52d580298fe2deaebc8af8d34d7747df9cb9815b71a483a94759503"
+			},
+			"name": "wrapped",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 247,
+				"sha256": "97f221aa2a0fddf5d5f3f79c9daec0cc2016ec41b221127f58daaa4af056e3b9"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 68,
+				"sha256": "c0af0879cc191ca4abf4f2275bd6d981f081ca250f677b62f2c783d58c3c6a31"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 59,
+				"sha256": "ba4e5e89ef7a2bb7428a9d57bb93004161d93707c5118d2e67049e1e54d0a2dd"
+			},
+			"name": "alternate",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 68,
+				"sha256": "c0af0879cc191ca4abf4f2275bd6d981f081ca250f677b62f2c783d58c3c6a31"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 160,
+				"sha256": "d28ee3e38470048ecd5891296696e2bf1fa0f3f170efe2324b954dbf4d7324c7"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 110,
+				"sha256": "c632a62a5bff27dd021df1748210f76e2e7441eb9c6be9c064ce2d0b3e6713de"
+			},
+			"name": "colors",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 160,
+				"sha256": "d28ee3e38470048ecd5891296696e2bf1fa0f3f170efe2324b954dbf4d7324c7"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 76,
+				"sha256": "f1d5acb123db74bf6b8c0bff0f028d819bd4fa69474986decabf0c55f46faac7"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 52,
+				"sha256": "65b76d206ec69e9d1d79578a8fc5fd29e7ba9a883d6bd2d1f385380e55880389"
+			},
+			"name": "wide",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 76,
+				"sha256": "f1d5acb123db74bf6b8c0bff0f028d819bd4fa69474986decabf0c55f46faac7"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 2176,
+				"sha256": "c40246a823a69f3669435b45e9e955fb5202eee04f65603a504d6169366e7247"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 2100,
+				"sha256": "bb02e63d45da259c373a0fcd1fa7efcdeaca6854c2f08f57dd1db2b7106c1b39"
+			},
+			"name": "resize",
+			"second": "50x20",
+			"shipped": {
+				"bytes": 2176,
+				"sha256": "c40246a823a69f3669435b45e9e955fb5202eee04f65603a504d6169366e7247"
+			}
+		},
+		{
+			"equal": true,
+			"experiment": {
+				"bytes": 622,
+				"sha256": "9c8ac256260e613a552159b9f31b5d553fb83d3a8d76595ac78d26ceed0597e4"
+			},
+			"first": "80x24",
+			"first_difference": null,
+			"input": {
+				"bytes": 540,
+				"sha256": "e03fa23fd1b1e3be972d51f604fb3d8ed128c61da96d2e2c0f6ff61ef23a7fa2"
+			},
+			"name": "scrollback",
+			"second": "80x24",
+			"shipped": {
+				"bytes": 622,
+				"sha256": "9c8ac256260e613a552159b9f31b5d553fb83d3a8d76595ac78d26ceed0597e4"
+			}
+		}
+	]
+}

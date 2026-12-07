@@ -1,0 +1,158 @@
+{
+	"access": {
+		"by_root": {
+			"build-root": 844,
+			"global-cache": 30,
+			"local-cache": 156,
+			"sdk-xcode": 387,
+			"system": 390,
+			"zig-lib": 48192
+		},
+		"forbidden": [
+			"the checkout",
+			"the canonical checkout",
+			"any yen-terminal/ path"
+		],
+		"inputs": 49999,
+		"manifests": 154,
+		"outside": []
+	},
+	"attempts": [
+		{
+			"adaptation": null,
+			"exit": 1,
+			"failure": "panic: unable to find module \"yen-vt\""
+		},
+		{
+			"adaptation": "rebuild/zmx/release-module-name.patch",
+			"adaptation_sha256": "e6469ddb903c052956b9d8dcb6f00947d9009dec33cbf6e4454d6ffa94e684d8",
+			"exit": 0
+		}
+	],
+	"build": {
+		"args": [
+			"build",
+			"-Doptimize=ReleaseSafe",
+			"-Dtarget=aarch64-macos",
+			"--prefix",
+			"<build root>/out-arm64",
+			"--system",
+			"<release deps and zmx packages>"
+		],
+		"build_root": "a fresh scratch folder outside the checkout",
+		"engine_path": "<build root>/yen-engine, as the recipe's build.zig.zon edit names it",
+		"global_cache": "fresh and empty"
+	},
+	"evidence": "executed",
+	"markers_in_release_source": {
+		"conemu_guimacro": "src/terminal/osc.zig",
+		"failed to restore compressed terminal page": "src/terminal/PageList.zig",
+		"kitty_keyboard_push": "src/terminal/stream.zig",
+		"stream_terminal": "src/terminal/stream_terminal.zig"
+	},
+	"output": {
+		"archs": "arm64",
+		"bytes": 2157200,
+		"cache_path_strings": 1,
+		"engine_id_in_banner": true,
+		"linked_engines": {
+			"embedder_defined": 0,
+			"embedder_imported": 0,
+			"families": [
+				"zig-module"
+			],
+			"private_imports": [],
+			"released_defined": 0,
+			"released_imported": 0,
+			"static_copy": true
+		},
+		"markers": [
+			"stream_terminal",
+			"failed to restore compressed terminal page",
+			"kitty_keyboard_push",
+			"conemu_guimacro"
+		],
+		"recipe_name_check": "fails",
+		"sha256_note": "Not committed: the binary keeps one assert path under .zig-cache/o/<digest>/, and that digest differs between scratch folders, so the output digest changes from run to run.",
+		"sha256_same_in_two_roots": true,
+		"upstream_name_strings": [
+			"__ZN3hwy13FunctionCacheImJPKhmPDiPmPbEE13ChooseAndCallIXadsoKPFmS2_mS3_S4_S5_EL_ZN7ghosttyL45DecodeUTF8UntilControlSeqHighwayDispatchTableEEEEEEmS2_mS3_S4_S5_",
+			"__ZN7ghostty11N_NEON_BF1610DecodeUTF8EPKhmPDi",
+			"__ZN7ghostty11N_NEON_BF1625DecodeUTF8UntilControlSeqEPKhmPDiPmPb",
+			"__ZN7ghostty11N_NEON_BF1629DecodeUTF8UntilControlSeqImplIN3hwy11N_NEON_BF164SimdIhLm16ELi0EEEEEmT_PKhmPDiPmPb",
+			"__ZN7ghostty11N_NEON_BF16L14MaximalSubpartEPKhm",
+			"__ZN7ghostty11N_NEON_BF16L16DecodeAfterAsciiIN3hwy11N_NEON_BF164SimdIhLm16ELi0EEEEEmT_PKhmmPDiPm",
+			"__ZN7ghostty11N_NEON_BF16L29DecodeNonAsciiUntilControlSeqIN3hwy11N_NEON_BF164SimdIhLm16ELi0EEEEEmT_PKhmmPDiPm",
+			"__ZN7ghostty6N_NEON10DecodeUTF8EPKhmPDi",
+			"__ZN7ghostty6N_NEON25DecodeUTF8UntilControlSeqEPKhmPDiPmPb",
+			"__ZN7ghostty6N_NEON29DecodeUTF8UntilControlSeqImplIN3hwy6N_NEON4SimdIhLm16ELi0EEEEEmT_PKhmPDiPmPb",
+			"__ZN7ghostty6N_NEONL14MaximalSubpartEPKhm",
+			"__ZN7ghostty6N_NEONL16DecodeAfterAsciiIN3hwy6N_NEON4SimdIhLm16ELi0EEEEEmT_PKhmmPDiPm",
+			"__ZN7ghostty6N_NEONL29DecodeNonAsciiUntilControlSeqIN3hwy6N_NEON4SimdIhLm16ELi0EEEEEmT_PKhmmPDiPm",
+			"__ZN7ghosttyL45DecodeUTF8UntilControlSeqHighwayDispatchTableE",
+			"_ghostty_hwy_detect_targets",
+			"_ghostty_simd_base64_decode",
+			"_ghostty_simd_base64_max_length",
+			"_ghostty_simd_decode_utf8_until_control_seq",
+			"libghostty",
+			"libghostty-vt-1.0.2"
+		]
+	},
+	"packages": [
+		{
+			"hash": "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
+			"name": "translate_c",
+			"source": "fetched"
+		},
+		{
+			"hash": "aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn",
+			"name": "aro",
+			"source": "fetched"
+		}
+	],
+	"recipe": {
+		"edits": 9,
+		"file": "scripts/48-vendor-zmx.sh"
+	},
+	"release": {
+		"files": [
+			{
+				"name": "libghostty-vt-1.0.2.tar.gz",
+				"sha256": "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e",
+				"trusted_comment": "timestamp:1795544997\tfile:libghostty-vt-1.0.2.tar.gz\thashed"
+			},
+			{
+				"name": "libghostty-vt-1.0.2-deps.tar.gz",
+				"sha256": "c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d",
+				"trusted_comment": "timestamp:1795544807\tfile:libghostty-vt-1.0.2-deps.tar.gz\thashed"
+			}
+		],
+		"sha256sums_trusted_comment": "timestamp:1795545329\tfile:SHA256SUMS\thashed",
+		"version": "1.0.2"
+	},
+	"toolchain": {
+		"release_minimum_zig": "0.17.0",
+		"zig": "0.17.0",
+		"zmx_minimum_zig": "0.17.0"
+	},
+	"unstable_inputs": [
+		{
+			"breaks_when": "a libghostty-vt release changes a Zig declaration zmx uses, or renames the module",
+			"check": "scripts/rebuild/67-zmx-experiment.ts (the build fails) and 69-zmx-replay.ts (replay differs)",
+			"input": "the ghostty-vt Zig module of the release source tarball",
+			"owner": "the /update-yen vendor phase owner (the operator), who bumps zmx and the library together",
+			"why_unstable": "The stability promise of the pinned release covers the C ABI only; zmx imports Zig declarations (Terminal, formatter, Selection, Parser, color) that any release may rename or change."
+		},
+		{
+			"breaks_when": "the release and zmx name different Zig minor versions, or the installed Zig differs",
+			"check": "the toolchain preflight of 67-zmx-experiment.ts and scripts/lib/zig-toolchain.sh",
+			"input": "the Zig toolchain",
+			"owner": "the /update-yen vendor phase owner (the operator)",
+			"why_unstable": "PACKAGING-LIBGHOSTTY.md: each release requires one Zig major and minor version, and zmx pins its own minimum_zig_version."
+		}
+	],
+	"zmx": {
+		"commit": "89bced5a36a3d10baabeeb30582bf1776671ea40",
+		"sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7"
+	}
+}

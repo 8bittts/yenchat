@@ -12,7 +12,7 @@
 		"stream_terminal",
 		"failed to restore compressed terminal page",
 		"kitty_keyboard_push",
-		"osc_hierarchical_context"
+		"conemu_guimacro"
 	],
 	"reference_mode_problems": [],
 	"rows": 19,

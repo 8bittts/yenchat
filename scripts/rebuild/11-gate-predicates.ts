@@ -608,6 +608,16 @@ export const RULES: Rule[] = [
 		says: OPT_OUT_TS,
 		evidence: "executed",
 	},
+	{
+		id: "rebuild.69-zmx-replay",
+		file: "scripts/rebuild/69-zmx-replay.ts",
+		match: /requireGeneratedPath\(/,
+		behavior: "fails-unless-opt-out",
+		reason:
+			"requireGeneratedPath throws when the vendored zmx is absent, so the replay exits non-zero; under the opt-out it prints a SKIP line and the generator exits 1 without writing a record.",
+		says: OPT_OUT_TS,
+		evidence: "executed",
+	},
 	...RELEASE_RULES,
 	{
 		id: "rebuild.root-compare-control-times",

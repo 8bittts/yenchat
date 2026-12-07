@@ -1,0 +1,38 @@
+--- a/build.zig
++++ b/build.zig
+@@ -60,7 +60,7 @@
+         .@"emit-macos-app" = false,
+     }) else null;
+     if (dep) |d| {
+-        const vt_mod = d.module("yen-vt");
++        const vt_mod = d.module("ghostty-vt");
+         if (target.result.os.tag == .openbsd) vt_mod.sanitize_c = .off;
+         exe_mod.addImport("ghostty-vt", vt_mod);
+     }
+@@ -81,7 +81,7 @@
+ 
+     zmx_pkg_mod.addOptions("build_options", options);
+     if (dep) |d| {
+-        const vt_mod = d.module("yen-vt");
++        const vt_mod = d.module("ghostty-vt");
+         if (target.result.os.tag == .openbsd) vt_mod.sanitize_c = .off;
+         zmx_pkg_mod.addImport("ghostty-vt", vt_mod);
+     }
+@@ -158,7 +158,7 @@
+         });
+         test_module.addImport(
+             "ghostty-vt",
+-            test_dep.module("yen-vt"),
++            test_dep.module("ghostty-vt"),
+         );
+         const exe_unit_tests = b.addTest(.{
+             .root_module = test_module,
+@@ -225,7 +225,7 @@
+                 .@"emit-xcframework" = false,
+                 .@"emit-macos-app" = false,
+             })) |release_dep| {
+-                release_mod.addImport("ghostty-vt", release_dep.module("yen-vt"));
++                release_mod.addImport("ghostty-vt", release_dep.module("ghostty-vt"));
+             }
+ 
+             // const is_local_macos = resolved.result.os.tag == .macos;
