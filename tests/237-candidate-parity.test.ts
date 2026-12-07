@@ -601,6 +601,14 @@ describe("the guest comparison holds only for finished candidate probes with sho
 		expect(judge(on)).toContain(
 			"rebuild/guest/probes/cp-app-home.json: sessions on, but the app's process tree names no zmx daemon",
 		);
+		// A process whose name only ends in zmx is not the daemon.
+		const lookalike = records((r) => {
+			r.sessions = { probe: "on", value: "1" };
+			(r.app as { tree: string }).tree = "login,xzmx,zsh";
+		});
+		expect(judge(lookalike)).toContain(
+			"rebuild/guest/probes/cp-app-home.json: sessions on, but the app's process tree names no zmx daemon",
+		);
 	});
 
 	test("a cause that explains no difference fails", () => {
@@ -759,6 +767,22 @@ describe("every declared probe has one candidate record that holds its reference
 		});
 		expect(judge(noPaneShell)).toEqual([
 			"app-shell-on pane_shell against the release: the candidate record does not hold it",
+		]);
+	});
+
+	test("the shell's variable names compare as a set, and a missing name is a difference", () => {
+		type Shell = { environment_names: string[] };
+		const reversed = committed("cp-shell-off", (r) => {
+			const shell = r.shell as Shell;
+			shell.environment_names = [...shell.environment_names].reverse();
+		});
+		expect(judge(reversed)).toEqual([]);
+		const fewer = committed("cp-shell-off", (r) => {
+			const shell = r.shell as Shell;
+			shell.environment_names = shell.environment_names.slice(1);
+		});
+		expect(judge(fewer)).toEqual([
+			"app-shell-off shell:environment_names against the release: a difference with no cause",
 		]);
 	});
 });
