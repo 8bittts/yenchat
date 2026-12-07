@@ -1,0 +1,113 @@
+{
+	"capture": "rebuild/captures/reference-runtime.json",
+	"capture_provisional_flag": "stays true: the record is 04-capture-runtime.ts output from the operator's Mac, and only its facts listed backed here are confirmed by guest runs",
+	"facts": [
+		{
+			"backed": true,
+			"basis": "each run read the pid, bundle path and version 1.313 back and ended the app by SIGTERM to that pid",
+			"fact": "launch.launched",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off",
+				"ref-fresh-on",
+				"ref-fresh-on-2"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "the guest window list showed an on-screen YEN window at the end sample",
+			"fact": "launch.window_created",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off",
+				"ref-fresh-on",
+				"ref-fresh-on-2"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "the app's process tree was yen > login > zsh",
+			"fact": "process.descendants (sessions off)",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "the app's process tree was yen > login > zmx client > zmx daemon > zsh",
+			"fact": "process.descendants (sessions on)",
+			"runs": [
+				"ref-fresh-on",
+				"ref-fresh-on-2"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "lsof showed the zmx daemon's socket under $HOME/.local/state/yen/zmx",
+			"fact": "sockets (sessions on)",
+			"runs": [
+				"ref-fresh-on",
+				"ref-fresh-on-2"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "lsof showed no Unix socket path held by the app's processes",
+			"fact": "sockets (sessions off)",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "no process of the app's tree was left after it ended",
+			"fact": "cleanup.descendants_left (sessions off)",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": true,
+			"basis": "every written item matched an upgrade-state row, a guest-written-state row or an exemption",
+			"fact": "state written (files, preference keys, keychain items)",
+			"runs": [
+				"ref-current-off",
+				"ref-fresh-off",
+				"ref-fresh-on",
+				"ref-fresh-on-2"
+			],
+			"still_needs": null
+		},
+		{
+			"backed": false,
+			"basis": "not shown by a guest run",
+			"fact": "launch.front_app_before and front_app_after",
+			"runs": [],
+			"still_needs": "the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it"
+		},
+		{
+			"backed": false,
+			"basis": "not shown by a guest run",
+			"fact": "shell.environment_names and shell.identity",
+			"runs": [],
+			"still_needs": "the guest runs have no probe shell; they need a shell probe in a pane, which does not need pixels"
+		},
+		{
+			"backed": false,
+			"basis": "not shown by a guest run",
+			"fact": "window contents and the Accessibility prompt answer",
+			"runs": [],
+			"still_needs": "the guest cannot capture its own screen and no script answers a dialog, so these need pixels or a person"
+		}
+	]
+}

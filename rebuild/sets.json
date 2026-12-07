@@ -1189,6 +1189,68 @@
 			"id_prefix": "CAP",
 			"kind": "record",
 			"name": "capability-assignments"
+		},
+		{
+			"description": "One row per reference or candidate run in a disposable clone of the guest baseline: fixture, persistent sessions, what it wrote and the digest of its record (scripts/rebuild/29-guest-reconcile.ts from rebuild/guest/runs/).",
+			"enums": {
+				"fixture": [
+					"current",
+					"fresh",
+					"older-forms"
+				]
+			},
+			"fields": [
+				"accessibility_prompt",
+				"app_version",
+				"config",
+				"ended_by",
+				"files_changed",
+				"fixture",
+				"installer_dialog_seconds",
+				"keychain_added",
+				"persistent_sessions",
+				"prefs_changed",
+				"processes_after_end",
+				"processes_at_end",
+				"record",
+				"record_sha256",
+				"saved_state_files",
+				"sockets_at_end",
+				"yencrash"
+			],
+			"file": "rows/guest-runs.jsonl",
+			"id_prefix": "GRN",
+			"kind": "record",
+			"name": "guest-runs"
+		},
+		{
+			"description": "One row per kind of state a guest run of the reference wrote that no upgrade-state row names: what wrote it and whether an upgrade must carry it (scripts/rebuild/29-guest-reconcile.ts).",
+			"enums": {
+				"carry": [
+					"may-rebuild",
+					"must-carry",
+					"must-not-touch"
+				],
+				"item_kind": [
+					"file",
+					"keychain",
+					"pref"
+				]
+			},
+			"fields": [
+				"carry",
+				"example",
+				"item_kind",
+				"matched",
+				"pattern",
+				"related",
+				"runs",
+				"writer"
+			],
+			"file": "rows/guest-written-state.jsonl",
+			"id_prefix": "RWS",
+			"kind": "record",
+			"name": "guest-written-state"
 		}
 	]
 }
