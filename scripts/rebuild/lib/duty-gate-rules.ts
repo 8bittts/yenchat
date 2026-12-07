@@ -48,16 +48,20 @@ export const OVERLAY_RULES: GateRule[] = [
 	{
 		file: "scripts/lib/build-release-phases/04-build.sh",
 		match: 'if [ ! -f "$keybind_file" ]; then',
-		behavior: "reports",
+		behavior: "guarded",
+		guard:
+			'scripts/04-verify-branding.sh: grep -q "performAllowlistedControlAction" "ghostty/macos/Sources/Features/App Intents/KeybindIntent.swift"',
 		reason:
-			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce; the default mode is report.",
+			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce. Without the overlay the generated copy is upstream's, which lacks the allowlist guard the overlay alone holds, and the branding gate that 05-verify.sh runs fails on it.",
 	},
 	{
 		file: "scripts/lib/build-release-phases/04-build.sh",
 		match: 'if [ ! -f "$details_file" ]; then',
-		behavior: "reports",
+		behavior: "guarded",
+		guard:
+			'scripts/04-verify-branding.sh: grep -q "requestIntentPermission(scope: .read)"',
 		reason:
-			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce; the default mode is report.",
+			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce. Without the overlay the generated copy is upstream's, which lacks the read-scope permission request the overlay alone holds, and the branding gate that 05-verify.sh runs fails on it.",
 	},
 	...[
 		"SETTINGS_DEEPLINK_TEST",

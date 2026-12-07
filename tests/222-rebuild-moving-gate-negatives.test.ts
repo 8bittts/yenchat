@@ -296,4 +296,39 @@ describe("the committed generator", () => {
 			`${id}|negative|the gate moves with its input and has no negative test and no recorded reason`,
 		);
 	}, 30_000);
+
+	test("records no finding, and the App Intents checks are guarded by the branding gate", () => {
+		expect(summary.findings).toBe(0);
+		const intents = rows.filter(
+			(r) =>
+				r.file === "scripts/lib/build-release-phases/04-build.sh" &&
+				/keybind_file|details_file/.test(String(r.predicate)),
+		);
+		expect(intents.map((r) => r.behavior)).toEqual(["guarded", "guarded"]);
+		for (const r of intents)
+			expect(String((r.negative_run as { guard: string }).guard)).toMatch(
+				/^scripts\/04-verify-branding\.sh:\d+ fails$/,
+			);
+	});
+
+	test("among tracked files, each branding anchor those guards read lives only in overlays", () => {
+		for (const anchor of [
+			"performAllowlistedControlAction",
+			"requestIntentPermission(scope: .read)",
+		]) {
+			const res = spawnSync(
+				"git",
+				["grep", "-l", "-F", anchor, "--", "yen-terminal"],
+				{
+					cwd: ROOT,
+					encoding: "utf8",
+				},
+			);
+			expect(res.status).toBe(0);
+			const files = res.stdout.trim().split("\n");
+			expect(files.length).toBeGreaterThan(0);
+			for (const f of files)
+				expect(f.startsWith("yen-terminal/overlays/")).toBe(true);
+		}
+	});
 });
