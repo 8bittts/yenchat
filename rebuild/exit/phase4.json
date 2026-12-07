@@ -7,9 +7,9 @@
 				"pending": 52
 			},
 			"coverage": {
-				"met": 84,
+				"met": 74,
 				"not-met": 0,
-				"pending": 131
+				"pending": 141
 			},
 			"maintenance": {
 				"met": 3,
@@ -18,12 +18,12 @@
 			}
 		},
 		"by_state": {
-			"met": 87,
+			"met": 77,
 			"not-met": 0,
-			"pending": 185
+			"pending": 195
 		},
 		"by_who": {
-			"agent": 166,
+			"agent": 176,
 			"operator": 12,
 			"person": 7
 		},
@@ -31,9 +31,9 @@
 	},
 	"definitions": {
 		"keep-extracted-host": "At least one coverage or cost row is not-met: keep the extracted host on the pinned engine and record the unresolved decision in the plan.",
-		"met": "The record field the row cites shows the input answers its question for the direct route.",
+		"met": "The record field the row cites shows, on an executed run, that the input answers its question for the direct route.",
 		"not-met": "The record field the row cites shows the direct route fails its question: a failed comparison, a finding, a threshold the direct route passes, or a Phase 1 stop.",
-		"pending": "The evidence that would make the row met or not-met does not exist yet, or the generator cannot read it; needs names the run and who names who can do it.",
+		"pending": "The evidence that would make the row met or not-met does not exist yet, is not an executed run, or cannot be read; needs names the run and who names who can do it.",
 		"proceed": "Every row of every question is met.",
 		"undecided": "No row is not-met and at least one row is pending, or a question has no row; held_by names each such row."
 	},
@@ -112,6 +112,7 @@
 				"PFE-coverage.ADP-callbacks.clipboard-write",
 				"PFE-coverage.ADP-callbacks.close-surface",
 				"PFE-coverage.ADP-config.apply",
+				"PFE-coverage.ADP-config.color-scheme",
 				"PFE-coverage.ADP-config.load",
 				"PFE-coverage.ADP-config.read",
 				"PFE-coverage.ADP-events.app",
@@ -121,7 +122,9 @@
 				"PFE-coverage.ADP-events.pointer",
 				"PFE-coverage.ADP-events.process",
 				"PFE-coverage.ADP-events.render",
+				"PFE-coverage.ADP-events.search",
 				"PFE-coverage.ADP-events.state",
+				"PFE-coverage.ADP-events.terminal",
 				"PFE-coverage.ADP-events.window",
 				"PFE-coverage.ADP-input.binding-app",
 				"PFE-coverage.ADP-input.binding-clipboard",
@@ -134,7 +137,11 @@
 				"PFE-coverage.ADP-input.binding-query",
 				"PFE-coverage.ADP-input.binding-terminal",
 				"PFE-coverage.ADP-input.binding-window",
+				"PFE-coverage.ADP-input.focus",
 				"PFE-coverage.ADP-input.ime",
+				"PFE-coverage.ADP-input.key",
+				"PFE-coverage.ADP-input.mouse",
+				"PFE-coverage.ADP-input.selection-read",
 				"PFE-coverage.ADP-input.text",
 				"PFE-coverage.ADP-lifecycle.app",
 				"PFE-coverage.ADP-lifecycle.cli",
@@ -145,8 +152,11 @@
 				"PFE-coverage.ADP-process.query",
 				"PFE-coverage.ADP-render.blur",
 				"PFE-coverage.ADP-render.font-query",
+				"PFE-coverage.ADP-render.geometry",
 				"PFE-coverage.ADP-render.inspector",
 				"PFE-coverage.ADP-render.visibility",
+				"PFE-coverage.ADP-surface.create",
+				"PFE-coverage.ADP-surface.free",
 				"PFE-coverage.ADP-surface.split",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-QUIT-TIMER",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-RENDER",
@@ -292,7 +302,7 @@
 		"zmx_options_rows": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",
 		"zmx_replay": "3b2f00118157622fe475c9eb68feaec215e2ab3bdceb9d74fc7ce43230e2a126"
 	},
-	"operator": "This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision.",
+	"operator": "This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision and stop_rule holds.",
 	"outcome": "undecided",
 	"owned_code": {
 		"direct_by_dir": {
@@ -318,5 +328,6 @@
 		"Align architecture, security and public contracts, then run the declared gates."
 	],
 	"rule_source": "_docs/todos.md → Phase 4 → Phase exit",
+	"stop_rule": "The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.",
 	"unanswered": []
 }

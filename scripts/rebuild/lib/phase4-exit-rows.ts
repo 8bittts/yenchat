@@ -150,22 +150,33 @@ interface Judged {
 	needs: string | null;
 	who: Who;
 	evidence: unknown;
+	/** What the row needs when its value reads as met on evidence that is not a run. */
+	untested?: string;
 }
 
+/**
+ * One row. A met row rests on an executed run: a value that reads as met on a
+ * source read or an unverified claim is no tested implementation, so the row
+ * stays pending.
+ */
 function exitRow(j: Judged): ExitRow {
-	const override = j.state === "met" ? undefined : WHO_OVERRIDES[j.input];
+	const evidence = evidenceOf(j.evidence);
+	const untested = j.state === "met" && evidence !== "executed";
+	const state: State = untested ? "pending" : j.state;
+	const needs = untested ? (j.untested ?? UNTESTED) : j.needs;
+	const override = state === "met" ? undefined : WHO_OVERRIDES[j.input];
 	return {
-		evidence: evidenceOf(j.evidence),
+		evidence,
 		field: j.field,
 		id: `${ID_PREFIX}-${j.question}.${j.slug}`,
 		input: j.input,
-		needs: j.state === "met" ? null : j.needs,
+		needs: state === "met" ? null : needs,
 		owner: OWNER,
 		question: j.question,
 		record: j.record,
-		state: j.state,
+		state,
 		value: typeof j.value === "string" ? j.value : JSON.stringify(j.value),
-		who: j.state === "met" ? "none" : (override?.who ?? j.who),
+		who: state === "met" ? "none" : (override?.who ?? j.who),
 	};
 }
 
@@ -223,6 +234,8 @@ function adapterRows(adp: ExitInputs["adp"]): ExitRow[] {
 			question: "coverage",
 			record: ADP_COVERAGE,
 			state: stateOf(op.coverage, ["provided"]),
+			untested:
+				"A public yen-vt symbol provides it, and no record ties the operation to a passed test: the ledger names each operation's tests and judges them from the run record.",
 			value: op.coverage,
 			who: "agent",
 		}),

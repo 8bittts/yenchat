@@ -50,11 +50,11 @@ export const OUTCOMES = [
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const DEFINITIONS: Record<string, string> = {
-	met: "The record field the row cites shows the input answers its question for the direct route.",
+	met: "The record field the row cites shows, on an executed run, that the input answers its question for the direct route.",
 	"not-met":
 		"The record field the row cites shows the direct route fails its question: a failed comparison, a finding, a threshold the direct route passes, or a Phase 1 stop.",
 	pending:
-		"The evidence that would make the row met or not-met does not exist yet, or the generator cannot read it; needs names the run and who names who can do it.",
+		"The evidence that would make the row met or not-met does not exist yet, is not an executed run, or cannot be read; needs names the run and who names who can do it.",
 	proceed: "Every row of every question is met.",
 	"keep-extracted-host":
 		"At least one coverage or cost row is not-met: keep the extracted host on the pinned engine and record the unresolved decision in the plan.",
@@ -173,15 +173,23 @@ export function decisionFindings(
 	return findings;
 }
 
-/** Each sentence of the rule must stand in the plan's Phase 4 exit box. */
+/** Each sentence of the rule, and the phase's stop rule, must stand in Phase 4 of the plan. */
 export function ruleFindings(plan: string): Finding[] {
 	const start = plan.indexOf("#### Phase 4");
 	const end = plan.indexOf("#### Phase 5");
 	const box = start >= 0 && end > start ? plan.slice(start, end) : "";
-	return RULE.filter((sentence) => !box.includes(sentence)).map((sentence) => ({
-		where: PLAN_FILE,
-		problem: `the Phase 4 exit box no longer says: ${sentence}`,
-	}));
+	const findings = RULE.filter((sentence) => !box.includes(sentence)).map(
+		(sentence) => ({
+			where: PLAN_FILE,
+			problem: `the Phase 4 exit box no longer says: ${sentence}`,
+		}),
+	);
+	if (!box.includes(STOP_RULE))
+		findings.push({
+			where: PLAN_FILE,
+			problem: `Phase 4 no longer states its stop rule: ${STOP_RULE}`,
+		});
+	return findings;
 }
 
 /** Counts by question and state, and by who for the rows that are not met. */

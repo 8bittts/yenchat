@@ -297,10 +297,17 @@ describe("the judgments", () => {
 			r.id === unnamed ? { ...r, status: "fail" } : r,
 		);
 		expect(stateOfInput({ ...real, vtc: failed }, unnamed)).toBe("not-met");
-		const passed = real.vtc.map((r) =>
-			r.id === unnamed ? { ...r, status: "pass" } : r,
+		// A pass is met only as an executed run; the rows are source reads today.
+		const pass = (evidence: string) =>
+			real.vtc.map((r) =>
+				r.id === unnamed ? { ...r, evidence, status: "pass" } : r,
+			);
+		expect(stateOfInput({ ...real, vtc: pass("executed") }, unnamed)).toBe(
+			"met",
 		);
-		expect(stateOfInput({ ...real, vtc: passed }, unnamed)).toBe("met");
+		expect(
+			stateOfInput({ ...real, vtc: pass("source-inspected") }, unnamed),
+		).toBe("pending");
 	});
 
 	test("an upstream row the replay names and the set does not hold is pending as missing", () => {

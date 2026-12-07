@@ -35,6 +35,7 @@ import {
 	ROWS_FILE,
 	RULE,
 	ruleFindings,
+	STOP_RULE,
 } from "./lib/phase4-exit";
 import { FRESHNESS_CHECKS, freshnessFindings } from "./lib/phase4-exit-fresh";
 import {
@@ -64,7 +65,7 @@ export function exitOutput(root: string): ExitOutput {
 		held_by: decision.held_by,
 		inputs_sha256: inputDigests(root),
 		operator:
-			"This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision.",
+			"This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision and stop_rule holds.",
 		outcome: decision.outcome,
 		owned_code: {
 			...inputs.owned,
@@ -74,6 +75,7 @@ export function exitOutput(root: string): ExitOutput {
 		questions: QUESTIONS,
 		rule: RULE,
 		rule_source: `${PLAN_FILE} → Phase 4 → Phase exit`,
+		stop_rule: STOP_RULE,
 		unanswered: decision.unanswered,
 	};
 	return { rows, rowsText, recordText: canonicalJson(record) };
