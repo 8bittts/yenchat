@@ -357,9 +357,22 @@ export function readReplyLines(text: string): Record<string, Outcome> {
 	return out;
 }
 
+/** Reply bytes as text: ESC as `\e`, BEL as `\a`, any other control byte as `\xNN`. */
+export function showBytes(hex: string): string {
+	return [...Buffer.from(hex, "hex")]
+		.map((b) => {
+			if (b === 0x1b) return "\\e";
+			if (b === 0x07) return "\\a";
+			if (b < 0x20 || b > 0x7e) return `\\x${b.toString(16).padStart(2, "0")}`;
+			if (b === 0x5c) return "\\\\";
+			return String.fromCharCode(b);
+		})
+		.join("");
+}
+
 /** The outcome as one short comparable string. */
 export function outcomeKey(o: Outcome): string {
 	if ("class" in o) return `<${o.class} ${o.bytes} bytes>`;
 	if (o.replies.length === 0) return "<none>";
-	return o.replies.map((r) => JSON.stringify(latin1(r))).join(" + ");
+	return o.replies.map(showBytes).join(" + ");
 }

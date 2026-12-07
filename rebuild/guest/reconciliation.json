@@ -623,6 +623,22 @@
 		{
 			"installer_seen": false,
 			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/ar-replies-off.json",
+			"probe": "app-replies-off",
+			"probe_exit": 0,
+			"sha256": "06161998d3d32669c9f3cfc6026d73b09e27a8a5d00871920d849b11c9b3e7b2"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/ar-replies-on.json",
+			"probe": "app-replies-on",
+			"probe_exit": 0,
+			"sha256": "5857a3f4870627eceb098ae1454fcabad20da7095339cda73e4b2deb3fa6b3fd"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
 			"path": "rebuild/guest/probes/fix-control.json",
 			"probe": "control",
 			"probe_exit": 0,

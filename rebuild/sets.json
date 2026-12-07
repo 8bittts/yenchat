@@ -1718,6 +1718,29 @@
 			"id_prefix": "CLM",
 			"kind": "record",
 			"name": "candidate-link-map"
+		},
+		{
+			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and on, the direct pane's reply, and each difference's cause (scripts/rebuild/96-app-replies.ts).",
+			"enums": {
+				"result": [
+					"equal",
+					"explained",
+					"finding"
+				]
+			},
+			"fields": [
+				"asks",
+				"causes",
+				"query",
+				"reply_direct",
+				"reply_off",
+				"reply_on",
+				"result"
+			],
+			"file": "rows/app-query-replies.jsonl",
+			"id_prefix": "AQR",
+			"kind": "record",
+			"name": "app-query-replies"
 		}
 	]
 }

@@ -1,0 +1,172 @@
+{
+	"artifact": {
+		"header_version": "1.0.2",
+		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
+		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
+	},
+	"evidence": "executed",
+	"generator": "scripts/rebuild/96-app-replies.ts --direct",
+	"grid": {
+		"cols": 80,
+		"rows": 24
+	},
+	"package_sources_sha256": "bc7bc834750a30aba3006308a42bf2eb9b89b3863e9083d309c2b3f24de9e18c",
+	"pane": {
+		"clipboard": {
+			"read": "ask",
+			"write": "allow"
+		},
+		"color_scheme": "dark",
+		"cols": 80,
+		"identity_version": "1.0.313",
+		"rows": 24,
+		"shell": "/bin/zsh -l -i"
+	},
+	"probe_test_sha256": "f8861e5196b746e449b24ac1d3bc78ca6ab05a5a299f9b75602aefa6da2a5bf9",
+	"replies": {
+		"fragment_sha256": "31ba1626f536beecfa41a51ecdfc894a396834614ce6b35b59ab0c2782b5808d",
+		"outcomes": {
+			"color-background": {
+				"replies": []
+			},
+			"color-cursor": {
+				"replies": []
+			},
+			"color-foreground": {
+				"replies": []
+			},
+			"color-scheme": {
+				"replies": [
+					"1b5b3f3939373b316e"
+				]
+			},
+			"da1": {
+				"replies": [
+					"1b5b3f36323b32323b353263"
+				]
+			},
+			"da2": {
+				"replies": [
+					"1b5b3e313b31303b3063"
+				]
+			},
+			"da3": {
+				"replies": [
+					"1b50217c30303030303030301b5c"
+				]
+			},
+			"decrqss-cursor-style": {
+				"replies": [
+					"1b503124723220711b5c"
+				]
+			},
+			"decrqss-margins": {
+				"replies": [
+					"1b50312472313b3234721b5c"
+				]
+			},
+			"decrqss-sgr": {
+				"replies": [
+					"1b50312472306d1b5c"
+				]
+			},
+			"dsr-cursor": {
+				"replies": [
+					"1b5b313b3152"
+				]
+			},
+			"dsr-cursor-dec": {
+				"replies": [
+					"1b5b3f313b313b3152"
+				]
+			},
+			"dsr-status": {
+				"replies": [
+					"1b5b306e"
+				]
+			},
+			"kitty-graphics": {
+				"replies": [
+					"1b5f47693d33313b4f4b1b5c"
+				]
+			},
+			"kitty-keyboard": {
+				"replies": [
+					"1b5b3f3075"
+				]
+			},
+			"mode-1": {
+				"replies": [
+					"1b5b3f313b322479"
+				]
+			},
+			"mode-1004": {
+				"replies": [
+					"1b5b3f313030343b322479"
+				]
+			},
+			"mode-1049": {
+				"replies": [
+					"1b5b3f313034393b322479"
+				]
+			},
+			"mode-2004": {
+				"replies": [
+					"1b5b3f323030343b322479"
+				]
+			},
+			"mode-2026": {
+				"replies": [
+					"1b5b3f323032363b322479"
+				]
+			},
+			"mode-2027": {
+				"replies": [
+					"1b5b3f323032373b322479"
+				]
+			},
+			"mode-2031": {
+				"replies": [
+					"1b5b3f323033313b322479"
+				]
+			},
+			"palette-1": {
+				"replies": [
+					"1b5d343b313b7267623a636363632f363636362f363636361b5c"
+				]
+			},
+			"text-area-cells": {
+				"replies": [
+					"1b5b383b32343b383074"
+				]
+			},
+			"xtgettcap-colors": {
+				"replies": [
+					"1b50312b723633364636433646373237333d3332333533361b5c"
+				]
+			},
+			"xtgettcap-tn": {
+				"replies": [
+					"1b50312b72353434453d3738373436353732364432443739363536451b5c"
+				]
+			},
+			"xtversion": {
+				"replies": [
+					"1b503e7c79656e20312e302e3331331b5c"
+				]
+			}
+		},
+		"queries_sha256": "b0f9610ac2957afd178452e5f1898012febffec80be726a010e33d4223bcc616",
+		"reader_waits": {
+			"first": 2,
+			"quiet": 0.3
+		}
+	},
+	"swift": "Apple Swift version 6.4.2",
+	"test": {
+		"exit": 0,
+		"passed": 1,
+		"suite": "AppRepliesProbe"
+	},
+	"timing_claims": "none"
+}
