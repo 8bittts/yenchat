@@ -1349,3 +1349,55 @@ The negative control changes one input byte and requires a difference.
 `68-linked-engines.ts` classifies each Mach-O file of a bundle by engine family: the internal framework (the embedder functions under the mirror's `yen_*` names and upstream's `ghostty_*` names), the released library linked statically or dynamically, or a Zig module copy found by four marker strings with no symbol family.
 A file fails with two families, an engine import the release headers do not declare, no engine in the app or zmx, or an engine in any other file; `--direct` also fails on internal-framework symbols.
 On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass; the same bundle judged in direct mode fails on the main executable, as it must.
+
+## Tracked host
+
+The tracked host is the app's Xcode project as a tracked file: it builds YEN from tracked sources with no overlay step and links the pinned engine artifact without rebuilding it.
+The reference pipeline (`apply-overlays.sh`, the overlay phases, the patch plan and the release scripts) keeps producing every public release until cutover; the host is a candidate and ships nothing.
+
+### Layout
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `yen-app/YEN.xcodeproj/project.pbxproj`, `xcshareddata/xcschemes/YEN.xcscheme` | The host project and scheme, with the reference's target and configuration identifiers | `scripts/rebuild/53-tracked-host.ts` from `rebuild/tracked/project-model.json` |
+| `yen-app/YEN.xcodeproj/project.xcworkspace/` | The workspace data, `Package.resolved` and `IDEWorkspaceChecks.plist`, byte copies of the reference's | `53` |
+| `yen-app/inherited/` | Byte copies of the inherited upstream files the host compiles, at their generated-tree path, and nothing else | `53` |
+| `yen-app/engine.json` | The engine artifact: its path in the generated tree and the size and SHA-256 of each file | `53` |
+| `rebuild/tracked/project-model.json` | The build settings per target and configuration, with each setting the host changes and the reason | Hand, reviewed |
+| `rebuild/tracked/derivations/<path>.diff` | For each patched inherited copy, the unified diff from the pinned upstream blob to the copy | `53` |
+| `rebuild/tracked/admission-builds.json` | One build receipt per admission step: steps, files, targets, the completion marker and the compiler's diagnostics | `scripts/rebuild/54-tracked-build.ts` |
+| `rebuild/rows/tracked-host.jsonl` (`THA`, kind `record`) and `rebuild/tracked/ledger.json` | The admission ledger: one row per admitted file, deferred file and left-out file, with its host path, class, targets and step | `scripts/rebuild/55-tracked-ledger.ts` |
+
+`yen-app/` is a new top-level folder, so candidate commits stay out of the paths `64-shipping-commits.ts` watches (`yen-terminal/`, `yen-cli/`, `scripts/lib/`).
+
+### One path per file
+
+Each admitted file of `host-admission` has exactly one class and one host path:
+
+- YEN-owned, including an overlay that replaces an upstream file: compiled in place from `yen-terminal/overlays/`, the same file the reference pipeline copies into the generated tree; the host references the overlay folders with file-system synchronized groups and never copies them.
+- Inherited unchanged: a copy under `yen-app/inherited/` whose git blob equals the `host-inherited` row's `upstream_blob`.
+- Inherited patched (branding, rename, emoji, project or patch-plan steps): a copy of the final text under `yen-app/inherited/`, with the row's `via` steps and a derivation diff; reversing the diff on the copy must give the pinned upstream blob.
+- Engine header (`include/yen.h`, `include/module.modulemap`): read from the engine artifact, whose headers must equal the generated tree's `include/` files.
+- Alias: the two `06-copy.sh` symlinks (`YEN.ConfigTypes.swift`, `YENPackageMeta.swift`) that no target compiles; the host leaves them out.
+- Deferred: a resource that only bundling needs (asset catalogs, the icon, the `zig-out/share` folders, the Dock tile plug-in's assets); the build-responsibilities slice admits it.
+- Retired: a file whose inventory label is retire; never present.
+
+The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
+A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
+
+### Engine
+
+`54` verifies every file of `yen-app/engine.json` by size and SHA-256 before it starts `xcodebuild` and fails closed on a missing file, an extra file or a different digest.
+The project links `YENKit.xcframework` in place and only reads it; every build product, DerivedData, module cache, package checkout and temporary file lies in the build's scratch folder, with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`.
+
+### Admission
+
+`54 --through <order>` writes the project with the steps up to that `host-admission` order, builds it in scratch, reads the compiled Swift file list of each target from the build, and records the receipt; `--through all` is the full build.
+A target whose compiled list differs from the steps admitted so far fails the step, and a target with zero compiled sources fails once its steps are admitted, so an empty synchronized group cannot pass as a build.
+`55` joins the receipts with the admission rows into the ledger and compares the full build with the reference build of the same commit: the compiled Swift sources per target, the linked libraries and frameworks, and the module, product and executable names and bundle identifiers.
+
+```bash
+bun scripts/rebuild/53-tracked-host.ts --check
+bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all
+bun scripts/rebuild/55-tracked-ledger.ts --check
+```
