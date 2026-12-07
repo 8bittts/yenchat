@@ -51,7 +51,7 @@ export const REQUIREMENTS: Requirement[] = [
 			"keyDownReachesThePty",
 		],
 		negative_controls: ["negativeControlChangedCellIsCaught"],
-		gap: "The pane runs a real shell on a real PTY and draws offscreen; no window was shown and no person typed into it.",
+		gap: "The pane runs a real shell on a real PTY and draws offscreen here; the direct app showed it in a guest window driven by its own self-test (rebuild/vt-direct/guest-run.json), and no person typed into it.",
 		proving_run:
 			"The tracked host adds yen-vt, shows one PaneView in a window on a test Mac, and a person types a command and reads its output.",
 	},
