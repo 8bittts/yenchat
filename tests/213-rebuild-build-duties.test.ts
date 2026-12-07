@@ -227,7 +227,7 @@ describe("overlay-source predicates each need exactly one rule", () => {
 		const rows = fromOverlaySites(
 			sites,
 			[rule],
-			() => "yen-terminal/overlays/macos/YEN.sdef",
+			() => `yen-terminal/${folder}/YEN.sdef`,
 			findings,
 		);
 		expect(findings).toEqual([]);
