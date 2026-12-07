@@ -7,6 +7,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../scripts/rebuild/47-path-gates";
 import type { Behavior } from "../scripts/rebuild/lib/duty-gate-rules";
@@ -108,6 +110,53 @@ describe("only safe commands run", () => {
 		expect(safeText("N=$((N + 1))")).toBe(false);
 		expect(safeText('echo x > "$F"')).toBe(false);
 	});
+
+	// Each text hides a signer call from a check that pairs quotes by pattern.
+	const HIDDEN = 'codesign --force --sign - "$APP"';
+
+	test("an apostrophe inside a double-quoted message does not hide the command after it", () => {
+		const text = `echo "can't read it"\n${HIDDEN}\nfail "don't know"`;
+		expect(safeText(text)).toBe(false);
+	});
+
+	test("a lone ampersand ends a command", () => {
+		expect(safeText(`echo started & ${HIDDEN}`)).toBe(false);
+		expect(safeText('echo "ERROR: gone" >&2')).toBe(true);
+		expect(safeText("command -v plutil &>/dev/null && echo yes")).toBe(true);
+		expect(safeText('grep -q x "$F" >/dev/null 2>&1 || fail "no x"')).toBe(
+			true,
+		);
+	});
+
+	test("an escaped quote opens no string", () => {
+		expect(safeText(`echo \\" ; ${HIDDEN} ; echo \\"`)).toBe(false);
+	});
+
+	test("a line that starts with a hash inside a string is not a comment", () => {
+		expect(safeText(`echo "a\n#"; ${HIDDEN}; echo "\nb"`)).toBe(false);
+		expect(safeText(`echo \${v/ #/x}; ${HIDDEN}`)).toBe(false);
+		expect(safeText(`# ${HIDDEN}\n[ -f "$X" ] || fail "missing"`)).toBe(true);
+		expect(safeText(`[ -f "$X" ] || fail "missing" # ${HIDDEN}`)).toBe(true);
+	});
+
+	test("a quote inside a parameter expansion is refused", () => {
+		expect(safeText(`echo "\${V:-"it's"}" ; ${HIDDEN} ; echo "isn't" ""`)).toBe(
+			false,
+		);
+		expect(safeText('echo "${V:-none}"')).toBe(true);
+	});
+
+	test("sed runs one substitution and writes no file", () => {
+		expect(safeText(`sed -n 'w /tmp/out' "$F"`)).toBe(false);
+		expect(safeText(`sed -i.bak 's/a/b/' "$F"`)).toBe(false);
+		expect(safeText(`sed -ni 's/a/b/p' "$F"`)).toBe(false);
+		expect(safeText(`sed 's|a|b|w out' "$F"`)).toBe(false);
+		expect(safeText(`sed 's|a|b|;w out|' "$F"`)).toBe(false);
+		expect(safeText('sed "s/$DIR//" "$F"')).toBe(false);
+		expect(safeText('sed s/a/b/ "$F"')).toBe(false);
+		expect(safeText(`sed -n 's|a|b|p' "$F"`)).toBe(true);
+		expect(safeText('echo "$t" | sed "s|$ROOT/||"')).toBe(true);
+	});
 });
 
 describe("a run decides the row's negative test", () => {
@@ -203,6 +252,50 @@ describe("a run decides the row's negative test", () => {
 			present: { branch: "0", fails: null },
 			absent: { branch: "none", fails: false },
 		});
+	});
+
+	const statement = (text: string) => ({
+		kind: "statement" as const,
+		start: 0,
+		end: 0,
+		text,
+		branches: [],
+	});
+
+	test("a unit finds no tool but the two the harness links", () => {
+		const runs = runUnits([
+			{ key: "grep", unit: statement("command -v grep"), states: ["present"] },
+			{ key: "sed", unit: statement("command -v sed"), states: ["present"] },
+			{
+				key: "codesign",
+				unit: statement("command -v codesign"),
+				states: ["present"],
+			},
+			{ key: "rm", unit: statement("command -v rm"), states: ["present"] },
+		]);
+		expect(runs.get("grep")?.present?.fails).toBe(false);
+		expect(runs.get("sed")?.present?.fails).toBe(false);
+		expect(runs.get("codesign")?.present?.fails).toBe(true);
+		expect(runs.get("rm")?.present?.fails).toBe(true);
+	});
+
+	test("a fixture path that climbs out of its scratch folder is not made", () => {
+		const name = `pdg-escape-${process.pid}-${Date.now()}`;
+		const escaped = join(tmpdir(), name);
+		try {
+			runUnits([
+				{
+					key: "k",
+					unit: statement(
+						`[ -f "$A/../../../../../${name}" ] || fail "missing"`,
+					),
+					states: ["present"],
+				},
+			]);
+			expect(existsSync(escaped)).toBe(false);
+		} finally {
+			rmSync(escaped, { force: true });
+		}
 	});
 
 	test("verdicts follow the recorded behavior", () => {
