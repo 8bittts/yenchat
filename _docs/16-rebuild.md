@@ -266,6 +266,19 @@ bun scripts/rebuild/22-baseline-compare.ts
 
 Build the pristine app from the verified engine source archive with the pinned Zig: `zig build -Doptimize=ReleaseFast -Dxcframework-target=native` writes `macos/build/ReleaseLocal/Ghostty.app`.
 
+The docs dump prints a key only when its formatter writes a line, so a key whose default formats to nothing has no dump line on either side.
+The capture therefore joins each tree's `src/config/Config.zig` fields with the dumped keys and adds a `source-inspected` row for each field the dump lacks: name and `documented` from the field and its doc comment, `reachable: false` when the doc comment says the key cannot be set, `value: null`, and a note with the source default and the Swift files that name the key.
+At the engine pin these are `quick-terminal-size`, which both apps read through their config bridge, and `link`, whose doc comment says "TODO: This can't currently be set!"; both sides match, so neither has a comparison row.
+`scripts/rebuild/38-baseline-source-keys.ts --ghostty-repo <clone>` applies the same join to the committed capture without the app binaries: the Ghostty side reads `Config.zig` and `macos/Sources` at the pin from the clone and requires the digest in `rebuild/host/surface.json`, and the YEN side reads the mirror and requires each file's `source-files` digest.
+A re-capture would give the same rows, because `20-baseline-capture.ts` runs the same join; the dump itself would give none of them.
+`tests/192-rebuild-ghostty-baseline.test.ts` fails when a config key of `rebuild/rows/host-surface.jsonl` has no row on either side.
+The dump still cannot show a non-default value of such a key, and a key's behavior is read from source, not observed.
+The default palette rows also come from the dump, through the `command-palette-entry` lines it prints; no other set reads the dump, and the engine-used surface reads config keys from Swift sources.
+
+```bash
+bun scripts/rebuild/38-baseline-source-keys.ts --ghostty-repo <clone> --check
+```
+
 ## Entry points
 
 The entry-point sets list every public and supported entry point and the acceptance rows that cover them.
