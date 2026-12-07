@@ -80,7 +80,13 @@ export const WHO_OVERRIDES: Record<string, { who: Who; why: string }> = {
 
 export interface ExitInputs {
 	vtp: Row[];
-	adp: { id: string; coverage: string; note: string | null }[];
+	adp: {
+		id: string;
+		coverage: string;
+		note: string | null;
+		/** The coverage record's evidence; absent or unreadable is unverified. */
+		evidence?: unknown;
+	}[];
 	vro: Row[];
 	vrp: Row[];
 	aqr: Row[];
@@ -223,7 +229,7 @@ function ledgerRows(vtp: Row[]): ExitRow[] {
 function adapterRows(adp: ExitInputs["adp"]): ExitRow[] {
 	return adp.map((op) =>
 		exitRow({
-			evidence: "source-inspected",
+			evidence: op.evidence,
 			field: "operations[].coverage",
 			input: op.id,
 			slug: op.id,
@@ -235,7 +241,7 @@ function adapterRows(adp: ExitInputs["adp"]): ExitRow[] {
 			record: ADP_COVERAGE,
 			state: stateOf(op.coverage, ["provided"]),
 			untested:
-				"A public yen-vt symbol provides it, and no record ties the operation to a passed test: the ledger names each operation's tests and judges them from the run record.",
+				"A public yen-vt symbol provides it, and ADAPTER_COVERAGE names no passed yen-vt test that exercises the operation: a test that calls one of its symbols and asserts on the result, named in its checks and passed in rebuild/vt-pane/report.json.",
 			value: op.coverage,
 			who: "agent",
 		}),

@@ -220,10 +220,16 @@ export function ownedCode(root: string): OwnedCode {
 
 function adapterOperations(root: string): ExitInputs["adp"] {
 	const rec = readJson<{
-		operations?: { id: string; coverage: string; note: string | null }[];
+		operations?: {
+			id: string;
+			coverage: string;
+			note: string | null;
+			evidence?: unknown;
+		}[];
 	}>(root, ADP_COVERAGE);
 	return (rec?.operations ?? []).map((op) => ({
 		coverage: op.coverage,
+		evidence: op.evidence,
 		id: op.id,
 		note: op.note,
 	}));

@@ -7,9 +7,9 @@
 				"pending": 52
 			},
 			"coverage": {
-				"met": 74,
+				"met": 82,
 				"not-met": 0,
-				"pending": 141
+				"pending": 133
 			},
 			"maintenance": {
 				"met": 3,
@@ -18,12 +18,12 @@
 			}
 		},
 		"by_state": {
-			"met": 77,
+			"met": 85,
 			"not-met": 0,
-			"pending": 195
+			"pending": 187
 		},
 		"by_who": {
-			"agent": 175,
+			"agent": 167,
 			"operator": 13,
 			"person": 7
 		},
@@ -122,7 +122,6 @@
 				"PFE-coverage.ADP-events.pointer",
 				"PFE-coverage.ADP-events.process",
 				"PFE-coverage.ADP-events.render",
-				"PFE-coverage.ADP-events.search",
 				"PFE-coverage.ADP-events.state",
 				"PFE-coverage.ADP-events.terminal",
 				"PFE-coverage.ADP-events.window",
@@ -137,11 +136,7 @@
 				"PFE-coverage.ADP-input.binding-query",
 				"PFE-coverage.ADP-input.binding-terminal",
 				"PFE-coverage.ADP-input.binding-window",
-				"PFE-coverage.ADP-input.focus",
 				"PFE-coverage.ADP-input.ime",
-				"PFE-coverage.ADP-input.key",
-				"PFE-coverage.ADP-input.mouse",
-				"PFE-coverage.ADP-input.selection-read",
 				"PFE-coverage.ADP-input.text",
 				"PFE-coverage.ADP-lifecycle.app",
 				"PFE-coverage.ADP-lifecycle.cli",
@@ -152,11 +147,8 @@
 				"PFE-coverage.ADP-process.query",
 				"PFE-coverage.ADP-render.blur",
 				"PFE-coverage.ADP-render.font-query",
-				"PFE-coverage.ADP-render.geometry",
 				"PFE-coverage.ADP-render.inspector",
 				"PFE-coverage.ADP-render.visibility",
-				"PFE-coverage.ADP-surface.create",
-				"PFE-coverage.ADP-surface.free",
 				"PFE-coverage.ADP-surface.split",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-QUIT-TIMER",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-RENDER",
@@ -277,7 +269,7 @@
 		}
 	],
 	"inputs_sha256": {
-		"adapter_coverage": "c6c30071a937dee316cfb0d83590c6d7c3c00978e307c0a945dda2f169c1fc8c",
+		"adapter_coverage": "ed93abf3cb5ff9bdb50c5d5c4f9285522db785e37b7668340b4265ab410e3300",
 		"app_query_replies": "4fbe6ca9d65125ba7b9230e05e66812fdc95661bb1c39bb8cc3692b18f524176",
 		"budgets": "2c69ff15902031f33da3fa53accd5b401dafd6a0089c4d43e4481018a925030d",
 		"capability_assignments": "358e1ad6eeb4d22444e60685f31ffe72750b77045798429e0a88139af01568ba",
