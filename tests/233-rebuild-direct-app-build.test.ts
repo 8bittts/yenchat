@@ -204,6 +204,62 @@ describe("receipt rules", () => {
 	});
 });
 
+describe("receipt rules, one field at a time", () => {
+	const PIN = "the receipt is of another pin than yen-vt/vt-inputs.json";
+
+	test("an artifact header of another version fails", () => {
+		expect(
+			broken((r) => {
+				r.artifact.header_version = "1.0.1";
+			}),
+		).toEqual([PIN]);
+	});
+
+	test("another bundle id fails", () => {
+		expect(
+			broken((r) => {
+				r.app.bundle_id = "com.example.other";
+			}),
+		).toEqual(["bundle id com.example.other"]);
+	});
+
+	test("another executable path, or no digest for the executable, fails", () => {
+		const reason = "the receipt names no main executable";
+		// The other path exists in the file list, so only the name rule can fail it.
+		expect(
+			broken((r) => {
+				r.app.executable = "Contents/Info.plist";
+			}),
+		).toContain(reason);
+		expect(
+			broken((r) => {
+				r.app.files = r.app.files.filter((f) => f.path !== EXECUTABLE_PATH);
+			}),
+		).toContain(reason);
+	});
+
+	test("a second engine family in the executable fails with the release first", () => {
+		expect(
+			broken((r) => {
+				r.checks.linked_engines.families[EXECUTABLE_PATH] = [
+					"release-static",
+					"internal-framework",
+				];
+			}),
+		).toEqual([
+			"the executable's engine is release-static,internal-framework, not release-static",
+		]);
+	});
+
+	test("a file the build listed as not arm64 only fails", () => {
+		expect(
+			broken((r) => {
+				r.checks.non_arm64 = ["Contents/MacOS/Helper"];
+			}),
+		).toEqual(["Mach-O file not arm64 only: Contents/MacOS/Helper"]);
+	});
+});
+
 describe("path scan", () => {
 	const nm = [
 		"0000000000000000 - 00 0001    OSO /scratch/w/app/build/YenDirect.o",
@@ -225,6 +281,14 @@ describe("path scan", () => {
 			"debug-map-swift-module",
 		);
 		expect(stabs.size).toBe(3);
+	});
+
+	test("a stab of another kind allows no path", () => {
+		const other = [
+			"0000000100003f70 - 01 0000   FUN /scratch/w/app/build/fun.o",
+			"0000000000000000 - 00 0000  GSYM /scratch/w/app/build/global.o",
+		].join("\n");
+		expect(stabNames(other).size).toBe(0);
 	});
 
 	test("a debug-map entry is counted by rule, any other occurrence is a finding", () => {
@@ -278,6 +342,22 @@ describe("negative control header", () => {
 		expect(() => patchHeaderVersion("#define OTHER 1", "1.0.3")).toThrow(
 			"the header defines no GHOSTTY_VT_VERSION to replace",
 		);
+	});
+
+	test("a version that is not major.minor.patch is refused", () => {
+		expect(() => patchHeaderVersion(header, "1.0")).toThrow(
+			"1.0 is not major.minor.patch",
+		);
+	});
+
+	test("a header that lacks either define is refused", () => {
+		const reason = "the header defines no GHOSTTY_VT_VERSION to replace";
+		expect(() =>
+			patchHeaderVersion('#define GHOSTTY_VT_VERSION "1.0.2"', "1.0.3"),
+		).toThrow(reason);
+		expect(() =>
+			patchHeaderVersion("#define GHOSTTY_VT_VERSION_PATCH 2", "1.0.3"),
+		).toThrow(reason);
 	});
 
 	test("the negative control names another version than the pin", () => {

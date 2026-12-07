@@ -282,6 +282,181 @@ describe("guest record rules", () => {
 	});
 });
 
+describe("guest record rules, one field at a time", () => {
+	function step(g: GuestRecord, name: string) {
+		const s = g.self_test.report?.steps.find((x) => x.name === name);
+		if (!s) throw new Error(`no step ${name}`);
+		return s;
+	}
+
+	test("a direct refusal that names another linked version fails", () => {
+		expect(
+			broken((g) => {
+				g.negative.linked = "1.0.1";
+			}),
+		).toEqual(["the negative control printed no refusal naming both versions"]);
+	});
+
+	test("a refusal through open that names another header fails", () => {
+		expect(
+			broken((g) => {
+				g.negative.open_header = "";
+			}),
+		).toEqual([
+			"the negative control's launch through open printed no refusal",
+		]);
+	});
+
+	test("a report whose header is another version fails", () => {
+		expect(
+			broken((g) => {
+				if (g.self_test.report) g.self_test.report.library.header = "1.0.1";
+			}),
+		).toEqual(["the self-test ran another library version than the pin"]);
+	});
+
+	test("a step reported twice fails", () => {
+		expect(
+			broken((g) => {
+				g.self_test.report?.steps.push({ ...step(g, "paste") });
+			}),
+		).toEqual(["self-test step paste is missing"]);
+	});
+
+	test("a negative control archive that differs from the receipt fails", () => {
+		expect(
+			broken((g) => {
+				g.negative.archive_sha256 = "f".repeat(64);
+			}),
+		).toEqual([
+			"the negative control digest differs between the build receipt and the guest",
+		]);
+	});
+
+	test("a run that recorded no pid of the app fails", () => {
+		expect(
+			broken((g) => {
+				g.self_test.app_pid_recorded = false;
+			}),
+		).toEqual(["the window list showed no window of the app"]);
+	});
+
+	test("the match half needs equal versions in the report", () => {
+		const g = record();
+		if (g.self_test.report) g.self_test.report.library.header = "1.0.3";
+		expect(appStartHalves(g)).toEqual({
+			match_started: false,
+			mismatch_refused: true,
+		});
+	});
+
+	test("the mismatch half needs no window, no report and two different versions", () => {
+		const edits: ((g: GuestRecord) => void)[] = [
+			(g) => {
+				g.negative.windows = 1;
+			},
+			(g) => {
+				g.negative.report_written = true;
+			},
+			(g) => {
+				g.negative.header = g.negative.linked;
+			},
+			(g) => {
+				g.negative.header = "";
+			},
+		];
+		for (const edit of edits) {
+			const g = record();
+			edit(g);
+			expect(appStartHalves(g)).toEqual({
+				match_started: true,
+				mismatch_refused: false,
+			});
+		}
+	});
+
+	test("the routing row needs each of its four facts", () => {
+		const edits: ((g: GuestRecord) => void)[] = [
+			(g) => {
+				step(g, "window").facts = {
+					visible: true,
+					key: false,
+					app_active: true,
+				};
+			},
+			(g) => {
+				step(g, "window").facts = {
+					visible: true,
+					key: true,
+					app_active: false,
+				};
+			},
+			(g) => {
+				step(g, "typed-command").facts = { key_events_through_window: 2 };
+			},
+			(g) => {
+				step(g, "selection").facts = { route: "view" };
+			},
+		];
+		for (const edit of edits) {
+			const g = record();
+			edit(g);
+			const row = claimRows(receipt(), g).find(
+				(r) => r.id === "VDA-guest.active-routing",
+			);
+			expect(row?.state).toBe("not-observed");
+		}
+	});
+
+	test("each build row reads its own check", () => {
+		const cases: [string, (r: BuildReceipt) => void][] = [
+			[
+				"VDA-build.direct-engine",
+				(r) => {
+					r.checks.linked_engines.problems = ["x: a second engine"];
+				},
+			],
+			[
+				"VDA-build.direct-engine",
+				(r) => {
+					r.checks.engine_files = 2;
+				},
+			],
+			[
+				"VDA-build.no-framework",
+				(r) => {
+					r.checks.frameworks = ["Contents/Frameworks/Other.framework"];
+				},
+			],
+			[
+				"VDA-build.arm64",
+				(r) => {
+					r.checks.non_arm64 = ["Contents/MacOS/Helper"];
+				},
+			],
+			[
+				"VDA-build.arm64",
+				(r) => {
+					for (const f of r.app.files) f.macho_archs = null;
+				},
+			],
+			[
+				"VDA-build.no-local-path",
+				(r) => {
+					r.checks.paths.findings = ["Contents/MacOS/YenDirect: work folder"];
+				},
+			],
+		];
+		for (const [id, edit] of cases) {
+			const r = receipt();
+			edit(r);
+			const rows = claimRows(r, record());
+			expect(rows.find((row) => row.id === id)?.state).toBe("not-observed");
+			expect(rows.filter((row) => row.state === "not-observed").length).toBe(1);
+		}
+	});
+});
+
 describe("app-start halves and rows", () => {
 	test("both halves hold on a passing record", () => {
 		expect(appStartHalves(record())).toEqual({
@@ -386,6 +561,27 @@ describe("guest scripts", () => {
 		expect(m).toContain("open -W -n -a");
 		expect(m).toContain("mismatch_windows=");
 		expect(m).toContain("mismatch_report=");
+	});
+
+	test("the install checks both archive digests and refuses an app that is already there", () => {
+		const i = installScript("a".repeat(64), "b".repeat(64));
+		expect(i).toContain(
+			`test "$(shasum -a 256 "/Users/Shared/yen-run/app.tgz" | cut -d' ' -f1)" = "${"a".repeat(64)}"`,
+		);
+		expect(i).toContain(
+			`test "$(shasum -a 256 "/Users/Shared/yen-run/mismatch.tgz" | cut -d' ' -f1)" = "${"b".repeat(64)}"`,
+		);
+		expect(i).toContain('test ! -e "/Applications/YenDirect.app"');
+		expect(i.indexOf("test ! -e")).toBeLessThan(i.indexOf("ditto "));
+	});
+
+	test("the negative control's windows and processes, and the app's crash reports, are counted in the guest", () => {
+		const m = mismatchScript();
+		expect(m).toContain("mismatch_windows=$(grep -c ");
+		expect(m).toContain("mismatch_processes=$(pgrep -x YenDirect | wc -l");
+		expect(selfTestScript()).toContain(
+			"crash_reports=$(find \"$HOME/Library/Logs/DiagnosticReports\" -type f -iname 'YenDirect*'",
+		);
 	});
 
 	test("the self-test launches through open and samples the window list before the acknowledgment", () => {
