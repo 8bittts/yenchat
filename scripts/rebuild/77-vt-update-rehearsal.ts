@@ -45,6 +45,7 @@ import {
 	type Attempt,
 	finalAttempt,
 	RECORD_FILE,
+	REGENERATE,
 	type Rehearsal,
 	ROWS_FILE,
 	rehearsalProblems,
@@ -76,19 +77,6 @@ const MINISIGN = process.env.MINISIGN ?? "minisign";
 /** The brief's floor for a build on this Mac: 12 GiB free. */
 const FLOOR_KB = 12 * 1024 * 1024;
 const REPLAY_RECORD = "rebuild/replay/run.json";
-/** What an update of the real pin reruns, from the scripts that read yen-vt/vt-inputs.json or the libghostty_vt pin. */
-const REGENERATE = [
-	"02-reference-record.ts (the libghostty_vt pin in rebuild/reference.json)",
-	"03-upstream-vt-commits.ts",
-	"10-official-artifact.ts",
-	"31-vt-release-surface.ts",
-	"32-vt-build-info.ts",
-	"76-vt-replay.ts --run",
-	"93-vt-pane-run.ts",
-	"94-vt-effect-decisions.ts --check",
-	"95-vt-pane-ledger.ts",
-	"77-vt-update-rehearsal.ts --run",
-];
 
 interface Probe {
 	version: string;
@@ -432,7 +420,7 @@ function runRehearsal(): void {
 		},
 		known_differences: knownDifferences(sides, pinnedSide),
 		update_must_edit: a && b ? changedFiles(a.files, b.files) : [],
-		regenerate: REGENERATE,
+		regenerate: [...REGENERATE],
 		evidence: "executed",
 		swift: swiftVersion(),
 		timing_claims: "none",

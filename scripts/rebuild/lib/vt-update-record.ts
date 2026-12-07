@@ -303,6 +303,20 @@ export function versionDifferences(
 	);
 }
 
+/** What an update of the real pin reruns, from the scripts that read yen-vt/vt-inputs.json or the libghostty_vt pin. */
+export const REGENERATE: readonly string[] = [
+	"02-reference-record.ts (the libghostty_vt pin in rebuild/reference.json)",
+	"03-upstream-vt-commits.ts",
+	"10-official-artifact.ts",
+	"31-vt-release-surface.ts",
+	"32-vt-build-info.ts",
+	"76-vt-replay.ts --run",
+	"93-vt-pane-run.ts",
+	"94-vt-effect-decisions.ts --check",
+	"95-vt-pane-ledger.ts",
+	"77-vt-update-rehearsal.ts --run",
+];
+
 /**
  * Every rule `77 --check` holds the committed record to: the pinned side is
  * the tree's pin, each archive verified, each version's suite ran with every

@@ -432,7 +432,10 @@ const replies = (o: ReturnType<typeof outcomes>) => ({
 	reader_waits: { first: 2, quiet: 0.3 },
 });
 
-/** A root with the three records, the release pin and a one-file package. */
+const ARCHIVE = "a".repeat(64);
+const DAEMON = "zmx-0123456789abcdef";
+
+/** A root with the three records, the release pin, the library pin and a one-file package. */
 function fixtureRoot(
 	edit: (r: {
 		off: Record<string, unknown>;
@@ -451,20 +454,25 @@ function fixtureRoot(
 	writeFileSync(join(root, "yen-vt/Sources/A.swift"), "let a = 1\n");
 	const tree = sha256(canonicalJson(readSources(root, "yen-vt")));
 	const app = { source: "release", version: PIN.version, sha256: PIN.sha256 };
+	writeFileSync(
+		join(root, "yen-vt/vt-inputs.json"),
+		JSON.stringify({ xcframework: { sha256: ARCHIVE } }),
+	);
 	const r = {
 		off: {
-			app,
+			app: { ...app, tree: "login,zsh,zsh,bash" },
 			probe: "app-replies-off",
 			sessions: { probe: "off", value: "0" },
 			replies: replies(outcomes()),
 		},
 		on: {
-			app,
+			app: { ...app, tree: `login,${DAEMON},${DAEMON},zsh,zsh,bash` },
 			probe: "app-replies-on",
 			sessions: { probe: "on", value: "1" },
 			replies: replies(outcomes()),
 		},
 		direct: {
+			artifact: { xcframework_sha256: ARCHIVE },
 			package_sources_sha256: tree,
 			probe_test_sha256: sha256(probeTestSource()),
 			replies: replies(outcomes()),
@@ -690,6 +698,64 @@ describe("96 --check rules", () => {
 		).toEqual([
 			"fixture-a: explains 1 differences, not one per query it names",
 		]);
+	});
+
+	test("a private name inside a reply's bytes fails, though the record holds the reply as hex", () => {
+		const reply = `${E}P>|fixture-guest-host 1.0${ST}`;
+		const root = fixtureRoot((r) => {
+			for (const side of [r.off, r.on, r.direct])
+				side.replies = replies(outcomes({ xtversion: reply }));
+		});
+		expect(readFileSync(join(root, DIRECT_RECORD), "utf8")).not.toContain(
+			"fixture-guest-host",
+		);
+		expect(problemsOf(root)).toEqual([
+			"rebuild/guest/probes/x-off.json: private token (forbidden name)",
+			"rebuild/guest/probes/x-on.json: private token (forbidden name)",
+			`${DIRECT_RECORD}: private token (forbidden name)`,
+		]);
+	});
+
+	test("the sessions-on record must name the session daemon in the app's process tree, and the sessions-off record must not", () => {
+		const off = "rebuild/guest/probes/x-off.json";
+		const on = "rebuild/guest/probes/x-on.json";
+		const noDaemon = fixtureRoot((r) => {
+			r.on.app = { ...(r.on.app as object), tree: "login,zsh,zsh" };
+		});
+		expect(problemsOf(noDaemon)).toEqual([
+			`${on}: the app's process tree names no session daemon`,
+		]);
+		const daemon = fixtureRoot((r) => {
+			r.off.app = { ...(r.off.app as object), tree: `login,${DAEMON},zsh` };
+		});
+		expect(problemsOf(daemon)).toEqual([
+			`${off}: the app's process tree names a session daemon`,
+		]);
+		const noShell = fixtureRoot((r) => {
+			r.off.app = { ...(r.off.app as object), tree: "login" };
+		});
+		expect(problemsOf(noShell)).toEqual([
+			`${off}: the app's process tree names no pane shell`,
+		]);
+		const noTree = fixtureRoot((r) => {
+			r.on.app = { ...(r.on.app as object), tree: undefined };
+		});
+		expect(problemsOf(noTree)).toEqual([
+			`${on}: the app's process tree names no pane shell`,
+			`${on}: the app's process tree names no session daemon`,
+		]);
+	});
+
+	test("a direct record made with another library archive than the tree pins fails", () => {
+		const reason = `${DIRECT_RECORD}: made with another library archive than yen-vt/vt-inputs.json pins`;
+		const other = fixtureRoot((r) => {
+			r.direct.artifact = { xcframework_sha256: "b".repeat(64) };
+		});
+		expect(problemsOf(other)).toEqual([reason]);
+		const none = fixtureRoot((r) => {
+			Reflect.deleteProperty(r.direct, "artifact");
+		});
+		expect(problemsOf(none)).toEqual([reason]);
 	});
 
 	test("a private token in a record fails", () => {

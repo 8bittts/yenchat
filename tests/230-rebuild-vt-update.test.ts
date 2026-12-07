@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -21,6 +21,7 @@ import {
 } from "../scripts/rebuild/lib/vt-update-headers";
 import {
 	RECORD_FILE,
+	REGENERATE,
 	type Rehearsal,
 	ROWS_FILE,
 	rehearsalProblems,
@@ -433,7 +434,7 @@ function fixture(): Rehearsal {
 			"yen-vt/Sources/YenVT/Library.swift",
 			"yen-vt/vt-inputs.json",
 		],
-		regenerate: ["93-vt-pane-run.ts"],
+		regenerate: [...REGENERATE],
 		evidence: "executed",
 		swift: "Swift version 6",
 		timing_claims: "none",
@@ -534,6 +535,33 @@ describe("77 --check rules on a fixture record", () => {
 			const d = r.sides.to.replay.digests.s1;
 			if (d) d.byte = "d2";
 		}, /s1\|byte: the versions differ and the record lists no difference/);
+	});
+});
+
+describe("the rerun list of a pin update", () => {
+	test("it names every script that reads the library pin", () => {
+		const dir = join(ROOT, "scripts/rebuild");
+		const readers = readdirSync(dir)
+			.filter((n) => /^\d\d-.*\.ts$/.test(n))
+			.filter((n) =>
+				/readInputs\(\)|INPUTS_FILE|vt-inputs\.json|libghostty_vt/.test(
+					readFileSync(join(dir, n), "utf8"),
+				),
+			);
+		expect(readers.length).toBeGreaterThan(3);
+		const unnamed = readers.filter(
+			(n) => !REGENERATE.some((entry) => entry.startsWith(n)),
+		);
+		expect(unnamed).toEqual([]);
+	});
+
+	test("a record that holds another list fails", () => {
+		failsWith((r) => {
+			r.regenerate = r.regenerate.slice(1);
+		}, /rerun list/);
+		failsWith((r) => {
+			r.regenerate = [...r.regenerate, "00-other.ts"];
+		}, /rerun list/);
 	});
 });
 
