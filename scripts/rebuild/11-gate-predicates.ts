@@ -556,6 +556,30 @@ export const RULES: Rule[] = [
 		behavior: "fails",
 		reason: "Collects the missing folders, which the test requires to be none.",
 	},
+	{
+		id: "rebuild.admission-source-text",
+		file: "scripts/rebuild/37-admission-order.ts",
+		match: /existsSync\(full\) \|\| lstatSync\(full\)\.isSymbolicLink\(\)/,
+		behavior: "records",
+		reason:
+			"A Swift or xib file with no regular file in the generated tree gets no dependency edges and is listed under `unresolved` in the admission record, so `--check` reports the committed record stale.",
+	},
+	{
+		id: "rebuild.admission-output",
+		file: "scripts/rebuild/37-admission-order.ts",
+		match: /existsSync\(p\) \|\| readFileSync\(p, "utf8"\) !== text/,
+		behavior: "not-tree",
+		reason: "`p` here is a committed output file, not a mirror path.",
+	},
+	optOut("tests/209-rebuild-upstream-tracking.test.ts", "tests.209-mirror"),
+	{
+		id: "tests.209-unchanged-file",
+		file: "tests/209-rebuild-upstream-tracking.test.ts",
+		match: /existsSync\(file\) && !lstatSync\(file\)\.isSymbolicLink\(\)/,
+		behavior: "fails",
+		reason:
+			"Every unchanged row must be a regular file of the generated tree; a missing file or a symlink fails the expectation that names the row.",
+	},
 	...RELEASE_RULES,
 ];
 

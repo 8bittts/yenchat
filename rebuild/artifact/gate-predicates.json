@@ -1,16 +1,16 @@
 {
 	"by_behavior": {
 		"absence-required": 37,
-		"fails": 96,
-		"fails-unless-opt-out": 16,
+		"fails": 97,
+		"fails-unless-opt-out": 18,
 		"guarded": 183,
 		"not-a-gate": 25,
-		"not-tree": 6,
-		"records": 2,
+		"not-tree": 7,
+		"records": 3,
 		"skips-recorded": 1
 	},
-	"files": 60,
-	"rules": 134,
-	"set_digest": "f484e69c02a12c94ccc12db2e79f42391a6f0f1da706aa0207d7395f3c7ab729",
-	"sites": 366
+	"files": 62,
+	"rules": 138,
+	"set_digest": "60c694551d1984413a07ea20e1c36be9bc888b5d6b456bbd79e4965515e83428",
+	"sites": 371
 }
