@@ -81,6 +81,8 @@ export interface GateRun {
 export interface Snapshot {
 	/** The short commit each bundle's Info.plist names (`YENCommit`): the checkout it was built in. */
 	built_at: { host: string; reference: string };
+	/** Each thin Mach-O file whose structure differs between the bundles, with what differs (`structureDelta`). */
+	structure_deltas?: Record<string, StructureDelta> | undefined;
 	/** The host inputs the host bundle was built from (54's stamp); 58 compares them with the tree. */
 	host_inputs?: HostInputs | undefined;
 	host: SnapEntry[];
@@ -91,7 +93,24 @@ export interface Snapshot {
 export interface Recorded {
 	key: string;
 	cause: string;
+	/**
+	 * For a Mach-O file whose structure differs: per structure part, the
+	 * strings only one bundle holds. The check accepts the cause only when
+	 * they are exactly the difference the snapshot holds.
+	 */
+	structure?:
+		| Record<string, { only_host?: string[]; only_reference?: string[] }>
+		| undefined;
 }
+
+/** One structure part's strings that the other bundle lacks, each as a `sha256:` digest. */
+export interface PartDelta {
+	only_host: string[];
+	only_reference: string[];
+}
+
+/** The structure difference of one Mach-O file, by part; a part with no difference is absent. */
+export type StructureDelta = Record<string, PartDelta>;
 
 /** The rule that settles a path whose bytes differ, or null when none applies. */
 export type Rule =
@@ -289,6 +308,177 @@ export function machoStructure(
 			.map((l) => l.trim().replace(/ \(compatibility version.*$/, ""))
 			.sort(),
 	};
+}
+
+/** A structure as flat string lists: its symbols, libraries and section names, and each literal section's strings as `literals.<section>`. */
+export function structureParts(
+	structure: Record<string, unknown>,
+): Record<string, string[]> {
+	const out: Record<string, string[]> = {};
+	for (const [key, value] of Object.entries(structure)) {
+		if (Array.isArray(value)) out[key] = value as string[];
+		else
+			for (const [name, list] of Object.entries(
+				value as Record<string, string[]>,
+			))
+				out[`${key}.${name}`] = list;
+	}
+	return out;
+}
+
+const stringDigest = (s: string): string => `sha256:${sha256(s)}`;
+
+/**
+ * What differs between two structures: per part, the strings only one side
+ * holds. Each string is recorded as a digest, because a snapshot is written
+ * by a tool and no person reads a binary's strings before they are committed.
+ */
+export function structureDelta(
+	host: Record<string, unknown>,
+	reference: Record<string, unknown>,
+): StructureDelta {
+	const h = structureParts(host);
+	const r = structureParts(reference);
+	const out: StructureDelta = {};
+	for (const part of [...new Set([...Object.keys(h), ...Object.keys(r)])]) {
+		const a = new Set(h[part] ?? []);
+		const b = new Set(r[part] ?? []);
+		const only = (x: Set<string>, y: Set<string>) =>
+			[...x]
+				.filter((s) => !y.has(s))
+				.map(stringDigest)
+				.sort();
+		const delta = { only_host: only(a, b), only_reference: only(b, a) };
+		if (delta.only_host.length + delta.only_reference.length > 0)
+			out[part] = delta;
+	}
+	return out;
+}
+
+/** The paths no rule settles although both bundles hold a thin Mach-O file there: their structures differ. */
+export function structurePaths(
+	host: SnapEntry[],
+	reference: SnapEntry[],
+): string[] {
+	const byRef = new Map(reference.map((e) => [e.path, e]));
+	return host
+		.filter((h) => {
+			const r = byRef.get(h.path);
+			return (
+				r !== undefined &&
+				h.type === "macho" &&
+				r.type === "macho" &&
+				h.structure_sha256 !== undefined &&
+				r.structure_sha256 !== undefined &&
+				ruleFor(h, r) === null
+			);
+		})
+		.map((h) => h.path)
+		.sort();
+}
+
+function sameList(a: string[], b: string[]): boolean {
+	return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+function namedDelta(
+	structure: NonNullable<Recorded["structure"]>,
+): StructureDelta {
+	const digests = (list: string[] | undefined) =>
+		(list ?? []).map(stringDigest).sort();
+	return Object.fromEntries(
+		Object.entries(structure).map(([part, d]) => [
+			part,
+			{
+				only_host: digests(d.only_host),
+				only_reference: digests(d.only_reference),
+			},
+		]),
+	);
+}
+
+function partFindings(
+	key: string,
+	delta: StructureDelta,
+	named: StructureDelta,
+): string[] {
+	const out: string[] = [];
+	for (const part of [
+		...new Set([...Object.keys(delta), ...Object.keys(named)]),
+	].sort()) {
+		const have = delta[part] ?? { only_host: [], only_reference: [] };
+		const want = named[part] ?? { only_host: [], only_reference: [] };
+		if (
+			!sameList(have.only_host, want.only_host) ||
+			!sameList(have.only_reference, want.only_reference)
+		)
+			out.push(
+				`recorded difference ${key}: the ${part} strings it names are not the snapshot's (${have.only_host.length} only in the host, ${have.only_reference.length} only in the reference)`,
+			);
+	}
+	return out;
+}
+
+/**
+ * A recorded cause covers a Mach-O structure difference only when it names
+ * that difference string by string. A cause with no strings, with other
+ * strings, or for a file whose structures are equal fails, and so does a
+ * snapshot that holds no difference for a file whose structures differ.
+ */
+export function structureFindings(
+	snap: Pick<Snapshot, "host" | "reference" | "structure_deltas">,
+	recorded: Recorded[],
+): string[] {
+	const deltas = snap.structure_deltas ?? {};
+	const paths = structurePaths(snap.host, snap.reference);
+	const byKey = new Map(recorded.map((r) => [r.key, r]));
+	const out = paths.flatMap((path) =>
+		pathFindings(`content:${path}`, deltas[path], byKey),
+	);
+	const machos = new Set(
+		[...snap.host, ...snap.reference]
+			.filter((e) => e.type === "macho")
+			.map((e) => e.path),
+	);
+	for (const r of recorded) {
+		const path = r.key.replace(/^content:/, "");
+		if (paths.includes(path)) continue;
+		if (r.structure)
+			out.push(
+				`recorded difference ${r.key} names a structure difference the snapshot does not hold`,
+			);
+		else if (machos.has(path))
+			out.push(
+				`recorded difference ${r.key} stands for a Mach-O file with no structure to compare; a cause must name what differs`,
+			);
+	}
+	for (const path of Object.keys(deltas))
+		if (!paths.includes(path))
+			out.push(
+				`content:${path}: the snapshot holds a structure difference for a file the comparison settles`,
+			);
+	return out;
+}
+
+/** The findings of one file whose structures differ, against the snapshot's difference and the recorded cause. */
+function pathFindings(
+	key: string,
+	delta: StructureDelta | undefined,
+	byKey: Map<string, Recorded>,
+): string[] {
+	if (!delta)
+		return [
+			`${key}: the snapshot holds no structure difference; record it again with --snapshot`,
+		];
+	if (Object.keys(delta).length === 0)
+		return [
+			`${key}: the structures differ only in order or count, which no cause can name`,
+		];
+	// A difference with no cause at all is `differenceFindings`' finding.
+	const cause = byKey.get(key);
+	return cause
+		? partFindings(key, delta, namedDelta(cause.structure ?? {}))
+		: [];
 }
 
 function structureDigest(full: string): string | undefined {
@@ -602,6 +792,31 @@ function builtAt(app: string): string {
 	return commit;
 }
 
+/**
+ * Print a structure difference in clear text, so the person who records its
+ * cause can name each string. The text goes to the terminal only.
+ */
+function printDelta(
+	path: string,
+	host: Record<string, unknown>,
+	reference: Record<string, unknown>,
+): void {
+	const h = structureParts(host);
+	const r = structureParts(reference);
+	for (const part of Object.keys(structureDelta(host, reference)).sort()) {
+		const a = new Set(h[part] ?? []);
+		const b = new Set(r[part] ?? []);
+		for (const s of [...a].filter((x) => !b.has(x)).sort())
+			console.log(
+				`NOTE|host-bundle|structure ${path} ${part} only-host ${JSON.stringify(s)}`,
+			);
+		for (const s of [...b].filter((x) => !a.has(x)).sort())
+			console.log(
+				`NOTE|host-bundle|structure ${path} ${part} only-reference ${JSON.stringify(s)}`,
+			);
+	}
+}
+
 export function snapshot(root: string, work: string): Snapshot {
 	const ref = join(root, REFERENCE_BUNDLE);
 	if (
@@ -621,11 +836,24 @@ export function snapshot(root: string, work: string): Snapshot {
 	const scratch = join(work, "bundle-compare");
 	mkdirSync(scratch, { recursive: true });
 	try {
+		const host = snapBundle(app, root, scratch);
+		const reference = snapBundle(ref, root, scratch);
+		const deltas: Record<string, StructureDelta> = {};
+		for (const path of structurePaths(host, reference)) {
+			const [h, r] = [
+				machoStructure(join(app, path)),
+				machoStructure(join(ref, path)),
+			];
+			if (!h || !r) throw new Error(`${path}: no structure to compare`);
+			deltas[path] = structureDelta(h, r);
+			printDelta(path, h, r);
+		}
 		return {
 			built_at: { host: builtAt(app), reference: builtAt(ref) },
 			host_inputs: hostInputs,
-			host: snapBundle(app, root, scratch),
-			reference: snapBundle(ref, root, scratch),
+			structure_deltas: deltas,
+			host,
+			reference,
 			required_resources: requiredResources(app, root, scratch),
 		};
 	} finally {
@@ -687,6 +915,7 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 	const outcomes = compareBundles(snap.host, snap.reference);
 	const findings = [
 		...differenceFindings(outcomes, recorded),
+		...structureFindings(snap, recorded),
 		...bndFindings(bnd, snap.host, outcomes),
 		...gateFindings(snap.required_resources),
 	];
@@ -696,6 +925,7 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 		by_result: counts(outcomes.map((o) => o.result)),
 		by_rule: counts(outcomes.flatMap((o) => (o.rule ? [o.rule] : []))),
 		differences: outcomes.flatMap((o) => o.keys).length,
+		host_inputs: snap.host_inputs?.sha256 ?? null,
 		host_paths: snap.host.length,
 		reference_paths: snap.reference.length,
 		required_resources: {
@@ -706,6 +936,20 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 		rows: rows.length,
 		rows_sha256: sha256(canonicalJsonl(rows)),
 		rules: RULES,
+		structure_differences: Object.fromEntries(
+			Object.entries(snap.structure_deltas ?? {}).map(([path, delta]) => [
+				path,
+				Object.fromEntries(
+					Object.entries(delta).map(([part, d]) => [
+						part,
+						{
+							only_host: d.only_host.length,
+							only_reference: d.only_reference.length,
+						},
+					]),
+				),
+			]),
+		),
 	};
 	return { rows, record, findings };
 }

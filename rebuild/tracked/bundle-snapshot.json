@@ -1,6 +1,6 @@
 {
 	"built_at": {
-		"host": "96798a2",
+		"host": "04fab5d",
 		"reference": "44849a1"
 	},
 	"host": [
@@ -698,7 +698,7 @@
 				"SUPublicEDKey": "sha256:c18e61c4ec9f291d00d4ff0ed764091ac43e648e3d23def3afd68d70e4d22452",
 				"UTExportedTypeDeclarations": "sha256:d57af76c429697db93170b817bcf0a24d3bc3fdec42a77d35a5ec7f05d0925aa",
 				"YENBuild": "sha256:3bd577cd38f5d96e85aa62910ca6e9f97a0a06786143dbe907a9c03b9496fe8e",
-				"YENCommit": "sha256:ee5788d4c3ffa61ad6bba2a276ade37b86d152da3e959450ee2f53224916d1ae"
+				"YENCommit": "sha256:7f2d8dd563409304fde7664584d2cc006e4e5815a94401222b37a7d4e7034883"
 			},
 			"type": "plist"
 		},
@@ -708,11 +708,11 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"structure_sha256": "ebfcf3a6c50856fd98a05635a85b462d91196d1aefe43b5cbf8cfcb0b8466c9a",
+			"structure_sha256": "f98cbbc57ead8afa605fedcfbe6992d8ee53f9dd83a0035bbe7747eec8e37a62",
 			"type": "macho",
-			"unsigned_masked_sha256": "d451016e5a82d10967856acddf0193077ee4f7169fd827d557655425e75e3444",
-			"unsigned_sha256": "d7ce64071a7e6c98bea10eb29e38bd48c20b970b85a9adfc344717c1181e7b55",
-			"uuids": "arm64:A5F23CB2-77EB-3A3F-91FE-41324B41B0E5"
+			"unsigned_masked_sha256": "45394a7aa0f1c7f7451ce32e36f9b4e56458b307595ea3ed7d512c7f7dbd8951",
+			"unsigned_sha256": "49e075684c0a8a550a87c59c0d757cc81667d079f9c00c4f6b16b89af4336a69",
+			"uuids": "arm64:5B11036F-8409-31A1-88CF-179D569FEDEE"
 		},
 		{
 			"path": "Contents/PkgInfo",
@@ -765,9 +765,9 @@
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 			"structure_sha256": "83714977fb926b049f59f3ebf63d454fc0a221c2d9f203dd2eb6fed2a735a287",
 			"type": "macho",
-			"unsigned_masked_sha256": "5fca5e338b04d3507d0276a1b020f09e25ecff36f88dfafa23993f680a612d00",
-			"unsigned_sha256": "2b3ff18777f733964736ebf13ed4e0ebadc2aac14fbabbe480c36cde9649daaa",
-			"uuids": "arm64:71754F7D-BC5F-36E4-962E-1DECA728FE86"
+			"unsigned_masked_sha256": "4e07394dff39b9dd898004008667696db591ad01777116dea33a7b78e9f9921e",
+			"unsigned_sha256": "5ddf23a856e831fd16171019de62d1909f9d15319ef0151e420a72015a0362ce",
+			"uuids": "arm64:8D00AC37-8379-36F6-A213-8BF412A602CC"
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
@@ -799,7 +799,7 @@
 		{
 			"catalog_sha256": "3895ef8ccd173ce380c903e571e59281f69a6c409335e855378f427e3f5bc7d8",
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "29df1477de1758da533d5a270abdaa7a0703cbc6e70157b38b40ee50547a4dd6",
+			"sha256": "6ca5b60c06dda2d421a5871f8108c8882f0d8f00ae5f35146c32f126f456f389",
 			"type": "file"
 		},
 		{
@@ -824,7 +824,7 @@
 		{
 			"order_free_sha256": "f0b16cd09a5696cdf78d21d7b8e571829ae243e3f2810fbc6d7111711d5adaa2",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "4b61a52b41b470816f9c979684133e4918441f4717391351aea48d4a745ab6b1",
+			"sha256": "03c9ccfce815836ad423fad696ecde0f46dceea9f4284e9f8e0e668f04269286",
 			"type": "file"
 		},
 		{
@@ -2436,6 +2436,10 @@
 			"type": "signature"
 		}
 	],
+	"host_inputs": {
+		"files": 1216,
+		"sha256": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
+	},
 	"reference": [
 		{
 			"path": "Contents",
@@ -4885,5 +4889,30 @@
 			"status": 0
 		},
 		"removed_class": "terminfo"
+	},
+	"structure_deltas": {
+		"Contents/MacOS/yen": {
+			"literals.__cstring": {
+				"only_host": [
+					"sha256:1ca9279a3fbed32ec7f84fce4ba815a6f6b853af1ace9482bf4d7fe7d1c05433",
+					"sha256:532184f09144f0af3e8dc4bee70809ead92b945690a0ed086aef8aa706600c5f",
+					"sha256:c7228ff971f3a0a9fb2f480c1d65b4dc1c18d53d14dd7863403d026df592903c"
+				],
+				"only_reference": []
+			},
+			"literals.__objc_methname": {
+				"only_host": [
+					"sha256:2f6446f762ce998f7da7070e60ff8e7b56f621ef252df3cf06e1fe45fe7fd90c"
+				],
+				"only_reference": []
+			},
+			"literals.__swift5_reflstr": {
+				"only_host": [
+					"sha256:2cc06f878ffd415ccae171c316441033d38fc35510d9da75684f38ad3d14f5e8",
+					"sha256:6713bf33c4c4a383a3c0a8f39b5cb90fbd5989003ba2d52afc47ffdcd431b101"
+				],
+				"only_reference": []
+			}
+		}
 	}
 }

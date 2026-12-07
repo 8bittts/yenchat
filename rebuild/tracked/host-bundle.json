@@ -1,21 +1,22 @@
 {
 	"built_at": {
-		"host": "96798a2",
+		"host": "04fab5d",
 		"reference": "44849a1"
 	},
 	"by_result": {
-		"difference": 5,
+		"difference": 6,
 		"equal": 453,
-		"rule": 26
+		"rule": 25
 	},
 	"by_rule": {
 		"app-intents-order": 1,
 		"asset-catalog-time": 1,
 		"macho-signature": 16,
-		"macho-structure": 2,
+		"macho-structure": 1,
 		"signature": 6
 	},
-	"differences": 5,
+	"differences": 6,
+	"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6",
 	"host_paths": 484,
 	"reference_paths": 484,
 	"required_resources": {
@@ -24,12 +25,28 @@
 		"removed_class": "terminfo"
 	},
 	"rows": 484,
-	"rows_sha256": "70694643b35254a13daf25fd377566fbbe0d2cf9aa5d509ba59e6ca175001f71",
+	"rows_sha256": "4741743b910bfeeded409bf5e6d49748aaf3b43c30bd2b8e241e5f5c7d5698c8",
 	"rules": {
 		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
 		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
 		"macho-signature": "A Mach-O file is compared by the digest of a copy with its signature removed (`codesign --remove-signature`) and each slice's __LINKEDIT vmsize zeroed, because the removal keeps the size the removed signature needed.",
 		"macho-structure": "A thin Mach-O file whose bytes still differ is compared by structure: its section names, the strings of its literal sections (C strings, Objective-C class, method and type names, Swift reflection names), its exported and imported symbol names and its linked libraries. Code bytes, layout, the UUID and the debug map, which holds the paths of the checkout and the build folder, are not compared, because a second link of the same objects changes them.",
 		"signature": "A code signature's CodeResources differs with every signing; both bundles must hold it, and only its presence is compared."
+	},
+	"structure_differences": {
+		"Contents/MacOS/yen": {
+			"literals.__cstring": {
+				"only_host": 3,
+				"only_reference": 0
+			},
+			"literals.__objc_methname": {
+				"only_host": 1,
+				"only_reference": 0
+			},
+			"literals.__swift5_reflstr": {
+				"only_host": 2,
+				"only_reference": 0
+			}
+		}
 	}
 }

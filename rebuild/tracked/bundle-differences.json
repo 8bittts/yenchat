@@ -19,6 +19,30 @@
 		{
 			"cause": "The bundle driver writes the short commit of the checkout it runs in (scripts/lib/bundle-resource-phases/02-cli-resources.sh, get_git_commit); the reference bundle was built at an earlier commit than the host, so the values differ whenever the two commits do.",
 			"key": "plist:Contents/Info.plist#YENCommit"
+		},
+		{
+			"cause": "The overlay source macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift changed after the commit the reference bundle was built at: it reads the developer-tools folder before it starts git. The host compiles the current file, so its executable holds that code's three paths, one selector and two reflection names; its symbols, libraries and sections are the reference's.",
+			"key": "content:Contents/MacOS/yen",
+			"structure": {
+				"literals.__cstring": {
+					"only_host": [
+						"/Applications/Xcode.app/Contents/Developer",
+						"/Library/Developer/CommandLineTools",
+						"/var/db/xcode_select_link"
+					]
+				},
+				"literals.__objc_methname": {
+					"only_host": [
+						"destinationOfSymbolicLinkAtPath:error:"
+					]
+				},
+				"literals.__swift5_reflstr": {
+					"only_host": [
+						"developerToolsInstalled",
+						"executableURL"
+					]
+				}
+			}
 		}
 	]
 }

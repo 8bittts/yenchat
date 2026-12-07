@@ -18,7 +18,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	sha256,
+} from "../scripts/lib/rebuild-data";
 import { loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
 	DROP_FILE,
@@ -46,6 +50,10 @@ import {
 	SNAPSHOT_FILE,
 	type SnapEntry,
 	type Snapshot,
+	type StructureDelta,
+	structureDelta,
+	structureFindings,
+	structurePaths,
 } from "../scripts/rebuild/57-host-bundle";
 import {
 	DUTIES,
@@ -89,17 +97,46 @@ describe("committed host bundle comparison", () => {
 		expect(JSON.parse(read(RECORD_FILE)).built_at).toEqual(snap.built_at);
 	});
 
-	test("no recorded difference stands for a Mach-O file", () => {
-		// A recorded `content:` key accepts any later change of the file, so
-		// an executable must be settled by a rule that reads it.
+	test("a recorded difference for a Mach-O file names each string that differs", () => {
+		// A recorded `content:` key alone accepts any later change of the
+		// file, so a cause for an executable must name its difference, and the
+		// snapshot must hold exactly that difference.
 		const machos = new Set(
 			snap.host.filter((e) => e.type === "macho").map((e) => e.path),
 		);
-		expect(
-			recorded
-				.map((r) => r.key)
-				.filter((k) => machos.has(k.replace(/^content:/, ""))),
-		).toEqual([]);
+		const forMacho = recorded.filter((r) =>
+			machos.has(r.key.replace(/^content:/, "")),
+		);
+		for (const r of forMacho)
+			expect(Object.keys(r.structure ?? {}).length).toBeGreaterThan(0);
+		expect(forMacho.map((r) => r.key.replace(/^content:/, ""))).toEqual(
+			structurePaths(snap.host, snap.reference),
+		);
+		expect(structureFindings(snap, recorded)).toEqual([]);
+		// The record gives the size of each difference, and no library differs.
+		const sizes = JSON.parse(read(RECORD_FILE)).structure_differences as Record<
+			string,
+			Record<string, { only_host: number; only_reference: number }>
+		>;
+		expect(Object.keys(sizes)).toEqual(
+			Object.keys(snap.structure_deltas ?? {}),
+		);
+		for (const [path, delta] of Object.entries(snap.structure_deltas ?? {})) {
+			expect(Object.keys(delta)).not.toContain("libraries");
+			for (const [part, d] of Object.entries(delta))
+				expect(sizes[path]?.[part]).toEqual({
+					only_host: d.only_host.length,
+					only_reference: d.only_reference.length,
+				});
+		}
+	});
+
+	test("the snapshot names the host inputs its host bundle was built from", () => {
+		expect(snap.host_inputs?.sha256).toMatch(/^sha256:[0-9a-f]{64}$/);
+		expect(snap.host_inputs?.files).toBeGreaterThan(1000);
+		expect(JSON.parse(read(RECORD_FILE)).host_inputs).toBe(
+			snap.host_inputs?.sha256,
+		);
 	});
 
 	test("every BND path has exactly one host mechanism or a recorded difference", () => {
@@ -207,6 +244,165 @@ describe("recorded differences", () => {
 				{ key: "content:none", cause: "matches nothing" },
 			]).findings,
 		).toEqual(["stale recorded difference content:none"]);
+	});
+});
+
+describe("a cause for a Mach-O structure difference", () => {
+	const digest = (s: string) => `sha256:${sha256(s)}`;
+	const macho = (path: string, masked: string, structure?: string) =>
+		({
+			path,
+			type: "macho",
+			unsigned_sha256: masked,
+			unsigned_masked_sha256: masked,
+			structure_sha256: structure,
+		}) as SnapEntry;
+	const path = "Contents/MacOS/x";
+	const key = `content:${path}`;
+	const delta: StructureDelta = {
+		"literals.__cstring": {
+			only_host: [digest("/new/path"), digest("new text")].sort(),
+			only_reference: [digest("old text")],
+		},
+	};
+	const snapOf = (deltas: Snapshot["structure_deltas"]) => ({
+		host: [macho(path, "1", "s"), macho("Contents/MacOS/same", "3", "u")],
+		reference: [macho(path, "2", "t"), macho("Contents/MacOS/same", "4", "u")],
+		structure_deltas: deltas,
+	});
+	const cause = (structure: Recorded["structure"]): Recorded[] => [
+		{ key, cause: "a later source change", structure },
+	];
+	const named = {
+		"literals.__cstring": {
+			only_host: ["new text", "/new/path"],
+			only_reference: ["old text"],
+		},
+	};
+
+	test("structureDelta gives each part's strings that one side lacks, as digests", () => {
+		const host = {
+			exported: ["_a", "_b"],
+			imported: ["_x"],
+			libraries: ["/usr/lib/libSystem.B.dylib"],
+			sections: ["__TEXT,__cstring"],
+			literals: { __cstring: ["one", "two", "three"], __objc_methname: ["m:"] },
+		};
+		const reference = {
+			...host,
+			exported: ["_a"],
+			literals: { __cstring: ["one", "four"], __objc_methname: ["m:"] },
+		};
+		const d = structureDelta(host, reference);
+		expect(Object.keys(d).sort()).toEqual(["exported", "literals.__cstring"]);
+		expect(d.exported).toEqual({
+			only_host: [digest("_b")],
+			only_reference: [],
+		});
+		expect(d["literals.__cstring"]).toEqual({
+			only_host: [digest("three"), digest("two")].sort(),
+			only_reference: [digest("four")],
+		});
+		// No string of the binary is written in clear text.
+		expect(JSON.stringify(d)).not.toContain("three");
+		expect(structureDelta(host, host)).toEqual({});
+		expect(
+			structureDelta(host, { ...host, libraries: ["/usr/lib/libz.1.dylib"] })
+				.libraries,
+		).toEqual({
+			only_host: [digest("/usr/lib/libSystem.B.dylib")],
+			only_reference: [digest("/usr/lib/libz.1.dylib")],
+		});
+	});
+
+	test("only a file whose structures differ needs a named difference", () => {
+		const s = snapOf({});
+		expect(structurePaths(s.host, s.reference)).toEqual([path]);
+	});
+
+	test("a cause that names exactly the snapshot's strings passes, in any order", () => {
+		expect(structureFindings(snapOf({ [path]: delta }), cause(named))).toEqual(
+			[],
+		);
+		// A difference with no cause at all is differenceFindings' finding.
+		expect(structureFindings(snapOf({ [path]: delta }), [])).toEqual([]);
+	});
+
+	test("a cause with no string, another string, a missing string or another part fails", () => {
+		const fails = (structure: Recorded["structure"]) =>
+			structureFindings(snapOf({ [path]: delta }), cause(structure));
+		const finding = `recorded difference ${key}: the literals.__cstring strings it names are not the snapshot's (2 only in the host, 1 only in the reference)`;
+		expect(fails(undefined)).toEqual([finding]);
+		expect(
+			fails({
+				"literals.__cstring": {
+					only_host: ["new text", "/other/path"],
+					only_reference: ["old text"],
+				},
+			}),
+		).toEqual([finding]);
+		expect(
+			fails({ "literals.__cstring": { only_host: ["new text", "/new/path"] } }),
+		).toEqual([finding]);
+		expect(
+			fails({
+				"literals.__cstring": {
+					only_host: ["new text", "/new/path"],
+					only_reference: ["old text", "more"],
+				},
+			}),
+		).toEqual([finding]);
+		expect(
+			fails({ ...named, libraries: { only_host: ["/usr/lib/x"] } }),
+		).toEqual([
+			`recorded difference ${key}: the libraries strings it names are not the snapshot's (0 only in the host, 0 only in the reference)`,
+		]);
+	});
+
+	test("a snapshot with no difference for the file, or with an empty one, fails", () => {
+		expect(structureFindings(snapOf(undefined), cause(named))).toEqual([
+			`${key}: the snapshot holds no structure difference; record it again with --snapshot`,
+		]);
+		expect(structureFindings(snapOf({ [path]: {} }), cause(named))).toEqual([
+			`${key}: the structures differ only in order or count, which no cause can name`,
+		]);
+	});
+
+	test("a named difference for a settled file, and a snapshot difference for one, fail", () => {
+		const settled = "content:Contents/MacOS/same";
+		expect(
+			structureFindings(snapOf({ [path]: delta }), [
+				...cause(named),
+				{ key: settled, cause: "none", structure: named },
+			]),
+		).toEqual([
+			`recorded difference ${settled} names a structure difference the snapshot does not hold`,
+		]);
+		expect(
+			structureFindings(
+				snapOf({ [path]: delta, "Contents/MacOS/same": delta }),
+				cause(named),
+			),
+		).toEqual([
+			`${settled}: the snapshot holds a structure difference for a file the comparison settles`,
+		]);
+	});
+
+	test("a Mach-O file with no structure to compare cannot be recorded by its key alone", () => {
+		const fat = "Contents/MacOS/fat";
+		const s = {
+			host: [macho(fat, "1")],
+			reference: [macho(fat, "2")],
+			structure_deltas: {},
+		};
+		expect(compareBundles(s.host, s.reference)[0]?.keys).toEqual([
+			`content:${fat}`,
+		]);
+		expect(
+			structureFindings(s, [{ key: `content:${fat}`, cause: "it differs" }]),
+		).toEqual([
+			`recorded difference content:${fat} stands for a Mach-O file with no structure to compare; a cause must name what differs`,
+		]);
 	});
 });
 

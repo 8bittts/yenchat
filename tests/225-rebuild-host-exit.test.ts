@@ -31,6 +31,7 @@ import {
 	evaluate,
 	filesUnder,
 	hex,
+	libraryFindings,
 	type MenuEdit,
 	menuFindings,
 	PLIST_AUTHORITY,
@@ -739,6 +740,35 @@ describe("each row rule fails on the record it exists to refuse", () => {
 		]);
 		expect(unsettledFindings(results, [], "Mach-O path")).toEqual([
 			"no Mach-O path recorded",
+		]);
+	});
+
+	test("a Mach-O path with a structure difference has equal libraries only when the difference names none", () => {
+		const results = new Map([
+			["a", "equal"],
+			["b", "rule"],
+			["c", "difference"],
+		]);
+		const strings = { only_host: ["sha256:1"], only_reference: [] };
+		expect(libraryFindings(results, ["a", "b"], {})).toEqual([]);
+		expect(libraryFindings(results, [], {})).toEqual([
+			"no Mach-O path recorded",
+		]);
+		expect(libraryFindings(results, ["a", "c", "d"], {})).toEqual([
+			"c: neither equal nor equal under a rule",
+			"d: neither equal nor equal under a rule",
+		]);
+		expect(
+			libraryFindings(results, ["a", "c"], {
+				c: { "literals.__cstring": strings },
+			}),
+		).toEqual([]);
+		expect(
+			libraryFindings(results, ["c"], {
+				c: { "literals.__cstring": strings, libraries: strings },
+			}),
+		).toEqual([
+			"c: the linked libraries differ (1 only in the host, 0 only in the reference)",
 		]);
 	});
 

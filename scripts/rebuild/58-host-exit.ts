@@ -50,6 +50,7 @@ import {
 	type Recorded,
 	SNAPSHOT_FILE,
 	type Snapshot,
+	type StructureDelta,
 } from "./57-host-bundle";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -427,6 +428,32 @@ export function unsettledFindings(
 		.map((p) => `${p}: neither equal nor equal under a rule`);
 }
 
+/**
+ * The Mach-O paths whose linked libraries are not shown equal. A path the
+ * comparison settles is equal. A path with a recorded structure difference
+ * is equal in its libraries when that difference names none; the difference
+ * itself, and whether its cause names it, is 57's finding.
+ */
+export function libraryFindings(
+	results: Map<string, string>,
+	paths: string[],
+	deltas: Record<string, StructureDelta>,
+): string[] {
+	if (paths.length === 0) return ["no Mach-O path recorded"];
+	const out: string[] = [];
+	for (const p of paths) {
+		const result = results.get(p);
+		if (result === "equal" || result === "rule") continue;
+		const libraries = deltas[p]?.libraries;
+		if (!deltas[p]) out.push(`${p}: neither equal nor equal under a rule`);
+		else if (libraries)
+			out.push(
+				`${p}: the linked libraries differ (${libraries.only_host.length} only in the host, ${libraries.only_reference.length} only in the reference)`,
+			);
+	}
+	return out;
+}
+
 export function bundlePart(finding: string): string {
 	return (
 		BUNDLE_PARTS.find(([, re]) => re.test(finding))?.[0] ??
@@ -494,7 +521,7 @@ function bundleRows(root: string, current: HostInputs): HexRow[] {
 			...tie.open,
 			findings: [
 				...own("diff-linked-libraries"),
-				...unsettledFindings(results, macho, "Mach-O path"),
+				...libraryFindings(results, macho, snap.structure_deltas ?? {}),
 			],
 			checks: [...checks, "scripts/rebuild/56-tracked-ledger.ts --check"],
 			records: [
@@ -506,6 +533,7 @@ function bundleRows(root: string, current: HostInputs): HexRow[] {
 				...tie.facts,
 				macho_paths: macho.length,
 				by_rule: record.by_rule,
+				structure_differences: record.structure_differences,
 			},
 		}),
 	];
