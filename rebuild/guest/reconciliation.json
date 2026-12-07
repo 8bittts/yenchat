@@ -10,6 +10,127 @@
 		"runs": 5,
 		"unmatched": 0
 	},
+	"coverage_fills": [
+		{
+			"captured": "the fixture-home run read MovingWallpaper/YouTube/fixture.1080p.mp4 and logged Playback failed ... Cannot Open for the placeholder",
+			"id": "UPS-app-support.wallpaper-media",
+			"remains": "a playable clip and Photos or Finder bookmark data; bookmark data only macOS creates, so the step stays with a person",
+			"shown_by": null,
+			"status": "partial"
+		},
+		{
+			"captured": "no run wrote under .claude/local or .local/bin",
+			"id": "UPS-external.claude-binary",
+			"remains": "the fixture places no other tool's executable, by design",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": null,
+			"id": "UPS-external.file-browser",
+			"remains": "running the bundled file browser in a pane needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": null,
+			"id": "UPS-home.agents",
+			"remains": "no run starts yen agents; the CLI run belongs to a shell probe, which the runs do not have yet",
+			"shown_by": null,
+			"status": "partial"
+		},
+		{
+			"captured": "the shell integration wrote only the detect cache and per-detect result files in $TMPDIR, nothing under .config/yen/ide",
+			"id": "UPS-home.ide-records",
+			"remains": "history, profiles, evidence and verify records need yen ide commands in a repository, which no run starts",
+			"shown_by": "RWS-temp.ide-detect-cache",
+			"status": "partial"
+		},
+		{
+			"captured": "every run installed the signed 1.313 DMG to /Applications/YEN.app and launched it by that path",
+			"id": "UPS-home.install-location",
+			"remains": null,
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": null,
+			"id": "UPS-home.remote-terminfo",
+			"remains": "written on a remote Mac by remote attach, which a single guest cannot run",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "no run added a com.yenchat keychain item; the only items added were com.apple.assistant",
+			"id": "UPS-keychain.cursor-plan",
+			"remains": "connecting a Cursor key in the token menu needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "no run wrote it",
+			"id": "UPS-pref.TerminalDefaultLevel",
+			"remains": "Float on Top > Use as Default is a menu action; it needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "the Dock wrote recent-apps and mod-count after each launch; autohide and the global trackpad key stayed unchanged",
+			"id": "UPS-prefs.system-dock-trackpad",
+			"remains": "the before-and-after digests belong to the upgrade run, not to a reference run",
+			"shown_by": "exempt.system-services",
+			"status": "phase2"
+		},
+		{
+			"captured": "no run changed com.apple.symbolichotkeys",
+			"id": "UPS-prefs.system-hotkeys",
+			"remains": "the before-and-after digests belong to the upgrade run",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "no run changed com.apple.screencapture",
+			"id": "UPS-prefs.system-screencapture",
+			"remains": "the before-and-after digests belong to the upgrade run",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "no run wrote Saved Application State: each ends the app by SIGTERM to its pid, and the window list held only the launch windows",
+			"id": "UPS-restoration.saved-state",
+			"remains": "saved windows need a Cmd+Q quit with splits, a Quick Terminal and a remote pane; it needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "sessions-on runs copied the bundled zmx to .local/state/yen/zmx/bin/zmx-<16 lowercase hex>, mode 0755, about 2.2 MB",
+			"id": "UPS-session.binaries",
+			"remains": "the fixture places no executable; the reference writes it at the first persistent pane",
+			"shown_by": "UPS-session.binaries",
+			"status": "phase2"
+		},
+		{
+			"captured": "sessions-on runs made .local/state/yen/zmx (0700) with one socket per pane named by the pane UUID; the zmx daemon kept it and the shell after the app ended",
+			"id": "UPS-session.socket-dir",
+			"remains": "a socket exists only while a daemon runs; the live-session check starts one",
+			"shown_by": "UPS-session.socket-dir",
+			"status": "phase2"
+		},
+		{
+			"captured": null,
+			"id": "UPS-system.delivered-notifications",
+			"remains": "posting and clicking a notification needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": null,
+			"status": "phase2"
+		},
+		{
+			"captured": "every run raised the Accessibility warning (universalAccessAuthWarn) and changed no TCC record",
+			"id": "UPS-system.grants",
+			"remains": "granting needs the operator; the brief forbids TCC changes in the guest, and answering a prompt needs a person or pixels: no script answers a dialog or drives the window in the guest",
+			"shown_by": "exempt.launch-prompts",
+			"status": "phase2"
+		}
+	],
 	"exemptions": [
 		{
 			"id": "exempt.system-services",

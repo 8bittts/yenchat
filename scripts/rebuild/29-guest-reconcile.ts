@@ -29,6 +29,7 @@ import {
 	readProbes,
 	runtimeBacking,
 } from "./lib/guest-backing";
+import { COVERAGE_FILLS } from "./lib/guest-coverage";
 import { mergeItems, reconcile, type WrittenItem } from "./lib/guest-reconcile";
 import {
 	EXEMPTIONS,
@@ -180,6 +181,45 @@ function backingRun(r: RunRecord): BackingRun {
 	};
 }
 
+const FIXTURE_MANIFEST = "rebuild/upgrade/fixture-manifest.json";
+
+/**
+ * The fill of each fixture coverage entry still marked phase2 or partial;
+ * a missing fill, a fill for another entry, or a claimed rule that matched
+ * no written item is a finding.
+ */
+export function coverageFills(
+	root: string,
+	matched: Map<string, unknown[]>,
+): { fills: Record<string, unknown>[]; findings: string[] } {
+	const manifest = JSON.parse(
+		readFileSync(join(root, FIXTURE_MANIFEST), "utf8"),
+	) as {
+		coverage: Record<string, { status: string }>;
+	};
+	const open = Object.entries(manifest.coverage)
+		.filter(([, c]) => c.status === "phase2" || c.status === "partial")
+		.map(([id, c]) => ({ id, status: c.status }));
+	const findings: string[] = [];
+	const ids = new Set(open.map((o) => o.id));
+	for (const id of Object.keys(COVERAGE_FILLS))
+		if (!ids.has(id))
+			findings.push(`coverage fill for ${id}, which is not phase2 or partial`);
+	const fills = open.map(({ id, status }) => {
+		const fill = COVERAGE_FILLS[id];
+		if (!fill) {
+			findings.push(`no coverage fill for ${id}`);
+			return { id, status, captured: null, shown_by: null, remains: null };
+		}
+		if (fill.shown_by && (matched.get(fill.shown_by)?.length ?? 0) === 0)
+			findings.push(
+				`coverage fill ${id} cites ${fill.shown_by}, which matched nothing`,
+			);
+		return { id, status, ...fill };
+	});
+	return { fills, findings };
+}
+
 /** Paths, keys and digests that differ between runs of one configuration. */
 export function variance(runs: RunRecord[]): Record<string, unknown>[] {
 	const groups = new Map<string, RunRecord[]>();
@@ -240,6 +280,8 @@ export function build(root: string): {
 	}
 	const result = reconcile(items, rules);
 	findings.push(...result.findings);
+	const coverage = coverageFills(root, result.byRule);
+	findings.push(...coverage.findings);
 	const rwsRows: Row[] = RWS_ENTRIES.map((entry) => {
 		const matched = result.byRule.get(entry.id) ?? [];
 		return {
@@ -286,6 +328,7 @@ export function build(root: string): {
 	};
 	const record = canonicalJson({
 		counts,
+		coverage_fills: coverage.fills,
 		exemptions: EXEMPTIONS.map((e) => ({
 			id: e.id,
 			kind: e.kind,

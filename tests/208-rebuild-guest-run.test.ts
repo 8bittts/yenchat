@@ -15,6 +15,7 @@ import { privateTokenFindings } from "../scripts/rebuild/17-guest-evaluation";
 import { cloneName, parseParams } from "../scripts/rebuild/28-guest-run";
 import {
 	build,
+	coverageFills,
 	GRN_ROWS,
 	RECONCILE_RECORD,
 	RWS_ROWS,
@@ -30,6 +31,7 @@ import {
 	parseSnapshot,
 	sanitize,
 } from "../scripts/rebuild/lib/guest-collect";
+import { COVERAGE_FILLS } from "../scripts/rebuild/lib/guest-coverage";
 import { reconcile } from "../scripts/rebuild/lib/guest-reconcile";
 import {
 	fixtureMatch,
@@ -438,7 +440,7 @@ describe("committed guest records", () => {
 			item("file", "$HOME/.zsh_history"),
 		];
 		const base = reconcile(known, rules).findings.filter(
-			(f) => !f.startsWith("rule exempt."),
+			(f) => !f.endsWith("matches no written item"),
 		);
 		expect(base).toEqual([]);
 		for (const injected of [
@@ -476,5 +478,32 @@ describe("committed guest records", () => {
 			"/Users/guest-host-a",
 		);
 		expect(privateTokenFindings(planted, ctx).length).toBeGreaterThan(0);
+	});
+});
+
+describe("fixture coverage fills", () => {
+	test("each phase2 or partial entry has a fill, and a claimed rule that matched nothing fails", () => {
+		const root = process.cwd();
+		const matched = new Map<string, unknown[]>(
+			Object.values(COVERAGE_FILLS)
+				.map((f) => f.shown_by)
+				.filter((id): id is string => id !== null)
+				.map((id) => [id, [{}]]),
+		);
+		expect(coverageFills(root, matched).findings).toEqual([]);
+		expect(
+			coverageFills(root, new Map()).findings.some((f) =>
+				f.includes("matched nothing"),
+			),
+		).toBe(true);
+		const saved = COVERAGE_FILLS["UPS-system.grants"];
+		delete COVERAGE_FILLS["UPS-system.grants"];
+		try {
+			expect(coverageFills(root, matched).findings).toContain(
+				"no coverage fill for UPS-system.grants",
+			);
+		} finally {
+			if (saved) COVERAGE_FILLS["UPS-system.grants"] = saved;
+		}
 	});
 });
