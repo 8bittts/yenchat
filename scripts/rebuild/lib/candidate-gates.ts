@@ -504,6 +504,8 @@ function sourceFindings(record: GatesRecord, root: string): string[] {
 
 function candidateFindings(record: GatesRecord, inputs: string): string[] {
 	const out: string[] = [];
+	if (record.evidence !== "executed")
+		out.push("the record is not of an executed run");
 	if (!same(record.archive, ARCHIVE))
 		out.push("the record names another candidate archive");
 	if (record.host_inputs !== inputs)
