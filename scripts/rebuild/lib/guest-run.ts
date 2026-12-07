@@ -1,0 +1,322 @@
+// The guest-side steps of one reference or candidate run
+// (`_docs/16-rebuild.md` → Reference runs in the guest). Each function returns
+// a script that runs inside the guest through `limactl shell ... /bin/sh -s`
+// and prints `key=value` step markers; the harness requires each marker.
+// Everything a step writes stays in RUN_DIR inside the disposable clone.
+
+import {
+	PLIST_SHAPE_JS,
+	PREFS_DIFF_JS,
+	prefsExportScript,
+	SNAPSHOT_PL,
+	WINDOWS_JS,
+} from "./guest-collect";
+
+export const RUN_DIR = "/Users/Shared/yen-run";
+export const APP_PATH = "/Applications/YEN.app";
+
+/** The snapshot roots: the home, the shared temporary folder, the per-user folders and /Users/Shared. */
+export const SNAPSHOT_ROOTS = `HOME="$HOME" TMP=/private/tmp DARWIN="$(dirname "$(getconf DARWIN_USER_DIR)")" SHARED=/Users/Shared`;
+
+/** Executables of the developer-tools shim a fresh macOS has in /usr/bin. */
+export const SHIM_NAMES = [
+	"ar",
+	"as",
+	"c++",
+	"cc",
+	"clang",
+	"clang++",
+	"cmpdylib",
+	"dsymutil",
+	"g++",
+	"gcc",
+	"gdb",
+	"git",
+	"install_name_tool",
+	"ld",
+	"libtool",
+	"lipo",
+	"lldb",
+	"make",
+	"nm",
+	"objdump",
+	"otool",
+	"pip3",
+	"python3",
+	"ranlib",
+	"size",
+	"strings",
+	"strip",
+	"swift",
+	"swiftc",
+	"xcodebuild",
+	"xcrun",
+];
+
+/**
+ * Each fixture file's size and SHA-256 with the guest home written as
+ * `$HOME`, the same normalization `manifestOf` applies, so the pushed fixture
+ * can be compared with the committed manifest.
+ */
+export const NORMALIZED_PL = String.raw`use strict; use warnings; use File::Find; use Digest::SHA;
+my $root = shift @ARGV; my $home = $ENV{HOME};
+find({ no_chdir => 1, wanted => sub {
+  return unless -f $_ && ! -l $_;
+  open(my $f, "<", $_) or die "cannot read"; binmode $f; local $/; my $c = <$f>; close $f;
+  $c =~ s/\Q$home\E/\$HOME/g;
+  print length($c), "\t", Digest::SHA::sha256_hex($c), "\t", substr($_, length($root) + 1), "\n";
+} }, $root);
+print "END\n";`;
+
+const write = (path: string, text: string, tag: string) =>
+	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;
+
+/** Names the sanitizer replaces; printed once, never committed. */
+export function identifyScript(): string {
+	return `set -e
+mkdir -p "${RUN_DIR}/out"
+echo "home=$HOME"
+echo "user=$(id -un)"
+echo "host=$(scutil --get LocalHostName 2>/dev/null || hostname -s)"
+echo "hostname=$(hostname)"
+echo "darwin_user=$(dirname "$(getconf DARWIN_USER_DIR)")"
+echo "macos=$(sw_vers -productVersion)"
+echo "build=$(sw_vers -buildVersion)"
+echo "marker=identify"
+`;
+}
+
+/** Install the collector programs into RUN_DIR. */
+export function toolsScript(): string {
+	return `set -e
+mkdir -p "${RUN_DIR}/out"
+${write(`${RUN_DIR}/snap.pl`, SNAPSHOT_PL, "YEN_PL")}
+${write(`${RUN_DIR}/prefs-diff.js`, PREFS_DIFF_JS, "YEN_JS")}
+${write(`${RUN_DIR}/plist-shape.js`, PLIST_SHAPE_JS, "YEN_JS")}
+${write(`${RUN_DIR}/windows.js`, WINDOWS_JS, "YEN_JS")}
+${write(`${RUN_DIR}/normalized.pl`, NORMALIZED_PL, "YEN_PL")}
+echo "marker=tools"
+`;
+}
+
+/** One file tree snapshot, one preference export and one keychain dump, all named `label`. */
+export function captureScript(label: string): string {
+	if (!/^[a-z0-9-]+$/.test(label)) throw new Error("unsafe capture label");
+	const out = `${RUN_DIR}/out`;
+	return `set -e
+${prefsExportScript(`${RUN_DIR}/prefs-${label}`)}
+perl "${RUN_DIR}/snap.pl" "${out}/tree-${label}.txt" "${RUN_DIR}" ${SNAPSHOT_ROOTS}
+security dump-keychain > "${out}/keychain-${label}.txt" 2>/dev/null || echo "keychain: \\"none\\"" > "${out}/keychain-${label}.txt"
+echo "tree_lines=$(wc -l < "${out}/tree-${label}.txt" | tr -d ' ')"
+echo "marker=capture-${label}"
+`;
+}
+
+/** Install a pushed fixture tarball into the home, after it is proven to be the committed fixture. */
+export function fixtureScript(
+	buildPath: string,
+	tarSha: string,
+	overlay: string[],
+): string {
+	if (!/^\/[A-Za-z0-9._/-]+$/.test(buildPath))
+		throw new Error("unsafe build path");
+	if (!/^[0-9a-f]{64}$/.test(tarSha)) throw new Error("bad tar digest");
+	for (const line of overlay) {
+		if (!/^[a-z-]+ = [A-Za-z0-9/._-]+$/.test(line))
+			throw new Error(`unsafe config line ${line}`);
+	}
+	const F = `${RUN_DIR}/fixture`;
+	const prefs = "Library/Preferences";
+	return `set -e
+test "$(shasum -a 256 "${RUN_DIR}/fixture.tgz" | cut -d' ' -f1)" = "${tarSha}"
+echo "fixture_tar=verified"
+mkdir -p "${F}"
+tar -xzf "${RUN_DIR}/fixture.tgz" -C "${F}"
+grep -rlF "${buildPath}" "${F}" | while IFS= read -r f; do B="${buildPath}" perl -pi -e 's/\\Q$ENV{B}\\E/$ENV{HOME}/g' "$f"; done
+echo "fixture_build_path_left=$(grep -rlF "${buildPath}" "${F}" | wc -l | tr -d ' ')"
+perl "${RUN_DIR}/snap.pl" "${RUN_DIR}/out/fixture-manifest.txt" "" FIXTURE="${F}"
+perl "${RUN_DIR}/normalized.pl" "${F}" > "${RUN_DIR}/out/fixture-normalized.txt"
+ditto "${F}" "$HOME"
+for d in com.yenchat.yen com.yenchat.yen.debug; do
+  rm -f "$HOME/${prefs}/$d.plist"
+  defaults import "$d" "${F}/${prefs}/$d.plist"
+done
+n=0
+find "${F}" -type f | while IFS= read -r f; do
+  rel=\${f#${F}/}
+  case "$rel" in ${prefs}/com.yenchat.yen*.plist) continue ;; esac
+  cmp -s "$f" "$HOME/$rel" || echo "copy_mismatch=$rel"
+done
+echo "prefs_imported=$(defaults read com.yenchat.yen 2>/dev/null | grep -c ' = ' | tr -d ' ')"
+${overlay.map((line) => `printf '%s\\n' '${line}' >> "$HOME/Library/Application Support/com.yenchat.yen/config.yen"`).join("\n")}
+echo "overlay_lines=${overlay.length}"
+echo "marker=fixture"
+`;
+}
+
+/** Download, verify and install the app under test from a URL, with the expected SHA-256. */
+export function installFromUrlScript(url: string, sha: string): string {
+	if (!/^https:\/\/[A-Za-z0-9._/-]+\.dmg$/.test(url))
+		throw new Error("unsafe artifact URL");
+	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("bad artifact digest");
+	return `set -e
+curl -fsSL --proto =https -o "${RUN_DIR}/app.dmg" "${url}"
+${installDmgBody(sha)}`;
+}
+
+/** Install the app under test from a DMG already pushed to RUN_DIR/app.dmg. */
+export function installPushedScript(sha: string): string {
+	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("bad artifact digest");
+	return `set -e
+${installDmgBody(sha)}`;
+}
+
+function installDmgBody(sha: string): string {
+	return `test "$(shasum -a 256 "${RUN_DIR}/app.dmg" | cut -d' ' -f1)" = "${sha}"
+echo "dmg_sha256=verified"
+echo "quarantine=$(xattr "${RUN_DIR}/app.dmg" | grep -c quarantine || true)"
+hdiutil attach -nobrowse -readonly -mountpoint "${RUN_DIR}/mnt" "${RUN_DIR}/app.dmg" > /dev/null
+test ! -e "${APP_PATH}"
+ditto "${RUN_DIR}/mnt/YEN.app" "${APP_PATH}"
+hdiutil detach "${RUN_DIR}/mnt" > /dev/null
+echo "gatekeeper=$(spctl -a -t exec "${APP_PATH}" > /dev/null 2>&1 && echo accepted || echo rejected)"
+codesign --verify --deep --strict "${APP_PATH}"
+echo "codesign=verified"
+echo "bundle_id=$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleIdentifier)"
+echo "version=$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleShortVersionString)"
+echo "marker=install"
+`;
+}
+
+/** Write the persistent-sessions preference as a Boolean before launch and read its type back. */
+export function sessionsScript(on: boolean): string {
+	return `set -e
+defaults write com.yenchat.yen com.yenchat.yen.persistentSessions -bool ${on ? "true" : "false"}
+echo "sessions_type=$(defaults read-type com.yenchat.yen com.yenchat.yen.persistentSessions | awk '{print $NF}')"
+echo "sessions_value=$(defaults read com.yenchat.yen com.yenchat.yen.persistentSessions)"
+echo "marker=sessions"
+`;
+}
+
+/** Wait `seconds` with nothing launched, for the control window. */
+export function controlWaitScript(seconds: number): string {
+	if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600)
+		throw new Error("bad control wait");
+	return `sleep ${seconds}\necho "marker=control-wait"\n`;
+}
+
+const SAMPLE = (
+	name: string,
+) => `ps -axww -o pid=,ppid=,comm= > "${RUN_DIR}/out/ps-${name}.txt"
+ps -axww -o pid=,args= > "${RUN_DIR}/out/args-${name}.txt"
+lsof -nP -U > "${RUN_DIR}/out/lsof-${name}.txt" 2>/dev/null || true
+osascript -l JavaScript "${RUN_DIR}/windows.js" > "${RUN_DIR}/out/windows-${name}.txt" 2>/dev/null || echo '{"end":true,"windows":-1}' > "${RUN_DIR}/out/windows-${name}.txt"
+`;
+
+/**
+ * Launch the installed app by path, record its pid, sample processes,
+ * sockets and windows, poll the process table for the developer-tools shim,
+ * then end the app by that pid.
+ */
+export function launchScript(waitSeconds: number, pollSeconds: number): string {
+	if (!Number.isInteger(waitSeconds) || waitSeconds < 20 || waitSeconds > 900)
+		throw new Error("bad wait");
+	if (
+		!Number.isInteger(pollSeconds) ||
+		pollSeconds < 1 ||
+		pollSeconds > waitSeconds
+	)
+		throw new Error("bad poll");
+	const R = RUN_DIR;
+	return `set -e
+date -u '+%Y-%m-%d %H:%M:%S' > "${R}/out/launch-utc.txt"
+date '+%Y-%m-%d %H:%M:%S' > "${R}/launch-local.txt"
+( end=$(( $(date +%s) + ${pollSeconds} )); while [ "$(date +%s)" -lt "$end" ]; do echo "@ $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"; ps -axww -o pid=,ppid=,comm=; sleep 0.2; done > "${R}/out/poll.txt" 2>&1 ) &
+poller=$!
+t0=$(date +%s)
+open -a "${APP_PATH}"
+echo "open_exit=$?"
+pid=""
+i=0
+while [ -z "$pid" ] && [ $i -lt 60 ]; do pid=$(pgrep -x yen | head -1 || true); [ -n "$pid" ] || sleep 0.5; i=$((i+1)); done
+test -n "$pid"
+echo "app_pid_recorded=yes"
+echo "app_started_seconds=$(( $(date +%s) - t0 ))"
+echo "app_executable=$(ps -o comm= -p "$pid")"
+echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
+exe=$(ps -o comm= -p "$pid")
+echo "app_version=$(defaults read "\${exe%/Contents/MacOS/*}/Contents/Info.plist" CFBundleShortVersionString)"
+echo "$pid" > "${R}/out/app-pid.txt"
+sleep 10; ${SAMPLE("t10")}
+sleep $(( ${waitSeconds} / 2 - 10 )); ${SAMPLE("mid")}
+sleep $(( ${waitSeconds} - ${waitSeconds} / 2 - 5 )); ${SAMPLE("end")}
+alive_before_end=$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)
+echo "app_alive_at_end=$alive_before_end"
+test "$alive_before_end" = yes
+kill -TERM "$pid"
+i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
+if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid"; echo "ended_by=kill"; else echo "ended_by=term"; fi
+sleep 3
+${SAMPLE("after")}
+wait "$poller" 2>/dev/null || true
+echo "poll_samples=$(grep -c '^@ ' "${R}/out/poll.txt" | tr -d ' ')"
+echo "marker=launch"
+`;
+}
+
+/**
+ * The fixed commands the developer-tools probe may run, without the app
+ * running: a control, the reference's bundled CLI as the shell integration
+ * calls it at the first prompt, and the system python3 shim alone.
+ */
+export const PROBES: Record<string, string> = {
+	control: "/usr/bin/true",
+	"ide-detect": `cd "$HOME" && "${APP_PATH}/Contents/Resources/bin/yen" ide detect --cached --format env`,
+	python3: "/usr/bin/python3 -c 0",
+};
+
+/**
+ * Run one probe command in the guest user's home and watch for the
+ * developer-tools install dialog for `watchSeconds`; prints whether it appeared.
+ */
+export function probeScript(probe: string, watchSeconds = 20): string {
+	const command = PROBES[probe];
+	if (command === undefined) throw new Error(`unknown probe ${probe}`);
+	if (!Number.isInteger(watchSeconds) || watchSeconds < 5 || watchSeconds > 120)
+		throw new Error("bad watch");
+	return `set -e
+installer='Install Command Line Developer Tools'
+if pgrep -f "$installer" > /dev/null; then echo "installer_before=yes"; exit 1; fi
+echo "installer_before=no"
+t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
+set +e
+( ${command} ) > /dev/null 2>&1
+echo "probe_exit=$?"
+set -e
+seen=""
+end=$(( $(date +%s) + ${watchSeconds} ))
+while [ -z "$seen" ] && [ "$(date +%s)" -lt "$end" ]; do
+  if pgrep -f "$installer" > /dev/null; then seen=$(perl -MTime::HiRes=time -e "printf '%.1f', time - $t0"); else sleep 0.2; fi
+done
+if [ -n "$seen" ]; then echo "installer_seen=yes"; echo "installer_seen_seconds=$seen"; else echo "installer_seen=no"; fi
+echo "marker=probe"
+`;
+}
+
+/** Everything collected after the app ended, packed to standard output as a gzipped tar. */
+export function collectScript(): string {
+	const R = RUN_DIR;
+	return `set -e
+since=$(cat "${R}/launch-local.txt")
+log show --style ndjson --info --debug --start "$since" --predicate 'subsystem BEGINSWITH "com.yenchat" OR process == "yen" OR process == "zmx" OR process == "strings" OR process == "xcode-select" OR process == "xcrun" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "/usr/bin/strings" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select"' > "${R}/out/log.ndjson" 2>/dev/null || true
+osascript -l JavaScript "${R}/prefs-diff.js" "${R}/prefs-before" "${R}/prefs-after" > "${R}/out/prefs-run.txt"
+osascript -l JavaScript "${R}/prefs-diff.js" "${R}/prefs-control" "${R}/prefs-before" > "${R}/out/prefs-control.txt"
+set --
+for f in "${R}/prefs-after/user~com.yenchat.yen.plist" "$HOME/Library/Saved Application State/com.yenchat.yen.savedState/windows.plist" "$HOME/Library/Saved Application State/com.yenchat.yen.savedState/restorecount.plist"; do [ -f "$f" ] && set -- "$@" "$f"; done
+osascript -l JavaScript "${R}/plist-shape.js" "$@" > "${R}/out/plist-shapes.txt"
+ls -ln "$HOME/Library/Saved Application State/com.yenchat.yen.savedState" > "${R}/out/saved-state-ls.txt" 2>/dev/null || echo absent > "${R}/out/saved-state-ls.txt"
+find "$HOME/.local/state/yen/crash" -type f > "${R}/out/crash-yencrash.txt" 2>/dev/null || true
+find "$HOME/Library/Logs/DiagnosticReports" -type f > "${R}/out/crash-ips.txt" 2>/dev/null || true
+tar -czf - -C "${R}" out
+`;
+}
