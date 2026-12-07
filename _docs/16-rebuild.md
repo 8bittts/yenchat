@@ -1447,6 +1447,52 @@ bun scripts/rebuild/59-unregister-runs.ts --record --script <24|27|82> --log <ru
 bun scripts/rebuild/59-unregister-runs.ts --check
 ```
 
+#### Candidate parity
+
+`49-candidate-parity.ts --bundle <empty dir> --tar <tar>` unpacks the candidate tar that `86 --pack` keeps, without extended attributes, into scratch.
+It requires the tar's digest that the text file beside it names and the manifest digest `root.json` names, then records every bundle path as `57-host-bundle.ts` records the host bundle (`rebuild/build/candidate/parity-bundle.json`).
+It reads the bundle with `codesign -d`, `nm`, `otool`, `assetutil` and `plutil` only, executes and opens no file in it, and prints `unregistered=<n> remaining=0` before it removes the unpacked copy.
+The default mode compares the candidate path by path with the host list of `rebuild/tracked/bundle-snapshot.json` under 57's rules and writes `rebuild/build/candidate/parity.json` and one `candidate-parity` (`CPR`) row per path kind and per guest probe.
+Every path whose raw bytes are not compared equal is a difference and needs exactly one cause of `PARITY_CAUSES` (`scripts/rebuild/lib/candidate-parity.ts`) whose fact holds in the record:
+
+| Cause | Paths | Shown by |
+|-------|-------|----------|
+| `signature-record` | 6 `_CodeSignature/CodeResources` | Both bundles hold the file; the snapshot keeps no digest of it |
+| `ad-hoc-signature` | 16 Mach-O files | `codesign -d` reads `Signature=adhoc`, and the copies without signatures and with `__LINKEDIT`'s vmsize zeroed are byte-equal |
+| `debug-map-root` | The app and Dock tile executables | Every debug map entry (533 and 8) lies under one root folder, which the files name 1,067 and 17 times, and the structures are equal |
+| `catalog-build-time` | `Assets.car` | One Timestamp and 7 icon-export renditions; `assetutil --info` without them is equal |
+| `intents-order` | `Metadata.appintents/extract.actionsdata` | The raw digests differ and the digests with keys and lists sorted are equal |
+| `build-commit` | `YENCommit` in `Contents/Info.plist` | The candidate's key digest is the digest of the commit its root fetched, and the snapshot's the digest of the commit it was built at |
+
+The 484 paths split into 202 folders, 6 links and 244 files that are equal, 5 property lists equal in every key, and the 27 differences above.
+The snapshot holds no bytes of the host's `Assets.car` or action data, so the comparison shows the difference only to the precision of the normalized digests: the candidate's files differ from the host's at most in the build time and icon renditions, and in list order.
+The bundle carries an ad hoc signature with the hardened runtime and no team identifier; `codesign --verify --deep --strict` accepts it.
+
+`28-guest-run.ts --built <tar>` installs the candidate through the built-app path (`builtFromTar` in `scripts/rebuild/lib/guest-built.ts`): it unpacks the tar in scratch, requires `YEN.app` alone, the manifest `root.json` names and this tree's host inputs, packs the bundle, and names the tar, the manifest and the commit in the record's `built.candidate`.
+The app, shell and reply probes accept such a tar; the shell and reply probes still refuse a work folder, `readShellProbes` skips a built record, and 96's reader skips a record that names a candidate, so the release's records keep their counts.
+The candidate's records are `rebuild/guest/probes/cp-*.json`, one clone of `yen-ref-base` each:
+
+| Probe | References | Differences and causes |
+|-------|------------|------------------------|
+| `app-home`, `app-repo` | `gs-app-home`, `gs-app-repo` (release); `sg-built-home`, `sg-built-repo` (checkout-built host) | Gatekeeper only (`gatekeeper-ad-hoc`) |
+| `app-repo-sidebar` | `sg-release-repo-sidebar`, `sg-built-repo-sidebar` | The release opens the developer-tools dialog with six install requests and one shim sighting, the candidate none (`developer-tools-check`); Gatekeeper |
+| `app-shell-off`, `app-shell-on` | `sh-shell-off`, `sh-shell-on` | Gatekeeper only: the identity, the login, interactive and precmd flags and every variable name are equal |
+| `app-replies-off`, `app-replies-on` | `ar-replies-off`, `ar-replies-on` | Gatekeeper only: each of the 27 replies is equal |
+
+Each candidate watch lives 90 seconds with a window, a pane shell and a prompt in the probe's folder, and leaves no crash record.
+The sessions-on records name the zmx daemon in the app's process tree and the sessions-off records name none.
+In the guest the candidate installs with no quarantine attribute, `codesign --verify --deep --strict` accepts it, Gatekeeper rejects it as it rejects the checkout-built host, and it launches by path.
+The guest shows Setup Assistant in front, no window title and no screen image, so no person and no picture has seen the candidate's window.
+
+`49 --check` reads the committed records offline and fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a difference with no cause or two, a cause whose fact does not hold or that explains no difference, a guest record that is not a finished probe of the candidate's tar, a sessions record whose process tree contradicts its preference, a guest record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
+`VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not `yen-vt`.
+
+```bash
+bun scripts/rebuild/49-candidate-parity.ts --bundle <empty scratch dir> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-on --run-id cp-replies-on --work <scratch> --forbid <ssh-user>,<host> --built <dir>/YEN-candidate.tar
+bun scripts/rebuild/49-candidate-parity.ts --check --forbid <ssh-user>,<host>
+```
+
 ## zmx and linked engines
 
 zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.
