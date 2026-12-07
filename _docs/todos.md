@@ -304,9 +304,11 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
 - [ ] Close the reply gaps of the direct pane.
   Set mode 2027 and the blinking-cursor mode when the pane creates its terminal, and pass the theme's foreground, background, cursor color and palette.
   Exit: after a new `96 --direct` run, `scripts/rebuild/96-app-replies.ts --check` reports `findings=0` ([App query replies](16-rebuild.md#app-query-replies)).
+  Evidence: the pane sets mode 2027, the default cursor blink and the theme when it creates its terminal ([Start modes and theme](16-rebuild.md#start-modes-and-theme)); after a new `96 --direct` run with YEN's default theme, `96 --check` reports `equal=23 differences=4 findings=0`, and the three finding causes are gone from `scripts/rebuild/lib/app-replies-compare.ts`.
 - [ ] Bind the direct pane app's build receipt to the sources it compiled.
   `78-direct-app.ts` records the digest of the staged `yen-vt` and `yen-direct` sources, and `78 --check` fails when the tree's differ.
   Exit: a change to a Swift source of either package fails `78 --check` until `78` and `79` run again ([Direct pane app](16-rebuild.md#direct-pane-app)).
+  Evidence: `rebuild/vt-direct/build.json` names the digest of each staged package copy, `78 --check` fails with one message per package whose tree digest differs (`tests/233`), and `79 --check` fails on a new receipt until `79` runs again, because the archive digests differ ([Direct pane app](16-rebuild.md#direct-pane-app)).
 - [ ] Verify which library each final executable links.
   The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
   Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
