@@ -1414,6 +1414,51 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir>
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 ```
 
+#### Second build
+
+The archive that `86 --pack` writes is an input of every later guest run, and a rebuild of its commit does not give the same bytes.
+Keep the archive and its text file outside temporary storage; `--pack` prints this.
+The candidate has two admitted builds of one commit, made at the same path: the first (`root.json`, `parity-bundle.json`) and the second (`root-2.json`, `parity-bundle-2.json`, `seals-2.json`).
+Only the second build's archive exists, so a new guest run installs that one, and the records of the first build stay evidence.
+`--build 2` makes `86` and `49 --bundle` read and write the second build's files; without it they use the first build's.
+
+A later build is the candidate only when `sameBuildFindings` (`scripts/rebuild/lib/candidate-builds.ts`) has no finding.
+The two receipts must name the same commit, host inputs, declared inputs and toolchain, and the same paths with the same types and link targets.
+Each file whose raw digest differs must be of one of these kinds; any other difference, a digest that one or both records lack, and a comparison of no file fail.
+
+| Kind | Proof | File of the second build |
+|------|-------|--------------------------|
+| Mach-O file | The same `unsigned_sha256`, and a signature record that differs explains the signature | `Contents/MacOS/yen` |
+| Asset catalog | The same `catalog_sha256` | `Contents/Resources/Assets.car` |
+| JSON file | The same `order_free_sha256` | `Metadata.appintents/extract.actionsdata` |
+| Signature record | Its content and its executable, as below | `Contents/_CodeSignature/CodeResources` |
+
+The other 272 of the 276 files are byte-equal.
+`seals-2.json` holds the second build's signature record line by line, and the check requires the digest the receipt names.
+Every file the record seals by SHA-256 must have the receipt's digest, every other file of its bundle that differs must be among them, and at least one must differ.
+The app executable holds the SHA-256 of the signature record once, in its own signature.
+With the first build's record digest in that place, the second executable has exactly the first executable's SHA-256, so the two executables differ in those 32 bytes only and their entitlements are equal.
+
+`admittedBuilds` gives the digests of each build together and throws when a build's records disagree or a later build is not equal.
+A guest record names its build by the tar, and its manifest, commit and executable digests must be of that same build (`pinsOfBuild` in `scripts/rebuild/lib/guest-survival-check.ts`); digests of two builds in one record fail.
+An app probe states no executable digest of its own; its manifest digest covers the executable.
+`49 --check` judges the second build by the first build's own rules and by the equality rule, and `88 --check` judges its receipt (`tests/243-candidate-second-build.test.ts`).
+
+The equality does not prove these points:
+- The first build's signature record is known by its digest only, because its archive does not exist; its SHA-1 list and its rules are not read.
+- `catalog_sha256` leaves out the build time and the names and digests of the 7 exported app-icon renditions, so the bytes of those images are not compared.
+- `order_free_sha256` leaves out list order, so an effect of the order of App Intents parameters is not excluded.
+- The manifests hold no file modes and no extended attributes.
+- The audit, its controls and the maps are of the first build's root; the second root has a receipt and no audit.
+- The resealed digest is read from the archive by `49 --bundle`; the offline check compares it and cannot compute it again.
+
+```bash
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --build 2
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir> --build 2
+bun scripts/rebuild/49-candidate-parity.ts --bundle <empty scratch dir> --tar <dir>/YEN-candidate.tar --build 2
+bun scripts/rebuild/49-candidate-parity.ts --check
+```
+
 #### Candidate parity
 
 `49-candidate-parity.ts --bundle <empty dir> --tar <tar>` unpacks the candidate tar that `86 --pack` keeps, without extended attributes, into scratch.
@@ -1435,7 +1480,7 @@ The 484 paths split into 202 folders, 6 links and 244 files that are equal, 5 pr
 The snapshot holds no bytes of the host's `Assets.car` or action data, so the comparison shows the difference only to the precision of the normalized digests: the candidate's files differ from the host's at most in the build time and icon renditions, and in list order.
 The bundle carries an ad hoc signature with the hardened runtime and no team identifier; `codesign --verify --deep --strict` accepts it.
 
-`28-guest-run.ts --built <tar>` installs the candidate through the built-app path (`builtFromTar` in `scripts/rebuild/lib/guest-built.ts`): it unpacks the tar in scratch, requires `YEN.app` alone, the manifest `root.json` names and this tree's host inputs, packs the bundle, and names the tar, the manifest and the commit in the record's `built.candidate`.
+`28-guest-run.ts --built <tar>` installs the candidate through the built-app path (`builtFromTar` in `scripts/rebuild/lib/guest-built.ts`): it requires the tar digest of an admitted build and this tree's host inputs before it unpacks anything, then `YEN.app` alone and the same build's manifest, packs the bundle, and names the tar, the manifest and the commit in the record's `built.candidate`.
 The app, shell and reply probes accept such a tar; the shell and reply probes still refuse a work folder, `readShellProbes` skips a built record, and 96's reader skips a record that names a candidate, so the release's records keep their counts.
 The candidate's records are `rebuild/guest/probes/cp-*.json`, one clone of `yen-ref-base` each:
 
@@ -1453,7 +1498,7 @@ The guest shows Setup Assistant in front, no window title and no screen image, s
 
 `49 --check` reads the committed records offline.
 On the bundle side it fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a bundle or Mach-O file whose recorded signature is not ad hoc, a difference with no cause or two, and a cause whose fact does not hold or that explains no difference.
-On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of the candidate's tar, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
+On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of one admitted build, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
 A fact only the candidate's record holds is counted as not recorded: the release's home and repo records hold no window, pane shell, crash or process-tree fact, so those facts compare with the checkout-built host's records alone.
 `VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not `yen-vt`.
 
@@ -1475,7 +1520,7 @@ A transition holds when the daemon and the shell keep their PID and start, the t
 A start is the `lstart` of `ps` in whole seconds after the run's first launch.
 The executable digest is of the file at the app's path while the sampled PID runs from that path, and the bundle is replaced only while no YEN process runs.
 The negative control `sv-killed` ends the recorded daemon before the relaunch and must fail by the daemon, shell, trap and counter facts.
-`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and `root.json`, an app that did not end by the planned method, a daemon ended outside the plan, samples out of order, a launch with no restore decision, a record that is not an executed run, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
+`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and the admitted builds, an app that did not end by the planned method, a daemon ended outside the plan, samples out of order, a launch with no restore decision, a record that is not an executed run, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
 A transition whose proof lacks a fact gets a finding and no rows.
 The restore decision and the client wait of a record are raw observations that no offline rule recomputes.
 A run needs `--forbid` with the guest host's user and host names, and the offline modes take it as an option.
