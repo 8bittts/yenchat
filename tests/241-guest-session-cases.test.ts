@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -9,6 +10,31 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
+import {
+	appleEventsScript,
+	askScript,
+	backupRecordsScript,
+	collectSessionsScript,
+	ENV_PL,
+	ephemeralScript,
+	FAULTS,
+	faultScript,
+	historyScript,
+	launchSessionsScript,
+	openPaneScript,
+	PANE_COMMANDS,
+	repairScript,
+	SCREEN_PL,
+	SE_DIR,
+	sampleSessionsScript,
+	scriptFilesScript,
+	sessionHomeScript,
+	sessionsRcFragment,
+	sessionToolsScript,
+	splitFileScript,
+	WATCH_PL,
+	watchScript,
+} from "../scripts/rebuild/lib/guest-sessions";
 import {
 	type CaseFile,
 	caseFindings,
@@ -21,9 +47,22 @@ import {
 	type SessionCaseRecord,
 } from "../scripts/rebuild/lib/guest-sessions-judge";
 import {
+	answerInfo,
+	answerScreen,
+	counterLine,
+	environmentOf,
+	eventsOf,
+	layoutOf,
+	paneRecord,
+} from "../scripts/rebuild/lib/guest-sessions-parse";
+import {
 	type Cause,
 	CONTROL_FAILS,
+	expectedHistory,
 	FAMILY_FACTS,
+	FIXTURE_TEXT,
+	fixtureRows,
+	historyFacts,
 	PLANTED_SESSION,
 	SESSION_RUNS,
 	SESSIONS_DIR,
@@ -1736,5 +1775,191 @@ describe("each condition of each fact", () => {
 			judge(r, planOf("se-limit-release")).find((f) => f.fact === "waits")
 				?.holds,
 		).toBe(false);
+	});
+});
+
+describe("the guest scripts", () => {
+	const UUID = "ABCDEF01-2222-4333-8444-555555555555";
+	const parses = (shell: string, args: string[], text: string) => {
+		const r = spawnSync(shell, args, { input: text, encoding: "utf8" });
+		expect(r.stderr.replace(/^- syntax OK\n$/, "")).toBe("");
+		expect(r.status).toBe(0);
+	};
+	const scripts: Record<string, string> = {
+		tools: sessionToolsScript(["a"], FIXTURE_TEXT),
+		home: sessionHomeScript(["window-save-state = never"], { interval: 10 }),
+		launch: launchSessionsScript(1, "a", { YEN_SE_MARK: "inherited" }),
+		open: openPaneScript("a", true),
+		sample: sampleSessionsScript("t0"),
+		watch: watchScript("t1", 10, "kill"),
+		history: historyScript("a", "t0"),
+		collect: collectSessionsScript(),
+		files: scriptFilesScript(),
+		split: splitFileScript("b", UUID, "right"),
+		events: appleEventsScript(),
+		backup: backupRecordsScript(),
+		repair: repairScript("a"),
+		...Object.fromEntries(
+			PANE_COMMANDS.map((c) => [`ask ${c}`, askScript("a", c, "t0")]),
+		),
+		...Object.fromEntries(
+			FAULTS.map((f) => [`fault ${f}`, faultScript("a", f)]),
+		),
+		...Object.fromEntries(
+			(["open", "live", "gone"] as const).map((s) => [
+				`ephemeral ${s}`,
+				ephemeralScript(s, false),
+			]),
+		),
+	};
+
+	test("parse as sh, and the fragment as zsh", () => {
+		for (const text of Object.values(scripts)) parses("/bin/sh", ["-n"], text);
+		parses("/bin/zsh", ["-n"], sessionsRcFragment());
+	});
+
+	test("the perl programs compile", () => {
+		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL])
+			parses("/usr/bin/perl", ["-c"], text);
+	});
+
+	test("signal no process by name and send no input event", () => {
+		for (const text of [...Object.values(scripts), sessionsRcFragment()])
+			expect(text).not.toMatch(
+				/pkill|killall|keystroke|key code|System Events|pbcopy|pbpaste|tccutil|csrutil|spctl|sudo/,
+			);
+	});
+
+	test("refuse an argument that could leave its quotes", () => {
+		const bad = 'a"; x';
+		for (const make of [
+			() => sessionToolsScript([bad], "x"),
+			() => sessionToolsScript(["a"], "x\u0007"),
+			() => sessionHomeScript(["x = 'y'"], {}),
+			() => sessionHomeScript([], { interval: 0 }),
+			() => launchSessionsScript(1, bad),
+			() => launchSessionsScript(0, null),
+			() => launchSessionsScript(1, null, { A: "$(x)" }),
+			() => openPaneScript(bad, true),
+			() => askScript(bad, "info", "t0"),
+			() => askScript("a", "other" as "info", "t0"),
+			() => askScript("a", "info", bad),
+			() => askScript("a", "cd", "t0", bad),
+			() => sampleSessionsScript(bad),
+			() => faultScript(bad, "aged-records"),
+			() => faultScript("a", "other" as "aged-records"),
+			() => watchScript(bad, 1, "watch"),
+			() => watchScript("a", 901, "watch"),
+			() => watchScript("a", 1, "watch", 0),
+			() => historyScript(bad, "t0"),
+			() => historyScript("a", bad),
+			() => splitFileScript(bad, UUID, "right"),
+			() => splitFileScript("b", bad, "right"),
+			() => splitFileScript("b", UUID, "up" as "right"),
+			() => repairScript(bad),
+			() => sessionsRcFragment("/x y"),
+		])
+			expect(make).toThrow(/^unsafe /);
+	});
+
+	test("the environment program keeps names and digests, never a value or a private name", () => {
+		const run = (home: string, tmp: string) =>
+			spawnSync("/usr/bin/perl", ["-e", ENV_PL], {
+				encoding: "utf8",
+				env: {
+					HOME: home,
+					TMPDIR: tmp,
+					PLACE: `${home}/x:${tmp}y`,
+					SSH_CONNECTION: "one two",
+					NODE_ENV: "test",
+				},
+			}).stdout;
+		const one = environmentOf(run("/Users/dev/one", "/tmp/one/"));
+		expect(one).toEqual(environmentOf(run("/Users/dev/two", "/tmp/two/")));
+		expect(one.SSH_CONNECTION).toBe("-");
+		expect(one.PLACE).toMatch(/^[0-9a-f]{64}$/);
+		expect(run("/Users/dev/one", "/tmp/one/")).not.toContain("/Users");
+	});
+});
+
+describe("what may enter a record", () => {
+	const kv = (o: Record<string, string>) => new Map(Object.entries(o));
+	const UUID = "ABCDEF01-2222-4333-8444-555555555555";
+
+	test("a pane with no prompt stops the run", () => {
+		expect(() => paneRecord("a", kv({ pane_found: "no" }))).toThrow(
+			"the pane a reached no prompt",
+		);
+	});
+
+	test("a folder outside the run's own is only named as other", () => {
+		const at = (pwd: string) =>
+			answerInfo(kv({ asked: "yes", out_pwd: pwd, out_size: "24 80" }))?.folder;
+		expect(at(`${SE_DIR}/work/a`)).toBe("work/a");
+		expect(at("/Users/dev/private")).toBe("other");
+		expect(at(`${SE_DIR}/work/a/private`)).toBe("other");
+	});
+
+	test("an unanswered question is no answer", () => {
+		expect(answerInfo(kv({ asked: "timeout" }))).toBeNull();
+		expect(answerScreen(kv({ asked: "timeout" }))).toBeNull();
+	});
+
+	test("a reply that is not the query's is not kept", () => {
+		const hex = Buffer.from("private").toString("hex");
+		expect(
+			answerScreen(kv({ asked: "yes", out_alt: hex, out_xtversion: hex })),
+		).toEqual({ alt: "unmatched", xtversion: "unmatched" });
+	});
+
+	test("a watch that printed another line, or did not begin or end, stops the run", () => {
+		const watchOf = (...lines: string[]) =>
+			eventsOf(
+				kv({
+					w_count: String(lines.length),
+					...Object.fromEntries(lines.map((l, i) => [`w_${i + 1}`, l])),
+				}),
+			);
+		const good_ = ["begin 1.00", "1.00 app 1", "end 2.00"];
+		expect(watchOf(...good_)).toEqual(good_);
+		expect(() => watchOf("begin 1.00", "private", "end 2.00")).toThrow();
+		expect(() => watchOf("1.00 app 1", "end 2.00")).toThrow();
+		expect(() => watchOf("begin 1.00", "1.00 app 1")).toThrow();
+	});
+
+	test("a layout holds pane ids only", () => {
+		expect(
+			layoutOf(kv({ line_1: `tab ${UUID} private tab ${PLANTED_SESSION}` })),
+		).toEqual([[[UUID], [PLANTED_SESSION]]]);
+		expect(layoutOf(kv({ line_1: `tab ${UUID}` }), [UUID])).toEqual([]);
+	});
+
+	test("a counter that restarts has a break, and an empty one is broken", () => {
+		expect(counterLine("1 101.00\n2 102.00\n3 103.50\n", 100)).toEqual({
+			n: 1,
+			t: 1,
+			ticks: "100 150",
+			breaks: 0,
+		});
+		expect(counterLine("5 101.00\n1 102.00\n", 100).breaks).toBe(1);
+		expect(counterLine("", 100).breaks).toBe(1);
+	});
+
+	test("the text between the marks is the fixture at the pane's width, whatever is around it", () => {
+		for (const cols of [40, 80, 133]) {
+			const text = [
+				"private",
+				"YEN-SE-BEGIN",
+				...fixtureRows(cols),
+				"YEN-SE-END",
+				"private",
+			].join("\n");
+			expect(historyFacts(text)).toEqual(expectedHistory(cols));
+			expect(historyFacts(text.replace("short 050\n", ""))).not.toEqual(
+				expectedHistory(cols),
+			);
+		}
+		expect(historyFacts("YEN-SE-BEGIN\nshort 001")).toBeNull();
+		expect(historyFacts("short 001\nYEN-SE-END")).toBeNull();
 	});
 });
