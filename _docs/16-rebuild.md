@@ -954,7 +954,7 @@ The app under test is a parameter: the guards take a bundle path and a pid, and 
 
 ```bash
 bun scripts/rebuild/15-run-guard.ts check-plan --plan <plan.json>
-bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file outside the repository> [--quiet <seconds>]
+bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file outside the repository> [--quiet <seconds>] [--class-dirs <fixed>,<temp>]
 bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [--started <pid,...>]
 ```
 
@@ -963,6 +963,9 @@ The state file holds paths, sizes and digests, never content, and stays in scrat
 `04-capture-runtime.ts` calls the same functions: it cannot launch without the session `beforeRun` returns, it passes the target guard before every Apple Event and signal, and its only write of the capture refuses unless `afterRun` passed.
 It quits the copy with `jxaQuitScript` (`Application(<pid>).quit()`) and falls back to `SIGTERM` on the recorded pid; only its window step still names the guarded bundle path.
 Its fixture config carries `auto-update = off`, which the plan guard requires.
+`83-budget-runtime.ts` does the same for each budget run: `beforeRun` before the launch, `recordTarget` once the copy's pid is known, the target guard before its keys, its quit and its signal, and `afterRun` before the run counts, so no run file is written from a run the guard failed.
+Its key sender runs AppleScript text that `83` builds with `appCommandScript` and passes to the probe, so the probe sends only linted text.
+`singleBackendPlan` in `lib/run-guard.ts` builds the shared-Mac plan of both scripts.
 
 ### Target guard
 
@@ -973,9 +976,14 @@ It records the bundle identifier, the code-signing identifier and team, the exec
 
 ### Script addressing
 
-`systemEventsScript` builds System Events text in which every expression names `(first process whose unix id is <pid>)` itself, and `appCommandScript` sends `activate`, `new window` or `quit` only to the exact bundle path the target guard checked.
-`lintScript` refuses a process addressed by name or by any other filter, `tell application "<name>"`, `application id`, an application path other than the guarded bundle, a pid other than the target, a process reference stored with `set`, `copy` or `a reference to`, and a `tell` block on the process reference.
-`lintJxa` accepts only `Application(<pid>)`.
+`systemEventsScript` builds System Events text in which every expression names `(first process whose unix id is <pid>)` itself, and `appCommandScript` sends `activate`, `new window`, `quit` or the budget key sender only to the exact bundle path the target guard checked, as `tell application "<path>" to if it is running then <command>`.
+The running check keeps a path tell from starting the copy again after it quit; it is not yet proven against a real app.
+`lintScript` is an allow-list.
+Every `app` or `application` token must be followed by the literal `"System Events"`, the guarded bundle path or `process`; a name, an identifier, a variable, an expression, `current application` and `me` are refused.
+A `tell` must name an application by a literal, and a tell of the guarded path must use the running-check form.
+It refuses the verbs that act on the frontmost app or leave the target: `keystroke`, `key code`, `key down`, `key up`, `click at`, `do shell script`, `run script`, `load script`, `open location`, `launch`, and raw `«event»` codes.
+It also refuses a process addressed by name or by any other filter, a pid other than the target, a process reference stored with `set`, `copy` or `a reference to`, and a `tell` block on the process reference.
+`lintJxa` requires every `Application` token to be exactly `Application(<pid>)`, which refuses an alias such as `const A = Application`, and refuses `currentApplication`, `doShellScript` and `ObjC`.
 Comments and string literals do not trigger a refusal, so a button titled "process" is fine.
 
 ### Write guard
@@ -983,12 +991,16 @@ Comments and string literals do not trigger a refusal, so a button titled "proce
 `before` copies each fixture home to an untouched control copy beside it, places a canary folder in each location class outside the fixture that the isolation record names, and on a shared Mac snapshots every root of `operator_roots` through `operator-state.ts`.
 The canary classes are `fixed-paths` (the fixture's parent, `/tmp` for a capture) and `temporary-files` (the per-user temporary folder, which neither `CFFIXED_USER_HOME` nor `TMPDIR` moves for Foundation).
 The operator-home classes are hashed, not canaried, because placing a file there is itself a write to the operator's state.
-`after` fails on any difference in a control copy, a canary or an operator root and names each path, then removes the control copies and canaries.
+`before` also lists the paths outside the home that the record's `hash_skipped` entries name for those two classes: `/tmp/yen-lsp-<uid>` (`ISO-class.fixed-tmp`) and `com.yenchat.yen.clipboard-images` in the folder `getconf DARWIN_USER_TEMP_DIR` names (`ISO-temp.clipboard-images`).
+It records names, types and sizes only, never content, and fails when the record names no path for a class.
+`after` fails on any difference in a control copy, a canary, a class path or an operator root and names each path, then removes the control copies and canaries.
+It removes or writes a folder only when it is provably its own: not a symlink, named `<fixture>-control-<session token>` or `yen-run-guard-canary-<session token>`, and for a canary holding a `canary` file whose first line ends in the token.
 Writes inside the run's own fixture are allowed.
 
 The operator's live app writes two roots while the operator works: `.local/state/yen/zmx` (its session logs and sockets) and `Library/Preferences/com.yenchat.yen.plist`.
+The operator's own `yen ide` uses `/tmp/yen-lsp-<uid>`, and pasting an image into it writes the clipboard-image folder.
 The guard does not attribute a change to a writer.
-`--quiet <seconds>` refuses to start until every operator root stays unchanged for that long, and any change during the run fails it.
+`--quiet <seconds>` refuses to start until every operator root and class path stays unchanged for that long, and any change during the run fails it.
 So a pass proves no hashed root changed at all, and a failure in a live root may be the live app; repeat the run in a quiet window or move it to a guest.
 `04-capture-runtime.ts --control <seconds>` measures the background change before a run.
 
@@ -996,7 +1008,7 @@ What a shared Mac cannot prove:
 
 - a write followed by a restore to the same bytes, such as the verify copy's own preference domain, which `04` exports and restores;
 - a read, so the provider-log rule is enforced by the plan guard on paths, not by digests;
-- whether a change in a live root came from the harness or from the operator's app;
+- whether a change in a live root or a class path came from the harness or from the operator's app;
 - writes to stores no digest covers: the login keychain, system privacy grants, Launch Services, the clipboard and delivered notifications (`hash_skipped` and `shared_mac_unredirected` in the isolation record).
 
 ### Leftover guard
@@ -1025,3 +1037,7 @@ bun scripts/rebuild/16-run-guard-rows.ts --check
 
 `16` fails when a rule names a test the file does not hold, when its test did not pass in the recorded run, when the report's test names differ from the file's, or when a rule names an ISO row that does not exist.
 `--check` reuses the results in the committed record, so a renamed or added test needs a new junit run.
+`14-state-isolation.ts` then gives each `ISO-rule` row the evidence of the `RGD` rows that cite it, lists them in its notes, and says what they do not prove yet; a rule no guard proves, or one whose guard did not run, is a finding.
+Run `16 --junit` before `14`.
+Two rules are fully proven: `control-fixture` and `processes-sockets`.
+The other five say what remains: real-app automation for `target-bundle-pid`, an undeclared writer for `single-pty-writer`, provider-log reads for `no-real-provider-logs`, live-app attribution for `operator-state-hash`, and the fixture shell's view for `clean-launch-environment`, which only a real `04` run checks.

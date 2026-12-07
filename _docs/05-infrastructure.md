@@ -298,6 +298,10 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Claude Code's computer-use tools accept the copy by bundle identifier and refuse a click that would land on another app's window.
 - Quit the copy through AppleScript by its path (`tell application "$APP" to quit`), never with a signal sent by name.
   Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running; a copy here received a quit its own session never sent.
+- A scripted pass passes the target guard before every Apple Event, quit and signal, and its script text passes the run-guard lint ([Run guards](16-rebuild.md#run-guards)).
+- Identify the pid of a copy with `proc_pidpath`, never with `ps -o comm=`, which reports argv[0] after an exec ([Run guards](16-rebuild.md#run-guards)).
+- The operator's live YEN writes its `~/.local/state/yen/zmx` folder and its preference file while the operator works, so a change there during a pass may not be the pass's own ([Run guards](16-rebuild.md#run-guards)).
+- Run `scripts/rebuild/15-run-guard.ts before --quiet <seconds>` before a pass on a shared Mac, so it starts only after the operator's roots stay unchanged for that long ([Run guards](16-rebuild.md#run-guards)).
 
 ## Release Hosting
 
