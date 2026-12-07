@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	canonicalJson,
 	canonicalJsonl,
 	machinePrivacyContext,
 	privacyFindings,
@@ -730,6 +731,22 @@ describe("77 --check rules on a fixture record, each field", () => {
 			"s1|byte|SIGTRAP: panic: x",
 			"s1|whole|SIGTRAP: panic: x",
 		]);
+	});
+
+	test("a listed difference whose stored states recount to it passes after the record is written canonically", () => {
+		const r = fixture();
+		const to = state();
+		(to.rows[1]?.c[0] as unknown[])[1] = "x";
+		r.sides.to.replay.digests.s1 = { whole: "d2", byte: "d2" };
+		r.replay.differences = [
+			...versionDifferences("s1", "whole", state(), to),
+			...versionDifferences("s1", "byte", state(), to),
+		];
+		r.replay.differing_states = { s1: { from: state(), to } };
+		expect(rehearsalProblems(r, PIN)).toEqual([]);
+		// The committed record has sorted keys; the recount must not depend on key order.
+		const written = JSON.parse(canonicalJson(r)) as Rehearsal;
+		expect(rehearsalProblems(written, PIN)).toEqual([]);
 	});
 
 	test("a crash in one version only is an exit difference the record must list", () => {
