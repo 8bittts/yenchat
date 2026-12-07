@@ -10,17 +10,19 @@
 		{
 			"coverage": "partial",
 			"id": "ADP-callbacks.clipboard-read",
-			"note": "The confirmation is the host's.",
+			"note": "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 			"symbols": [
-				"PaneClipboard"
+				"PaneClipboard",
+				"DecidedClipboard"
 			]
 		},
 		{
 			"coverage": "partial",
 			"id": "ADP-callbacks.clipboard-write",
-			"note": "The confirmation is the host's.",
+			"note": "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 			"symbols": [
-				"PaneClipboard"
+				"PaneClipboard",
+				"DecidedClipboard"
 			]
 		},
 		{

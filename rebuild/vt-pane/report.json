@@ -6,13 +6,61 @@
 		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
 		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
 	},
-	"declared_tests": 65,
+	"declared_tests": 98,
 	"evidence": "executed",
 	"frames": [
 		"rebuild/vt-pane/frames/shell-echo.png",
 		"rebuild/vt-pane/frames/colors.png",
 		"rebuild/vt-pane/frames/kitty-rgba.png"
 	],
+	"memory": {
+		"budget_row": "BUD-memory-after-workload",
+		"comparable": false,
+		"reason": "The pane reads the terminal's resident bytes from the library's memory report in a test process with no window; BUD-memory-after-workload reads the physical footprint of the whole signed app in a window after its print and 40 keys, and has no reference value yet. Method, scope and unit differ, so no budget is checked.",
+		"source": "Pane.memory().residentBytes, the library's GHOSTTY_TERMINAL_DATA_MEMORY_USAGE",
+		"unit": "bytes",
+		"workloads": [
+			{
+				"image_bytes": [
+					0,
+					0,
+					0
+				],
+				"resident_bytes": [
+					409600,
+					409600,
+					409600
+				],
+				"workload": "empty"
+			},
+			{
+				"image_bytes": [
+					0,
+					0,
+					0
+				],
+				"resident_bytes": [
+					6963200,
+					6963200,
+					6963200
+				],
+				"workload": "lines-10000"
+			},
+			{
+				"image_bytes": [
+					0,
+					0,
+					0
+				],
+				"resident_bytes": [
+					9830400,
+					9830400,
+					9830400
+				],
+				"workload": "print-32mib"
+			}
+		]
+	},
 	"negative_controls": [
 		{
 			"label": "libdispatch-strict",
@@ -27,20 +75,32 @@
 			"test": "negativeControlBypassingTheQueueRaces"
 		}
 	],
-	"package_sources_sha256": "a4be0ec07f575e8dbbb549b9012b9ac85681d0831c257c573d2993bb0e8361d7",
+	"package_sources_sha256": "f23cb97aeab003211ae0cf9342fa01559dc262409ee8bb0fb82949326e4f2602",
 	"passed_tests": [
+		"barCursorIsAThinLeftEdge",
+		"blinkingCursorFollowsTheBlinkPhase",
+		"blockCursorFillsTheCell",
 		"bracketedPaste",
+		"cachedDrawingEqualsAFreshDrawing",
 		"callbackContextLivesAsLongAsTheTerminal",
+		"candidateWindowSitsAtTheCursor",
 		"childEnvironmentIdentity",
+		"clipboardAnswersFromTheStoredDecision",
+		"clipboardAnswersWhileTheHostIsBusy",
+		"clipboardDeniesWhatTheDecisionDenies",
+		"clipboardHostWorkRunsOnTheMainQueue",
 		"clipboardReadDenied",
 		"clipboardReadReachesPty",
 		"clipboardWriteDenied",
 		"colorSchemeReport",
 		"colorsAndAttributesReachTheBitmap",
 		"concurrentUseFromManyThreads",
+		"curlyUnderlineMovesUpAndDown",
 		"cursorComesFromTheRenderState",
 		"descriptorStaysOpenWhileTheReaderIsInItsHandler",
+		"dottedAndDashedUnderlinesHaveGaps",
 		"doubleClickSelectsWord",
+		"doubleUnderlineIsTwoLines",
 		"dragSelectsCells",
 		"encoderFollowsTerminalModes",
 		"enquiryAnswersEmpty",
@@ -58,18 +118,26 @@
 		"keyDownReachesThePty",
 		"limitsAreSetExplicitly",
 		"linkedLibraryIsThePinnedRelease",
+		"markedTextStaysInTheViewUntilCommitted",
 		"mouseSgrPress",
 		"mouseUntrackedSendsNothing",
+		"negativeControlCallbackWritingToItsTerminalIsCaught",
 		"negativeControlChangedCellIsCaught",
+		"negativeControlClipboardWaitingForTheHostIsCaught",
 		"negativeControlDefaultLimitKeepsLittle",
+		"negativeControlEndUpdateOnTheQueueIsCaught",
 		"negativeControlLibraryDefaultsDiffer",
 		"negativeControlNoCallbackShowsHalfFrame",
+		"negativeControlPlainCellsHaveNoDecoration",
+		"negativeControlSearchTickOnTheQueueIsCaught",
 		"negativeControlSkippedReapplyLosesOptionAsAlt",
+		"negativeControlUncachedDrawerShapesEveryRow",
 		"nothingIsReadBeforeTheReaderStarts",
 		"offQueueCallIsRefused",
 		"optionAsAltOffSendsText",
 		"optionAsAltSendsEscapePrefix",
 		"outputEndsAfterExit",
+		"overlineIsAtTheTop",
 		"pngImageUsesTheInstalledDecoder",
 		"primaryDeviceAttributesWithClipboard",
 		"primaryDeviceAttributesWithoutClipboard",
@@ -77,16 +145,29 @@
 		"rawRGBAImageIsPlacedAndDrawn",
 		"readerStopsWhileTheTerminalIsBusy",
 		"refreshDrawsIntoTheLayer",
+		"renderStateCallsRunOnTheirExecutors",
+		"residentBytesPerWorkload",
 		"resizeReachesTheChild",
 		"rowCacheFollowsDirtyRows",
+		"searchTicksOffTheQueueAndFeedsOnIt",
 		"secondaryDeviceAttributes",
+		"sharedMemoryMediumFollowsConfiguration",
 		"shellOutputIsDrawn",
 		"signalReachesOnlyTheRecordedChild",
+		"singleUnderlineIsOneLineBelowTheText",
 		"sizeReport",
+		"strikethroughCrossesTheMiddle",
 		"teardownKillsAChildThatIgnoresHangup",
 		"teardownReapsTheChild",
+		"temporaryFileMediumFollowsConfiguration",
 		"tertiaryDeviceAttributesDifferFromReference",
 		"typedLineRuns",
+		"unchangedImageIsNotCopiedAgain",
+		"unchangedRowsAreNotShapedAgain",
+		"underlineColorComesFromTheStyle",
+		"underlineCursorIsAThinBottomEdge",
+		"unfocusedCursorIsAHollowBlock",
+		"unmarkTextDropsTheMarkedText",
 		"unsafePasteNeedsConfirmation",
 		"viewportScrollsThroughHistory",
 		"wideAndCombiningCellsComeFromTheLibrary",
@@ -99,40 +180,40 @@
 			"failed": 0,
 			"label": "run-1",
 			"libdispatch_strict": true,
-			"passed": 63,
+			"passed": 96,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 65
+			"summary_total": 98
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-2",
 			"libdispatch_strict": true,
-			"passed": 63,
+			"passed": 96,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 65
+			"summary_total": 98
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-3",
 			"libdispatch_strict": true,
-			"passed": 63,
+			"passed": 96,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 65
+			"summary_total": 98
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "tsan",
 			"libdispatch_strict": false,
-			"passed": 63,
+			"passed": 96,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 65
+			"summary_total": 98
 		}
 	],
 	"skipped_tests": [
