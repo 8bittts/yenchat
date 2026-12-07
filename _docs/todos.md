@@ -229,6 +229,8 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Removing one test file from the target, or one `Info.plist` key, must fail this exit.
   Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
   Align architecture, build instructions and affected public docs, then run the declared gates.
+  Evidence so far: `58-host-exit.ts --check` proves 12 of its 15 `HEX` rows from committed records: the bundle diff of `Info.plist` keys, resource paths, App Intents metadata and linked libraries, and of the entitlements, designated requirements and signing identity of all 18 code items, each difference with a cause; the admission count (647 host files, 614 keep rows each with a file, the one retire row with none); and both removal controls, each recorded failing on a real build and replayed offline by `tests/225` ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
+  The menu edit built incrementally through `54` in one run of about 15 seconds with the generated tree and the engine artifact unchanged, and the source removal is the recorded drop build; the running verify copy, the matrix rows run against both builds (391 of 1,684 rows do not depend on the VT backend, and none has run against a host build) and the docs and gates stay open ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
 
 #### Phase 4 — Prove the direct VT backend
 

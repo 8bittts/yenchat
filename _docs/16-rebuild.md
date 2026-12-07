@@ -1609,3 +1609,53 @@ bun scripts/rebuild/57-host-bundle.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch folder> --through all --config ReleaseLocal --action build --clean --record
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch folder>
 ```
+
+## Phase 3 exit check
+
+`scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
+A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
+`--check` reads committed data only and runs offline.
+
+| Requirement | Row | How `58 --check` decides it |
+|-------------|-----|-----------------------------|
+| A visible menu edit, built without overlays or an engine rebuild | `HEX-menu-edit-build` | The `menu_edit` run in `rebuild/tracked/host-exit-runs.json`: a passing `54` receipt, the new title in the built `MainMenu.nib`, the generated tree's `MainMenu.xib` unchanged in bytes and time, the engine artifact unchanged, and the overlay restored |
+| A removed Swift source, built the same way | `HEX-source-removal-build` | The fresh and the incremental build of `rebuild/tracked/drop-builds.json` ([Comparison](#comparison)) |
+| Both shown in a running verify copy | `HEX-running-verify-copy` | Open: no agent may show a window on the shared Mac |
+| Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them; none has run against a host build |
+| `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, and every Mach-O and App Intents path equal or equal under a rule |
+| Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles and a cause in `rebuild/tracked/signature-causes.json` for each difference |
+| Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
+| Removing one `Info.plist` key fails the exit | `HEX-control-plist-key` | The recorded control, and the committed snapshot replayed without its key |
+| Admitted files against the matrix | `HEX-admission-count` | The `THA` rows joined with each source's `INV` label |
+| Docs and gates | `HEX-align-docs-gates` | Open until the running rows close |
+
+### Signatures
+
+`58 --signatures --work <54 work folder>` reads, for the app and each nested code item of both bundles (the dock tile plug-in, Sparkle's framework, helpers and XPC services, and each loose Mach-O file), the signing identifier, the signature kind, the team, the code-directory flags, the designated requirement and one digest per entitlement key, with `codesign -d` only.
+A team identifier is kept as a digest, and the designated requirement keeps its form with each cdhash and team value replaced.
+The host signs ad hoc and the release signs with the Developer ID identity in `scripts/lib/finalize-build-phases/03-sign.sh`, so most fields differ by design.
+Each difference needs a cause in `signature-causes.json`: a cause names one key or a glob over code items, and may bind the host and reference values, so a cause for an ad-hoc host never covers another change.
+An entitlement cause names one key, so an entitlement that differs with no cause is a finding, and a cause that covers nothing is stale.
+
+### Controls
+
+`54-tracked-build.ts --drop-test <path>` builds the test targets for one run without one test-target Swift file, and `58 --control test-file` must then fail, naming the file, because the compiled test list lacks an admitted file.
+`58 --control plist-key --key <key>` removes one key from the host's `Info.plist` authority (`yen-app/inherited/macos/YEN-Info.plist`) for one incremental ReleaseLocal build through `54`, restores the file on success and on failure, and must fail naming the key, because the bundle's keys no longer match the reference's under the recorded differences.
+`58 --menu-edit` changes one title in `yen-terminal/overlays/macos/Sources/App/MainMenu.xib` for one incremental ReleaseLocal build through `54` and restores it.
+`tests/225-rebuild-host-exit.test.ts` replays both controls on the committed records, so weakening either check fails the suite.
+
+### Matrix rows and the VT backend
+
+The matrix is the acceptance sets with a check: `entry-identity`, `entry-ide-flags`, `entry-privacy`, `entry-sessions`, `entry-shell-cli`, `entry-workspace`, `ghostty-baseline`, `inventory-acceptance` and `upstream-vt`.
+A row depends on the VT backend when the engine produces its behavior: every `upstream-vt` row, the configuration, value, keybind and theme rows of `ghostty-baseline`, the terminal identity replies of `entry-identity`, and the engine rows of `inventory-acceptance` that `VT_RULES` in `scripts/rebuild/lib/host-exit.ts` names with a reason; this classification is `source-inspected`.
+The offline tests the other rows cite read the source tree and the reference records, and the native tests need a launched test host, so none has run against a host build.
+
+```bash
+bun scripts/rebuild/58-host-exit.ts --check
+bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
+bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>
+bun scripts/rebuild/58-host-exit.ts --menu-edit --work <scratch> --from <title> --to <title>
+bun scripts/rebuild/58-host-exit.ts --control plist-key --work <scratch> --key <key>
+bun scripts/rebuild/54-tracked-build.ts --work <scratch 2> --through all --config Debug --action build-for-testing --clean --drop-test <path>
+bun scripts/rebuild/58-host-exit.ts --control test-file --work <scratch 2> --file <path>
+```
