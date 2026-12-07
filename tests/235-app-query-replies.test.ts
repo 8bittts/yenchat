@@ -784,6 +784,9 @@ describe("96 --check rules", () => {
 			Reflect.deleteProperty(r.direct, "artifact");
 		});
 		expect(problemsOf(none)).toEqual([reason]);
+		// A tree that pins no archive backs no record, even one that names none.
+		writeFileSync(join(none, "yen-vt/vt-inputs.json"), "{}");
+		expect(problemsOf(none)).toEqual([reason]);
 	});
 
 	test("a private token in a record fails", () => {
