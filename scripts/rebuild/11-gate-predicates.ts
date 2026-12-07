@@ -445,6 +445,21 @@ export const RULES: Rule[] = [
 		reason: "Exits 1.",
 	},
 	{
+		id: "rebuild.budget-zig-packages",
+		file: "scripts/rebuild/82-budget-build.ts",
+		match: /zig-pkg/,
+		behavior: "not-a-gate",
+		reason:
+			"Keeps the fetched Zig packages of the scratch clone's generated tree across its rebuild; when absent, the next step fetches them and fails if it cannot.",
+	},
+	{
+		id: "rebuild.budget-build-products",
+		file: "scripts/rebuild/82-budget-build.ts",
+		match: /existsSync\((exe|\s*join\(replica, "yen-terminal\/ghostty)/,
+		behavior: "fails",
+		reason: "Throws.",
+	},
+	{
 		id: "rebuild.mirror-corpus",
 		file: "scripts/rebuild/lib/upgrade-corpus.ts",
 		match: /existsSync\(full\)/,
