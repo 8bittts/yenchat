@@ -275,21 +275,53 @@ type Found = [rule: string, subject: string, value: string];
 const ALLOWED_REMOTE = ["apple", "loopback", "update-host"];
 
 function launchBreaks(subject: string, l: Launch, end: string): Found[] {
-	return [];
+	const out: Found[] = [];
+	for (const x of l.listeners)
+		out.push(["listener", subject, `${x.name} ${x.proto} ${x.scope}`]);
+	for (const x of l.remotes)
+		if (!ALLOWED_REMOTE.includes(x.class))
+			out.push(["remote", subject, `${x.name} ${x.proto} ${x.class}`]);
+	const crashes = l.crash_new + l.ips_new;
+	if (crashes !== 0) out.push(["crash-record", subject, String(crashes)]);
+	if (l.prompt_seconds === null) out.push(["no-prompt", subject, "none"]);
+	if (l.ended_by !== end) out.push(["end", subject, l.ended_by]);
+	// With persistent sessions on, the daemon and its shell stay by design.
+	if (subject !== "launch:sessions" && l.left.length > 0)
+		out.push(["left-behind", subject, lines(l.left)]);
+	return out;
 }
 
 const stalled = (c: Cycle) => c.load.age_seconds > LOAD_STALL_SECONDS;
 
 function loadBreaks(subject: string, c: Cycle): Found[] {
-	return [];
+	return stalled(c)
+		? [["load-stalled", subject, String(c.load.age_seconds)]]
+		: [];
 }
 
 function fileBreaks(f: FileFact): Found[] {
-	return [];
+	const open = [
+		f.read ? "read" : "",
+		f.write ? "write" : "",
+		f.acl ? "access list" : "",
+		f.owner === "self" ? "" : `owner ${f.owner}`,
+	].filter(Boolean);
+	return open.length > 0 ? [["file-exposed", f.path, open.join(", ")]] : [];
 }
 
 function sshBreaks(c: SshCase, r: SshResult): Found[] {
-	return [];
+	const subject = `ssh:${c.id}`;
+	const out: Found[] = [];
+	if (r.exit !== c.exit) out.push(["ssh-exit", subject, String(r.exit)]);
+	if (!r.known_hosts_same)
+		out.push(["known-hosts-written", subject, "changed"]);
+	if (r.asked) out.push(["ssh-asked", subject, "yes"]);
+	const refused = c.key_state !== "trusted";
+	if (refused && r.sign_ins !== 0)
+		out.push(["host-key-taken", subject, String(r.sign_ins)]);
+	if (r.said !== (refused ? c.key_state : "none"))
+		out.push(["ssh-message", subject, r.said]);
+	return out;
 }
 
 /** Every broken rule the facts show. */
@@ -339,23 +371,87 @@ function statedFindings<T>(
 }
 
 export function breakFindings(record: PrivacyRecord, t: Tables): string[] {
-	return [];
+	const facts = breaksOf(record, t.breaks);
+	const name = (b: Break) => `${b.app} ${b.subject} ${b.rule}`;
+	const release = new Set(
+		facts
+			.filter((b) => b.app === "release")
+			.map((b) => `${b.rule}/${b.subject}`),
+	);
+	return [
+		...statedFindings("broken rule", record.breaks, facts, name),
+		...facts
+			.filter((b) => b.known === null)
+			.map((b) => `${name(b)}: a broken rule no entry names (${b.value})`),
+		...facts
+			.filter(
+				(b) => b.app === "candidate" && !release.has(`${b.rule}/${b.subject}`),
+			)
+			.map((b) => `${name(b)}: the candidate breaks a rule 1.313 keeps`),
+	];
 }
 
 export function differenceFindings(record: PrivacyRecord, t: Tables): string[] {
-	return [];
+	const facts = differencesOf(record, t.causes);
+	const name = (d: Difference) => `${d.subject} ${d.field}`;
+	return [
+		...statedFindings("difference", record.differences, facts, name),
+		...facts
+			.filter((d) => d.cause === null)
+			.map((d) => `${name(d)}: a difference with no named cause`),
+	];
 }
 
 // ---- what makes a run prove nothing ----
 
 /** Every planned result and whether the record holds it; a hole stops the other rules. */
 export function coverageFindings(record: PrivacyRecord): string[] {
-	return [];
+	return APPS.flatMap((app) => {
+		const planned: [string, unknown][] = [
+			["control", record.controls?.[app]],
+			...LAUNCHES.map((id): [string, unknown] => [
+				`launch ${id}`,
+				record.launches?.[id]?.[app],
+			]),
+			...CYCLE_IDS.map((id): [string, unknown] => [
+				`cycle ${id}`,
+				record.cycles?.[id]?.[app],
+			]),
+			["file snapshot", record.files?.[app]],
+			["detect step", record.detect?.[app]],
+			...SSH_CASES.map((c): [string, unknown] => [
+				`ssh ${c.id}`,
+				record.ssh?.[app]?.cases?.[c.id],
+			]),
+			["offline proof", record.offline?.[app]],
+		];
+		return planned
+			.filter(([, held]) => !held)
+			.map(([name]) => `${name}: no result for the ${app}`);
+	});
 }
 
 /** The sampler must find each kind of socket the control holds. */
 export function controlFindings(app: App, c: Control): string[] {
-	return [];
+	const listens = (proto: string) =>
+		c.listeners.some((l) => l.proto === proto && l.scope === "loopback");
+	const checks: [boolean, string][] = [
+		[c.samples >= MIN_CONTROL_SAMPLES, `${c.samples} samples`],
+		[listens("TCP"), "the TCP listener was not found"],
+		[listens("UDP"), "the UDP socket was not found"],
+		[
+			c.unix.some((u) => u.endsWith(`/control-${app}.sock`)),
+			"the Unix socket was not found",
+		],
+		[
+			c.remotes.some((r) => r.proto === "TCP" && r.class === "apple"),
+			"the remote end was not found",
+		],
+		[c.left_after_end === 0, "a control process stayed"],
+	];
+	return checks
+		.filter(([ok]) => !ok)
+		.map(([, why]) => `control (${app}): ${why}`);
 }
 
 /** A launch that was not the pinned app, was too short, or was not sampled. */
@@ -365,7 +461,27 @@ function launchFindings(
 	executable: string,
 	min: { seconds: number; samples: number },
 ): string[] {
-	return [];
+	const blind = l.processes.filter(
+		(p) => p.at_end > 0 && p.owner === "self" && !p.sampled,
+	);
+	const checks: [boolean, string][] = [
+		[l.pid_found, "no app process"],
+		[l.own_before === 0, `${l.own_before} processes of the app ran before`],
+		[l.exe_sha256 === executable, "another executable was in place"],
+		[l.from_installed, "the app did not run from the installed bundle"],
+		[
+			l.alive_seconds >= min.seconds && l.alive_at_end,
+			`lived ${l.alive_seconds} s of ${min.seconds}, running at the end ${l.alive_at_end}`,
+		],
+		[l.samples >= min.samples, `${l.samples} samples of ${min.samples}`],
+		[
+			l.processes.some((p) => p.name === "yen" && p.sampled),
+			"the app process has no sample",
+		],
+		[blind.length === 0, `no sample of ${blind.map((p) => p.name).join(", ")}`],
+		[l.left_after_end === 0, "a recorded process stayed after its end"],
+	];
+	return checks.filter(([ok]) => !ok).map(([, why]) => `${name}: ${why}`);
 }
 
 /** The entries a snapshot with persistent sessions on must hold. */
@@ -380,16 +496,51 @@ const REQUIRED_FILES: [string, RegExp][] = [
 
 /** The session files a snapshot must have found, and its control: a file another user can read, seen as one. */
 function snapshotFindings(record: PrivacyRecord, app: App): string[] {
-	return [];
+	const files = record.files[app];
+	const out = REQUIRED_FILES.filter(
+		([type, path]) => !files.some((f) => f.type === type && path.test(f.path)),
+	).map(([type, path]) => `files (${app}): no ${type} ${path.source}`);
+	const control = record.file_control?.[app];
+	if (control?.path !== FILE_CONTROL_PATH || !control.read)
+		out.push(`files (${app}): the control file was not found readable`);
+	return out;
 }
 
 function sshFindings(app: App, s: SshFacts, executable: string): string[] {
-	return [];
+	const out: string[] = [];
+	if (s.exe_sha256 !== executable)
+		out.push(`ssh (${app}): another executable was in place`);
+	if (s.terminal !== "no")
+		out.push(`ssh (${app}): the command had a terminal to ask on`);
+	for (const c of SSH_CASES) {
+		const r = s.cases[c.id] as SshResult;
+		if (r.exit === 126 || r.exit === 127)
+			out.push(`ssh ${c.id} (${app}): did not start`);
+		if (r.connections < 1)
+			out.push(`ssh ${c.id} (${app}): never reached the server`);
+		if (c.key_state === "trusted" && r.sign_ins < 1)
+			out.push(`ssh ${c.id} (${app}): the trusted control did not sign in`);
+	}
+	return out;
 }
 
 /** The same request must work with the route and fail without it, at both ends of the launch. */
 export function offlineFindings(app: App, o: Offline): string[] {
-	return [];
+	const works = (p: Probe) => p.exit === 0 && p.status === 200;
+	const fails = (p: Probe) => p.exit !== 0 && p.status === 0;
+	const checks: [boolean, string][] = [
+		[o.route.before === "yes", "no route before"],
+		[works(o.probes.before), "the request did not work before"],
+		[o.route.during === "no", "a route at the start of the launch"],
+		[fails(o.probes.during), "the request did not fail at the start"],
+		[o.route.end === "no", "a route at the end of the launch"],
+		[fails(o.probes.end), "the request did not fail at the end"],
+		[o.route.after === "yes", "no route after"],
+		[works(o.probes.after), "the request did not work after"],
+	];
+	return checks
+		.filter(([ok]) => !ok)
+		.map(([, why]) => `offline (${app}): ${why}`);
 }
 
 /** The steps that give one app's results. */
@@ -400,20 +551,67 @@ export const resultSteps = (app: App) => [
 
 /** A result step that is missing, or that ran while the last bundle put in place was not its app's pinned one. */
 export function bundleFindings(record: PrivacyRecord, pins: Pins): string[] {
-	return [];
+	return APPS.flatMap((app) =>
+		resultSteps(app).flatMap((name) => {
+			const at = record.steps.findIndex((s) => s.name === name);
+			if (at < 0) return [`no step ${name}`];
+			const placed = record.steps
+				.slice(0, at)
+				.findLast((s) => s.name.startsWith("sv-replace-"))?.markers;
+			return placed?.codesign === "verified" &&
+				placed.installed_exe_sha256 === pins[app].executable_sha256
+				? []
+				: [`${name} ran without the pinned ${app} in place`];
+		}),
+	);
 }
 
 /** The loopback server ran as the guest's own user. */
 function serverFindings(record: PrivacyRecord): string[] {
-	return [];
+	const m = record.steps.find((s) => s.name === "pv-ssh-server")?.markers;
+	return m?.server_owner === "self"
+		? []
+		: ["the SSH server was not the guest user's own"];
 }
 
 function pinFindings(record: PrivacyRecord, pins: Pins): string[] {
-	return [];
+	const differs = (app: App, fields: string[]) =>
+		fields.some(
+			(f) =>
+				(record.apps?.[app] as Record<string, unknown> | undefined)?.[f] !==
+				(pins[app] as unknown as Record<string, unknown>)[f],
+		);
+	const out: string[] = [];
+	if (differs("release", ["dmg_sha256", "version", "executable_sha256"]))
+		out.push("not the pinned release");
+	if (
+		differs("candidate", [
+			"tar_sha256",
+			"manifest_sha256",
+			"commit",
+			"executable_sha256",
+		])
+	)
+		out.push("not the pinned candidate");
+	return out;
 }
 
 function planFindings(record: PrivacyRecord, first: App): string[] {
-	return [];
+	const checks: [boolean, string][] = [
+		[record.kind === PRIVACY_KIND, `the record's kind is ${record.kind}`],
+		[record.plan_sha256 === planSha256(), "a record of another plan"],
+		[firstApp(record) === first, `the run did not put the ${first} first`],
+		[record.evidence === "executed", "the record is not an executed run"],
+		[
+			record.finished === true && record.cleanup?.deleted === true,
+			"the run did not finish or left its clone",
+		],
+		[
+			canonicalJson(record.left_open) === canonicalJson(LEFT_OPEN),
+			"the open clauses are not the plan's",
+		],
+	];
+	return checks.filter(([ok]) => !ok).map(([, why]) => why);
 }
 
 /** What one app's facts do not prove. */
@@ -639,7 +837,33 @@ function tableFindings(
 	records: Record<string, PrivacyRecord | null>,
 	tables: Tables,
 ): string[] {
-	return [];
+	const held = Object.entries(records).flatMap(([path, r]) =>
+		r && coverageFindings(r).length === 0 ? [{ path, r }] : [],
+	);
+	if (held.length === 0) return [];
+	const broken = new Set(
+		held.flatMap(({ r }) => breaksOf(r, tables.breaks).map((b) => b.known)),
+	);
+	const used = held.map(({ path, r }) => ({
+		path,
+		ids: new Set(differencesOf(r, tables.causes).map((d) => d.cause)),
+	}));
+	return [
+		...tables.breaks
+			.filter((k) => !broken.has(k.id))
+			.map((k) => `known break ${k.id} names no broken rule`),
+		...tables.causes.flatMap((c) => {
+			const idle = used.filter((u) => !u.ids.has(c.id));
+			if (idle.length === used.length)
+				return [`cause ${c.id} explains no difference`];
+			return c.order
+				? idle.map(
+						(u) =>
+							`${u.path}: cause ${c.id} follows the run order, and this run does not show it`,
+					)
+				: [];
+		}),
+	];
 }
 
 /** Every finding of the tree under `root`: the two records, the tables and the rows. */
