@@ -19,6 +19,8 @@ export interface Cause {
 	differences: number;
 	source: string;
 	explanation: string;
+	/** The one crash an exit difference must be: this core ends so, and the other core exits 0. A cause without it explains no exit difference. */
+	crash?: { core: "reference" | "candidate"; exit: number; message: string };
 }
 
 export const CAUSES: Cause[] = [
@@ -55,8 +57,53 @@ export const CAUSES: Cause[] = [
 		source: "VTC-9f5ca91112c9",
 		explanation:
 			"Widening joins a row of grapheme clusters at the end of one page with its continuation on the next, and the next cell's new link does not fit the destination page, so reflow moves the joined row to a new page. Released 1.0.2 sizes that page from the current source page, the row does not fit, and the library panics (unexpected copy row failure) at every chunking; the reference sizes it from the page the row left and keeps every cluster and the cell's link.",
+		crash: {
+			core: "candidate",
+			exit: 133,
+			message: "SIGTRAP: panic: unexpected copy row failure",
+		},
 	},
 ];
+
+/** The upstream rows a cause names. */
+export const causeRows = (cause: Cause): string[] =>
+	cause.source.match(/VTC-[0-9a-f]{12}/g) ?? [];
+
+function sourceProblem(
+	cause: Cause,
+	id: string,
+	row: Row | undefined,
+): string | null {
+	if (!row)
+		return `cause ${cause.id} names ${id}, which the upstream-vt set does not hold`;
+	if (row.status === "pass" || row.status === "not-applicable")
+		return `cause ${cause.id} shows a difference, and ${id} says ${row.status}`;
+	if (!cause.crash) return null;
+	const cites = (evidence: unknown) =>
+		cause.streams.every((s) => String(evidence).includes(`(stream ${s})`));
+	return row.status === "fail" &&
+		cites(row.reference_evidence) &&
+		cites(row.candidate_evidence)
+		? null
+		: `cause ${cause.id} is a crash, and ${id} is not a fail that cites stream ${cause.streams.join(", ")} on both sides`;
+}
+
+/** Each upstream row a cause names must say what the replay shows: never a pass, and for a crash a fail that cites the stream. */
+export function causeSourceProblems(
+	causes: Cause[],
+	upstream: Row[],
+): string[] {
+	return causes.flatMap((cause) =>
+		causeRows(cause).flatMap((id) => {
+			const problem = sourceProblem(
+				cause,
+				id,
+				upstream.find((r) => r.id === id),
+			);
+			return problem ? [problem] : [];
+		}),
+	);
+}
 
 const open = (
 	id: string,

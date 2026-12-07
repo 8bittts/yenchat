@@ -12,19 +12,19 @@
 				"pending": 137
 			},
 			"maintenance": {
-				"met": 2,
-				"not-met": 1,
+				"met": 3,
+				"not-met": 0,
 				"pending": 2
 			}
 		},
 		"by_state": {
-			"met": 78,
-			"not-met": 3,
+			"met": 79,
+			"not-met": 2,
 			"pending": 191
 		},
 		"by_who": {
-			"agent": 173,
-			"operator": 14,
+			"agent": 171,
+			"operator": 15,
 			"person": 7
 		},
 		"rows": 272
@@ -41,26 +41,11 @@
 		{
 			"question": "coverage",
 			"rows": [
-				"PFE-coverage.VRO-exit-status-library"
-			],
-			"state": "not-met",
-			"who": "agent"
-		},
-		{
-			"question": "coverage",
-			"rows": [
+				"PFE-coverage.VRO-exit-status-library",
 				"PFE-coverage.VTC-9f5ca91112c9"
 			],
 			"state": "not-met",
 			"who": "operator"
-		},
-		{
-			"question": "maintenance",
-			"rows": [
-				"PFE-maintenance.library-update"
-			],
-			"state": "not-met",
-			"who": "agent"
 		}
 	],
 	"inputs_sha256": {
@@ -76,7 +61,8 @@
 		"vt_direct_app": "f352cea6396ffea5e06f0a2d053c688c43603e2a414dd5905ae2271b1c8e5b8f",
 		"vt_pane_wiring": "0b30123dcaa9fb313cc90a575ebeae3ae27689517f1743d1d3640e0924308e34",
 		"vt_replay": "103f45352fdc67339296f2fc8452f659cef9efa3e6fe4e939f22b757bb16612f",
-		"vt_replay_open": "1a50245fea8fd876ad5f8fd3bef4c7564ecea81923d7adf2d0958c713ff9b41e",
+		"vt_replay_open": "55f918919e8d00f0d055fc8e6ead297baa63b159baa5e4f1907416fd8229923c",
+		"vt_replay_run": "343e4b4c739990b0d87630c37bacfea44f82f8f95f693f602c43555f3abff8e2",
 		"zmx_experiment": "c635df7911daf986373acc9655b49daaf5ffbc0a8c4c6a5dd97aee522c720af1",
 		"zmx_options": "574ace0badf7555c6f6eb47ce6f677f1ed6c11e2808385310e405f02a0846082",
 		"zmx_options_rows": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",

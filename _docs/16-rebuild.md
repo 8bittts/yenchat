@@ -1616,7 +1616,7 @@ A driver run that crashes is recorded with its exit status, signal and panic lin
 All 672 key cells are equal across the two releases, 370 of the 390 runs leave equal states, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 390 runs.
 Both releases panic on `reflow-grapheme-pages` at all ten chunkings (`unexpected copy row failure`), so no release the script found carries `VTC-9f5ca91112c9`.
 `kitty-drag-source` differs at all ten chunkings: 1.0.1 answers the drag commands with `EPERM` errors and answers both queries, and 1.0.2 sends no reply, as the 1.313 engine's library does.
-That difference makes the exit rule's library update row not met ([Phase 4 exit decision](#phase-4-exit-decision)).
+In those ten runs 1.0.2 gives the reference's exit status and state, so the difference does not fail the update ([Phase 4 exit decision](#phase-4-exit-decision)).
 No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
 The known differences of the replay, `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, are the same in 1.0.1 and 1.0.2, so no release the script found closes any of them.
 An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct`, `78`, `79` and this rehearsal.
@@ -2094,6 +2094,7 @@ Within each core every chunking of every stream ends as the whole write does, an
 The matching control streams `clear-without-command` and `kitty-first-chunk-limit` are equal.
 `reflow-grapheme-pages` is upstream's test of the fix ("PageList resize reflow moves a joined row that outgrew its source page") written as bytes at 200 columns and widened to 400.
 The candidate's panic message is the one `moveLastRowToNewPage` raises when the row does not fit the new page, and the reference keeps all 160 combining-mark and 10 ZWJ clusters and the link of the cell after them, the assertion of upstream's test.
+The stream opens 4,000 links to fill the page's link set: the reference keeps all 4,000 cells and the links of 1,663, and sets its processing-error flag.
 `kitty-drag-source` is equal and gets no reply on either core: neither C API installs a drop or drag effect, so both stream handlers return before the drag-source code, and the stream cannot show `VTC-c83edf15b4db`, which stays pending.
 `prompt-wide-wrap` is equal: the one `Screen.zig` hunk that marks a wrapped prompt row is in the test helper `testWriteString`, and the runtime path is the same in 1.0.2.
 `VTC-1cc29db489e0` (prompt click-to-move) and the other pin-only rows that need a mouse click or the app's handler have no library entry point, so replay does not reach them.
@@ -2106,6 +2107,7 @@ The candidate's panic message is the one `moveLastRowToNewPage` raises when the 
 - A driver defines functions of the other library, the reference inputs are not app engine files plus build files, or a library-only input is under `src/terminal`.
 - A chunking ends otherwise than the whole write inside one core, a driver process does not exit 0 in a stream whose exit difference no cause explains, or the key matrix or synchronized-output row fails.
 - A difference has no cause, or a cause explains no difference or another number than its entry says (44, 1 and 1), so a new difference cannot hide in a stream that already has a cause.
+- A crash is not the one its cause names: the core, the exit status and the panic line must match, and the other core must exit 0.
 - A field of the final state, or one of the 34 modes, keeps its default value in every stream of a core, because two cores always agree on such a field.
 
 The three observed differences also show that the sides are two cores: with one core on both sides each cause explains nothing, and the generator fails.
@@ -2117,7 +2119,7 @@ Three `VRO` rows settle at library level what the library alone can:
 
 - `VRO-key-matrix-library` runs 28 key events under 24 encoder settings through each core's key encoder; all 672 cells are equal, and flipping option-as-alt changes the legacy bytes of every untranslated left Alt key.
 - `VRO-synchronized-output-library` requires both cores to report the mode 2026 hold on and off through the render-hold callback, in the same order.
-- `VRO-exit-status-library` requires every driver process to exit 0, and fails: the candidate's ten runs of `reflow-grapheme-pages` end with SIGTRAP.
+- `VRO-exit-status-library` requires every driver process to exit 0, and is a `fail`: the candidate's ten runs of `reflow-grapheme-pages` end with SIGTRAP.
 
 The other `VRO` rows stay open because they need a running app: captured frames, the key matrix through layouts, dead keys and an IME, synchronized-output redraw, password-prompt detection, and the replies through the app's stream handler.
 
@@ -2212,7 +2214,7 @@ The rule asks three questions, each answered by rows:
 | Question | Rows | Met when |
 |----------|------|----------|
 | Correctness and coverage | `VTP` requirement and pane rows, `ADP` coverage, `VRO`, `AQR`, `VDA`, `CAP`, and each `VTC` row that can run in YEN or that a replay cause names | `proven` or `works`, `provided`, `pass`, `equal` or `explained`, `observed`, a tested `CAP` status with an owner, `pass` |
-| Maintenance work | The library update rehearsal, the files an update edits, the zmx dependency, the zmx recipe's name check, the owned code | Final suites pass and replay states are equal, an update edits only pin files, the recommended zmx option builds and replays equal on the pinned release, the name check passes, the owned code is within a set limit |
+| Maintenance work | The library update rehearsal, the files an update edits, the zmx dependency, the zmx recipe's name check, the owned code | Final suites pass and each replay run is equal across the releases or ends in the new one as the reference's does, an update edits only pin files, the recommended zmx option builds and replays equal on the pinned release, the name check passes, the owned code is within a set limit |
 | Budgets | One row per `BUD` row through its `PXD` verdict, and the Phase 1 decision | `within`, and `continue` |
 
 A row is `not-met` only on a value the judgment declares a failure: a `VRO` or `VTC` status of `fail`, an `AQR` result of `finding`, a `PXD` verdict of `fails`, a Phase 1 outcome of `stop`, a failed rehearsal, an update that edits another file, a zmx build or replay that fails, or an owned-code count over a set limit.
@@ -2236,6 +2238,7 @@ While the outcome is not `proceed`, the stop rule that opens Phase 4 in `_docs/t
 - An input that fails its own generator's exported rules: `43`, `44`, `66` (the zmx records name the pinned release), `74`, `75`, `76`, `77`, `78`, `79`, `95` and `96`, each run against the tree, with the rows each writes regenerated offline.
   A record of another pin or of other package sources than the tree's fails here as it fails its own generator.
 - A missing or empty input record, a row that cites a record that does not exist, and a row-backed input that is not a row of the file it cites.
+- A replay cause whose `VTC` row is missing, says `pass` or `not-applicable`, or, for a crash, is not a `fail` that cites the stream on both sides.
 - A `WHO_OVERRIDES` entry whose input has no row that is not met, a Phase 4 exit box in `_docs/todos.md` that no longer says a sentence of the rule, and a Phase 4 that no longer states its stop rule.
 
 A check that throws is a finding, never a pass, and the receipt counts the generators it checked.
@@ -2243,8 +2246,10 @@ The zmx experiment and replay records, the zmx option rows and the `VTC` rows ha
 
 ### Outcome
 
-The outcome is `keep-extracted-host`: of 272 rows, 78 are met, 3 are not met, and 191 are pending.
-The 3 rows not met show the direct route failing where the extracted host does not: `VTC-9f5ca91112c9` (released 1.0.2 panics on a widening reflow that the 1.313 engine completes), `VRO-exit-status-library` (the same panic, in 10 of 780 driver processes), and the library update rehearsal (1.0.1 and 1.0.2 answer OSC 72 differently); the pending rows below are the rest.
+The outcome is `keep-extracted-host`: of 272 rows, 79 are met, 2 are not met, and 191 are pending.
+The 2 rows not met are one defect: `VTC-9f5ca91112c9` (released 1.0.2 panics on a widening reflow that the 1.313 engine completes) and `VRO-exit-status-library` (the same panic, in 10 of 780 driver processes).
+Bytes a program prints and a wider window are enough to reach the panic, and it ends the process that links the library, so the direct route cannot ship on 1.0.2 under this rule.
+Both rows wait for a release that carries the fix, or for the operator's decision; the pending rows below are the rest.
 
 | Rows | Pending | Who | What closes them |
 |------|---------|-----|------------------|
@@ -2258,7 +2263,7 @@ The 3 rows not met show the direct route failing where the extracted host does n
 | `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
 | Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
 
-The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the key matrix and synchronized-output `VRO` rows, 16 `VDA` claims, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
+The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the key matrix and synchronized-output `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
 
 ```bash
 bun scripts/rebuild/97-phase4-exit.ts --check

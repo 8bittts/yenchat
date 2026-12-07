@@ -33,7 +33,8 @@ import {
 	ZMX_REPLAY,
 	type ZmxFacts,
 } from "./phase4-exit-rows";
-import { CAUSES } from "./replay-causes";
+import { CAUSES, causeSourceProblems } from "./replay-causes";
+import { RUN_RECORD, type RunRecord } from "./replay-record";
 import { readInputs, readSources } from "./vt-pane-run";
 import {
 	finalAttempt,
@@ -60,6 +61,7 @@ export const INPUT_FILES: Record<string, string> = {
 	vt_pane_wiring: VTP_ROWS,
 	vt_replay: VRP_ROWS,
 	vt_replay_open: VRO_ROWS,
+	vt_replay_run: RUN_RECORD,
 	zmx_experiment: ZMX_EXPERIMENT,
 	zmx_options: ZMX_OPTIONS,
 	zmx_options_rows: ZDP_ROWS,
@@ -108,6 +110,27 @@ function pinVersion(root: string): string | null {
 	}
 }
 
+/** The listed differences whose run in the new release is not the reference's; with no reference run, every one. */
+function offReference(root: string, rec: Rehearsal): number {
+	const reference = readJson<RunRecord>(root, RUN_RECORD)?.cores.reference;
+	const to = rec.sides.to.replay;
+	return rec.replay.differences.filter(({ stream, chunking }) => {
+		const want = reference?.[stream];
+		return (
+			!want ||
+			to.exits[stream]?.[chunking] !== want.exits[chunking] ||
+			to.digests[stream]?.[chunking] !== want.digests[chunking]
+		);
+	}).length;
+}
+
+/** Each upstream row a replay cause names must not contradict the replay. */
+export function causeSourceFindings(root: string): Finding[] {
+	return causeSourceProblems(CAUSES, readRows(root, VTC_ROWS)).map(
+		(problem) => ({ where: VTC_ROWS, problem }),
+	);
+}
+
 function rehearsalFacts(root: string): RehearsalFacts | null {
 	const rec = readJson<Rehearsal>(root, REHEARSAL);
 	if (!rec?.sides) return null;
@@ -131,6 +154,7 @@ function rehearsalFacts(root: string): RehearsalFacts | null {
 		key_differences: rec.replay.key_differences.length,
 		problems,
 		replay_differences: rec.replay.differences.length,
+		replay_off_reference: offReference(root, rec),
 		second_pins: [...new Set(second)].sort(),
 		suites_failed: failed,
 		suites_run: suites.filter((r) => r !== null).length,

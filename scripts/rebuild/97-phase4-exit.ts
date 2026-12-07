@@ -39,6 +39,7 @@ import {
 } from "./lib/phase4-exit";
 import { FRESHNESS_CHECKS, freshnessFindings } from "./lib/phase4-exit-fresh";
 import {
+	causeSourceFindings,
 	citationFindings,
 	inputDigests,
 	inputFileFindings,
@@ -91,6 +92,7 @@ export function exitFindings(
 		...ruleFindings(readFileSync(join(root, PLAN_FILE), "utf8")),
 		...inputFileFindings(root),
 		...freshnessFindings(root),
+		...causeSourceFindings(root),
 		...citationFindings(root, out.rows),
 		...overrideFindings(out.rows),
 		...decisionFindings(JSON.parse(out.recordText), out.rows),

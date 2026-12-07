@@ -5,7 +5,12 @@
 
 import type { Row } from "../../lib/rebuild-data";
 import { sha256 } from "../../lib/rebuild-data";
-import { CAUSES, type Cause, OPEN_COMPARISONS } from "./replay-causes";
+import {
+	CAUSES,
+	type Cause,
+	causeRows,
+	OPEN_COMPARISONS,
+} from "./replay-causes";
 import { CHUNKINGS, type CutCounts, cutCounts } from "./replay-chunk";
 import {
 	type Cell,
@@ -466,14 +471,21 @@ export function failedRuns(rec: RunRecord): DriverRun[] {
 	];
 }
 
+const PANE_EXIT =
+	"The exit status of a program in a pane needs the candidate app's process wiring (rebuild/vt-pane covers the yen-vt package).";
+
 /** Every driver run of both cores exited 0. */
-export function exitRow(rec: RunRecord): Row {
+export function exitRow(rec: RunRecord, causes: Cause[] = CAUSES): Row {
 	const runs = (["reference", "candidate"] as const).flatMap((core) =>
 		Object.entries(rec.cores[core]).flatMap(([stream, r]) =>
 			Object.entries(r.exits).map(([c, e]) => ({ core, stream, c, e })),
 		),
 	);
 	const failed = failedRuns(rec);
+	const streams = new Set(failed.map((f) => f.stream));
+	const rows = causes
+		.filter((c) => c.crash && c.streams.some((s) => streams.has(s)))
+		.flatMap(causeRows);
 	return {
 		id: "VRO-exit-status-library",
 		owner: OWNER,
@@ -494,9 +506,22 @@ export function exitRow(rec: RunRecord): Row {
 						.join(", ")}`
 				: ""
 		}`,
-		needs:
-			"The exit status of a program in a pane needs the candidate app's process wiring (rebuild/vt-pane covers the yen-vt package).",
+		needs: failed.length
+			? `The crash of ${rows.join(", ") || "a stream no cause names"}: a release that completes ${[...streams].join(", ")}, or the operator's decision on the release's behavior. ${PANE_EXIT}`
+			: PANE_EXIT,
 	};
+}
+
+/** The crash a cause names is the one the record holds, and the other core exits 0. */
+function isCauseCrash(cause: Cause, ref: CoreRun, cand: CoreRun): boolean {
+	if (!cause.crash) return false;
+	const [crashed, other] =
+		cause.crash.core === "candidate" ? [cand, ref] : [ref, cand];
+	return (
+		other.exits.whole === 0 &&
+		crashed.exits.whole === cause.crash.exit &&
+		crashed.crashes?.whole === cause.crash.message
+	);
 }
 
 interface StreamResult {
@@ -527,7 +552,9 @@ function compareStream(
 	);
 	const matched = diffs.map((d) => ({
 		d,
-		causes: causesFor(s.name, d, causes),
+		causes: causesFor(s.name, d, causes).filter(
+			(c) => d.kind !== "exit" || isCauseCrash(c, ref, cand),
+		),
 	}));
 	return {
 		row: streamRow(s, rec, within, diffs, matched),
@@ -611,7 +638,7 @@ export function analyze(
 	const sum = (f: (r: StreamResult) => number) =>
 		results.reduce((n, r) => n + f(r), 0);
 	const keys = keyRow(rec);
-	const executed = [keys.row, syncRow(rec), exitRow(rec)];
+	const executed = [keys.row, syncRow(rec), exitRow(rec, causes)];
 	// A failed exit row is a result when every crash is judged; crashProblems names the others.
 	for (const row of executed.slice(0, 2))
 		if (row.status !== "pass") problems.push(`${row.id}: ${row.result}`);

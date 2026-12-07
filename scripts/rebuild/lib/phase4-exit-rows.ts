@@ -111,6 +111,8 @@ export interface RehearsalFacts {
 	suites_failed: number;
 	suites_run: number;
 	replay_differences: number;
+	/** The replay differences whose run in the new release is not the reference's. */
+	replay_off_reference: number;
 	key_differences: number;
 	header_removed: number;
 	update_must_edit: string[];
@@ -260,7 +262,9 @@ function replayOpenRows(vro: Row[]): ExitRow[] {
 			record: VRO_ROWS,
 			state: stateOf(row.status, ["pass"], ["fail"]),
 			value: row.status,
-			who: "agent",
+			// A failed comparison of the two libraries is the release's behavior.
+			who:
+				row.level === "library" && row.status === "fail" ? "operator" : "agent",
 		}),
 	);
 }
@@ -420,11 +424,12 @@ export function coverageRows(inputs: ExitInputs): ExitRow[] {
 
 // ----------------------------------------------------------- maintenance
 
+/** A release may change behavior toward the reference; a change that ends anywhere else fails the update. */
 function libraryUpdateState(r: RehearsalFacts | null): State {
 	if (!r || r.problems.length > 0 || r.suites_run === 0) return "pending";
 	const clean =
 		r.suites_failed === 0 &&
-		r.replay_differences === 0 &&
+		r.replay_off_reference === 0 &&
 		r.key_differences === 0 &&
 		r.header_removed === 0;
 	return clean ? "met" : "not-met";
@@ -434,7 +439,7 @@ function libraryUpdateRow(r: RehearsalFacts | null): ExitRow {
 	return exitRow({
 		evidence: r?.evidence,
 		field:
-			"sides.*.attempts[last].suite, replay.differences, header_diff.removed",
+			"sides.*.attempts[last].suite, sides.to.replay, replay.differences, header_diff.removed",
 		input: REHEARSAL,
 		slug: "library-update",
 		needs: r
@@ -442,14 +447,14 @@ function libraryUpdateRow(r: RehearsalFacts | null): ExitRow {
 					r.problems.length > 0
 						? `77 --check fails: ${r.problems.join("; ")}`
 						: null,
-					"A rehearsal whose final suites pass and whose replay states are equal across the two releases.",
+					"A rehearsal whose final suites pass and whose replay runs are equal across the two releases or end in the new one as the reference's do.",
 				)
 			: `${REHEARSAL} cannot be read; run 77-vt-update-rehearsal.ts --run.`,
 		question: "maintenance",
 		record: REHEARSAL,
 		state: libraryUpdateState(r),
 		value: r
-			? `suites_failed=${r.suites_failed} replay_differences=${r.replay_differences} key_differences=${r.key_differences} header_removed=${r.header_removed}`
+			? `suites_failed=${r.suites_failed} replay_differences=${r.replay_differences} replay_off_reference=${r.replay_off_reference} key_differences=${r.key_differences} header_removed=${r.header_removed}`
 			: "unreadable",
 		who: "agent",
 	});

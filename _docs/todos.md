@@ -331,7 +331,8 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
   Align architecture, security and public contracts, then run the declared gates.
-  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `keep-extracted-host` from 272 `PFE` rows, with 78 met, 3 not met and 191 pending, so the rule does not allow proceed and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
+  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `keep-extracted-host` from 272 `PFE` rows, with 79 met, 2 not met and 191 pending, so the rule does not allow proceed and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
+  Both rows not met are the panic of `libghostty-vt` 1.0.2 on a widening reflow (`VTC-9f5ca91112c9`): the app stays on the extracted host and the pinned engine until a release carries the fix or the operator decides otherwise.
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
