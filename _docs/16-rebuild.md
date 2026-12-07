@@ -1502,6 +1502,58 @@ bun scripts/rebuild/39-guest-survival.ts
 bun scripts/rebuild/39-guest-survival.ts --check
 ```
 
+#### Config and CLI parity in the guest
+
+`98-guest-cli.ts --run` installs 1.313 and then the candidate in one clone of the guest baseline, gives each the same commands, config files and preferences, and writes `rebuild/guest/cli/cli-parity.json`.
+`--run --reverse` does the same with the candidate first and writes `cli-reverse.json`.
+The plan is data in `lib/guest-cli.ts`: 52 commands, 20 config fixtures and 21 launches per app, and `LEFT_OUT`, which names each command that is not run and why.
+`rebuild/guest/cli/fixtures/` holds the text fixtures, and its manifest holds the digest of every fixture file.
+
+A command runs through `env -i` with a fixed environment, its own home and a 30 s limit, and its record holds the exit status and the size and SHA-256 of both streams.
+The two apps are compared by the digest of each stream after the run's folders and the guest's home become `$HOME` and `$RUN`.
+A text is kept only when it is short, is UTF-8 and holds no private token.
+A config fixture goes through `+validate-config`, `+show-config` and a launch.
+A launch must live 20 s, then the recorded PID gets `SIGTERM`.
+The record holds the new crash records, the preference keys with value digests and the state files before and after, the config file's digest afterwards, and the app's own new files outside the roots that `39` snapshots.
+Other new files are system services' and only counted, the Metal shader cache included.
+
+In both runs every command gives the same exit status and output from both apps, and so does `+validate-config` and `+show-config` of every fixture.
+All 84 launches live, and none leaves a crash record or changes its config file differently in the other app.
+Both apps reject the same 11 fixtures with exit 1, and accept invalid UTF-8, a NUL, a 1 MiB line and a `nan` font size with exit 0; that is 1.313's behavior, not a judgment that it is right.
+The older preference keys, the value of a wrong type and the unknown key end with the same keys and values in both apps.
+
+One difference has a named cause, `detect-file-first-app`.
+The first prompt's `yen-ide-detect` file stays in the temporary folder after 5 of 21 launches of 1.313 in `cli-parity.json` and after 8 of 21 launches of the candidate in `cli-reverse.json`, and never after a launch of the app that ran second.
+It follows the run order and not the app; why the first app's launches leave it is not established.
+The cause holds only for that one file on the app that ran first, and only while each of the two runs shows it.
+
+The static part compares the bundled CLI, the shell integration, terminfo, the scripting definition, the intents metadata and the helper executables by the committed manifests, and cites the `CLM` or `CRB` row that already judges a file.
+Only `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` differ without such a row, and their cause is the detect fix that landed after 1.313 (`BDF-app.first-prompt-developer-tools-dialog`).
+
+`98 --check` fails on each of these (`tests/240-guest-cli-parity.test.ts`):
+- another release or candidate than the pins, another plan, a run in the wrong order, an unfinished run or a clone left behind;
+- a planned command, fixture or launch with no result for one app;
+- a difference with no named cause, one the record does not state, and a cause that explains none;
+- a crash, a death or a timeout the record does not state as such;
+- a private token, a stale fixture folder and stale rows.
+
+`98` without a mode writes the `GCL` rows and reads each difference's cause again from the table; it changes no observed fact.
+
+The candidate is ad hoc signed and is not the release identity, so no macOS grant, Shortcuts grant or Apple event is exercised.
+Setup Assistant stays in front, no person sees a window and no screen content is read.
+The pane's `.zshrc` points `YEN_BIN_DIR` at the checkout's CLI, as in the survival runs, so a pane does not prove the bundled CLI.
+Persistent sessions and update checks are off in every launch.
+AppKit keeps saved window state behind its own service, so no fixture seeds it.
+Bash panes, the clipboard, AppleScript and Shortcuts at run time, and the `ide` commands that need a project or a pane are not covered.
+
+```bash
+bun scripts/rebuild/98-guest-cli.ts --fixtures
+bun scripts/rebuild/98-guest-cli.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/98-guest-cli.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/98-guest-cli.ts
+bun scripts/rebuild/98-guest-cli.ts --check
+```
+
 ### Unregister runs
 
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).

@@ -360,6 +360,10 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
 - [ ] **Shell, CLI and automation.** Test installed bundle paths, bash and zsh integration, external shell initialization, prompts, PATH, terminfo, clipboard, CLI exit codes and output, IDE commands, helper launches, AppleScript event codes and Shortcuts grants.
   Verify allowed, denied and disabled actions.
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
+  Evidence: `98-guest-cli.ts` gives 1.313 and the ad hoc candidate the same 52 commands, 20 config fixtures and 21 launches in a guest clone, once in each order, and finds the same exit status and output for every command and fixture and no crash (`GCL` rows, [Config and CLI parity in the guest](16-rebuild.md#config-and-cli-parity-in-the-guest)).
+  The fixtures cover older config keys, the older file name, themes, keybindings, malformed bytes, a cut line, a leftover temporary file and older preference keys.
+  The bundled shell integration, terminfo and scripting definition are byte-identical in both bundles.
+  Bash panes, the clipboard, AppleScript and Shortcuts at run time, saved window state and the `ide` commands that need a project or a pane stay open.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
