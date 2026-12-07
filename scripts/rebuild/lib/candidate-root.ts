@@ -39,12 +39,13 @@ export interface LibraryStructure {
 /**
  * One `nm -A -P` line without the archive path and the trailing value and
  * size: `lib.a[x.o]: _sym T 1f0 20` gives `[x.o]: _sym T`. Names may hold
- * spaces, so the fields are taken from the end. Null for a line that is not
- * a symbol line.
+ * spaces; the name is the shortest text before a kind letter that only hex
+ * values follow, because a value such as `c` is also a kind letter. Null for
+ * a line that is not a symbol line.
  */
 export function symbolLine(line: string): string | null {
 	const m =
-		/^.*?(\[[^\]]+\]): (.+) ([A-Za-z?-])(?: [0-9a-f]+)?(?: [0-9a-f]+)?$/.exec(
+		/^.*?(\[[^\]]+\]): (.+?) ([A-Za-z?-])(?: [0-9a-f]+)?(?: [0-9a-f]+)?$/.exec(
 			line,
 		);
 	return m ? `${m[1]}: ${m[2]} ${m[3]}` : null;
