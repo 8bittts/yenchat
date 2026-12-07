@@ -41,6 +41,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { unregisterUnder } from "./lib/app-registration";
 import {
 	attributeChanges,
 	BUILD_DIR,
@@ -86,6 +87,7 @@ import {
 	guardedStep,
 	type StepRecord,
 } from "./lib/build-steps";
+import { type Unregister, unregisterAfter } from "./lib/build-unregister";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, gitShow, mustRun, REPO_ROOT } from "./lib/host";
 
@@ -672,6 +674,30 @@ function buildZmx(ctx: Ctx): void {
 	if (archs !== "arm64") throw new Error(`zmx is ${archs}, not arm64-only`);
 }
 
+/** Every step that writes the root, from the host tools to the output folder. */
+function rootSteps(ctx: Ctx, trace: boolean): ToolLocations {
+	hostTools(ctx, trace);
+	fetchSource(ctx);
+	placeInputs(ctx);
+	generateMirror(ctx);
+	const locations = toolLocations(ctx);
+	buildApp(ctx);
+	buildZmx(ctx);
+	collectOutputs(ctx);
+	if (!trace) recheckHostTools(ctx);
+	return locations;
+}
+
+/** Build in the root; its LaunchServices records go on every exit path (lib/build-unregister.ts). */
+export function buildInRoot(
+	ctx: Ctx,
+	trace: boolean,
+	steps: () => ToolLocations = () => rootSteps(ctx, trace),
+	unregister: Unregister = unregisterUnder,
+): { value: ToolLocations; field: string } {
+	return unregisterAfter(ctx.layout.root, steps, unregister);
+}
+
 /** The products in the root's output folder, as APFS clones. */
 function collectOutputs(ctx: Ctx): void {
 	const { out, root } = ctx.layout;
@@ -789,9 +815,11 @@ function removeMode(): void {
 		mustRun("/usr/bin/du", ["-sk", root]).trim().split(/\s+/)[0],
 	);
 	const before = diskFreeKb(work);
+	// A record can come back while the root waits for its audit; remove it before the folder goes.
+	const removed = unregisterUnder(root).length;
 	removeRoot(work, name, root);
 	console.log(
-		`RAN|clean-root-remove|name=${name} root_kb=${kb} free_before_kb=${before} free_after_kb=${diskFreeKb(work)}`,
+		`RAN|clean-root-remove|name=${name} unregistered=${removed} remaining=0 root_kb=${kb} free_before_kb=${before} free_after_kb=${diskFreeKb(work)}`,
 	);
 }
 
@@ -844,15 +872,7 @@ function main(): void {
 		inputs,
 		steps: [],
 	};
-	hostTools(ctx, trace);
-	fetchSource(ctx);
-	placeInputs(ctx);
-	generateMirror(ctx);
-	const locations = toolLocations(ctx);
-	buildApp(ctx);
-	buildZmx(ctx);
-	collectOutputs(ctx);
-	if (!trace) recheckHostTools(ctx);
+	const { value: locations, field: unregistered } = buildInRoot(ctx, trace);
 	const after = listAll(watched);
 	const isolation = isolationRows(watched, before, after, {
 		ms: started,
@@ -918,7 +938,7 @@ function main(): void {
 			r.files_naming_root === 0,
 	).length;
 	console.log(
-		`RAN|clean-root|name=${name} steps=${ctx.steps.length} inputs=${committed.files.length} isolation_failures=0 changed_without_root_path=${unattributed} per_user_cache_changed=${isolation.find((r) => r.location === UNREDIRECTABLE)?.changed ?? 0} root_kb=${rootKb} out=${trace ? HOST_TOOLS_TRACE : rootRecordPath(name)}`,
+		`RAN|clean-root|name=${name} steps=${ctx.steps.length} inputs=${committed.files.length} isolation_failures=0 changed_without_root_path=${unattributed} per_user_cache_changed=${isolation.find((r) => r.location === UNREDIRECTABLE)?.changed ?? 0} root_kb=${rootKb} ${unregistered} out=${trace ? HOST_TOOLS_TRACE : rootRecordPath(name)}`,
 	);
 }
 

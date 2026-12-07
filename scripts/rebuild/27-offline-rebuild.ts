@@ -25,8 +25,10 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, type Row, sha256 } from "../lib/rebuild-data";
+import { unregisterUnder } from "./lib/app-registration";
 import { BUILD_DIR, digestTree, rootLocationFindings } from "./lib/build-root";
 import { fileSha } from "./lib/build-steps";
+import { type Unregister, unregisterAfter } from "./lib/build-unregister";
 import { headerLibraryVersion } from "./lib/build-version";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
@@ -250,6 +252,18 @@ function build(
 	return slice;
 }
 
+/** Build in the root; its LaunchServices records go on every exit path (lib/build-unregister.ts). */
+export function buildOffline(
+	root: string,
+	profile: string,
+	env: NodeJS.ProcessEnv,
+	version: string,
+	steps: () => string = () => build(root, profile, env, version),
+	unregister: Unregister = unregisterUnder,
+): { value: string; field: string } {
+	return unregisterAfter(root, steps, unregister);
+}
+
 function emptyEnv(root: string, zig: string): NodeJS.ProcessEnv {
 	for (const d of ["home", "tmp", "zig-global-cache"])
 		mkdirSync(join(root, d), { recursive: true });
@@ -298,7 +312,12 @@ function main(): void {
 		.split("\n")
 		.filter((l) => l.startsWith("https://"));
 	const controls = denialControls(profile, env, root, depsList[0] ?? "");
-	const slice = build(root, profile, env, pin.version);
+	const { value: slice, field: unregistered } = buildOffline(
+		root,
+		profile,
+		env,
+		pin.version,
+	);
 	const officialDir = join(root, "official");
 	mkdirSync(officialDir);
 	mustRun("unzip", ["-q", join(release, names.xcframework), "-d", officialDir]);
@@ -355,7 +374,7 @@ function main(): void {
 			"the rebuilt slice's public symbols or headers differ from the official slice",
 		);
 	console.log(
-		`RAN|offline-rebuild|rebuilt_sha256=${rebuiltSha.slice(0, 12)} zig=${zig} public_symbols_equal=1 headers_equal=1 byte_identical=${rebuiltSha === officialSha ? 1 : 0} header=${version.header_version} library=${version.library_version} other_version_control=fails sha256=${sha256(text).slice(0, 12)} ${check ? "stale=0" : `written=${stale}`}`,
+		`RAN|offline-rebuild|rebuilt_sha256=${rebuiltSha.slice(0, 12)} zig=${zig} public_symbols_equal=1 headers_equal=1 byte_identical=${rebuiltSha === officialSha ? 1 : 0} header=${version.header_version} library=${version.library_version} other_version_control=fails ${unregistered} sha256=${sha256(text).slice(0, 12)} ${check ? "stale=0" : `written=${stale}`}`,
 	);
 }
 

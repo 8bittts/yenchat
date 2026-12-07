@@ -15,7 +15,7 @@
 // its single run instead and writes only to the work directory.
 //
 // Usage: bun scripts/rebuild/82-budget-build.ts --work <scratch> --engine-archive <verified archive> [--runs 5] [--smoke] [--max-load 2] [--keep]
-// Prints RAN|budget-build|runs=<n> probe=<0|1> steps=<n> errors=0 disk_used_kb=<n> disk_released=<0|1>, or FAIL and exit 1.
+// Prints RAN|budget-build|runs=<n> probe=<0|1> steps=<n> errors=0 unregistered=<n> remaining=0 disk_used_kb=<n> disk_released=<0|1>, or FAIL and exit 1.
 
 import {
 	appendFileSync,
@@ -30,6 +30,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
+import { unregisterUnder } from "./lib/app-registration";
 import { limitersFrom, type Summaries } from "./lib/budget-build-limiters";
 import {
 	DISK_FLOOR_EXIT,
@@ -53,6 +54,7 @@ import {
 	writeRunFile,
 } from "./lib/budget-host";
 import { type BudgetRun, EDIT_FILE } from "./lib/budget-model";
+import { type Unregister, unregisterAfter } from "./lib/build-unregister";
 import {
 	argValue,
 	checkWorkDir,
@@ -788,6 +790,26 @@ function allRuns(
 	return { runs, summaries, lowestFree, stopped };
 }
 
+type Runs = ReturnType<typeof allRuns>;
+
+/** The clone, the zmx fetch check and every run. */
+function cloneAndRun(ctx: Ctx, probe: boolean, freeBefore: number): Runs {
+	prepareClone(ctx);
+	ctx.zmxBlocked = zmxFetchBlocker(ctx);
+	return allRuns(ctx, probe, freeBefore);
+}
+
+/** Build and time in the root; its LaunchServices records go on every exit path (lib/build-unregister.ts). */
+export function measure(
+	ctx: Ctx,
+	probe: boolean,
+	freeBefore: number,
+	steps: () => Runs = () => cloneAndRun(ctx, probe, freeBefore),
+	unregister: Unregister = unregisterUnder,
+): { value: Runs; field: string } {
+	return unregisterAfter(ctx.root, steps, unregister);
+}
+
 /** One run behind the disk and start gates, or the reason the family stops. */
 function gatedRun(
 	ctx: Ctx,
@@ -881,14 +903,11 @@ function main(): void {
 		zmxBlocked: null,
 		gate,
 	};
-	prepareClone(ctx);
-	ctx.zmxBlocked = zmxFetchBlocker(ctx);
 	const probe = !opts.smoke;
-	const { runs, summaries, lowestFree, stopped } = allRuns(
-		ctx,
-		probe,
-		freeBefore,
-	);
+	const {
+		value: { runs, summaries, lowestFree, stopped },
+		field: unregistered,
+	} = measure(ctx, probe, freeBefore);
 	const usedKb = freeBefore - lowestFree;
 	const notes = [
 		`Disk floor ${gib(gate.floorKb)} GiB for this family; a run starts only with ${gib(diskNeededKb(ctx))} GiB free (floor, a ${gib(RUN_PEAK_KB)} GiB peak and 0.5 GiB), and each run records free disk at its start and its lowest point.`,
@@ -913,7 +932,7 @@ function main(): void {
 	const released = !existsSync(root);
 	const valid = runs.filter((r) => r.reported && r.errors === 0).length;
 	console.log(
-		`RAN|budget-build|runs=${runs.filter((r) => r.reported).length} valid=${valid} stopped=${stopped ? JSON.stringify(stopped) : "no"} probe=${probe ? 1 : 0} steps=${ctx.zmxBlocked ? 6 : 8} zmx=${ctx.zmxBlocked ? "blocked" : "built"} errors=0 disk_used_kb=${usedKb} disk_released=${released ? 1 : 0} out=${path.startsWith("rebuild/") ? path : "<work>"}`,
+		`RAN|budget-build|runs=${runs.filter((r) => r.reported).length} valid=${valid} stopped=${stopped ? JSON.stringify(stopped) : "no"} probe=${probe ? 1 : 0} steps=${ctx.zmxBlocked ? 6 : 8} zmx=${ctx.zmxBlocked ? "blocked" : "built"} errors=0 ${unregistered} disk_used_kb=${usedKb} disk_released=${released ? 1 : 0} out=${path.startsWith("rebuild/") ? path : "<work>"}`,
 	);
 }
 
