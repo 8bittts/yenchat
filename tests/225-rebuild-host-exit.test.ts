@@ -772,6 +772,22 @@ describe("each row rule fails on the record it exists to refuse", () => {
 		]);
 	});
 
+	test("the linked-libraries row fails when the snapshot holds no structure difference for a differing executable", () => {
+		const id = "HEX-diff-linked-libraries";
+		const committed = evaluate(root).rows.find((r) => r.id === id);
+		expect(committed?.findings).toEqual([]);
+		const row = evaluate(root, { deltas: {} }).rows.find((r) => r.id === id);
+		const differing = Object.keys(
+			json<Snapshot>("rebuild/tracked/bundle-snapshot.json").structure_deltas ??
+				{},
+		);
+		expect(differing.length).toBeGreaterThan(0);
+		expect(row?.findings).toEqual(
+			differing.map((p) => `${p}: neither equal nor equal under a rule`),
+		);
+		expect(row?.status).toBe("open");
+	});
+
 	test("a missing or empty signature record fails every signature row", () => {
 		const sig = runs.signatures as NonNullable<Runs["signatures"]>;
 		const causes = json<{ causes: SignCause[] }>(

@@ -245,6 +245,19 @@ describe("recorded differences", () => {
 			]).findings,
 		).toEqual(["stale recorded difference content:none"]);
 	});
+
+	test("the check fails when the cause for the executable stops naming its strings", () => {
+		const bare = recorded.map(
+			(r): Recorded => (r.structure ? { key: r.key, cause: r.cause } : r),
+		);
+		expect(bare).not.toEqual(recorded);
+		const findings = evaluate(root, bare).findings;
+		expect(findings.length).toBeGreaterThan(0);
+		for (const f of findings)
+			expect(f).toMatch(
+				/^recorded difference content:Contents\/MacOS\/yen: the literals\.\S+ strings it names are not the snapshot's/,
+			);
+	});
 });
 
 describe("a cause for a Mach-O structure difference", () => {

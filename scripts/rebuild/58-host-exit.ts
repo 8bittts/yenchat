@@ -461,7 +461,11 @@ export function bundlePart(finding: string): string {
 	);
 }
 
-function bundleRows(root: string, current: HostInputs): HexRow[] {
+function bundleRows(
+	root: string,
+	current: HostInputs,
+	deltasOver?: Record<string, StructureDelta>,
+): HexRow[] {
 	const { record, findings } = evaluateBundle(root);
 	const snap = readJson<Snapshot>(root, SNAPSHOT_FILE);
 	const tie = bound(snap.host_inputs, current);
@@ -521,7 +525,11 @@ function bundleRows(root: string, current: HostInputs): HexRow[] {
 			...tie.open,
 			findings: [
 				...own("diff-linked-libraries"),
-				...libraryFindings(results, macho, snap.structure_deltas ?? {}),
+				...libraryFindings(
+					results,
+					macho,
+					deltasOver ?? snap.structure_deltas ?? {},
+				),
 			],
 			checks: [...checks, "scripts/rebuild/56-tracked-ledger.ts --check"],
 			records: [
@@ -787,12 +795,16 @@ function alignRow(): HexRow {
 }
 
 /**
- * The rows and their record. `over.current` replaces this tree's host inputs,
- * so a test can show what a tree with other sources gives.
+ * The rows and their record. `over.current` replaces this tree's host inputs
+ * and `over.deltas` the snapshot's structure differences, so a test can show
+ * what a tree with other sources, or another snapshot, gives.
  */
 export function evaluate(
 	root: string,
-	over: { current?: HostInputs } = {},
+	over: {
+		current?: HostInputs;
+		deltas?: Record<string, StructureDelta>;
+	} = {},
 ): {
 	rows: HexRow[];
 	record: Record<string, unknown>;
@@ -804,7 +816,7 @@ export function evaluate(
 		dropRow(root),
 		runningCopyRow(),
 		matrixRow(root),
-		...bundleRows(root, current),
+		...bundleRows(root, current, over.deltas),
 		...signatureRows(root, runs, current),
 		testControlRow(root, runs),
 		plistControlRow(root, runs),
