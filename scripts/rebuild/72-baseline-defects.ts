@@ -657,6 +657,49 @@ export const DEFECTS: Row[] = [
 		subject: "app",
 		touches: ["BND-d6b517d0a24a", "BND-65112696f737", "BND-e5a6ead945b7"],
 	},
+	{
+		action: "fix",
+		defect:
+			"A background-image PNG that fails to decode leaves the window with no terminal: the renderer treats a decode error as fatal (`try wuffs.png.decode`) while it only warns on an unreadable file, so renderer setup fails and the surface is never created.",
+		evidence: "executed",
+		id: "BDF-app.bad-background-no-pane",
+		links: [],
+		notes:
+			"Seen in a guest reference run whose synthetic home held a PNG with a bad IDAT checksum; the window opened with no pane and no shell started. The fixture image is now valid (tests/208), so the runs no longer show it.",
+		owner: "_docs/16-rebuild.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/renderer/generic.zig",
+				line: 2117,
+				text: ".png => try wuffs.png.decode(self.alloc, contents),",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/renderer/generic.zig",
+				line: 836,
+				text: "try result.prepBackgroundImage();",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/apprt/embedded.zig",
+				line: 1847,
+				text: 'log.err("error initializing surface err={}", .{err});',
+			},
+			{
+				kind: "command",
+				command:
+					"log show --style ndjson --predicate 'subsystem == \"com.yenchat.yen\"' in a guest run of 1.313 with background-image set to a PNG whose IDAT CRC is wrong",
+				output:
+					"Error default wuffs_png: decode err=png: bad checksum\nFault default embedded_window: error initializing surface err=error.WuffsError",
+			},
+		],
+		subject: "app",
+		touches: ["YNB-config.background-image", "UPS-app-support.backgrounds"],
+	},
 ];
 
 export interface ProofContext {
