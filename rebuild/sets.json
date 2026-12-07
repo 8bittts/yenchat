@@ -1109,6 +1109,31 @@
 			"id_prefix": "ADM",
 			"kind": "record",
 			"name": "host-admission"
+		},
+		{
+			"description": "One row per run-guard rule of the comparison harness: the mistake it catches, the test in tests/207 that makes that mistake, and the isolation rule it implements (scripts/rebuild/16-run-guard-rows.ts).",
+			"enums": {
+				"guard": [
+					"entry",
+					"leftover",
+					"plan",
+					"script",
+					"target",
+					"write"
+				]
+			},
+			"fields": [
+				"guard",
+				"iso_rule",
+				"mistake",
+				"negative_control",
+				"rule",
+				"test_file"
+			],
+			"file": "rows/run-guards.jsonl",
+			"id_prefix": "RGD",
+			"kind": "record",
+			"name": "run-guards"
 		}
 	]
 }

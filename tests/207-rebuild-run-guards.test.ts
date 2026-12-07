@@ -1,0 +1,1035 @@
+import {
+	afterAll,
+	afterEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	appendFileSync,
+	closeSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	buildRunGuards,
+	committedResults,
+	isoRowIds,
+	parseJunit,
+	RGD_RECORD,
+	RGD_ROWS,
+	TEST_FILE,
+	testNames,
+} from "../scripts/rebuild/16-run-guard-rows";
+import {
+	fixtureEnvironment,
+	sharedMacTemplate,
+} from "../scripts/rebuild/lib/isolated-launch";
+import {
+	leftovers,
+	TOKEN_VARIABLE,
+} from "../scripts/rebuild/lib/run-guard-leftover";
+import {
+	type Backend,
+	configWithRequiredKeys,
+	planProblems,
+	planRequirements,
+	type RunPlan,
+	resolveReal,
+} from "../scripts/rebuild/lib/run-guard-plan";
+import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
+import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
+import {
+	appCommandScript,
+	lintJxa,
+	lintScript,
+	systemEventsScript,
+} from "../scripts/rebuild/lib/run-guard-script";
+import { compileStub, stubApp } from "../scripts/rebuild/lib/run-guard-stub";
+import {
+	guardTarget,
+	recordTarget,
+} from "../scripts/rebuild/lib/run-guard-target";
+import {
+	afterWrites,
+	beforeWrites,
+	quietWindow,
+	recordCanaryClasses,
+	recordOperatorRoots,
+	removeWatched,
+} from "../scripts/rebuild/lib/run-guard-writes";
+
+// The run guards every harness run goes through (_docs/16-rebuild.md → Run
+// guards). Each guard is proven by a mistake it must catch: a real stub
+// process in a decoy bundle, a byte written to a control copy or a canary, a
+// file added under a stand-in operator home, a socket or daemon left behind,
+// and a plan that shares a writer or reaches the operator's home. Expected
+// messages come from the rule each guard implements. No test launches an app,
+// opens a window, sends an Apple Event or reads the operator's real home;
+// every stub is ended by its recorded pid and every folder is removed.
+
+setDefaultTimeout(30000);
+
+const root = process.cwd();
+const base = mkdtempSync(join(tmpdir(), "rg-"));
+let binary: string | null = null;
+
+/** The stub binary, compiled once per file into the temporary folder. */
+function stubBinary(): string {
+	binary ??= compileStub(base);
+	return binary;
+}
+
+const apps = new Map<string, { bundle: string; executable: string }>();
+function app(name: string, identifier: string) {
+	const key = `${name}:${identifier}`;
+	const found = apps.get(key);
+	if (found) return found;
+	const made = stubApp(stubBinary(), base, name, identifier);
+	apps.set(key, made);
+	return made;
+}
+
+interface Started {
+	pid: number;
+	exited: Promise<number> | null;
+}
+const started: Started[] = [];
+
+async function readUntil(
+	stream: ReadableStream<Uint8Array>,
+	done: (text: string) => boolean,
+): Promise<string> {
+	const reader = stream.getReader();
+	const decoder = new TextDecoder();
+	let text = "";
+	while (!done(text)) {
+		const { value, done } = await reader.read();
+		if (done) break;
+		text += decoder.decode(value);
+	}
+	reader.releaseLock();
+	return text;
+}
+
+const isReady = (text: string) => text.includes("ready\n");
+// A daemon's parent prints the child's pid and the child prints "ready", in either order.
+const isDaemonReady = (text: string) => isReady(text) && /^\d+$/m.test(text);
+
+/** Start an executable by path, wait for its "ready" line, and record its pid. */
+async function start(
+	executable: string,
+	args: string[] = [],
+	env: Record<string, string> = {},
+	done: (text: string) => boolean = isReady,
+): Promise<{ pid: number; output: string }> {
+	const proc = Bun.spawn([executable, ...args], {
+		stdout: "pipe",
+		stderr: "ignore",
+		env: { PATH: "/usr/bin:/bin", NODE_ENV: "test", ...env },
+	});
+	started.push({ pid: proc.pid, exited: proc.exited });
+	const output = await readUntil(proc.stdout, done);
+	return { pid: proc.pid, output };
+}
+
+/** Record a pid this test did not spawn directly (a reparented daemon). */
+function adopt(pid: number): void {
+	started.push({ pid, exited: null });
+}
+
+async function waitUntil(check: () => boolean, ms = 5000): Promise<boolean> {
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		if (check()) return true;
+		await Bun.sleep(25);
+	}
+	return check();
+}
+
+async function end(entry: Started): Promise<void> {
+	try {
+		process.kill(entry.pid, "SIGKILL");
+	} catch {
+		// already gone
+	}
+	if (entry.exited) await entry.exited;
+	else await waitUntil(() => procInfo(entry.pid) === null);
+}
+
+afterEach(async () => {
+	while (started.length > 0) await end(started.pop() as Started);
+});
+
+function folder(...parts: string[]): string {
+	const path = join(base, ...parts);
+	mkdirSync(path, { recursive: true });
+	return path;
+}
+
+function cleanUp(path: string): void {
+	rmSync(path, { recursive: true, force: true });
+}
+
+afterAll(() => cleanUp(base));
+
+const shared = { sharedMac: true };
+
+describe("the target guard refuses every process but the recorded copy", () => {
+	test("accepts the stub it launched and records its bundle, identifier, signature and start time", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const record = recordTarget(pid, intended.bundle, shared);
+		expect(record.bundle).toBe(realpathSync(intended.bundle));
+		expect(record.executable).toBe(realpathSync(intended.executable));
+		expect(record.bundle_identifier).toBe("org.example.runguard.intended");
+		expect(record.signing).toEqual({
+			identifier: "org.example.runguard.intended",
+			team: null,
+		});
+		expect(record.start).toMatch(/^\d+\.\d{6}$/);
+		expect(guardTarget(record, intended.bundle, shared)).toEqual(record);
+	});
+
+	test("refuses the installed app before it looks at a process", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const home = join(base, "operator-home");
+		expect(() =>
+			recordTarget(pid, "/Applications/YEN.app", { sharedMac: true, home }),
+		).toThrow("refusing the installed app /Applications/YEN.app");
+		expect(() =>
+			recordTarget(pid, `${home}/Applications/YEN.app`, {
+				sharedMac: false,
+				home,
+			}),
+		).toThrow(`refusing the installed app ${home}/Applications/YEN.app`);
+	});
+
+	test("refuses the release identifier on a shared Mac and accepts it on a guest", async () => {
+		const release = app("Release", "com.yenchat.yen");
+		const { pid } = await start(release.executable);
+		expect(() => recordTarget(pid, release.bundle, shared)).toThrow(
+			"carries the release identifier com.yenchat.yen on a shared Mac",
+		);
+		expect(
+			recordTarget(pid, release.bundle, { sharedMac: false }).bundle_identifier,
+		).toBe("com.yenchat.yen");
+	});
+
+	test("refuses the pid of a decoy bundle with another identifier", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const decoy = app("Decoy", "org.example.runguard.decoy");
+		const real = await start(intended.executable);
+		const fake = await start(decoy.executable);
+		expect(() => recordTarget(fake.pid, intended.bundle, shared)).toThrow(
+			`pid ${fake.pid} runs ${realpathSync(decoy.executable)}, not the main executable of ${realpathSync(intended.bundle)}`,
+		);
+		const record = recordTarget(real.pid, intended.bundle, shared);
+		expect(() => guardTarget(record, decoy.bundle, shared)).toThrow(
+			`the step names ${realpathSync(decoy.bundle)}, but the harness recorded ${record.bundle}`,
+		);
+	});
+
+	test("refuses a pid that belongs to another process", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const proc = Bun.spawn(["/bin/sleep", "30"], { stdout: "ignore" });
+		started.push({ pid: proc.pid, exited: proc.exited });
+		await waitUntil(() => pidPath(proc.pid) === "/bin/sleep");
+		expect(() => recordTarget(proc.pid, intended.bundle, shared)).toThrow(
+			`pid ${proc.pid} runs /bin/sleep, not the main executable of`,
+		);
+	});
+
+	test("refuses a pid whose executable changed since it was recorded", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const record = recordTarget(pid, intended.bundle, shared);
+		process.kill(pid, "SIGUSR1");
+		expect(await waitUntil(() => pidPath(pid) === "/bin/sleep")).toBe(true);
+		expect(procInfo(pid)?.start).toBe(record.start);
+		expect(() => guardTarget(record, intended.bundle, shared)).toThrow(
+			`pid ${pid} runs /bin/sleep, not the main executable of ${record.bundle}`,
+		);
+	});
+
+	test("refuses a recorded pid whose start time differs", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const record = recordTarget(pid, intended.bundle, shared);
+		expect(() =>
+			guardTarget({ ...record, start: "1.000000" }, intended.bundle, shared),
+		).toThrow(`pid ${pid} changed since it was recorded: start`);
+	});
+
+	test("refuses a bundle re-signed with another identifier", async () => {
+		const bundle = app("Resigned", "org.example.runguard.resigned");
+		const { pid } = await start(bundle.executable);
+		const record = recordTarget(pid, bundle.bundle, shared);
+		const sign = spawnSync("codesign", [
+			"-s",
+			"-",
+			"-f",
+			"-i",
+			"org.example.runguard.other",
+			bundle.bundle,
+		]);
+		expect(sign.status).toBe(0);
+		expect(() => guardTarget(record, bundle.bundle, shared)).toThrow(
+			/changed since it was recorded: .*signing/,
+		);
+	});
+
+	test("refuses a pid that is not running", async () => {
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const record = recordTarget(pid, intended.bundle, shared);
+		await end(started.pop() as Started);
+		expect(() => guardTarget(record, intended.bundle, shared)).toThrow(
+			`pid ${pid} is not running`,
+		);
+	});
+});
+
+describe("scripts address only the recorded pid", () => {
+	const target = { pid: 4242, bundle: "/Users/dev/verify/YENVerify.app" };
+	const ref = "(first process whose unix id is 4242)";
+
+	function refused(text: string, reason: string): void {
+		expect(lintScript(text, target).join("; ")).toContain(reason);
+	}
+
+	test("every built script names the pid in each expression and passes the lint", () => {
+		const script = systemEventsScript(target, [
+			"click button 1 of window 1 of {process}",
+			"set size of window 1 of {process} to {800, 600}",
+			'get value of attribute "AXDescription" of button "process" of window 1 of {process}',
+		]);
+		const lines = script.split("\n").slice(1, -1);
+		expect(lines).toHaveLength(3);
+		for (const line of lines) expect(line).toContain(ref);
+		expect(lintScript(script, target)).toEqual([]);
+		const quit = appCommandScript(target, "quit");
+		expect(quit).toBe(`tell application "${target.bundle}" to quit`);
+		expect(lintScript(quit, target)).toEqual([]);
+		expect(
+			lintScript(`-- process "yen" is never named\n${quit}`, target),
+		).toEqual([]);
+		expect(() =>
+			systemEventsScript(target, ["click button 1 of window 1"]),
+		).toThrow("names no {process}");
+		expect(() =>
+			systemEventsScript(target, [
+				'click button 1 of {process} of process "yen"',
+			]),
+		).toThrow("refusing script");
+	});
+
+	test("refuses a process addressed by name or by another filter", () => {
+		const reason =
+			"addresses a process by name or by a filter other than its unix id";
+		refused(
+			'tell application "System Events" to click button 1 of window 1 of process "yen"',
+			reason,
+		);
+		refused(
+			'tell application "System Events" to click button 1 of window 1 of application process "YEN"',
+			reason,
+		);
+		refused(
+			'tell application "System Events" to get every process whose name is "yen"',
+			reason,
+		);
+		refused(
+			'tell application "System Events" to get first process whose bundle identifier is "com.yenchat.yen"',
+			reason,
+		);
+	});
+
+	test("refuses an application addressed by name", () => {
+		refused(
+			'tell application "YEN" to quit',
+			'addresses the application "YEN" by name',
+		);
+		refused(
+			'tell app "yenverify" to quit',
+			'addresses the application "yenverify" by name',
+		);
+	});
+
+	test("refuses an application addressed by bundle identifier", () => {
+		refused(
+			'tell application id "com.yenchat.yenverify" to quit',
+			"addresses an application by bundle identifier",
+		);
+	});
+
+	test("refuses a process reference stored in a variable", () => {
+		refused(
+			`tell application "System Events"\n\tset p to ${ref}\n\tclick button 1 of window 1 of p\nend tell`,
+			"stores a process reference in a variable with `set`",
+		);
+		refused(
+			`tell application "System Events"\n\tcopy ${ref} to p\nend tell`,
+			"stores a process reference in a variable with `copy`",
+		);
+		refused(
+			`tell application "System Events"\n\tget a reference to window 1 of ${ref}\nend tell`,
+			"stores a reference with `a reference to`",
+		);
+	});
+
+	test("refuses a tell block on the process reference", () => {
+		refused(
+			`tell application "System Events"\n\ttell ${ref}\n\t\tclick button 1 of window 1\n\tend tell\nend tell`,
+			"tells a process reference as a block",
+		);
+	});
+
+	test("refuses a script that names another pid", () => {
+		refused(
+			'tell application "System Events" to click button 1 of window 1 of (first process whose unix id is 999)',
+			"addresses pid 999, not the target pid 4242",
+		);
+	});
+
+	test("refuses an application path other than the guarded bundle", () => {
+		refused(
+			'tell application "/Users/dev/other/YENVerify.app" to quit',
+			"addresses the application at /Users/dev/other/YENVerify.app, not the guarded bundle",
+		);
+		refused(
+			'tell application "/Applications/YEN.app" to quit',
+			"addresses the application at /Applications/YEN.app, not the guarded bundle",
+		);
+	});
+
+	test("refuses a JXA application addressed by name or identifier", () => {
+		expect(lintJxa("Application(4242).quit()", target)).toEqual([]);
+		expect(lintJxa("Application('YEN').quit()", target)).toEqual([
+			"addresses Application('YEN'), not the target pid",
+		]);
+		expect(
+			lintJxa('Application("com.yenchat.yenverify").quit()', target),
+		).toEqual([
+			'addresses Application("com.yenchat.yenverify"), not the target pid',
+		]);
+		expect(lintJxa("Application(999).quit()", target)).toEqual([
+			"addresses Application(999), not the target pid",
+		]);
+	});
+});
+
+describe("the write guard names every changed path", () => {
+	const roots = recordOperatorRoots(root);
+
+	function setup(name: string) {
+		const fixture = folder(name, "fx");
+		writeFileSync(join(fixture, "config.yen"), "auto-update = off\n");
+		const home = folder(name, "home");
+		mkdirSync(join(home, ".config/yen"), { recursive: true });
+		writeFileSync(join(home, ".config/yen/config.yen"), "# stand-in\n");
+		writeFileSync(join(home, ".zshrc"), "# stand-in\n");
+		const control = join(base, name, "fx-control");
+		const canaryDirs = {
+			"fixed-paths": folder(name, "tmp"),
+			"temporary-files": folder(name, "T"),
+		};
+		const state = beforeWrites({
+			fixtures: [{ home: fixture, control }],
+			token: "tok",
+			canaryDirs,
+			operatorHome: home,
+			operatorRoots: roots,
+		});
+		return { fixture, home, control, canaryDirs, state };
+	}
+
+	test("writes inside the run's own fixture pass, with every snapshot counted", () => {
+		const { fixture, state } = setup("w-clean");
+		writeFileSync(join(fixture, "config.yen"), "auto-update = off\nchanged\n");
+		writeFileSync(join(fixture, "new-file"), "run output\n");
+		const report = afterWrites(state);
+		expect(report.problems).toEqual([]);
+		expect(report.control_entries).toBe(2);
+		expect(report.canary_entries).toBe(4);
+		expect(report.operator_entries).toBeGreaterThanOrEqual(roots.length);
+		removeWatched(state);
+		expect(existsSync(state.controls[0]?.path as string)).toBe(false);
+	});
+
+	test("one byte written to the control fixture fails and names the file", () => {
+		const { control, state } = setup("w-control");
+		appendFileSync(join(control, "config.yen"), "!");
+		expect(afterWrites(state).problems).toEqual([
+			`control fixture changed: ${join(control, "config.yen")}`,
+		]);
+	});
+
+	test("one byte written to a canary fails and names the canary", () => {
+		const { canaryDirs, state } = setup("w-canary");
+		const canary = join(
+			realpathSync(canaryDirs["temporary-files"]),
+			"yen-run-guard-canary-tok/canary",
+		);
+		appendFileSync(canary, "!");
+		expect(afterWrites(state).problems).toEqual([
+			`canary (temporary-files) changed: ${canary}`,
+		]);
+	});
+
+	test("a file added under a hashed operator root fails and names the file", () => {
+		const { home, state } = setup("w-operator");
+		writeFileSync(join(home, ".config/yen/added.txt"), "x");
+		expect(afterWrites(state).problems).toEqual([
+			"operator root changed: $HOME/.config/yen/added.txt",
+		]);
+	});
+
+	test("the canary classes come from the isolation record and a dropped class fails", () => {
+		expect(recordCanaryClasses(root)).toEqual([
+			"fixed-paths",
+			"temporary-files",
+		]);
+		const copy = folder("w-record");
+		mkdirSync(join(copy, "rebuild/isolation"), { recursive: true });
+		const record = JSON.parse(
+			readFileSync(
+				join(root, "rebuild/isolation/state-isolation.json"),
+				"utf8",
+			),
+		) as { unsafe_classes: Record<string, string[]> };
+		for (const host of Object.keys(record.unsafe_classes))
+			record.unsafe_classes[host] = (record.unsafe_classes[host] ?? []).filter(
+				(c) => c !== "temporary-files",
+			);
+		writeFileSync(
+			join(copy, "rebuild/isolation/state-isolation.json"),
+			JSON.stringify(record),
+		);
+		expect(() => recordCanaryClasses(copy)).toThrow(
+			"names no state class temporary-files",
+		);
+	});
+
+	test("a change during the quiet window refuses the run", async () => {
+		const home = folder("w-quiet", "home");
+		writeFileSync(join(home, ".zshrc"), "# stand-in\n");
+		expect(quietWindow(home, roots, 0.2)).toEqual([]);
+		const writer = Bun.spawn([
+			"/bin/sh",
+			"-c",
+			`sleep 0.3; printf x >> '${join(home, ".zshrc")}'`,
+		]);
+		started.push({ pid: writer.pid, exited: writer.exited });
+		expect(quietWindow(home, roots, 1.5)).toEqual([".zshrc"]);
+	});
+});
+
+describe("the leftover guard finds what a run left behind", () => {
+	function options(
+		fixture: string,
+		extra: Partial<Parameters<typeof leftovers>[0]> = {},
+	) {
+		return {
+			bundles: [app("Intended", "org.example.runguard.intended").bundle],
+			fixtures: [fixture],
+			socketDirs: [fixture],
+			harnessPid: process.pid,
+			started: [],
+			token: "leftover-token",
+			...extra,
+		};
+	}
+
+	test("a clean run leaves nothing and counts the processes it checked", () => {
+		const fixture = folder("l-clean", "fx");
+		const report = leftovers(options(fixture));
+		expect(report.problems).toEqual([]);
+		expect(report.processes).toBeGreaterThan(0);
+		expect(report.scanned_dirs).toBe(1);
+	});
+
+	test("a stub left running fails by its executable, its parent and its recorded pid", async () => {
+		const fixture = folder("l-stub", "fx");
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable);
+		const info = procInfo(pid);
+		const problems = leftovers(
+			options(fixture, { started: [{ pid, start: info?.start as string }] }),
+		).problems;
+		expect(problems).toContain(
+			`process ${pid} runs ${realpathSync(intended.executable)}, inside ${realpathSync(intended.bundle)}`,
+		);
+		expect(problems).toContain(
+			`process ${pid} (${realpathSync(intended.executable)}) descends from the harness`,
+		);
+		expect(problems).toContain(
+			`process ${pid} started by the run is still running`,
+		);
+	});
+
+	test("a socket file left behind fails and names it", async () => {
+		const fixture = folder("l-sock", "fx");
+		const socket = join(folder("l-sock", "fx", "zmx"), "s.sock");
+		const intended = app("Intended", "org.example.runguard.intended");
+		await start(intended.executable, ["--socket", socket]);
+		await end(started.pop() as Started);
+		expect(leftovers(options(fixture)).problems).toEqual([
+			`socket ${socket} was left behind`,
+		]);
+	});
+
+	test("a socket a live process holds fails and names the process", async () => {
+		const fixture = folder("l-held", "fx");
+		const socket = join(folder("l-held", "fx", "zmx"), "s.sock");
+		const intended = app("Intended", "org.example.runguard.intended");
+		const { pid } = await start(intended.executable, ["--socket", socket]);
+		expect(leftovers(options(fixture)).problems).toContain(
+			`socket ${socket} is held by process ${pid}`,
+		);
+	});
+
+	test("a reparented daemon stand-in that carries the run token fails", async () => {
+		const fixture = folder("l-daemon", "fx");
+		const decoy = app("Daemon", "org.example.runguard.daemon");
+		const token = `daemon-${process.pid}-${Date.now()}`;
+		const { output } = await start(
+			decoy.executable,
+			["--daemon"],
+			{ [TOKEN_VARIABLE]: token },
+			isDaemonReady,
+		);
+		const child = Number(/^(\d+)$/m.exec(output)?.[1]);
+		expect(child).toBeGreaterThan(0);
+		adopt(child);
+		expect(await waitUntil(() => procInfo(child)?.ppid === 1)).toBe(true);
+		const problems = leftovers(
+			options(fixture, { bundles: [], token }),
+		).problems;
+		expect(problems).toEqual([`process ${child} carries the run token`]);
+	});
+
+	test("a reparented platform binary working in the fixture fails", async () => {
+		const fixture = folder("l-cwd", "fx");
+		// The sleep gets no copy of the pipe, so the shell's output ends when it exits.
+		const shell = Bun.spawn(
+			["/bin/sh", "-c", "/bin/sleep 60 >/dev/null 2>&1 & echo $!"],
+			{
+				cwd: fixture,
+				stdout: "pipe",
+			},
+		);
+		const child = Number((await new Response(shell.stdout).text()).trim());
+		await shell.exited;
+		adopt(child);
+		expect(await waitUntil(() => procInfo(child)?.ppid === 1)).toBe(true);
+		expect(leftovers(options(fixture)).problems).toEqual([
+			`process ${child} works in ${realpathSync(fixture)}, inside ${realpathSync(fixture)}`,
+		]);
+	});
+
+	test("a held lock file fails and an unheld one does not", () => {
+		const fixture = folder("l-lock", "fx");
+		const lock = join(folder("l-lock", "fx", "state"), "sessions.lock");
+		writeFileSync(lock, "");
+		expect(leftovers(options(fixture)).problems).toEqual([]);
+		const fd = openSync(lock, "r");
+		try {
+			expect(leftovers(options(fixture)).problems).toEqual([
+				`lock file ${lock} is held by process ${process.pid}`,
+			]);
+		} finally {
+			closeSync(fd);
+		}
+	});
+});
+
+describe("the plan guard refuses a plan before anything starts", () => {
+	const template = sharedMacTemplate(root);
+	const needs = planRequirements(root, "shared_mac");
+
+	function backend(dir: string, name: string, pty: string): Backend {
+		const home = folder(dir, name);
+		const env = fixtureEnvironment(template, home);
+		const config = env.YEN_CONFIG_PATH as string;
+		mkdirSync(join(config, ".."), { recursive: true });
+		writeFileSync(
+			config,
+			configWithRequiredKeys("# fixture\n", needs.configKeys),
+		);
+		const sessions = env.YEN_SESSIONS_DIR as string;
+		return {
+			name,
+			bundle: join(base, dir, `${name}.app`),
+			fixture_home: home,
+			config,
+			session_dir: sessions,
+			ptys: [pty],
+			session_sockets: [join(sessions, "s.sock")],
+			provider_logs: [join(home, ".claude/projects/a.jsonl")],
+			env,
+		};
+	}
+
+	function plan(dir: string): RunPlan {
+		return {
+			host: "shared_mac",
+			operator_home: folder(dir, "operator-home"),
+			backends: [
+				backend(dir, "reference", "/dev/ttys900"),
+				backend(dir, "candidate", "/dev/ttys901"),
+			],
+		};
+	}
+
+	const [reference, candidate] = [0, 1];
+	function at(p: RunPlan, i: number): Backend {
+		return p.backends[i] as Backend;
+	}
+
+	test("a plan with separate writers inside each fixture passes", () => {
+		expect(planProblems(plan("p-clean"), needs)).toEqual([]);
+		expect(
+			configWithRequiredKeys("auto-update = on\n", { "auto-update": "off" }),
+		).toBe("auto-update = on\nauto-update = off\n");
+	});
+
+	test("two backends writing one PTY are refused", () => {
+		const p = plan("p-pty");
+		at(p, candidate).ptys = ["/dev/ttys900"];
+		expect(planProblems(p, needs)).toEqual([
+			"backends reference and candidate both write /dev/ttys900 (PTY, PTY)",
+		]);
+	});
+
+	test("two backends writing one session socket are refused", () => {
+		const p = plan("p-sock");
+		const socket = at(p, reference).session_sockets[0] as string;
+		at(p, candidate).session_sockets = [socket];
+		expect(planProblems(p, needs)).toContain(
+			`backends reference and candidate both write ${resolveReal(socket)} (session socket, session socket)`,
+		);
+	});
+
+	test("two backends writing one or nested session folders are refused", () => {
+		const p = plan("p-dir");
+		const dir = at(p, reference).session_dir;
+		at(p, candidate).session_dir = dir;
+		expect(planProblems(p, needs)).toContain(
+			`backends reference and candidate both write ${resolveReal(dir)} (session folder, session folder)`,
+		);
+		at(p, candidate).session_dir = join(dir, "inner");
+		expect(planProblems(p, needs)).toContain(
+			`backends reference and candidate both write ${resolveReal(join(dir, "inner"))} (session folder, session folder)`,
+		);
+	});
+
+	test("a fixture path that leaves its root through a symlink is refused", () => {
+		const p = plan("p-link");
+		const ref = at(p, reference);
+		symlinkSync(folder("p-link", "elsewhere"), join(ref.fixture_home, "logs"));
+		const log = join(ref.fixture_home, "logs/claude.jsonl");
+		ref.provider_logs = [log];
+		expect(planProblems(p, needs)).toEqual([
+			`reference: provider log ${log} resolves outside the fixture home`,
+		]);
+	});
+
+	test("a provider log in the operator's home is refused", () => {
+		const p = plan("p-provider");
+		const log = join(p.operator_home, ".claude/projects/a.jsonl");
+		at(p, reference).provider_logs = [log];
+		expect(planProblems(p, needs)).toEqual([
+			`reference: provider log ${log} resolves into the operator's home`,
+			`reference: provider log ${log} resolves outside the fixture home`,
+		]);
+	});
+
+	test("a token reader linked into the operator's home is refused", () => {
+		const p = plan("p-token");
+		const ref = at(p, reference);
+		symlinkSync(
+			folder("p-token", "operator-home", ".codex"),
+			join(ref.fixture_home, "tokens"),
+		);
+		const reader = join(ref.fixture_home, "tokens/sessions.json");
+		ref.provider_logs = [reader];
+		expect(planProblems(p, needs)).toContain(
+			`reference: provider log ${reader} resolves into the operator's home`,
+		);
+	});
+
+	test("a fixture config that does not turn the update feed off is refused", () => {
+		const p = plan("p-feed");
+		const config = at(p, reference).config;
+		writeFileSync(
+			config,
+			"auto-update = off\nwindow-save-state = never\nauto-update = on\n",
+		);
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config ${config} does not set auto-update = off`,
+		]);
+		writeFileSync(config, "window-save-state = never\n");
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config ${config} does not set auto-update = off`,
+		]);
+	});
+
+	test("an environment missing a shared-Mac variable is refused", () => {
+		const p = plan("p-env");
+		const { XDG_STATE_HOME: _, ...rest } = at(p, reference).env;
+		at(p, reference).env = rest;
+		expect(planProblems(p, needs)).toEqual([
+			"reference: XDG_STATE_HOME is not set",
+		]);
+		const guest: RunPlan = { ...p, host: "vm" };
+		expect(planProblems(guest, planRequirements(root, "vm"))).toEqual([]);
+	});
+
+	test("a shared-Mac variable outside the fixture home is refused", () => {
+		const p = plan("p-outside");
+		at(p, reference).env.HOME = "/Users/dev";
+		expect(planProblems(p, needs)).toEqual([
+			"reference: env HOME /Users/dev resolves outside the fixture home",
+			"reference: HOME points outside the fixture home",
+		]);
+	});
+});
+
+describe("one entry point runs every guard", () => {
+	const cli = join(root, "scripts/rebuild/15-run-guard.ts");
+
+	function runCli(args: string[]) {
+		const result = spawnSync(process.execPath, [cli, ...args], {
+			cwd: root,
+			encoding: "utf8",
+			env: { PATH: process.env.PATH ?? "/usr/bin:/bin", NODE_ENV: "test" },
+		});
+		return {
+			status: result.status,
+			stdout: result.stdout,
+			stderr: result.stderr,
+		};
+	}
+
+	function planFile(dir: string, config: string): string {
+		const home = folder(dir, "fx");
+		const env = fixtureEnvironment(sharedMacTemplate(root), home);
+		const configPath = env.YEN_CONFIG_PATH as string;
+		mkdirSync(join(configPath, ".."), { recursive: true });
+		writeFileSync(configPath, config);
+		const plan: RunPlan = {
+			host: "shared_mac",
+			operator_home: folder(dir, "home"),
+			backends: [
+				{
+					name: "reference",
+					bundle: join(base, dir, "Reference.app"),
+					fixture_home: home,
+					config: configPath,
+					session_dir: env.YEN_SESSIONS_DIR as string,
+					ptys: [],
+					session_sockets: [],
+					provider_logs: [],
+					env,
+				},
+			],
+		};
+		const path = join(base, dir, "plan.json");
+		writeFileSync(path, JSON.stringify(plan));
+		return path;
+	}
+
+	test("the CLI prints receipts, and after fails on a mutated canary and names it", () => {
+		const config = "auto-update = off\nwindow-save-state = never\n";
+		const plan = planFile("c-ok", config);
+		const check = runCli(["check-plan", "--plan", plan]);
+		expect(check.stdout).toBe(
+			"RAN|run-guard|check-plan backends=1 ptys=0 sockets=0 provider_logs=0 problems=0\n",
+		);
+		expect(check.status).toBe(0);
+
+		const clean = join(base, "c-ok", "clean.json");
+		const before = runCli(["before", "--plan", plan, "--state", clean]);
+		expect(before.status).toBe(0);
+		expect(before.stdout).toMatch(
+			/^RAN\|run-guard\|before backends=1 control_entries=\d+ canaries=2 operator_entries=\d+ host=shared_mac\n$/,
+		);
+		const after = runCli(["after", "--state", clean]);
+		expect(after.stderr).toBe("");
+		expect(after.status).toBe(0);
+		expect(after.stdout).toMatch(/^RAN\|run-guard\|after .* problems=0\n$/);
+
+		const dirty = join(base, "c-ok", "dirty.json");
+		expect(runCli(["before", "--plan", plan, "--state", dirty]).status).toBe(0);
+		expect(
+			runCli(["mutate", "--state", dirty, "--what", "canary"]).stdout,
+		).toBe("RAN|run-guard|mutate what=canary bytes=1\n");
+		const failed = runCli(["after", "--state", dirty]);
+		expect(failed.status).toBe(1);
+		expect(failed.stderr).toMatch(
+			/^FAIL\|run-guard\|after\|canary \(fixed-paths\) changed: \S+\/yen-run-guard-canary-[0-9a-f]{16}\/canary\n$/,
+		);
+		const leftover = JSON.parse(readFileSync(dirty, "utf8")) as {
+			writes: { canaries: { path: string }[] };
+		};
+		for (const canary of leftover.writes.canaries)
+			expect(existsSync(canary.path)).toBe(false);
+
+		const bad = planFile("c-bad", "window-save-state = never\n");
+		const refused = runCli(["check-plan", "--plan", bad]);
+		expect(refused.status).toBe(1);
+		expect(refused.stderr).toContain(
+			"FAIL|run-guard|check-plan|reference: config",
+		);
+		expect(refused.stderr).toContain("does not set auto-update = off");
+		expect(
+			runCli(["after", "--state", join(base, "c-bad", "none.json")]).stderr,
+		).toContain("no state file");
+	});
+
+	test("04-capture-runtime.ts cannot launch without before or report without after", () => {
+		const source = readFileSync(
+			join(root, "scripts/rebuild/04-capture-runtime.ts"),
+			"utf8",
+		);
+		const main = source.slice(source.indexOf("function main"));
+		const order = [
+			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
+			"launch(session, app, fixture, runDir)",
+			"recordTarget(state.pid, app, TARGET_OPTIONS)",
+			"operate(state)",
+			"afterRun(session)",
+			"runProblems(record, changed, guard)",
+			"writeCapture(guard, problems, text)",
+		];
+		const positions = order.map((needle) => main.indexOf(needle));
+		expect(positions.every((p) => p >= 0)).toBe(true);
+		expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+		expect(source).toContain("function launch(\n\tsession: GuardSession,");
+		expect(
+			source.match(/writeFileSync\(join\(REPO_ROOT, OUTPUT\)/g),
+		).toHaveLength(1);
+		expect(source).toMatch(
+			/function writeCapture\([^)]*\): void \{\n\tif \(!guard\.passed \|\| problems\.length > 0\)\n\t\tthrow/,
+		);
+		expect(source).not.toMatch(/tell application "\$\{/);
+		expect(source.match(/run\("osascript"/g)).toHaveLength(2);
+		expect(source.match(/appCommandScript\(/g)).toHaveLength(2);
+		const kill = source.indexOf('process.kill(pid, "SIGTERM")');
+		const stop = source.indexOf("function stopCopy");
+		expect(source.slice(stop, kill)).toContain(
+			"const second = refusal(state);",
+		);
+	});
+});
+
+describe("the RGD rows regenerate and fail closed", () => {
+	const source = readFileSync(join(root, TEST_FILE), "utf8");
+	const isoIds = isoRowIds(root);
+	const results = committedResults(root);
+
+	test("the committed rows and record regenerate byte for byte, every test passed", () => {
+		const result = buildRunGuards(RULES, source, results, isoIds);
+		expect(result.findings).toEqual([]);
+		expect(result.rowsText).toBe(readFileSync(join(root, RGD_ROWS), "utf8"));
+		expect(result.recordText).toBe(
+			readFileSync(join(root, RGD_RECORD), "utf8"),
+		);
+		const record = JSON.parse(result.recordText) as {
+			tests: Record<string, string>;
+			tests_total: number;
+		};
+		expect(record.tests_total).toBe(testNames(source).length);
+		// This test reads the record of an earlier run, so its own result there is not required.
+		const self =
+			"the committed rows and record regenerate byte for byte, every test passed";
+		const failed = Object.entries(record.tests).filter(
+			([name, result]) => name !== self && result !== "passed",
+		);
+		expect(failed).toEqual([]);
+		expect(result.rows.every((row) => row.evidence === "executed")).toBe(true);
+	});
+
+	test("a rule without its test, a failed test, an unknown ISO rule, no results or a stale report fails", () => {
+		const first = RULES[0] as (typeof RULES)[number];
+		const missing = [{ ...first, key: "x.missing", test: "no such test" }];
+		expect(buildRunGuards(missing, source, results, isoIds).findings).toEqual([
+			{
+				where: "RGD-x.missing",
+				problem: `names no test in ${TEST_FILE}: no such test`,
+			},
+		]);
+		expect(
+			buildRunGuards(
+				[first],
+				source,
+				{ ...results, [first.test]: "failed" },
+				isoIds,
+			).findings,
+		).toEqual([
+			{
+				where: `RGD-${first.key}`,
+				problem: "its test did not pass in the recorded run (failed)",
+			},
+		]);
+		expect(
+			buildRunGuards(
+				[{ ...first, iso_rule: "ISO-rule.none" }],
+				source,
+				results,
+				isoIds,
+			).findings,
+		).toEqual([
+			{ where: `RGD-${first.key}`, problem: "names no ISO row ISO-rule.none" },
+		]);
+		expect(
+			buildRunGuards([first], source, {}, isoIds).findings.map(
+				(f) => f.problem,
+			),
+		).toContain(`no recorded result for ${TEST_FILE}`);
+		const { [first.test]: _, ...stale } = results;
+		expect(
+			buildRunGuards(
+				[],
+				source,
+				{ ...stale, "a renamed test": "passed" },
+				isoIds,
+			).findings.map((f) => f.problem),
+		).toEqual([
+			"no rules",
+			`the recorded run has no result for a test of ${TEST_FILE}: ${first.test}`,
+			`the recorded run has a result for a test ${TEST_FILE} no longer holds: a renamed test`,
+		]);
+	});
+
+	test("the junit reader takes each case of this file and its result", () => {
+		const xml = `<?xml version="1.0"?>
+<testsuites><testsuite name="tests/other.test.ts"><testcase name="elsewhere" /></testsuite>
+<testsuite name="${TEST_FILE}" tests="3"><testsuite name="group">
+<testcase name="a &quot;quoted&quot; name" classname="group" time="0.1" />
+<testcase name="broken" classname="group"><failure type="AssertionError" /></testcase>
+<testcase name="later" classname="group"><skipped /></testcase>
+</testsuite></testsuite></testsuites>`;
+		expect(parseJunit(xml)).toEqual({
+			'a "quoted" name': "passed",
+			broken: "failed",
+			later: "skipped",
+		});
+		expect(() => parseJunit("<testsuites></testsuites>")).toThrow(
+			`the junit report holds no suite for ${TEST_FILE}`,
+		);
+	});
+});
