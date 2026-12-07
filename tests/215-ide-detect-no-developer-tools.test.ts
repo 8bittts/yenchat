@@ -6,6 +6,7 @@ import {
 	mkdirSync,
 	readFileSync,
 	realpathSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -294,6 +295,70 @@ describe("the first-prompt detect starts no developer-tool shim", () => {
 				const start = join(sandbox.home, scanCase.name);
 				mkdirSync(start, { recursive: true });
 				for (const file of scanCase.files) touch(join(start, file));
+				const expected = scanCase.root ? join(start, scanCase.root) : start;
+
+				const values = detect(sandbox, start);
+
+				expect({ name: scanCase.name, root: values.YEN_PROJECT_ROOT }).toEqual({
+					name: scanCase.name,
+					root: expected,
+				});
+			}
+			expect(shimCalls(sandbox)).toEqual([]);
+		},
+		IDE_CLI_SLOW_TEST_TIMEOUT_MS,
+	);
+
+	test(
+		"the descendant scan matches marker names exactly and treats marker-named folders and links by type",
+		() => {
+			const sandbox = createSandbox("yen-ide-nodevtools-names-");
+			const cases: {
+				name: string;
+				start?: string;
+				build: (start: string) => void;
+				root: string;
+			}[] = [
+				{
+					name: "lowercase-makefile",
+					build: (start) => touch(join(start, "p", "makefile")),
+					root: "",
+				},
+				{
+					name: "uppercase-package",
+					build: (start) => touch(join(start, "p", "PACKAGE.JSON")),
+					root: "",
+				},
+				{
+					// A folder named like a marker is no marker, but the scan walks it.
+					name: "marker-folder",
+					build: (start) => {
+						mkdirSync(join(start, "p", "package.json"), { recursive: true });
+						touch(join(start, "p", "package.json", "q", "go.mod"));
+					},
+					root: "p/package.json/q",
+				},
+				{
+					// A link named like a marker counts even when its target is missing.
+					name: "broken-link",
+					build: (start) => {
+						mkdirSync(join(start, "p"), { recursive: true });
+						symlinkSync(join(start, "missing"), join(start, "p", "go.mod"));
+					},
+					root: "p",
+				},
+				{
+					// An ignored name skips a folder below the start, not the start itself.
+					name: "ignored-start",
+					start: "ignored-start/build",
+					build: (start) => touch(join(start, "p", "package.json")),
+					root: "p",
+				},
+			];
+			for (const scanCase of cases) {
+				const start = join(sandbox.home, scanCase.start ?? scanCase.name);
+				mkdirSync(start, { recursive: true });
+				scanCase.build(start);
 				const expected = scanCase.root ? join(start, scanCase.root) : start;
 
 				const values = detect(sandbox, start);

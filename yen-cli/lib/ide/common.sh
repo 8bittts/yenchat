@@ -434,16 +434,19 @@ ide_detect_max_dirs() {
 }
 
 # Print the one project root below start_dir, or fail when there is none or
-# more than one. This runs on the prompt path, so it uses shell builtins only:
-# on a Mac without the Command Line Tools, /usr/bin/python3 is a shim that
-# opens the install dialog.
+# more than one. This runs on the prompt path, so it must start no
+# developer-tool shim: on a Mac without the Command Line Tools,
+# /usr/bin/python3 is a shim that opens the install dialog. /usr/bin/find is
+# part of the base system and lists the folders in one pass; a shell loop over
+# every entry costs seconds in a folder with many files.
 #
 # The scan goes at most 5 levels down, skips ignored and symlinked folders,
 # and stops at the first folder with a marker. It is bounded so that a cold
 # detect in a huge or markerless folder (such as $HOME) stays cheap: past the
 # folder budget the result is indeterminate, and the caller falls back to the
-# upward marker walk instead of guessing a possibly wrong root.
-# A .git folder is not a marker here, unlike in path_has_project_markers.
+# upward marker walk instead of guessing a possibly wrong root. A folder that
+# can be read but not searched (mode 0600) is skipped and not counted against
+# the budget, where the earlier Python scan counted it.
 find_unique_descendant_project_root() {
     local start_dir="$1"
     [[ -d "${start_dir}" ]] || return 1
@@ -455,67 +458,79 @@ find_unique_descendant_project_root() {
     local max_dirs=""
     max_dirs=$(ide_detect_max_dirs)
 
-    local restore_nullglob="" restore_dotglob=""
+    local restore_nullglob=""
     shopt -q nullglob || restore_nullglob="shopt -u nullglob"
-    shopt -q dotglob || restore_dotglob="shopt -u dotglob"
-    shopt -s nullglob dotglob
+    shopt -s nullglob
 
-    local -a level=("${root}")
-    local -a next_level=()
-    local -a children=()
-    local visited=0 depth=0 marked=0 found=0
-    local dir="" entry="" name="" match=""
-    while (( ${#level[@]} > 0 )); do
-        next_level=()
-        for dir in "${level[@]}"; do
-            visited=$((visited + 1))
-            if (( visited > max_dirs )); then
+    # "${root%/}" keeps a scan from / from counting a level too few.
+    local prefix="${root%/}"
+    # The start folder counts as visited, and find prints each folder before
+    # the folders inside it.
+    local visited=1 found=0
+    local dir="" rel="" slashes="" inside="" match=""
+    while IFS= read -r -d '' dir; do
+        # A folder inside the matched root is part of that project.
+        if [[ -n "${inside}" && "${dir:0:${#inside}}" == "${inside}" ]]; then
+            continue
+        fi
+        [[ -r "${dir}" && -x "${dir}" ]] || continue
+        visited=$((visited + 1))
+        if (( visited > max_dirs )); then
+            found=0
+            break
+        fi
+        rel="${dir:${#prefix}}"
+        slashes="${rel//[^\/]/}"
+        (( ${#slashes} > max_depth )) && continue
+        if ide_detect_dir_has_marker "${dir}"; then
+            if (( found == 1 )); then
                 found=0
-                break 2
+                break
             fi
-            (( depth > max_depth )) && continue
-            marked=0
-            children=()
-            # "${dir%/}" keeps a scan from / from listing //name.
-            for entry in "${dir%/}"/*; do
-                name="${entry##*/}"
-                case "${name}" in
-                    package.json|go.mod|Cargo.toml|pyproject.toml|requirements.txt|setup.py|Package.swift|build.zig|.devcontainer.json|Makefile)
-                        if [[ ! -d "${entry}" ]]; then
-                            marked=1
-                            continue
-                        fi
-                        ;;
-                    .devcontainer)
-                        [[ -d "${entry}" && -f "${entry}/devcontainer.json" ]] && marked=1
-                        ;;
-                    .git|.hg|.svn|.yarn|.next|.turbo|.venv|.tmp|.temp|.scratch|DerivedData|__pycache__|build|dist|ghostty|node_modules|scratch|temp|tmp|vendor|venv|zig-out|tmp-*|temp-*|scratch-*)
-                        continue
-                        ;;
-                esac
-                [[ -d "${entry}" && ! -L "${entry}" && -r "${entry}" && -x "${entry}" ]] || continue
-                children+=("${entry}")
-            done
-            if (( depth > 0 && marked == 1 )); then
-                if (( found == 1 )); then
-                    found=0
-                    break 2
-                fi
-                match="${dir}"
-                found=1
-                continue
-            fi
-            next_level+=(${children[@]+"${children[@]}"})
-        done
-        level=(${next_level[@]+"${next_level[@]}"})
-        depth=$((depth + 1))
-    done
+            match="${dir}"
+            inside="${dir}/"
+            found=1
+        fi
+    done < <(/usr/bin/find "${root}" -mindepth 1 -maxdepth "$((max_depth + 1))" \
+        \( -name .git -o -name .hg -o -name .svn -o -name .yarn -o -name .next \
+        -o -name .turbo -o -name .venv -o -name .tmp -o -name .temp -o -name .scratch \
+        -o -name DerivedData -o -name __pycache__ -o -name build -o -name dist \
+        -o -name ghostty -o -name node_modules -o -name scratch -o -name temp \
+        -o -name tmp -o -name vendor -o -name venv -o -name zig-out \
+        -o -name 'tmp-*' -o -name 'temp-*' -o -name 'scratch-*' \) -prune \
+        -o -type d -print0 2>/dev/null)
     ${restore_nullglob}
-    ${restore_dotglob}
 
     if (( found == 1 )); then
         printf "%s\n" "${match}"
         return 0
+    fi
+    return 1
+}
+
+# True when the folder holds a project marker: a marker file that is not a
+# folder, or .devcontainer/devcontainer.json. A .git folder is no marker here,
+# unlike in path_has_project_markers. The caller sets nullglob.
+# A file test finds a candidate with one system call; the pattern then
+# confirms the exact case of the name, because a file test ignores case on a
+# case-insensitive volume.
+ide_detect_dir_has_marker() {
+    local base="$1"
+    local name="" entry=""
+    local -a exact=()
+    for name in package.json go.mod Cargo.toml pyproject.toml requirements.txt setup.py Package.swift build.zig .devcontainer.json Makefile; do
+        entry="${base}/${name}"
+        [[ -e "${entry}" || -L "${entry}" ]] || continue
+        [[ -d "${entry}" ]] && continue
+        # The bracket is a glob on purpose; marker names hold no spaces.
+        # shellcheck disable=SC2206
+        exact=("${base}/${name:0:1}"[${name:1:1}]"${name:2}")
+        (( ${#exact[@]} > 0 )) && return 0
+    done
+    entry="${base}/.devcontainer"
+    if [[ -d "${entry}" && -f "${entry}/devcontainer.json" ]]; then
+        exact=("${base}"/.[d]evcontainer)
+        (( ${#exact[@]} > 0 )) && return 0
     fi
     return 1
 }
