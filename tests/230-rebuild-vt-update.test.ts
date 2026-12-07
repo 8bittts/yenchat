@@ -680,11 +680,14 @@ describe("77 --check rules on a fixture record, each field", () => {
 		}, /^header change listed in changed but not in the surfaces: function:ghostty_never$/);
 	});
 
-	test("a driver run that did not exit 0, and a difference listed where the versions are equal, fail", () => {
+	test("a driver run that ends otherwise in one version only, and a difference listed where the versions are equal, fail", () => {
 		failsWith((r) => {
 			const e = r.sides.from.replay.exits.s1;
-			if (e) e.byte = 1;
-		}, /^s1\|byte: a driver run did not exit 0$/);
+			if (e) e.byte = 133;
+			const d = r.sides.from.replay.digests.s1;
+			if (d) d.byte = null;
+			r.sides.from.replay.crashes = { s1: { byte: "SIGTRAP: panic: x" } };
+		}, /^s1\|byte: the versions differ and the record lists no difference$/);
 		failsWith((r) => {
 			r.replay.differences.push({
 				stream: "s1",
@@ -693,6 +696,60 @@ describe("77 --check rules on a fixture record, each field", () => {
 				where: "row 0 col 0",
 			});
 		}, /^s1\|byte: a difference is listed where the versions are equal$/);
+	});
+
+	test("a run that did not exit 0 and records no crash, or a missing run, fails", () => {
+		failsWith((r) => {
+			for (const side of [r.sides.from, r.sides.to]) {
+				const e = side.replay.exits.s1;
+				if (e) e.byte = 3;
+				const d = side.replay.digests.s1;
+				if (d) d.byte = null;
+			}
+		}, /^s1\|byte: a driver run that did not exit 0 records no crash$/);
+		failsWith((r) => {
+			delete r.sides.to.replay.exits.s1?.byte;
+		}, /^s1\|byte: a driver run is missing$/);
+	});
+
+	test("the same crash in both versions is a result, and its row names it", () => {
+		const r = fixture();
+		for (const side of [r.sides.from, r.sides.to]) {
+			side.replay.exits.s1 = { whole: 133, byte: 133 };
+			side.replay.digests.s1 = { whole: null, byte: null };
+			side.replay.crashes = {
+				s1: { whole: "SIGTRAP: panic: x", byte: "SIGTRAP: panic: x" },
+			};
+		}
+		expect(rehearsalProblems(r, PIN)).toEqual([]);
+		const replay = rehearsalRows(r).find((x) => x.id === "VUR-replay");
+		expect(String(replay?.finding)).toContain(
+			"2 runs crash the same way in both releases (s1: SIGTRAP: panic: x)",
+		);
+		expect((replay?.facts as Record<string, unknown>).crashes_in_both).toEqual([
+			"s1|byte|SIGTRAP: panic: x",
+			"s1|whole|SIGTRAP: panic: x",
+		]);
+	});
+
+	test("a crash in one version only is an exit difference the record must list", () => {
+		const r = fixture();
+		r.sides.to.replay.exits.s1 = { whole: 133, byte: 133 };
+		r.sides.to.replay.digests.s1 = { whole: null, byte: null };
+		r.sides.to.replay.crashes = {
+			s1: { whole: "SIGTRAP: panic: x", byte: "SIGTRAP: panic: x" },
+		};
+		expect(rehearsalProblems(r, PIN)).toEqual([
+			"s1|whole: the versions differ and the record lists no difference",
+			"s1|byte: the versions differ and the record lists no difference",
+		]);
+		r.replay.differences = ["whole", "byte"].map((chunking) => ({
+			stream: "s1",
+			chunking,
+			kind: "exit",
+			where: "driver",
+		}));
+		expect(rehearsalProblems(r, PIN)).toEqual([]);
 	});
 
 	test("stored differing states whose recount is not the listed differences fail", () => {
