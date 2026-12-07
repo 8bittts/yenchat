@@ -1,0 +1,26 @@
+{
+	"counts": {
+		"budget_rows": 51,
+		"by_verdict": {
+			"fails": 0,
+			"inconclusive": 0,
+			"not-comparable": 54,
+			"pending-operator": 6,
+			"within": 0
+		},
+		"comparable": 0,
+		"pane_measurements": 9,
+		"rows": 60
+	},
+	"definitions": {
+		"comparable": "The pane number and the budget measure the same workload, in the same unit, by the same method; a number taken by another method is never converted.",
+		"verdict": "within or fails compare the pane value with the budget's stop threshold and need 5 pane runs and a measured reference row; inconclusive names the missing fact; not-comparable gives the reason; pending-operator names the command the operator runs."
+	},
+	"inputs": {
+		"budgets_sha256": "2c69ff15902031f33da3fa53accd5b401dafd6a0089c4d43e4481018a925030d",
+		"pane_record_sha256": "f60ded14f3849af6ee185e517cdfb024cc2c27d7475eb09915190e5d7b0a0e2f"
+	},
+	"operator_command": "bun scripts/rebuild/83-budget-runtime.ts --work \"$(mktemp -d)\" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/74-pane-budget-comparison.ts && bun scripts/rebuild/75-phase1-decision.ts && bun scripts/rebuild/validate.ts",
+	"pane_provisional": true,
+	"set_digest": "fa90380317c7a2563caaf363a081b2d4a0f40f24a102d21122148ee333435ac0"
+}

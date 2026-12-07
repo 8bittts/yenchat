@@ -1251,6 +1251,41 @@
 			"id_prefix": "RWS",
 			"kind": "record",
 			"name": "guest-written-state"
+		},
+		{
+			"description": "One row per throwaway-pane measurement and per acceptance budget: whether the two measure the same workload in the same unit by the same method, the pane value, the reference value, the stop threshold and the verdict (scripts/rebuild/74-pane-budget-comparison.ts).",
+			"enums": {
+				"subject": [
+					"budget",
+					"pane-measurement"
+				],
+				"verdict": [
+					"fails",
+					"inconclusive",
+					"not-comparable",
+					"pending-operator",
+					"within"
+				]
+			},
+			"fields": [
+				"budget",
+				"comparable",
+				"direction",
+				"missing",
+				"operator_command",
+				"pane_measurement",
+				"pane_value",
+				"reason",
+				"reference_status",
+				"reference_value",
+				"stop_threshold",
+				"subject",
+				"verdict"
+			],
+			"file": "rows/pane-budget-comparison.jsonl",
+			"id_prefix": "PXD",
+			"kind": "record",
+			"name": "pane-budget-comparison"
 		}
 	]
 }

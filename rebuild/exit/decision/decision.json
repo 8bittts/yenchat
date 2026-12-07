@@ -1,0 +1,265 @@
+{
+	"capabilities": {
+		"counts": {
+			"not_working": 17,
+			"rows": 47,
+			"works": 30
+		},
+		"not_working": [
+			{
+				"assignments": [
+					"CAP-configuration",
+					"CAP-configuration.aliases",
+					"CAP-configuration.defaults",
+					"CAP-configuration.errors",
+					"CAP-configuration.keybindings",
+					"CAP-configuration.parsing",
+					"CAP-configuration.reload"
+				],
+				"id": "PAN-configuration",
+				"state": "missing"
+			},
+			{
+				"assignments": [
+					"CAP-renderer"
+				],
+				"id": "PAN-cursor",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-renderer"
+				],
+				"id": "PAN-dirty-tracking",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-renderer"
+				],
+				"id": "PAN-draw-cells",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-clipboard"
+				],
+				"id": "PAN-effect-clipboard-read",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-clipboard"
+				],
+				"id": "PAN-effect-clipboard-write",
+				"state": "partial"
+			},
+			{
+				"assignments": [],
+				"id": "PAN-effect-program-status",
+				"state": "partial"
+			},
+			{
+				"assignments": [],
+				"id": "PAN-effect-render-hold",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-font"
+				],
+				"id": "PAN-font",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-renderer"
+				],
+				"id": "PAN-images",
+				"state": "not-attempted"
+			},
+			{
+				"assignments": [
+					"CAP-input"
+				],
+				"id": "PAN-key-events",
+				"state": "missing"
+			},
+			{
+				"assignments": [
+					"CAP-keybinding"
+				],
+				"id": "PAN-keybindings",
+				"state": "missing"
+			},
+			{
+				"assignments": [
+					"CAP-pty-process"
+				],
+				"id": "PAN-pty-io",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-pty-process"
+				],
+				"id": "PAN-resize",
+				"state": "partial"
+			},
+			{
+				"assignments": [
+					"CAP-input"
+				],
+				"id": "PAN-selection-gesture",
+				"state": "not-attempted"
+			},
+			{
+				"assignments": [
+					"CAP-app-lifecycle",
+					"CAP-pty-process",
+					"CAP-renderer"
+				],
+				"id": "PAN-threading",
+				"state": "not-attempted"
+			},
+			{
+				"assignments": [
+					"CAP-windowing"
+				],
+				"id": "PAN-window",
+				"state": "missing"
+			}
+		],
+		"works": [
+			"PAN-build-info",
+			"PAN-colors",
+			"PAN-copy-text",
+			"PAN-effect-bell",
+			"PAN-effect-color-scheme",
+			"PAN-effect-desktop-notification",
+			"PAN-effect-device-attributes",
+			"PAN-effect-enquiry",
+			"PAN-effect-progress-report",
+			"PAN-effect-pwd",
+			"PAN-effect-reset",
+			"PAN-effect-resize-window",
+			"PAN-effect-semantic-prompt",
+			"PAN-effect-size",
+			"PAN-effect-title",
+			"PAN-effect-unknown-sequence",
+			"PAN-effect-write-pty",
+			"PAN-effect-xtversion",
+			"PAN-focus-encode",
+			"PAN-key-encode",
+			"PAN-mouse-encode",
+			"PAN-paste",
+			"PAN-pty-spawn",
+			"PAN-render-state",
+			"PAN-scrollback",
+			"PAN-search",
+			"PAN-selection",
+			"PAN-terminal-create",
+			"PAN-viewport-scroll",
+			"PAN-vt-parse"
+		]
+	},
+	"comparison": {
+		"by_verdict": {
+			"fails": 0,
+			"inconclusive": 0,
+			"not-comparable": 54,
+			"pending-operator": 6,
+			"within": 0
+		},
+		"fails": [],
+		"within": []
+	},
+	"definitions": {
+		"continue": "At least one pane-budget pair is comparable with a threshold, no comparable threshold fails, no row the rule reads is pending or inconclusive, and every pane capability that does not work has a capability assignment.",
+		"stop": "A comparable threshold fails and no row the rule reads is pending or inconclusive: the migration stops at the extracted host.",
+		"undecided": "A row the rule reads is pending or inconclusive, a pane capability that does not work has no assignment, or no pane-budget pair is comparable, so the rows cannot decide; undecided_by names each such row."
+	},
+	"inputs_sha256": {
+		"assignments": "b8ad82a46ea5e2f8d019fd9ffcb0f01933dfce146d78058aa808a2472e869ae6",
+		"capabilities": "a26a4d90d7ad9d6881e610598b419771252e9fe3e7eed5d602acb47c8825db9b",
+		"comparison": "fa90380317c7a2563caaf363a081b2d4a0f40f24a102d21122148ee333435ac0",
+		"pane": "f60ded14f3849af6ee185e517cdfb024cc2c27d7475eb09915190e5d7b0a0e2f",
+		"tradeoff": "e206fb47be695ce8d8ed8e5389a2196a7063df67902e23db5c2e29821441a9a9"
+	},
+	"operator": "This record states the evidence the rows give. The operator makes the release decision at the Phase 4 exit, and decides whether a Phase 1 exit may close while the rows leave the rule undecided.",
+	"outcome": "undecided",
+	"rule": "Stop at the extracted host when a threshold fails, and record the decision here.",
+	"stop_by": [],
+	"time_box": {
+		"box_minutes": 180,
+		"spent_minutes": 30,
+		"within": true
+	},
+	"tradeoff": {
+		"direct_vt_replaces_by_source": {
+			"maintained-component": 27610,
+			"yen-owned": 66943
+		},
+		"direct_vt_replaces_macos_lines": 94553,
+		"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.",
+		"evidence": "source-inspected",
+		"extracted_host_owned_lines": 97163,
+		"pane_facts": [
+			{
+				"capability": "CAP-renderer",
+				"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the fourth Phase 4 checkbox passing"
+			},
+			{
+				"capability": "CAP-font",
+				"settled_by": "PAN-font at works and the frame comparison failing when ligatures are disabled"
+			},
+			{
+				"capability": "CAP-accessibility",
+				"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the fourth Phase 4 checkbox"
+			},
+			{
+				"capability": "CAP-pty-process",
+				"settled_by": "PAN-threading and PAN-pty-io at works under Thread Sanitizer with two panes"
+			},
+			{
+				"capability": "CAP-input",
+				"settled_by": "PAN-key-events at works and the key matrix comparison"
+			}
+		],
+		"role": "context: the tradeoff counts code size, not a budget, so the rule does not read it as a threshold"
+	},
+	"undecided_by": [
+		{
+			"reason": "a reference budget is pending and needs the operator",
+			"rows": [
+				"PXD-budget.idle-cpu",
+				"PXD-budget.key-latency-send-key",
+				"PXD-budget.launch-first-window",
+				"PXD-budget.launch-open-to-window",
+				"PXD-budget.memory-after-workload",
+				"PXD-budget.scroll-throughput"
+			]
+		},
+		{
+			"reason": "a pane capability that does not work has no capability assignment",
+			"rows": [
+				"PAN-effect-program-status",
+				"PAN-effect-render-hold"
+			]
+		},
+		{
+			"reason": "no pane measurement is comparable with a budget, so no threshold can pass or fail",
+			"rows": [
+				"PXD-pane.clean-build-seconds",
+				"PXD-pane.executable-bytes",
+				"PXD-pane.headless-peak-rss-bytes",
+				"PXD-pane.headless-wall-seconds",
+				"PXD-pane.load-average-1m",
+				"PXD-pane.owned-code-lines",
+				"PXD-pane.print-10000-lines-per-second",
+				"PXD-pane.print-10000-seconds",
+				"PXD-pane.time-spent-minutes"
+			]
+		}
+	]
+}
