@@ -1813,6 +1813,41 @@
 			"id_prefix": "CPR",
 			"kind": "record",
 			"name": "candidate-parity"
+		},
+		{
+			"description": "One row per input that answers a question of the Phase 4 exit rule (correctness and coverage, maintenance work, budgets): the record field that gives its state, met, not-met or pending, what a pending row needs and who can do it (scripts/rebuild/97-phase4-exit.ts).",
+			"enums": {
+				"question": [
+					"budgets",
+					"coverage",
+					"maintenance"
+				],
+				"state": [
+					"met",
+					"not-met",
+					"pending"
+				],
+				"who": [
+					"agent",
+					"none",
+					"operator",
+					"person"
+				]
+			},
+			"fields": [
+				"field",
+				"input",
+				"needs",
+				"question",
+				"record",
+				"state",
+				"value",
+				"who"
+			],
+			"file": "rows/phase4-exit.jsonl",
+			"id_prefix": "PFE",
+			"kind": "record",
+			"name": "phase4-exit"
 		}
 	]
 }
