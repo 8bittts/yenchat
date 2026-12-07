@@ -133,7 +133,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
   The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
-  The offline rebuild from the dependency tarball and the version comparison at app start are pending `OFD` rows.
+  The offline rebuild from the dependency tarball passes with the network denied; the version comparison at app start is a pending `OFD` row.
   Every generated-tree predicate found by `11-gate-predicates.ts` has a `GTP` row, including paths relative to `yen-terminal/` and the mirror; a predicate whose path is absent never passes or skips silently.
   A `fails` or `fails-unless-opt-out` row fails at the predicate, or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
   A `guarded` row names the later check that fails instead, often a `GHOSTTY_REQUIRED_PATHS` entry; an `absence-required` row fails when a retired path is present; `records`, `skips-recorded`, `not-a-gate` and `not-tree` rows state why the predicate is not a pass.

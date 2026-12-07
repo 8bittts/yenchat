@@ -622,7 +622,7 @@ The record lists each file's name, size, digest, role and signature, the license
 The XCFramework and the documentation zip carry no license file; the record lists them in `archives_without_license`, and the licenses come from the source tarball.
 The version probe compiles `32-vt-build-info.ts`'s C probe against the macOS slice and fails when `GHOSTTY_VT_VERSION` in the header differs from the version the linked library reports.
 The same comparison at app start waits for the candidate app; its `OFD` row is pending.
-The offline rebuild from the dependency tarball needs a Zig build in the clean roots; its `OFD` row is pending.
+The offline rebuild from the dependency tarball passes with the network denied ([Clean-root builds and maps](#clean-root-builds-and-maps)).
 `tests/203` repeats every negative control on a fixture release signed with throwaway keys, with no network.
 
 `11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
@@ -1213,9 +1213,17 @@ The manifest names the engine archive, the zmx archive, the release record, ever
 A root is `<work>/root-<letter>` with a marker file, its own `HOME`, `CFFIXED_USER_HOME`, `TMPDIR`, Zig caches and output folder, and an `xcodebuild` shim that pins `HOME`, so DerivedData, the Swift package cache and Xcode's caches stay inside it.
 The source is a shallow fetch of the app commit; the mirror comes from the engine archive through the same overlay and version-sync steps a vendor update runs; `build-release.sh --build-only --skip-vendor` builds the app, and zmx builds the way `48-vendor-zmx.sh` does, inside the root.
 The record lists each step's marker and product digest, the toolchain versions, and environment names only.
-The operator's DerivedData, Zig cache, Swift package cache and configuration, Xcode caches, the canonical mirror and vendored tools, and the worktree mirror are listed before and after.
-A file written there during the build that holds the root's path fails the run; another change is recorded with its counts, because other work on a shared Mac writes the Zig cache too.
-The per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`) follows neither `HOME` nor `TMPDIR`: a build changes its `com.apple.DeveloperTools`, `com.apple.dt.AssetCatalogAgent-AssetRuntime` and `org.llvm.clang` folders, and none of the files it writes there holds the root's path.
+Before the app builds, the builder asks the tools where they keep their files under the root's environment, and fails when one answers outside the root.
+- `xcodebuild -showBuildSettings` must name `HOME` and every build, object, temporary and sandbox folder inside the root.
+- Xcode's own caches (`CACHE_ROOT`, the SDK stat cache and the compilation-cache store) must be inside the per-user cache folder, the one folder `HOME` and `TMPDIR` do not move (`getconf DARWIN_USER_CACHE_DIR`).
+- The compilation cache must be off, explicit modules on (so the module cache is in the build folder), and `DEPLOYMENT_LOCATION` off (so `DSTROOT`, a fixed `/tmp` path, is never written).
+- `zig env` must name a global cache inside the root under the release build's `ZIG_GLOBAL_CACHE_DIR`, under the root's home, and under the zmx build's setting.
+- The Swift package manager's links in the root's home must point inside the root.
+The record keeps these answers with the root and the per-user folder replaced by labels.
+The operator's DerivedData, Zig cache, Swift package cache and configuration, Xcode caches, the canonical mirror and vendored tools, and the worktree mirror are also listed before and after, as counts.
+On a shared Mac other sessions write those caches, so a changed entry is judged by content, not by time: a file written there during the build that holds the root's path fails the run.
+Rerunning the engine fetch under the root's environment left the operator's Zig cache unchanged, while another session's test run changed it during the same build.
+The per-user cache folder receives Xcode's changes to its `com.apple.DeveloperTools`, `com.apple.dt.AssetCatalogAgent-AssetRuntime` and `org.llvm.clang` folders, and none of the files written there holds the root's path.
 `--remove` deletes a root only when it is a folder directly in `--work` that holds its marker, because the Trash does not return disk.
 One root needs about 5.7 GB at its largest, and the builder requires the 10 GiB floor plus 6 GiB free before it starts.
 

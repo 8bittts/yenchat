@@ -9,9 +9,9 @@
 		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script."
 	],
 	"disk": {
-		"free_after_kb": 31662228,
-		"free_before_kb": 36005828,
-		"root_kb": 5660096
+		"free_after_kb": 27175792,
+		"free_before_kb": 31736960,
+		"root_kb": 5660140
 	},
 	"env_names": [
 		"CFFIXED_USER_HOME",
@@ -124,23 +124,23 @@
 		},
 		{
 			"added": 0,
-			"changed": 5,
+			"changed": 3,
 			"entries_after": 633,
 			"entries_before": 633,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
-				"clang",
 				"com.apple.DeveloperTools",
 				"com.apple.dt.AssetCatalogAgent-AssetRuntime",
 				"org.llvm.clang"
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 58
+			"written_files": 6
 		}
 	],
 	"isolation_failures": [],
+	"isolation_rule": "tool_locations is the positive evidence: each tool names its folders inside the root, or Xcode's own caches inside the per-user cache folder. The operator's caches are listed before and after as counts; on a shared Mac other sessions write them, so a changed entry is judged by content: a file written during the build that holds the root's path fails the run.",
 	"name": "b",
 	"steps": [
 		{
@@ -162,6 +162,12 @@
 			"step": "mirror"
 		},
 		{
+			"marker": "every tool location is inside the root or the per-user cache folder",
+			"product": null,
+			"sha256": null,
+			"step": "tool-locations"
+		},
+		{
 			"marker": "exit=0",
 			"product": null,
 			"sha256": null,
@@ -170,7 +176,7 @@
 		{
 			"marker": "BUILD COMPLETE (build-only)",
 			"product": "src/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
-			"sha256": "aec835798925f4c5b613e3c07c4216b983cdbcc287529d7ef7b992b6726a1d68",
+			"sha256": "6921f41db9a685134829451818101d2b510731026b80aaa0bdf5e822f3f20ec5",
 			"step": "app-build"
 		},
 		{
@@ -192,6 +198,41 @@
 			"step": "zmx-build"
 		}
 	],
+	"tool_locations": {
+		"swiftpm_links": {
+			"cache": "<root home>/Library/Caches/org.swift.swiftpm",
+			"configuration": "<root home>/Library/org.swift.swiftpm/configuration",
+			"security": "<root home>/Library/org.swift.swiftpm/security"
+		},
+		"xcode_root_settings": {
+			"BUILD_DIR": "<root>/src/yen-terminal/ghostty/macos/build",
+			"BUILD_ROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"CONFIGURATION_BUILD_DIR": "<root>/src/yen-terminal/ghostty/macos/build/ReleaseLocal",
+			"HOME": "<root home>",
+			"OBJROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"PROJECT_TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build",
+			"SYMROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"TARGET_TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build/ReleaseLocal/YEN.build",
+			"TEMP_DIR": "<root>/src/yen-terminal/ghostty/macos/build/YEN.build/ReleaseLocal/YEN.build",
+			"TEMP_ROOT": "<root>/src/yen-terminal/ghostty/macos/build",
+			"TEMP_SANDBOX_DIR": "<root>/src/yen-terminal/ghostty/macos/build/TemporaryTaskSandboxes"
+		},
+		"xcode_switches": {
+			"COMPILATION_CACHE_ENABLE_CACHING": null,
+			"DEPLOYMENT_LOCATION": "NO",
+			"SWIFT_ENABLE_EXPLICIT_MODULES": "YES"
+		},
+		"xcode_user_cache_settings": {
+			"CACHE_ROOT": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode",
+			"COMPILATION_CACHE_CAS_PATH": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode/CompilationCache.noindex",
+			"SDK_STAT_CACHE_DIR": "<per-user cache>/com.apple.DeveloperTools/27.2-27B52/Xcode"
+		},
+		"zig_global_cache": {
+			"build-release": "<root>/src/yen-terminal/ghostty/.yen-zig-global-cache",
+			"home": "<root home>/.cache/zig",
+			"zmx": "<root>/zmx/zig-global-cache"
+		}
+	},
 	"toolchain": {
 		"sdk_build": "26B118",
 		"sdk_version": "27.2",

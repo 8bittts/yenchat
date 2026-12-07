@@ -22,10 +22,14 @@
 //     Removes <work>/root-<name> only when it is a folder holding the marker.
 // Prints RAN|clean-root|name=<n> steps=<n> inputs=<n> isolation_failures=0 ..., or FAIL and exit 1.
 
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
+	readlinkSync,
 	realpathSync,
 	rmSync,
 	writeFileSync,
@@ -50,12 +54,16 @@ import {
 	type ProvidedInput,
 	type ReferencePins,
 	type RootLayout,
+	recordableLocations,
 	recordableName,
 	removeRoot,
 	rootEnv,
 	rootIn,
 	rootLocationFindings,
+	type ToolLocations,
+	toolLocationFindings,
 	watchedLocations,
+	zigGlobalCache,
 } from "./lib/build-root";
 import {
 	DISK_FLOOR_KB,
@@ -330,6 +338,91 @@ echo "MIRROR_READY"
 `;
 
 /** The mirror as a vendor update leaves it: extract, strip agent files, overlays, version stamp. */
+/** Run a tool under the root's environment and return its output, or throw. */
+function toolOutput(
+	cmd: string,
+	args: string[],
+	cwd: string,
+	env: NodeJS.ProcessEnv,
+): string {
+	const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" });
+	if (r.status !== 0)
+		throw new Error(`${cmd} ${args[0] ?? ""} exited ${r.status}`);
+	return r.stdout ?? "";
+}
+
+/**
+ * Ask the tools where they keep their files under the root's environment,
+ * and fail when any of them answers outside the root (or, for Xcode's own
+ * caches, outside the per-user cache folder).
+ */
+function toolLocations(ctx: Ctx): ToolLocations {
+	const { env, layout } = ctx;
+	const engine = join(layout.src, "yen-terminal/ghostty");
+	const settings = (
+		JSON.parse(
+			toolOutput(
+				"xcodebuild",
+				[
+					"-target",
+					"YEN",
+					"-configuration",
+					"ReleaseLocal",
+					"-arch",
+					"arm64",
+					"-showBuildSettings",
+					"-json",
+				],
+				join(engine, "macos"),
+				env,
+			),
+		) as { buildSettings: Record<string, string> }[]
+	)[0]?.buildSettings;
+	if (!settings) throw new Error("xcodebuild printed no build settings");
+	const zigCwd = join(layout.src, "yen-terminal");
+	const zigEnv = (extra: Record<string, string>) => {
+		const dir = zigGlobalCache(
+			toolOutput("zig", ["env"], zigCwd, { ...env, ...extra }),
+		);
+		if (!dir) throw new Error("zig env printed no global_cache_dir");
+		// zig env prints the folder relative to where it ran.
+		return resolve(zigCwd, dir);
+	};
+	const swiftpm = join(layout.home, ".swiftpm");
+	const links = existsSync(swiftpm)
+		? Object.fromEntries(
+				readdirSync(swiftpm)
+					.filter((n) => lstatSync(join(swiftpm, n)).isSymbolicLink())
+					.map((n) => [n, readlinkSync(join(swiftpm, n))]),
+			)
+		: {};
+	const t: ToolLocations = {
+		settings,
+		zig: {
+			"build-release": zigEnv(zigCache(ctx, "engine-fetch")),
+			home: zigEnv({}),
+			zmx: zigEnv(zigCache(ctx, "zmx-build")),
+		},
+		swiftpm: links,
+		user_cache: toolOutput(
+			"/usr/bin/getconf",
+			["DARWIN_USER_CACHE_DIR"],
+			layout.root,
+			env,
+		).trim(),
+	};
+	const findings = toolLocationFindings(t, layout.root);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+	ctx.steps.push({
+		step: "tool-locations",
+		marker:
+			"every tool location is inside the root or the per-user cache folder",
+		product: null,
+		sha256: null,
+	});
+	return t;
+}
+
 function generateMirror(ctx: Ctx): void {
 	const script = join(ctx.layout.root, "mirror-steps.sh");
 	writeFileSync(script, NEUTRALIZE);
@@ -609,6 +702,7 @@ function main(): void {
 	fetchSource(ctx);
 	placeInputs(ctx);
 	generateMirror(ctx);
+	const locations = toolLocations(ctx);
 	buildApp(ctx);
 	buildZmx(ctx);
 	collectOutputs(ctx);
@@ -644,9 +738,12 @@ function main(): void {
 			root_kb: rootKb,
 		},
 		env_names: [...ENV_NAMES],
+		tool_locations: recordableLocations(locations, layout.root),
 		evidence: "executed",
 		isolation,
 		isolation_failures: failures,
+		isolation_rule:
+			"tool_locations is the positive evidence: each tool names its folders inside the root, or Xcode's own caches inside the per-user cache folder. The operator's caches are listed before and after as counts; on a shared Mac other sessions write them, so a changed entry is judged by content: a file written during the build that holds the root's path fails the run.",
 		name,
 		steps: ctx.steps,
 		toolchain,

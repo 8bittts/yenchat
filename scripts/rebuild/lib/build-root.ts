@@ -20,7 +20,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
+import { type Row, sha256 } from "../../lib/rebuild-data";
 
 export const BUILD_DIR = "rebuild/build";
 export const DECLARED_INPUTS = `${BUILD_DIR}/declared-inputs.json`;
@@ -555,4 +555,137 @@ export function recordableName(name: string, rule: NameRule): boolean {
 	if (rule === "tool") return TOOL_FOLDER.test(name);
 	if (rule === "yen") return /^YEN-[a-z]+$/.test(name);
 	return /^[\w.-]+$/.test(name);
+}
+
+// ---------------------------------------------------------------- tool locations
+
+/** Xcode settings that name a folder the build writes, which must resolve inside the root. */
+export const ROOT_SETTINGS = [
+	"HOME",
+	"BUILD_DIR",
+	"BUILD_ROOT",
+	"OBJROOT",
+	"SYMROOT",
+	"PROJECT_TEMP_DIR",
+	"TEMP_ROOT",
+	"TEMP_DIR",
+	"CONFIGURATION_BUILD_DIR",
+	"TARGET_TEMP_DIR",
+	"TEMP_SANDBOX_DIR",
+] as const;
+
+/** Xcode settings that name Xcode's own caches, which live in the per-user cache folder. */
+export const USER_CACHE_SETTINGS = [
+	"CACHE_ROOT",
+	"SDK_STAT_CACHE_DIR",
+	"COMPILATION_CACHE_CAS_PATH",
+] as const;
+
+export interface ToolLocations {
+	/** Xcode build settings of the app target under the root's environment. */
+	settings: Record<string, string>;
+	/** global_cache_dir as `zig env` prints it, per environment label. */
+	zig: Record<string, string>;
+	/** Symlinks the Swift package manager made in the root's home, by name. */
+	swiftpm: Record<string, string>;
+	/** `getconf DARWIN_USER_CACHE_DIR` under the root's environment. */
+	user_cache: string;
+}
+
+function within(path: string, dir: string): boolean {
+	const norm = (p: string) => p.replace(/^\/private(?=\/(tmp|var)\/)/, "");
+	const rel = relative(norm(dir), norm(path));
+	return rel === "" || (!rel.startsWith("..") && !rel.startsWith(sep));
+}
+
+/** The zig env field that names the global cache folder. */
+export function zigGlobalCache(envText: string): string | null {
+	return /\.global_cache_dir\s*=\s*"([^"]+)"/.exec(envText)?.[1] ?? null;
+}
+
+/**
+ * Where the tools say they keep their files, against the root: every build
+ * folder, HOME, each Zig global cache and each Swift package link resolves
+ * inside the root; Xcode's own caches resolve inside the per-user cache
+ * folder, the one folder HOME and TMPDIR do not move; the compilation cache
+ * is off, explicit modules are on (so the module cache is in the build
+ * folder), and DSTROOT is not a deployment location.
+ */
+export function toolLocationFindings(t: ToolLocations, root: string): string[] {
+	return [...xcodeFindings(t, root), ...zigAndPackageFindings(t, root)];
+}
+
+function xcodeFindings(t: ToolLocations, root: string): string[] {
+	const s = t.settings;
+	const out: string[] = ROOT_SETTINGS.flatMap((key) => {
+		const v = s[key];
+		if (v === undefined) return [`Xcode names no ${key}`];
+		return within(v, root) ? [] : [`Xcode ${key} is outside the root`];
+	});
+	for (const key of USER_CACHE_SETTINGS) {
+		const v = s[key];
+		if (v !== undefined && !within(v, t.user_cache))
+			out.push(`Xcode ${key} is outside the per-user cache folder`);
+	}
+	if (s.COMPILATION_CACHE_ENABLE_CACHING === "YES")
+		out.push("the compilation cache is on, and its store is outside the root");
+	const implicitOutside =
+		s.SWIFT_ENABLE_EXPLICIT_MODULES !== "YES" &&
+		!within(s.MODULE_CACHE_DIR ?? "/", root);
+	if (implicitOutside)
+		out.push("implicit modules use a module cache outside the root");
+	if (s.DEPLOYMENT_LOCATION !== "NO")
+		out.push("DSTROOT is a deployment location outside the root");
+	return out;
+}
+
+function zigAndPackageFindings(t: ToolLocations, root: string): string[] {
+	const out: string[] = [];
+	if (Object.keys(t.zig).length === 0) out.push("zig env was not read");
+	for (const [label, dir] of Object.entries(t.zig))
+		if (!within(dir, root))
+			out.push(`zig global cache (${label}) is outside the root`);
+	if (Object.keys(t.swiftpm).length === 0)
+		out.push("the Swift package manager made no link in the root's home");
+	for (const [name, target] of Object.entries(t.swiftpm))
+		if (!within(target, root))
+			out.push(`swiftpm ${name} links outside the root`);
+	return out;
+}
+
+/** The locations with the root and the per-user folder replaced by labels, for a committed record. */
+export function recordableLocations(t: ToolLocations, root: string): Row {
+	const strip = (p: string) => p.replace(/^\/private(?=\/(tmp|var)\/)/, "");
+	const under = (v: string, dir: string, name: string) =>
+		`<${name}>/${relative(strip(dir), strip(v))}`.replace(/\/$/, "");
+	// The root's home is labeled on its own: "<root>/home/x" reads as a home path.
+	const label = (v: string) => {
+		const home = join(root, "home");
+		if (within(v, home)) return under(v, home, "root home");
+		if (within(v, root)) return under(v, root, "root");
+		if (within(v, t.user_cache))
+			return under(v, t.user_cache, "per-user cache");
+		return "<outside>";
+	};
+	const s = t.settings;
+	const pick = (keys: readonly string[]) =>
+		Object.fromEntries(
+			keys
+				.filter((k) => s[k] !== undefined)
+				.map((k) => [k, label(s[k] as string)]),
+		);
+	const relabel = (o: Record<string, string>) =>
+		Object.fromEntries(Object.entries(o).map(([k, v]) => [k, label(v)]));
+	return {
+		swiftpm_links: relabel(t.swiftpm),
+		xcode_root_settings: pick(ROOT_SETTINGS),
+		xcode_switches: {
+			COMPILATION_CACHE_ENABLE_CACHING:
+				s.COMPILATION_CACHE_ENABLE_CACHING ?? null,
+			DEPLOYMENT_LOCATION: s.DEPLOYMENT_LOCATION ?? null,
+			SWIFT_ENABLE_EXPLICIT_MODULES: s.SWIFT_ENABLE_EXPLICIT_MODULES ?? null,
+		},
+		xcode_user_cache_settings: pick(USER_CACHE_SETTINGS),
+		zig_global_cache: relabel(t.zig),
+	};
 }
