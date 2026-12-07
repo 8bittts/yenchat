@@ -1176,7 +1176,7 @@ What the runs show:
 - 1.313 with the committed CLI and the default transient tab sidebar opens no dialog and logs no install request in 90 seconds, with the pane in the home folder or in a `.git` folder (`rebuild/guest/probes/gs-app-home.json`, `gs-app-repo.json`): the hidden panel runs no git.
   With the docked tab sidebar it opens the dialog within about 6 seconds in either folder, and the log names six install requests from `git` whose parent is the app, one per sidebar refresh of 15 seconds (`gs-app-home-sidebar.json`, `gs-app-repo-sidebar.json`) ([BDF-app.sidebar-git-developer-tools-dialog](#phase-1-exit-records)).
   The `/usr/bin/git` shim alone opens it in 0.1 seconds (`gs-git.json`), and `/usr/bin/true` never (`gs-control.json`).
-  The file tests of `DeveloperToolAvailability`, which main runs before the app starts git, answer no git in the guest and open no dialog (`gs-git-file-test.json`).
+  The file tests of `DeveloperToolAvailability`, which `GitDrawerShellClient.run` makes before it starts git, answer no git in the guest and open no dialog (`gs-git-file-test.json`).
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
 - The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
 

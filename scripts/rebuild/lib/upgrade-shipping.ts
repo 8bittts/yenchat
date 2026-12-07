@@ -57,6 +57,9 @@ const NOTICE_TEXT =
 const IDE_DETECT_SAME_RESULT =
 	"Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.";
 
+const GIT_AVAILABILITY_CHECK =
+	"Tests files for a real git before GitDrawerShellClient starts /usr/bin/git, so the tab sidebar and the split labels start no developer-tools shim; it reads and writes no persisted state, config or session data, so no upgrade contract moves.";
+
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
 	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
@@ -77,6 +80,14 @@ export const DECISIONS: Record<string, Decision> = {
 	"9f1e6536fa71f1cacb969b6db6af9225ca6e812a": {
 		upg: [],
 		reason: IDE_DETECT_SAME_RESULT,
+	},
+	a28f30d58b48c17f6b76983a510db0fc19f3aba7: {
+		upg: [],
+		reason: GIT_AVAILABILITY_CHECK,
+	},
+	"81388719fe327845e2ac0a364ebb1e2a60aabb33": {
+		upg: [],
+		reason: GIT_AVAILABILITY_CHECK,
 	},
 };
 

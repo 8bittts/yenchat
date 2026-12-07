@@ -132,9 +132,30 @@
 			"reason": "Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.",
 			"subject": "List folders with find in the first-prompt project scan",
 			"upg": []
+		},
+		{
+			"commit": "a28f30d58b48c17f6b76983a510db0fc19f3aba7",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/DeveloperToolAvailability.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift"
+			],
+			"reason": "Tests files for a real git before GitDrawerShellClient starts /usr/bin/git, so the tab sidebar and the split labels start no developer-tools shim; it reads and writes no persisted state, config or session data, so no upgrade contract moves.",
+			"subject": "Check for a real git before the app runs one on its own",
+			"upg": []
+		},
+		{
+			"commit": "81388719fe327845e2ac0a364ebb1e2a60aabb33",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/DeveloperToolAvailability.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift"
+			],
+			"reason": "Tests files for a real git before GitDrawerShellClient starts /usr/bin/git, so the tab sidebar and the split labels start no developer-tools shim; it reads and writes no persisted state, config or session data, so no upgrade contract moves.",
+			"subject": "Keep the git availability check in the client's file",
+			"upg": []
 		}
 	],
-	"count": 14,
+	"count": 16,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
