@@ -5,7 +5,14 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	machinePrivacyContext,
@@ -963,5 +970,131 @@ describe("record rules", () => {
 				state(r, "reference", "modes-left-set").modes["?2004"] = 0;
 			}),
 		).toContain("reference: mode ?2004 has one value in every stream");
+	});
+});
+
+describe("a core that crashes on a stream", () => {
+	/** A record in which the candidate crashes on `stream` at every chunking, as a panic in the library does. */
+	const crashed = (
+		stream: string,
+		chunkings = CHUNKINGS.map((c) => c.name),
+	) => {
+		const rec = record();
+		const run = rec.cores.candidate[stream] as CoreRun;
+		for (const c of chunkings) {
+			run.exits[c] = 133;
+			run.digests[c] = null;
+			run.crashes = { ...run.crashes, [c]: "SIGTRAP: panic: planted failure" };
+			delete run.differing[c];
+		}
+		if (chunkings.includes("whole")) run.state = null;
+		return rec;
+	};
+	const planted = {
+		id: "planted-crash",
+		streams: ["tabs"],
+		kinds: ["exit" as const],
+		differences: 1,
+		source: "VTC-9f5ca91112c9",
+		explanation: "planted",
+	};
+
+	test("the run records the signal and the panic line of each chunking and goes on to the next stream", async () => {
+		const { replayCore } = await import("../scripts/rebuild/lib/replay-run");
+		const dir = mkdtempSync(join(tmpdir(), "yen-replay-crash-"));
+		try {
+			const state = {
+				...fixture(),
+				rows: [{ f: [0, 0, 0], c: [[0, "a", 0, 0, -1, 0, 0, null]] }],
+				palette_default: "",
+				pen: 0,
+				styles: [],
+				links: [],
+				replies: "",
+				events: "",
+			};
+			const driver = join(dir, "driver");
+			writeFileSync(
+				driver,
+				`#!/bin/sh\ncase "$2" in *-boom-*) echo 'panic: planted failure' >&2; kill -TRAP $$ ;; esac\ncat <<'JSON'\n${JSON.stringify(state)}\nJSON\n`,
+			);
+			chmodSync(driver, 0o755);
+			const streams = [
+				{ name: "boom", covers: [], cols: 4, rows: 2, ops: [] },
+				{ name: "after", covers: [], cols: 4, rows: 2, ops: [] },
+			];
+			const out = replayCore(driver, dir, "candidate", streams);
+			const boom = out.boom as CoreRun;
+			for (const c of CHUNKINGS) {
+				expect(boom.exits[c.name]).toBe(133);
+				expect(boom.digests[c.name]).toBeNull();
+				expect(boom.crashes?.[c.name]).toBe("SIGTRAP: panic: planted failure");
+			}
+			expect(boom.state).toBeNull();
+			const after = out.after as CoreRun;
+			expect(Object.values(after.exits)).toEqual(CHUNKINGS.map(() => 0));
+			expect(after.crashes ?? {}).toEqual({});
+			expect(after.state?.rows[0]?.c[0]?.[1]).toBe("a");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("a crash at every chunking that a cause names is a judged result, and the exit row fails", () => {
+		const rec = crashed("tabs");
+		const result = analyze(rec, [...CAUSES, planted], currentBindings(ROOT));
+		expect(result.problems).toEqual([]);
+		const row = result.rows.find((r) => r.id === "VRP-tabs");
+		expect(row?.cross_core).toBe("differs");
+		expect(row?.differences).toEqual(["tabs|whole|exit|driver"]);
+		expect(row?.causes).toEqual(["planted-crash"]);
+		expect(row?.crashes).toEqual([
+			`candidate: SIGTRAP: panic: planted failure at ${CHUNKINGS.length} of ${CHUNKINGS.length} chunkings`,
+		]);
+		const exit = result.openRows.find(
+			(r) => r.id === "VRO-exit-status-library",
+		);
+		expect(exit?.status).toBe("fail");
+		expect(String(exit?.result)).toContain("candidate|tabs|whole|133");
+	});
+
+	test("a crash no cause names is refused", () => {
+		const found = analyze(
+			crashed("tabs"),
+			CAUSES,
+			currentBindings(ROOT),
+		).problems;
+		expect(found).toContain("no cause for tabs|whole|exit|driver");
+		expect(found).toContain(
+			"VRO-exit-status-library: candidate|tabs|whole|133 is not a crash a cause judges",
+		);
+	});
+
+	test("a crash at some chunkings only differs inside the core", () => {
+		const found = analyze(
+			crashed("tabs", ["byte", "random-1"]),
+			[...CAUSES, planted],
+			currentBindings(ROOT),
+		).problems;
+		expect(found).toContain("within one core: candidate|tabs|byte|exit|133");
+		expect(found).toContain(
+			"within one core: candidate|tabs|random-1|exit|133",
+		);
+	});
+
+	test("two chunkings that crash with another message differ inside the core", () => {
+		const rec = crashed("tabs");
+		(rec.cores.candidate.tabs as CoreRun).crashes = {
+			...(rec.cores.candidate.tabs as CoreRun).crashes,
+			"fixed-7": "SIGABRT: panic: another failure",
+		};
+		const found = analyze(
+			rec,
+			[...CAUSES, planted],
+			currentBindings(ROOT),
+		).problems;
+		expect(found).toContain(
+			"within one core: candidate|tabs|fixed-7|crash|SIGABRT: panic: another failure",
+		);
 	});
 });
