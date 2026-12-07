@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -14,6 +15,7 @@ import {
 	canonicalJson,
 	canonicalJsonl,
 	type Finding,
+	gitBaseReader,
 	type PrivacyContext,
 	privacyContextFrom,
 	type Row,
@@ -376,6 +378,97 @@ describe("rebuild data validator", () => {
 		expect(findings).toEqual([]);
 		expect(sets.size).toBeGreaterThan(0);
 		for (const rows of sets.values()) expect(rows.length).toBeGreaterThan(0);
+	});
+});
+
+describe("the base reader of the privacy check", () => {
+	/** A checkout whose `origin/main` holds `files`, with one commit on top. */
+	function checkout(files: Record<string, string>): string {
+		const root = mkdtempSync(join(tmpdir(), "yen-190-base-"));
+		temps.push(root);
+		const run = (args: string[]) => {
+			const who = { NAME: "Test", EMAIL: "test@example.invalid" };
+			const result = spawnSync("git", args, {
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					...process.env,
+					GIT_AUTHOR_NAME: who.NAME,
+					GIT_AUTHOR_EMAIL: who.EMAIL,
+					GIT_COMMITTER_NAME: who.NAME,
+					GIT_COMMITTER_EMAIL: who.EMAIL,
+				},
+			});
+			if (result.status !== 0) throw new Error(result.stderr);
+		};
+		run(["init", "-q"]);
+		mkdirSync(join(root, "rebuild", "sub"), { recursive: true });
+		for (const [path, text] of Object.entries(files))
+			writeFileSync(join(root, path), text);
+		run(["add", "-A"]);
+		run(["commit", "-q", "--no-verify", "-m", "base"]);
+		run(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+		writeFileSync(join(root, "rebuild/a.json"), "changed\n");
+		writeFileSync(join(root, "rebuild/new.json"), "new\n");
+		run(["add", "-A"]);
+		run(["commit", "-q", "--no-verify", "-m", "work"]);
+		return root;
+	}
+	const FILES = {
+		"rebuild/a.json": "one\ntwo\n",
+		"rebuild/empty.json": "",
+		"rebuild/sub/é name.txt": "naïve …\nno newline at the end",
+		"rebuild/z.json": "last\n",
+	};
+
+	test("gives each file as it was where the checkout left origin/main", () => {
+		const read = gitBaseReader(checkout(FILES));
+		for (const [path, text] of Object.entries(FILES))
+			expect(read(path)).toBe(text);
+		expect(read("rebuild/new.json")).toBeNull();
+	});
+
+	test("reads every file as absent with no origin/main and below the top of a checkout", () => {
+		const root = checkout(FILES);
+		expect(gitBaseReader(join(root, "rebuild"))("a.json")).toBeNull();
+		spawnSync("git", ["update-ref", "-d", "refs/remotes/origin/main"], {
+			cwd: root,
+		});
+		expect(gitBaseReader(root)("rebuild/a.json")).toBeNull();
+	});
+
+	test("starts no git process per file", () => {
+		const calls = (count: number) => {
+			const files = Object.fromEntries(
+				Array.from({ length: count }, (_, i) => [
+					`rebuild/f${i}.json`,
+					`${i}\n`,
+				]),
+			);
+			const root = checkout(files);
+			const bin = mkdtempSync(join(tmpdir(), "yen-190-bin-"));
+			temps.push(bin);
+			const log = join(bin, "log");
+			writeFileSync(log, "");
+			writeFileSync(
+				join(bin, "git"),
+				`#!/bin/sh\necho call >> "${log}"\nexec /usr/bin/git "$@"\n`,
+			);
+			chmodSync(join(bin, "git"), 0o755);
+			const path = process.env.PATH;
+			process.env.PATH = `${bin}:${path}`;
+			try {
+				const read = gitBaseReader(root);
+				for (const [name, text] of Object.entries(files))
+					expect(read(name)).toBe(text);
+			} finally {
+				process.env.PATH = path;
+			}
+			return readFileSync(log, "utf8").split("\n").length - 1;
+		};
+		const few = calls(2);
+		expect(few).toBeGreaterThan(0);
+		expect(calls(12)).toBe(few);
 	});
 });
 
