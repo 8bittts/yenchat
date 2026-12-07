@@ -1461,7 +1461,7 @@ bun scripts/rebuild/77-vt-update-rehearsal.ts --check
 The tracked host is the app's Xcode project as a tracked file: it builds YEN from tracked sources with no overlay step and links the pinned engine artifact without rebuilding it.
 The reference pipeline (`apply-overlays.sh`, the overlay phases, the patch plan and the release scripts) keeps producing every public release until cutover; the host is a candidate and ships nothing.
 
-### Layout
+### Host layout
 
 | Path | Content | Written by |
 |------|---------|------------|
@@ -1682,7 +1682,7 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 | `engine-share-resources`, `terminfo` | Resources phase folders `../zig-out/share/<name>` | The same folders, read from the engine artifact |
 | `locales`, `shell-integration`, `themes` | The `share` folders, then `06-locales.sh:19`, `05-shell-integration.sh:30` and `01-themes.sh:207` | The same folders, then the same driver |
 | `cli-resources`, `bundled-tools`, `file-browser`, `notices`, `thumbnailers` | `02-cli-resources.sh`, `03-binaries.sh`, `04-yazi.sh` | The same driver through the view; the view holds each thumbnailer folder as a real folder of links, so `build.sh` writes its binary into the build folder, never into the checkout |
-| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:79` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Layout](#layout)) |
+| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:79` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Host layout](#host-layout)) |
 | `code-signing` | `03-sign.sh` with the Developer ID identity | Xcode's ad-hoc signature; the Developer ID signing is release-only |
 | `dmg`, `notarization`, `sparkle-update-feed` | `04-dmg.sh`, `05-metadata.sh`, `07-appcast.sh` | Release-only; not in the host build |
 | `arch-gate`, `fingerprint-gate` | Release gates on the built product | Release gates; the host bundle passes the required-resources gate (`57`) |
@@ -1779,7 +1779,8 @@ A shipping fix that adds a YEN-owned file must therefore be admitted before the 
 
 `_docs/01-architecture.md`, `_docs/05-infrastructure.md` and `_docs/09-quality.md` describe the line that ships and cite this document where a reader needs a tracked host fact.
 `CITES` in `scripts/rebuild/lib/host-exit-docs.ts` names each citing sentence by a phrase it holds and the anchor it links.
-`58 --check` fails when one of those sentences is gone, when one of the three docs cites an anchor this document lacks, when a rebuild path, bare rebuild script name or relative link they name is not in the tree, and when a clause that names the tracked host says it ships, produces a public release or is authoritative without a negation.
+`58 --check` fails when one of those sentences is gone, when one of the three docs cites an anchor this document lacks or a heading it has more than once, when a rebuild path, bare rebuild script name or relative link they name is not in the tree, and when a clause that names the tracked host says, without a negation, that it ships, builds or produces a release, is the release pipeline, replaces the release scripts or is authoritative.
+The ships rule matches a fixed list of wordings, so it does not catch every way to say it.
 `tests/227-rebuild-host-docs.test.ts` breaks a copy of the committed docs once per rule and requires each break to fail.
 The public pages (`README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the `/#guide` manual and the privacy and terms pages) state nothing about the tracked host, and the row does not check them.
 The gates half of the row is the run of the `AGENTS.md` gates at the tip of the branch that aligned the docs; the row names that run and does not repeat it.

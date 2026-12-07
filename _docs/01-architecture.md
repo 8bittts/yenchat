@@ -41,7 +41,7 @@ Each patch fails closed when its anchor drifts, except the undo-timeout default:
 `build-release.sh` assembles `ghostty/zig-out/YEN.app` and bundles the CLI, helpers and vendored binaries.
 `yen-app/` holds the tracked host of the libghostty rebuild, the app's Xcode project as tracked files; it builds candidates and ships nothing, and the pipeline above produces every public release until cutover ([Tracked host](16-rebuild.md#tracked-host)).
 It compiles each overlay source in place and each inherited upstream file from a byte copy under `yen-app/inherited/`, with no overlay step, and links the engine artifact that `yen-app/engine.json` declares without rebuilding it ([One path per file](16-rebuild.md#one-path-per-file)).
-`scripts/rebuild/53-tracked-host.ts --write` writes `yen-app/`, so change the overlay, the patch or `rebuild/tracked/project-model.json`, never a file under `yen-app/`; `53-tracked-host.ts --check` fails when a host copy differs from the file the reference pipeline generated ([Layout](16-rebuild.md#layout)).
+`scripts/rebuild/53-tracked-host.ts --write` writes `yen-app/`, so change the overlay, the patch or `rebuild/tracked/project-model.json`, never a file under `yen-app/`; `53-tracked-host.ts --check` fails when a host copy differs from the file the reference pipeline generated ([Host layout](16-rebuild.md#host-layout)).
 
 ### Persistent sessions
 

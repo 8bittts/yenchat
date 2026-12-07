@@ -817,7 +817,7 @@ export function alignRow(
 				docs: [...ALIGN_DOCS],
 				citing_sentences: check.cites,
 				rules:
-					"Each citing sentence is present and links its anchor; every 16-rebuild.md anchor the docs cite exists; every rebuild path and relative link they name exists; no clause about the tracked host says it ships.",
+					"Each citing sentence is present and links its anchor; every 16-rebuild.md anchor the docs cite exists and names one heading; every rebuild path and relative link they name exists; no clause about the tracked host says it ships.",
 				gates:
 					"The AGENTS.md gates ran at the branch tip of the change that aligned these docs; this row does not run them, and a later change needs its own gate run.",
 				public_docs:

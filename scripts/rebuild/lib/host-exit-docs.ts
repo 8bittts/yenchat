@@ -1,7 +1,7 @@
 // The docs half of the Phase 3 exit row `HEX-align-docs-gates`
 // (`_docs/16-rebuild.md` → Phase 3 exit check): the architecture, build and
 // quality docs cite the tracked host facts they rely on, every cited anchor
-// of the owner doc exists, every rebuild path they name exists, and none of
+// of the owner doc exists and names one heading, every rebuild path they name exists, and none of
 // them states that the tracked host ships. It reads text and tests paths
 // only, so it runs offline.
 
@@ -38,7 +38,7 @@ export const CITES: Cite[] = [
 	},
 	{
 		doc: ARCH,
-		anchor: "layout",
+		anchor: "host-layout",
 		says: "53-tracked-host.ts --write",
 		fact: "53 writes yen-app/, so no file there is edited by hand",
 	},
@@ -93,9 +93,8 @@ export interface DocCheck {
 	paths: number;
 }
 
-/** GitHub's heading anchors: lowercase, punctuation dropped, spaces as hyphens, a repeat numbered. */
-export function headingAnchors(markdown: string): Set<string> {
-	const out = new Set<string>();
+/** How many headings give each GitHub slug: lowercase, punctuation dropped, spaces as hyphens; a heading in a code fence is none. */
+export function headingCounts(markdown: string): Map<string, number> {
 	const seen = new Map<string, number>();
 	let fenced = false;
 	for (const line of markdown.split("\n")) {
@@ -106,11 +105,32 @@ export function headingAnchors(markdown: string): Set<string> {
 			.toLowerCase()
 			.replace(/[^\p{L}\p{N} _-]/gu, "")
 			.replace(/ /g, "-");
-		const n = seen.get(base) ?? 0;
-		seen.set(base, n + 1);
-		out.add(n === 0 ? base : `${base}-${n}`);
+		seen.set(base, (seen.get(base) ?? 0) + 1);
 	}
+	return seen;
+}
+
+/** GitHub's heading anchors: the slug, and a repeat numbered from 1. */
+export function headingAnchors(markdown: string): Set<string> {
+	const out = new Set<string>();
+	for (const [base, count] of headingCounts(markdown))
+		for (let n = 0; n < count; n++) out.add(n === 0 ? base : `${base}-${n}`);
 	return out;
+}
+
+/**
+ * Whether an anchor names a heading whose text the document repeats: the bare
+ * slug reaches only the first one, and a numbered slug moves when a heading
+ * is added, so neither can be cited.
+ */
+export function ambiguousAnchor(
+	counts: Map<string, number>,
+	anchor: string,
+): boolean {
+	if ((counts.get(anchor) ?? 0) > 1) return true;
+	const numbered = /^(.*)-(\d+)$/.exec(anchor);
+	if (!numbered || counts.has(anchor)) return false;
+	return Number(numbered[2]) < (counts.get(numbered[1] ?? "") ?? 0);
 }
 
 function citeFindings(texts: Record<string, string | undefined>): string[] {
@@ -141,6 +161,7 @@ function anchorFindings(texts: Record<string, string | undefined>): {
 	if (owner === undefined)
 		return { findings: [`${OWNER_DOC}: missing`], links: 0 };
 	const anchors = headingAnchors(owner);
+	const counts = headingCounts(owner);
 	const findings: string[] = [];
 	let links = 0;
 	for (const doc of ALIGN_DOCS)
@@ -149,6 +170,10 @@ function anchorFindings(texts: Record<string, string | undefined>): {
 			if (!anchors.has(a))
 				findings.push(
 					`${doc}: cites ${OWNER_LINK}#${a}, a heading ${OWNER_DOC} lacks`,
+				);
+			else if (ambiguousAnchor(counts, a))
+				findings.push(
+					`${doc}: cites ${OWNER_LINK}#${a}, a heading ${OWNER_DOC} has more than once`,
 				);
 		}
 	return { findings, links };
@@ -205,7 +230,7 @@ function pathFindings(
 
 const HOST = /tracked host|`yen-app\/`/i;
 const SHIP_CLAIM =
-	/\b(?:ships|shipped|ship)\b|\bproduces? (?:every|each|the|all) (?:public )?releases?\b|\bis authoritative\b|\breleases? (?:are|is) built from\b/gi;
+	/\b(?:ships|shipped|ship)\b|\b(?:produces?|builds?|makes?) (?:every|each|the|all|a) (?:public )?releases?\b|\bis authoritative\b|\breleases? (?:are built|is built|come|comes) from\b|\bis the (?:release|shipping) (?:pipeline|line)\b|\breplaces? the release (?:scripts|pipeline)\b/gi;
 const NEGATED_BEFORE = /\b(?:not|never|no longer|nothing)\s+(?:be\s+)?$/i;
 const NEGATED_AFTER = /^\s+(?:nothing|no\b)/i;
 
