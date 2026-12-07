@@ -6,14 +6,23 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Row, sha256 } from "../../lib/rebuild-data";
 import {
+	canonicalJson,
+	machinePrivacyContext,
+	type Row,
+	sha256,
+} from "../../lib/rebuild-data";
+import { privateTokenFindings } from "../17-guest-evaluation";
+import {
+	fragmentDigest,
 	type Outcome,
 	outcomeKey,
+	outcomeProblems,
 	QUERIES,
 	queriesDigest,
 } from "./app-replies";
-import { DIRECT_RECORD } from "./app-replies-direct";
+import { DIRECT_RECORD, probeTestSource } from "./app-replies-direct";
+import { PACKAGE_DIR, readSources } from "./vt-pane-run";
 
 export const COMPARISON_RECORD = "rebuild/vt-replies/comparison.json";
 export const ROWS_FILE = "rebuild/rows/app-query-replies.jsonl";
@@ -101,13 +110,99 @@ export function readRecords(root: string): Records {
 const REPLIES = (r: Record<string, unknown>) =>
 	(r.replies ?? {}) as Record<string, unknown>;
 
-/** Every rule a record must meet before the comparison may use it (not yet checked). */
-export function directProblems(
-	_root: string,
-	records: Records,
-	_forbid: string[],
+/** The rules every side's record must meet. */
+function sideProblems(
+	root: string,
+	side: Side,
+	s: SideRecord,
+	forbid: string[],
 ): string[] {
-	return [...records.problems];
+	const out: string[] = [];
+	const at = `${s.path}`;
+	const replies = REPLIES(s.record);
+	if (replies.queries_sha256 !== queriesDigest())
+		out.push(`${at}: made with another query list`);
+	if (replies.fragment_sha256 !== fragmentDigest())
+		out.push(`${at}: made with another fragment`);
+	const outcomes = (replies.outcomes ?? {}) as Record<string, unknown>;
+	for (const q of QUERIES) {
+		if (!(q.name in outcomes)) {
+			out.push(`${at}: ${q.name} has no line`);
+			continue;
+		}
+		for (const p of outcomeProblems(q, outcomes[q.name]))
+			out.push(`${at}: ${p}`);
+	}
+	for (const name of Object.keys(outcomes))
+		if (!QUERIES.some((q) => q.name === name))
+			out.push(`${at}: ${name} is not in the query list`);
+	const findings = privateTokenFindings(s.text, {
+		privacy: machinePrivacyContext(),
+		forbid,
+	});
+	for (const f of findings) out.push(`${at}: private token (${f.problem})`);
+	if (side !== "direct") out.push(...releaseProblems(root, side, s));
+	return out;
+}
+
+interface ReleasePin {
+	version: string;
+	sha256: string;
+}
+
+function releasePin(root: string): ReleasePin {
+	const ref = JSON.parse(
+		readFileSync(join(root, "rebuild/reference.json"), "utf8"),
+	) as { release: ReleasePin };
+	return { version: ref.release.version, sha256: ref.release.sha256 };
+}
+
+/** A reference record must be the pinned 1.313 release with the probe's sessions preference. */
+function releaseProblems(
+	root: string,
+	side: "off" | "on",
+	s: SideRecord,
+): string[] {
+	const out: string[] = [];
+	const app = (s.record.app ?? {}) as Record<string, unknown>;
+	const pin = releasePin(root);
+	if (
+		app.source !== "release" ||
+		app.version !== pin.version ||
+		app.sha256 !== pin.sha256
+	)
+		out.push(`${s.path}: not the pinned release ${pin.version}`);
+	const sessions = (s.record.sessions ?? {}) as Record<string, unknown>;
+	if (sessions.value !== (side === "on" ? "1" : "0"))
+		out.push(`${s.path}: sessions ${String(sessions.value)} is not ${side}`);
+	return out;
+}
+
+/** The direct record must come from this tree's package sources and this probe test. */
+function directSourceProblems(root: string, s: SideRecord): string[] {
+	const out: string[] = [];
+	const tree = sha256(canonicalJson(readSources(root, PACKAGE_DIR)));
+	if (s.record.package_sources_sha256 !== tree)
+		out.push(`${s.path}: made from other package sources than the tree's`);
+	if (s.record.probe_test_sha256 !== sha256(probeTestSource()))
+		out.push(`${s.path}: made with another probe test`);
+	return out;
+}
+
+/** Every rule a record must meet before the comparison may use it. */
+export function directProblems(
+	root: string,
+	records: Records,
+	forbid: string[],
+): string[] {
+	const out = [...records.problems];
+	if (records.off) out.push(...sideProblems(root, "off", records.off, forbid));
+	if (records.on) out.push(...sideProblems(root, "on", records.on, forbid));
+	if (records.direct) {
+		out.push(...sideProblems(root, "direct", records.direct, forbid));
+		out.push(...directSourceProblems(root, records.direct));
+	}
+	return out;
 }
 
 export interface Difference {
@@ -160,7 +255,7 @@ function differencesOf(
 	name: string,
 	sides: { off: string; on: string; direct: string },
 	causes: ReplyCause[],
-	_problems: string[],
+	problems: string[],
 ): Difference[] {
 	const pairs: [Pair, string, string][] = [
 		["direct-off", sides.direct, sides.off],
@@ -172,7 +267,32 @@ function differencesOf(
 		const matching = causes.filter(
 			(c) => c.pair === pair && c.queries.includes(name),
 		);
+		if (matching.length === 0)
+			problems.push(`${name}: the ${pair} difference has no cause`);
+		if (matching.length > 1)
+			problems.push(`${name}: the ${pair} difference has two causes`);
 		out.push({ query: name, pair, cause: matching[0]?.id ?? null });
+	}
+	return out;
+}
+
+/** A cause of an undeclared kind, a finding with no fix, or a cause that explains another count than it names. */
+function causeProblems(
+	causes: ReplyCause[],
+	differences: Difference[],
+): string[] {
+	const out: string[] = [];
+	for (const c of causes) {
+		const used = differences.filter((d) => d.cause === c.id).length;
+		if (!CAUSE_KINDS.includes(c.kind))
+			out.push(`${c.id}: kind ${c.kind} is not declared`);
+		if (c.kind === "finding" && !c.close)
+			out.push(`${c.id}: a finding names no change that would close it`);
+		if (used === 0) out.push(`${c.id}: explains no difference`);
+		else if (used !== c.queries.length)
+			out.push(
+				`${c.id}: explains ${used} differences, not one per query it names`,
+			);
 	}
 	return out;
 }
@@ -193,6 +313,7 @@ export function compareReplies(
 		};
 	});
 	const differences = queries.flatMap((q) => q.differences);
+	problems.push(...causeProblems(causes, differences));
 	const used = new Set(differences.map((d) => d.cause));
 	const findingIds = new Set(
 		causes.filter((c) => c.kind === "finding").map((c) => c.id),
