@@ -208,14 +208,14 @@ export function parseParams(
 	};
 }
 
-interface Step {
+export interface Step {
 	name: string;
 	seconds: number;
 	markers: Record<string, string>;
 }
 
 /** Run one guest step and require its marker line. */
-function step(
+export function step(
 	steps: Step[],
 	target: string,
 	clone: string,
@@ -241,7 +241,12 @@ function step(
 }
 
 /** Copy local bytes to a file in the clone's RUN_DIR; the digest is checked inside the guest by the next step. */
-function push(target: string, clone: string, data: Buffer, name: string): void {
+export function push(
+	target: string,
+	clone: string,
+	data: Buffer,
+	name: string,
+): void {
 	if (!/^[a-z.]+$/.test(name)) throw new Error("unsafe push name");
 	const result = sshBytes(
 		target,
@@ -286,7 +291,7 @@ function committedManifest(
 		: (record.variants[variant]?.entries ?? []);
 }
 
-interface Context {
+export interface Context {
 	target: string;
 	clone: string;
 	params: RunParams;
@@ -391,7 +396,7 @@ export function checkoutCli(root = REPO_ROOT): CheckoutCli {
 	};
 }
 
-function install(ctx: Context): Map<string, string> {
+export function install(ctx: Context): Map<string, string> {
 	const { target, clone, params, steps } = ctx;
 	let kv: Map<string, string>;
 	if (params.app.kind === "url") {
@@ -510,7 +515,7 @@ function guestPart(ctx: Context): {
 	};
 }
 
-function preflight(
+export function preflight(
 	target: string,
 	baseline: string,
 	clone: string,
@@ -582,7 +587,7 @@ function executeRun(
 }
 
 /** Clone the baseline, boot it, run `part`, then always stop and delete the clone. */
-function executeIn<T>(
+export function executeIn<T>(
 	target: string,
 	baseline: string,
 	clone: string,
