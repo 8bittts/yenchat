@@ -34,7 +34,9 @@ import {
 import {
 	allExitRows,
 	type ExitInputs,
+	replayVtcIds,
 	stateOf,
+	VTC_ROWS,
 	ZMX_EXPERIMENT,
 } from "../scripts/rebuild/lib/phase4-exit-rows";
 
@@ -263,6 +265,69 @@ describe("the judgments", () => {
 			x.id.startsWith("PFE-maintenance.zmx"),
 		))
 			expect(r.state).toBe("pending");
+	});
+
+	test("every open upstream change is a coverage row, whether or not a replay names it", () => {
+		const named = new Set(replayVtcIds(real.vrp, real.replayCauseSources));
+		const open = real.vtc
+			.filter((r) => r.status !== "not-applicable")
+			.map((r) => String(r.id))
+			.sort();
+		expect(open.length).toBeGreaterThan(named.size);
+		const rows = allExitRows(real).filter((r) => r.record === VTC_ROWS);
+		expect(rows.map((r) => r.input).sort()).toEqual(open);
+		// A difference the replay shows waits for the operator; a change no stream exercises yet waits for an agent's run.
+		for (const r of rows) {
+			expect(r.state).toBe("pending");
+			expect(r.who).toBe(named.has(r.input) ? "operator" : "agent");
+		}
+		const unnamed = open.find((id) => !named.has(id)) as string;
+		const failed = real.vtc.map((r) =>
+			r.id === unnamed ? { ...r, status: "fail" } : r,
+		);
+		expect(stateOfInput({ ...real, vtc: failed }, unnamed)).toBe("not-met");
+		const passed = real.vtc.map((r) =>
+			r.id === unnamed ? { ...r, status: "pass" } : r,
+		);
+		expect(stateOfInput({ ...real, vtc: passed }, unnamed)).toBe("met");
+	});
+
+	test("an upstream row the replay names and the set does not hold is pending as missing", () => {
+		const rows = allExitRows({ ...real, vtc: [] }).filter(
+			(r) => r.record === VTC_ROWS,
+		);
+		expect(rows.map((r) => r.input)).toEqual(
+			replayVtcIds(real.vrp, real.replayCauseSources),
+		);
+		for (const r of rows)
+			expect([r.value, r.state, r.evidence]).toEqual([
+				"missing",
+				"pending",
+				"unverified",
+			]);
+	});
+
+	test("a row whose input cannot be read claims no evidence", () => {
+		const evidenceOfRow = (inputs: ExitInputs, id: string) =>
+			allExitRows(inputs).find((r) => r.id === id)?.evidence;
+		expect(
+			evidenceOfRow(
+				{ ...real, rehearsal: null },
+				"PFE-maintenance.library-update",
+			),
+		).toBe("unverified");
+		expect(
+			evidenceOfRow({ ...real, zmx: null }, "PFE-maintenance.zmx-dependency"),
+		).toBe("unverified");
+		expect(
+			evidenceOfRow({ ...real, pxd: [] }, "PFE-budgets.BUD-lines-total"),
+		).toBe("unverified");
+	});
+
+	test("the key event row waits for a person, as its gap says", () => {
+		const key = allExitRows(real).find((r) => r.input === "VTP-pan-key-events");
+		expect(key?.needs).toContain("a person typing with an input method");
+		expect(key?.who).toBe("person");
 	});
 
 	test("a WHO override for an input that is met fails", () => {
