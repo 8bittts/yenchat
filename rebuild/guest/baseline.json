@@ -1,0 +1,65 @@
+{
+	"boot": {
+		"kickstart": true,
+		"ready_seconds": 123,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 1,
+		"start_seconds": 120
+	},
+	"cache_grew_kib": 0,
+	"create_seconds": 268,
+	"created_with": "limactl create --name yen-ref-base --cpus 3 --memory 4 --disk 64 --mount-none --tty=false template:macos-27",
+	"first_start_seconds": 28,
+	"first_stop_seconds": 7,
+	"generator": "scripts/rebuild/19-guest-baseline.ts",
+	"host_after": {
+		"disk_free_gib": 79,
+		"memory_free_percent": 63,
+		"pressure_level": 1
+	},
+	"host_before": {
+		"disk_free_gib": 107,
+		"memory_free_percent": 46,
+		"pressure_level": 1
+	},
+	"hosts": {
+		"guest_host": "second-mac"
+	},
+	"instance": "yen-ref-base",
+	"instance_disk_mib": 27799,
+	"login_setup": "scripts/rebuild/18-guest-setup.ts setup script, run inside the guest before the first login",
+	"proof": {
+		"app_bundles": "0",
+		"build": "26B123",
+		"clt_receipt": "0",
+		"guest_disk_free_gib": "32",
+		"guest_disk_used_gib": "12",
+		"home_broad_yen_names": "yen.rebuild.caffeinate.plist,",
+		"home_yen_paths": "0",
+		"keychain_items_yen": "0",
+		"launch_services_yen": "0",
+		"library_broad_yen_names": "shutdown_stall_2026-12-06-161159_lima-yen-ref-base.shutdownStall,",
+		"library_yen_paths": "0",
+		"macos": "27.2",
+		"pref_domains_yen": "0",
+		"pref_files_yen": "0",
+		"setup_assistant_running": "yes",
+		"trash_entries": "0",
+		"xcode_select": "absent"
+	},
+	"setup": {
+		"agent_ok": "1",
+		"auto_login_user_set": "yes",
+		"kcpassword_bytes": "24",
+		"setup_keys": "16"
+	},
+	"state": "stopped",
+	"stop_seconds": 11,
+	"yen_installed": false
+}
