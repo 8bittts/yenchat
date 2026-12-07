@@ -2,7 +2,7 @@
 	"app": {
 		"archive": {
 			"name": "yen-direct-app.tgz",
-			"sha256": "5495a00cf10305dd904f02b9cd60e1c8b5655850644256b1e83cc33125234fb1"
+			"sha256": "7518ff6e512f19a4a5320ffe588cd0454eae1bff36ded95b796ec00dfa264da7"
 		},
 		"bundle_id": "com.yenchat.yendirect",
 		"executable": "Contents/MacOS/YenDirect",
@@ -18,8 +18,8 @@
 					"arm64"
 				],
 				"path": "Contents/MacOS/YenDirect",
-				"sha256": "4810b5293621fc941d9d42e1fcfc89ce66fcc884f864b845d7b41659bea21bfc",
-				"size": 2506864
+				"sha256": "146f13bf54f3eb73e52298c1e1094a12a03ba67cb90c8555e4e53bf2d7ff98d0",
+				"size": 2507568
 			},
 			{
 				"macho_archs": null,
@@ -66,9 +66,9 @@
 	"negative": {
 		"archive": {
 			"name": "yen-direct-mismatch.tgz",
-			"sha256": "a43f39f5eb97229fa75ef7736ae0c8574cddc8b775bc6501ab232ae62c4594ef"
+			"sha256": "8c885c93cd11574ce3454e2cf629490a6dd9c9c99b28cbd9f4fc33eef11c2757"
 		},
-		"executable_sha256": "ed390e77db6330ac9753fa585e5fa6375409359386b0cb39261d3c60dae03a5e",
+		"executable_sha256": "11828d8743ea7f7d976ed8eb289326ff8e3691308138ff32f110a5aaff58c56a",
 		"header_version": "1.0.3"
 	},
 	"swift": "Apple Swift version 6.4.2",

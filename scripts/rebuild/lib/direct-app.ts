@@ -408,15 +408,30 @@ const step =
 	(_r: BuildReceipt, g: GuestRecord): boolean =>
 		g.self_test.report?.steps.find((s) => s.name === name)?.pass === true;
 
+function stepFacts(g: GuestRecord, name: string): Record<string, unknown> {
+	return g.self_test.report?.steps.find((s) => s.name === name)?.facts ?? {};
+}
+
+/** The app was active with a key window, and input took the application's routes. */
+function activeRouting(_r: BuildReceipt, g: GuestRecord): boolean {
+	const w = stepFacts(g, "window");
+	return (
+		w.key === true &&
+		w.app_active === true &&
+		stepFacts(g, "typed-command").key_events_through_window === 0 &&
+		stepFacts(g, "selection").route === "window"
+	);
+}
+
 const STEP_CLAIMS: Record<(typeof STEP_NAMES)[number], string> = {
 	window:
-		"The app shows its window, visible and key, with the pane as first responder and the shell's first prompt.",
+		"The app shows its window, visible, with the pane as first responder and the shell's first prompt.",
 	resize:
 		"A window resize changes the pane's cells and the pty's window size, and `stty size` in the shell reads both sizes.",
 	"typed-command":
-		"Key events sent through NSApplication.sendEvent reach the shell, and the command's output is read back from the screen.",
+		"Key events reach the shell through the pane's keyDown, and the command's output is read back from the screen.",
 	selection:
-		"A double click sent to the window as mouse events selects the word under it.",
+		"A double click sent as mouse events selects the word under it, through the window or, when the window is not key, through the view.",
 	"marked-text":
 		"Marked text from NSTextInputClient is drawn and not sent, and its commit reaches the shell.",
 	paste:
@@ -489,6 +504,14 @@ const CLAIMS: Claim[] = [
 			record: GUEST_RECORD,
 		}),
 	),
+	{
+		key: "guest.active-routing",
+		claim:
+			"The app became active with its window key, so key events went through NSApplication.sendEvent and the double click through NSWindow.sendEvent.",
+		source: "guest",
+		observed: activeRouting,
+		record: GUEST_RECORD,
+	},
 	{
 		key: "person.window-seen",
 		claim:

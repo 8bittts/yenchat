@@ -62,7 +62,10 @@ final class SelfTest {
         let visible = window.isVisible
         let key = window.isKeyWindow
         let responder = window.firstResponder === view
-        record("window", visible && key && responder && shellReady, [
+        // Key and active are facts, not the pass rule: a guest whose session
+        // has another app in front may not let the app activate. The record's
+        // routing row reads them.
+        record("window", visible && responder && shellReady, [
             "visible": visible,
             "key": key,
             "app_active": NSApp.isActive,
@@ -97,13 +100,16 @@ final class SelfTest {
 
     private func typedCommandStep() {
         let sent = keysSent
+        let sentThroughWindow = keysThroughWindow
         let seen = runAndFind("echo direct | tr a-z A-Z\r", line: "DIRECT")
-        record("typed-command", seen && unmappedCharacters == 0 && keysThroughWindow == 0, [
-            "key_events": keysSent - sent,
+        let total = keysSent - sent
+        let throughWindow = keysThroughWindow - sentThroughWindow
+        record("typed-command", seen && unmappedCharacters == 0, [
+            "key_events": total,
             "output_line_seen": seen,
             "unmapped_characters": unmappedCharacters,
-            "key_events_through_application": keysSent - keysThroughWindow,
-            "key_events_through_window": keysThroughWindow,
+            "key_events_through_application": total - throughWindow,
+            "key_events_through_window": throughWindow,
         ])
     }
 
@@ -116,23 +122,48 @@ final class SelfTest {
         let g = pane.geometry
         let point = NSPoint(x: (2.5) * CGFloat(g.cellWidth), y: (CGFloat(row) + 0.5) * CGFloat(g.cellHeight))
         let inWindow = view.convert(point, to: nil)
-        let t = ProcessInfo.processInfo.systemUptime
-        for (i, type) in [NSEvent.EventType.leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp].enumerated() {
-            let event = NSEvent.mouseEvent(with: type, location: inWindow, modifierFlags: [],
-                                           timestamp: t + Double(i) * 0.02, windowNumber: window.windowNumber,
-                                           context: nil, eventNumber: i, clickCount: i < 2 ? 1 : 2, pressure: 1)
-            if let event { window.sendEvent(event) }
-        }
+        let events = doubleClick(at: inWindow)
+        for event in events { window.sendEvent(event) }
         let selected = (try? pane.selectionText()) ?? nil
         let clicks = (try? pane.gestureClickCount()) ?? 0
-        record("selection", selected == "DIRECT" && clicks == 2, [
+        var facts: [String: Any] = [
             "word_found_on_screen": true,
-            "mouse_events": 4,
+            "mouse_events": events.count,
             "through": "NSWindow.sendEvent",
             "click_count": clicks,
             "selected_expected_word": selected == "DIRECT",
             "selected_length": selected?.count ?? 0,
-        ])
+        ]
+        // A window that is not key takes a click as an activation click and
+        // keeps it from the view (acceptsFirstMouse). Then the same events go
+        // to the view's own handlers, recorded apart, so the record shows the
+        // gesture and the activation gap separately.
+        let windowRoute = selected == "DIRECT" && clicks == 2
+        var viewRoute = false
+        if !windowRoute && !window.isKeyWindow {
+            let later = doubleClick(at: inWindow)
+            for event in later {
+                if event.type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
+            }
+            let viewSelected = (try? pane.selectionText()) ?? nil
+            let viewClicks = (try? pane.gestureClickCount()) ?? 0
+            facts["view_route_click_count"] = viewClicks
+            facts["view_route_selected_expected_word"] = viewSelected == "DIRECT"
+            viewRoute = viewSelected == "DIRECT" && viewClicks == 2
+        }
+        facts["route"] = windowRoute ? "window" : viewRoute ? "view" : "none"
+        record("selection", windowRoute || viewRoute, facts)
+    }
+
+    /// Press, release, press, release at one window point, the second pair a double click.
+    private func doubleClick(at point: NSPoint) -> [NSEvent] {
+        let t = ProcessInfo.processInfo.systemUptime
+        let types: [NSEvent.EventType] = [.leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp]
+        return types.enumerated().compactMap { i, type in
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: t + Double(i) * 0.02,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: i,
+                               clickCount: i < 2 ? 1 : 2, pressure: 1)
+        }
     }
 
     private func markedTextStep() {
