@@ -188,3 +188,17 @@ export function appCommandScript(
 		throw new Error("a bundle path with a quote cannot be addressed");
 	return mustLint(`tell application "${target.bundle}" to ${command}`, target);
 }
+
+/**
+ * A quit sent to the recorded pid with JavaScript for Automation
+ * (`osascript -l JavaScript -e <text>`). `_docs/05-infrastructure.md` prefers
+ * it to a quit by path when another session may run a copy with the same
+ * identifier.
+ */
+export function jxaQuitScript(target: ScriptTarget): string {
+	const text = `Application(${target.pid}).quit()`;
+	const problems = lintJxa(text, target);
+	if (problems.length > 0)
+		throw new Error(`refusing script: ${problems.join("; ")}`);
+	return text;
+}

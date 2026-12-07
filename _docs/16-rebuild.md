@@ -961,6 +961,7 @@ bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [
 Each command prints `RAN|run-guard|<command>` with counts, or one `FAIL|run-guard|<command>|<problem>` line per problem with the failing path or field, and exits 1.
 The state file holds paths, sizes and digests, never content, and stays in scratch.
 `04-capture-runtime.ts` calls the same functions: it cannot launch without the session `beforeRun` returns, it passes the target guard before every Apple Event and signal, and its only write of the capture refuses unless `afterRun` passed.
+It quits the copy with `jxaQuitScript` (`Application(<pid>).quit()`) and falls back to `SIGTERM` on the recorded pid; only its window step still names the guarded bundle path.
 Its fixture config carries `auto-update = off`, which the plan guard requires.
 
 ### Target guard

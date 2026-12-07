@@ -71,7 +71,11 @@ import {
 	planRequirements,
 	type RunPlan,
 } from "./lib/run-guard-plan";
-import { appCommandScript, type ScriptTarget } from "./lib/run-guard-script";
+import {
+	appCommandScript,
+	jxaQuitScript,
+	type ScriptTarget,
+} from "./lib/run-guard-script";
 import {
 	guardTarget,
 	recordTarget,
@@ -379,16 +383,18 @@ function refusal(state: RunState): string | null {
 	}
 }
 
-/** Quit the recorded copy by its path, then SIGTERM its pid; each step passes the target guard first. */
+/** Quit the recorded pid by JXA, then SIGTERM it; each step passes the target guard first. */
 function stopCopy(state: RunState): string {
 	const pid = state.pid;
 	const first = refusal(state);
 	if (first || !state.target) return `refused: ${first}`;
 	run("osascript", [
+		"-l",
+		"JavaScript",
 		"-e",
-		appCommandScript(scriptTarget(state.target), "quit"),
+		jxaQuitScript(scriptTarget(state.target)),
 	]);
-	if (waitFor(() => !alive(pid), 20000)) return "applescript-quit";
+	if (waitFor(() => !alive(pid), 20000)) return "jxa-quit-by-pid";
 	const second = refusal(state);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");

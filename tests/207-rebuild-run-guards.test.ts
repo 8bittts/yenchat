@@ -52,6 +52,7 @@ import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
 import {
 	appCommandScript,
+	jxaQuitScript,
 	lintJxa,
 	lintScript,
 	systemEventsScript,
@@ -320,6 +321,8 @@ describe("scripts address only the recorded pid", () => {
 		expect(lines).toHaveLength(3);
 		for (const line of lines) expect(line).toContain(ref);
 		expect(lintScript(script, target)).toEqual([]);
+		expect(jxaQuitScript(target)).toBe("Application(4242).quit()");
+		expect(lintJxa(jxaQuitScript(target), target)).toEqual([]);
 		const quit = appCommandScript(target, "quit");
 		expect(quit).toBe(`tell application "${target.bundle}" to quit`);
 		expect(lintScript(quit, target)).toEqual([]);
@@ -927,7 +930,9 @@ describe("one entry point runs every guard", () => {
 		);
 		expect(source).not.toMatch(/tell application "\$\{/);
 		expect(source.match(/run\("osascript"/g)).toHaveLength(2);
-		expect(source.match(/appCommandScript\(/g)).toHaveLength(2);
+		expect(source.match(/appCommandScript\(/g)).toHaveLength(1);
+		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
+		expect(source).not.toMatch(/appCommandScript\([^)]*\), "quit"\)/);
 		const kill = source.indexOf('process.kill(pid, "SIGTERM")');
 		const stop = source.indexOf("function stopCopy");
 		expect(source.slice(stop, kill)).toContain(
