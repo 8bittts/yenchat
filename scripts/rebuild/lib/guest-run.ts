@@ -294,6 +294,38 @@ export const CLI_PROBES = new Set([
 	"ide-detect-fixed-project",
 ]);
 
+/**
+ * Record, without running any of them, which /usr/bin files are the
+ * developer-tools shim: every file with the digest of /usr/bin/git, which is
+ * the shim on a Mac without the Command Line Tools. Also record the digest of
+ * /usr/bin/find, which the first-prompt project scan runs and which must not
+ * be the shim. `usr_bin` is the folder to read (a test points it elsewhere).
+ */
+export function systemToolsScript(usrBin = "/usr/bin"): string {
+	if (!/^\/[A-Za-z0-9_./-]+$/.test(usrBin)) throw new Error("unsafe folder");
+	return `set -e
+B="${usrBin}"
+test -f "$B/git"
+test -f "$B/find"
+git_sha=$(shasum -a 256 "$B/git" | cut -d' ' -f1)
+find_sha=$(shasum -a 256 "$B/find" | cut -d' ' -f1)
+echo "git_sha256=$git_sha"
+echo "find_sha256=$find_sha"
+shims=""
+count=0
+for f in "$B"/*; do
+  [ -f "$f" ] && [ -r "$f" ] || continue
+  if [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "$git_sha" ]; then
+    shims="$shims\${shims:+,}$(basename "$f")"
+    count=$((count + 1))
+  fi
+done
+echo "shim_count=$count"
+echo "shim_names=$shims"
+echo "marker=system-tools"
+`;
+}
+
 /** The longest a probe command may run before the probe fails. */
 export const PROBE_COMMAND_LIMIT_SECONDS = 120;
 

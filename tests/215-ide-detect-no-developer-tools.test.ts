@@ -20,6 +20,7 @@ import {
 	PROBES,
 	probeScript,
 	RUN_DIR,
+	systemToolsScript,
 } from "../scripts/rebuild/lib/guest-run";
 import {
 	createIdeTemp,
@@ -685,6 +686,35 @@ describe("the guest probe runs the checkout's CLI beside the installed app", () 
 		},
 		IDE_CLI_SLOW_TEST_TIMEOUT_MS,
 	);
+
+	test("the system-tools step names every file with the shim's digest and records find", () => {
+		const usrBin = realpathSync(ideTemp("yen-ide-nodevtools-usrbin-"));
+		for (const name of ["git", "python3", "xcrun"]) {
+			writeFileSync(join(usrBin, name), "shim\n", "utf8");
+		}
+		writeFileSync(join(usrBin, "find"), "find\n", "utf8");
+		writeFileSync(join(usrBin, "secret"), "shim\n", "utf8");
+		chmodSync(join(usrBin, "secret"), 0o000);
+
+		const result = spawnSync("/bin/sh", ["-c", systemToolsScript(usrBin)], {
+			encoding: "utf8",
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+		});
+
+		expect(result.stderr).toBe("");
+		expect(result.status).toBe(0);
+		expect(result.stdout).toBe(
+			[
+				`git_sha256=${sha256("shim\n")}`,
+				`find_sha256=${sha256("find\n")}`,
+				"shim_count=3",
+				"shim_names=git,python3,xcrun",
+				"marker=system-tools",
+				"",
+			].join("\n"),
+		);
+		expect(() => systemToolsScript("/usr/bin; true")).toThrow("unsafe folder");
+	});
 
 	test("the unpack step refuses an unsafe path or an empty file list", () => {
 		const digest = "0".repeat(64);

@@ -62,6 +62,7 @@ import {
 	probeScript,
 	RUN_DIR,
 	sessionsScript,
+	systemToolsScript,
 	toolsScript,
 } from "./lib/guest-run";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
@@ -662,6 +663,20 @@ function probe(forbid: string[]): void {
 			step(s, target, clone, "tools", toolsScript());
 			const installed = install(ctx);
 			if (cli) {
+				const tools = step(
+					s,
+					target,
+					clone,
+					"system-tools",
+					systemToolsScript(),
+				);
+				if (
+					!tools.get("find_sha256") ||
+					tools.get("find_sha256") === tools.get("git_sha256")
+				)
+					throw new Error(
+						"/usr/bin/find in the guest is missing or is the shim",
+					);
 				push(target, clone, cli.archive, "cli.tgz");
 				step(
 					s,
