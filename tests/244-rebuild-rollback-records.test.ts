@@ -17,6 +17,7 @@ import {
 } from "../scripts/rebuild/lib/rollback-pins";
 import {
 	CONTROLS_RECORD,
+	evidenceFindings,
 	judge,
 	ROOT_RECORD,
 	type RootRecord,
@@ -122,6 +123,41 @@ describe("the offline build's record", () => {
 			}),
 		).toEqual(["no operator folder was listed"]);
 	});
+
+	test("one operator folder that was not listed", () => {
+		expect(
+			changed((r) => {
+				r.isolation = r.isolation.filter(
+					(i) => i.location !== "operator Zig global cache",
+				);
+			}),
+		).toEqual(["operator Zig global cache was not listed"]);
+	});
+
+	test("one operator folder with no control that shows it was hidden", () => {
+		expect(
+			changed((r) => {
+				r.hidden_controls = r.hidden_controls.filter(
+					(c) => c.label !== "operator DerivedData",
+				);
+			}),
+		).toEqual(["no control shows that operator DerivedData was hidden"]);
+	});
+
+	test.each(["offline build", "comparison", "controls"] as const)(
+		"a %s record that is not of an executed run",
+		(name) => {
+			const records = {
+				"offline build": { evidence: "executed" },
+				comparison: { evidence: "executed" },
+				controls: { evidence: "executed" },
+			};
+			expect(evidenceFindings(records)).toEqual([]);
+			expect(
+				evidenceFindings({ ...records, [name]: { evidence: "asserted" } }),
+			).toEqual([`the ${name} record is not of an executed run`]);
+		},
+	);
 
 	test("a file in an operator folder that names the root", () => {
 		expect(

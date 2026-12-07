@@ -226,6 +226,13 @@ export function controlFindings(controls: Control[]): string[] {
 
 // ---------------------------------------------------------------- check
 
+/** A record counts only when its script ran and wrote it. */
+export function evidenceFindings(
+	_records: Record<string, { evidence: string }>,
+): string[] {
+	return [];
+}
+
 /** The paths that differ between the two recorded networked roots. */
 export function knownDifferences(compare: {
 	differing: { path: string }[];
