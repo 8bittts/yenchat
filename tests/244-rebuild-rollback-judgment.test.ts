@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import type { SnapEntry } from "../scripts/rebuild/57-host-bundle";
 import type { RootLayout } from "../scripts/rebuild/lib/build-root";
 import { layoutOf } from "../scripts/rebuild/lib/build-root";
@@ -11,6 +12,7 @@ import {
 import { declaredChecksum } from "../scripts/rebuild/lib/rollback-collect";
 import {
 	compareWith,
+	RELEASE_RECORD_PATH,
 	zmxFindings,
 } from "../scripts/rebuild/lib/rollback-compare";
 import {
@@ -373,6 +375,45 @@ describe("the bundles", () => {
 			compareWith([tool(A)], [tool(B)], new Set(["Contents/MacOS/tool"]))
 				.findings,
 		).toEqual([]);
+	});
+
+	describe("the bundled release record", () => {
+		const DIGEST = "c".repeat(64);
+		const filled = `{\n  "version": "1.313",\n  "sha256": "${DIGEST}"\n}\n`;
+		const empty = '{\n  "version": "1.313",\n  "sha256": ""\n}\n';
+		const at = (text: string): SnapEntry => ({
+			path: RELEASE_RECORD_PATH,
+			type: "file",
+			sha256: sha256(text),
+		});
+		const compare = (other: string, text: string) =>
+			compareWith([at(filled)], [at(other)], none, text);
+
+		test("differs only by the digest of a DMG that did not exist yet", () => {
+			const c = compare(empty, filled);
+			expect(c.findings).toEqual([]);
+			expect(c.release_record).toBe(true);
+		});
+
+		test("differs in another field", () => {
+			const c = compare(empty.replace("1.313", "1.312"), filled);
+			expect(c.findings).toEqual([`content:${RELEASE_RECORD_PATH}`]);
+			expect(c.release_record).toBe(false);
+		});
+
+		test("is explained only by the text the offline bundle holds", () => {
+			expect(
+				compare(empty, filled.replace(DIGEST, "d".repeat(64))).findings,
+			).toEqual([`content:${RELEASE_RECORD_PATH}`]);
+		});
+
+		test("explains no other file", () => {
+			const other = { ...at(empty), path: "Contents/Resources/x.txt" };
+			const mine = { ...at(filled), path: "Contents/Resources/x.txt" };
+			expect(compareWith([mine], [other], none, filled).findings).toEqual([
+				"content:Contents/Resources/x.txt",
+			]);
+		});
 	});
 
 	test("an empty bundle", () => {
