@@ -1,0 +1,3 @@
+# The direct app builds only in scratch through scripts/rebuild/78-direct-app.ts.
+.build/
+.swiftpm/
