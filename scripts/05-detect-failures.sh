@@ -110,6 +110,21 @@ extract_urls_from_text_artifact() {
         sort -u || true
 }
 
+# Print the path of each app file that holds a credential-shaped value, never
+# the value. Reads every byte of every file, binaries included. Returns
+# non-zero when a file could not be read, because an unread file is not clean.
+bundle_credential_files() {
+    local status=0
+    LC_ALL=C grep -rlaE \
+        -e 'gh[pousr]_[A-Za-z0-9]{36,}' \
+        -e 'github_pat_[A-Za-z0-9_]{40,}' \
+        -e 'AKIA[0-9A-Z]{16}' \
+        -e 'xox[baprs]-[A-Za-z0-9-]{10,}' \
+        -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+        "$1" 2>/dev/null || status=$?
+    [ "$status" -le 1 ]
+}
+
 run_artifact_credential_url_scan() {
     local findings_file="$1"
     local allowlist_file="$2"
@@ -499,6 +514,18 @@ else
         BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$INFO_PLIST" 2>/dev/null || echo "")
         [ "$BUNDLE_ID" != "com.yenchat.yen" ] && fail "Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)"
         EXPECTED_BUNDLE_ID="$BUNDLE_ID"
+
+        # The bundles inside the app. Sparkle finds its services by identifier.
+        while read -r nested_dir nested_id; do
+            NESTED_ID=$(plutil -extract CFBundleIdentifier raw "$BUILT_APP/$nested_dir/Info.plist" 2>/dev/null || echo "missing")
+            [ "$NESTED_ID" = "$nested_id" ] || fail "Nested bundle ID incorrect: $NESTED_ID (expected $nested_id) in $nested_dir/Info.plist"
+        done <<'NESTED_IDS'
+Contents/PlugIns/DockTilePlugin.plugin/Contents com.yenchat.yen-dock-tile
+Contents/Frameworks/Sparkle.framework/Versions/B/Resources org.sparkle-project.Sparkle
+Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents org.sparkle-project.Sparkle.Updater
+Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents org.sparkle-project.DownloaderService
+Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents org.sparkle-project.InstallerLauncher
+NESTED_IDS
 
         # Version match
         if [ -n "$VERSION" ]; then
@@ -1047,6 +1074,15 @@ if [ -d "$BUILT_APP" ]; then
         done
         [ "$found" -eq 0 ] && fail "Unexpected Mach-O binary not in REQUIRED_APP_BINS: $extra_name"
     done
+
+    # Credential-shaped values in any file of the app, by path only
+    if ! CREDENTIAL_FILES=$(bundle_credential_files "$BUILT_APP"); then
+        fail "Bundle credential scan could not read every file of the app"
+    else
+        while IFS= read -r credential_file; do
+            [ -n "$credential_file" ] && fail "Credential-shaped value in the app: ${credential_file#"$BUILT_APP"/}"
+        done <<< "$CREDENTIAL_FILES"
+    fi
 fi
 
 # ============================================================================
