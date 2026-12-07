@@ -17,7 +17,11 @@
 //      | --app file:<local dmg> --sha256 <hex> --version <v>] [--wait 60] [--control 45]
 //     [--config "key = value"]...
 //   bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe <name> --run-id <id> --work <scratch dir>
-//     --forbid <user>,<host> [--trace]
+//     --forbid <user>,<host> [--trace] [--built <54 work folder>]
+//
+// `--built` (app probes only) installs the ReleaseLocal bundle of a
+// `54-tracked-build.ts` work folder in place of the release
+// (`lib/guest-built.ts`); the folder's stamp must be this tree's host inputs.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,6 +36,12 @@ import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import { blockSwift, FIXTURE_RECORD } from "./62-fixture-home";
 import { writeChecked } from "./lib/checked-write";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
+import {
+	type BuiltBundle,
+	builtBundle,
+	checkBuiltInstall,
+	installBuiltScript,
+} from "./lib/guest-built";
 import type { GuestNames } from "./lib/guest-collect";
 import { collect, fixtureMatch, rawManifest } from "./lib/guest-record";
 import {
@@ -756,28 +766,39 @@ function probe(forbid: string[]): void {
 	);
 }
 
-/** Refuse an app probe whose watch cannot answer the question; return whether the dialog appeared. */
+/**
+ * Refuse an app probe whose watch cannot answer the question; return whether
+ * the dialog appeared. With `strict` false (a built app that has never run
+ * anywhere) an app that never started, died or reached no prompt is
+ * recorded instead of refused, and the fix proof judges the record.
+ */
 export function checkAppProbed(
 	watched: Map<string, string>,
 	spec: AppProbe,
+	strict = true,
 ): "yes" | "no" {
 	if (watched.get("installer_before") !== "no")
 		throw new Error("the dialog was up before the launch");
-	if (watched.get("app_executable") !== `${APP_PATH}/Contents/MacOS/yen`)
-		throw new Error("the recorded pid is not the installed app");
-	if (watched.get("app_alive_at_end") !== "yes")
-		throw new Error("the app did not run for the whole watch");
 	if (!(Number(watched.get("poll_samples")) > 0))
 		throw new Error("the process poll recorded no sample");
+	const started = watched.get("app_pid_recorded") === "yes";
+	if (
+		(strict || started) &&
+		watched.get("app_executable") !== `${APP_PATH}/Contents/MacOS/yen`
+	)
+		throw new Error("the recorded pid is not the installed app");
+	const seen = watched.get("installer_seen");
+	if (seen !== "yes" && seen !== "no")
+		throw new Error("the watch printed no installer result");
+	if (!strict) return seen;
+	if (watched.get("app_alive_at_end") !== "yes")
+		throw new Error("the app did not run for the whole watch");
 	if (watched.get("prompt_folders") !== `${spec.folder},`)
 		throw new Error(
 			`the pane's prompts were not all in the ${spec.folder} folder: ${watched.get("prompt_folders") || "none"}`,
 		);
 	if (!(Number(watched.get("cli_calls")) > 0))
 		throw new Error("the first prompt never called the checkout's CLI");
-	const seen = watched.get("installer_seen");
-	if (seen !== "yes" && seen !== "no")
-		throw new Error("the watch printed no installer result");
 	return seen;
 }
 
@@ -822,12 +843,73 @@ function pullScratch(
 	if (result.status === 0) writeFileSync(dest, result.stdout);
 }
 
+/** Push the packed built app into the clone and install it (`installBuiltScript`). */
+function installBuilt(ctx: Context, built: BuiltBundle): Map<string, string> {
+	const { target, clone, steps } = ctx;
+	push(target, clone, built.archive, "app.tgz");
+	const kv = step(
+		steps,
+		target,
+		clone,
+		"install",
+		installBuiltScript(RUN_DIR, APP_PATH, built.record.archive_sha256),
+	);
+	checkBuiltInstall(kv, built.record);
+	return kv;
+}
+
+/** The record's `app` block: what was installed and how the app ran. */
+function appFields(
+	installed: Map<string, string>,
+	w: Map<string, string>,
+	params: RunParams,
+	built: BuiltBundle | null,
+): Record<string, unknown> {
+	const num = (key: string) => Number(w.get(key));
+	return {
+		alive_at_end: w.get("app_alive_at_end"),
+		descendants: num("app_descendants"),
+		ended_by: w.get("ended_by"),
+		gatekeeper: installed.get("gatekeeper"),
+		instances: num("app_count"),
+		pane_shell: w.get("pane_shell"),
+		pid_recorded: w.get("app_pid_recorded"),
+		sha256: built ? built.record.archive_sha256 : params.app.sha256,
+		source: built ? "built" : "release",
+		tree: w.get("app_tree"),
+		version: built ? installed.get("version") : params.app.version,
+		windows: num("app_windows"),
+		crash_ips: num("crash_ips"),
+		crash_ips_all: num("crash_ips_all"),
+		crash_yencrash: num("crash_yencrash"),
+		open_failed: w.get("open_failed") === "yes",
+		open_stderr_lines: num("open_stderr_lines"),
+		yen_log_lines: num("yen_log_lines"),
+		...(built
+			? {
+					archive_quarantine: Number(installed.get("archive_quarantine")),
+					codesign: installed.get("codesign"),
+					quarantine: Number(installed.get("app_quarantine")),
+					signature: installed.get("signature"),
+				}
+			: {}),
+	};
+}
+
+/** The built bundle `--built` names, packed into the probe's scratch, or null for the release. */
+function builtFromArgs(work: string): BuiltBundle | null {
+	const folder = argValue("--built");
+	if (folder === undefined) return null;
+	return builtBundle(REPO_ROOT, checkWorkDir(folder), join(work, "built"));
+}
+
 /**
- * The app probe: in a fresh clone, install the reference, unpack the
- * checkout's CLI beside it, prepare the home (`appHomeScript`), launch the
- * app with one pane and watch for the developer-tools dialog for
- * APP_PROBE_WATCH_SECONDS (`appWatchScript`). The poll and the related log
- * lines go to `<work>/<run-id>/` for review; the record keeps only names.
+ * The app probe: in a fresh clone, install the reference (or with `--built`
+ * the tracked host bundle), unpack the checkout's CLI beside it, prepare the
+ * home (`appHomeScript`), launch the app with one pane and watch for the
+ * developer-tools dialog for APP_PROBE_WATCH_SECONDS (`appWatchScript`). The
+ * poll and the related log lines go to `<work>/<run-id>/` for review; the
+ * record keeps only names.
  */
 function appProbe(forbid: string[], name: string, runId: string): void {
 	const spec = APP_PROBES[name] as AppProbe;
@@ -844,6 +926,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 	requireSafe(target, baseline);
 	requireSafe(target, clone);
 	const work = checkWorkDir(argValue("--work"));
+	const built = builtFromArgs(work);
 	const cli = checkoutCli();
 	const hostBefore = preflight(target, baseline, clone);
 	const scratch = join(work, runId);
@@ -857,7 +940,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 			const ctx = { target, clone, params, work, steps: s };
 			const id = step(s, target, clone, "identify", identifyScript());
 			step(s, target, clone, "tools", toolsScript());
-			const installed = install(ctx);
+			const installed = built ? installBuilt(ctx, built) : install(ctx);
 			const tools = step(s, target, clone, "system-tools", systemToolsScript());
 			push(target, clone, cli.archive, "cli.tgz");
 			step(
@@ -873,11 +956,11 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 				target,
 				clone,
 				"app-watch",
-				appWatchScript(APP_PROBE_WATCH_SECONDS),
+				appWatchScript(APP_PROBE_WATCH_SECONDS, built === null),
 				APP_PROBE_WATCH_SECONDS + 240,
 			);
-			pullScratch(target, clone, "app-poll.txt", join(scratch, "app-poll.txt"));
-			pullScratch(target, clone, "app-log.txt", join(scratch, "app-log.txt"));
+			for (const file of ["app-poll.txt", "app-log.txt", "app-yen-log.txt"])
+				pullScratch(target, clone, file, join(scratch, file));
 			return {
 				user: id.get("user") ?? "",
 				host: id.get("host") ?? "",
@@ -888,21 +971,16 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 			};
 		},
 	);
-	const seen = checkAppProbed(result.watched, spec);
+	const seen = checkAppProbed(result.watched, spec, built === null);
 	const w = result.watched;
 	const record = canonicalJson({
-		app: {
-			ended_by: w.get("ended_by"),
-			gatekeeper: result.installed.get("gatekeeper"),
-			instances: Number(w.get("app_count")),
-			sha256: params.app.sha256,
-			version: params.app.version,
-		},
+		app: appFields(result.installed, w, params, built),
 		boot,
+		...(built ? { built: built.record } : {}),
 		cleanup: after,
 		cli: cli.record,
 		cli_calls: Number(w.get("cli_calls")),
-		command: appProbeCommand(name),
+		command: appProbeCommand(name, built ? "built" : "release"),
 		evidence: "executed",
 		generator: "scripts/rebuild/28-guest-run.ts --probe",
 		host_before: hostBefore,
@@ -936,7 +1014,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		);
 	writeChecked(`${PROBES_DIR}/${runId}.json`, record);
 	console.log(
-		`RAN|guest-run|probe=${name} run=${runId} installer_seen=${seen} sightings=${triggersOf(w).length} requests=${installRequestsOf(w).length} from_app=${w.get("xcselect_from_app")} deleted=${after.deleted}`,
+		`RAN|guest-run|probe=${name} run=${runId} app=${built ? `built:${built.record.commit}` : "release"} alive=${w.get("app_alive_at_end")} pane_shell=${w.get("pane_shell")} installer_seen=${seen} sightings=${triggersOf(w).length} requests=${installRequestsOf(w).length} from_app=${w.get("xcselect_from_app")} deleted=${after.deleted}`,
 	);
 }
 

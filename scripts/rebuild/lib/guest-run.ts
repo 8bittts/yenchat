@@ -466,11 +466,14 @@ export const APP_PROBE_WATCH_SECONDS = 90;
 const PROBE_REPO = `"$HOME/probe-repo"`;
 const CLI_WRAPPER_DIR = `${RUN_DIR}/clibin`;
 
-/** The command line an app probe record names. */
-export function appProbeCommand(probe: string): string {
+/** The command line an app probe record names; a built app is named as such. */
+export function appProbeCommand(
+	probe: string,
+	app: "release" | "built" = "release",
+): string {
 	const spec = APP_PROBES[probe];
 	if (!spec) throw new Error(`unknown app probe ${probe}`);
-	return `open -a ${APP_PATH} (pane folder: ${spec.folder}, tab sidebar: ${spec.sidebar}, first-prompt CLI: checkout)`;
+	return `open -a ${APP_PATH} (${app === "built" ? "app: tracked host build, " : ""}pane folder: ${spec.folder}, tab sidebar: ${spec.sidebar}, first-prompt CLI: checkout)`;
 }
 
 /**
@@ -570,6 +573,26 @@ while (my $line = <$f>) {
 print "xcselect_requests=$n\nxcselect_from_app=$from_app\nEND\n";`;
 
 /**
+ * Read a process table (`pid ppid comm` lines) and print the base names of
+ * the app's descendants in pid order (`app_tree`), whether one of them is a
+ * zsh (`pane_shell`, the pane's login shell) and how many there are.
+ * Arguments: table file, app pid (0 when the app never started).
+ */
+export const TREE_PL = String.raw`use strict; use warnings;
+my ($file, $app) = @ARGV;
+open(my $f, "<", $file) or die "no table\n";
+my (%comm, %ppid);
+while (my $line = <$f>) { next unless $line =~ /^\s*(\d+)\s+(\d+)\s+(.+)$/; $comm{$1} = $3; $ppid{$1} = $2; }
+sub base { my $c = shift; $c =~ s{^.*/}{}; $c =~ s/^-//; return $c; }
+my @names;
+for my $pid (sort { $a <=> $b } keys %comm) {
+  my $p = $ppid{$pid}; my $under = 0;
+  for (1 .. 8) { last unless defined $p && $p > 1; if ($p == $app) { $under = 1; last; } $p = $ppid{$p}; }
+  push @names, base($comm{$pid}) if $under && $app > 0;
+}
+printf "app_descendants=%d\napp_tree=%s\npane_shell=%s\nEND\n", scalar(@names), join(",", @names), (grep { $_ eq "zsh" } @names) ? "yes" : "no";`;
+
+/**
  * Launch the installed app by path with the probe home in place, record its
  * pid, poll the process table every 0.1 s, watch for the developer-tools
  * dialog for `watchSeconds`, then end the app by that pid. Prints whether the
@@ -578,7 +601,10 @@ print "xcselect_requests=$n\nxcselect_from_app=$from_app\nEND\n";`;
  * wrapper recorded; keeps the poll and the related unified-log lines in
  * RUN_DIR for the harness to copy to scratch.
  */
-export function appWatchScript(watchSeconds = APP_PROBE_WATCH_SECONDS): string {
+export function appWatchScript(
+	watchSeconds = APP_PROBE_WATCH_SECONDS,
+	requireAlive = true,
+): string {
 	if (
 		!Number.isInteger(watchSeconds) ||
 		watchSeconds < 30 ||
@@ -586,6 +612,11 @@ export function appWatchScript(watchSeconds = APP_PROBE_WATCH_SECONDS): string {
 	)
 		throw new Error("bad app watch");
 	const R = RUN_DIR;
+	// A built app that has never run anywhere may fail to start or die: then
+	// the watch records it and goes on, instead of failing the step.
+	const needPid = requireAlive
+		? `test -n "$pid"\necho "app_pid_recorded=yes"`
+		: `if [ -n "$pid" ]; then echo "app_pid_recorded=yes"; else echo "app_pid_recorded=no"; fi`;
 	return `set -e
 installer='Install Command Line Developer Tools'
 if pgrep -f "$installer" > /dev/null; then echo "installer_before=yes"; exit 1; fi
@@ -597,13 +628,13 @@ log_start=$(date '+%Y-%m-%d %H:%M:%S')
 t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
 ( end=$(( $(date +%s) + ${watchSeconds} + 5 )); while [ "$(date +%s)" -lt "$end" ]; do echo "@ $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"; ps -axww -o pid=,ppid=,comm=; sleep 0.1; done > "${R}/app-poll.txt" 2>&1 ) &
 poller=$!
-open -a "${APP_PATH}"
+open -a "${APP_PATH}" 2> "${R}/open-stderr.txt" || echo "open_failed=yes"
+echo "open_stderr_lines=$(wc -l < "${R}/open-stderr.txt" | tr -d ' ')"
 pid=""
 i=0
 while [ -z "$pid" ] && [ $i -lt 60 ]; do pid=$(pgrep -x yen | head -1 || true); [ -n "$pid" ] || sleep 0.5; i=$((i+1)); done
-test -n "$pid"
-echo "app_pid_recorded=yes"
-echo "app_executable=$(ps -o comm= -p "$pid")"
+${needPid}
+echo "app_executable=$(if [ -n "$pid" ]; then ps -o comm= -p "$pid"; fi)"
 echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
 seen=""
 end=$(( $(perl -e "print int($t0)") + ${watchSeconds} ))
@@ -612,13 +643,25 @@ while [ "$(date +%s)" -lt "$end" ]; do
   sleep 0.5
 done
 if [ -n "$seen" ]; then echo "installer_seen=yes"; echo "installer_seen_seconds=$seen"; else echo "installer_seen=no"; fi
-alive=$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)
+alive=$( [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo yes || echo no)
 echo "app_alive_at_end=$alive"
-test "$alive" = yes
+${requireAlive ? 'test "$alive" = yes\n' : ""}ps -axww -o pid=,ppid=,comm= > "${R}/app-tree.txt"
+${write(`${R}/tree.pl`, TREE_PL, "YEN_PL")}
+perl "${R}/tree.pl" "${R}/app-tree.txt" "\${pid:-0}" | grep -v '^END$'
+osascript -l JavaScript "${R}/windows.js" > "${R}/app-windows.txt" 2>/dev/null || true
+echo "app_windows=$(grep -c "pid.:\${pid:-0},.layer.:0," "${R}/app-windows.txt" || true)"
+if [ "$alive" = yes ]; then
 kill -TERM "$pid"
 i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
 if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid"; echo "ended_by=kill"; else echo "ended_by=term"; fi
+else echo "ended_by=none"; fi
 wait "$poller" 2>/dev/null || true
+sleep 2
+echo "crash_yencrash=$(find "$HOME/.local/state/yen/crash" -type f -name '*.yencrash' 2>/dev/null | wc -l | tr -d ' ')"
+echo "crash_ips=$(find "$HOME/Library/Logs/DiagnosticReports" -type f -iname 'yen*' 2>/dev/null | wc -l | tr -d ' ')"
+echo "crash_ips_all=$(find "$HOME/Library/Logs/DiagnosticReports" -type f 2>/dev/null | wc -l | tr -d ' ')"
+log show --style syslog --info --start "$log_start" --predicate 'process == "yen" OR subsystem BEGINSWITH "com.yenchat"' > "${R}/app-yen-log.txt" 2>/dev/null || true
+echo "yen_log_lines=$(grep -c . "${R}/app-yen-log.txt" || true)"
 SHIMS="${SHIM_NAMES.join(",")}" perl "${R}/triggers.pl" "${R}/app-poll.txt" "$t0" "$pid" | grep -v '^END$'
 echo "prompts=$(if [ -f "${R}/prompts.txt" ]; then wc -l < "${R}/prompts.txt" | tr -d ' '; else echo 0; fi)"
 echo "prompt_folders=$(sort -u "${R}/prompts.txt" 2>/dev/null | tr '\\n' ',' )"
