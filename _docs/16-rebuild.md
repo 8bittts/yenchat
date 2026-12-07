@@ -1450,7 +1450,7 @@ The equality does not prove these points:
 - `order_free_sha256` leaves out list order, so an effect of the order of App Intents parameters is not excluded.
 - The manifests hold no file modes and no extended attributes.
 - The audit, its controls and the maps are of the first build's root; the second root has a receipt and no audit.
-- The resealed digest is read from the archive by `49 --bundle`; the offline check compares it and cannot compute it again.
+- `49 --bundle` reads the resealed digest and the tar digest from the archive; the offline checks cannot compute either again, because the archive is not in the repository.
 
 ```bash
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --build 2
