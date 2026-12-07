@@ -287,22 +287,18 @@ function controlFindings(c: CandidateControls): string[] {
 }
 
 /**
- * Why the committed records are no evidence for this tree: other host inputs
- * than the tree holds, a receipt whose commit, source step and bundle stamp
- * disagree, an engine that was not admitted or differs outside its debug
- * sections, a LaunchServices record left behind, an isolation failure, an
- * audit finding, or a control that did not fail for its reason alone. The
- * host inputs digest is what binds the receipt to the tree: the commit the
- * root fetched need not be a commit of this branch.
+ * Why a receipt alone is no evidence for this tree: other host inputs than
+ * the tree holds, a commit, source step and bundle stamp that disagree, an
+ * engine that was not admitted or differs outside its debug sections, a
+ * LaunchServices record left behind, or an isolation failure. The host inputs
+ * digest is what binds the receipt to the tree: the commit the root fetched
+ * need not be a commit of this branch.
  */
-export function recordFindings(input: {
-	record: CandidateRecord;
-	audit: { findings: unknown[]; bundle_paths: number };
-	controls: CandidateControls;
-	current: HostInputs;
-	decl: EngineDecl;
-}): string[] {
-	const { record: r, audit, controls, current, decl } = input;
+export function rootFindings(
+	r: CandidateRecord,
+	current: HostInputs,
+	decl: EngineDecl,
+): string[] {
 	const out = [...commitFindings(r)];
 	if (
 		r.host_inputs.sha256 !== current.sha256 ||
@@ -313,6 +309,23 @@ export function recordFindings(input: {
 	if (!/^unregistered=\d+ remaining=0$/.test(r.unregistered))
 		out.push("the LaunchServices cleanup left a record");
 	if (r.isolation_failures.length > 0) out.push("the root's isolation failed");
+	return out;
+}
+
+/**
+ * Why the committed records are no evidence for this tree: a receipt that is
+ * none (`rootFindings`), an audit finding, or a control that did not fail for
+ * its reason alone.
+ */
+export function recordFindings(input: {
+	record: CandidateRecord;
+	audit: { findings: unknown[]; bundle_paths: number };
+	controls: CandidateControls;
+	current: HostInputs;
+	decl: EngineDecl;
+}): string[] {
+	const { record: r, audit, controls, current, decl } = input;
+	const out = rootFindings(r, current, decl);
 	if (audit.findings.length > 0) out.push("the audit holds findings");
 	if (audit.bundle_paths !== r.bundle.files)
 		out.push("the audit read another bundle than the receipt");

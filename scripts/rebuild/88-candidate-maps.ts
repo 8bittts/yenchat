@@ -10,6 +10,8 @@
 // and bundle stamp disagree, an engine that was not admitted or differs
 // outside its debug sections, a LaunchServices record left, an isolation
 // failure, an audit finding, or a control that did not fail for its reason alone.
+// A later build's receipt (`lib/candidate-builds.ts`) is judged by the same
+// receipt rules; the audit, the controls and the maps are of the first build.
 //
 // Usage: bun scripts/rebuild/88-candidate-maps.ts [--check]
 // Prints RAN|candidate-maps|rows=<n> differences=<n> causes=<n> stale=0, or FAIL and exit 1.
@@ -18,6 +20,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
 import { rowId } from "./25-build-audit";
+import { buildFiles, LATER_BUILDS } from "./lib/candidate-builds";
 import { CANDIDATE_DIR } from "./lib/candidate-root";
 import {
 	CANDIDATE_AUDIT,
@@ -33,10 +36,11 @@ import {
 	MAP_CAUSES,
 	mapDifferences,
 	recordFindings,
+	rootFindings,
 } from "./lib/candidate-root-check";
 import { writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
-import { hostInputs } from "./lib/host-inputs";
+import { type HostInputs, hostInputs } from "./lib/host-inputs";
 import { ENGINE_FILE, type EngineDecl } from "./lib/tracked-host";
 
 export const MAP_COMPARE = `${CANDIDATE_DIR}/map-compare.json`;
@@ -110,19 +114,33 @@ export function candidateMap(audit: AuditRecord): Row[] {
 	return rows;
 }
 
+/** Why a later build's receipt is no evidence for this tree; `49 --check` proves its bundle equal to the first. */
+export function laterReceiptFindings(
+	root: string,
+	current: HostInputs,
+	decl: EngineDecl,
+): string[] {
+	return LATER_BUILDS.flatMap((build) => {
+		const path = join(root, buildFiles(build).receipt);
+		if (!existsSync(path)) return [];
+		const record = JSON.parse(readFileSync(path, "utf8")) as CandidateRecord;
+		return rootFindings(record, current, decl).map(
+			(f) => `build ${build}: ${f}`,
+		);
+	});
+}
+
 function main(): void {
 	const check = process.argv.includes("--check");
 	const record = readJson<CandidateRecord>(CANDIDATE_RECORD);
 	const audit = readJson<AuditRecord>(CANDIDATE_AUDIT);
 	const controls = readJson<CandidateControls>(CANDIDATE_CONTROLS);
 	const decl = readJson<EngineDecl>(ENGINE_FILE);
-	const judged = recordFindings({
-		record,
-		audit,
-		controls,
-		current: hostInputs(REPO_ROOT),
-		decl,
-	});
+	const current = hostInputs(REPO_ROOT);
+	const judged = [
+		...recordFindings({ record, audit, controls, current, decl }),
+		...laterReceiptFindings(REPO_ROOT, current, decl),
+	];
 	const candidate = candidateMap(audit);
 	const reference = readRows(DLM_ROWS);
 	if (candidate.length === 0 || reference.length === 0)
