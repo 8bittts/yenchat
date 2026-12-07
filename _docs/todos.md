@@ -469,6 +469,11 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The `undo-timeout-default-preservation` marker is a line the unpatched `Ghostty.Config.swift` already holds 36 times, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
   The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
   The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
+- [ ] Remove the build paths from the shipped executables.
+  The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17, and no gate reads a symbol table.
+  `strip -S` before signing removes them and keeps the UUID and the function names; file and line numbers in a crash report then need the dSYM of that release, which no script keeps.
+  After the strip, make `13-scan-artifact-fingerprints.sh` read symbol tables, so that a home folder path or a forbidden name there fails. [Candidate gates](16-rebuild.md#candidate-gates)
+- [ ] Close the two other gaps the candidate gates record: the upstream name in a text file other than the bundled shell CLI, and a changed byte in a Sparkle executable, which no gate pins. [Candidate gates](16-rebuild.md#candidate-gates)
 - [x] Check every bundled resource class in a release gate.
   `05-detect-failures.sh` runs `verify_bundle_required_resources` (`scripts/lib/bundle-required-resources.sh`), which fails on each missing path of `scripts/lib/bundle-required-resources.txt`: terminfo, the 10 nibs, the engine share files and man folder, the icons, `PkgInfo`, `YEN.sdef`, the CLI resources and the locale catalogs.
   The fingerprint scan records a `locale:missing` finding, which fails `enforce` mode, for an app bundle with no `locale` folder or no catalog.
