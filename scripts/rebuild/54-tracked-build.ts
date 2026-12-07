@@ -55,7 +55,7 @@ import {
 	mustSpawn,
 } from "./lib/budget-host";
 import { type HostTool, writeToolsFolder } from "./lib/build-root";
-import { admitEngine } from "./lib/candidate-root";
+import { type Admission, admitEngine } from "./lib/candidate-root";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -329,6 +329,27 @@ function marker(log: string): string | null {
 	return m ? m[0] : null;
 }
 
+/**
+ * The engine preflight's findings. Without the flag every file of the engine
+ * artifact must carry its declared size and SHA-256, and the admission is
+ * never read. With it the library may instead hold the declared members and
+ * symbols. The share files are compared by digest either way.
+ */
+export function engineGate(
+	admit: boolean,
+	declared: (file: string) => string[],
+	admission: () => Admission,
+): { findings: string[]; library: Admission["library"] | null } {
+	const admitted = admit ? admission() : null;
+	return {
+		findings: [
+			...(admitted ? admitted.findings : declared(ENGINE_FILE)),
+			...declared(ENGINE_SHARE_FILE),
+		],
+		library: admitted ? admitted.library : null,
+	};
+}
+
 function preflight(work: string, loaded: Loaded): void {
 	if (resolve(work).startsWith(`${REPO_ROOT}/`))
 		throw new Error("--work must lie outside the repository");
@@ -347,16 +368,15 @@ function preflight(work: string, loaded: Loaded): void {
 			REPO_ROOT,
 			JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8")) as EngineDecl,
 		);
-	const admit = process.argv.includes("--admit-rebuilt-engine");
-	const admission = admit ? admitEngine(REPO_ROOT) : null;
-	const engine = [
-		...(admission ? admission.findings : declared(ENGINE_FILE)),
-		...declared(ENGINE_SHARE_FILE),
-	];
-	if (admission && engine.length === 0)
-		console.log(`RAN|tracked-build|engine library=${admission.library}`);
-	if (engine.length > 0)
-		throw new Error(`engine artifact refused: ${engine.join("; ")}`);
+	const gate = engineGate(
+		process.argv.includes("--admit-rebuilt-engine"),
+		declared,
+		() => admitEngine(REPO_ROOT),
+	);
+	if (gate.library !== null && gate.findings.length === 0)
+		console.log(`RAN|tracked-build|engine library=${gate.library}`);
+	if (gate.findings.length > 0)
+		throw new Error(`engine artifact refused: ${gate.findings.join("; ")}`);
 	if (loaded.plan.length === 0) throw new Error("the admission plan is empty");
 }
 

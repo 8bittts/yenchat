@@ -19,6 +19,7 @@ import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
 	buildMarginKb,
+	engineGate,
 	privateSpelling,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
@@ -182,6 +183,94 @@ describe("engine admission", () => {
 			engineAdmission(DECL, disk(), structure(), () => structure({ size: 120 }))
 				.findings,
 		).toEqual(["engine: the rebuilt structure is not of the library on disk"]);
+	});
+
+	test("a rebuilt library whose structure was not read is refused", () => {
+		const a = engineAdmission(DECL, disk(), structure(), () => null);
+		expect(a.library).toBe("refused");
+		expect(a.findings).toEqual([
+			"engine: the rebuilt library's structure was not read",
+		]);
+	});
+
+	test("the same counts with other member or symbol names refuse the library", () => {
+		expect(
+			engineAdmission(DECL, disk(), structure(), () => ({
+				...rebuilt,
+				symbols_sha256: "other",
+			})).findings,
+		).toEqual(["engine: the library's symbols differ"]);
+		expect(
+			engineAdmission(DECL, disk(), structure(), () => ({
+				...rebuilt,
+				members: 4,
+			})).findings,
+		).toEqual(["engine: the library's archive members differ"]);
+	});
+
+	test("a declaration that lists no file refuses the artifact", () => {
+		expect(
+			engineAdmission(
+				{ ...DECL, files: [] },
+				disk(),
+				structure(),
+				() => rebuilt,
+			),
+		).toEqual({
+			library: "refused",
+			findings: ["engine: the declaration lists no file"],
+		});
+	});
+
+	test("an equal library does not admit an artifact with another finding", () => {
+		const extra = { ...DECL, files: [...DECL.files, file("x.h", "x")] };
+		expect(engineAdmission(DECL, extra, structure(), () => rebuilt)).toEqual({
+			library: "refused",
+			findings: ["engine: undeclared file x.h"],
+		});
+	});
+});
+
+describe("54 engine gate", () => {
+	const declared = (name: string) => [`digest:${name}`];
+	const SHARE = "yen-app/engine-share.json";
+	const ENGINE = "yen-app/engine.json";
+
+	test("without the flag every file is held to its digest and the admission is never read", () => {
+		let read = 0;
+		const gate = engineGate(false, declared, () => {
+			read++;
+			return { library: "structure", findings: [] };
+		});
+		expect(read).toBe(0);
+		expect(gate).toEqual({
+			findings: [`digest:${ENGINE}`, `digest:${SHARE}`],
+			library: null,
+		});
+	});
+
+	test("with the flag the library is admitted by structure and the share files stay held to their digest", () => {
+		const seen: string[] = [];
+		const gate = engineGate(
+			true,
+			(name) => {
+				seen.push(name);
+				return name === SHARE ? ["share differs"] : ["never asked"];
+			},
+			() => ({ library: "structure", findings: [] }),
+		);
+		expect(seen).toEqual([SHARE]);
+		expect(gate).toEqual({ findings: ["share differs"], library: "structure" });
+	});
+
+	test("with the flag a refused admission refuses the build", () => {
+		const gate = engineGate(
+			true,
+			() => [],
+			() => ({ library: "refused", findings: ["engine: symbols differ"] }),
+		);
+		expect(gate.findings).toEqual(["engine: symbols differ"]);
+		expect(gate.library).toBe("refused");
 	});
 });
 
@@ -390,8 +479,12 @@ describe("audit checks the candidate adds", () => {
 			"host/other/Stray.swift",
 		];
 		expect(planSourceFindings(bad, PLAN, 5).map((f) => f.where)).toEqual(bad);
-		expect(planSourceFindings(ok, [], 5).map((f) => f.reason)).toEqual([
-			"stale-source",
+		expect(planSourceFindings(ok, [], 5)).toEqual([
+			{
+				reason: "stale-source",
+				where: "plan",
+				detail: "the admission plan admits no Swift source",
+			},
 		]);
 	});
 
@@ -457,6 +550,29 @@ describe("bundle facts", () => {
 			sections: { "__TEXT,__cstring": 1 },
 		});
 	});
+
+	test("a member one library lacks is counted, not compared", () => {
+		const one = memberSections("lib.a(a.o):\n\tSection (__TEXT, __text): 32\n");
+		const two = memberSections(
+			"lib.a(a.o):\n\tSection (__TEXT, __text): 32\nlib.a(b.o):\n\tSection (__TEXT, __text): 8\n",
+		);
+		expect(sectionSizeDifferences(one, two)).toEqual({
+			members_only_one_side: 1,
+			sections: {},
+		});
+	});
+
+	test("an empty bundle is refused", () => {
+		const b = join(temp(), "Empty.app");
+		mkdirSync(b, { recursive: true });
+		expect(() => bundleManifest(b)).toThrow(/an empty bundle/);
+	});
+
+	test("a root given by its long spelling is counted where the file holds the short one", () => {
+		const f = join(temp(), "strings.bin");
+		writeFileSync(f, "x /tmp/root-s/src/a.zig y /tmp/root-s/src/b.zig z");
+		expect(pathCounts(f, { root: "/private/tmp/root-s" })).toEqual({ root: 2 });
+	});
 });
 
 describe("map comparison", () => {
@@ -490,6 +606,69 @@ describe("map comparison", () => {
 		expect(mapDifferences(cand, ref)).toEqual([
 			{ group: "macho", subject: "Contents/MacOS/yen", field: "uuids" },
 			{ group: "zig.zmx", subject: "q", field: "only-reference" },
+		]);
+	});
+
+	test("finds a linked library, a vendored digest and a candidate-only entry", () => {
+		const yen = cand[1] as Row;
+		const more: Row[] = [
+			cand[0] as Row,
+			{ ...yen, linked: ["L", "Extra"], uuids: [{ arch: "arm64", uuid: "A" }] },
+			{
+				id: "DLM-vendored.t.4",
+				kind: "vendored",
+				subject: "bin/t",
+				sha256: "new",
+			},
+			{ id: "DLM-zig.engine.r.5", kind: "zig-package", subject: "r" },
+		];
+		const refMore: Row[] = [
+			...ref,
+			{
+				id: "DLM-vendored.t.4",
+				kind: "vendored",
+				subject: "bin/t",
+				sha256: "old",
+			},
+		];
+		expect(mapDifferences(more, refMore)).toEqual([
+			{ group: "macho", subject: "Contents/MacOS/yen", field: "linked" },
+			{ group: "vendored", subject: "bin/t", field: "sha256" },
+			{ group: "zig.engine", subject: "r", field: "only-candidate" },
+			{ group: "zig.zmx", subject: "q", field: "only-reference" },
+		]);
+	});
+
+	test("a cause for another subject or another field explains nothing", () => {
+		const diffs = mapDifferences(cand, ref);
+		const zmx = { group: "zig.zmx", field: "only-reference", cause: "no zmx" };
+		expect(
+			causeFindings(diffs, [
+				{
+					group: "macho",
+					subject: "Contents/MacOS/other",
+					field: "uuids",
+					cause: "x",
+				},
+				zmx,
+			]),
+		).toEqual([
+			"cause macho/Contents/MacOS/other/uuids matches no difference",
+			"difference macho/Contents/MacOS/yen/uuids has no cause",
+		]);
+		expect(
+			causeFindings(diffs, [
+				{
+					group: "macho",
+					subject: "Contents/MacOS/yen",
+					field: "linked",
+					cause: "x",
+				},
+				zmx,
+			]),
+		).toEqual([
+			"cause macho/Contents/MacOS/yen/linked matches no difference",
+			"difference macho/Contents/MacOS/yen/uuids has no cause",
 		]);
 	});
 
@@ -583,6 +762,61 @@ describe("record judge", () => {
 			judge(record(), controls(), { files: 900, sha256: "sha256:other" }),
 		).toEqual([
 			"the root was built from other host inputs than this tree holds",
+		]);
+	});
+
+	test("a record of the same digest over another number of files fails", () => {
+		expect(judge(record(), controls(), { ...inputs, files: 901 })).toEqual([
+			"the root was built from other host inputs than this tree holds",
+		]);
+	});
+
+	test("a short commit fails", () => {
+		const r = record();
+		r.commit = COMMIT.slice(0, 12);
+		r.steps = [{ step: "source", marker: `HEAD=${r.commit}` }];
+		expect(judge(r)).toEqual(["the record names no full commit"]);
+	});
+
+	test("an admission that is refused, or holds a finding, fails whatever the other field says", () => {
+		const refused = record();
+		refused.engine.admission = { library: "refused", findings: [] };
+		expect(judge(refused)).toEqual(["the engine was not admitted (refused)"]);
+		const finding = record();
+		finding.engine.admission = { library: "structure", findings: ["x"] };
+		expect(judge(finding)).toEqual(["the engine was not admitted (structure)"]);
+	});
+
+	test("a recorded engine that lacks a declared file fails", () => {
+		const r = record();
+		r.engine.files = r.engine.files.filter((f) => f.path !== "Info.plist");
+		expect(judge(r)).toEqual([
+			"the recorded engine lacks Info.plist",
+			"the recorded engine holds another number of files",
+		]);
+	});
+
+	test("a library admitted as equal must carry the declared digest", () => {
+		const r = record();
+		r.engine.admission = { library: "equal", findings: [] };
+		expect(judge(r)).toEqual([
+			`the recorded engine's ${LIB} is not the declared file`,
+		]);
+	});
+
+	test("an isolation failure fails", () => {
+		const r = record();
+		r.isolation_failures = ["operator DerivedData names the root"];
+		expect(judge(r)).toEqual(["the root's isolation failed"]);
+	});
+
+	test("a control recorded with another expectation fails", () => {
+		const c = controls();
+		const first = c.controls[0] as { expected: string; reasons: string[] };
+		first.expected = "undeclared-resource";
+		first.reasons = ["foreign-header"];
+		expect(judge(record(), c)).toEqual([
+			"control header-from-other-build did not fail for exactly foreign-header",
 		]);
 	});
 
