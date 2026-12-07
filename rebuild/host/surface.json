@@ -21,12 +21,9 @@
 			"only_upstream_source": []
 		},
 		"config-key vs baseline-ghostty config": {
-			"both": 212,
+			"both": 214,
 			"only_other": [],
-			"only_upstream_source": [
-				"link",
-				"quick-terminal-size"
-			]
+			"only_upstream_source": []
 		},
 		"config-key vs engine-used config-key": {
 			"both": 61,

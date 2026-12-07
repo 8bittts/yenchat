@@ -37,11 +37,11 @@
 		"config": {
 			"branded": 1,
 			"changes": 4,
-			"ghostty": 212,
+			"ghostty": 214,
 			"hides": 0,
-			"identical": 207,
+			"identical": 209,
 			"lacks": 0,
-			"yen": 212,
+			"yen": 214,
 			"yen-only": 0
 		},
 		"config-value": {
@@ -110,11 +110,11 @@
 	"totals": {
 		"branded": 3,
 		"changes": 33,
-		"ghostty": 2112,
+		"ghostty": 2114,
 		"hides": 8,
-		"identical": 858,
+		"identical": 860,
 		"lacks": 1229,
-		"yen": 922,
+		"yen": 924,
 		"yen-only": 20
 	}
 }

@@ -10,6 +10,7 @@ import {
 import {
 	GHOSTTY_SET,
 	MANIFEST,
+	SOURCE_KEY_SOURCE,
 	YEN_SET,
 } from "../scripts/rebuild/20-baseline-capture";
 import {
@@ -21,6 +22,7 @@ import {
 	SUMMARY,
 	summary,
 } from "../scripts/rebuild/22-baseline-compare";
+import { withSourceKeys } from "../scripts/rebuild/38-baseline-source-keys";
 
 // The rebuild plan (_docs/todos.md, Phase 1) requires the reference app to be
 // compared with a pristine Ghostty build on config keys, keybind actions, menu
@@ -293,5 +295,70 @@ describe("Ghostty feature baseline negative controls", () => {
 				p.includes("keybind-action toggle_split_zoom): lacks with no judgment"),
 			),
 		).toBe(true);
+	});
+});
+
+// A key whose default formats to nothing gets its row from Config.zig. The
+// fixture stands in for the upstream file: one dumped key, one key the dump
+// lacks, and one the doc comment says cannot be set.
+describe("config keys the docs dump cannot print", () => {
+	const configZig = [
+		"",
+		"const Config = @This();",
+		"",
+		"/// The font size.",
+		'@"font-size": f32 = 13,',
+		"",
+		"/// The size of the quick terminal.",
+		'@"quick-terminal-size": QuickTerminalSize = .{},',
+		"",
+		"/// Links.",
+		"///",
+		"/// TODO: This can't currently be set!",
+		"link: RepeatableLink = .{},",
+		...Array.from({ length: 50 }, (_, i) => `pad${i}: u8 = 0,`),
+		"",
+	].join("\n");
+	const dumped: Row[] = [
+		{ id: "GHB-config.font-size", surface: "config", name: "font-size" },
+		...Array.from({ length: 50 }, (_, i) => ({
+			id: `GHB-config.pad${i}`,
+			surface: "config",
+			name: `pad${i}`,
+		})),
+	];
+	const readers = (key: string) =>
+		key === "quick-terminal-size" ? ["macos/Sources/Config.swift"] : [];
+
+	test("the join adds each field the dump lacks, with its settable state from the doc comment", () => {
+		const { added } = withSourceKeys(dumped, "ghostty", configZig, readers);
+		expect(
+			added.map((row) => [row.id, row.reachable, row.documented, row.source]),
+		).toEqual([
+			["GHB-config.quick-terminal-size", true, true, SOURCE_KEY_SOURCE],
+			["GHB-config.link", false, true, SOURCE_KEY_SOURCE],
+		]);
+		expect(String(added[0]?.notes)).toContain(
+			"read by macos/Sources/Config.swift",
+		);
+	});
+
+	test("rerunning the join replaces its own rows rather than adding them twice", () => {
+		const first = withSourceKeys(dumped, "ghostty", configZig, readers);
+		const again = withSourceKeys(first.rows, "ghostty", configZig, readers);
+		expect(canonicalJsonl(again.rows)).toBe(canonicalJsonl(first.rows));
+	});
+
+	test("a key the dump printed gets no source row", () => {
+		const withSize = [
+			...dumped,
+			{
+				id: "GHB-config.quick-terminal-size",
+				surface: "config",
+				name: "quick-terminal-size",
+			},
+		];
+		const { added } = withSourceKeys(withSize, "ghostty", configZig, readers);
+		expect(added.map((row) => row.name)).toEqual(["link"]);
 	});
 });

@@ -47,6 +47,8 @@ import {
 	parsePaletteEntry,
 	parseSdef,
 	parseUnsupportedPaletteActions,
+	type SourceConfigKey,
+	sourceOnlyConfigKeys,
 } from "./21-baseline-parse";
 import {
 	argValue,
@@ -57,6 +59,7 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
+import { extractConfigKeys } from "./lib/host-surface";
 
 export const GHOSTTY_SET = "rebuild/rows/baseline-ghostty.jsonl";
 export const YEN_SET = "rebuild/rows/baseline-yen.jsonl";
@@ -238,6 +241,45 @@ function configRows(input: AppInput, keys: ConfigKey[]): Row[] {
 			key.documented,
 		);
 	});
+}
+
+export const SOURCE_KEY_SOURCE =
+	"src/config/Config.zig (the docs dump prints no line for this key)";
+
+/**
+ * Rows for the config keys the docs dump lacks (`sourceOnlyConfigKeys`).
+ * `readers` lists the Swift files of the same tree that name the key as a
+ * string literal, the config bridge's read of it.
+ */
+export function sourceConfigRows(
+	side: "ghostty" | "yen",
+	keys: SourceConfigKey[],
+	readers: (key: string) => string[],
+): Row[] {
+	const input = { side } as AppInput;
+	return keys.map((key) => {
+		const read = readers(key.key);
+		const notes = key.settable
+			? `Its default (${key.default}) formats to no line in +show-config --default; read by ${read.join(", ") || "no Swift file"}`
+			: `Its doc comment says it can't currently be set, and its default (${key.default}) formats to no line`;
+		return row(
+			input,
+			"config",
+			{ name: key.key, value: null, reachable: key.settable, notes },
+			"source-inspected",
+			SOURCE_KEY_SOURCE,
+			key.documented,
+		);
+	});
+}
+
+export function swiftReaders(sources: string): (key: string) => string[] {
+	const files = swiftFiles(sources).map((path) => ({
+		path: `macos/Sources/${relative(sources, path)}`,
+		text: readFileSync(path, "utf8"),
+	}));
+	return (key) =>
+		files.filter((f) => f.text.includes(`"${key}"`)).map((f) => f.path);
 }
 
 function keybindRows(
@@ -533,8 +575,21 @@ function captureApp(
 		env,
 	);
 	const keys = parseConfigDocs(docs);
+	const configZig = readFileSync(
+		join(input.sources, "../../src/config/Config.zig"),
+		"utf8",
+	);
 	const rows: Row[] = [
 		...configRows(input, keys),
+		...sourceConfigRows(
+			input.side,
+			sourceOnlyConfigKeys(
+				configZig,
+				extractConfigKeys(configZig),
+				new Set(keys.map((key) => key.key)),
+			),
+			swiftReaders(input.sources),
+		),
 		...parseList(mustCli(input, home, raw, ["+list-actions"], receipts)).map(
 			(name) =>
 				row(

@@ -25,14 +25,14 @@
 		},
 		"ghostty": {
 			"gap_row": 1251,
-			"items": 2112,
-			"parity_row": 861,
+			"items": 2114,
+			"parity_row": 863,
 			"uncovered": 0
 		},
 		"yen": {
 			"gap_row": 41,
-			"items": 922,
-			"parity_row": 881,
+			"items": 924,
+			"parity_row": 883,
 			"uncovered": 0
 		}
 	},
@@ -59,7 +59,7 @@
 		"groups": 67,
 		"uncovered": 0
 	},
-	"set_digest": "ddf3863871583f896f67793114d5285fb94d78bfc9750260d6a149d0f6f01e43",
+	"set_digest": "52fcddd22aa95746fbf22958f3870c6356d8c67c3cc0b683c7c08e2e18727fa6",
 	"sources": {
 		"fact_rows": {
 			"by_set": {

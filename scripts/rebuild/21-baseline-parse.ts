@@ -51,6 +51,58 @@ export function parseConfigDocs(text: string): ConfigKey[] {
 	return [...keys.values()];
 }
 
+/** A config key `Config.zig` declares that the docs dump printed no line for. */
+export interface SourceConfigKey {
+	key: string;
+	/** The field's default expression in source, type first. */
+	default: string;
+	documented: boolean;
+	/** False when the field's doc comment says the key cannot be set. */
+	settable: boolean;
+}
+
+const UNSETTABLE = /can't currently be set/i;
+
+/** The `///` doc comment directly above the field that declares `key`. */
+function fieldDocs(lines: string[], key: string): string[] {
+	const declaration = new RegExp(
+		`^(?:@"${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"|${key}):`,
+	);
+	const at = lines.findIndex((line) => declaration.test(line));
+	if (at < 0) throw new Error(`Config.zig declares no field ${key}`);
+	const docs: string[] = [];
+	for (let i = at - 1; i >= 0 && /^\s*\/\/\//.test(lines[i] as string); i--) {
+		docs.unshift((lines[i] as string).replace(/^\s*\/\/\/ ?/, ""));
+	}
+	return docs;
+}
+
+/**
+ * The docs dump prints a key only when its formatter writes a line, and a
+ * key whose default formats to nothing (quick-terminal-size) has no line.
+ * Join the fields of `Config.zig` (`fields`: name and default, from
+ * `extractConfigKeys`) with the dumped key list and return each field the
+ * dump lacks, with its doc comment read from the same source.
+ */
+export function sourceOnlyConfigKeys(
+	configZig: string,
+	fields: { name: string; value: string | null }[],
+	dumped: Set<string>,
+): SourceConfigKey[] {
+	const lines = configZig.split("\n");
+	return fields
+		.filter((field) => !dumped.has(field.name))
+		.map((field) => {
+			const docs = fieldDocs(lines, field.name);
+			return {
+				key: field.name,
+				default: field.value ?? "",
+				documented: docs.some((line) => line.trim().length > 0),
+				settable: !docs.some((line) => UNSETTABLE.test(line)),
+			};
+		});
+}
+
 /** A plain list, one name per non-empty line (`+list-actions`, `+list-themes --plain`). */
 export function parseList(text: string, strip?: RegExp): string[] {
 	return text

@@ -6,7 +6,7 @@
 			"app-intent": 165,
 			"applescript": 40,
 			"cli": 19,
-			"config": 212,
+			"config": 214,
 			"config-value": 65,
 			"default-keybind": 93,
 			"keybind-action": 89,
@@ -50,8 +50,8 @@
 	},
 	"schema": 1,
 	"sets": {
-		"rebuild/rows/baseline-ghostty.jsonl": "54614add1e48f88e9be47a04eacdf4198c99eb7da350c0097faac6eae41dc0dd",
-		"rebuild/rows/baseline-yen.jsonl": "303ce7596250a8004d12ccdd2ddd65bbc49d80fc7155df20ae3f294ab153806b"
+		"rebuild/rows/baseline-ghostty.jsonl": "b1c96baf43b5c32681072dd8c1bcf886a3e807996e9e4a34c5236962a3545c9a",
+		"rebuild/rows/baseline-yen.jsonl": "286e963558b57a25bc896329692791328eefa357dcd7ce4acd2736ff47faf94e"
 	},
 	"yen": {
 		"build": "Contents of the verified release DMG",
@@ -59,7 +59,7 @@
 			"app-intent": 165,
 			"applescript": 40,
 			"cli": 19,
-			"config": 212,
+			"config": 214,
 			"config-value": 65,
 			"default-keybind": 110,
 			"keybind-action": 89,
