@@ -240,11 +240,14 @@ function renderedOutputs(
 
 function write(root: string, upstream: string): void {
 	const tree = join(root, REF_TREE);
-	requireGeneratedPath(
-		tree,
-		"53-tracked-host --write",
-		"rebuild the generated tree with /update-yen",
-	);
+	if (
+		!requireGeneratedPath(
+			tree,
+			"53-tracked-host --write",
+			"rebuild the generated tree with /update-yen",
+		)
+	)
+		throw new Error("--write copies from the generated tree, which is absent");
 	const loaded = loadPlan(root);
 	const copies = loaded.plan.filter(copiedClass);
 	const inheritedDir = join(root, INHERITED_DIR);

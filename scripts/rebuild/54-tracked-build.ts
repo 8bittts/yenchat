@@ -41,9 +41,19 @@ import {
 	PBXPROJ,
 	REF_TREE,
 } from "./lib/tracked-host";
+import { BUNDLES, type BundleFacts, bundleFacts } from "./lib/tracked-products";
 import { renderProject } from "./lib/tracked-project";
 
 export const RECEIPTS_FILE = "rebuild/tracked/admission-builds.json";
+/** The full build's compiled lists and bundle facts, per configuration and action. */
+export const HOST_BUILD_FILE = "rebuild/tracked/host-build.json";
+
+export interface FullBuild {
+	configuration: string;
+	action: string;
+	compiled: Record<string, string[]>;
+	bundles: Record<string, BundleFacts>;
+}
 export const SWIFT_TARGETS = [
 	"YEN",
 	"DockTilePlugin",
@@ -65,7 +75,9 @@ export interface Receipt {
 	through: number;
 	configuration: string;
 	action: string;
-	steps: string[];
+	/** The admission step at this order, and the files the order adds. */
+	step: string;
+	added: number;
 	files: number;
 	exit: number;
 	marker: string | null;
@@ -235,11 +247,16 @@ function marker(log: string): string | null {
 function preflight(work: string, loaded: Loaded): void {
 	if (resolve(work).startsWith(`${REPO_ROOT}/`))
 		throw new Error("--work must lie outside the repository");
-	requireGeneratedPath(
-		join(REPO_ROOT, REF_TREE),
-		"54-tracked-build",
-		"rebuild the generated tree with /update-yen",
-	);
+	if (
+		!requireGeneratedPath(
+			join(REPO_ROOT, REF_TREE),
+			"54-tracked-build",
+			"rebuild the generated tree with /update-yen",
+		)
+	)
+		throw new Error(
+			"the build links the engine artifact in the generated tree, which is absent",
+		);
 	const decl = JSON.parse(
 		readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
 	) as EngineDecl;
@@ -303,10 +320,8 @@ function buildOne(
 		through,
 		configuration: config,
 		action,
-		steps: loaded.admission
-			.filter((a) => a.order <= through)
-			.map((a) => a.id)
-			.sort(),
+		step: loaded.admission.find((a) => a.order === through)?.id ?? "project",
+		added: loaded.plan.filter((f) => f.order === through).length,
 		files: loaded.plan.filter((f) => f.order <= through).length,
 		exit: r.status ?? -1,
 		marker: m,
@@ -324,7 +339,7 @@ function throughList(loaded: Loaded): number[] {
 	if (!raw) throw new Error("--through <order>[,<order>...|all] is required");
 	if (raw === "all") return [lastOrder(loaded.admission)];
 	return raw.split(",").map((s) => {
-		const n = Number(s);
+		const n = s.trim() === "" ? Number.NaN : Number(s);
 		if (!Number.isInteger(n) || n < 0)
 			throw new Error(`--through: ${s} is not an admission order`);
 		return n;
@@ -390,6 +405,35 @@ function printReceipt(r: Receipt, config: string, action: string): void {
 	);
 }
 
+/** Record the full build's lists and bundle facts; only a passing build at the last order counts. */
+function recordFull(work: string, loaded: Loaded, r: Receipt): void {
+	if (r.through !== lastOrder(loaded.admission) || r.findings.length > 0)
+		return;
+	const products = join(work, "dd/Build/Products", r.configuration);
+	const compiled = Object.fromEntries(
+		compiledSwift(work, r.configuration, loaded),
+	);
+	const bundles = Object.fromEntries(
+		BUNDLES.map((b) => [b, bundleFacts(products, b)]),
+	);
+	const path = join(REPO_ROOT, HOST_BUILD_FILE);
+	const prior = existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as { builds: FullBuild[] }).builds
+		: [];
+	const key = (b: FullBuild) => `${b.configuration}|${b.action}`;
+	const entry: FullBuild = {
+		configuration: r.configuration,
+		action: r.action,
+		compiled,
+		bundles,
+	};
+	const builds = [...prior.filter((b) => key(b) !== key(entry)), entry].sort(
+		(a, b) => key(a).localeCompare(key(b)),
+	);
+	writeChecked(HOST_BUILD_FILE, canonicalJson({ builds }));
+	console.log(`RAN|tracked-build|full ${key(entry)} bundles=${BUNDLES.length}`);
+}
+
 function main(): void {
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
@@ -413,6 +457,8 @@ function main(): void {
 		writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
 	}
 	if (process.argv.includes("--record")) record(receipts);
+	if (process.argv.includes("--record"))
+		for (const r of receipts) recordFull(work, loaded, r);
 	if (receipts.some((r) => r.findings.length > 0)) process.exit(1);
 }
 
