@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { APP_PROBES } from "./guest-run";
 import { SHELL_CONSTANTS, SHELL_PATHS, type ShellFacts } from "./guest-shell";
+import { SURVIVAL_KIND } from "./guest-survival";
 
 export const PROBES_DIR = "rebuild/guest/probes";
 
@@ -40,20 +41,24 @@ export function readProbes(root: string): ProbeRecord[] {
 	return readdirSync(dir)
 		.filter((n) => n.endsWith(".json"))
 		.sort()
-		.map((name) => {
+		.flatMap((name) => {
 			const text = readFileSync(join(dir, name), "utf8");
 			const r = JSON.parse(text) as Record<string, unknown>;
+			// A session-survival record (39) holds several launches, not one probe result.
+			if (r.kind === SURVIVAL_KIND) return [];
 			if (typeof r.installer_seen !== "boolean" || typeof r.probe !== "string")
 				throw new Error(`${name}: probe record without a result`);
-			return {
-				path: `${PROBES_DIR}/${name}`,
-				sha256: sha256(text),
-				probe: r.probe,
-				installer_seen: r.installer_seen,
-				installer_seen_seconds:
-					(r.installer_seen_seconds as number | null) ?? null,
-				probe_exit: Number(r.probe_exit),
-			};
+			return [
+				{
+					path: `${PROBES_DIR}/${name}`,
+					sha256: sha256(text),
+					probe: r.probe,
+					installer_seen: r.installer_seen,
+					installer_seen_seconds:
+						(r.installer_seen_seconds as number | null) ?? null,
+					probe_exit: Number(r.probe_exit),
+				},
+			];
 		});
 }
 
@@ -153,6 +158,8 @@ export function readShellProbes(root: string): ShellProbe[] {
 			string,
 			unknown
 		>;
+		// A session-survival record (39) is not a shell probe, whatever probe it names.
+		if (r.kind === SURVIVAL_KIND) continue;
 		const spec = APP_PROBES[String(r.probe)];
 		if (!spec?.shell) continue;
 		const app = (r.app ?? {}) as Record<string, unknown>;
