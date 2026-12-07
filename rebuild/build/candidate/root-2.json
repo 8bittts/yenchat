@@ -1,0 +1,2797 @@
+{
+	"bundle": {
+		"files": 484,
+		"manifest_sha256": "0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
+		"yen_commit": "c03b9b8"
+	},
+	"bundle_manifest": [
+		{
+			"path": "Contents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/_CodeSignature/CodeResources",
+			"sha256": "4139769755a203c4714b1ddd2809e4731d404559b60c01825185e88302dedf3b",
+			"size": 58509,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Autoupdate",
+			"target": "Versions/Current/Autoupdate",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Resources",
+			"target": "Versions/Current/Resources",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Sparkle",
+			"target": "Versions/Current/Sparkle",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Updater.app",
+			"target": "Versions/Current/Updater.app",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources",
+			"sha256": "33d6132e48cba545ea544cf2f496a285997556c778c043463a1993f51135b14b",
+			"size": 17887,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"sha256": "49cc066c3629500b4401390c94c68095d124559cb11feb6ca4a670f6e9bf93dc",
+			"size": 726224,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj/Sparkle.strings",
+			"sha256": "441182787471a3998908044515fe13e92230edaa7e2730638e72a49610f56cba",
+			"size": 3554,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj/Sparkle.strings",
+			"sha256": "bf93bdde8ad020f2ba210ecfa0e84b5365d0342355a3ca39d88fec0acb1e4a40",
+			"size": 6249,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj/Sparkle.strings",
+			"sha256": "7ed0d5ca300649a7f13304015008f2dede98ad743a625c17d5a5fedacc1a3b1a",
+			"size": 3501,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj/Sparkle.strings",
+			"sha256": "99e66decf9bc46cf5622eead4e65b3b502e3775a4e8e0f03ef1b41683ea8d518",
+			"size": 10774,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj/Sparkle.strings",
+			"sha256": "8d0ff69b79460185f941372655433bad3934f49e63bef0b4171bd66da71e55f0",
+			"size": 4882,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj/Sparkle.strings",
+			"sha256": "311035a15227fb12e85eba2a46f3f6198d98ac5590d1d38c43c4ff7430d06599",
+			"size": 11559,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj/Sparkle.strings",
+			"sha256": "638981a4f095d8b1dabb6230d452e470359711b81803bc5df8c21e1211fd3757",
+			"size": 5934,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj/Sparkle.strings",
+			"sha256": "047b9affd0e995039072c24b8d7aa830624d03c89c524e4f58d7d6f13eca8352",
+			"size": 7026,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj/Sparkle.strings",
+			"sha256": "ed9dda9e271f7a97b8a7f327e71a1b6d06e5e061b367e7da3d153e47dc319263",
+			"size": 5716,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj/Sparkle.strings",
+			"sha256": "c14af9bac3fce436222a4ea277a7a6c0f9b42b2d84aceea75e758ce7538acae2",
+			"size": 3252,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj/Sparkle.strings",
+			"sha256": "3d554dcd167b085e25a75248533f21f389593aeace912ab9952c825ffe141ce1",
+			"size": 7855,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj/Sparkle.strings",
+			"sha256": "1d795bd7329d04b7ce84b6bdc845f917369e858b2b292f117b89a6666a185723",
+			"size": 9657,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj/Sparkle.strings",
+			"sha256": "920041380a08b3ba50d44e8a83f59de551139845a72748d58f2387c65920b33a",
+			"size": 6367,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj/Sparkle.strings",
+			"sha256": "cc2a16e4d487c6fab357b4f7d0fbbf7ec882371b2130413ffcb1b69cd540d2cf",
+			"size": 4449,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Info.plist",
+			"sha256": "266d38e5b075d8641d2ccc4613de81c53904ef8ca3c16c5abb661072b1b914bd",
+			"size": 1340,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj/Sparkle.strings",
+			"sha256": "403feba503410e9455cd0eaafe592a2576eedb24130ccf2cdb13dda4b101f87e",
+			"size": 3954,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj/Sparkle.strings",
+			"sha256": "56a7445c1b68d76849ac59b98aa5c20c9002d5e07e9f0a2720486160f85b7366",
+			"size": 10956,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj/Sparkle.strings",
+			"sha256": "e404910028af70579cfa208bb4fadd9e3592505fc89af208f4071f2309553fb2",
+			"size": 8697,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj/Sparkle.strings",
+			"sha256": "a6269eb3f5a07d0c4f5d7467d5065372085aef7484c518a9d784ffd6c8f5aae4",
+			"size": 7797,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj/Sparkle.strings",
+			"sha256": "ef6f0dcae90c440b47ece09909e9cdf35f3383f34e72a614c8c5c0752ecbffe0",
+			"size": 5539,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj/Sparkle.strings",
+			"sha256": "ca9adf34fb93fe3f394ccc92114bf6a6b1f8a128bb5f362cb9f3247d7c26c77d",
+			"size": 9574,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj/Sparkle.strings",
+			"sha256": "1db8c6853a550aa25382da2d55431a1c1d308d6a37676c4f8593cc1633f8a5ae",
+			"size": 5671,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj/Sparkle.strings",
+			"sha256": "5c54b3f8e1eb3026e142e710e2167f2f839b73ab5ad7f18719230f33ae682aa9",
+			"size": 5453,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj/Sparkle.strings",
+			"sha256": "0292cadc2acfc34875c1e0b54e2d50de3833cd5e20c8660c8effe2b859aac84c",
+			"size": 9976,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj/Sparkle.strings",
+			"sha256": "fc958532d26a8e1e74622d3f558fc26a12800e8c49fb614afd0e1883acce4700",
+			"size": 5984,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ReleaseNotesColorStyle.css",
+			"sha256": "76bd6999758fd8e51d17e6b482db434f9b4768c02b037af6bd2e3a000ce8cbc1",
+			"size": 231,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj/Sparkle.strings",
+			"sha256": "b2bf064222c38a3672b01fe09406f799718cb0fc4e715121662639d6fdfea6ed",
+			"size": 6115,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj/Sparkle.strings",
+			"sha256": "7193af28eb2a09b9fe7119cf6065a2150c6590971b22f98c56f356cd90851923",
+			"size": 5784,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj/Sparkle.strings",
+			"sha256": "e158daaa4f3f91b57cee05ab896f2c1bc467317932cc53bb7c01e7daee9e5238",
+			"size": 5675,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj/Sparkle.strings",
+			"sha256": "c62770c604a6c8c89e283357c8b322d8ce6a85f4d85c09002048331f65f8d980",
+			"size": 5646,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUStatus.nib",
+			"sha256": "bba15dd37a26af87476214b68b06d6455118ce507fd77863f4947d654a6045af",
+			"size": 13016,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdateAlert.nib",
+			"sha256": "3987a333da7c2728ef2cb9656e5eeaf0832884873cabf78353fcb9099c5d8fbe",
+			"size": 18490,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib",
+			"sha256": "35149511ba9d78cd63198940a4d5e8c7f6e12e18c243c00215d45eeab8448b79",
+			"size": 25430,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib",
+			"sha256": "b35425caab26a59cd6ee148dcb5a5f1a18d75933407ef1ab8eae9331af41e0a4",
+			"size": 25407,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj/Sparkle.strings",
+			"sha256": "4a21ad5bcf8d836d265710c2e4a0a64f07c9551f1c49694d6734a931d23efd39",
+			"size": 5160,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj/Sparkle.strings",
+			"sha256": "4b6c8dc2ab69a0425de3aa9dc386c6539348e3983e47aa10f94c17e345a157a5",
+			"size": 5339,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj/Sparkle.strings",
+			"sha256": "b040d3f02d341eba047c15dfcafb60406d0847096a94466ecab512dcfb16abb5",
+			"size": 6183,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj/Sparkle.strings",
+			"sha256": "ff44d58635b3e8409d54b42b72c876a43e17fa98f6ea96b32583b9e88c747ab6",
+			"size": 5842,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj/Sparkle.strings",
+			"sha256": "2b3b4acbadf534cd0e812b97e589f80a4e1655b07c8907e98cc31df458ffd8b7",
+			"size": 12418,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj/Sparkle.strings",
+			"sha256": "e7f543b92977e9abc907241c411d8db0f59c4fee480859b3e88e4b495e0976c8",
+			"size": 7475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj/Sparkle.strings",
+			"sha256": "3fc210132f33d89af3d25d27c7ea19426cf6d304be50254538456e0ec4fb7858",
+			"size": 6469,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj/Sparkle.strings",
+			"sha256": "76321e1dd844c9b6568cb4af7c63bb57d9d1b700109aeedd7e5721d78727b12d",
+			"size": 7625,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+			"sha256": "dce26e0fd75ca080b345e595ae5ffb2a56c0ba03e20e9de43988874b90e37a63",
+			"size": 943248,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature/CodeResources",
+			"sha256": "25328c7eccf8a37f15b84aaa7ee766c3ac7dc091baaac7318d4de6221407e60e",
+			"size": 2446,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Info.plist",
+			"sha256": "b4149c93ca37cfd4bb31eeb1cdcd88ef9d129058434187c86841f89eadc19b0b",
+			"size": 2399,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+			"sha256": "ca3f73a704519ea97a30712ebf46b32dc32f37a4046d388c6e63bd84b84fba06",
+			"size": 290560,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/PkgInfo",
+			"sha256": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+			"size": 8,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Resources",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Resources/SUStatus.nib",
+			"sha256": "bba15dd37a26af87476214b68b06d6455118ce507fd77863f4947d654a6045af",
+			"size": 13016,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature/CodeResources",
+			"sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+			"size": 2200,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/Info.plist",
+			"sha256": "ce59d16b9b572dfc70fc6b5ea9724ec49e63b1a030563a08098793139335790a",
+			"size": 1716,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+			"sha256": "7de4be1dd4f8f5dbf656bd8c5dfeb2468bffde848e86c6fd3870743eee21db08",
+			"size": 188672,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature/CodeResources",
+			"sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+			"size": 2200,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/Info.plist",
+			"sha256": "4960a8760c14af71ebac852b7398adeb8ddc7255aa35b4dcc5e34e6508d9734d",
+			"size": 1604,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+			"sha256": "e0cbec94159d8919502ef6bd3e4eb4970af8ea7728cc2b9cf866ebb368ce853b",
+			"size": 223456,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/Current",
+			"target": "B",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Frameworks/Sparkle.framework/XPCServices",
+			"target": "Versions/Current/XPCServices",
+			"type": "link"
+		},
+		{
+			"path": "Contents/Info.plist",
+			"sha256": "4e7ed492105f3834980ade982bf3d269c857eeb69c42baef5f052ba810cec832",
+			"size": 6035,
+			"type": "file"
+		},
+		{
+			"path": "Contents/MacOS",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/MacOS/yen",
+			"sha256": "a3716e6e06e9d2bd31975cd662200431a7828250920072dc407fc159bdbffe08",
+			"size": 32754912,
+			"type": "file"
+		},
+		{
+			"path": "Contents/PkgInfo",
+			"sha256": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+			"size": 8,
+			"type": "file"
+		},
+		{
+			"path": "Contents/PlugIns",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature/CodeResources",
+			"sha256": "8e5cd15851767466be6dd5e2d1dafe75c93cc58a729bc401204e448935773792",
+			"size": 2442,
+			"type": "file"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist",
+			"sha256": "8b31ed87566e55afc13fba93ad6a9e2d137cacfa6985470e1f6a6257e0873296",
+			"size": 1372,
+			"type": "file"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+			"sha256": "764b2a12b59667df195a502fef6226b42333e6267eeeefb91a2c9e34149fdb05",
+			"size": 238064,
+			"type": "file"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources/Assets.car",
+			"sha256": "454cca75ec312a666c72f13ed08491344aad5aeac7e5438ba71aa03558e537ad",
+			"size": 6160152,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/About.nib",
+			"sha256": "bbc8d4de7184697d24fe415ef4bdbe70bbf8b0ab6dca27bb30ce51981c509d19",
+			"size": 1865,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Assets.car",
+			"sha256": "07233b1d04221e86ab0e9003399d3478bfad8459223fec0f7f9febb14122ac3c",
+			"size": 8599384,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bash-completion",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/bash-completion/completions",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/bash-completion/completions/yen.bash",
+			"sha256": "c4e9457f5b7e8909dfb232dd1555c60d5f33d364052bb8c5962ff0bd9e8f1ed9",
+			"size": 28817,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bat",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/bat/syntaxes",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/bat/syntaxes/yen.sublime-syntax",
+			"sha256": "a79b0ef36fdfb2a77e7c33459a45779c97f80ed0382336df3b0dd703d2150a62",
+			"size": 4487,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/bin/browse",
+			"sha256": "16d7a1b37ed1757056f73114949891f672e6fdea177e7152a4d2d3c488214d1a",
+			"size": 815,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/btop",
+			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18",
+			"size": 2074840,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/fastfetch",
+			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6",
+			"size": 1836512,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/fd",
+			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791",
+			"size": 3003760,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/lazygit",
+			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7",
+			"size": 20382738,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/rg",
+			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
+			"size": 3833536,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/ya",
+			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f",
+			"size": 7184352,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yazi",
+			"sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff",
+			"size": 18844400,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen",
+			"sha256": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
+			"size": 19787,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-pdfthumb",
+			"sha256": "c337e8a0ed572311f76802d857694c3a6b6129757db7a659ef1e4006495f3749",
+			"size": 69808,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-quicklook",
+			"sha256": "9abae19c3bc38d1871b8bf7477356e861290921992fc4203de1b24fc5c02875c",
+			"size": 1351,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-svgthumb",
+			"sha256": "01ff35e47bda931c9b683f21d85f0f0b591c72ed082a77849d26e9fc72203eff",
+			"size": 103072,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-vidthumb",
+			"sha256": "ff01cca281047b01cc7f08378661282ad7e4e0fcb5707767f7152a38eed59644",
+			"size": 92112,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-yazi-edit",
+			"sha256": "d8a22a56ab6f2c4adcf4153ec702f565c2b3d6a9cb540be5c9a079a98df17108",
+			"size": 2087,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/zmx",
+			"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
+			"size": 2173552,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/ClipboardConfirmation.nib",
+			"sha256": "e45ebcfa82c76603575fdeb78185548c30fb07556f70873db0c94f70f97ab5ec",
+			"size": 1811,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/commands/core",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/commands/core/agents",
+			"sha256": "22fe0825694006ac9976d57888f4109433c309c2421e28880192b3c43f41df5e",
+			"size": 153618,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/bios",
+			"sha256": "87a83797b36f50f491124adf4f1e63cfd0e61460378f6c13ddb337560d313fe5",
+			"size": 3257,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/btop",
+			"sha256": "b1bb0d4635f4619d006e64bfaf20800e355adf7077ee2aae4451dcfe59862b1b",
+			"size": 921,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/config",
+			"sha256": "72776b2b80d94eee427e5f23f785569930bf701dd1671418c5660ca6dcad818d",
+			"size": 1876,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/fastfetch",
+			"sha256": "a82bb64da856632c31d69cd352b27ebb1001963ee5fee4ab620d39a21c07af62",
+			"size": 1036,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/fetch",
+			"sha256": "f52fe8bcd808de013295818713288650028fc40b097bcb5e1ab90ad33bec70fc",
+			"size": 102,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/gitlazy",
+			"sha256": "4d825a81bd47921e410c43d48bc739c97db1372444546153cf687f3ded4ff424",
+			"size": 101,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/gityen",
+			"sha256": "34712e77c4a84f8ed29850a54a896b282183c79e13a9ccaa72eea811269fa9ac",
+			"size": 100,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/help",
+			"sha256": "4fe39bec325aa4396373a9f51fff5fb0e8f642e441d14dfb149ebc5f1103f0ce",
+			"size": 5855,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/ide",
+			"sha256": "88c2ad2dee3c512f5fc1d08cac11b738e42046162451addf12309bd5b74c805b",
+			"size": 104681,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/lazygit",
+			"sha256": "58004338cfe4a009028d5a7a0bfff4da6bb88b9fdfbbf61a5bed014170252e3e",
+			"size": 168,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/monitor",
+			"sha256": "9da3bd8091c2bb432b2cee5fe253f8810482b46983ab5daaa64d889589324e84",
+			"size": 99,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/pane",
+			"sha256": "58d23b331fcb4fd1c0dda5ee438cc054065ca7f7e2df621ff903b3285e0065d5",
+			"size": 6473,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/reload",
+			"sha256": "f603fdafa1024450fd9fca923d46e0b40ab37af89d64eca3b4ef2556cb86b1d9",
+			"size": 1475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/resources",
+			"sha256": "01ef75f6e83f589e2a1b13168dcae1bbaddc2669f8ae5b2057d2a3c36c924c7f",
+			"size": 101,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/sessions",
+			"sha256": "7af3a814846a8666a93d2b6fdcbfb5bc810859c4464e0d1d2b0f2fba466bdf78",
+			"size": 10475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/update",
+			"sha256": "6ae32136d235e949f4dabe18db7770dc4ac5cfeb7e44f38697986fb969c0a38f",
+			"size": 12053,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/usage",
+			"sha256": "ffb17e2c8fabb12cc83137f022aa10d43059b089bbbf9749470eea6cdb8faf5d",
+			"size": 5386,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/web",
+			"sha256": "157d38c03ccc2814638bd1acd5a2e892a5cdc5b9fdc83f0104eae4e0ca22eea9",
+			"size": 10285,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/commands/core/yengit",
+			"sha256": "33d9a5edbe288f210a2ff57f281e053e50b147b81563932f8fe418b36274132f",
+			"size": 6814,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/ConfigurationErrors.nib",
+			"sha256": "3d311d5ea4b7f074e35f55f98838b763a9799b88ddb0eca2caf4329b471fdaee",
+			"size": 1879,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fish",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fish/vendor_completions.d",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fish/vendor_completions.d/yen.fish",
+			"sha256": "a5f7719fc9f5c605632a3817bda8ae4ceb17096fbb3f3c162a0f184d69187f01",
+			"size": 39795,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/package.json",
+			"sha256": "c071df95f7ca8b2fefe11225e58c1a0a0bbaf24dc89fdf14688fa37d3a48a829",
+			"size": 77,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src/app.ts",
+			"sha256": "a1c65e9e3fc4cd250fa3edd5237f5b58573da4e749d9e7681946feb55603cddf",
+			"size": 218,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src/router.ts",
+			"sha256": "ec1ada7d7d6cfa4014799674a2c5319227987af39863074ff820855bb17617b0",
+			"size": 168,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/tsconfig.json",
+			"sha256": "eed0f8ad6faa823434b12fdc0b76623c4bff805f32007c6d78605fab0f0dce17",
+			"size": 108,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin/claude",
+			"sha256": "5b4529b2c7ccf7bc47b21379ccbc38915325596f899677cc3be0cf2336eea77e",
+			"size": 118,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin/codex",
+			"sha256": "503695d3ccbbfe710bc54a3359a37289680a810836d2cf2fcd41e0bb5e2f655a",
+			"size": 116,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen/workflows",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen/workflows/bench.toml",
+			"sha256": "f40d7d4a33f0a3ba69bf134754910c63653c42dc9e1b57b67c0b66a267f5c040",
+			"size": 70,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/README.md",
+			"sha256": "c11c2e397255217d15938878666a35058d3fd220bd427683ddfdfccf24e2433a",
+			"size": 60,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/verify",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/verify/package.json",
+			"sha256": "0f7d43b11652a71cc63d76a2545d8df9c494b11527fb79ea1daffb2fa87fcfc5",
+			"size": 157,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts/lint.js",
+			"sha256": "6c96adfb17cb28747438cfca5a48efee86bcde78b6d75f8893c7ec4d34061afe",
+			"size": 32,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts/test.js",
+			"sha256": "f6bbe0d2e8973a144cd2e35754fb141a5da06f1d1110b05e2b05c6600450f17d",
+			"size": 34,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/lib/common.sh",
+			"sha256": "4c94780b68af62a1206cffbad317982d00917370d6f43ef664e4cefbcb31b131",
+			"size": 937,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/git-review-tools.sh",
+			"sha256": "294459f3f7faba9a1f9b11d11fb02fac918569544f7e0822be2813dd7d72da7a",
+			"size": 13816,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/ast.sh",
+			"sha256": "bfd1664eee89a80b4199eaa82ddb7775525af2c89753c374531513a8fb4b3b84",
+			"size": 26342,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/benchmark.sh",
+			"sha256": "50fd4c004aba82cd8bffbe05f62b988d2173be9c447de4359ef8b661bd1a9d3c",
+			"size": 27727,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/bootstrap.sh",
+			"sha256": "17d323da489f9dceec0fd5e21b81f2cc13c56a3bf3873b0cbd7afa2d8980a79e",
+			"size": 599,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/common.sh",
+			"sha256": "fc8341d039141d70a37d6e6135c3f78db0411b3cdeeb9a0784c54a41f4881143",
+			"size": 19558,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/debug-execution.sh",
+			"sha256": "1410cdd03a960f68a8209d65ee06418480b3f75d986788c8c95efdb48adfc805",
+			"size": 21350,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/debug-session-helper.py",
+			"sha256": "8186700d9b15e20f7c07751fa8b3f033ce360764b44b3c52bd989704e63b256d",
+			"size": 28834,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/debug-targets.sh",
+			"sha256": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
+			"size": 50583,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/debug-ui.sh",
+			"sha256": "b7344ad42cad1647ef24f12f3bb4042605b8cce11d5fc70f3e044aa68dcd8ccd",
+			"size": 15568,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/debugger.sh",
+			"sha256": "d940fda1a31f81ca2bff4e7de00ec9b9afc59730767f5272e369789177d5c3d2",
+			"size": 41458,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/devcontainer.sh",
+			"sha256": "760e7f07e4b428358d708b4049a2f29000d7f140d3fc8f896606611446c6d52b",
+			"size": 46177,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/editor-handoff.sh",
+			"sha256": "c7b00e727f55c4f8c19d2a3ad4dbc6afc262cbc1bdb9d65f39397e46f26c6bf7",
+			"size": 19861,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/env.sh",
+			"sha256": "f96393373a0f7907915acc55cec5f673c455be3145b150e3dd22e73ec7d4a9a0",
+			"size": 7479,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/lsp.sh",
+			"sha256": "45aae7fc31f57a72876a19429bb15077cad414a92aca8bc2a7effc4866839fbf",
+			"size": 141382,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/quality.sh",
+			"sha256": "25880d3177ed7978cc39514c3de1056d0e2afa004091d041c8d77e58c7cebed6",
+			"size": 54897,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/remote-planning-probe.py",
+			"sha256": "06c19278963929456f8dcc9dfed49d2cc2dfd9264502cda7544066b29d5d5f0e",
+			"size": 34180,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/remote-share-helper.py",
+			"sha256": "79fe8b649746fbd24dac322836b987820747c9656a73026dbdefecf2429a19b5",
+			"size": 16102,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/reports.sh",
+			"sha256": "fb180acccc5541e2ca1ff44fb64b54d1909f74c10707d543e7d9bce2da9eaa7d",
+			"size": 36471,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/review-context.sh",
+			"sha256": "edb0b20ac2cc545ca3c01223458695b2731a48d32944cc0f33ce6a0443825458",
+			"size": 16176,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/search-history.sh",
+			"sha256": "8bfcd052c77ce6925473036ed154a5f728b47ed75e6d09187dc341930d8339fc",
+			"size": 75230,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/share.sh",
+			"sha256": "8874b9c04988e0344151a04d4392b0aa611bba783b1b7bb3ec975797f1574d25",
+			"size": 86821,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/state-trust.sh",
+			"sha256": "ae56c9b089492e1ae95a8d9850ea8d2ccbf3c703a6e7f6918712952eb9de85d2",
+			"size": 12088,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/timeline.sh",
+			"sha256": "4a9a96508b47f8fa6af72478b7c9b98d0dd664cd5a4e0ca85ad3c7b44523b00e",
+			"size": 799,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/verify-test.sh",
+			"sha256": "0d702d881e6724b64bbb183154c1e5c4117979d5f798772973b4c5fe6fb1d079",
+			"size": 91834,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/vscode.sh",
+			"sha256": "66570c5a73a16336a185474d298b7a2e83be2f6151814586eccc3ac90efaaaa4",
+			"size": 36567,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workflow-quality.sh",
+			"sha256": "ee9c4895e6d69aa384628a9795c4ce73349d3afab0970b2c9c6d9cab2a1f04f1",
+			"size": 107158,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-capabilities.sh",
+			"sha256": "5165badfe97bc31e0c14d7d5ce1aaf2973272ca93d99f55d75213fb3ac55b6cc",
+			"size": 4799,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-doctor.sh",
+			"sha256": "61a5f159bc34916e07e374a72de3dcd14a0eeb1f0577db7ab83548f814409cac",
+			"size": 75005,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-identity.sh",
+			"sha256": "a1194403ae23bb6d136def48dfb221eaf39a3d33356df87d7177bdca34d09db9",
+			"size": 7493,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-summary.sh",
+			"sha256": "99ef0fdd0aa7e31d118bb3ff424cb6a5434010a3a5e7321cb5771ae878b173a8",
+			"size": 26684,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-trust.sh",
+			"sha256": "71d4da53dde0c187096d9836a3f839ce4040d664ea674b560d5e9babf9fc0f17",
+			"size": 70103,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/init.sh",
+			"sha256": "a151d50f6619ff2ab0f8da88aff59230d7efee7b9c900118f1fd7b6f2c21a59b",
+			"size": 2752,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/list-pane-sessions.sh",
+			"sha256": "dfddb73e2676d8ead4a569d3dac102dfa426c43d7576b5a4cd9100e55100c325",
+			"size": 3501,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/macos-version.sh",
+			"sha256": "494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
+			"size": 578,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/sessions-remote-watch.sh",
+			"sha256": "827f2dd6bbbdc9e9eadf75d0c88ec00548085014d26d9adc3f83b28d71da6049",
+			"size": 4243,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/lib/sessions-remote.sh",
+			"sha256": "7f0f00d4abf470cc1e03c968dd31cb97bf8cad422291224ee6026eb0ccf33f27",
+			"size": 24494,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/be",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/be/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/be/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "c3e193eacc330e321bd8cadd0ae6ebda3473cd806d3d2d08206d2efc27a4ea02",
+			"size": 31487,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/bg",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/bg/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/bg/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "bb8a16d6ac8606edeb7c5d9c0126065760c1c9a1c15b490a30df9ccd95d5351b",
+			"size": 34568,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/ca",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ca/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ca/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "4b01996067ffd9154bbb7126bb1f571c55ea3b8ec6d97648909845fbe30a98ce",
+			"size": 25074,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/da",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/da/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/da/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "de7dc9954a4533640c0fccce861e8e7464efc48948c6f6543ce7d17535babbe2",
+			"size": 24226,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/de",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/de/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "7b2cb712288a292b6ee8eb0cd201332d7b622a73f59f9eb3e8fe3c72377037cc",
+			"size": 24391,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/es_AR",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_AR/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_AR/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "ed571da31fa4a925c46a653eaef7917857a8356915102fcfcf9a11780c3ebd37",
+			"size": 25037,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/es_BO",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_BO/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_BO/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "c303d54ae681b6b66b5acdfa38d37faecb1cce57005ade65f456d67dc8d0a126",
+			"size": 25261,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/es_ES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_ES/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/es_ES/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "bfb0a6aec86358cf693d6dff4e83f934574012c84764b469f21d341e631d71a2",
+			"size": 25088,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/eu",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/eu/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/eu/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "00bddeea1321ce4e1c2b29c590b700f2274e0e454de558f6a97e2a1432c77f47",
+			"size": 24063,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/fr",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/fr/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/fr/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "a443f335ac8127c30747d4788d0b107263d6e5cf7b76bddd416b500184b34a20",
+			"size": 26152,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/ga",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ga/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ga/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "5319056a8f4c6f924bff12b5fd568feeeca7a1e0bb6cd3aa6b0d137c5d5caa22",
+			"size": 25939,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/he",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/he/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/he/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "fd50aa014c5245580269619344b9a070d7fef6288f3df19b48489305035abb57",
+			"size": 28366,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/hr",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/hr/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/hr/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "cdc1aa8ca3faca8a56af4d11fc1beabfd2a9cbc11899899c14fdc051db615346",
+			"size": 24234,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/hu",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/hu/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/hu/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "a48daae2d6bf47766e48cef6337197693013ee9d5dbf5223548a678320654eef",
+			"size": 25717,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/id",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/id/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/id/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "670b82b214519b8bb9610650f9265d0f43fc42f74eea57f529aa1b7245803004",
+			"size": 24781,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/it",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/it/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/it/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "59626f5df1c8a8a2bc106b84b31e7bb7bb6f11f76ff6c0232d02537287c65bb7",
+			"size": 24937,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/ja",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ja/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ja/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "3dabd6ac91a1205317f0ebe252647abe2a4b89d0bcfa314bb33ddfa157cc98ec",
+			"size": 28810,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/kk",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/kk/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/kk/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "ea16bc45a2ccb89ebe1ac5de9d64b91070bac21e1fd25a867bd4f6272a769788",
+			"size": 31886,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/ko_KR",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ko_KR/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ko_KR/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "02467212e16d034599fe20b3495febe9147d6f68794c4b1492db8b27d0360b51",
+			"size": 25712,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/lt",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/lt/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/lt/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "5e643014c84ba97c8966833298fa928484707be0d7fa16a1f3107146841e90dc",
+			"size": 25354,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/lv",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/lv/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/lv/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "0add6da41faa779985dd8eac3d44f9fc3f48fbd1faa6efbf007fc2cba9c91db4",
+			"size": 25883,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/mk",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/mk/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/mk/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "c73dfde31bfd7dd2949b6c06ded70b22f231a57d915fbb5016b73bb5923aa607",
+			"size": 34202,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/nb",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/nb/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/nb/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "184b7692ad7337a2f9fc6373a921d2d7057c218a5f9cfe4a46c971d23a5d299a",
+			"size": 24142,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/nl",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/nl/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/nl/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "f2c15b6c3b6990afb562c740c5e1f36fa00a4db71403ec7d67a8937f200b66cc",
+			"size": 26041,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/pl",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/pl/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/pl/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "4bc674c1f022b5521baa32bb491b2b6c23c68e1ebbe3115bc20fcb1d19459fe2",
+			"size": 25786,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/pt_BR",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/pt_BR/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/pt_BR/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "76f40008d943a3a18a92622b42713b3ed3fff8fb94992f4c8ef7634de68b1a93",
+			"size": 24948,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/ru",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ru/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/ru/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "73ce4291c1df7fb05109474c5d1ae2b190468ab81843221822711c7c24b9ff04",
+			"size": 31645,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/sr",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/sr@latin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/sr@latin/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/sr@latin/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "9864f990765a2db3d00d301ecaf3327838c8c3145f798a6520481b58ff471f13",
+			"size": 23569,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/sr/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/sr/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "e5eee110e0a4e0eb621af78fc8e702d862ea02310ea411236627ee35dac84aeb",
+			"size": 30647,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/tr",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/tr/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/tr/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "a5dc0b7537dcc18d098f62433fcd3ddec44c376acaba93e5f16a43459fcb709b",
+			"size": 24565,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/uk",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/uk/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/uk/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "6a1e6ec18a60e98691efad40884845b0f4e503ecb75fa5a51cfe915cd12f2809",
+			"size": 31863,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/vi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/vi/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/vi/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "cc54c84f86a9c37ff3f0df726d923c599429e642377d3bfd02aba898c0be1c4c",
+			"size": 26744,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_CN",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_CN/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_CN/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "662bffeaf192b20afe60511d2ef6629872c5949090622de6ffdf092a7031572e",
+			"size": 24403,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_TW",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_TW/LC_MESSAGES",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/locale/zh_TW/LC_MESSAGES/com.yenchat.yen.mo",
+			"sha256": "40af41a4e6085eec508ebfb87b9fd1cb935cf049c8330fbc07efc43410105bea",
+			"size": 22848,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/MainMenu.nib",
+			"sha256": "f565b7c7c98b2f1617719393a450fe7526b596dcf183df37d343cca8fa77e5b0",
+			"size": 21213,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/man",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/man/.placeholder",
+			"sha256": "be7a69c1376dedf92aef153d2a0901473732c870fd6b01f1db7c12854d13e53b",
+			"size": 34,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Metadata.appintents",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
+			"sha256": "a266d93431d07a0ebd41b91c4477535ce2d1bcdb41ac8d4c681b1c8c34cd23f6",
+			"size": 50998,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Metadata.appintents/version.json",
+			"sha256": "b63d0f4e634b566140765350e2f4f27c80d481175e3e395f0f7bcd5b9c04f45c",
+			"size": 51,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/Notices/btop.txt",
+			"sha256": "abe13a3357b56c52241628600f97c45631a27c18f84fbd1e28347b1c00ead784",
+			"size": 11400,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/fastfetch.txt",
+			"sha256": "e268c2cdfd0d6ffa0575d4dba1ba32126480320a8e5119ab4e8486b971325c44",
+			"size": 1166,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/fd.txt",
+			"sha256": "5201b57cd1ed377c05d4a46ee6f47398be8dfbc4b29493e3f5dd15b5dd90e1ea",
+			"size": 1116,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/lazygit.txt",
+			"sha256": "919d49e06bb0d944373c3c501067454a039d988e6aaf3a446be7677f88411e2b",
+			"size": 1121,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/MovingPaper.txt",
+			"sha256": "eda47d4d36ff603690d405a36b121b77dcae305b0b590e088959fc334e06dc72",
+			"size": 1061,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/ripgrep.txt",
+			"sha256": "6aae97fac61b46155b4b8b0056b2bbca00e6cd4f5ac3ddf16e1fd9c7ab5c307d",
+			"size": 1128,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/TerminalEngine.txt",
+			"sha256": "faba127adab276413434ee0023cf6f7a72f133d227d1d033330c05e1cdd63377",
+			"size": 1145,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/ThirdPartyComponents.txt",
+			"sha256": "0583d621dd114bcf83a6dd3f7afced8cb58b17892de116a1f802d76742c7de39",
+			"size": 261768,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/yazi.txt",
+			"sha256": "ada0cbcb8813267dcea10fdc10f44f88b02ae35708dc394dd9dfed7ed4a7a325",
+			"size": 2251,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Notices/zmx.txt",
+			"sha256": "d9ef02c74b69e7fc062d78604f0d67615f4590330db8307a7e18b11c0212fd11",
+			"size": 1092,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/nvim",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/compiler",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/compiler/yen.vim",
+			"sha256": "7dded7e4a39f5b2c28e4e55c7fe87eca7efea1908466f515253b59234d041d7b",
+			"size": 308,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/ftdetect",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/ftdetect/yen.vim",
+			"sha256": "cd5cd841d489ab61f59df57200feb9b7969f4789b7e8b76fd459a50945a6aa17",
+			"size": 223,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/ftplugin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/ftplugin/yen.vim",
+			"sha256": "9124727ecf10248f7f206b591e32922970573c34ec7498dedc0af63bd4c23e5d",
+			"size": 572,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/syntax",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/nvim/site/syntax/yen.vim",
+			"sha256": "eba2545a6b895c82b607a8385300952f504cabbf58269421773e0302687d279e",
+			"size": 5304,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/QuickTerminal.nib",
+			"sha256": "5adc1695dededdccc5489a08a8de54f05784cafd00c0ae1fc9408f259e929c87",
+			"size": 1914,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/Terminal.nib",
+			"sha256": "3b910cc64d954fa69b34eee25da0c5d4f5023c4d0681cd5856e48228c141887d",
+			"size": 1889,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/TerminalHiddenTitlebar.nib",
+			"sha256": "fe871f7e29b57e8df2b015e98b9c164331c07a12b6a33be933faf1d1ca63d7d1",
+			"size": 1918,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/TerminalTabsTitlebarTahoe.nib",
+			"sha256": "32766355a0c22cd17dfa1095889b5bb949640a7869ea245efd066c5f8b8dfb84",
+			"size": 1923,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/TerminalTabsTitlebarVentura.nib",
+			"sha256": "265dde4785a29c3700bd6430059433bcdb794b162bbf4b92ab7d247da16b475a",
+			"size": 1928,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/TerminalTransparentTitlebar.nib",
+			"sha256": "0b18be983b077aa2a3d69532faa6ef1dd111291615cea0d99379b97f26b78d34",
+			"size": 1928,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/terminfo",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/terminfo/78",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/terminfo/78/xterm-yen",
+			"sha256": "504e05d8400c36cec0e6a05cc929591b6d9ad1a7a76fed0458a559560f95e012",
+			"size": 3890,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/terminfo/79",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/terminfo/79/yen",
+			"sha256": "504e05d8400c36cec0e6a05cc929591b6d9ad1a7a76fed0458a559560f95e012",
+			"size": 3890,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/vim",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/compiler",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/compiler/yen.vim",
+			"sha256": "7dded7e4a39f5b2c28e4e55c7fe87eca7efea1908466f515253b59234d041d7b",
+			"size": 308,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/ftdetect",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/ftdetect/yen.vim",
+			"sha256": "cd5cd841d489ab61f59df57200feb9b7969f4789b7e8b76fd459a50945a6aa17",
+			"size": 223,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/ftplugin",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/ftplugin/yen.vim",
+			"sha256": "9124727ecf10248f7f206b591e32922970573c34ec7498dedc0af63bd4c23e5d",
+			"size": 572,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/syntax",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/vim/vimfiles/syntax/yen.vim",
+			"sha256": "eba2545a6b895c82b607a8385300952f504cabbf58269421773e0302687d279e",
+			"size": 5304,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi/flavor.toml",
+			"sha256": "d9114db7c436ac4858337e03c0065e17dc18072e8213401ba42a64cfdaf12b3a",
+			"size": 4650,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi/LICENSE",
+			"sha256": "06a2b04a7ed4f030a87d10b884fc1a2215c5e91b371f69dfe173448e834f3752",
+			"size": 1064,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi/LICENSE-tmtheme",
+			"sha256": "814096d2c34cc216c624738a49356f32b7237733b4f7edb0685f4e50ef5074ba",
+			"size": 1067,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi/README.md",
+			"sha256": "be7cd3f388bf6957faf728389f2aa95b71caedcf69c3ca0ed61b5fa76142964e",
+			"size": 941,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-latte.yazi/tmtheme.xml",
+			"sha256": "a2ddb65bfcf7328802ee4770d1e34ef4093a20fd5c300be3138c99f8a45ed5cb",
+			"size": 65907,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi/flavor.toml",
+			"sha256": "2febf0ff6780bdf073639c124947805058526a4288cceb77845af5e477bb27b2",
+			"size": 4650,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi/LICENSE",
+			"sha256": "06a2b04a7ed4f030a87d10b884fc1a2215c5e91b371f69dfe173448e834f3752",
+			"size": 1064,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi/LICENSE-tmtheme",
+			"sha256": "814096d2c34cc216c624738a49356f32b7237733b4f7edb0685f4e50ef5074ba",
+			"size": 1067,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi/README.md",
+			"sha256": "6603fa001ca8dbb97b906c64a50953d117ef74a8c29d55599123ab4f4de32b24",
+			"size": 939,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/flavors/catppuccin-mocha.yazi/tmtheme.xml",
+			"sha256": "395566f08ceb301b936b91c077690ef94f7aeb651b121553f201c99c2bd4aa77",
+			"size": 65906,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/init.lua",
+			"sha256": "62e0c2b7d47ee7d5bf98f3c9c85793cd976b5534bd7cac239ecbc1b582e54993",
+			"size": 1305,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/keymap.toml",
+			"sha256": "ea8efd2a6d4f4c61f731176874442984b7205132c1b69dcadd1574c343dfc4b9",
+			"size": 1714,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/archive-native.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/archive-native.yazi/main.lua",
+			"sha256": "d5d7623d487c394022a353a547c1425d348077518abb7e8f156ad655e13587fd",
+			"size": 7519,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/code-guard.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/code-guard.yazi/main.lua",
+			"sha256": "24dfe63ce6b7929fb2034918e231fabe69aaa0257211bc63e8a941daf2280a0d",
+			"size": 7976,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/extract-native.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/extract-native.yazi/main.lua",
+			"sha256": "6dbe97e71c0c167a2764dcce6e0ed31a2b62d08d0cf87d3b39b4e0c918a9f165",
+			"size": 6810,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/git.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/git.yazi/main.lua",
+			"sha256": "52352a144d64f4bb4b6e4a93fe879599857cc647b8b6b3be8ab26f7d5004e5d4",
+			"size": 12052,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/git.yazi/types.lua",
+			"sha256": "83d3e47ebe5083152a17c5fdaa45dab3a1137f0268086a9c959f3874c0e7fc08",
+			"size": 1232,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/pdf-native.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/pdf-native.yazi/main.lua",
+			"sha256": "3129133ee90bbcc3ee7acaebe6c0600f975026f5177179b486f1d17b8b31ac5a",
+			"size": 5535,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/svg-native.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/svg-native.yazi/main.lua",
+			"sha256": "d0bbc8b09990ffb2eaf38df1b85dd9fe4757d65449ec8be37436fcddfccb2472",
+			"size": 2708,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/video-native.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/video-native.yazi/main.lua",
+			"sha256": "fd5d6de0b050d8369cf812555ef4a4447100c14a1db3c6ce29895282060fc22d",
+			"size": 5385,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/theme.toml",
+			"sha256": "dd4a4e12fbde5d69060751e9227c1a4b344764912ccc1b40f20c331f057da224",
+			"size": 3678,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/yazi.toml",
+			"sha256": "76bb0611efe9504e5dfb0f065fdd8093f5feba243906a57a750b51f815a53ea6",
+			"size": 4292,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/YEN.icns",
+			"sha256": "6527d03bba78a2db62d732e14715106c9f557a6db6b667eb576d2fbaf41776ed",
+			"size": 836551,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/YEN.sdef",
+			"sha256": "6f0d5444ed17f7c4370c55f1e96d0cd5401598c60392a3e70b8b1c4aa023a8e1",
+			"size": 17195,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/lazygit",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/lazygit/config.yml",
+			"sha256": "d05110c4a6ad4fc927a8552af7c26aa81d9a0de18fee745f08ad256aa56928f8",
+			"size": 482,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/bash",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
+			"sha256": "539ce1317850120403b85b3835c0bf92ee9b36b886101066c0ef643ac910db48",
+			"size": 22130,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/bash/yen.bash",
+			"sha256": "2d3da31f3efb089323a07daccdf051e99a5d0d688ce304fbbc92b5195e664400",
+			"size": 19950,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/elvish",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/elvish/lib",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/elvish/lib/yen-integration.elv",
+			"sha256": "15669a6ab08c1372567fe8ad9804beaadb986ee66cde3498f8d095ce6501c20d",
+			"size": 4061,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/fish",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/fish/vendor_conf.d",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish",
+			"sha256": "3cd1402336611c444fc1055744f487989eb48ac41e315b7c22c6eb843339eb0a",
+			"size": 6730,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/nushell",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/nushell/vendor",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/nushell/vendor/autoload",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/nushell/vendor/autoload/yen.nu",
+			"sha256": "ab861c2239e1d5d958e9d65eb65334f82b3a0d399cc79f4d4db24a23b882942e",
+			"size": 1692,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/yen-welcome.sh",
+			"sha256": "ca9a318fb4a2a9ef81b370fb5a8d96c3314b0b9ace0200842b33dc716eb713ad",
+			"size": 2267,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/zsh",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/zsh/.zshenv",
+			"sha256": "89397a2362f11a52318c51e58fc4116d53210a4ec40a2e367bb201d2204299f1",
+			"size": 4369,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/zsh/yen-integration",
+			"sha256": "f868d0b40913a77dc8e5763701bd1e8e4b0d0969f350d1b3c0976dc6ec83a49e",
+			"size": 21091,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/theme-curated-manifest.txt",
+			"sha256": "017252e6128c9842fd584418781c76e28e186005e249b21df0084dd108f26838",
+			"size": 448,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/theme-curated-tags.txt",
+			"sha256": "87ef38f6d7c3102d6695eb1de5b7b2f8228d183bce29ba0fc40696361001cb7e",
+			"size": 652,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Atom One Dark",
+			"sha256": "fa12b1ddbbbfbd45d97f18e988c4bf958bd7b846fd9ae1fde2dfc9ad3d3ea070",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Catppuccin Latte",
+			"sha256": "d7dbe15362f05c81aa85ebbaaba4e8c1e33bb1c52eb70ec5f90cde0358f1c992",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Catppuccin Mocha",
+			"sha256": "9a84ba97147259c7870415c021774c28db9af639c97f9d9045862b81734792ca",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/CutePretzel",
+			"sha256": "d8b9123fc0e8b33e89ab2a3bb9bef8d3dd1992e67704c14454d7950874d62a0c",
+			"size": 578,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Dracula",
+			"sha256": "452ff2cf25347ba818d44f26c7eccc254b454a18adddf4f879c90ee00e4f938d",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Everforest Dark Med",
+			"sha256": "e319c760fec9892cd389fd3f9f841430827cce439e66e723f6a9e5769c0df69d",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/GitHub Dark",
+			"sha256": "6a6e7d325fbab66a55badb1a5e358c40d7a2689a992cf455a9b334b2e9d5dfd7",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/GitHub Light Default",
+			"sha256": "b53555baf9dcb0a69bd15d9142dd678cb78d220c1a65838e5ec68559624f4071",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Gruvbox Dark",
+			"sha256": "3419e7cec3b67c2806ae97bd71ca49b155be99ea263082cbf6b3fcbb86b067f7",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Gruvbox Light",
+			"sha256": "79bcb924ea79bfb563b729ee57184e729deb7648175bae97a09aedde7bfb5a80",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/iTerm2 Solarized Dark",
+			"sha256": "7bc9ca7091661d7ea572a9b11b028d818e3449067cb91f8151bd2b5c7b242163",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/iTerm2 Solarized Light",
+			"sha256": "2ad03142d7aa2062f0b9126700376e0bb6ba26c9b5b121f1ed08cbae41424612",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Kanagawa Wave",
+			"sha256": "eca86ffb7a43cce33c74fdbeab8514d57f2cd1dbaef87ff727a72f8883e88305",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Monokai Pro",
+			"sha256": "33e7747df464974de35260662e1929a37a24cd392ae57e1a6ecd04833cb05685",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Nord",
+			"sha256": "2e6664c01db6a651eb0d19123cff6f744997e3e3b7b0c2b6b8f7177138be50a4",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Retro Terminal",
+			"sha256": "090c7b074a02825040a05da7161d5732eda7294361a36c5404916b349cd3638d",
+			"size": 543,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Rose Pine",
+			"sha256": "a9b3c46ea6f8253c737a3beeccd95a4bd940ed691c2b3bbda9af55c146eb568f",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/Rose Pine Dawn",
+			"sha256": "0232d5ffa7324ed398155f89dba4360f4dc0dc81b49accd7ee89ba9ea5333a64",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/TokyoNight",
+			"sha256": "a3333c8b6ffbf551469b76d54ffa5b0856201c79c162e008d202bc5f69726be9",
+			"size": 475,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/themes/YEN",
+			"sha256": "6fa05a67986903a186d41c985121a61f41af66dae8c7f9a85344038be45b9c97",
+			"size": 616,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/version.json",
+			"sha256": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3",
+			"size": 282,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/YENMenuMark.svg",
+			"sha256": "32755ff9e678c8cf3ef1eb1332693e1306970cb2dc4bca73ba5c9f309200c969",
+			"size": 786,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/zsh",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/zsh/site-functions",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/zsh/site-functions/_yen",
+			"sha256": "b039427f6b7be584b3b21d52ba9ece044e4f229509a5d70fe79ea9fb8fe1a022",
+			"size": 13086,
+			"type": "file"
+		}
+	],
+	"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
+	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
+	"deviations": [
+		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
+		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
+		"The engine library holds the root's paths, so it cannot carry the digest yen-app/engine.json declares; 54-tracked-build.ts --admit-rebuilt-engine admits it when its archive members and symbols equal the declared library's and every other artifact file is equal.",
+		"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default, because the root already holds its engine; its watchdog still stops the build at the 10 GiB floor.",
+		"The release record and the Sparkle key are not provided: the host reads public/stable/version.json from the fetched commit and signs ad hoc, and only the engine archive and the vendored tools are inputs besides the commit.",
+		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
+	],
+	"disk": {
+		"root_kb": 3850988,
+		"steps": [
+			{
+				"free_kb": 66431316,
+				"step": "mirror"
+			},
+			{
+				"free_kb": 65019024,
+				"step": "engine-fetch"
+			},
+			{
+				"free_kb": 46316016,
+				"step": "engine-build"
+			},
+			{
+				"free_kb": 39437628,
+				"step": "host-build"
+			},
+			{
+				"free_kb": 31976224,
+				"step": "end"
+			}
+		]
+	},
+	"engine": {
+		"admission": {
+			"findings": [],
+			"library": "structure"
+		},
+		"files": [
+			{
+				"path": "Info.plist",
+				"sha256": "c1dadff9be3155eb1540051f191b07032e146a1a4a44dff2b50624f2313d194b",
+				"size": 761
+			},
+			{
+				"path": "macos-arm64/Headers/module.modulemap",
+				"sha256": "f3bc882710247f0e41d1341b9ba085a2c08acfdf0252e60886352617bd02a260",
+				"size": 256
+			},
+			{
+				"path": "macos-arm64/Headers/yen.h",
+				"sha256": "55bc3a9547d2aa8bb880f5eb2f8ebe8a80a04808deff9c6b14568269f3fc978f",
+				"size": 36233
+			},
+			{
+				"path": "macos-arm64/libyen-internal.a",
+				"sha256": "790af44ac9ca6e98d87bbe35a549161fa6591852b82aca1529f0f37813c8a8a6",
+				"size": 150956312
+			}
+		],
+		"files_differing": [
+			"macos-arm64/libyen-internal.a"
+		],
+		"library_difference": {
+			"path_strings": {
+				"declared": {
+					"build_tree": 269,
+					"zig": 707
+				},
+				"rebuilt": {
+					"build_tree": 269,
+					"zig": 1756
+				}
+			},
+			"sections": {
+				"members": 277,
+				"members_only_one_side": 0,
+				"sections": {
+					"__DWARF,__debug_line": 89,
+					"__DWARF,__debug_str": 268
+				}
+			}
+		},
+		"share_findings": []
+	},
+	"env_names": [
+		"CFFIXED_USER_HOME",
+		"HOME",
+		"LANG",
+		"NODE_ENV",
+		"PATH",
+		"SHELL",
+		"TMPDIR",
+		"YEN_PREBUILD_COMPONENT_GATE_MODE",
+		"YEN_ZIP_NOTIFY"
+	],
+	"evidence": "executed",
+	"host_inputs": {
+		"files": 1216,
+		"sha256": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
+	},
+	"host_tools": [
+		{
+			"name": "git",
+			"version": "git version 2.54.0 (Apple Git-157)"
+		},
+		{
+			"name": "msgfmt",
+			"version": "msgfmt (GNU gettext-tools) 1.0"
+		},
+		{
+			"name": "msgunfmt",
+			"version": "msgunfmt (GNU gettext-tools) 1.0"
+		},
+		{
+			"name": "node",
+			"version": "v26.14.0"
+		},
+		{
+			"name": "python3",
+			"version": "Python 3.15.2"
+		}
+	],
+	"isolation": [
+		{
+			"added": 12,
+			"changed": 0,
+			"entries_after": 305,
+			"entries_before": 293,
+			"files_naming_root": 0,
+			"location": "operator DerivedData",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 56
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 6,
+			"entries_before": 6,
+			"files_naming_root": 0,
+			"location": "operator Zig global cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 2,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "operator Swift package cache",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 31
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 2,
+			"entries_before": 2,
+			"files_naming_root": 0,
+			"location": "operator Swift package configuration",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 1,
+			"entries_after": 5,
+			"entries_before": 5,
+			"files_naming_root": 0,
+			"location": "operator Xcode caches",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "canonical engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 7,
+			"entries_before": 7,
+			"files_naming_root": 0,
+			"location": "canonical vendored tools",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 0,
+			"entries_after": 52,
+			"entries_before": 52,
+			"files_naming_root": 0,
+			"location": "worktree engine mirror",
+			"named_changes": [],
+			"present": true,
+			"removed": 0,
+			"written_files": 0
+		},
+		{
+			"added": 0,
+			"changed": 7,
+			"entries_after": 633,
+			"entries_before": 633,
+			"files_naming_root": 0,
+			"location": "per-user cache folder",
+			"named_changes": [
+				"clang",
+				"com.apple.DeveloperTools",
+				"com.apple.dt.AssetCatalogAgent-AssetRuntime",
+				"com.apple.dt.InstrumentsCLI"
+			],
+			"present": true,
+			"removed": 0,
+			"written_files": 118
+		}
+	],
+	"isolation_failures": [],
+	"steps": [
+		{
+			"marker": "5 declared host tools on PATH; 567 other Homebrew tools do not resolve",
+			"product": null,
+			"sha256": null,
+			"step": "host-tools"
+		},
+		{
+			"marker": "HEAD=c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
+			"product": null,
+			"sha256": null,
+			"step": "source"
+		},
+		{
+			"marker": "inputs=16 findings=0",
+			"product": null,
+			"sha256": null,
+			"step": "inputs"
+		},
+		{
+			"marker": "MIRROR_READY",
+			"product": null,
+			"sha256": null,
+			"step": "mirror"
+		},
+		{
+			"marker": "exit=0",
+			"product": null,
+			"sha256": null,
+			"step": "engine-fetch"
+		},
+		{
+			"marker": "ENGINE_READY",
+			"product": null,
+			"sha256": null,
+			"step": "engine-build"
+		},
+		{
+			"marker": "RAN|tracked-build|stamped host inputs files=1216 scratch=none",
+			"product": null,
+			"sha256": null,
+			"step": "host-build"
+		}
+	],
+	"toolchain": {
+		"sdk_build": "26B118",
+		"sdk_version": "27.2",
+		"swift": "swiftlang-6.4.2.1.9",
+		"xcode_build": "27B52",
+		"zig": "0.17.0"
+	},
+	"unredirectable": "per-user cache folder",
+	"unregistered": "unregistered=0 remaining=0"
+}
