@@ -98,7 +98,7 @@ import {
 	stateOf,
 	stateScript,
 } from "./lib/guest-survival";
-import { type Pins, readPins } from "./lib/guest-survival-check";
+import { type Pins, pinsOfBuild, readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
 /** The longest a normalized text may be to be kept in the record. */
@@ -588,10 +588,13 @@ function runCli(forbid: string[]): void {
 	const work = checkWorkDir(argValue("--work"));
 	const scratch = join(work, name);
 	mkdirSync(scratch, { recursive: true });
-	const pins = readPins(REPO_ROOT);
 	const tar = argValue("--tar");
 	if (!tar) throw new Error("--run needs --tar <candidate tar>");
 	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
+	const pins = pinsOfBuild(
+		readPins(REPO_ROOT),
+		built.record.candidate?.tar_sha256,
+	);
 	const cli = checkoutCli();
 	const plan: Plan = smoke
 		? {

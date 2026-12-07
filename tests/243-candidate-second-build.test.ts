@@ -71,6 +71,8 @@ const SEAL = "Contents/_CodeSignature/CodeResources";
 const PLIST = "Contents/Info.plist";
 const D = (n: number) => n.toString(16).padStart(64, "0");
 
+/** Remove a field, as a record that never held it. */
+const drop = (value: object, key: string) => Reflect.deleteProperty(value, key);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const FIRST = readFirstBuild(ROOT);
 const SECOND = readLaterBuilds(ROOT)[0] as LaterBuild;
@@ -153,7 +155,7 @@ describe("the two receipts name one commit, one set of inputs and one toolchain"
 		],
 		[
 			"a toolchain with one tool less",
-			(p) => delete p.again.receipt.toolchain.zig,
+			(p) => drop(p.again.receipt.toolchain, "zig"),
 			"the receipts do not name one toolchain",
 		],
 	];
@@ -161,20 +163,19 @@ describe("the two receipts name one commit, one set of inputs and one toolchain"
 		test(name, () => expect(judge(edit)).toEqual([finding]));
 
 	test("a field both receipts lack is not equal", () => {
-		const drop = (key: string) => (p: Pair) => {
-			for (const b of [p.first, p.again])
-				delete (b.receipt as unknown as Record<string, unknown>)[key];
+		const without = (key: string) => (p: Pair) => {
+			for (const b of [p.first, p.again]) drop(b.receipt, key);
 		};
-		expect(judge(drop("commit"))).toEqual([
+		expect(judge(without("commit"))).toEqual([
 			"the receipts do not name one commit",
 		]);
-		expect(judge(drop("host_inputs"))).toEqual([
+		expect(judge(without("host_inputs"))).toEqual([
 			"the receipts do not name one set of host inputs",
 		]);
-		expect(judge(drop("declared_inputs_sha256"))).toEqual([
+		expect(judge(without("declared_inputs_sha256"))).toEqual([
 			"the receipts do not name one set of declared inputs",
 		]);
-		expect(judge(drop("toolchain"))).toEqual([
+		expect(judge(without("toolchain"))).toEqual([
 			"the receipts do not name one toolchain",
 		]);
 		expect(
@@ -228,7 +229,7 @@ describe("the two bundles hold one path set", () => {
 		expect(
 			judge((p) => {
 				for (const b of [p.first, p.again])
-					delete manifestEntry(b, LINK).target;
+					drop(manifestEntry(b, LINK), "target");
 			}),
 		).toEqual([`${LINK}: another link target`]);
 	});
@@ -237,7 +238,7 @@ describe("the two bundles hold one path set", () => {
 		for (const sides of [["first"], ["again"], ["first", "again"]] as const)
 			expect(
 				judge((p) => {
-					for (const s of sides) delete manifestEntry(p[s], PLIST).sha256;
+					for (const s of sides) drop(manifestEntry(p[s], PLIST), "sha256");
 				}),
 			).toContain(`${PLIST}: a file with no digest`);
 	});
@@ -324,12 +325,12 @@ describe("a differing file is of a named kind and proven equal", () => {
 			for (const side of ["first", "again"] as const)
 				expect(
 					judge((p) => {
-						delete snapEntry(p[side], path)[key];
+						drop(snapEntry(p[side], path), key);
 					}),
 				).toEqual([finding]);
 			expect(
 				judge((p) => {
-					for (const b of [p.first, p.again]) delete snapEntry(b, path)[key];
+					for (const b of [p.first, p.again]) drop(snapEntry(b, path), key);
 				}),
 			).toEqual([
 				path === EXE ? finding : `${path}: a difference of no admitted kind`,
@@ -448,10 +449,9 @@ describe("a signature record is proven from its content and its executable", () 
 		expect(
 			judge((p) => {
 				for (const path of [CAR, INTENTS])
-					manifestEntry(p.first, path).sha256 = manifestEntry(
-						p.again,
-						path,
-					).sha256;
+					manifestEntry(p.first, path).sha256 = String(
+						manifestEntry(p.again, path).sha256,
+					);
 			}),
 		).toEqual([`${SEAL}: no file it seals differs`]);
 	});
@@ -462,10 +462,19 @@ describe("a signature record is proven from its content and its executable", () 
 			(s) => (s.placed_sha256 = D(1)),
 			(s) => (s.slots = 0),
 			(s) => (s.slots = 2),
-			(s) => (s.executable = "Contents/Resources/bin/yen"),
 		];
 		for (const edit of edits)
 			expect(judge((p) => edit(seal(p.again)))).toEqual(CHAIN);
+		// With another executable named, the app's own one is a differing file that nothing seals.
+		expect(
+			judge((p) => {
+				seal(p.again).executable = "Contents/Resources/bin/yen";
+			}),
+		).toEqual([
+			CHAIN[0] as string,
+			`${SEAL}: it does not seal ${EXE}, which differs`,
+			CHAIN[1] as string,
+		]);
 	});
 
 	test("an executable outside the record's own bundle", () => {

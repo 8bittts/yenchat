@@ -1,6 +1,7 @@
 // The offline judgment of candidate parity (`49-candidate-parity.ts`): the
 // committed candidate side against root.json, the tree's host inputs and the
-// host snapshot, and the candidate's guest probe records against the
+// host snapshot, each later build against the same and against the first
+// build (`candidate-builds.ts`), and the candidate's guest probe records against the
 // release's and the checkout-built host's (`candidate-parity-guest.ts`).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -14,10 +15,17 @@ import {
 import { privateTokenFindings } from "../17-guest-evaluation";
 import type { Snapshot } from "../57-host-bundle";
 import {
+	type AdmittedBuild,
+	type CandidateBuild,
+	identityOf,
+	readFirstBuild,
+	readLaterBuilds,
+	sameBuildFindings,
+} from "./candidate-builds";
+import {
 	causeFindings,
 	type Difference,
 	kindCounts,
-	PARITY_BUNDLE,
 	PARITY_CAUSES,
 	PARITY_RECORD,
 	PARITY_ROWS,
@@ -34,7 +42,6 @@ import {
 	type GuestRecord,
 	guestJudgment,
 } from "./candidate-parity-guest";
-import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { type HostInputs, hostInputs } from "./host-inputs";
 import { rowId } from "./tree";
 
@@ -160,20 +167,37 @@ export interface ParityResult {
 	summary: string;
 }
 
+/** Each later build under the first build's own rules and the equality rule; only a build with no finding is admitted. */
+function laterJudgment(
+	root: string,
+	first: CandidateBuild,
+	judged: Pick<BundleInput, "current" | "snapshot">,
+): { admitted: AdmittedBuild[]; findings: string[] } {
+	const admitted: AdmittedBuild[] = [];
+	const findings: string[] = [];
+	for (const b of readLaterBuilds(root)) {
+		const found = [
+			...bundleJudgment({ ...judged, receipt: b.receipt, bundle: b.bundle })
+				.findings,
+			...sameBuildFindings(first, b),
+		];
+		if (found.length === 0) admitted.push(identityOf(b));
+		findings.push(...found.map((f) => `build ${b.build}: ${f}`));
+	}
+	return { admitted, findings };
+}
+
 /** Read the committed records, judge them, and build parity.json and the rows. */
 export function evaluateParity(root: string, forbid: string[]): ParityResult {
-	const receipt = readJson<ParityReceipt>(root, CANDIDATE_RECORD);
-	const bundle = readJson<ParityBundle>(root, PARITY_BUNDLE);
+	const first = readFirstBuild(root);
+	const { receipt, bundle } = first;
 	const snapshot = readJson<Snapshot>(root, SNAPSHOT_FILE);
-	const b = bundleJudgment({
-		receipt,
-		current: hostInputs(root),
-		bundle,
-		snapshot,
-	});
+	const current = hostInputs(root);
+	const b = bundleJudgment({ receipt, current, bundle, snapshot });
+	const later = laterJudgment(root, first, { current, snapshot });
+	const builds = [identityOf(first), ...later.admitted];
 	const g = guestJudgment({
-		receipt,
-		bundle,
+		builds,
 		records: readProbeRecords(root),
 		forbid,
 	});
@@ -198,7 +222,7 @@ export function evaluateParity(root: string, forbid: string[]): ParityResult {
 		evidence: "executed",
 		guest: g.record,
 	});
-	const findings = [...b.findings, ...g.findings];
+	const findings = [...b.findings, ...later.findings, ...g.findings];
 	for (const f of privateTokenFindings(record, {
 		privacy: machinePrivacyContext(),
 		forbid,
@@ -210,6 +234,6 @@ export function evaluateParity(root: string, forbid: string[]): ParityResult {
 			[PARITY_ROWS, canonicalJsonl(rows)],
 		],
 		findings,
-		summary: `paths=${b.paths} differences=${b.assigned.length} probes=${g.probes.length} rows=${rows.length}`,
+		summary: `builds=${builds.length} paths=${b.paths} differences=${b.assigned.length} probes=${g.probes.length} rows=${rows.length}`,
 	};
 }

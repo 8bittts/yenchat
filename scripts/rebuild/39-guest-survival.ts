@@ -83,6 +83,7 @@ import {
 	type Observed,
 	type Pins,
 	type PlannedTransition,
+	pinsOfBuild,
 	readPins,
 	readSurvivalRecords,
 	type SetLine,
@@ -548,7 +549,6 @@ function runSurvival(forbid: string[]): void {
 	const work = checkWorkDir(argValue("--work"));
 	const scratch = join(work, name);
 	mkdirSync(scratch, { recursive: true });
-	const pins = readPins(REPO_ROOT);
 	const needsCandidate = plan.transitions.some((t) => t.to === "candidate");
 	const tar = argValue("--tar");
 	if (needsCandidate && !tar)
@@ -557,6 +557,10 @@ function runSurvival(forbid: string[]): void {
 		needsCandidate && tar
 			? builtFromTar(REPO_ROOT, tar, join(scratch, "built"))
 			: null;
+	const pins = pinsOfBuild(
+		readPins(REPO_ROOT),
+		built?.record.candidate?.tar_sha256,
+	);
 	const cli = checkoutCli();
 	const params = parseParams(
 		(flag) =>

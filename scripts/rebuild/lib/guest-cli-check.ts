@@ -33,7 +33,7 @@ import {
 	planSha256,
 } from "./guest-cli";
 import type { StateSnapshot } from "./guest-survival";
-import { type Pins, readPins } from "./guest-survival-check";
+import { type Pins, pinsOfBuild, readPins } from "./guest-survival-check";
 import { rowId } from "./tree";
 
 export const CLI_RECORD = "rebuild/guest/cli/cli-parity.json";
@@ -513,11 +513,12 @@ function appFindings(record: CliRecord, pins: Pins): string[] {
 export function recordFindings(
 	text: string,
 	plan: { path: string; first: App },
-	pins: Pins,
+	allPins: Pins,
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
 ): string[] {
 	const record = JSON.parse(text) as CliRecord;
+	const pins = pinsOfBuild(allPins, record.apps?.candidate?.tar_sha256);
 	const out: string[] = [];
 	if (record.kind !== CLI_KIND)
 		out.push(`the record's kind is ${record.kind}, not ${CLI_KIND}`);

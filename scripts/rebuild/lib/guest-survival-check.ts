@@ -18,6 +18,7 @@ import {
 	type Row,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
+import { type AdmittedBuild, admittedBuilds } from "./candidate-builds";
 import type {
 	AppKind,
 	EndMethod,
@@ -102,21 +103,25 @@ export type Fact = (typeof FACTS)[number];
 /** The facts a negative control must fail by: ending the daemon ends the session. */
 export const NEGATIVE_FACTS: Fact[] = ["daemon", "shell", "trap", "counter"];
 
+/** One admitted build of the candidate, by the digests a record states. */
+export type CandidatePin = Pick<
+	AdmittedBuild,
+	"tar_sha256" | "manifest_sha256" | "commit" | "executable_sha256"
+>;
+
 export interface Pins {
 	release: { dmg_sha256: string; version: string; executable_sha256: string };
-	candidate: {
-		tar_sha256: string;
-		manifest_sha256: string;
-		commit: string;
-		executable_sha256: string;
-	};
+	/** The build a record or run is judged by: the first, or the one `pinsOfBuild` chose. */
+	candidate: CandidatePin;
+	/** Every admitted build of the candidate. */
+	builds: CandidatePin[];
 }
 
 function readJson<T>(root: string, path: string): T {
 	return JSON.parse(readFileSync(join(root, path), "utf8")) as T;
 }
 
-/** The pinned release (`rebuild/reference.json` and its captured bundle) and candidate (`root.json`, `parity-bundle.json`). */
+/** The pinned release (`rebuild/reference.json` and its captured bundle) and the admitted builds of the candidate (`candidate-builds.ts`). */
 export function readPins(root: string): Pins {
 	const ref = readJson<{ release: { sha256: string; version: string } }>(
 		root,
@@ -130,19 +135,16 @@ export function readPins(root: string): Pins {
 		.filter(Boolean)
 		.map((l) => JSON.parse(l) as { path: string; sha256?: string });
 	const releaseExe = files.find((f) => f.path === "Contents/MacOS/yen")?.sha256;
-	const rootJson = readJson<{
-		commit: string;
-		bundle: { manifest_sha256: string };
-		bundle_manifest: { path: string; sha256?: string }[];
-	}>(root, "rebuild/build/candidate/root.json");
-	const candExe = rootJson.bundle_manifest.find(
-		(e) => e.path === "Contents/MacOS/yen",
-	)?.sha256;
-	const parity = readJson<{ tar_sha256: string }>(
-		root,
-		"rebuild/build/candidate/parity-bundle.json",
+	const builds = admittedBuilds(root).map(
+		(b): CandidatePin => ({
+			tar_sha256: b.tar_sha256,
+			manifest_sha256: b.manifest_sha256,
+			commit: b.commit,
+			executable_sha256: b.executable_sha256,
+		}),
 	);
-	if (!releaseExe || !candExe)
+	const candidate = builds[0];
+	if (!releaseExe || !candidate)
 		throw new Error("a pinned executable digest is missing");
 	return {
 		release: {
@@ -150,13 +152,19 @@ export function readPins(root: string): Pins {
 			version: ref.release.version,
 			executable_sha256: releaseExe,
 		},
-		candidate: {
-			tar_sha256: parity.tar_sha256,
-			manifest_sha256: rootJson.bundle.manifest_sha256,
-			commit: rootJson.commit,
-			executable_sha256: candExe,
-		},
+		candidate,
+		builds,
 	};
+}
+
+/**
+ * The pins with the candidate build whose tar digest is `tarSha256`, so that
+ * every other digest of a record or run is judged against that build alone.
+ * Without such a build the first stays, and it refuses the record by its tar.
+ */
+export function pinsOfBuild(pins: Pins, tarSha256: string | undefined): Pins {
+	const build = pins.builds.find((b) => b.tar_sha256 === tarSha256);
+	return build ? { ...pins, candidate: build } : pins;
 }
 
 export interface SetLine {
@@ -483,11 +491,12 @@ function judgmentFindings(t: TransitionRecord, failed: Fact[]): string[] {
 export function recordFindings(
 	path: string,
 	text: string,
-	pins: Pins,
+	allPins: Pins,
 	forbid: string[],
 	plans: Record<string, SurvivalPlan> = SURVIVAL_RUNS,
 ): string[] {
 	const r = JSON.parse(text) as SurvivalRecord;
+	const pins = pinsOfBuild(allPins, r.apps?.candidate?.tar_sha256);
 	const out: string[] = [];
 	const plan = plans[r.id];
 	if (!plan) return [`${path}: ${r.id} is not a declared survival run`];

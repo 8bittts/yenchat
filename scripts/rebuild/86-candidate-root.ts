@@ -15,8 +15,10 @@
 //     Write (or compare) the declared library's member and symbol facts.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
 //     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
+//     With --build 2 here and at --pack, the receipt is the second build's root-2.json.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
-//     Pack the built app with its digest, commit and host inputs.
+//     Pack the built app with its digest, commit and host inputs. The archive
+//     is an input of later guest runs: keep it outside temporary storage.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 // Prints RAN|candidate-root|... or FAIL|candidate-root|<reason> and exit 1.
 
@@ -71,6 +73,7 @@ import {
 	type StepRecord,
 } from "./lib/build-steps";
 import { type Unregister, unregisterAfter } from "./lib/build-unregister";
+import { buildFiles } from "./lib/candidate-builds";
 import {
 	admitEngine,
 	ENGINE_LIBRARY,
@@ -81,7 +84,6 @@ import {
 import {
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
-	CANDIDATE_RECORD,
 	canonicalCheckout,
 	ENGINE_BUILD_LINE,
 	HOST_BUNDLE,
@@ -514,6 +516,7 @@ function prepare(): { layout: RootLayout; canonical: string } {
 function buildMode(): void {
 	const inputs = argValue("--inputs");
 	if (!inputs) throw new Error("--inputs is required");
+	const { receipt } = buildFiles(argValue("--build"));
 	const commit = mustRun("git", [
 		"rev-parse",
 		"--verify",
@@ -577,23 +580,24 @@ function buildMode(): void {
 		JSON.stringify({ ...record, root: layout.root }, null, 1),
 	);
 	if (failures.length > 0) throw new Error(failures.join("; "));
-	writeOrCheck(REPO_ROOT, [[CANDIDATE_RECORD, canonicalJson(record)]], false);
+	writeOrCheck(REPO_ROOT, [[receipt, canonicalJson(record)]], false);
 	console.log(
 		`RAN|candidate-root|commit=${commit.slice(0, 12)} steps=${ctx.steps.length} engine_library=${(value.engine as { admission: { library: string } }).admission.library} bundle_files=${(value.bundle as { files: number }).files} host_inputs=${(value.host_inputs as { sha256: string }).sha256} root_kb=${rootKb} ${field} isolation_failures=0`,
 	);
 }
 
-function packMode(keep: string): void {
-	const work = realpathSync(argValue("--work") ?? "");
-	const root = rootIn(work, NAME);
-	const record = JSON.parse(
-		readFileSync(join(REPO_ROOT, CANDIDATE_RECORD), "utf8"),
-	) as {
-		commit: string;
-		host_inputs: { sha256: string };
-		bundle: { manifest_sha256: string };
-	};
-	const bundle = join(root, HOST_BUNDLE);
+interface PackReceipt {
+	commit: string;
+	host_inputs: { sha256: string };
+	bundle: { manifest_sha256: string };
+}
+
+/** Pack the receipt's bundle into `keep` with its text file; returns the lines to print. */
+export function packBundle(
+	bundle: string,
+	keep: string,
+	record: PackReceipt,
+): string[] {
 	if (
 		sha256(canonicalJson(bundleManifest(bundle))) !==
 		record.bundle.manifest_sha256
@@ -620,7 +624,20 @@ function packMode(keep: string): void {
 		join(keep, "YEN-candidate.txt"),
 		`sha256=${digest}\ncommit=${record.commit}\nhost_inputs=${record.host_inputs.sha256}\nbundle_manifest_sha256=${record.bundle.manifest_sha256}\n`,
 	);
-	console.log(`RAN|candidate-root|packed sha256=${digest}`);
+	return [
+		"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: later guest runs install this archive, and a rebuild does not give the same bytes",
+		`RAN|candidate-root|packed sha256=${digest}`,
+	];
+}
+
+function packMode(keep: string): void {
+	const work = realpathSync(argValue("--work") ?? "");
+	const { receipt } = buildFiles(argValue("--build"));
+	const record = JSON.parse(
+		readFileSync(join(REPO_ROOT, receipt), "utf8"),
+	) as PackReceipt;
+	const bundle = join(rootIn(work, NAME), HOST_BUNDLE);
+	for (const line of packBundle(bundle, keep, record)) console.log(line);
 }
 
 function removeMode(): void {

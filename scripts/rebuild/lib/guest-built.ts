@@ -3,8 +3,8 @@
 // work folder>` installs the tracked host bundle that `54-tracked-build.ts`
 // built in place of the downloaded release, so a fix on `main` runs in the
 // guest before it ships. `--built <tar>` installs the bundle of the candidate
-// clean root's tar instead (`builtFromTar`), after its manifest matches the
-// committed candidate receipt.
+// clean root's tar instead (`builtFromTar`), when the tar and its manifest are
+// those of one admitted build (`candidate-builds.ts`).
 //
 // The bundle is only read on this Mac: its stamp, its Info.plist through
 // `plutil`, and its executable's bytes. It is packed once per scratch folder,
@@ -25,7 +25,8 @@ import {
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
-import { bundleManifest, CANDIDATE_RECORD } from "./candidate-root-build";
+import { type AdmittedBuild, admittedBuilds } from "./candidate-builds";
+import { bundleManifest } from "./candidate-root-build";
 import { APP_PROBES } from "./guest-run";
 import { type HostInputs, hostInputs, workInputs } from "./host-inputs";
 
@@ -170,19 +171,13 @@ function packApp(
 	return { archive, record: { ...base, archive_sha256: sha256(archive) } };
 }
 
-/** The fields of the candidate root's receipt (`rebuild/build/candidate/root.json`) a tar is checked against. */
-export interface TarReceipt {
-	commit: string;
-	host_inputs: HostInputs;
-	bundle: { manifest_sha256: string };
-}
-
 /**
  * The bundle of a candidate clean root's tar (`86-candidate-root.ts --pack`),
- * packed for the guest like a work folder's. The receipt must be built from
- * this tree's host inputs, and the unpacked bundle's manifest
- * (`candidate-root-build.ts` → `bundleManifest`) must be the one the
- * receipt names; the tar may hold nothing beside `YEN.app`. The unpacked copy
+ * packed for the guest like a work folder's. The tar's digest must be an
+ * admitted build's before anything is unpacked, that build must be of this
+ * tree's host inputs, and the unpacked bundle's manifest
+ * (`candidate-root-build.ts` → `bundleManifest`) must be the same build's;
+ * the tar may hold nothing beside `YEN.app`. The unpacked copy
  * is unregistered from LaunchServices and removed once packed; no file in it
  * is executed.
  */
@@ -190,14 +185,20 @@ export function builtFromTar(
 	root: string,
 	tar: string,
 	scratch: string,
-	receipt: TarReceipt = readReceipt(root),
+	builds: AdmittedBuild[] = admittedBuilds(root),
 	now: HostInputs = hostInputs(root),
 ): BuiltBundle {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
 		throw new Error(`${tar}: no such tar`);
+	const tarSha = sha256(readFileSync(tar));
+	const build = builds.find((b) => b.tar_sha256 === tarSha);
+	if (!build)
+		throw new Error(
+			"the tar is not the archive of an admitted candidate build",
+		);
 	if (
-		receipt.host_inputs.sha256 !== now.sha256 ||
-		receipt.host_inputs.files !== now.files
+		build.host_inputs.sha256 !== now.sha256 ||
+		build.host_inputs.files !== now.files
 	)
 		throw new Error(
 			"the candidate receipt was built from other host inputs than this tree holds",
@@ -215,19 +216,16 @@ export function builtFromTar(
 		if (stray.length > 0)
 			throw new Error(`the tar holds ${stray.join(", ")} beside YEN.app`);
 		const app = join(unpack, "YEN.app");
-		if (
-			sha256(canonicalJson(bundleManifest(app))) !==
-			receipt.bundle.manifest_sha256
-		)
+		if (sha256(canonicalJson(bundleManifest(app))) !== build.manifest_sha256)
 			throw new Error(
 				"the unpacked bundle is not the bundle the candidate receipt names",
 			);
 		const base = {
-			...appFacts(app, receipt.host_inputs),
+			...appFacts(app, build.host_inputs),
 			candidate: {
-				commit: receipt.commit,
-				manifest_sha256: receipt.bundle.manifest_sha256,
-				tar_sha256: sha256(readFileSync(tar)),
+				commit: build.commit,
+				manifest_sha256: build.manifest_sha256,
+				tar_sha256: tarSha,
 			},
 		};
 		return packApp(app, base, scratch);
@@ -235,12 +233,6 @@ export function builtFromTar(
 		unregisterUnder(unpack);
 		rmSync(unpack, { recursive: true, force: true });
 	}
-}
-
-function readReceipt(root: string): TarReceipt {
-	return JSON.parse(
-		readFileSync(join(root, CANDIDATE_RECORD), "utf8"),
-	) as TarReceipt;
 }
 
 const SAFE = /^[A-Za-z0-9._-]+$/;

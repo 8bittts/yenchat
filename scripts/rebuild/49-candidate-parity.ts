@@ -8,15 +8,19 @@
 // names and the manifest digest root.json names, records every path as
 // `57-host-bundle.ts` records the host bundle (`snapBundle`) with the facts
 // each cause needs, and writes `rebuild/build/candidate/parity-bundle.json`.
+// With `--build 2` the tar is the second build's: the receipt is root-2.json,
+// the record parity-bundle-2.json, and `seals-2.json` keeps each signature
+// record that differs from the first build's (`lib/candidate-builds.ts`).
 // It only reads the bundle (`codesign -d`, `nm`, `otool`, `assetutil`,
 // `plutil`), then unregisters any LaunchServices record under `<dir>` and
 // removes the unpacked bundle.
-// The default mode compares the committed records and writes
+// The default mode compares the committed records, requires each later build
+// to be equal to the first under the rule of `lib/candidate-builds.ts`, and writes
 // `parity.json` and the `candidate-parity` rows; `--check` compares again
 // offline and fails on a broken rule or a stale file.
 //
 // Usage:
-//   bun scripts/rebuild/49-candidate-parity.ts --bundle <empty dir> --tar <tar>
+//   bun scripts/rebuild/49-candidate-parity.ts --bundle <empty dir> --tar <tar> [--build 2]
 //   bun scripts/rebuild/49-candidate-parity.ts [--check] [--forbid <user>,<host>]
 // Prints RAN|candidate-parity|... or FAIL and exits 1.
 
@@ -35,16 +39,16 @@ import { forbidFromArgs } from "./17-guest-evaluation";
 import type { Snapshot } from "./57-host-bundle";
 import { snapBundle } from "./57-host-bundle";
 import { unregisterUnder } from "./lib/app-registration";
+import { buildFiles, readFirstBuild, sealsOf } from "./lib/candidate-builds";
 import {
 	factsOf,
-	PARITY_BUNDLE,
 	type ParityBundle,
 	type ParityReceipt,
 	parityDifferences,
 	SNAPSHOT_FILE,
 } from "./lib/candidate-parity";
 import { evaluateParity } from "./lib/candidate-parity-check";
-import { bundleManifest, CANDIDATE_RECORD } from "./lib/candidate-root-build";
+import { bundleManifest } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, REPO_ROOT } from "./lib/host";
 
@@ -84,10 +88,11 @@ function unpack(tar: string, dir: string): string {
 /**
  * Unpack the candidate tar into an empty `dir` and record its bundle. The
  * tar's digest must be the one its text file names, and the manifest the
- * one root.json names. The unpacked copy is unregistered and removed.
+ * one the build's receipt names. The unpacked copy is unregistered and removed.
  */
 function bundleMode(dir: string, tar: string): void {
-	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
+	const files = buildFiles(argValue("--build"));
+	const receipt = readJson<ParityReceipt>(files.receipt);
 	const snapshot = readJson<Snapshot>(SNAPSHOT_FILE);
 	const named = sidecar(tar);
 	const tarSha = sha256(readFileSync(tar));
@@ -95,13 +100,15 @@ function bundleMode(dir: string, tar: string): void {
 		throw new Error("the tar's digest is not the one its text file names");
 	if (named.bundle_manifest_sha256 !== receipt.bundle.manifest_sha256)
 		throw new Error(
-			"the tar's text file names another manifest than root.json",
+			`the tar's text file names another manifest than ${files.receipt}`,
 		);
 	const app = unpack(tar, dir);
 	try {
 		const manifest = sha256(canonicalJson(bundleManifest(app)));
 		if (manifest !== receipt.bundle.manifest_sha256)
-			throw new Error("the unpacked bundle is not the bundle root.json names");
+			throw new Error(
+				`the unpacked bundle is not the bundle ${files.receipt} names`,
+			);
 		const scratch = mkdtempSync(join(dir, "snap-"));
 		const entries = snapBundle(app, dir, scratch);
 		rmSync(scratch, { recursive: true, force: true });
@@ -114,7 +121,13 @@ function bundleMode(dir: string, tar: string): void {
 			entries,
 			facts: factsOf(app, differences),
 		};
-		writeOrCheck(REPO_ROOT, [[PARITY_BUNDLE, canonicalJson(bundle)]], false);
+		const outputs: [string, string][] = [[files.bundle, canonicalJson(bundle)]];
+		if (files.seals) {
+			const first = readFirstBuild(REPO_ROOT).receipt.bundle_manifest;
+			const seals = sealsOf(app, first, receipt.bundle_manifest);
+			outputs.push([files.seals, canonicalJson(seals)]);
+		}
+		writeOrCheck(REPO_ROOT, outputs, false);
 	} finally {
 		const removed = unregisterUnder(dir).length;
 		rmSync(app, { recursive: true, force: true });

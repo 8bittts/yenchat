@@ -11,7 +11,7 @@
 import { machinePrivacyContext } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import { privacyText, QUERIES } from "./app-replies";
-import type { ParityBundle, ParityReceipt } from "./candidate-parity";
+import type { AdmittedBuild } from "./candidate-builds";
 import { FIX_LITERALS } from "./guest-built";
 
 export interface GuestRecord {
@@ -201,23 +201,25 @@ export function factDifferences(
 	return { compared, unrecorded, missing, differences };
 }
 
-/** Why a record is not a probe of the candidate the parity record names. */
+/** Why a record is not a probe of one admitted build: every digest it states must be the same build's. */
 export function candidateFindings(
 	g: GuestRecord,
-	bundle: ParityBundle,
-	receipt: Pick<ParityReceipt, "commit" | "bundle" | "host_inputs">,
+	builds: AdmittedBuild[],
 ): string[] {
 	const app = obj(g.record.app);
 	const built = obj(g.record.built);
 	const c = obj(built.candidate);
 	const ok =
 		app.source === "built" &&
-		c.tar_sha256 === bundle.tar_sha256 &&
-		c.manifest_sha256 === receipt.bundle.manifest_sha256 &&
-		c.commit === receipt.commit &&
-		obj(built.host_inputs).sha256 === receipt.host_inputs.sha256 &&
 		app.sha256 === built.archive_sha256 &&
-		marker(g.record, "install", "commit") === bundle.facts.info_commit;
+		builds.some(
+			(b) =>
+				c.tar_sha256 === b.tar_sha256 &&
+				c.manifest_sha256 === b.manifest_sha256 &&
+				c.commit === b.commit &&
+				obj(built.host_inputs).sha256 === b.host_inputs.sha256 &&
+				marker(g.record, "install", "commit") === b.info_commit,
+		);
 	return ok ? [] : [`${g.path}: not a probe of the candidate (digest)`];
 }
 
@@ -391,8 +393,8 @@ function judgeProbe(
 
 /** The guest side: every declared probe has one candidate record, each is the candidate's, finished, private-token free and holds its reference's facts, and each difference has its one cause. */
 export function guestJudgment(input: {
-	receipt: Pick<ParityReceipt, "commit" | "bundle" | "host_inputs">;
-	bundle: ParityBundle;
+	/** The admitted builds; a candidate record must be of one of them. */
+	builds: AdmittedBuild[];
 	records: GuestRecord[];
 	forbid: string[];
 	causes?: GuestCause[];
@@ -408,10 +410,7 @@ export function guestJudgment(input: {
 	const differences: unknown[] = [];
 	const used = new Set<string>();
 	for (const g of candidates) {
-		findings.push(
-			...candidateFindings(g, input.bundle, input.receipt),
-			...finishFindings(g),
-		);
+		findings.push(...candidateFindings(g, input.builds), ...finishFindings(g));
 		const outcomes = obj(g.record.replies).outcomes;
 		for (const f of privateTokenFindings(privacyText(g.text, outcomes), {
 			privacy: machinePrivacyContext(),

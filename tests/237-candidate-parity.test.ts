@@ -15,6 +15,10 @@ import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import type { SnapEntry, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
+	type AdmittedBuild,
+	admittedBuilds,
+} from "../scripts/rebuild/lib/candidate-builds";
+import {
 	catalogOf,
 	debugMapOf,
 	PARITY_BUNDLE,
@@ -42,11 +46,7 @@ import {
 	CANDIDATE_RECORD,
 } from "../scripts/rebuild/lib/candidate-root-build";
 import { readShellProbes } from "../scripts/rebuild/lib/guest-backing";
-import {
-	builtFromTar,
-	FIX_LITERALS,
-	type TarReceipt,
-} from "../scripts/rebuild/lib/guest-built";
+import { builtFromTar, FIX_LITERALS } from "../scripts/rebuild/lib/guest-built";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
 
 // Candidate parity (`_docs/16-rebuild.md` → Clean-root builds and maps →
@@ -100,24 +100,30 @@ function fakeTar(
 	return { tar, app };
 }
 
-function receiptFor(app: string, edit?: (r: TarReceipt) => void): TarReceipt {
-	const receipt: TarReceipt = {
+/** The fixture's own build as the one admitted build, with an edit. */
+function buildsFor(
+	tar: string,
+	app: string,
+	edit?: (b: AdmittedBuild) => void,
+): AdmittedBuild[] {
+	const build: AdmittedBuild = {
 		commit: "abc1234000000000000000000000000000000000",
+		executable_sha256: sha256(readFileSync(join(app, "Contents/MacOS/yen"))),
 		host_inputs: NOW,
-		bundle: {
-			manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
-		},
+		info_commit: "abc1234",
+		manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
+		tar_sha256: sha256(readFileSync(tar)),
 	};
-	edit?.(receipt);
-	return receipt;
+	edit?.(build);
+	return [build];
 }
 
 describe("the built-app path takes the candidate bundle from a verified tar", () => {
 	test("a tar whose bundle is the receipt's is packed and recorded with both digests", () => {
 		const { tar, app } = fakeTar("good");
-		const receipt = receiptFor(app);
+		const builds = buildsFor(tar, app);
 		const scratch = join(temp, "good-scratch");
-		const built = builtFromTar(ROOT, tar, scratch, receipt, NOW);
+		const built = builtFromTar(ROOT, tar, scratch, builds, NOW);
 		expect(built.record).toMatchObject({
 			bundle_id: "com.yenchat.yen",
 			commit: "abc1234",
@@ -125,8 +131,8 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 			host_inputs: NOW,
 			version: "1.313",
 			candidate: {
-				commit: receipt.commit,
-				manifest_sha256: receipt.bundle.manifest_sha256,
+				commit: "abc1234000000000000000000000000000000000",
+				manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
 				tar_sha256: sha256(readFileSync(tar)),
 			},
 		});
@@ -143,15 +149,15 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 
 	test("refuses a tar whose bundle is not the one the receipt names", () => {
 		const { tar, app } = fakeTar("other-manifest");
-		const receipt = receiptFor(app, (r) => {
-			r.bundle.manifest_sha256 = "0".repeat(64);
+		const builds = buildsFor(tar, app, (b) => {
+			b.manifest_sha256 = "0".repeat(64);
 		});
 		expect(() =>
 			builtFromTar(
 				ROOT,
 				tar,
 				join(temp, "other-manifest-scratch"),
-				receipt,
+				builds,
 				NOW,
 			),
 		).toThrow(/not the bundle the candidate receipt names/);
@@ -160,20 +166,20 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 	test("refuses a receipt built from other host inputs than the tree's", () => {
 		const { tar, app } = fakeTar("other-inputs");
 		// Another digest alone, then another file count alone.
-		const edits: TarReceipt["host_inputs"][] = [
+		const edits: AdmittedBuild["host_inputs"][] = [
 			{ files: NOW.files, sha256: `sha256:${"0".repeat(64)}` },
 			{ files: NOW.files + 1, sha256: NOW.sha256 },
 		];
 		for (const inputs of edits) {
-			const receipt = receiptFor(app, (r) => {
-				r.host_inputs = inputs;
+			const builds = buildsFor(tar, app, (b) => {
+				b.host_inputs = inputs;
 			});
 			expect(() =>
 				builtFromTar(
 					ROOT,
 					tar,
 					join(temp, "other-inputs-scratch"),
-					receipt,
+					builds,
 					NOW,
 				),
 			).toThrow(/other host inputs/);
@@ -187,7 +193,7 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 				ROOT,
 				tar,
 				join(temp, "extra-scratch"),
-				receiptFor(app),
+				buildsFor(tar, app),
 				NOW,
 			),
 		).toThrow(/holds stray.txt beside YEN.app/);
@@ -200,20 +206,20 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 				ROOT,
 				tar,
 				join(temp, "nofix-scratch"),
-				receiptFor(app),
+				buildsFor(tar, app),
 				NOW,
 			),
 		).toThrow(/not built from the fix/);
 	});
 
 	test("refuses a missing tar", () => {
-		const { app } = fakeTar("missing");
+		const { tar, app } = fakeTar("missing");
 		expect(() =>
 			builtFromTar(
 				ROOT,
 				join(temp, "absent.tar"),
 				join(temp, "missing-scratch"),
-				receiptFor(app),
+				buildsFor(tar, app),
 				NOW,
 			),
 		).toThrow(/no such tar/);
@@ -265,7 +271,7 @@ describe("the reply probes take the candidate's tar", () => {
 		expect(folder.stderr).toContain("--built applies to an app probe only");
 	});
 
-	test("an app probe hands a tar to the tar path, which refuses a bundle root.json does not name", () => {
+	test("an app probe hands a tar to the tar path, which refuses an archive of no admitted build", () => {
 		const { tar } = fakeTar("dispatch");
 		const work = join(temp, "dispatch-work");
 		mkdirSync(work, { recursive: true });
@@ -294,7 +300,7 @@ describe("the reply probes take the candidate's tar", () => {
 		);
 		expect(result.status).not.toBe(0);
 		expect(result.stderr).toContain(
-			"not the bundle the candidate receipt names",
+			"the tar is not the archive of an admitted candidate build",
 		);
 	});
 
@@ -481,8 +487,7 @@ describe("the bundle comparison holds only for the receipt's bundle and shown ca
 
 describe("the guest comparison holds only for finished candidate probes with shown causes", () => {
 	const all = readProbeRecords(ROOT);
-	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
-	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+	const builds = admittedBuilds(ROOT);
 	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
 	/** These fixtures hold the home probe alone. */
 	const HOME: GuestReferences = Object.fromEntries(
@@ -506,8 +511,7 @@ describe("the guest comparison holds only for finished candidate probes with sho
 
 	function judge(rs: GuestRecord[], causes = gatekeeper): string[] {
 		return guestJudgment({
-			receipt,
-			bundle,
+			builds,
 			records: rs,
 			forbid: ["fixtureuser", "fixturehost"],
 			causes,
@@ -709,8 +713,7 @@ describe("the shell probes take the candidate's tar, and the release readers kee
 
 describe("every declared probe has one candidate record that holds its reference's facts", () => {
 	const all = readProbeRecords(ROOT);
-	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
-	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+	const builds = admittedBuilds(ROOT);
 
 	/** Every committed record, with an edit to one candidate record. */
 	function committed(
@@ -729,8 +732,7 @@ describe("every declared probe has one candidate record that holds its reference
 
 	function judge(records: GuestRecord[]): string[] {
 		return guestJudgment({
-			receipt,
-			bundle,
+			builds,
 			records,
 			forbid: ["fixtureuser", "fixturehost"],
 		}).findings;
@@ -1147,8 +1149,7 @@ describe("the offline judgment reads the committed records whole", () => {
 
 describe("each guest cause and probe rule holds by its own fact", () => {
 	const all = readProbeRecords(ROOT);
-	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
-	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+	const builds = admittedBuilds(ROOT);
 	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
 	type Rec = Record<string, unknown>;
 	const part = (r: Rec, key: string): Rec => r[key] as Rec;
@@ -1185,8 +1186,7 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 		const records = built ? [cand, release, built] : [cand, release];
 		for (const g of records) g.text = JSON.stringify(g.record);
 		return guestJudgment({
-			receipt,
-			bundle,
+			builds,
 			records,
 			forbid: ["fixtureuser", "fixturehost"],
 			causes,
