@@ -154,6 +154,8 @@ describe("finding third-party files in the engine's resource tree", () => {
 			"# Copyright (c) 2020 Jane Doe; adapted for Ghostty",
 			"# Based on helper.sh by Jane Doe, changed for YEN",
 			"# Copyright (c) Mitchell Hashimoto, based on work by Jane Doe",
+			// The names follow on later lines.
+			"# Authors:",
 		]) {
 			expect(foreignAttribution(`${line}\necho\n`)).toEqual([line]);
 		}

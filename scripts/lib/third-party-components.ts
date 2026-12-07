@@ -165,11 +165,13 @@ const ENGINE_PROJECTS = new Set([
 	"mitchellh/ghostty",
 	"8bittts/yenchat",
 ]);
-const ENGINE_AUTHORS = /mitchell hashimoto|ghostty|\byen\b/i;
+/** The engine's own name directly after an author phrase, past "(c)" and the years. */
+const ENGINE_PARTY =
+	/^[\s:]*(?:\(c\)|©)?[\s\d,–-]*(?:the\s+)?(?:mitchell hashimoto|ghostty|yen)\b/i;
 const COMMENT_LINE = /^\s*(#|\/\/|--|;|"|\/\*|\*)/;
 const PROJECT_URL =
 	/https?:\/\/(?:www\.)?(?:github\.com|gitlab\.com|codeberg\.org|bitbucket\.org|git\.sr\.ht)\/([\w.-]+\/[\w.-]+)/gi;
-const AUTHOR_LINE = /\b(author|authors|copyright|forked from|based on)\b/i;
+const AUTHOR_PHRASE = /\b(?:authors?|copyright|forked from|based on)\b/gi;
 const LICENSE_STATEMENT =
 	/SPDX-License-Identifier|Permission is hereby granted|General Public License|Licensed under|Apache License|MIT License|BSD License/i;
 
@@ -251,6 +253,21 @@ function filesUnder(folder: string, prefix = ""): string[] {
 	return files;
 }
 
+/**
+ * True when a line has an author phrase that names someone other than the engine.
+ * Each phrase is judged alone, so a line that names the engine too is still third-party.
+ */
+function namesAnotherAuthor(line: string): boolean {
+	const parties = [...line.matchAll(AUTHOR_PHRASE)].map((phrase) =>
+		line.slice((phrase.index ?? 0) + phrase[0].length),
+	);
+	if (parties.length === 0) return false;
+	// A phrase that ends the line names nobody there; the names may follow on later lines.
+	const named = parties.filter((party) => /\w/.test(party));
+	if (named.length === 0) return true;
+	return named.some((party) => !ENGINE_PARTY.test(party));
+}
+
 /** The header lines of a file that name another project or author than the engine's. */
 export function foreignAttribution(text: string): string[] {
 	const header = text
@@ -262,11 +279,7 @@ export function foreignAttribution(text: string): string[] {
 			(match[1] ?? "").replace(/\.git$/, "").toLowerCase(),
 		);
 		if (projects.some((project) => !ENGINE_PROJECTS.has(project))) return true;
-		return (
-			projects.length === 0 &&
-			AUTHOR_LINE.test(line) &&
-			!ENGINE_AUTHORS.test(line)
-		);
+		return projects.length === 0 && namesAnotherAuthor(line);
 	});
 }
 
