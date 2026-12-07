@@ -845,4 +845,31 @@ describe("shipping-branch tracking", () => {
 			docsOnly,
 		]);
 	});
+
+	test("a merge counts by its diff against its first parent, and an empty range lists nothing", () => {
+		const dir = tempDir("yen-upgrade-merge-");
+		git(dir, ["init", "-q", "-b", "main"]);
+		const base = commitFile(dir, "README.md", "fixture\n");
+		expect(productCommits(dir, base)).toEqual([]);
+
+		git(dir, ["checkout", "-q", "-b", "side"]);
+		const side = commitFile(dir, "yen-cli/bin/yen", "#!/bin/sh\necho side\n");
+		git(dir, ["checkout", "-q", "main"]);
+		commitFile(dir, "_docs/notes.md", "docs\n");
+		git(dir, ["merge", "-q", "--no-ff", "-m", "merge the side branch", "side"]);
+		const merge = git(dir, ["rev-parse", "HEAD"]);
+
+		// The side commit adds the product file, and the merge brings it to
+		// main's first-parent line; the docs commit holds no product path.
+		const commits = productCommits(dir, base);
+		expect(commits.map((c) => c.commit).sort()).toEqual([merge, side].sort());
+		expect(commits.at(-1)).toEqual({
+			commit: merge,
+			subject: "merge the side branch",
+			paths: ["yen-cli/bin/yen"],
+		});
+		expect(commits.find((c) => c.commit === side)?.subject).toBe(
+			"change yen-cli/bin/yen",
+		);
+	});
 });
