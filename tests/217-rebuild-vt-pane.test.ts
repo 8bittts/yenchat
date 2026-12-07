@@ -44,6 +44,7 @@ import {
 	REQUIREMENTS,
 	requirementFindings,
 	requirementSentences,
+	unexecutedFindings,
 	VTP_ROWS,
 } from "../scripts/rebuild/lib/vt-pane-ledger";
 import {
@@ -138,6 +139,20 @@ describe("requirement sentences", () => {
 			requirementFindings({ ...base, state: "partial" }, known)[0]?.problem,
 		).toBe("partial without a gap and a proving run");
 	});
+
+	test("a proven row that still names a gap or a proving run fails", () => {
+		const known = new Set(["shellOutputIsDrawn"]);
+		const base = {
+			...(REQUIREMENTS[1] as (typeof REQUIREMENTS)[0]),
+			checks: ["shellOutputIsDrawn"],
+			negative_controls: [],
+		};
+		for (const edit of [{ gap: "open" }, { proving_run: "a later run" }]) {
+			expect(
+				requirementFindings({ ...base, ...edit }, known).map((f) => f.problem),
+			).toEqual(["proven with a gap"]);
+		}
+	});
 });
 
 describe("rows need their tests in the run record", () => {
@@ -168,6 +183,42 @@ describe("rows need their tests in the run record", () => {
 			},
 		]);
 		expect(panUnexecutedFindings(PAN_STATES, null)).toHaveLength(1);
+	});
+
+	test("a proven row whose check did not pass in the report fails", () => {
+		expect(unexecutedFindings(REQUIREMENTS, report.passed_tests)).toEqual([]);
+		const passed = report.passed_tests.filter(
+			(t: string) => t !== "negativeControlEndUpdateOnTheQueueIsCaught",
+		);
+		expect(unexecutedFindings(REQUIREMENTS, passed)).toEqual([]);
+		const withoutCheck = report.passed_tests.filter(
+			(t: string) => t !== "searchTicksOffTheQueueAndFeedsOnIt",
+		);
+		expect(
+			unexecutedFindings(REQUIREMENTS, withoutCheck).map((f) => f.problem),
+		).toEqual([
+			"check searchTicksOffTheQueueAndFeedsOnIt did not pass in the report",
+		]);
+		expect(unexecutedFindings(REQUIREMENTS, null)).toHaveLength(1);
+	});
+
+	test("one gated control that was not observed fails by its own name", () => {
+		const controls: { test: string; observed: boolean }[] =
+			report.negative_controls;
+		expect(controls.map((c) => c.test).sort()).toEqual([...GATED_TESTS].sort());
+		for (const target of controls) {
+			const edited = controls.map((c) =>
+				c.test === target.test ? { ...c, observed: false } : c,
+			);
+			expect(
+				controlFindings(
+					REQUIREMENTS,
+					report.passed_tests,
+					edited,
+					GATED_TESTS,
+				).map((f) => f.problem),
+			).toEqual([`negative control ${target.test} is not in the report`]);
+		}
 	});
 
 	test("a proven row whose negative control is not in the report fails", () => {
@@ -226,9 +277,54 @@ describe("memory workloads", () => {
 			[2000, 2000],
 			[3000, 3000],
 		]);
+		expect(record.comparable).toBe(false);
+		expect(record.reason.length).toBeGreaterThan(0);
 		expect(() =>
 			memoryRecord([parseMemoryLines(log), parseMemoryLines(line("empty", 1))]),
 		).toThrow("run 2 reports 0 lines-10000 memory lines");
+		expect(() =>
+			memoryRecord([parseMemoryLines(`${log}\n${line("empty", 5)}`)]),
+		).toThrow("run 1 reports 2 empty memory lines");
+	});
+
+	test("a record beside another budget row or of another run count fails", () => {
+		const memory = memoryRecord([parseMemoryLines(log)]);
+		const run = (label: string) => ({ label, exit: 0, sanitizer_reports: 0 });
+		const perWorkload = MEMORY_WORKLOADS.map(
+			() => "not one positive resident byte count per plain run",
+		);
+		expect(
+			memoryFindings({
+				passed_tests: [],
+				runs: [run("run-1")],
+				memory: { ...memory, budget_row: "BUD-idle-cpu" },
+			}).map((f) => f.problem),
+		).toEqual(["not beside the memory budget row"]);
+		// One byte count per workload, and two plain runs.
+		expect(
+			memoryFindings({
+				passed_tests: [],
+				runs: [run("run-1"), run("run-2"), run("tsan")],
+				memory,
+			}).map((f) => f.problem),
+		).toEqual(perWorkload);
+		// The sanitizer run is not a plain run.
+		expect(
+			memoryFindings({
+				passed_tests: [],
+				runs: [run("run-1"), run("tsan")],
+				memory,
+			}),
+		).toEqual([]);
+		// No plain run at all, and no byte count either.
+		const empty = memory.workloads.map((w) => ({ ...w, resident_bytes: [] }));
+		expect(
+			memoryFindings({
+				passed_tests: [],
+				runs: [run("tsan")],
+				memory: { ...memory, workloads: empty },
+			}).map((f) => f.problem),
+		).toEqual(perWorkload);
 	});
 
 	test("a record with a missing workload, zero bytes or no verdict fails", () => {
