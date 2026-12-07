@@ -74,6 +74,19 @@ describe("committed host bundle comparison", () => {
 		expect(record.differences).toBe(recorded.length);
 	});
 
+	test("no recorded difference stands for a Mach-O file", () => {
+		// A recorded `content:` key accepts any later change of the file, so
+		// an executable must be settled by a rule that reads it.
+		const machos = new Set(
+			snap.host.filter((e) => e.type === "macho").map((e) => e.path),
+		);
+		expect(
+			recorded
+				.map((r) => r.key)
+				.filter((k) => machos.has(k.replace(/^content:/, ""))),
+		).toEqual([]);
+	});
+
 	test("every BND path has exactly one host mechanism or a recorded difference", () => {
 		const outcomes = new Map(
 			compareBundles(snap.host, snap.reference).map((o) => [o.path, o]),
@@ -197,6 +210,27 @@ describe("comparison rules", () => {
 			rule: "macho-signature",
 		});
 		expect(outcome(m("1"), m("2")).keys).toEqual(["content:Contents/MacOS/x"]);
+	});
+
+	test("macho-structure: a relinked file is equal by structure, and a changed structure is a difference", () => {
+		const m = (masked: string, structure: string | undefined) =>
+			({
+				path: "Contents/MacOS/x",
+				type: "macho",
+				unsigned_sha256: masked,
+				unsigned_masked_sha256: masked,
+				structure_sha256: structure,
+			}) as SnapEntry;
+		expect(outcome(m("1", "s"), m("2", "s"))).toMatchObject({
+			result: "rule",
+			rule: "macho-structure",
+		});
+		expect(outcome(m("1", "s"), m("2", "t")).keys).toEqual([
+			"content:Contents/MacOS/x",
+		]);
+		expect(outcome(m("1", undefined), m("2", undefined)).keys).toEqual([
+			"content:Contents/MacOS/x",
+		]);
 	});
 
 	test("linkeditMasked zeroes only the __LINKEDIT vmsize of each slice", () => {
