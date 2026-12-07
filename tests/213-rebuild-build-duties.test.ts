@@ -43,21 +43,68 @@ const ROOT = join(import.meta.dir, "..");
 const text = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 const src: DutySource = repoSource(ROOT);
 
+/**
+ * A value without its line numbers. A cited line is found by its text, so an
+ * edit that only shifts lines in a release script must not fail the suite;
+ * each generator's `--check` still compares the files exactly.
+ */
+function withoutLines(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(withoutLines);
+	if (value !== null && typeof value === "object")
+		return Object.fromEntries(
+			Object.entries(value)
+				.filter(([key]) => key !== "line" && key !== "set_sha256")
+				.map(([key, v]) => [key, withoutLines(v)]),
+		);
+	if (typeof value === "string")
+		return value.replace(/(\.(?:sh|ts|tsx|py|zig|swift)):\d+/g, "$1");
+	return value;
+}
+
+const rowsWithoutLines = (jsonl: string): unknown[] =>
+	jsonl
+		.split("\n")
+		.filter((line) => line.length > 0)
+		.map((line) => withoutLines(JSON.parse(line)));
+
 describe("committed sets match their generators", () => {
-	test("build-duties rows and record", () => {
+	test("build-duties rows and record, line numbers aside", () => {
 		const out = outputs(ROOT);
 		expect(out.fatal).toEqual([]);
-		for (const [path, body] of out.files) expect(text(path)).toBe(body);
 		expect(out.files.map(([p]) => p)).toEqual([BRS_FILE, BRS_RECORD]);
+		const body = new Map(out.files);
+		expect(rowsWithoutLines(text(BRS_FILE))).toEqual(
+			rowsWithoutLines(body.get(BRS_FILE) ?? ""),
+		);
+		expect(withoutLines(JSON.parse(text(BRS_RECORD)))).toEqual(
+			withoutLines(JSON.parse(body.get(BRS_RECORD) ?? "{}")),
+		);
 	});
 
-	test("path-gates rows, with every proof executed again", () => {
+	test("path-gates rows, line numbers aside, with every proof executed again", () => {
 		const { rows, fatal, summary } = build(ROOT);
 		expect(fatal).toEqual([]);
-		expect(text(PDG_FILE)).toBe(canonicalJsonl(rows));
+		expect(rowsWithoutLines(text(PDG_FILE))).toEqual(
+			rowsWithoutLines(canonicalJsonl(rows)),
+		);
 		expect(JSON.parse(text(PDG_RECORD)).rows).toBe(summary.rows);
 		expect(Number(summary.proven)).toBeGreaterThan(0);
 	}, 60_000);
+
+	test("the comparison ignores a shifted line and still sees a changed row", () => {
+		const committed = text(BRS_FILE);
+		const shifted = committed
+			.replace(/"line":(\d+)/g, (_, n) => `"line":${Number(n) + 1}`)
+			.replace(/(\.sh):(\d+)/g, (_, ext, n) => `${ext}:${Number(n) + 1}`);
+		expect(shifted).not.toBe(committed);
+		expect(rowsWithoutLines(shifted)).toEqual(rowsWithoutLines(committed));
+		const changed = committed.replace(
+			'"proposal":"keep"',
+			'"proposal":"replace"',
+		);
+		expect(changed).not.toBe(committed);
+		expect(rowsWithoutLines(changed)).not.toEqual(rowsWithoutLines(committed));
+	});
 
 	test("two-pipelines record", () => {
 		const { record, fatal } = statement(src);

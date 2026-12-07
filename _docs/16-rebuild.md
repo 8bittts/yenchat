@@ -1170,6 +1170,7 @@ The capture record keeps `provisional: true`, because it is `04-capture-runtime.
 
 The reference pipeline does its work inside the generated tree; the tracked host must take each duty over on purpose, or a duty is lost without a failing gate.
 Three generators record the transfer, and `tests/213-rebuild-build-duties.test.ts` keeps their committed output equal to the generators and runs every negative control offline.
+The test ignores line numbers, because a cited line is found by its text; each `--check` compares the files exactly, so run the three generators without `--check` after an edit to a cited script.
 None of them reads the generated tree or builds anything.
 
 ### Responsibility ledger
