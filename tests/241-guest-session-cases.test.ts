@@ -15,6 +15,7 @@ import {
 	type Cause,
 	CONTROL_FAILS,
 	FAMILY_FACTS,
+	PLANTED_SESSION,
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	type SessionPlan,
@@ -791,5 +792,832 @@ describe("what the two apps are compared by", () => {
 		const b = JSON.parse(must(good.get("se-limit-candidate")));
 		const plan = planOf("se-limit-release");
 		expect(traits(a, plan)).toEqual(traits(b, plan));
+	});
+});
+
+describe("each condition of each fact", () => {
+	const info = (r: SessionCaseRecord, stage: string, label: string) =>
+		must(answer(r, stage, label).info);
+	const ephemeral = (r: SessionCaseRecord) => must(r.ephemeral);
+	const history = (r: SessionCaseRecord) => must(answer(r, "t1", "a").history);
+	const series = (r: SessionCaseRecord) => must(r.counters.a);
+	const tick = (r: SessionCaseRecord, by: number) => {
+		const at = must(seen(r, "g1", "a").counter.n) - series(r).n;
+		const ticks = series(r).ticks.split(" ").map(Number);
+		ticks[at] = must(ticks[at]) + by;
+		ticks[at + 1] = must(ticks[at + 1]) - by;
+		series(r).ticks = ticks.join(" ");
+	};
+	const past = (r: SessionCaseRecord) =>
+		must(r.panes.find((p) => !seen(r, "t1", p.label).daemon.alive)).label;
+	const events = (
+		r: SessionCaseRecord,
+		stage: string,
+		change: (e: string) => string[],
+	) => {
+		watch(r, stage).events = watch(r, stage).events.flatMap(change);
+	};
+	/** Move the end of one session past the limit to a time after the first reopening. */
+	const endAt = (r: SessionCaseRecord, seconds: number) => {
+		const label = past(r);
+		const first = Number(
+			must(watch(r, "t1").events.find((e) => e.endsWith("client=1"))).split(
+				" ",
+			)[0],
+		);
+		events(r, "t1", (e) =>
+			e.endsWith(` ${label} daemon=0 client=0`)
+				? [`${(first + seconds).toFixed(2)} ${label} daemon=0 client=0`]
+				: [e],
+		);
+	};
+
+	const conditions: Record<string, [string, string, Change][]> = {
+		"se-relaunch-release": [
+			[
+				"daemon alive",
+				"a.t1.daemon",
+				(r) => {
+					seen(r, "g1", "a").daemon.alive = false;
+				},
+			],
+			[
+				"daemon pid",
+				"a.t1.daemon",
+				(r) => {
+					seen(r, "t1", "a").daemon.pid = 1;
+				},
+			],
+			[
+				"daemon start",
+				"a.t1.daemon",
+				(r) => {
+					seen(r, "t1", "a").daemon.start = 1;
+				},
+			],
+			[
+				"shell alive",
+				"a.t1.shell",
+				(r) => {
+					seen(r, "g1", "a").shell.alive = false;
+				},
+			],
+			[
+				"shell pid",
+				"a.t1.shell",
+				(r) => {
+					seen(r, "t1", "a").shell.pid = 1;
+				},
+			],
+			[
+				"shell start",
+				"a.t1.shell",
+				(r) => {
+					seen(r, "t1", "a").shell.start = 1;
+				},
+			],
+			[
+				"shell parent",
+				"a.t1.shell",
+				(r) => {
+					seen(r, "t1", "a").shell.ppid = 1;
+				},
+			],
+			[
+				"shell name",
+				"a.t1.shell",
+				(r) => {
+					seen(r, "t1", "a").shell.name = "sh";
+				},
+			],
+			[
+				"trap answered",
+				"a.t1.trap",
+				(r) => {
+					seen(r, "g1", "a").trap.answered = false;
+				},
+			],
+			[
+				"trap digest",
+				"a.t1.trap",
+				(r) => {
+					seen(r, "t1", "a").trap.digest = other;
+				},
+			],
+			[
+				"trap pid",
+				"a.t1.trap",
+				(r) => {
+					seen(r, "t1", "a").trap.pid = 1;
+				},
+			],
+			[
+				"trap order",
+				"a.t1.trap",
+				(r) => {
+					seen(r, "t1", "a").trap.t = seen(r, "g1", "a").trap.t;
+				},
+			],
+			[
+				"counter breaks",
+				"a.t1.counter",
+				(r) => {
+					series(r).breaks = 1;
+				},
+			],
+			[
+				"counter unread before",
+				"a.t1.counter",
+				(r) => {
+					seen(r, "t0", "a").counter = { n: null, t: null };
+				},
+			],
+			[
+				"counter unread after",
+				"a.t1.counter",
+				(r) => {
+					seen(r, "t1", "a").counter = { n: null, t: null };
+				},
+			],
+			[
+				"counter did not advance",
+				"a.t1.counter",
+				(r) => {
+					const [from, to] = [seen(r, "t0", "a"), seen(r, "t1", "a")];
+					to.counter = { ...from.counter };
+					to.t = from.t;
+				},
+			],
+			[
+				"counter stopped before the look",
+				"a.t1.counter",
+				(r) => {
+					seen(r, "t1", "a").t += 6;
+				},
+			],
+			[
+				"counter line before the series",
+				"a.t1.counter",
+				(r) => {
+					series(r).n += 500;
+					seen(r, "t1", "a").counter.n =
+						must(seen(r, "t1", "a").counter.n) + 500;
+				},
+			],
+			[
+				"counter line past the series",
+				"a.t1.counter",
+				(r) => {
+					series(r).ticks = "100 100";
+				},
+			],
+			[
+				"counter time before",
+				"a.t1.counter",
+				(r) => {
+					seen(r, "t0", "a").counter.t = 0.5;
+				},
+			],
+			[
+				"counter time after",
+				"a.t1.counter",
+				(r) => {
+					seen(r, "t1", "a").counter.t =
+						must(seen(r, "t1", "a").counter.t) - 0.5;
+				},
+			],
+			[
+				"counter pause",
+				"a.t1.counter",
+				(r) => {
+					tick(r, 401);
+				},
+			],
+			[
+				"counter clock went back",
+				"a.t1.counter",
+				(r) => {
+					tick(r, -101);
+				},
+			],
+			[
+				"client with no app",
+				"a.t1.client",
+				(r) => {
+					seen(r, "g1", "a").client.count = 1;
+				},
+			],
+			[
+				"client after",
+				"a.t1.client",
+				(r) => {
+					seen(r, "t1", "a").client.under_app = 0;
+				},
+			],
+			[
+				"pane session",
+				"a.t1.pane-id",
+				(r) => {
+					info(r, "t1", "a").session = info(r, "t1", "b").session;
+				},
+			],
+			[
+				"pane surface",
+				"a.t1.pane-id",
+				(r) => {
+					info(r, "t1", "a").surface = info(r, "t1", "b").surface;
+				},
+			],
+			[
+				"pane listed",
+				"a.t1.pane-id",
+				(r) => {
+					r.layouts.t1 = must(r.layouts.t1).slice(1);
+				},
+			],
+			[
+				"folder after",
+				"a.t1.working-directory",
+				(r) => {
+					info(r, "t1", "a").folder = "other";
+				},
+			],
+			[
+				"folder before",
+				"a.t1.working-directory",
+				(r) => {
+					info(r, "t0", "a").folder = "other";
+				},
+			],
+			[
+				"scrollback rows",
+				"a.t1.scrollback",
+				(r) => {
+					history(r).short_rows--;
+				},
+			],
+			[
+				"scrollback digest",
+				"a.t1.scrollback",
+				(r) => {
+					history(r).short_sha256 = other;
+				},
+			],
+			[
+				"no text",
+				"a.t1.scrollback",
+				(r) => {
+					answer(r, "t1", "a").history = null;
+				},
+			],
+			[
+				"wrapped with no text",
+				"a.t1.wrapped-rows",
+				(r) => {
+					answer(r, "t1", "a").history = null;
+				},
+			],
+			[
+				"wrapped rows",
+				"a.t1.wrapped-rows",
+				(r) => {
+					history(r).wrapped_rows++;
+				},
+			],
+			[
+				"wrapped digest",
+				"a.t1.wrapped-rows",
+				(r) => {
+					history(r).wrapped_sha256 = other;
+				},
+			],
+			[
+				"wrapped width",
+				"a.t1.wrapped-rows",
+				(r) => {
+					info(r, "t1", "a").cols = 40;
+				},
+			],
+			[
+				"xtversion",
+				"a.t1.xtversion",
+				(r) => {
+					must(answer(r, "t1", "a").screen).xtversion = "none";
+				},
+			],
+			[
+				"layout changed",
+				"run.t1.layout",
+				(r) => {
+					must(must(r.layouts.t1)[0])[0]?.reverse();
+				},
+			],
+			[
+				"layout empty",
+				"run.t1.layout",
+				(r) => {
+					r.layouts.t0 = [];
+					r.layouts.t1 = [];
+				},
+			],
+		],
+		"se-contracts-release": [
+			[
+				"login",
+				"a.open.login-shell",
+				(r) => {
+					info(r, "open", "a").login = false;
+				},
+			],
+			[
+				"interactive",
+				"a.open.login-shell",
+				(r) => {
+					info(r, "open", "a").interactive = false;
+				},
+			],
+			[
+				"dash",
+				"a.open.login-shell",
+				(r) => {
+					info(r, "open", "a").dash = false;
+				},
+			],
+			[
+				"launch variable",
+				"a.open.environment",
+				(r) => {
+					must(r.environment.a).YEN_SE_MARK = other;
+				},
+			],
+			[
+				"session marker kept",
+				"a.open.environment",
+				(r) => {
+					must(r.environment.a).YEN_PERSISTENT_SESSION = other;
+				},
+			],
+			[
+				"client marker kept",
+				"a.open.environment",
+				(r) => {
+					must(r.environment.a).YEN_PERSISTENT_SESSION_ZMX = other;
+				},
+			],
+			[
+				"no answer",
+				"a.open.own-session",
+				(r) => {
+					answer(r, "open", "a").info = null;
+				},
+			],
+			[
+				"no session",
+				"a.open.own-session",
+				(r) => {
+					info(r, "open", "a").session = null;
+					must(r.panes[0]).session = null;
+				},
+			],
+			[
+				"the pane's session",
+				"a.open.own-session",
+				(r) => {
+					must(r.panes[0]).session = null;
+				},
+			],
+			[
+				"the planted session",
+				"a.open.own-session",
+				(r) => {
+					info(r, "open", "a").session = PLANTED_SESSION;
+					info(r, "open", "a").surface = PLANTED_SESSION;
+					must(r.panes[0]).session = PLANTED_SESSION;
+				},
+			],
+			[
+				"the surface's session",
+				"a.open.own-session",
+				(r) => {
+					info(r, "open", "a").surface = PLANTED_SESSION;
+				},
+			],
+			[
+				"marker in the shell",
+				"a.open.own-session",
+				(r) => {
+					info(r, "open", "a").marker = "10";
+				},
+			],
+			[
+				"one session for two panes",
+				"a.open.own-session",
+				(r) => {
+					must(r.panes[1]).session = must(r.panes[0]).session;
+				},
+			],
+			[
+				"folder",
+				"b.open.working-directory",
+				(r) => {
+					info(r, "open", "b").folder = "work/a";
+				},
+			],
+			[
+				"listed",
+				"c.open.pane-id",
+				(r) => {
+					info(r, "open", "c").surface = PLANTED_SESSION;
+				},
+			],
+			[
+				"socket",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").socket = "file";
+				},
+			],
+			[
+				"owner id",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").owner.id = false;
+				},
+			],
+			[
+				"owner path",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").owner.path = false;
+				},
+			],
+			[
+				"owner pid",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").owner.pid = 1;
+				},
+			],
+			[
+				"client record",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").zmx_copy = null;
+					seen(r, "open", "a").daemon.name = null;
+				},
+			],
+			[
+				"client build",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").zmx_copy = "zmx-ffffffffffffffff";
+				},
+			],
+			[
+				"no tty record",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").tty_path = null;
+				},
+			],
+			[
+				"tty record",
+				"a.open.records",
+				(r) => {
+					seen(r, "open", "a").tty_path = "/dev/ttys999";
+				},
+			],
+			[
+				"folder modes",
+				"a.open.records",
+				(r) => {
+					look(r, "open").modes.bin = "755";
+				},
+			],
+			[
+				"command found",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).found = false;
+				},
+			],
+			[
+				"command session",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).session = PLANTED_SESSION;
+				},
+			],
+			[
+				"command socket",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).socket = "socket";
+				},
+			],
+			[
+				"command under the app",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).under_app = false;
+				},
+			],
+			[
+				"command under zmx",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).under_zmx = true;
+				},
+			],
+			[
+				"command outlives the app",
+				"e.gone.ephemeral-command",
+				(r) => {
+					ephemeral(r).alive_after_app = true;
+				},
+			],
+			[
+				"ended daemon",
+				"b.ended.intentional-end",
+				(r) => {
+					seen(r, "ended", "b").daemon.alive = true;
+				},
+			],
+			[
+				"ended shell",
+				"b.ended.intentional-end",
+				(r) => {
+					seen(r, "ended", "b").shell.alive = true;
+				},
+			],
+			[
+				"ended socket",
+				"b.ended.intentional-end",
+				(r) => {
+					seen(r, "ended", "b").socket = "socket";
+				},
+			],
+			[
+				"client record left",
+				"b.swept.records-removed",
+				(r) => {
+					seen(r, "swept", "b").records.zmx = "file";
+				},
+			],
+			[
+				"owner record left",
+				"b.swept.records-removed",
+				(r) => {
+					seen(r, "swept", "b").records.owner = "file";
+				},
+			],
+			[
+				"tty record left",
+				"b.swept.records-removed",
+				(r) => {
+					seen(r, "swept", "b").records.tty = "file";
+				},
+			],
+			[
+				"live records removed",
+				"b.swept.records-removed",
+				(r) => {
+					seen(r, "swept", "a").records = {
+						zmx: "absent",
+						owner: "absent",
+						tty: "absent",
+					};
+				},
+			],
+		],
+		"se-faults-release": [
+			[
+				"an early look counts",
+				"unreadable.t2.daemon",
+				(r) => {
+					seen(r, "g2", "unreadable").daemon.alive = false;
+				},
+			],
+			[
+				"missing record reattaches",
+				"missing.t1.reattached",
+				(r) => {
+					seen(r, "t1", "missing").client.under_app = 0;
+				},
+			],
+			[
+				"malformed record stays detached",
+				"malformed.t1.reattached",
+				(r) => {
+					seen(r, "t1", "malformed").client.under_app = 1;
+				},
+			],
+			[
+				"detached is not ended",
+				"malformed.t1.reattached",
+				(r) => {
+					seen(r, "t1", "malformed").daemon.alive = false;
+				},
+			],
+			[
+				"repaired client",
+				"unreadable.t2.repaired",
+				(r) => {
+					seen(r, "t2", "unreadable").client.under_app = 0;
+				},
+			],
+			[
+				"repaired daemon",
+				"unreadable.t2.repaired",
+				(r) => {
+					seen(r, "t2", "unreadable").daemon.alive = false;
+				},
+			],
+			[
+				"stale socket left",
+				"stale.t1.stale-cleared",
+				(r) => {
+					seen(r, "t1", "stale").socket = "socket";
+				},
+			],
+			[
+				"stale daemon",
+				"stale.t1.stale-cleared",
+				(r) => {
+					seen(r, "t1", "stale").daemon.alive = true;
+				},
+			],
+			[
+				"the app survives the stale socket",
+				"stale.t1.stale-cleared",
+				(r) => {
+					look(r, "t1").app.alive = false;
+				},
+			],
+		],
+		"se-interrupt-release": [
+			[
+				"client",
+				"r1.t1.client",
+				(r) => {
+					seen(r, "t1", "r1").client.under_app = 0;
+				},
+			],
+			[
+				"client of a dead daemon",
+				"r1.t1.client",
+				(r) => {
+					seen(r, "t1", "r1").daemon.alive = false;
+				},
+			],
+			[
+				"no kill",
+				"run.g2.interrupted",
+				(r) => {
+					events(r, "interrupt", (e) => (e.startsWith("killed") ? [] : [e]));
+				},
+			],
+			[
+				"killed before any",
+				"run.g2.interrupted",
+				(r) => {
+					events(r, "interrupt", (e) => [
+						e.replace(/^(killed [\d.]+) \d+/, "$1 0"),
+					]);
+				},
+			],
+			[
+				"killed after all",
+				"run.g2.interrupted",
+				(r) => {
+					events(r, "interrupt", (e) => [
+						e.replace(/^(killed [\d.]+) \d+/, "$1 8"),
+					]);
+				},
+			],
+			[
+				"still alive",
+				"run.g2.interrupted",
+				(r) => {
+					look(r, "g2").app.alive = true;
+				},
+			],
+		],
+		"se-limit-release": [
+			[
+				"one window",
+				"run.t1.split-windows",
+				(r) => {
+					r.layouts.t0 = [[must(r.layouts.t0).flat(2)]];
+				},
+			],
+			[
+				"too few",
+				"run.t1.adopted",
+				(r) => {
+					const label = must(
+						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
+					).label;
+					events(r, "t1", (e) =>
+						e.endsWith(` ${label} daemon=1 client=1`) ? [] : [e],
+					);
+				},
+			],
+			[
+				"others than the lowest",
+				"run.t1.adopted",
+				(r) => {
+					const held = must(
+						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
+					).label;
+					const label = past(r);
+					events(r, "t1", (e) => [
+						e.replace(
+							` ${held} daemon=1 client=1`,
+							` ${label} daemon=1 client=1`,
+						),
+					]);
+				},
+			],
+			[
+				"waits with too few reopened",
+				"run.t1.waits",
+				(r) => {
+					const label = must(
+						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
+					).label;
+					events(r, "t1", (e) =>
+						e.endsWith(` ${label} daemon=1 client=1`) ? [] : [e],
+					);
+				},
+			],
+			[
+				"ended before the grace",
+				"run.t1.waits",
+				(r) => {
+					endAt(r, 20);
+				},
+			],
+			[
+				"ended long after the grace",
+				"run.t1.timed-end",
+				(r) => {
+					endAt(r, 80);
+				},
+			],
+			[
+				"never ended",
+				"run.t1.timed-end",
+				(r) => {
+					const label = past(r);
+					events(r, "t1", (e) =>
+						e.endsWith(` ${label} daemon=0 client=0`) ? [] : [e],
+					);
+				},
+			],
+			[
+				"daemon left",
+				"run.t1.timed-end",
+				(r) => {
+					seen(r, "t1", past(r)).daemon.alive = true;
+				},
+			],
+			[
+				"socket left",
+				"run.t1.timed-end",
+				(r) => {
+					seen(r, "t1", past(r)).socket = "socket";
+				},
+			],
+		],
+	};
+	for (const [run, list] of Object.entries(conditions))
+		for (const [name, fact, change] of list)
+			test(`${run} ${name}`, () => {
+				const r = JSON.parse(must(good.get(run))) as SessionCaseRecord;
+				const holds = () =>
+					judge(r, planOf(run)).find(
+						(f) => `${f.session}.${f.stage}.${f.fact}` === fact,
+					)?.holds;
+				expect(holds()).toBe(true);
+				change(r);
+				expect(holds()).toBe(false);
+			});
+
+	test("a session past the limit that also reopened does not wait", () => {
+		const r = JSON.parse(
+			must(good.get("se-limit-release")),
+		) as SessionCaseRecord;
+		const label = past(r);
+		const held = must(
+			r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
+		).label;
+		events(r, "t1", (e) => [
+			e.replace(` ${held} daemon=1 client=1`, ` ${label} daemon=1 client=1`),
+		]);
+		expect(
+			judge(r, planOf("se-limit-release")).find((f) => f.fact === "waits")
+				?.holds,
+		).toBe(false);
 	});
 });
