@@ -32,6 +32,7 @@ import {
 	shellRcFragment,
 } from "../scripts/rebuild/lib/guest-shell";
 import {
+	errorClassScript,
 	frontAppScript,
 	grantProbeScript,
 	uiFactsOf,
@@ -433,12 +434,18 @@ describe("UI samples", () => {
 		new Map([
 			["front_before", "com.apple.finder"],
 			["front_after", "none"],
+			["front_ws_before", "com.apple.finder"],
+			["front_ws_after", "com.yenchat.yen"],
+			["front_apps_before", "6"],
 			["ax_prompt_windows", "1"],
 			["app_window_titles", "0"],
 			["screencapture_exit", "1"],
 			["screencapture_file", "no"],
 			["tcc_user_exit", "1"],
+			["tcc_user_error", "unable-to-open"],
 			["tcc_system_exit", "1"],
+			["tcc_system_error", "denied"],
+			["screencapture_error", "no-image"],
 		]);
 
 	test("the watch samples the front app around the launch and probes the grants after the app ends", () => {
@@ -484,14 +491,46 @@ describe("UI samples", () => {
 		expect(kv.get("app_window_titles")).toBe("1");
 	});
 
+	test("an error message becomes a class, never text", () => {
+		const dir = mkdtempSync(join(temp, "err-"));
+		const cases: [string, string][] = [
+			[
+				"Error: unable to open database file: /Users/x/TCC.db",
+				"unable-to-open",
+			],
+			["Error: authorization denied", "denied"],
+			["could not create image from display", "no-image"],
+			["/Users/x/secret went wrong", "other"],
+			["", "none"],
+		];
+		for (const [text, want] of cases) {
+			writeFileSync(join(dir, "e.txt"), text);
+			const out = spawnSync(
+				"/bin/sh",
+				["-c", `echo "k=$(${errorClassScript(join(dir, "e.txt"))})"`],
+				{ encoding: "utf8" },
+			).stdout;
+			expect(keyValues(out).get("k")).toBe(want);
+			expect(out).not.toContain("/Users/x");
+		}
+	});
+
 	test("UI facts are read from a complete watch, and a missing or malformed sample is refused", () => {
 		expect(uiFactsOf(good())).toEqual({
 			front_before: "com.apple.finder",
 			front_after: "none",
+			front_ws_before: "com.apple.finder",
+			front_ws_after: "com.yenchat.yen",
+			front_apps_before: 6,
 			ax_prompt_windows: 1,
 			app_window_titles: 0,
-			screencapture: { exit: 1, file: false },
-			privacy_db_read: { user_exit: 1, system_exit: 1 },
+			screencapture: { exit: 1, file: false, error: "no-image" },
+			privacy_db_read: {
+				user_exit: 1,
+				user_error: "unable-to-open",
+				system_exit: 1,
+				system_error: "denied",
+			},
 		});
 		const broken: [string, string, RegExp][] = [
 			["front_before", "", /front_before/],
@@ -499,6 +538,10 @@ describe("UI samples", () => {
 			["ax_prompt_windows", "", /ax_prompt_windows/],
 			["screencapture_exit", "x", /screencapture_exit/],
 			["tcc_system_exit", "", /tcc_system_exit/],
+			["front_ws_after", "", /front_ws_after/],
+			["front_apps_before", "", /front_apps_before/],
+			["tcc_user_error", "/Users/x: no such file", /tcc_user_error/],
+			["screencapture_error", "", /screencapture_error/],
 		];
 		for (const [key, value, reason] of broken)
 			expect(() => uiFactsOf(good().set(key, value))).toThrow(reason);
