@@ -1,0 +1,169 @@
+// Write and check the candidate root's dependency and link map rows
+// (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
+//
+// Reads only committed records: the candidate receipt, audit and controls
+// (`86`, `87`), the reference root's `DLM` rows and `yen-app/engine.json`.
+// Each candidate map entry becomes a `CLM` row compared with the reference
+// row of the same subject; each difference needs an authored cause
+// (`MAP_CAUSES`). The run fails when a record is no evidence for this tree
+// (`recordFindings`): another commit or other host inputs, an engine that
+// was not admitted, a LaunchServices record left, an isolation failure, an
+// audit finding, or a control that did not fail for its reason alone.
+//
+// Usage: bun scripts/rebuild/88-candidate-maps.ts [--check]
+// Prints RAN|candidate-maps|rows=<n> differences=<n> causes=<n> stale=0, or FAIL and exit 1.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
+import { rowId } from "./25-build-audit";
+import { CANDIDATE_DIR } from "./lib/candidate-root";
+import {
+	CANDIDATE_AUDIT,
+	CANDIDATE_CONTROLS,
+} from "./lib/candidate-root-audit";
+import { CANDIDATE_RECORD } from "./lib/candidate-root-build";
+import {
+	type CandidateControls,
+	type CandidateRecord,
+	CLM_ROWS,
+	causeFindings,
+	clmRows,
+	MAP_CAUSES,
+	mapDifferences,
+	recordFindings,
+} from "./lib/candidate-root-check";
+import { writeOrCheck } from "./lib/exit-data";
+import { REPO_ROOT } from "./lib/host";
+import { hostInputs } from "./lib/host-inputs";
+import { ENGINE_FILE, type EngineDecl } from "./lib/tracked-host";
+
+export const MAP_COMPARE = `${CANDIDATE_DIR}/map-compare.json`;
+const DLM_ROWS = "rebuild/rows/dependency-link-map.jsonl";
+
+function readJson<T>(path: string): T {
+	const full = join(REPO_ROOT, path);
+	if (!existsSync(full)) throw new Error(`${path} is missing`);
+	return JSON.parse(readFileSync(full, "utf8")) as T;
+}
+
+function readRows(path: string): Row[] {
+	return readFileSync(join(REPO_ROOT, path), "utf8")
+		.split("\n")
+		.filter((l) => l.length > 0)
+		.map((l) => JSON.parse(l) as Row);
+}
+
+interface AuditRecord {
+	findings: unknown[];
+	bundle_paths: number;
+	dependency_map: {
+		engine: { commit: string; archive_sha256: string };
+		swift_packages: Row[];
+		vendored: { path: string; sha256: string }[];
+		zig_packages_engine: string[];
+	};
+	engine_archive: Row | null;
+	link_map: Row[];
+}
+
+/** The candidate map in the reference rows' shape, from the committed audit. */
+export function candidateMap(audit: AuditRecord): Row[] {
+	const d = audit.dependency_map;
+	const rows: Row[] = [
+		...d.zig_packages_engine.map((name) => ({
+			id: rowId("DLM", "zig.engine", name),
+			kind: "zig-package",
+			subject: name,
+		})),
+		...d.swift_packages.map((pin) => ({
+			id: rowId("DLM", "swift", String(pin.identity)),
+			kind: "swift-package",
+			revision: pin.revision,
+			subject: pin.identity,
+			version: pin.version,
+		})),
+		...d.vendored.map((v) => ({
+			id: rowId("DLM", "vendor", v.path),
+			kind: "vendored",
+			sha256: v.sha256,
+			subject: v.path,
+		})),
+		{
+			archive: audit.engine_archive,
+			id: "DLM-engine.pin",
+			kind: "engine",
+			sha256: d.engine.archive_sha256,
+			subject: d.engine.commit,
+		},
+		...audit.link_map.map((m) => ({
+			archs: m.archs,
+			id: rowId("DLM", "macho", String(m.path)),
+			kind: "macho",
+			linked: m.linked,
+			rpaths: m.rpaths,
+			subject: m.path,
+			uuids: m.uuids,
+		})),
+	];
+	return rows;
+}
+
+function main(): void {
+	const check = process.argv.includes("--check");
+	const record = readJson<CandidateRecord>(CANDIDATE_RECORD);
+	const audit = readJson<AuditRecord>(CANDIDATE_AUDIT);
+	const controls = readJson<CandidateControls>(CANDIDATE_CONTROLS);
+	const decl = readJson<EngineDecl>(ENGINE_FILE);
+	const judged = recordFindings({
+		record,
+		audit,
+		controls,
+		current: hostInputs(REPO_ROOT),
+		decl,
+	});
+	const candidate = candidateMap(audit);
+	const reference = readRows(DLM_ROWS);
+	if (candidate.length === 0 || reference.length === 0)
+		throw new Error("a map is empty");
+	const differences = mapDifferences(candidate, reference);
+	const causes = causeFindings(differences, MAP_CAUSES);
+	const rows = clmRows(candidate, reference, MAP_CAUSES);
+	const stale = writeOrCheck(
+		REPO_ROOT,
+		[
+			[CLM_ROWS, canonicalJsonl(rows)],
+			[
+				MAP_COMPARE,
+				canonicalJson({
+					causes: MAP_CAUSES,
+					differences,
+					evidence: "executed",
+					sides: { candidate: candidate.length, reference: reference.length },
+				}),
+			],
+		],
+		check,
+	);
+	const failures = [
+		...judged,
+		...causes,
+		...(check && stale > 0 ? [`stale=${stale}`] : []),
+	];
+	if (failures.length > 0) {
+		for (const f of failures) console.error(`FINDING|candidate-maps|${f}`);
+		throw new Error(`${failures.length} findings`);
+	}
+	console.log(
+		`RAN|candidate-maps|rows=${rows.length} differences=${differences.length} causes=${MAP_CAUSES.length} ${check ? "stale=0" : `written=${stale}`}`,
+	);
+}
+
+if (import.meta.main) {
+	try {
+		main();
+	} catch (error) {
+		console.error(`FAIL|candidate-maps|${(error as Error).message}`);
+		process.exit(1);
+	}
+}

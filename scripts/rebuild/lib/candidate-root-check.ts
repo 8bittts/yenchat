@@ -1,0 +1,268 @@
+// The candidate root's maps and the judge of its committed records
+// (`88-candidate-maps.ts`): the dependency and link map rows of the candidate,
+// each compared with the reference root's `DLM` row of the same subject, the
+// authored cause of every difference, and the rules a committed receipt,
+// audit and control record must meet before they count as evidence for the
+// tree that holds them.
+
+import { type Row, sha256 } from "../../lib/rebuild-data";
+import { ENGINE_LIBRARY } from "./candidate-root";
+import type { HostInputs } from "./host-inputs";
+import type { EngineDecl } from "./tracked-host";
+
+export const CLM_ROWS = "rebuild/rows/candidate-link-map.jsonl";
+const OWNER = "_docs/16-rebuild.md";
+
+/** The fields each kind of map row is compared by. */
+const COMPARED: Record<string, string[]> = {
+	engine: ["sha256", "subject", "archive"],
+	macho: ["archs", "linked", "rpaths", "uuids"],
+	"swift-package": ["revision", "version"],
+	vendored: ["sha256"],
+	"zig-package": [],
+};
+
+/** A map entry's group: its kind, with the two Zig package families apart. */
+export function groupOf(row: Row): string {
+	const id = String(row.id);
+	if (row.kind === "zig-package")
+		return /^[A-Z]+-zig\.zmx\./.test(id) ? "zig.zmx" : "zig.engine";
+	return String(row.kind);
+}
+
+function keyOf(row: Row): string {
+	return `${groupOf(row)}|${row.subject}`;
+}
+
+/** One difference between the candidate map and the reference map. */
+export interface MapDifference {
+	group: string;
+	subject: string;
+	/** A compared field, or `only-candidate` or `only-reference`. */
+	field: string;
+}
+
+/** The authored cause of one or more differences. */
+export interface MapCause {
+	group: string;
+	/** An exact subject; absent for every subject of the group. */
+	subject?: string;
+	field: string;
+	cause: string;
+}
+
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The differences between two maps, entry by entry. */
+export function mapDifferences(
+	candidate: Row[],
+	reference: Row[],
+): MapDifference[] {
+	const ref = new Map(reference.map((r) => [keyOf(r), r]));
+	const cand = new Map(candidate.map((r) => [keyOf(r), r]));
+	const out: MapDifference[] = [];
+	for (const [key, row] of cand) {
+		const other = ref.get(key);
+		const base = { group: groupOf(row), subject: String(row.subject) };
+		if (!other) {
+			out.push({ ...base, field: "only-candidate" });
+			continue;
+		}
+		for (const field of COMPARED[String(row.kind)] ?? [])
+			if (!same(row[field], other[field])) out.push({ ...base, field });
+	}
+	for (const [key, row] of ref)
+		if (!cand.has(key))
+			out.push({
+				group: groupOf(row),
+				subject: String(row.subject),
+				field: "only-reference",
+			});
+	return out.sort((a, b) =>
+		`${a.group}|${a.subject}|${a.field}`.localeCompare(
+			`${b.group}|${b.subject}|${b.field}`,
+		),
+	);
+}
+
+function matches(c: MapCause, d: MapDifference): boolean {
+	return (
+		c.group === d.group &&
+		c.field === d.field &&
+		(c.subject === undefined || c.subject === d.subject)
+	);
+}
+
+/** A difference with no cause, a cause with no text, and a cause that matches nothing each fail. */
+export function causeFindings(
+	differences: MapDifference[],
+	causes: MapCause[],
+): string[] {
+	const out: string[] = [];
+	for (const c of causes) {
+		if (c.cause.trim() === "")
+			out.push(`cause ${c.group}/${c.field}: empty cause`);
+		if (!differences.some((d) => matches(c, d)))
+			out.push(
+				`cause ${c.group}/${c.subject ?? "*"}/${c.field} matches no difference`,
+			);
+	}
+	for (const d of differences)
+		if (!causes.some((c) => matches(c, d)))
+			out.push(`difference ${d.group}/${d.subject}/${d.field} has no cause`);
+	return out;
+}
+
+/** The candidate's map rows, each compared with the reference row of its subject. */
+export function clmRows(
+	candidate: Row[],
+	reference: Row[],
+	causes: MapCause[],
+): Row[] {
+	const diffs = mapDifferences(candidate, reference);
+	const ref = new Map(reference.map((r) => [keyOf(r), r]));
+	const causeOf = (group: string, subject: string) =>
+		causes
+			.filter((c) =>
+				diffs.some(
+					(d) => d.group === group && d.subject === subject && matches(c, d),
+				),
+			)
+			.map((c) => c.cause);
+	const row = (r: Row, side: string, refId: unknown): Row => {
+		const group = groupOf(r);
+		const subject = String(r.subject);
+		const differs = diffs
+			.filter((d) => d.group === group && d.subject === subject)
+			.map((d) => d.field);
+		const { id: _id, owner: _owner, evidence: _evidence, ...rest } = r;
+		return {
+			...rest,
+			causes: causeOf(group, subject),
+			differs,
+			evidence: "executed",
+			id: `CLM-${side}.${group}.${sha256(`${group}|${subject}`).slice(0, 12)}`,
+			owner: OWNER,
+			reference: refId ?? null,
+			side,
+		};
+	};
+	const rows = candidate.map((r) => row(r, "candidate", ref.get(keyOf(r))?.id));
+	const cand = new Set(candidate.map(keyOf));
+	for (const r of reference)
+		if (!cand.has(keyOf(r))) rows.push(row(r, "reference", r.id));
+	return rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+}
+
+// ---------------------------------------------------------------- record judge
+
+/** What the committed receipt holds that the judge reads. */
+export interface CandidateRecord {
+	commit: string;
+	host_inputs: HostInputs;
+	steps: { step: string; marker: string }[];
+	bundle: { files: number; manifest_sha256: string; yen_commit: string };
+	engine: {
+		admission: { library: string; findings: string[] };
+		files: { path: string; size: number; sha256: string }[];
+	};
+	unregistered: string;
+	isolation_failures: string[];
+}
+
+export interface CandidateControls {
+	baseline_reasons: string[];
+	after_reasons: string[];
+	controls: { name: string; expected: string; reasons: string[] }[];
+}
+
+/** The controls the candidate root must run, by name and expected reason. */
+export const REQUIRED_CONTROLS: Record<string, string> = {
+	"header-from-other-build": "foreign-header",
+	"undeclared-resource": "undeclared-resource",
+	"symlink-into-checkout": "symlink-leaves-root",
+	"build-setting-names-other-root": "search-path",
+};
+
+function commitFindings(r: CandidateRecord): string[] {
+	const out: string[] = [];
+	if (!/^[0-9a-f]{40}$/.test(r.commit))
+		out.push("the record names no full commit");
+	const source = r.steps.find((s) => s.step === "source")?.marker;
+	if (source !== `HEAD=${r.commit}`)
+		out.push("the root's source step checked out another commit");
+	if (
+		r.bundle.yen_commit.length < 7 ||
+		!r.commit.startsWith(r.bundle.yen_commit)
+	)
+		out.push("the bundle was stamped with another commit");
+	return out;
+}
+
+function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
+	const out: string[] = [];
+	const { library, findings } = r.engine.admission;
+	if (!["equal", "structure"].includes(library) || findings.length > 0)
+		out.push(`the engine was not admitted (${library})`);
+	for (const f of decl.files) {
+		const built = r.engine.files.find((x) => x.path === f.path);
+		// A library admitted by structure differs by definition; the admission covers it.
+		const compared = f.path !== ENGINE_LIBRARY || library === "equal";
+		if (!built) out.push(`the recorded engine lacks ${f.path}`);
+		else if (compared && (built.sha256 !== f.sha256 || built.size !== f.size))
+			out.push(`the recorded engine's ${f.path} is not the declared file`);
+	}
+	if (r.engine.files.length !== decl.files.length)
+		out.push("the recorded engine holds another number of files");
+	return out;
+}
+
+function controlFindings(c: CandidateControls): string[] {
+	const out: string[] = [];
+	if (c.baseline_reasons.length > 0)
+		out.push("the audit failed before the controls");
+	if (c.after_reasons.length > 0)
+		out.push("the audit failed after the controls were undone");
+	for (const [name, reason] of Object.entries(REQUIRED_CONTROLS)) {
+		const run = c.controls.find((x) => x.name === name);
+		if (!run) out.push(`control ${name} did not run`);
+		else if (run.expected !== reason || run.reasons.join(",") !== reason)
+			out.push(`control ${name} did not fail for ${reason} alone`);
+	}
+	return out;
+}
+
+/**
+ * Why the committed records are no evidence for this tree: another commit
+ * or other host inputs, an engine that was not admitted, a LaunchServices
+ * record left behind, an isolation failure, an audit finding, or a control
+ * that did not fail for its reason alone.
+ */
+export function recordFindings(input: {
+	record: CandidateRecord;
+	audit: { findings: unknown[]; bundle_paths: number };
+	controls: CandidateControls;
+	current: HostInputs;
+	decl: EngineDecl;
+}): string[] {
+	const { record: r, audit, controls, current, decl } = input;
+	const out = [...commitFindings(r)];
+	if (
+		r.host_inputs.sha256 !== current.sha256 ||
+		r.host_inputs.files !== current.files
+	)
+		out.push("the root was built from other host inputs than this tree holds");
+	out.push(...engineRecordFindings(r, decl));
+	if (!/^unregistered=\d+ remaining=0$/.test(r.unregistered))
+		out.push("the LaunchServices cleanup left a record");
+	if (r.isolation_failures.length > 0) out.push("the root's isolation failed");
+	if (audit.findings.length > 0) out.push("the audit holds findings");
+	if (audit.bundle_paths !== r.bundle.files)
+		out.push("the audit read another bundle than the receipt");
+	out.push(...controlFindings(controls));
+	return out;
+}
+
+/** The cause of each difference between the candidate map and the reference map. */
+export const MAP_CAUSES: MapCause[] = [];

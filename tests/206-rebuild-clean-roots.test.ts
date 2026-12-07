@@ -12,7 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
 	canonicalJson,
 	canonicalJsonl,
@@ -1296,9 +1296,13 @@ describe("the committed records", () => {
 	test("no committed file of the slice holds a private path or name", () => {
 		const ctx = machinePrivacyContext();
 		const files = [
-			...readdirSync(join(REPO_ROOT, "rebuild/build")).map(
-				(f) => `rebuild/build/${f}`,
-			),
+			// Recursive, so the candidate root's records under `candidate/` are read too.
+			...readdirSync(join(REPO_ROOT, "rebuild/build"), {
+				recursive: true,
+				withFileTypes: true,
+			})
+				.filter((e) => e.isFile())
+				.map((e) => relative(REPO_ROOT, join(e.parentPath, e.name))),
 			CRB_ROWS,
 			DLM_ROWS,
 		];

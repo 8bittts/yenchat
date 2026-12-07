@@ -62,12 +62,20 @@ export type Category =
 	| "build-description"
 	| "zig-manifest";
 
-/** The category of a root-relative path, or null when the audit does not scan it. */
-export function categoryOf(rel: string, bundles: string[]): Category | null {
+/**
+ * The category of a root-relative path, or null when the audit does not scan
+ * it. `logDirs` are the root's log folders (a candidate root adds its host
+ * build's log folder).
+ */
+export function categoryOf(
+	rel: string,
+	bundles: string[],
+	logDirs: string[] = ["logs/"],
+): Category | null {
 	if (bundles.some((b) => rel === b || rel.startsWith(`${b}/`)))
 		return "product";
 	if (rel.startsWith("out/")) return "product";
-	if (rel.startsWith("logs/")) return "build-log";
+	if (logDirs.some((d) => rel.startsWith(d))) return "build-log";
 	if (rel.endsWith(".d")) return "dependency-file";
 	if (rel.endsWith(".modulemap")) return "module-map";
 	if (/\/XCBuildData\//.test(rel)) return "build-description";
@@ -145,6 +153,7 @@ export function absolutePathFindings(
 	bundles: string[],
 	forbidden: Forbidden[],
 	allowed: string[],
+	logDirs: string[] = ["logs/"],
 ): { findings: AuditFinding[]; scanned: Record<Category, number> } {
 	const findings: AuditFinding[] = [];
 	const scanned = {
@@ -157,7 +166,7 @@ export function absolutePathFindings(
 		"zig-manifest": 0,
 	} as Record<Category, number>;
 	for (const rel of files) {
-		const category = categoryOf(rel, bundles);
+		const category = categoryOf(rel, bundles, logDirs);
 		if (!category) continue;
 		scanned[category]++;
 		const hits = forbiddenHits(

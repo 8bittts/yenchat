@@ -1,0 +1,494 @@
+// Audit the candidate clean root and run its negative controls
+// (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
+//
+// The audit applies the checks of `25-build-audit.ts` to a root that
+// `86-candidate-root.ts` built: no path of a checkout, the home folder or a
+// reference root in products, logs, dependency files, module maps,
+// generated headers, the Xcode build description or Zig cache manifests; no
+// symlink out of the root; no path argument outside the root and the
+// declared toolchain; every Mach-O file and linked library in the reference
+// release's link map; every bundle path in its resource list; no output older
+// than its inputs; no compiled source outside the admission plan; and every
+// engine header copy a byte copy of the engine's `include/` file.
+//
+// Usage:
+//   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> [--other <root>]
+//     [--scratch-only]
+//   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> --controls --vt-header <file>
+// Prints RAN|candidate-audit|... findings=0, or FAIL|candidate-audit|... reasons=<r,...> and exit 1.
+
+import { spawnSync } from "node:child_process";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { canonicalJson, type Row } from "../lib/rebuild-data";
+import { lastOrder, loadPlan } from "./53-tracked-host";
+import { buildEnv, toolsFolder, xcodebuildArgs } from "./54-tracked-build";
+import { unregisterUnder } from "./lib/app-registration";
+import {
+	type AuditFinding,
+	absolutePathFindings,
+	buildDescriptions,
+	bundlePaths,
+	compiledSwiftSources,
+	type Forbidden,
+	foreignHeaderFindings,
+	linkMapFindings,
+	pathCheckCounts,
+	reasonsOf,
+	resourceFindings,
+	searchPathFindings,
+	staleProductFindings,
+	symlinkFindings,
+	walkRoot,
+	zigInputFindings,
+} from "./lib/build-audit";
+import {
+	declaredLinkMap,
+	declaredResources,
+	engineArchive,
+	machoFacts,
+	machoFiles,
+	swiftPins,
+	zigPackages,
+} from "./lib/build-maps";
+import { DECLARED_INPUTS, type DeclaredInputs } from "./lib/build-root";
+import { guardedStep } from "./lib/build-steps";
+import {
+	CANDIDATE_AUDIT,
+	CANDIDATE_CONTROLS,
+	candidateHeaderFindings,
+	debugMapFacts,
+	planSourceFindings,
+} from "./lib/candidate-root-audit";
+import {
+	canonicalCheckout,
+	HOST_BUNDLE,
+	HOST_WORK,
+} from "./lib/candidate-root-build";
+import { writeOrCheck } from "./lib/exit-data";
+import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+
+const ENGINE_TREE = "src/yen-terminal/ghostty";
+const RESOLVED =
+	"src/yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+
+function readJson<T>(path: string): T {
+	return JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8")) as T;
+}
+
+/** Every value of a repeated flag. */
+function argValues(flag: string): string[] {
+	const out: string[] = [];
+	process.argv.forEach((a, i) => {
+		const v = process.argv[i + 1];
+		if (a === flag && v) out.push(v);
+	});
+	return out;
+}
+
+interface Scope {
+	forbidden: Forbidden[];
+	allowed: string[];
+	declared: string[];
+	zig: string[];
+	userCache: string;
+}
+
+/** Paths the root must not mention, and the toolchain folders it may. */
+function scopeOf(others: string[]): Scope {
+	const zigDir = dirname(
+		realpathSync(mustRun("/bin/sh", ["-c", "command -v zig"]).trim()),
+	);
+	const developer = mustRun("xcode-select", ["-p"]).trim();
+	const bunDir = dirname(realpathSync(process.execPath));
+	return {
+		forbidden: [
+			{ label: "the worktree", path: REPO_ROOT },
+			{ label: "the canonical checkout", path: canonicalCheckout() },
+			...others.map((path) => ({ label: "a reference root", path })),
+			{ label: "the home folder", path: homedir() },
+		],
+		allowed: [zigDir, bunDir],
+		declared: [
+			developer,
+			zigDir,
+			"/Library/Developer/CommandLineTools",
+			"/usr/lib/swift",
+			"/var/run/com.apple.security.cryptexd/mnt",
+		],
+		zig: [zigDir, developer],
+		userCache: mustRun("getconf", ["DARWIN_USER_CACHE_DIR"]).trim(),
+	};
+}
+
+interface Audit {
+	findings: AuditFinding[];
+	record: Row;
+}
+
+function checksOf(
+	root: string,
+	files: string[],
+	links: string[],
+	description: string,
+	scope: Scope,
+): { findings: AuditFinding[]; machos: ReturnType<typeof machoFacts>[] } {
+	const bundle = join(root, HOST_BUNDLE);
+	const paths = bundlePaths(bundle);
+	const machos = machoFiles(bundle, paths).map((p) => machoFacts(bundle, p));
+	const artifact = readJson<{ app: { macho: [] } }>(
+		"rebuild/captures/reference-artifact.json",
+	);
+	const resources = declaredResources(
+		readFileSync(
+			join(REPO_ROOT, "rebuild/captures/reference-artifact-files.jsonl"),
+			"utf8",
+		),
+	);
+	const plan = loadPlan(join(root, "src"));
+	return {
+		machos,
+		findings: [
+			...symlinkFindings(root, links),
+			...foreignHeaderFindings(root, files, ENGINE_TREE),
+			...candidateHeaderFindings(root, files, ENGINE_TREE),
+			...searchPathFindings(root, description, files, {
+				read: scope.declared,
+				userCache: scope.userCache,
+			}),
+			...zigInputFindings(root, files, scope.zig),
+			...linkMapFindings(machos, declaredLinkMap(artifact)),
+			...resourceFindings(paths, resources),
+			...staleProductFindings(root, description),
+			...planSourceFindings(
+				compiledSwiftSources(root, files),
+				plan.plan,
+				lastOrder(plan.admission),
+			),
+		],
+	};
+}
+
+function runAudit(root: string, scope: Scope): Audit {
+	const { files, links } = walkRoot(root);
+	const abs = absolutePathFindings(
+		root,
+		files,
+		[HOST_BUNDLE],
+		scope.forbidden,
+		scope.allowed,
+		["logs/", `${HOST_WORK}/logs/`],
+	);
+	const description = buildDescriptions(root, files)[0];
+	if (!description)
+		throw new Error("the root holds no Xcode build description");
+	const { findings, machos } = checksOf(root, files, links, description, scope);
+	findings.unshift(...abs.findings);
+	const pathChecks = pathCheckCounts(root, description, files);
+	for (const k of [
+		"lines_task-store.msgpack",
+		"lines_scan",
+		"path_args",
+		"zig_inputs",
+	])
+		if (!pathChecks[k])
+			throw new Error(`the path checks read no ${k}: the scan set is empty`);
+	const compiled = compiledSwiftSources(root, files);
+	return {
+		findings,
+		record: {
+			build_descriptions: buildDescriptions(root, files).length,
+			bundle_paths: bundlePaths(join(root, HOST_BUNDLE)).length,
+			compiled_swift_sources: compiled.length,
+			debug_map: debugMapFacts(
+				join(root, HOST_BUNDLE, "Contents/MacOS/yen"),
+				root,
+			),
+			findings,
+			links: links.length,
+			link_map: machos,
+			machos: machos.length,
+			path_checks: pathChecks,
+			reasons: reasonsOf(findings),
+			scanned: abs.scanned,
+			dependency_map: dependencyMap(root),
+			engine_archive: engineArchive(root, description),
+		},
+	};
+}
+
+/** The dependency map: Zig packages, Swift pins, vendored digests and the engine pin. */
+function dependencyMap(root: string): Row {
+	const manifest = readJson<DeclaredInputs>(DECLARED_INPUTS);
+	return {
+		engine: {
+			archive_sha256: manifest.engine.archive_sha256,
+			baseline: readFileSync(
+				join(root, "src/yen-terminal/.ghostty-baseline"),
+				"utf8",
+			)
+				.split("\n")
+				.find((l) => l.startsWith("upstream_commit=")),
+			commit: manifest.engine.commit,
+		},
+		swift_packages: swiftPins(join(root, RESOLVED)),
+		vendored: manifest.files
+			.filter((f) => f.role === "vendored")
+			.map((f) => ({ path: f.name, sha256: f.sha256 })),
+		zig_packages_engine: zigPackages(join(root, ENGINE_TREE)),
+	};
+}
+
+function receipt(record: Row): string {
+	const scanned = Object.values(
+		record.scanned as Record<string, number>,
+	).reduce((a, b) => a + b, 0);
+	const checks = record.path_checks as Record<string, number>;
+	return `scanned=${scanned} links=${record.links} machos=${record.machos} bundle_paths=${record.bundle_paths} compiled=${record.compiled_swift_sources} path_args=${checks.path_args} zig_inputs=${checks.zig_inputs}`;
+}
+
+function auditMode(root: string, others: string[]): void {
+	const audit = runAudit(root, scopeOf(others));
+	const record = { ...audit.record, evidence: "executed" };
+	if (audit.findings.length > 0) {
+		for (const f of audit.findings)
+			console.error(`FINDING|${f.reason}|${f.where}|${f.detail}`);
+		console.error(
+			`FAIL|candidate-audit|${receipt(record)} findings=${audit.findings.length} reasons=${reasonsOf(audit.findings).join(",")}`,
+		);
+		process.exit(1);
+	}
+	if (!process.argv.includes("--scratch-only"))
+		writeOrCheck(REPO_ROOT, [[CANDIDATE_AUDIT, canonicalJson(record)]], false);
+	console.log(`RAN|candidate-audit|${receipt(record)} findings=0`);
+}
+
+// ---------------------------------------------------------------- controls
+
+interface ControlResult {
+	name: string;
+	change: string;
+	expected: string;
+	reasons: string[];
+}
+
+/** The whole audit as a separate run; the reasons it failed for, none when it passed. */
+function auditReasons(root: string, others: string[]): string[] {
+	const r = spawnSync(
+		"bun",
+		[
+			join(REPO_ROOT, "scripts/rebuild/87-candidate-audit.ts"),
+			"--root",
+			root,
+			...others.flatMap((o) => ["--other", o]),
+			"--scratch-only",
+		],
+		{ encoding: "utf8", cwd: REPO_ROOT, maxBuffer: 256 * 1024 * 1024 },
+	);
+	const text = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+	if (r.status === 0) {
+		if (!/^RAN\|candidate-audit\|.* findings=0$/m.test(text))
+			throw new Error("the audit passed without its receipt");
+		return [];
+	}
+	const m = /^FAIL\|candidate-audit\|.* reasons=(\S+)$/m.exec(text);
+	if (!m?.[1])
+		throw new Error(`the audit failed without reasons: ${text.slice(-400)}`);
+	return m[1].split(",");
+}
+
+function control(
+	results: ControlResult[],
+	spec: Omit<ControlResult, "reasons">,
+	audit: () => string[],
+	apply: () => void,
+	undo: () => void,
+): void {
+	try {
+		apply();
+		results.push({ ...spec, reasons: audit() });
+	} finally {
+		undo();
+	}
+}
+
+const PRODUCTS = `${HOST_WORK}/dd/Build/Products/ReleaseLocal`;
+
+function fileControls(
+	results: ControlResult[],
+	root: string,
+	audit: () => string[],
+	vtHeader: string,
+): void {
+	const header = join(root, PRODUCTS, "include/yen.h");
+	const keep = join(root, "tmp", "yen.h.keep");
+	const time = statSync(header).mtime;
+	control(
+		results,
+		{
+			name: "header-from-other-build",
+			change:
+				"the engine header the host compiles against is replaced by the libghostty-vt header of the release source",
+			expected: "foreign-header",
+		},
+		audit,
+		() => {
+			copyFileSync(header, keep);
+			copyFileSync(vtHeader, header);
+		},
+		() => {
+			copyFileSync(keep, header);
+			utimesSync(header, time, time);
+			rmSync(keep);
+		},
+	);
+	const resource = join(
+		root,
+		HOST_BUNDLE,
+		"Contents/Resources/rebuild-undeclared.txt",
+	);
+	control(
+		results,
+		{
+			name: "undeclared-resource",
+			change:
+				"a file the declared resource list does not hold is added to the bundle",
+			expected: "undeclared-resource",
+		},
+		audit,
+		() => writeFileSync(resource, "not declared\n"),
+		() => rmSync(resource, { force: true }),
+	);
+	const link = join(root, PRODUCTS, "checkout-link");
+	control(
+		results,
+		{
+			name: "symlink-into-checkout",
+			change:
+				"a symlink to the worktree's engine mirror is added under the build products",
+			expected: "symlink-leaves-root",
+		},
+		audit,
+		() => symlinkSync(join(REPO_ROOT, "yen-terminal/ghostty"), link),
+		() => rmSync(link, { force: true }),
+	);
+}
+
+/** An incremental host build with HEADER_SEARCH_PATHS in a reference root. */
+function settingControl(
+	results: ControlResult[],
+	root: string,
+	other: string,
+	audit: () => string[],
+): void {
+	const work = join(root, HOST_WORK);
+	const xcb = join(work, "dd/Build/Intermediates.noindex/XCBuildData");
+	const before = new Set(readdirSync(xcb));
+	const args = xcodebuildArgs(work, "ReleaseLocal", "build");
+	args[args.indexOf("-project") + 1] = join(root, "src/yen-app/YEN.xcodeproj");
+	args.splice(
+		args.length - 1,
+		0,
+		`HEADER_SEARCH_PATHS=$(inherited) ${join(other, "include")}`,
+	);
+	const logs = join(root, "logs");
+	control(
+		results,
+		{
+			name: "build-setting-names-other-root",
+			change:
+				"an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
+			expected: "search-path",
+		},
+		audit,
+		() => {
+			guardedStep("control-injected-setting", "/usr/bin/xcodebuild", args, {
+				cwd: work,
+				env: buildEnv(work, toolsFolder(work, join(root, "src"))),
+				logs,
+				marker: /\*\* BUILD SUCCEEDED \*\*/,
+			});
+		},
+		() => {
+			for (const name of readdirSync(xcb))
+				if (!before.has(name))
+					rmSync(join(xcb, name), { recursive: true, force: true });
+			unregisterUnder(root);
+		},
+	);
+}
+
+function controlsMode(root: string, others: string[]): void {
+	const vtHeader = argValue("--vt-header");
+	if (!vtHeader || !existsSync(vtHeader))
+		throw new Error("--vt-header <the libghostty-vt header> is required");
+	const other = others[0];
+	if (!other) throw new Error("--other is required");
+	const audit = () => auditReasons(root, others);
+	const baseline = audit();
+	if (baseline.length > 0)
+		throw new Error(
+			`the root fails the audit before any control: ${baseline.join(",")}`,
+		);
+	mkdirSync(join(root, "tmp"), { recursive: true });
+	const results: ControlResult[] = [];
+	fileControls(results, root, audit, vtHeader);
+	settingControl(results, root, other, audit);
+	const after = audit();
+	const wrong = results.filter((r) => r.reasons.join(",") !== r.expected);
+	writeOrCheck(
+		REPO_ROOT,
+		[
+			[
+				CANDIDATE_CONTROLS,
+				canonicalJson({
+					after_reasons: after,
+					baseline_reasons: baseline,
+					controls: results,
+					evidence: "executed",
+					rule: "Each control must fail the whole audit for its expected reason and no other, and the audit must pass again once the control is undone.",
+				}),
+			],
+		],
+		false,
+	);
+	if (wrong.length > 0 || after.length > 0)
+		throw new Error(
+			`controls that did not fail for their reason alone: ${wrong.map((r) => `${r.name} (${r.reasons.join(",") || "passed"})`).join("; ") || "none"}; after=${after.join(",") || "pass"}`,
+		);
+	console.log(
+		`RAN|candidate-controls|controls=${results.length} failed_as_expected=${results.length} after=pass`,
+	);
+}
+
+function main(): void {
+	const rootArg = argValue("--root");
+	const others = argValues("--other");
+	if (!rootArg || others.length === 0)
+		throw new Error("--root and at least one --other are required");
+	const root = realpathSync(rootArg);
+	if (process.argv.includes("--controls")) controlsMode(root, others);
+	else auditMode(root, others);
+}
+
+if (import.meta.main) {
+	try {
+		main();
+	} catch (error) {
+		console.error(`FAIL|candidate-audit|${(error as Error).message}`);
+		process.exit(1);
+	}
+}
