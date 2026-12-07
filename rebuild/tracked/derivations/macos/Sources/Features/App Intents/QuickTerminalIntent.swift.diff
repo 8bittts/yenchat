@@ -1,8 +1,0 @@
---- a/macos/Sources/Features/App Intents/QuickTerminalIntent.swift
-+++ b/macos/Sources/Features/App Intents/QuickTerminalIntent.swift
-@@ -16 +16 @@
--            throw GhosttyIntentError.permissionDenied
-+            throw YENIntentError.permissionDenied
-@@ -20 +20 @@
--            throw GhosttyIntentError.appUnavailable
-+            throw YENIntentError.appUnavailable

@@ -1,5 +1,0 @@
---- a/macos/Sources/Features/Terminal/ErrorView.swift
-+++ b/macos/Sources/Features/Terminal/ErrorView.swift
-@@ -13 +13 @@
--                Text("Something went fatally wrong.\nCheck the logs and restart Ghostty.")
-+                Text("Something went fatally wrong.\nCheck the logs and restart YEN.")

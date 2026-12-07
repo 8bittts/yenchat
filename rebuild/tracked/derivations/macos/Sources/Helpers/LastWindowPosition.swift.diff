@@ -1,8 +1,0 @@
---- a/macos/Sources/Helpers/LastWindowPosition.swift
-+++ b/macos/Sources/Helpers/LastWindowPosition.swift
-@@ -18 +18 @@
--        UserDefaults.ghostty.set(rect, forKey: positionKey)
-+        UserDefaults.yen.set(rect, forKey: positionKey)
-@@ -35 +35 @@
--        guard let values = UserDefaults.ghostty.array(forKey: positionKey) as? [Double],
-+        guard let values = UserDefaults.yen.array(forKey: positionKey) as? [Double],

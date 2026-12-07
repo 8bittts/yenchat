@@ -1,5 +1,0 @@
---- a/macos/Sources/Helpers/Extensions/NSScreen+Extension.swift
-+++ b/macos/Sources/Helpers/Extensions/NSScreen+Extension.swift
-@@ -21 +21 @@
--        if let dockAutohide = UserDefaults.ghostty.persistentDomain(forName: "com.apple.dock")?["autohide"] as? Bool {
-+        if let dockAutohide = UserDefaults.yen.persistentDomain(forName: "com.apple.dock")?["autohide"] as? Bool {

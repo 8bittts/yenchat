@@ -1,5 +1,0 @@
---- a/macos/Sources/Features/AppleScript/ScriptTab.swift
-+++ b/macos/Sources/Features/AppleScript/ScriptTab.swift
-@@ -8 +8 @@
--@objc(GhosttyScriptTab)
-+@objc(YENScriptTab)

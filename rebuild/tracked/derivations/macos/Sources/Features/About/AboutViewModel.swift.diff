@@ -1,8 +1,0 @@
---- a/macos/Sources/Features/About/AboutViewModel.swift
-+++ b/macos/Sources/Features/About/AboutViewModel.swift
-@@ -4 +4 @@
--    @Published var currentIcon: Ghostty.MacOSIcon?
-+    @Published var currentIcon: YEN.MacOSIcon?
-@@ -9 +9 @@
--    private let icons: [Ghostty.MacOSIcon] = [
-+    private let icons: [YEN.MacOSIcon] = [

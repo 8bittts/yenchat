@@ -1,8 +1,0 @@
---- a/macos/Sources/Features/AppleScript/ScriptWindow.swift
-+++ b/macos/Sources/Features/AppleScript/ScriptWindow.swift
-@@ -3 +3 @@
--/// AppleScript-facing wrapper around a logical Ghostty window.
-+/// AppleScript-facing wrapper around a logical YEN window.
-@@ -13 +13 @@
--@objc(GhosttyScriptWindow)
-+@objc(YENScriptWindow)

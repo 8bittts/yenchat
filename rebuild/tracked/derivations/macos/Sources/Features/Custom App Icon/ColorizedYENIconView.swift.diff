@@ -1,8 +1,0 @@
---- a/macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconView.swift
-+++ b/macos/Sources/Features/Custom App Icon/ColorizedYENIconView.swift
-@@ -5 +5 @@
--struct ColorizedGhosttyIconView: View {
-+struct ColorizedYENIconView: View {
-@@ -7 +7 @@
--        Image(nsImage: ColorizedGhosttyIcon(
-+        Image(nsImage: ColorizedYENIcon(
