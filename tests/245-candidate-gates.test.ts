@@ -701,6 +701,14 @@ describe("the record check", () => {
 		},
 	);
 
+	test("refuses a record that is not of an executed run", () => {
+		expect(
+			findingsAfter((r) => {
+				(r as { evidence: string }).evidence = "source-inspected";
+			}),
+		).toEqual(["the record is not of an executed run"]);
+	});
+
 	test("refuses a candidate of other host inputs", () => {
 		expect(
 			findingsAfter((r) => {
