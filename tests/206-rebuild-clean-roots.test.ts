@@ -1180,6 +1180,7 @@ describe("the committed records", () => {
 				env_names: string[];
 				isolation_failures: string[];
 				declared_inputs_sha256: string;
+				host_tools: string[];
 				tool_locations: {
 					xcode_root_settings: Record<string, string>;
 					zig_global_cache: Record<string, string>;
@@ -1192,7 +1193,9 @@ describe("the committed records", () => {
 			for (const v of Object.values(r.tool_locations.zig_global_cache))
 				expect(v).toMatch(/^<root( home)?>\//);
 			expect(r.declared_inputs_sha256).toBe(sha256(canonicalJson(manifest)));
+			expect(r.host_tools).toEqual(manifest.host_tools.map((t) => t.name));
 			expect(r.steps.map((s) => s.step)).toEqual([
+				"host-tools",
 				"source",
 				"inputs",
 				"mirror",
