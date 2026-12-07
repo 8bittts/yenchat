@@ -23,7 +23,7 @@
 	"harness": {
 		"scripts/rebuild/80-budget-sizes.ts": "dbf852913284736bc0d28df5d35baf9a2273f5f3b20aa58d7938df1c13bb801e",
 		"scripts/rebuild/81-budget-history.ts": "98c07c97a0ad8145780cfacdd1acd4a46ff43801e99bab5e8156cb62c22a632b",
-		"scripts/rebuild/82-budget-build.ts": "5e4f77c65fb406921e6231dc501f277fa4e71ab5bbcc74fc6f64f7f34f1c3031",
+		"scripts/rebuild/82-budget-build.ts": "e98cfa63f8bdfee27b04cbf712d1ea5e1db132af3217180f85d09de86f9c571d",
 		"scripts/rebuild/83-budget-runtime.ts": "85ed3104e9942dd5c0e4160830c6bde14f3602c69834d8e4059cef5dddcbcd9c",
 		"scripts/rebuild/84-budget-user-cache.ts": "6c98cb8360d877e0cefa0a28fa507d033c75ff58e041223c7cc95572b8e57597",
 		"scripts/rebuild/85-budget-build-recount.ts": "5fbcbd321da89e711b069f182bf7ae0b59bad9a7274f323c44becc5381af833a",

@@ -878,6 +878,8 @@ function main(): void {
 		);
 	const gate = gateFrom(process.argv);
 	const root = join(work, "DerivedData", "budget-build");
+	// A run that was killed left its records with its root: remove both.
+	unregisterUnder(root);
 	rmSync(root, { recursive: true, force: true });
 	const home = join(root, "home");
 	const logs = join(work, "budget-build-logs");
