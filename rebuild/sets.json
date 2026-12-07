@@ -1618,6 +1618,53 @@
 			"id_prefix": "HEX",
 			"kind": "record",
 			"name": "host-exit"
+		},
+		{
+			"description": "One row per synthetic byte stream replayed through the reference terminal core and the candidate libghostty-vt release at every chunking: the comparison within each core, the comparison between the cores, and the cause of each difference (scripts/rebuild/76-vt-replay.ts).",
+			"enums": {
+				"cross_core": [
+					"differs",
+					"equal"
+				]
+			},
+			"fields": [
+				"candidate_digest",
+				"causes",
+				"chunkings",
+				"covers",
+				"cross_core",
+				"cuts_inside_escape",
+				"cuts_inside_utf8",
+				"differences",
+				"reference_digest",
+				"size",
+				"stream",
+				"unexplained",
+				"within_core"
+			],
+			"file": "rows/vt-replay.jsonl",
+			"id_prefix": "VRP",
+			"kind": "record",
+			"name": "vt-replay"
+		},
+		{
+			"description": "One row per comparison of Phase 4 that byte replay cannot settle: settled at library level by the replay run where the library alone can, or open with the run it needs (scripts/rebuild/76-vt-replay.ts).",
+			"enums": {
+				"level": [
+					"host",
+					"library"
+				]
+			},
+			"fields": [
+				"comparison",
+				"level",
+				"needs",
+				"result"
+			],
+			"file": "rows/vt-replay-open.jsonl",
+			"id_prefix": "VRO",
+			"kind": "acceptance",
+			"name": "vt-replay-open"
 		}
 	]
 }

@@ -1,0 +1,106 @@
+// Why the two VT cores differ on a replayed stream, and the host comparisons
+// replay cannot settle (`_docs/16-rebuild.md` → VT core replay). Each cause
+// names the streams and difference kinds it explains and a source: an
+// upstream-vt row (VTC-*) or a host-side setting. 76-vt-replay.ts fails when a
+// cause matches no observed difference, so a stale cause cannot stay.
+
+import type { Row } from "../../lib/rebuild-data";
+import type { DifferenceKind } from "./replay-compare";
+
+export interface Cause {
+	id: string;
+	streams: string[];
+	kinds: DifferenceKind[];
+	/** Only differences whose position matches. */
+	where?: RegExp;
+	source: string;
+	explanation: string;
+}
+
+export const CAUSES: Cause[] = [
+	{
+		id: "clear-while-command-runs",
+		streams: ["clear-at-prompt"],
+		kinds: [
+			"scrollback",
+			"row-count",
+			"row-flags",
+			"cell-text",
+			"cell-attributes",
+			"cell-missing",
+		],
+		source: "VTC-b3210e27a30e",
+		explanation:
+			"ED2 while a command's output runs (OSC 133;C) does not scroll the screen into scrollback in the reference; released 1.0.2 does, so the candidate keeps the erased screen as scrollback rows. The same stream at an idle prompt (clear-without-command) is equal.",
+	},
+	{
+		id: "kitty-chunk-storage-limit",
+		streams: ["kitty-storage-limit"],
+		kinds: ["reply-changed", "reply-extra", "reply-missing", "kitty"],
+		source: "VTC-7e87c995ddfc, VTC-dd63f6986ebf",
+		explanation:
+			"The reference checks every chunk of a chunked Kitty load against the storage limit and answers ENOMEM; released 1.0.2 checks only the finished load and answers EINVAL. A single-chunk load over the limit (the same stream) and a chunked load whose first chunk passes the limit (kitty-first-chunk-limit) get ENOMEM from both.",
+	},
+];
+
+const open = (
+	id: string,
+	comparison: string,
+	fixture: string,
+	expected: string,
+	needs: string,
+	check = "signed-app",
+): Row => ({
+	id: `VRO-${id}`,
+	owner: "_docs/16-rebuild.md",
+	evidence: "unverified",
+	comparison,
+	level: "host",
+	fixture,
+	expected,
+	reference_evidence: null,
+	candidate_evidence: null,
+	check,
+	status: "pending",
+	result: null,
+	needs,
+});
+
+/** The plan's host comparisons (`_docs/todos.md` → Phase 4) that a headless replay cannot settle. */
+export const OPEN_COMPARISONS: Row[] = [
+	open(
+		"captured-frames",
+		"captured frames",
+		"The 1.313 verify copy and the candidate app at one font, size and display scale, each pane fed the same replay streams",
+		"The frames match, and the comparison fails when ligatures are disabled in one app",
+		"A running candidate app beside the reference verify copy and a frame capture of each; no window may open on the operator's Mac, so it runs in the disposable guest or as an operator step.",
+	),
+	open(
+		"key-matrix-host",
+		"key matrix through the host",
+		"The candidate app and the verify copy with two keyboard layouts, one dead-key sequence and one IME commit, recording the bytes that reach each pane's PTY",
+		"Both apps write the same PTY bytes for every key, and the comparison fails when option-as-alt is flipped in one",
+		"Posted key events and an input method in a running app; posting events on the operator's Mac is not allowed, so it runs in the disposable guest or by the operator. The encoder part is VRO-key-matrix-library.",
+	),
+	open(
+		"synchronized-output-redraw",
+		"synchronized-output redraw",
+		"A full-screen program that redraws under mode 2026 in a pane of each app, with frames captured during the hold",
+		"No frame shows a partial redraw, and the comparison fails when the render-hold callback is removed",
+		"The candidate renderer acting on the render-hold callback; the library part (both cores report the hold) is VRO-synchronized-output-library.",
+	),
+	open(
+		"password-prompt",
+		"password prompt",
+		"A password prompt (sudo or ssh) in a local pane and in a persistent pane of each app",
+		"Both apps detect the prompt in both panes, and the check fails when the session's tty record is removed",
+		"A running app with persistent sessions and the zmx tty record; it is a host feature outside the VT core.",
+	),
+	open(
+		"app-stream-handler",
+		"replies through the app's stream handler",
+		"The device-queries, mode-queries and color-queries streams written by a fixture program in a pane of the verify copy and of the candidate app, recording the replies each pane's PTY receives",
+		"The candidate app answers each query as the 1.313 app does, or each difference has a cause",
+		"The 1.313 app answers through src/termio/stream_handler.zig, which the library target does not compile, so the replay compares the library's handler on both sides; this needs the verify-copy capture harness (scripts/rebuild/04-capture-runtime.ts) extended with the streams.",
+	),
+];
