@@ -22,6 +22,7 @@ import {
 	freshnessFindings,
 	ledgerFindings,
 	ledgerRows,
+	memoryFindings,
 	readLedgerInputs,
 	sanitizerFindings,
 	sourcesDigest,
@@ -35,8 +36,11 @@ import {
 } from "../scripts/rebuild/lib/vt-pane-effects";
 import {
 	CHECKBOXES,
+	controlFindings,
 	coverageFindings,
 	identityFindings,
+	PAN_STATES,
+	panUnexecutedFindings,
 	REQUIREMENTS,
 	requirementFindings,
 	requirementSentences,
@@ -46,10 +50,14 @@ import {
 	COVERAGE_FILE,
 	declaredTests,
 	EVIDENCE_DIR,
+	GATED_TESTS,
 	inputProblems,
+	MEMORY_WORKLOADS,
+	memoryRecord,
 	ownParserFindings,
 	PACKAGE_DIR,
 	PACKAGE_LOCAL_ONLY,
+	parseMemoryLines,
 	parseTestLog,
 	readInputs,
 	readSources,
@@ -129,6 +137,124 @@ describe("requirement sentences", () => {
 		expect(
 			requirementFindings({ ...base, state: "partial" }, known)[0]?.problem,
 		).toBe("partial without a gap and a proving run");
+	});
+});
+
+describe("rows need their tests in the run record", () => {
+	const report = JSON.parse(read(`${EVIDENCE_DIR}/report.json`));
+
+	test("every working capability and every proven row's control ran", () => {
+		expect(panUnexecutedFindings(PAN_STATES, report.passed_tests)).toEqual([]);
+		expect(
+			controlFindings(
+				REQUIREMENTS,
+				report.passed_tests,
+				report.negative_controls,
+				GATED_TESTS,
+			),
+		).toEqual([]);
+	});
+
+	test("a working capability whose check did not pass fails", () => {
+		const cursor = PAN_STATES.find((p) => p.pan === "PAN-cursor");
+		expect(cursor?.state).toBe("works");
+		const passed = report.passed_tests.filter(
+			(t: string) => t !== "blockCursorFillsTheCell",
+		);
+		expect(panUnexecutedFindings(PAN_STATES, passed)).toEqual([
+			{
+				where: "PAN-cursor",
+				problem: "check blockCursorFillsTheCell did not pass in the report",
+			},
+		]);
+		expect(panUnexecutedFindings(PAN_STATES, null)).toHaveLength(1);
+	});
+
+	test("a proven row whose negative control is not in the report fails", () => {
+		const passed = report.passed_tests.filter(
+			(t: string) => t !== "negativeControlEndUpdateOnTheQueueIsCaught",
+		);
+		expect(
+			controlFindings(
+				REQUIREMENTS,
+				passed,
+				report.negative_controls,
+				GATED_TESTS,
+			).map((f) => f.problem),
+		).toEqual([
+			"negative control negativeControlEndUpdateOnTheQueueIsCaught is not in the report",
+		]);
+		// A gated control counts only as an observed control, never as a pass.
+		const unobserved = report.negative_controls.map(
+			(c: { observed: boolean }) => ({ ...c, observed: false }),
+		);
+		expect(
+			controlFindings(
+				REQUIREMENTS,
+				report.passed_tests,
+				unobserved,
+				GATED_TESTS,
+			)
+				.map((f) => f.problem)
+				.sort(),
+		).toEqual([
+			"negative control negativeControlBypassingTheQueueRaces is not in the report",
+			"negative control negativeControlClosingAMonitoredDescriptorTraps is not in the report",
+		]);
+	});
+});
+
+describe("memory workloads", () => {
+	const line = (w: string, b: number) =>
+		`VTP-MEMORY|workload=${w}|resident_bytes=${b}|image_bytes=0`;
+	const log = MEMORY_WORKLOADS.map((w, i) => line(w, 1000 * (i + 1))).join(
+		"\n",
+	);
+
+	test("the committed record holds every workload from every plain run", () => {
+		const report = JSON.parse(read(`${EVIDENCE_DIR}/report.json`));
+		expect(memoryFindings(report)).toEqual([]);
+		expect(report.memory.comparable).toBe(false);
+		expect(report.memory.budget_row).toBe("BUD-memory-after-workload");
+	});
+
+	test("memory lines parse, and a run without a workload is refused", () => {
+		expect(parseMemoryLines(`noise\n${log}\n`)).toHaveLength(3);
+		const record = memoryRecord([parseMemoryLines(log), parseMemoryLines(log)]);
+		expect(record.workloads.map((w) => w.resident_bytes)).toEqual([
+			[1000, 1000],
+			[2000, 2000],
+			[3000, 3000],
+		]);
+		expect(() =>
+			memoryRecord([parseMemoryLines(log), parseMemoryLines(line("empty", 1))]),
+		).toThrow("run 2 reports 0 lines-10000 memory lines");
+	});
+
+	test("a record with a missing workload, zero bytes or no verdict fails", () => {
+		const runs = [{ label: "run-1", exit: 0, sanitizer_reports: 0 }];
+		const memory = memoryRecord([parseMemoryLines(log)]);
+		const report = (m: typeof memory) => ({
+			passed_tests: [],
+			runs,
+			memory: m,
+		});
+		expect(memoryFindings(report(memory))).toEqual([]);
+		expect(memoryFindings({ passed_tests: [], runs })).toEqual([
+			{ where: "memory", problem: "no memory record" },
+		]);
+		expect(
+			memoryFindings(
+				report({ ...memory, workloads: memory.workloads.slice(1) }),
+			).map((f) => f.problem),
+		).toEqual(["workloads lines-10000,print-32mib"]);
+		const zero = memory.workloads.map((w) => ({ ...w, resident_bytes: [0] }));
+		expect(memoryFindings(report({ ...memory, workloads: zero }))).toHaveLength(
+			3,
+		);
+		expect(
+			memoryFindings(report({ ...memory, reason: "" })).map((f) => f.problem),
+		).toEqual(["no comparability verdict and reason"]);
 	});
 });
 

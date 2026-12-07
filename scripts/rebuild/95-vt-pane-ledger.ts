@@ -26,11 +26,13 @@ import { REPO_ROOT } from "./lib/host";
 import {
 	ADAPTER_COVERAGE,
 	CHECKBOXES,
+	controlFindings,
 	coverageFindings,
 	type Finding,
 	IDENTITY_SOURCE,
 	identityFindings,
 	PAN_STATES,
+	panUnexecutedFindings,
 	REQUIREMENTS,
 	requirementFindings,
 	requirementSentences,
@@ -41,6 +43,10 @@ import {
 import {
 	COVERAGE_FILE,
 	declaredTests,
+	GATED_TESTS,
+	MEMORY_BUDGET_ROW,
+	MEMORY_WORKLOADS,
+	type MemoryRecord,
 	PACKAGE_DIR,
 	REPORT_FILE,
 	readSources,
@@ -67,7 +73,8 @@ interface RunReport {
 		sanitizer_reports: number;
 		libdispatch_strict?: boolean;
 	}[];
-	negative_controls?: { label: string; observed: boolean }[];
+	negative_controls?: { label: string; observed: boolean; test?: string }[];
+	memory?: MemoryRecord;
 }
 
 export interface LedgerInputs {
@@ -165,6 +172,44 @@ export function strictFindings(report: RunReport | null): Finding[] {
 	return findings;
 }
 
+/**
+ * The memory record holds every workload with a positive resident byte count
+ * from each plain run, names its budget row, and says whether the two can be
+ * compared and why.
+ */
+export function memoryFindings(report: RunReport | null): Finding[] {
+	const memory = report?.memory;
+	if (!memory) return [{ where: "memory", problem: "no memory record" }];
+	const findings: Finding[] = [];
+	const runs =
+		report?.runs.filter((r) => r.label.startsWith("run-")).length ?? 0;
+	if (memory.budget_row !== MEMORY_BUDGET_ROW)
+		findings.push({
+			where: "memory",
+			problem: "not beside the memory budget row",
+		});
+	if (typeof memory.comparable !== "boolean" || !memory.reason)
+		findings.push({
+			where: "memory",
+			problem: "no comparability verdict and reason",
+		});
+	const names = memory.workloads.map((w) => w.workload);
+	if (names.join(",") !== MEMORY_WORKLOADS.join(","))
+		findings.push({ where: "memory", problem: `workloads ${names.join(",")}` });
+	for (const w of memory.workloads) {
+		if (
+			runs === 0 ||
+			w.resident_bytes.length !== runs ||
+			w.resident_bytes.some((b) => !(b > 0))
+		)
+			findings.push({
+				where: `memory ${w.workload}`,
+				problem: "not one positive resident byte count per plain run",
+			});
+	}
+	return findings;
+}
+
 /** The run record is for the package sources as they are now. */
 export function freshnessFindings(
 	report: RunReport | null,
@@ -226,6 +271,14 @@ export function ledgerFindings(inputs: LedgerInputs): Finding[] {
 	for (const r of REQUIREMENTS) findings.push(...requirementFindings(r, known));
 	findings.push(
 		...unexecutedFindings(REQUIREMENTS, inputs.report?.passed_tests ?? null),
+		...panUnexecutedFindings(PAN_STATES, inputs.report?.passed_tests ?? null),
+		...controlFindings(
+			REQUIREMENTS,
+			inputs.report?.passed_tests ?? null,
+			inputs.report?.negative_controls ?? [],
+			GATED_TESTS,
+		),
+		...memoryFindings(inputs.report),
 		...freshnessFindings(inputs.report, inputs.sourcesDigest),
 		...sanitizerFindings(inputs.report),
 		...strictFindings(inputs.report),

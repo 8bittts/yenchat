@@ -121,7 +121,7 @@ export const REQUIREMENTS: Requirement[] = [
 		state: "partial",
 		checks: ["ts:effectFindings", "ts:uncheckedResultFindings"],
 		negative_controls: ["ts:effectFindings", "ts:uncheckedResultFindings"],
-		gap: "Each guide rule below is its own row; this row is partial while any of them is.",
+		gap: "Each guide rule below is its own row; this row is partial while any of them is, and the paste and selection row needs a person and the memory budget row needs the budget's own measurement.",
 		proving_run: "Close the partial rows below.",
 	},
 	{
@@ -163,16 +163,21 @@ export const REQUIREMENTS: Requirement[] = [
 		sentence:
 			"A callback runs inside the write call on the calling thread: never write to the same terminal from one, never block, copy borrowed data, and move UI work to the main actor.",
 		group: "replies-effects",
-		state: "partial",
+		state: "proven",
 		checks: [
 			"eventsArrive",
 			"clipboardReadReachesPty",
+			"clipboardAnswersFromTheStoredDecision",
+			"clipboardAnswersWhileTheHostIsBusy",
+			"clipboardHostWorkRunsOnTheMainQueue",
 			"offQueueCallIsRefused",
 		],
-		negative_controls: [],
-		gap: "The clipboard callbacks wait for the injected clipboard, because the library needs the answer before the callback returns; a host clipboard that asks the user would block the terminal queue. Copying and the hop to the sink queue are proven; the main-actor hop is the host's.",
-		proving_run:
-			"A host clipboard that answers from a stored per-pane decision, and a test that fails when a clipboard callback waits on the main actor.",
+		negative_controls: [
+			"negativeControlClipboardWaitingForTheHostIsCaught",
+			"negativeControlCallbackWritingToItsTerminalIsCaught",
+		],
+		gap: "",
+		proving_run: "",
 	},
 	{
 		sentence:
@@ -208,12 +213,14 @@ export const REQUIREMENTS: Requirement[] = [
 		sentence:
 			"Hold the terminal lock only for `ghostty_render_state_begin_update()`, and call `ghostty_render_state_end_update()` outside it.",
 		group: "rendering",
-		state: "partial",
-		checks: ["concurrentUseFromManyThreads"],
-		negative_controls: [],
-		gap: "RenderPipeline.capture calls begin_update inside the terminal queue and end_update after it returns; this is source-inspected, and no check fails if end_update moves onto the queue.",
-		proving_run:
-			"A test that records the executor of each render-state call and fails when end_update runs on the terminal queue.",
+		state: "proven",
+		checks: [
+			"renderStateCallsRunOnTheirExecutors",
+			"concurrentUseFromManyThreads",
+		],
+		negative_controls: ["negativeControlEndUpdateOnTheQueueIsCaught"],
+		gap: "",
+		proving_run: "",
 	},
 	{
 		sentence:
@@ -229,12 +236,16 @@ export const REQUIREMENTS: Requirement[] = [
 		sentence:
 			"Key the shaped-text cache on row identity and dirty flags, and the texture cache on image generation.",
 		group: "rendering",
-		state: "partial",
-		checks: ["rowCacheFollowsDirtyRows"],
-		negative_controls: [],
-		gap: "The row cache is keyed on row id and dirty flag and is proven; the drawer shapes each cell with Core Text and keeps no shaped-text cache, and the image copy per generation has no check.",
-		proving_run:
-			"A renderer slice with a shaped-run cache, and a test that redraws an unchanged image and fails when its pixels are copied again.",
+		state: "proven",
+		checks: [
+			"rowCacheFollowsDirtyRows",
+			"unchangedRowsAreNotShapedAgain",
+			"cachedDrawingEqualsAFreshDrawing",
+			"unchangedImageIsNotCopiedAgain",
+		],
+		negative_controls: ["negativeControlUncachedDrawerShapesEveryRow"],
+		gap: "",
+		proving_run: "",
 	},
 	{
 		sentence:
@@ -305,33 +316,39 @@ export const REQUIREMENTS: Requirement[] = [
 			"Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.",
 		group: "memory-search",
 		state: "partial",
-		checks: ["limitsAreSetExplicitly"],
+		checks: ["limitsAreSetExplicitly", "residentBytesPerWorkload"],
 		negative_controls: [],
-		gap: "Pane.memory reads the library's report and a test reads resident bytes; no budget was compared, and compression stays off.",
+		gap: "Resident bytes from the library's memory report are recorded for three workloads in rebuild/vt-pane/report.json beside BUD-memory-after-workload; that budget measures the whole app's physical footprint in a window and has no reference value yet, so the two are not comparable, no budget is checked, and compression stays off.",
 		proving_run:
-			"The comparison slice measures resident bytes per workload against the BUD memory rows.",
+			"The operator records BUD-memory-after-workload, and the host app measures the rebuilt pane with the budget's own method.",
 	},
 	{
 		sentence:
 			"Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.",
 		group: "memory-search",
-		state: "partial",
-		checks: ["fileMediumFollowsConfiguration"],
-		negative_controls: ["fileMediumFollowsConfiguration"],
-		gap: "The file medium is proven on and off; the temporary-file and shared-memory media are set but have no check.",
-		proving_run:
-			"Tests that load an image through t=t and t=s with each medium on and off.",
+		state: "proven",
+		checks: [
+			"fileMediumFollowsConfiguration",
+			"temporaryFileMediumFollowsConfiguration",
+			"sharedMemoryMediumFollowsConfiguration",
+		],
+		negative_controls: [
+			"fileMediumFollowsConfiguration",
+			"temporaryFileMediumFollowsConfiguration",
+			"sharedMemoryMediumFollowsConfiguration",
+		],
+		gap: "",
+		proving_run: "",
 	},
 	{
 		sentence:
 			"Tick search off the terminal lock and take the lock only to feed it.",
 		group: "memory-search",
-		state: "partial",
-		checks: ["findsMatchesInScrollback"],
-		negative_controls: [],
-		gap: "Search finds matches with ticks and feeds counted; that ticks run off the terminal queue is source-inspected only.",
-		proving_run:
-			"A test that fails when PaneSearch ticks on the terminal queue.",
+		state: "proven",
+		checks: ["findsMatchesInScrollback", "searchTicksOffTheQueueAndFeedsOnIt"],
+		negative_controls: ["negativeControlSearchTickOnTheQueueIsCaught"],
+		gap: "",
+		proving_run: "",
 	},
 ];
 
@@ -353,9 +370,16 @@ export const PAN_STATES: PanState[] = [
 	},
 	{
 		pan: "PAN-cursor",
-		state: "partial",
-		checks: ["cursorComesFromTheRenderState"],
-		note: "Position and visibility come from the render state and are drawn as an outline; style and blink are not drawn.",
+		state: "works",
+		checks: [
+			"cursorComesFromTheRenderState",
+			"blockCursorFillsTheCell",
+			"barCursorIsAThinLeftEdge",
+			"underlineCursorIsAThinBottomEdge",
+			"unfocusedCursorIsAHollowBlock",
+			"blinkingCursorFollowsTheBlinkPhase",
+		],
+		note: "Position, visibility, style and blink come from the render state; focus and the blink phase come from the host; an unfocused cursor is a hollow block.",
 	},
 	{
 		pan: "PAN-dirty-tracking",
@@ -370,20 +394,35 @@ export const PAN_STATES: PanState[] = [
 			"shellOutputIsDrawn",
 			"colorsAndAttributesReachTheBitmap",
 			"wideAndCombiningCellsComeFromTheLibrary",
+			"singleUnderlineIsOneLineBelowTheText",
+			"doubleUnderlineIsTwoLines",
+			"curlyUnderlineMovesUpAndDown",
+			"dottedAndDashedUnderlinesHaveGaps",
+			"underlineColorComesFromTheStyle",
+			"strikethroughCrossesTheMiddle",
+			"overlineIsAtTheTop",
 		],
-		note: "Text, colors, inverse, wide and combining cells and selection reach the bitmap; underline, strikethrough and ligatures are not drawn.",
+		note: "Text, colors, inverse, wide and combining cells, selection, the five underline styles with their color, strikethrough and overline reach the bitmap; ligatures are not drawn, because the drawer shapes one cell at a time and shaping across cells needs the host's configured font and grid-snapped glyph positions.",
 	},
 	{
 		pan: "PAN-effect-clipboard-read",
 		state: "works",
-		checks: ["clipboardReadReachesPty", "clipboardReadDenied"],
-		note: "Answered through the injected clipboard; denied by default.",
+		checks: [
+			"clipboardReadReachesPty",
+			"clipboardReadDenied",
+			"clipboardAnswersFromTheStoredDecision",
+		],
+		note: "Answered from the pane's stored decision through DecidedClipboard or another injected clipboard; denied by default.",
 	},
 	{
 		pan: "PAN-effect-clipboard-write",
 		state: "works",
-		checks: ["eventsArrive", "clipboardWriteDenied"],
-		note: "Answered through the injected clipboard; denied by default.",
+		checks: [
+			"eventsArrive",
+			"clipboardWriteDenied",
+			"clipboardAnswersFromTheStoredDecision",
+		],
+		note: "Answered from the pane's stored decision through DecidedClipboard or another injected clipboard; denied by default.",
 	},
 	{
 		pan: "PAN-effect-program-status",
@@ -409,19 +448,28 @@ export const PAN_STATES: PanState[] = [
 	},
 	{
 		pan: "PAN-images",
-		state: "partial",
+		state: "works",
 		checks: [
 			"rawRGBAImageIsPlacedAndDrawn",
 			"pngImageUsesTheInstalledDecoder",
 			"fileMediumFollowsConfiguration",
+			"temporaryFileMediumFollowsConfiguration",
+			"sharedMemoryMediumFollowsConfiguration",
+			"unchangedImageIsNotCopiedAgain",
 		],
-		note: "Kitty placements from the render state are drawn; the temporary-file and shared-memory media have no check.",
+		note: "Kitty placements from the render state are drawn; the file, temporary-file and shared-memory media follow the host's temporary folder as the reference's do; pixels and textures are made once per generation.",
 	},
 	{
 		pan: "PAN-key-events",
-		state: "partial",
-		checks: ["keyDownReachesThePty", "optionAsAltSendsEscapePrefix"],
-		note: "PaneView maps NSEvent key events through KeyMap; the input method and marked text are not handled.",
+		state: "needs-window",
+		checks: [
+			"keyDownReachesThePty",
+			"optionAsAltSendsEscapePrefix",
+			"markedTextStaysInTheViewUntilCommitted",
+			"unmarkTextDropsTheMarkedText",
+			"candidateWindowSitsAtTheCursor",
+		],
+		note: "PaneView maps key events through KeyMap and handles marked text, commit and the candidate rect through NSTextInputClient, proven by direct calls on a view in no window; the input context's path inside keyDown needs a window and a person typing with an input method.",
 	},
 	{
 		pan: "PAN-keybindings",
@@ -453,9 +501,14 @@ export const PAN_STATES: PanState[] = [
 	},
 	{
 		pan: "PAN-threading",
-		state: "partial",
-		checks: ["offQueueCallIsRefused", "concurrentUseFromManyThreads"],
-		note: "Every terminal call runs on one serial queue and capture runs off it; end_update off the lock is source-inspected only.",
+		state: "works",
+		checks: [
+			"offQueueCallIsRefused",
+			"concurrentUseFromManyThreads",
+			"renderStateCallsRunOnTheirExecutors",
+			"searchTicksOffTheQueueAndFeedsOnIt",
+		],
+		note: "Every terminal call runs on one serial queue; a probe records begin_update and search feeds on it, and end_update, clean and search ticks off it.",
 	},
 	{
 		pan: "PAN-window",
@@ -479,14 +532,14 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 	{
 		adp: "ADP-callbacks.clipboard-read",
 		coverage: "partial",
-		symbols: ["PaneClipboard"],
-		note: "The confirmation is the host's.",
+		symbols: ["PaneClipboard", "DecidedClipboard"],
+		note: "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 	},
 	{
 		adp: "ADP-callbacks.clipboard-write",
 		coverage: "partial",
-		symbols: ["PaneClipboard"],
-		note: "The confirmation is the host's.",
+		symbols: ["PaneClipboard", "DecidedClipboard"],
+		note: "DecidedClipboard answers from the stored decision; asking the user and the system pasteboard are the host's.",
 	},
 	{
 		adp: "ADP-config.color-scheme",
@@ -674,6 +727,55 @@ export function requirementFindings(
 	))
 		problems.push(`unknown check ${c}`);
 	return problems.map((problem) => ({ where, problem }));
+}
+
+/**
+ * Checks a working pane capability cites that the committed run did not
+ * pass: a PAN row cannot say `works` on a test that was not run.
+ */
+export function panUnexecutedFindings(
+	pans: PanState[],
+	passed: string[] | null,
+): Finding[] {
+	if (passed === null) return [{ where: "report", problem: "no run report" }];
+	return pans
+		.filter((p) => p.state === "works")
+		.flatMap((p) =>
+			p.checks
+				.filter((c) => !c.startsWith("ts:") && !passed.includes(c))
+				.map((c) => ({
+					where: p.pan,
+					problem: `check ${c} did not pass in the report`,
+				})),
+		);
+}
+
+/**
+ * Negative controls a proven row cites that the committed run did not show:
+ * a Swift control must have passed, and a gated one (run alone by
+ * 93-vt-pane-run.ts) must be recorded as observed.
+ */
+export function controlFindings(
+	requirements: Requirement[],
+	passed: string[] | null,
+	observed: { test?: string; observed: boolean }[],
+	gated: string[],
+): Finding[] {
+	if (passed === null) return [{ where: "report", problem: "no run report" }];
+	const findings: Finding[] = [];
+	for (const r of requirements.filter((r) => r.state === "proven")) {
+		for (const c of r.negative_controls.filter((c) => !c.startsWith("ts:"))) {
+			const shown = gated.includes(c)
+				? observed.some((o) => o.test === c && o.observed)
+				: passed.includes(c);
+			if (!shown)
+				findings.push({
+					where: r.sentence.slice(0, 60),
+					problem: `negative control ${c} is not in the report`,
+				});
+		}
+	}
+	return findings;
 }
 
 /** Swift checks a proven row cites that the committed run did not pass. */

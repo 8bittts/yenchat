@@ -1,7 +1,8 @@
 // Fetch and verify the pinned libghostty-vt release, build the yen-vt
 // package clean in scratch, run its Swift Testing suite three times with
 // libdispatch in strict mode and once under the thread sanitizer, run the
-// negative control of each, and write the evidence to rebuild/vt-pane
+// negative control of each, record the resident bytes each plain run reports
+// for the memory workloads, and write the evidence to rebuild/vt-pane
 // (`_docs/16-rebuild.md` → Direct VT pane).
 // Every build and test run gets its own HOME, TMPDIR and caches inside the
 // work folder; nothing reads or writes the operator's home. A failed step,
@@ -40,8 +41,11 @@ import {
 	FRAMES,
 	INPUTS_FILE,
 	inputProblems,
+	type MemoryLine,
+	memoryRecord,
 	PACKAGE_DIR,
 	PACKAGE_LOCAL_ONLY,
+	parseMemoryLines,
 	parseTestLog,
 	REPORT_FILE,
 	readInputs,
@@ -271,6 +275,7 @@ function plainRuns(
 		"swift build",
 	);
 	const runs: RunRecord[] = [];
+	const memory: MemoryLine[][] = [];
 	let last: TestCounts | null = null;
 	for (let i = 1; i <= RUNS; i++) {
 		const step = swift(
@@ -288,6 +293,7 @@ function plainRuns(
 			);
 		}
 		runs.push(record(`run-${i}`, step, counts, true));
+		memory.push(parseMemoryLines(step.log));
 		last = counts;
 	}
 	// Strict mode must be in force, or the runs above prove nothing about
@@ -311,6 +317,7 @@ function plainRuns(
 	removeRoot(work, root);
 	return {
 		runs,
+		memory: memoryRecord(memory),
 		last: last as TestCounts,
 		negative: control(
 			STRICT_CONTROL,
@@ -410,6 +417,7 @@ function main(): void {
 			declared_tests: expected.length,
 			evidence: "executed",
 			frames: FRAMES.map((f) => `${EVIDENCE_DIR}/frames/${f}`),
+			memory: plain.memory,
 			package_sources_sha256: sha256(canonicalJson(sources)),
 			passed_tests: plain.last.passed,
 			negative_controls: [plain.negative, tsan.negative],

@@ -37,6 +37,14 @@ export const STRICT_CONTROL = "libdispatch-strict";
 export const TSAN_CONTROL = "thread-sanitizer";
 /** Tests a normal run skips: each runs alone in its own runner step. */
 export const GATED_TESTS = [TSAN_NEGATIVE_TEST, STRICT_NEGATIVE_TEST];
+/** The budget row the memory workloads are recorded beside. */
+export const MEMORY_BUDGET_ROW = "BUD-memory-after-workload";
+/** The workloads residentBytesPerWorkload measures, in its order. */
+export const MEMORY_WORKLOADS = ["empty", "lines-10000", "print-32mib"];
+/** Why the pane's numbers and the budget's cannot be compared. */
+export const MEMORY_NOT_COMPARABLE =
+	"The pane reads the terminal's resident bytes from the library's memory report in a test process with no window; BUD-memory-after-workload reads the physical footprint of the whole signed app in a window after its print and 40 keys, and has no reference value yet. Method, scope and unit differ, so no budget is checked.";
+
 /** How `swift test` reports a test process that libdispatch trapped. */
 export const TRAP_LINE = /exited with unexpected signal code 5\b/;
 
@@ -134,6 +142,71 @@ export function runProblems(counts: TestCounts, expected: string[]): string[] {
 	const extraSkips = counts.skipped.filter((n) => !GATED_TESTS.includes(n));
 	if (extraSkips.length > 0) problems.push(`skipped: ${extraSkips.join(", ")}`);
 	return problems;
+}
+
+export interface MemoryLine {
+	workload: string;
+	resident_bytes: number;
+	image_bytes: number;
+}
+
+/** The VTP-MEMORY lines residentBytesPerWorkload prints into a test log. */
+export function parseMemoryLines(log: string): MemoryLine[] {
+	return [
+		...log
+			.replace(ANSI, "")
+			.matchAll(
+				/^VTP-MEMORY\|workload=([\w-]+)\|resident_bytes=(\d+)\|image_bytes=(\d+)$/gm,
+			),
+	].map((m) => ({
+		workload: m[1] as string,
+		resident_bytes: Number(m[2]),
+		image_bytes: Number(m[3]),
+	}));
+}
+
+export interface MemoryRecord {
+	budget_row: string;
+	comparable: boolean;
+	reason: string;
+	source: string;
+	unit: string;
+	workloads: {
+		workload: string;
+		resident_bytes: number[];
+		image_bytes: number[];
+	}[];
+}
+
+/**
+ * The memory record of several runs: each workload's bytes in run order.
+ * Throws when a run lacks a workload or reports one twice.
+ */
+export function memoryRecord(runs: MemoryLine[][]): MemoryRecord {
+	const workloads = MEMORY_WORKLOADS.map((workload) => {
+		const lines = runs.map((run, i) => {
+			const found = run.filter((l) => l.workload === workload);
+			if (found.length !== 1)
+				throw new Error(
+					`run ${i + 1} reports ${found.length} ${workload} memory lines`,
+				);
+			return found[0] as MemoryLine;
+		});
+		return {
+			workload,
+			resident_bytes: lines.map((l) => l.resident_bytes),
+			image_bytes: lines.map((l) => l.image_bytes),
+		};
+	});
+	return {
+		budget_row: MEMORY_BUDGET_ROW,
+		comparable: false,
+		reason: MEMORY_NOT_COMPARABLE,
+		source:
+			"Pane.memory().residentBytes, the library's GHOSTTY_TERMINAL_DATA_MEMORY_USAGE",
+		unit: "bytes",
+		workloads,
+	};
 }
 
 /** Every Swift file under a package folder, relative to it, sorted. */

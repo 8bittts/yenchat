@@ -133,6 +133,23 @@ struct ClipboardTests {
         #expect(clipboard.read(location: 0, mimes: ["text/plain"], granted: false) == nil)
     }
 
+    // With the default host queue, the question reaches the main thread,
+    // where the app's UI work runs, and never the terminal queue.
+    @Test func clipboardHostWorkRunsOnTheMainQueue() throws {
+        let box = PaneBox()
+        let seen = HostLog()
+        let clipboard = DecidedClipboard(read: .ask, write: .deny, onRequest: { request in
+            // Recorded as true when it ran anywhere but the main thread.
+            seen.request(request, !Thread.isMainThread || (box.pane?.core.isOnQueue ?? true))
+        })
+        let pane = try Fixture.pane(Fixture.command("sleep 10"), clipboard: clipboard)
+        defer { pane.close() }
+        box.pane = pane
+        pane.writeOutput(osc52Read)
+        #expect(waitUntil { seen.requests.count == 1 })
+        #expect(seen.onTerminalQueue == [false])
+    }
+
     // The callback answers while the host's queue is busy (a dialog open on
     // the main actor), because it never waits for the host.
     @Test func clipboardAnswersWhileTheHostIsBusy() throws {
