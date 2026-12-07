@@ -114,7 +114,37 @@ interface Audit {
 	compiled: string[];
 }
 
-function runAudit(root: string, other: string, vtSlice: string | null): Audit {
+/**
+ * The fresh build's compiled Swift sources. --declare-fresh makes this root the fresh one;
+ * otherwise the committed list must exist and match its digest, so the check never compares a list with itself.
+ */
+export function freshSourceList(
+	path: string,
+	declareFresh: boolean,
+	compiled: string[],
+): string[] {
+	if (declareFresh) return compiled;
+	if (!existsSync(path))
+		throw new Error(
+			`no fresh source list at ${path}; audit a fresh root with --declare-fresh first`,
+		);
+	const f = JSON.parse(readFileSync(path, "utf8")) as {
+		sha256: string;
+		sources: string[];
+	};
+	if (sha256(f.sources.join("\n")) !== f.sha256)
+		throw new Error(
+			`the fresh source list at ${path} does not match its digest`,
+		);
+	return f.sources;
+}
+
+function runAudit(
+	root: string,
+	other: string,
+	vtSlice: string | null,
+	declareFresh: boolean,
+): Audit {
 	const { files, links } = walkRoot(root);
 	const { forbidden, allowed, declared } = forbiddenAndAllowed(other);
 	const abs = absolutePathFindings(root, files, [BUNDLE], forbidden, allowed);
@@ -135,9 +165,11 @@ function runAudit(root: string, other: string, vtSlice: string | null): Audit {
 		),
 	);
 	const compiled = compiledSwiftSources(root, files);
-	const fresh = existsSync(join(REPO_ROOT, FRESH_SOURCES))
-		? readJson<{ sources: string[] }>(FRESH_SOURCES).sources
-		: compiled;
+	const fresh = freshSourceList(
+		join(REPO_ROOT, FRESH_SOURCES),
+		declareFresh,
+		compiled,
+	);
 	const version = vtSlice
 		? headerLibraryVersion(
 				join(root, "tmp"),
@@ -291,7 +323,12 @@ function main(): void {
 		throw new Error("--root, --other and --name are required");
 	const root = realpathSync(rootArg);
 	const vtSlice = argValue("--vt-slice") ?? null;
-	const audit = runAudit(root, other, vtSlice);
+	const audit = runAudit(
+		root,
+		other,
+		vtSlice,
+		process.argv.includes("--declare-fresh"),
+	);
 	const deps = dependencyMap(root);
 	const description = buildDescriptions(root, walkRoot(root).files)[0] ?? "";
 	const engine = engineArchive(root, description);
