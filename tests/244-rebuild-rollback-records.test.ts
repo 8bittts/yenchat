@@ -1,5 +1,15 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	machinePrivacyContext,
@@ -26,6 +36,10 @@ import {
 import { buildUnderProfile } from "../scripts/rebuild/lib/rollback-run";
 
 const ROOT = join(import.meta.dir, "..");
+const temps: string[] = [];
+afterAll(() => {
+	for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 describe("the committed records", () => {
@@ -239,6 +253,43 @@ describe("the offline build's record", () => {
 				if (c) c.inside = "listed";
 			}),
 		).toHaveLength(1);
+	});
+});
+
+describe("the whole check reads what each record says of its run", () => {
+	/** The checkout through links, with a real copy of the rollback records alone. */
+	function checkoutWith(file: string, edit: (text: string) => string): string {
+		const top = mkdtempSync(join(tmpdir(), "yen-244-"));
+		temps.push(top);
+		let from = ROOT;
+		let to = top;
+		for (const own of ["rebuild", "build", "rollback"]) {
+			for (const name of readdirSync(from))
+				if (name !== own) symlinkSync(join(from, name), join(to, name));
+			from = join(from, own);
+			to = join(to, own);
+			mkdirSync(to);
+		}
+		cpSync(from, to, { recursive: true });
+		const path = join(top, file);
+		const text = readFileSync(path, "utf8");
+		const changed = edit(text);
+		expect(changed).not.toBe(text);
+		writeFileSync(path, changed);
+		return top;
+	}
+
+	test.each([
+		["offline build", ROOT_RECORD],
+		["comparison", BUNDLE_RECORD],
+		["controls", CONTROLS_RECORD],
+	])("the %s record", (name, file) => {
+		const root = checkoutWith(file, (t) =>
+			t.replace('"evidence": "executed"', '"evidence": "asserted"'),
+		);
+		expect(judge(root).findings).toEqual([
+			`the ${name} record is not of an executed run`,
+		]);
 	});
 });
 
