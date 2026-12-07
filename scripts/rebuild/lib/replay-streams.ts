@@ -420,6 +420,48 @@ const OWN: ReplayStream[] = [
 			{ resize: [20, 6] },
 		],
 	},
+	// The comparison reads the state a stream leaves. These two leave set what
+	// the other streams set and reset again.
+	{
+		name: "final-state",
+		covers: [
+			"cursor movement and save and restore",
+			"SGR colors (16, 256, direct)",
+			"erase and insert operations",
+			"Kitty graphics and keyboard-protocol queries",
+		],
+		cols: 20,
+		rows: 6,
+		ops: [
+			w(
+				`${OSC}4;1;rgb:12/34/56${ST}${OSC}10;rgb:aa/bb/cc${ST}${OSC}11;rgb:01/02/03${BEL}${OSC}12;rgb:fe/dc/ba${ST}`,
+			),
+			// A protected cell survives a selective erase of its line.
+			w(`open ${CSI}1"qkept${CSI}0"q gone${CSI}?2K\r\n`),
+			w(`${CSI}>5u${CSI}1;3;38;5;208;48;2;1;2;3m`),
+			// A full line leaves the wrap pending, and the stream ends inside a CSI.
+			w(`${"x".repeat(20)}${CSI}3`),
+		],
+	},
+	{
+		name: "modes-left-set",
+		covers: ["bracketed paste and mouse mode sets", "alternate screen"],
+		cols: 20,
+		rows: 6,
+		ops: [
+			w("before\r\n"),
+			// Every mode the driver reads, set away from its default.
+			w(
+				`${CSI}4h${CSI}20h${CSI}?1h${CSI}?5h${CSI}?6h${CSI}?7l${CSI}?9h${CSI}?12h`,
+			),
+			w(`${CSI}?25l${CSI}?45h${CSI}?66h${CSI}?69h${CSI}?1000h${CSI}?1002h`),
+			w(`${CSI}?1003h${CSI}?1004h${CSI}?1005h${CSI}?1006h${CSI}?1007l`),
+			w(`${CSI}?1015h${CSI}?1016h${CSI}?1035l${CSI}?1036l${CSI}?1039h`),
+			w(`${CSI}?2004h${CSI}?2027h${CSI}?2031h${CSI}?2048h${CSI}?1048h`),
+			w(`${CSI}?47h${CSI}?1047h${CSI}?1049h${CSI}?40h${CSI}?3h${CSI}?2026h`),
+			w("after"),
+		],
+	},
 ];
 
 function zmxStream(s: (typeof ZMX_STREAMS)[number]): ReplayStream {

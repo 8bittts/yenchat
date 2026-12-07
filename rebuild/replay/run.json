@@ -4385,6 +4385,397 @@
 					"title": ""
 				}
 			},
+			"final-state": {
+				"differing": {},
+				"digests": {
+					"byte": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-2": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-3": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-64": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-7": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-1": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-2": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-3": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-4": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"whole": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1"
+				},
+				"exits": {
+					"byte": 0,
+					"fixed-2": 0,
+					"fixed-3": 0,
+					"fixed-64": 0,
+					"fixed-7": 0,
+					"random-1": 0,
+					"random-2": 0,
+					"random-3": 0,
+					"random-4": 0,
+					"whole": 0
+				},
+				"state": {
+					"colors": [
+						"#aabbcc",
+						"#010203",
+						"#fedcba"
+					],
+					"cursor": [
+						19,
+						1,
+						1,
+						1
+					],
+					"events": [],
+					"ground": 0,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 5,
+					"modes": {
+						"4": 0,
+						"20": 0,
+						"?1": 0,
+						"?1000": 0,
+						"?1002": 0,
+						"?1003": 0,
+						"?1004": 0,
+						"?1005": 0,
+						"?1006": 0,
+						"?1007": 1,
+						"?1015": 0,
+						"?1016": 0,
+						"?1035": 1,
+						"?1036": 1,
+						"?1039": 0,
+						"?1047": 0,
+						"?1048": 0,
+						"?1049": 0,
+						"?12": 0,
+						"?2004": 0,
+						"?2026": 0,
+						"?2027": 0,
+						"?2031": 0,
+						"?2048": 0,
+						"?25": 1,
+						"?3": 0,
+						"?45": 0,
+						"?47": 0,
+						"?5": 0,
+						"?6": 0,
+						"?66": 0,
+						"?69": 0,
+						"?7": 1,
+						"?9": 0
+					},
+					"mouse_tracking": 0,
+					"palette": {
+						"1": "#123456"
+					},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": "fg=p208 bg=#010203 ul=null flags=3",
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "",
+					"rows": [
+						{
+							"c": [
+								[
+									5,
+									"k",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									6,
+									"e",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									7,
+									"p",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									8,
+									"t",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [
+								[
+									0,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									5,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									6,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									7,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									8,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									9,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									10,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									11,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									12,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									13,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									14,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									15,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									16,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									17,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									18,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									19,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 0,
+					"scrollback": 0,
+					"size": [
+						20,
+						6
+					],
+					"title": ""
+				}
+			},
 			"in-band-resize": {
 				"differing": {},
 				"digests": {
@@ -5763,6 +6154,207 @@
 					"scrollback": 0,
 					"size": [
 						20,
+						6
+					],
+					"title": ""
+				}
+			},
+			"modes-left-set": {
+				"differing": {},
+				"digests": {
+					"byte": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-2": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-3": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-64": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-7": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-1": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-2": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-3": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-4": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"whole": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be"
+				},
+				"exits": {
+					"byte": 0,
+					"fixed-2": 0,
+					"fixed-3": 0,
+					"fixed-64": 0,
+					"fixed-7": 0,
+					"random-1": 0,
+					"random-2": 0,
+					"random-3": 0,
+					"random-4": 0,
+					"whole": 0
+				},
+				"state": {
+					"colors": [
+						"r-4",
+						"r-4",
+						"r-4"
+					],
+					"cursor": [
+						5,
+						0,
+						0,
+						0
+					],
+					"events": [
+						"query:size",
+						"render-hold:on"
+					],
+					"ground": 1,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 0,
+					"modes": {
+						"4": 1,
+						"20": 1,
+						"?1": 1,
+						"?1000": 1,
+						"?1002": 1,
+						"?1003": 1,
+						"?1004": 1,
+						"?1005": 1,
+						"?1006": 1,
+						"?1007": 0,
+						"?1015": 1,
+						"?1016": 1,
+						"?1035": 0,
+						"?1036": 0,
+						"?1039": 1,
+						"?1047": 1,
+						"?1048": 1,
+						"?1049": 1,
+						"?12": 1,
+						"?2004": 1,
+						"?2026": 1,
+						"?2027": 1,
+						"?2031": 1,
+						"?2048": 1,
+						"?25": 0,
+						"?3": 1,
+						"?45": 1,
+						"?47": 1,
+						"?5": 1,
+						"?6": 1,
+						"?66": 1,
+						"?69": 1,
+						"?7": 0,
+						"?9": 1
+					},
+					"mouse_tracking": 1,
+					"palette": {},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": null,
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "1b5b34383b363b32303b3132303b32303074",
+					"rows": [
+						{
+							"c": [
+								[
+									0,
+									"a",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"t",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 1,
+					"scrollback": 0,
+					"size": [
+						132,
 						6
 					],
 					"title": ""
@@ -46253,6 +46845,397 @@
 					"title": ""
 				}
 			},
+			"final-state": {
+				"differing": {},
+				"digests": {
+					"byte": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-2": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-3": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-64": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"fixed-7": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-1": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-2": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-3": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"random-4": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1",
+					"whole": "0389557d90e42310b4cbdfdfa1c03128147a2379286b9c20b8c10258282667a1"
+				},
+				"exits": {
+					"byte": 0,
+					"fixed-2": 0,
+					"fixed-3": 0,
+					"fixed-64": 0,
+					"fixed-7": 0,
+					"random-1": 0,
+					"random-2": 0,
+					"random-3": 0,
+					"random-4": 0,
+					"whole": 0
+				},
+				"state": {
+					"colors": [
+						"#aabbcc",
+						"#010203",
+						"#fedcba"
+					],
+					"cursor": [
+						19,
+						1,
+						1,
+						1
+					],
+					"events": [],
+					"ground": 0,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 5,
+					"modes": {
+						"4": 0,
+						"20": 0,
+						"?1": 0,
+						"?1000": 0,
+						"?1002": 0,
+						"?1003": 0,
+						"?1004": 0,
+						"?1005": 0,
+						"?1006": 0,
+						"?1007": 1,
+						"?1015": 0,
+						"?1016": 0,
+						"?1035": 1,
+						"?1036": 1,
+						"?1039": 0,
+						"?1047": 0,
+						"?1048": 0,
+						"?1049": 0,
+						"?12": 0,
+						"?2004": 0,
+						"?2026": 0,
+						"?2027": 0,
+						"?2031": 0,
+						"?2048": 0,
+						"?25": 1,
+						"?3": 0,
+						"?45": 0,
+						"?47": 0,
+						"?5": 0,
+						"?6": 0,
+						"?66": 0,
+						"?69": 0,
+						"?7": 1,
+						"?9": 0
+					},
+					"mouse_tracking": 0,
+					"palette": {
+						"1": "#123456"
+					},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": "fg=p208 bg=#010203 ul=null flags=3",
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "",
+					"rows": [
+						{
+							"c": [
+								[
+									5,
+									"k",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									6,
+									"e",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									7,
+									"p",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								],
+								[
+									8,
+									"t",
+									0,
+									null,
+									null,
+									1,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [
+								[
+									0,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									5,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									6,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									7,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									8,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									9,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									10,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									11,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									12,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									13,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									14,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									15,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									16,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									17,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									18,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									19,
+									"x",
+									0,
+									"fg=p208 bg=#010203 ul=null flags=3",
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 0,
+					"scrollback": 0,
+					"size": [
+						20,
+						6
+					],
+					"title": ""
+				}
+			},
 			"in-band-resize": {
 				"differing": {},
 				"digests": {
@@ -47631,6 +48614,207 @@
 					"scrollback": 0,
 					"size": [
 						20,
+						6
+					],
+					"title": ""
+				}
+			},
+			"modes-left-set": {
+				"differing": {},
+				"digests": {
+					"byte": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-2": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-3": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-64": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"fixed-7": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-1": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-2": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-3": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"random-4": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be",
+					"whole": "b5b1f51206b78be0ae0f13daecdc8821539324c6e5e021ef31e8e5cf2092a2be"
+				},
+				"exits": {
+					"byte": 0,
+					"fixed-2": 0,
+					"fixed-3": 0,
+					"fixed-64": 0,
+					"fixed-7": 0,
+					"random-1": 0,
+					"random-2": 0,
+					"random-3": 0,
+					"random-4": 0,
+					"whole": 0
+				},
+				"state": {
+					"colors": [
+						"r-4",
+						"r-4",
+						"r-4"
+					],
+					"cursor": [
+						5,
+						0,
+						0,
+						0
+					],
+					"events": [
+						"query:size",
+						"render-hold:on"
+					],
+					"ground": 1,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 0,
+					"modes": {
+						"4": 1,
+						"20": 1,
+						"?1": 1,
+						"?1000": 1,
+						"?1002": 1,
+						"?1003": 1,
+						"?1004": 1,
+						"?1005": 1,
+						"?1006": 1,
+						"?1007": 0,
+						"?1015": 1,
+						"?1016": 1,
+						"?1035": 0,
+						"?1036": 0,
+						"?1039": 1,
+						"?1047": 1,
+						"?1048": 1,
+						"?1049": 1,
+						"?12": 1,
+						"?2004": 1,
+						"?2026": 1,
+						"?2027": 1,
+						"?2031": 1,
+						"?2048": 1,
+						"?25": 0,
+						"?3": 1,
+						"?45": 1,
+						"?47": 1,
+						"?5": 1,
+						"?6": 1,
+						"?66": 1,
+						"?69": 1,
+						"?7": 0,
+						"?9": 1
+					},
+					"mouse_tracking": 1,
+					"palette": {},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": null,
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "1b5b34383b363b32303b3132303b32303074",
+					"rows": [
+						{
+							"c": [
+								[
+									0,
+									"a",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"t",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 1,
+					"scrollback": 0,
+					"size": [
+						132,
 						6
 					],
 					"title": ""
@@ -87795,6 +88979,136 @@
 			},
 			"descriptor_sha256": "a20df4d6325e210222a3b352ba53f306a512cd11d8c6ab4ffcba8a7b91de0894",
 			"name": "in-band-resize",
+			"size": [
+				20,
+				6
+			]
+		},
+		{
+			"covers": [
+				"cursor movement and save and restore",
+				"SGR colors (16, 256, direct)",
+				"erase and insert operations",
+				"Kitty graphics and keyboard-protocol queries"
+			],
+			"cuts": {
+				"byte": {
+					"cuts": 157,
+					"inside_escape": 115,
+					"inside_utf8": 0
+				},
+				"fixed-2": {
+					"cuts": 78,
+					"inside_escape": 58,
+					"inside_utf8": 0
+				},
+				"fixed-3": {
+					"cuts": 52,
+					"inside_escape": 39,
+					"inside_utf8": 0
+				},
+				"fixed-64": {
+					"cuts": 1,
+					"inside_escape": 1,
+					"inside_utf8": 0
+				},
+				"fixed-7": {
+					"cuts": 21,
+					"inside_escape": 17,
+					"inside_utf8": 0
+				},
+				"random-1": {
+					"cuts": 23,
+					"inside_escape": 19,
+					"inside_utf8": 0
+				},
+				"random-2": {
+					"cuts": 23,
+					"inside_escape": 14,
+					"inside_utf8": 0
+				},
+				"random-3": {
+					"cuts": 22,
+					"inside_escape": 17,
+					"inside_utf8": 0
+				},
+				"random-4": {
+					"cuts": 17,
+					"inside_escape": 15,
+					"inside_utf8": 0
+				},
+				"whole": {
+					"cuts": 0,
+					"inside_escape": 0,
+					"inside_utf8": 0
+				}
+			},
+			"descriptor_sha256": "bcbbcbc844d7170ae0767adce3fa3346694f906cc43d7971d43d5ca7f3692e29",
+			"name": "final-state",
+			"size": [
+				20,
+				6
+			]
+		},
+		{
+			"covers": [
+				"bracketed paste and mouse mode sets",
+				"alternate screen"
+			],
+			"cuts": {
+				"byte": {
+					"cuts": 246,
+					"inside_escape": 206,
+					"inside_utf8": 0
+				},
+				"fixed-2": {
+					"cuts": 120,
+					"inside_escape": 90,
+					"inside_utf8": 0
+				},
+				"fixed-3": {
+					"cuts": 81,
+					"inside_escape": 67,
+					"inside_utf8": 0
+				},
+				"fixed-64": {
+					"cuts": 0,
+					"inside_escape": 0,
+					"inside_utf8": 0
+				},
+				"fixed-7": {
+					"cuts": 31,
+					"inside_escape": 27,
+					"inside_utf8": 0
+				},
+				"random-1": {
+					"cuts": 36,
+					"inside_escape": 32,
+					"inside_utf8": 0
+				},
+				"random-2": {
+					"cuts": 37,
+					"inside_escape": 29,
+					"inside_utf8": 0
+				},
+				"random-3": {
+					"cuts": 34,
+					"inside_escape": 31,
+					"inside_utf8": 0
+				},
+				"random-4": {
+					"cuts": 30,
+					"inside_escape": 27,
+					"inside_utf8": 0
+				},
+				"whole": {
+					"cuts": 0,
+					"inside_escape": 0,
+					"inside_utf8": 0
+				}
+			},
+			"descriptor_sha256": "e7fb9ba16557557cce8609565cb18708e6a9c979540382a594bfb78da404cbea",
+			"name": "modes-left-set",
 			"size": [
 				20,
 				6
