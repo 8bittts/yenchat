@@ -2,7 +2,7 @@
 // responsibilities) to `rebuild/duties/two-pipelines.json`: which pipeline
 // produces public releases until cutover, how each input class reaches both
 // pipelines, and the steps of a vendor bump and of a shipping fix. Every
-// citation resolves to one line of a tracked file, or the run fails; a step
+// citation resolves to exactly one line of a tracked file, or the run fails; a step
 // that cites nothing must depend on the tracked host.
 //
 // Usage: bun scripts/rebuild/48-two-pipelines.ts [--check]
@@ -33,8 +33,16 @@ const REQUIRED_CLASSES = [
 	"yen-owned-source",
 ];
 
+/**
+ * Resolve each citation to its one line, and keep the file and line text
+ * only: the line number of a backlog or skill file moves with every edit
+ * others make, and the text is what the statement rests on.
+ */
 function cites(list: Cite[], src: DutySource, fatal: string[], where: string) {
-	return list.map((c) => resolveCite(c, src, fatal, where));
+	return list.map((c) => {
+		const { file, text } = resolveCite(c, src, fatal, where);
+		return { file, text };
+	});
 }
 
 function steps(list: Step[], src: DutySource, fatal: string[], where: string) {

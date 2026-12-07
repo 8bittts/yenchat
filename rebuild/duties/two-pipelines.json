@@ -17,7 +17,6 @@
 			"cites": [
 				{
 					"file": "scripts/lib/overlay-phases/06-copy.sh",
-					"line": 18,
 					"text": "cp -Rp overlays/* ghostty/"
 				}
 			],
@@ -33,12 +32,10 @@
 			"cites": [
 				{
 					"file": "scripts/rebuild/35-inherited-bump.ts",
-					"line": 1,
 					"text": "// The inherited-file bump check (`_docs/16-rebuild.md` → Upstream tracking"
 				},
 				{
 					"file": "scripts/rebuild/34-inherited-manifest.ts",
-					"line": 92,
 					"text": "sha256: digests.get(entry.blob) as string,"
 				}
 			],
@@ -54,7 +51,6 @@
 			"cites": [
 				{
 					"file": "scripts/lib/overlay-phases/07-patches.sh",
-					"line": 398,
 					"text": "echo \"    ERROR: InputIntent anchor 'requestIntentPermission()' not found (upstream drift); refusing to ship an unscoped input intent\" >&2"
 				}
 			],
@@ -70,7 +66,6 @@
 			"cites": [
 				{
 					"file": "yen-terminal/customizations/bundle-yen-resources.sh",
-					"line": 28,
 					"text": "YEN_CLI_DIR=\"$PROJECT_ROOT/yen-cli\""
 				}
 			],
@@ -86,12 +81,10 @@
 			"cites": [
 				{
 					"file": "scripts/lib/vendor-manifest.sh",
-					"line": 51,
 					"text": "\"zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh||false\""
 				},
 				{
 					"file": "scripts/lib/build-release-phases/01-preflight.sh",
-					"line": 81,
 					"text": "bash \"$REPO_ROOT/scripts/14-vendor.sh\" --check || {"
 				}
 			],
@@ -107,12 +100,10 @@
 			"cites": [
 				{
 					"file": "scripts/02-sync-versions.sh",
-					"line": 94,
 					"text": "sed -i '' \"s/MARKETING_VERSION = [0-9][0-9]*\\.[0-9][0-9]*/MARKETING_VERSION = $VERSION/g\" \"$XCODE_PROJECT\""
 				},
 				{
 					"file": "scripts/05-detect-failures.sh",
-					"line": 499,
 					"text": "[ \"$BUNDLE_ID\" != \"com.yenchat.yen\" ] && fail \"Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)\""
 				}
 			],
@@ -128,22 +119,18 @@
 		"cites": [
 			{
 				"file": ".agents/skills/update-yen/SKILL.md",
-				"line": 65,
 				"text": "| build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `scripts/native/01-macos-smoke.sh` |"
 			},
 			{
 				"file": "scripts/lib/build-release-phases/06-package.sh",
-				"line": 26,
 				"text": "bash customizations/finalize-build.sh || {"
 			},
 			{
 				"file": "_docs/todos.md",
-				"line": 44,
 				"text": "A public release uses the existing release process and its own acceptance decision."
 			},
 			{
 				"file": "_docs/todos.md",
-				"line": 340,
 				"text": "- [ ] Retire the old app-generation pipeline after the agreed observation window and recovery sign-off."
 			}
 		],
@@ -168,7 +155,6 @@
 			"cites": [
 				{
 					"file": "scripts/rebuild/64-shipping-commits.ts",
-					"line": 2,
 					"text": "// and has an upgrade decision (`lib/upgrade-shipping.ts` → DECISIONS: the"
 				}
 			],
@@ -180,7 +166,6 @@
 			"cites": [
 				{
 					"file": ".agents/skills/update-yen/SKILL.md",
-					"line": 65,
 					"text": "| build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `scripts/native/01-macos-smoke.sh` |"
 				}
 			],
@@ -199,7 +184,6 @@
 			"cites": [
 				{
 					"file": "scripts/10-update-ghostty.sh",
-					"line": 81,
 					"text": "if [ -f \".ghostty-baseline\" ]; then"
 				}
 			],
@@ -211,7 +195,6 @@
 			"cites": [
 				{
 					"file": ".agents/skills/update-yen/scripts/verify-audit-layers.sh",
-					"line": 287,
 					"text": "check_upstream_receipt \"upstream-inherited-bump\" \"changed renamed removed added\""
 				}
 			],
@@ -229,7 +212,6 @@
 			"cites": [
 				{
 					"file": "_docs/todos.md",
-					"line": 48,
 					"text": "The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes."
 				}
 			],
@@ -241,7 +223,6 @@
 			"cites": [
 				{
 					"file": "scripts/rebuild/64-shipping-commits.ts",
-					"line": 2,
 					"text": "// and has an upgrade decision (`lib/upgrade-shipping.ts` → DECISIONS: the"
 				}
 			],

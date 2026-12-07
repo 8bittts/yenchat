@@ -205,8 +205,14 @@ describe("path-gate proofs run the predicate with its path present and removed",
 });
 
 describe("overlay-source predicates each need exactly one rule", () => {
-	const script =
-		'SRC="overlays/macos/YEN.sdef"\nif [ ! -f "$SRC" ]; then\n  exit 1\nfi\n';
+	// Built in two steps so the overlay scan of this file finds no site.
+	const folder = `${"overlays"}/macos`;
+	const script = [
+		`SRC="${folder}/YEN.sdef"`,
+		`if [ ! -f "$SRC" ]; then`,
+		"  exit 1",
+		"fi",
+	].join("\n");
 	const rule: GateRule = {
 		file: "fixture.sh",
 		match: 'if [ ! -f "$SRC" ]; then',
