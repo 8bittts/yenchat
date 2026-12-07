@@ -605,8 +605,7 @@ The record states evidence; the operator makes the release decision at the Phase
 
 No pane measurement uses a budget's method, so no pair is comparable.
 The pane times `swift build` of its own package, not the engine and app built from source, prints 59,088 bytes headless, not 32 MiB through a window, and reports a peak resident set, not `phys_footprint`.
-`PAN-effect-program-status` and `PAN-effect-render-hold` work only in part, and no `CAP` row names them.
-The reference engine leaves the program-status sequence unimplemented (`src/termio/stream_handler.zig` at the engine pin), so that row needs a recorded off decision; the renderer capability's comparison already names the render-hold callback, so that row belongs in its pane list.
+`PAN-effect-program-status` and `PAN-effect-render-hold` work only in part; `CAP-app-lifecycle` and `CAP-renderer` name them, so they do not hold the decision.
 
 ```bash
 bun scripts/rebuild/74-pane-budget-comparison.ts --check
@@ -1158,8 +1157,14 @@ A probe command ends after 120 seconds, and `--trace` makes each bash script it 
 The pane's zsh starts in the home folder or in a folder that holds a `.git` directory, and the `-sidebar` probes write the docked tab sidebar (`tabSidebarPresentationMode = persistent`) to the app's preference domain before launch.
 Its `.zshrc` points `YEN_BIN_DIR` at a recording wrapper around the committed CLI, so the first-prompt detect cannot open the dialog and the installed bundle stays untouched; the probe fails unless the pane's prompt ran in the expected folder and called that CLI.
 An app probe polls the process table every 0.1 seconds and reads each `libxcselect` install request from the unified log, recording the requester and whether its parent is the app.
+`--probe app-shell-off` and `app-shell-on` launch the release the same way in the home folder with the default tab sidebar, after writing `com.yenchat.yen.persistentSessions` as a Boolean and reading it back (`tests/229-guest-shell-facts.test.ts`).
+Their `.zshrc` adds a first-prompt function (`scripts/rebuild/lib/guest-shell.ts`) that writes the names of the pane shell's environment variables, never their values, and its terminal identity.
+`TERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION` and `COLORTERM` are recorded as text only when the value is a short plain token, and `TERMINFO` only as a class: `<bundle>`, `<home>`, `<tmp>`, `<other>` or `<unset>`.
+A shell probe fails on no names, a token that is not a variable name, a value outside those forms, a login, interactive or precmd flag other than 0 or 1, and a sessions read-back other than the probe's.
+Every app watch also samples, read-only, the front app before the launch and before the app ends, through `lsappinfo` and through NSWorkspace, the Accessibility prompt's windows and the app's titled windows in the window list, and, after the app ends, a `screencapture` and a read of both privacy databases (`scripts/rebuild/lib/guest-ui.ts`).
+The record's `ui` block keeps bundle identifiers, counts, exit codes and error classes, never an error's text.
 `--built <work folder>` makes an app probe install the ReleaseLocal bundle of a `54-tracked-build.ts` work folder in place of the release (`scripts/rebuild/lib/guest-built.ts`).
-Every other mode installs the release, so the script refuses the flag there.
+Every other mode, and each shell probe, installs the release, so the script refuses the flag there.
 The harness refuses a folder whose stamp is not this tree's host inputs or whose executable lacks the three developer-tools paths of `DeveloperToolAvailability`, packs the bundle without extended attributes once per scratch folder, and sends it only through the SSH target into the clone.
 The record's `built` block names the bundle's `YENCommit`, its host-input digest and the archive digest, and the install step records Gatekeeper, `codesign`, the ad hoc signature and any quarantine attribute.
 A built app's watch records a failed start, a dead app, the app's process tree, its windows and the crash records instead of failing the step; `tests/228-built-app-guest-proof.test.ts` judges the records.
@@ -1175,6 +1180,7 @@ bun scripts/rebuild/29-guest-reconcile.ts --check --forbid <ssh-user>,<host>
 
 `29-guest-reconcile.ts` matches every written file, preference key and keychain item to exactly one `upgrade-state` row, one `guest-written-state` (`RWS`) row or one exemption in `scripts/rebuild/lib/guest-rules.ts`, and fails on an unmatched or doubly matched item.
 It writes one `guest-runs` (`GRN`) row per run, `rebuild/guest/reconciliation.json` with the matches, the exemptions and their reasons, the probes, the run-to-run variance of repeated configurations and the fill of each `phase2` or `partial` fixture coverage entry, and `rebuild/guest/runtime-backing.json`.
+The shell facts are backed only when shell probes with sessions off and on are committed; it fails on a shell probe record without them, an identity other than the capture's, and a name in one list and not the other without a cause in `NAME_CAUSES` (`scripts/rebuild/lib/guest-backing.ts`), and on a cause that explains no difference.
 Exemptions are state macOS services write under Apple names or per-user system folders, the global domain keys AppKit's text services write, and the two system prompts the launch raises.
 
 What the runs show:
@@ -1195,11 +1201,16 @@ What the runs show:
   With one pane it lives through each 90-second watch with a window, a login shell and zsh under the app, and the pane's first prompt; it opens no dialog and the log names no install request, in the home folder, in a `.git` folder and there with the docked tab sidebar (`rebuild/guest/probes/sg-built-home.json`, `sg-built-repo.json`, `sg-built-repo-sidebar.json`).
   In the same sitting `/usr/bin/true` opens no dialog (`sg-control.json`), the git shim alone opens it (`sg-git.json`), and 1.313 with the docked sidebar opens it within about 7 seconds with six install requests from git whose parent is the app (`sg-release-repo-sidebar.json`).
   No crash record exists in the guest after any of these runs.
+- The release's pane shell has the capture's terminal identity with sessions off and on: `TERM=xterm-yen`, `TERM_PROGRAM=yen`, `TERM_PROGRAM_VERSION=1.313`, `COLORTERM=truecolor` and a `TERMINFO` inside the bundle, in a login, interactive zsh with `_yen_precmd` loaded (`rebuild/guest/probes/sh-shell-off.json`, `sh-shell-on.json`).
+  Its variable names equal the capture's except for the four the capture harness passes to `open --env` (`CFFIXED_USER_HOME`, `P1_OUT`, `YEN_P1_RUN`, `ZDOTDIR`), the `SSH_CLIENT` and `SSH_CONNECTION` that `open` passes on from the `limactl shell` session, and, with sessions on, `ZMX_DIR`, `ZMX_DIR_MODE` and `ZMX_SESSION` from the zmx daemon.
+- Read-only, the guest shows the front app only through NSWorkspace: Setup Assistant before the launch and UserNotificationCenter at the end, while `lsappinfo front` answers nothing over SSH although `lsappinfo` lists 44 apps.
+  The window list shows the Accessibility prompt's window and no title for the app's window, `screencapture` fails with no image, the system privacy database refuses a read and the user one cannot be opened, so window contents need a Screen Recording grant or host pixels and the prompt's answer needs a person.
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
 - The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
 
-`runtime-backing.json` lists which facts of the provisional Phase 1 runtime capture the runs back: launch and window, the process tree and sockets with sessions off and on, the empty tree after a sessions-off run, and the written state.
-The capture record keeps `provisional: true`, because it is `04-capture-runtime.ts` output from the main Mac; the front app, the pane shell's environment and identity, window contents and the Accessibility prompt answer stay unbacked.
+`runtime-backing.json` lists which facts of the provisional Phase 1 runtime capture the runs back: launch and window, the process tree and sockets with sessions off and on, the empty tree after a sessions-off run, the written state, and the pane shell's variable names and identity.
+The capture record keeps `provisional: true`, because it is `04-capture-runtime.ts` output from the main Mac; the front app before and after the launch, window contents and the Accessibility prompt answer stay unbacked.
+The capture's front-app fact is an `open -g` launch that leaves the front app unchanged, and the guest probes launch with `open -a` while Setup Assistant is in front.
 
 ## Build responsibilities
 
