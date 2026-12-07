@@ -159,6 +159,7 @@ export const ASSIGNMENTS: Assignment[] = [
 			"PAN-cursor",
 			"PAN-images",
 			"PAN-threading",
+			"PAN-effect-render-hold",
 		],
 		budgets: [...RUNTIME, "BUD-scroll-throughput", ...MAINTAIN],
 		comparison: [W.frames, W.sync, W.cover],
@@ -316,7 +317,7 @@ export const ASSIGNMENTS: Assignment[] = [
 		reason:
 			"The release creates no threads and has no app object; the mailbox and tick the embedder API provides become a YEN loop that keeps the thread contract in rebuild/adapter/contract.json.",
 		comparator: ["apprt-embedded"],
-		pane: ["PAN-threading", "PAN-build-info"],
+		pane: ["PAN-threading", "PAN-build-info", "PAN-effect-program-status"],
 		budgets: [...RUNTIME, ...MAINTAIN],
 		comparison: [W.replay, W.tui],
 		owner_role: "adapter owner",

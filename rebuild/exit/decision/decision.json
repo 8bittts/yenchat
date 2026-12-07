@@ -55,12 +55,16 @@
 				"state": "partial"
 			},
 			{
-				"assignments": [],
+				"assignments": [
+					"CAP-app-lifecycle"
+				],
 				"id": "PAN-effect-program-status",
 				"state": "partial"
 			},
 			{
-				"assignments": [],
+				"assignments": [
+					"CAP-renderer"
+				],
 				"id": "PAN-effect-render-hold",
 				"state": "partial"
 			},
@@ -180,7 +184,7 @@
 		"undecided": "A row the rule reads is pending or inconclusive, a pane capability that does not work has no assignment, or no pane-budget pair is comparable, so the rows cannot decide; undecided_by names each such row."
 	},
 	"inputs_sha256": {
-		"assignments": "b8ad82a46ea5e2f8d019fd9ffcb0f01933dfce146d78058aa808a2472e869ae6",
+		"assignments": "358e1ad6eeb4d22444e60685f31ffe72750b77045798429e0a88139af01568ba",
 		"capabilities": "a26a4d90d7ad9d6881e610598b419771252e9fe3e7eed5d602acb47c8825db9b",
 		"comparison": "fa90380317c7a2563caaf363a081b2d4a0f40f24a102d21122148ee333435ac0",
 		"pane": "f60ded14f3849af6ee185e517cdfb024cc2c27d7475eb09915190e5d7b0a0e2f",
@@ -238,13 +242,6 @@
 				"PXD-budget.launch-open-to-window",
 				"PXD-budget.memory-after-workload",
 				"PXD-budget.scroll-throughput"
-			]
-		},
-		{
-			"reason": "a pane capability that does not work has no capability assignment",
-			"rows": [
-				"PAN-effect-program-status",
-				"PAN-effect-render-hold"
 			]
 		},
 		{
