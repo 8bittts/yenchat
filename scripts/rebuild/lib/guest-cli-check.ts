@@ -64,6 +64,8 @@ export interface CliRecord {
 	finished: boolean;
 	generator: string;
 	plan_sha256: string;
+	/** The order the two apps ran in the clone. */
+	app_order?: App[];
 	fixtures_archive_sha256: string;
 	apps: {
 		release: { dmg_sha256: string; version: string; executable_sha256: string };

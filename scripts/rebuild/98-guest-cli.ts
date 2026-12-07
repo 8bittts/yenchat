@@ -217,6 +217,8 @@ interface Raw {
 }
 
 interface Plan {
+	/** The order the two apps run in the clone; the committed run puts 1.313 first. */
+	order: App[];
 	commands: typeof COMMANDS;
 	fixtures: typeof CONFIG_FIXTURES;
 	launches: string[];
@@ -356,7 +358,8 @@ function guestPart(
 	);
 	step(steps, ctx.target, ctx.clone, "cli-home", cliHomeScript());
 	const apps = {} as Record<App, AppRaw>;
-	for (const app of APPS) apps[app] = appPart(steps, ctx, app, pins, plan);
+	for (const app of plan.order)
+		apps[app] = appPart(steps, ctx, app, pins, plan);
 	const tar = sshBytes(
 		ctx.target,
 		`${LIMACTL} shell --workdir / ${ctx.clone} /bin/sh -s`,
@@ -511,6 +514,7 @@ function buildRecord(
 		finished: true,
 		generator: "scripts/rebuild/98-guest-cli.ts --run",
 		plan_sha256: planSha256(),
+		app_order: plan.order,
 		fixtures_archive_sha256: meta.fx_sha256,
 		apps: {
 			release: {
@@ -570,7 +574,9 @@ function rawPathOf(subject: string, field: string, app: App): string | null {
 
 function runCli(forbid: string[]): void {
 	const smoke = process.argv.includes("--smoke");
-	const name = smoke ? "cli-smoke" : "cli-parity";
+	const reverse = process.argv.includes("--reverse");
+	const name = smoke ? "cli-smoke" : reverse ? "cli-reverse" : "cli-parity";
+	const order: App[] = reverse ? ["candidate", "release"] : [...APPS];
 	const target = argValue("--ssh") ?? "";
 	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
 	const clone = cloneName(name);
@@ -584,13 +590,19 @@ function runCli(forbid: string[]): void {
 	const cli = checkoutCli();
 	const plan: Plan = smoke
 		? {
+				order,
 				commands: COMMANDS.filter(
 					(c) => c.id === "app-version" || c.id === "cli-version",
 				),
 				fixtures: CONFIG_FIXTURES.filter((f) => f.id === "valid"),
 				launches: ["valid"],
 			}
-		: { commands: COMMANDS, fixtures: CONFIG_FIXTURES, launches: LAUNCHES };
+		: {
+				order,
+				commands: COMMANDS,
+				fixtures: CONFIG_FIXTURES,
+				launches: LAUNCHES,
+			};
 	const fx = fixtureArchive(scratch);
 	const params = parseParams(
 		(flag) =>
@@ -646,7 +658,7 @@ function runCli(forbid: string[]): void {
 			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	}
-	if (smoke) writeFileSync(join(scratch, "cli-smoke.json"), text);
+	if (smoke || reverse) writeFileSync(join(scratch, `${name}.json`), text);
 	else writeChecked(CLI_RECORD, text);
 	console.log(
 		`RAN|guest-cli|run=${name} commands=${plan.commands.length} fixtures=${plan.fixtures.length} launches=${plan.launches.length} differences=${record.differences.length} deleted=${after.deleted}`,
