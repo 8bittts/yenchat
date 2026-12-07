@@ -3,8 +3,10 @@
 // receipt and guest record offline, and the rows that record each claim.
 // Pure functions, so tests/233 and tests/234 run every rule on fixtures.
 
-import type { Row } from "../../lib/rebuild-data";
-import type { VtInputs } from "./vt-pane-run";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { canonicalJson, type Row, sha256 } from "../../lib/rebuild-data";
+import { PACKAGE_DIR, readSources, type VtInputs } from "./vt-pane-run";
 
 export const APP_PACKAGE = "yen-direct";
 export const BUNDLE_NAME = "YenDirect.app";
@@ -142,6 +144,39 @@ export interface BundleFile {
 	macho_archs: string[] | null;
 }
 
+/** The two packages the build stages, compiles and bundles. */
+export const SOURCE_PACKAGES = [PACKAGE_DIR, APP_PACKAGE] as const;
+/** The bundle template the build copies into the app as is. */
+export const BUNDLE_TEMPLATE = "bundle/Info.plist";
+
+/** Each staged package's digest, by package folder. */
+export type SourceDigests = Record<string, string>;
+
+/**
+ * The digest of one package's compiled and bundled bytes: its Swift, C and
+ * header files, as 93-vt-pane-run.ts digests yen-vt, plus the bundle
+ * template when the package has one. Build output folders do not count.
+ */
+export function packageDigest(root: string, pkg: string): string {
+	const files = readSources(root, pkg);
+	const template = join(root, pkg, BUNDLE_TEMPLATE);
+	if (existsSync(template))
+		files[`${pkg}/${BUNDLE_TEMPLATE}`] = readFileSync(template, "utf8");
+	return sha256(canonicalJson(files));
+}
+
+/** The digest of each package under `root`. */
+export function packageDigests(root: string): SourceDigests {
+	return Object.fromEntries(
+		SOURCE_PACKAGES.map((pkg) => [pkg, packageDigest(root, pkg)]),
+	);
+}
+
+/** The finding for a receipt built from other sources of `pkg` than the tree's. */
+export function sourcesFinding(pkg: string): string {
+	return `the receipt was built from other ${pkg} sources than the tree's; run 78-direct-app.ts again`;
+}
+
 export interface BuildReceipt {
 	app: {
 		archive: { name: string; sha256: string };
@@ -175,6 +210,8 @@ export interface BuildReceipt {
 		executable_sha256: string;
 		header_version: string;
 	};
+	/** The digest of each staged package, from the staged copies. */
+	sources: SourceDigests;
 	unregister: { remaining: number; unregistered: number };
 }
 
@@ -246,7 +283,11 @@ function negativeBuildFindings(r: BuildReceipt, inputs: VtInputs): string[] {
 }
 
 /** Why a build receipt does not show a direct bundle of the pinned release, or []. */
-export function receiptFindings(r: BuildReceipt, inputs: VtInputs): string[] {
+export function receiptFindings(
+	r: BuildReceipt,
+	inputs: VtInputs,
+	_tree: SourceDigests,
+): string[] {
 	return [
 		...pinFindings(r, inputs),
 		...bundleFindings(r),

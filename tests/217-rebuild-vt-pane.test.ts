@@ -18,6 +18,8 @@ import {
 	readEffectInputs,
 } from "../scripts/rebuild/94-vt-effect-decisions";
 import {
+	ARCHIVE_PROBLEM,
+	archiveFindings,
 	coverageRecord,
 	freshnessFindings,
 	ledgerFindings,
@@ -485,6 +487,9 @@ describe("run report", () => {
 		expect(sanitizerFindings(report)).toEqual([]);
 		expect(strictFindings(report)).toEqual([]);
 		expect(freshnessFindings(report, sourcesDigest(ROOT))).toEqual([]);
+		expect(
+			archiveFindings(report, readInputs(ROOT).xcframework.sha256),
+		).toEqual([]);
 		for (const run of report.runs.filter((r: { label: string }) =>
 			r.label.startsWith("run-"),
 		)) {
@@ -567,6 +572,41 @@ describe("run report", () => {
 			1,
 		);
 		expect(freshnessFindings(null, "a")).toHaveLength(1);
+	});
+
+	test("a run record made with another library archive than the pin fails", () => {
+		const pinned = readInputs(ROOT).xcframework.sha256;
+		expect(ledgerInputs.pinnedArchive).toBe(pinned);
+		const record = (sha?: string) => ({
+			passed_tests: [],
+			runs: [],
+			...(sha === undefined ? {} : { artifact: { xcframework_sha256: sha } }),
+		});
+		const problems = (r: ReturnType<typeof record> | null) =>
+			archiveFindings(r, pinned).map((f) => f.problem);
+		expect(problems(record(pinned))).toEqual([]);
+		expect(problems(record("0".repeat(64)))).toEqual([ARCHIVE_PROBLEM]);
+		expect(problems(record())).toEqual([ARCHIVE_PROBLEM]);
+		expect(problems(null)).toEqual([ARCHIVE_PROBLEM]);
+		expect(ARCHIVE_PROBLEM).toBe(
+			"the run record was made with another library archive than yen-vt/vt-inputs.json pins; run 93-vt-pane-run.ts again",
+		);
+	});
+
+	test("the ledger fails when the run record's archive or the pin moves", () => {
+		const has = (i: typeof ledgerInputs) =>
+			ledgerFindings(i).some((f) => f.problem === ARCHIVE_PROBLEM);
+		expect(has(ledgerInputs)).toBe(false);
+		expect(has({ ...ledgerInputs, pinnedArchive: "0".repeat(64) })).toBe(true);
+		const report = ledgerInputs.report as NonNullable<
+			typeof ledgerInputs.report
+		>;
+		expect(
+			has({
+				...ledgerInputs,
+				report: { ...report, artifact: { xcframework_sha256: "0".repeat(64) } },
+			}),
+		).toBe(true);
 	});
 });
 

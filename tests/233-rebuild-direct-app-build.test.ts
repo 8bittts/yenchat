@@ -3,8 +3,16 @@
 // proved on a fixture that breaks it, plus offline scans of the app's start
 // and of the negative control's header patch. No build, no network.
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
 	machinePrivacyContext,
 	privacyFindings,
@@ -16,15 +24,19 @@ import {
 	EXECUTABLE_PATH,
 	NEGATIVE_HEADER_VERSION,
 	type PathScan,
+	packageDigests,
 	patchHeaderVersion,
 	receiptFindings,
+	sourcesFinding,
 	scanPaths,
 	stabNames,
 } from "../scripts/rebuild/lib/direct-app";
+import { sourcesDigest } from "../scripts/rebuild/95-vt-pane-ledger";
 import { readInputs } from "../scripts/rebuild/lib/vt-pane-run";
 
 const ROOT = join(import.meta.dir, "..");
 const inputs = readInputs(ROOT);
+const tree = packageDigests(ROOT);
 const HEX = "a".repeat(64);
 
 function receipt(): BuildReceipt {
@@ -74,6 +86,7 @@ function receipt(): BuildReceipt {
 			executable_sha256: "e".repeat(64),
 			header_version: NEGATIVE_HEADER_VERSION,
 		},
+		sources: { ...tree },
 		unregister: { remaining: 0, unregistered: 0 },
 	};
 }
@@ -81,12 +94,39 @@ function receipt(): BuildReceipt {
 function broken(edit: (r: BuildReceipt) => void): string[] {
 	const r = receipt();
 	edit(r);
-	return receiptFindings(r, inputs);
+	return receiptFindings(r, inputs, tree);
 }
 
 describe("receipt rules", () => {
 	test("a receipt of the pinned direct bundle has no finding", () => {
-		expect(receiptFindings(receipt(), inputs)).toEqual([]);
+		expect(receiptFindings(receipt(), inputs, tree)).toEqual([]);
+	});
+
+	test("a receipt built from other sources than the tree's fails, each package with its own message", () => {
+		expect(sourcesFinding("yen-vt")).toBe(
+			"the receipt was built from other yen-vt sources than the tree's; run 78-direct-app.ts again",
+		);
+		expect(sourcesFinding("yen-direct")).toBe(
+			"the receipt was built from other yen-direct sources than the tree's; run 78-direct-app.ts again",
+		);
+		expect(
+			broken((r) => {
+				r.sources["yen-vt"] = HEX;
+			}),
+		).toEqual([sourcesFinding("yen-vt")]);
+		expect(
+			broken((r) => {
+				r.sources["yen-direct"] = HEX;
+			}),
+		).toEqual([sourcesFinding("yen-direct")]);
+		expect(
+			broken((r) => {
+				(r as { sources?: unknown }).sources = undefined;
+			}),
+		).toEqual([sourcesFinding("yen-vt"), sourcesFinding("yen-direct")]);
+		expect(
+			receiptFindings(receipt(), inputs, { ...tree, "yen-vt": HEX }),
+		).toEqual([sourcesFinding("yen-vt")]);
 	});
 
 	test("a receipt of another pin fails", () => {
@@ -415,11 +455,82 @@ describe("the committed receipt", () => {
 	test("exists, passes every rule and holds no private token", () => {
 		expect(existsSync(path)).toBe(true);
 		const text = readFileSync(path, "utf8");
-		expect(receiptFindings(JSON.parse(text) as BuildReceipt, inputs)).toEqual(
-			[],
-		);
+		expect(
+			receiptFindings(JSON.parse(text) as BuildReceipt, inputs, tree),
+		).toEqual([]);
 		expect(
 			privacyFindings(text, BUILD_RECEIPT, machinePrivacyContext()),
 		).toEqual([]);
+	});
+});
+
+describe("the sources digest", () => {
+	// A fake tree of the two packages, so each edit is one file.
+	function fakeTree(): string {
+		const root = mkdtempSync(join(tmpdir(), "yen-233-sources-"));
+		const files: Record<string, string> = {
+			"yen-vt/Package.swift": "// package",
+			"yen-vt/Sources/YenVT/Pane.swift": "struct Pane {}",
+			"yen-vt/Sources/YenVTPTY/yen_vt_pty.c": "int f(void);",
+			"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h": "int f(void);",
+			"yen-vt/README.md": "readme",
+			"yen-vt/.build/debug/Generated.swift": "// build output",
+			"yen-direct/Package.swift": "// app package",
+			"yen-direct/Sources/YenDirect/main.swift": "print(1)",
+			"yen-direct/bundle/Info.plist": "<plist/>",
+		};
+		for (const [rel, text] of Object.entries(files)) {
+			mkdirSync(dirname(join(root, rel)), { recursive: true });
+			writeFileSync(join(root, rel), text);
+		}
+		return root;
+	}
+
+	function after(rel: string): Record<string, string> {
+		const root = fakeTree();
+		try {
+			writeFileSync(join(root, rel), "changed");
+			return packageDigests(root);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	}
+
+	const root = fakeTree();
+	const base = packageDigests(root);
+	const vtLikeRun93 = sourcesDigest(root);
+	rmSync(root, { recursive: true, force: true });
+
+	test("the yen-vt digest is the one 93-vt-pane-run.ts records", () => {
+		expect(base["yen-vt"]).toBe(vtLikeRun93);
+		expect(tree["yen-vt"]).toBe(sourcesDigest(ROOT));
+		expect(Object.keys(base).sort()).toEqual(["yen-direct", "yen-vt"]);
+	});
+
+	test("a Swift, C or header change moves only its package's digest", () => {
+		for (const rel of [
+			"yen-vt/Sources/YenVT/Pane.swift",
+			"yen-vt/Sources/YenVTPTY/yen_vt_pty.c",
+			"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h",
+			"yen-vt/Package.swift",
+		]) {
+			const d = after(rel);
+			expect(d["yen-vt"]).not.toBe(base["yen-vt"]);
+			expect(d["yen-direct"]).toBe(base["yen-direct"] as string);
+		}
+		for (const rel of [
+			"yen-direct/Sources/YenDirect/main.swift",
+			"yen-direct/Package.swift",
+			"yen-direct/bundle/Info.plist",
+		]) {
+			const d = after(rel);
+			expect(d["yen-direct"]).not.toBe(base["yen-direct"]);
+			expect(d["yen-vt"]).toBe(base["yen-vt"] as string);
+		}
+	});
+
+	test("files the build does not compile or bundle do not count", () => {
+		expect(after("yen-vt/README.md")).toEqual(base);
+		expect(after("yen-vt/.build/debug/Generated.swift")).toEqual(base);
 	});
 });

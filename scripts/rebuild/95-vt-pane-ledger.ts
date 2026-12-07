@@ -49,6 +49,7 @@ import {
 	type MemoryRecord,
 	PACKAGE_DIR,
 	REPORT_FILE,
+	readInputs,
 	readSources,
 	STRICT_CONTROL,
 	TSAN_CONTROL,
@@ -66,6 +67,7 @@ export const TS_CHECKS = [
 
 interface RunReport {
 	passed_tests: string[];
+	artifact?: { xcframework_sha256?: string };
 	package_sources_sha256?: string;
 	runs: {
 		label: string;
@@ -83,6 +85,8 @@ export interface LedgerInputs {
 	report: RunReport | null;
 	/** The digest of the package sources as 93-vt-pane-run.ts records it. */
 	sourcesDigest: string;
+	/** The library archive digest `yen-vt/vt-inputs.json` pins. */
+	pinnedArchive: string;
 	panRows: { id: string; state: string }[];
 	adpIds: string[];
 	packageSource: string;
@@ -110,6 +114,7 @@ export function readLedgerInputs(root: string = REPO_ROOT): LedgerInputs {
 			? (JSON.parse(readFileSync(reportPath, "utf8")) as RunReport)
 			: null,
 		sourcesDigest: sourcesDigest(root),
+		pinnedArchive: readInputs(root).xcframework.sha256,
 		panRows: readJsonl(root, "rebuild/rows/pane-capabilities.jsonl"),
 		adpIds: readJsonl<{ id: string }>(
 			root,
@@ -208,6 +213,17 @@ export function memoryFindings(report: RunReport | null): Finding[] {
 			});
 	}
 	return findings;
+}
+
+export const ARCHIVE_PROBLEM =
+	"the run record was made with another library archive than yen-vt/vt-inputs.json pins; run 93-vt-pane-run.ts again";
+
+/** The run record was made with the library archive the package pins. */
+export function archiveFindings(
+	_report: RunReport | null,
+	_pinned: string,
+): Finding[] {
+	return [];
 }
 
 /** The run record is for the package sources as they are now. */
