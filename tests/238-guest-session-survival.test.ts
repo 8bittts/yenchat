@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { restoredOf } from "../scripts/rebuild/39-guest-survival";
@@ -26,8 +32,10 @@ import {
 	readSurvivalRecords,
 	recordFindings,
 	SURVIVAL_KIND,
+	SURVIVAL_ROWS,
 	SURVIVAL_RUNS,
 	type SurvivalFile,
+	survivalRows,
 	type TransitionRecord,
 } from "../scripts/rebuild/lib/guest-survival-check";
 
@@ -163,6 +171,12 @@ function upgradeRecord(): Rec {
 		kind: SURVIVAL_KIND,
 		id: "sv-upgrade",
 		probe: "sv-upgrade",
+		evidence: "executed",
+		launches: [
+			{ app: "release", pid: 500, restored_state: false },
+			{ app: "candidate", pid: 800, restored_state: false },
+			{ app: "release", pid: 1100, restored_state: true },
+		],
 		finished: true,
 		cleanup: { deleted: true },
 		apps: {
@@ -215,6 +229,10 @@ function killedRecord(): Rec {
 		...upgradeRecord(),
 		id: "sv-killed",
 		probe: "sv-killed",
+		launches: [
+			{ app: "release", pid: 500, restored_state: false },
+			{ app: "candidate", pid: 800, restored_state: false },
+		],
 		state: [0, 1, 2].map((i) => ({
 			label: `s${i}`,
 			prefs_export: null,
@@ -674,6 +692,179 @@ describe("the committed records", () => {
 		expect(countFindings(files)).toEqual([]);
 		for (const f of files)
 			expect(recordFindings(f.path, f.text, pins, [])).toEqual([]);
+	});
+	test("the committed rows are the rows of the committed records", () => {
+		expect(readFileSync(join(ROOT, SURVIVAL_ROWS), "utf8")).toBe(
+			survivalRows(files),
+		);
+	});
+});
+
+const X = "rebuild/guest/probes/x.json";
+const asFile = (r: Rec): SurvivalFile => ({
+	path: X,
+	text: JSON.stringify(r),
+	record: r,
+});
+
+describe("a record that lacks a fact gets a named finding, never a crash", () => {
+	const cases: [string, (r: Rec) => void, string][] = [
+		[
+			"no sample while no app ran",
+			(r) => {
+				(r.transitions[0] as { gone?: unknown }).gone = undefined;
+			},
+			"upgrade: the proof lacks gone sample",
+		],
+		[
+			"no daemon in the after sample",
+			(r) => {
+				(r.transitions[0] as TransitionRecord).after.sample.daemon =
+					undefined as never;
+			},
+			"upgrade: the proof lacks after daemon",
+		],
+		[
+			"no judgment",
+			(r) => {
+				(r.transitions[0] as { failed?: unknown }).failed = undefined;
+			},
+			"upgrade: the proof lacks judgment",
+		],
+		[
+			"no set line",
+			(r) => {
+				r.set = undefined;
+			},
+			"no nonce digest or no session in the set line",
+		],
+		[
+			"transitions that are not a list",
+			(r) => {
+				(r as { transitions: unknown }).transitions = "none";
+			},
+			"are not the plan's",
+		],
+	];
+	for (const [name, change, finding] of cases)
+		test(name, () => {
+			const r = JSON.parse(JSON.stringify(upgradeRecord())) as Rec;
+			change(r);
+			expect(findings(r).join("\n")).toContain(finding);
+			expect(() => survivalRows([asFile(r)])).not.toThrow();
+		});
+	test("the rows keep the transitions whose proof is whole", () => {
+		const r = upgradeRecord();
+		(r.transitions[0] as { gone?: unknown }).gone = undefined;
+		const rows = survivalRows([asFile(r)])
+			.split("\n")
+			.filter(Boolean)
+			.map((l) => JSON.parse(l) as { transition: string });
+		expect([...new Set(rows.map((x) => x.transition))]).toEqual(["rollback"]);
+	});
+});
+
+describe("the app must end by the planned method, and the daemon only where the plan ends it", () => {
+	test("a quit that timed out and was killed", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.end.ended_by = "quit-timeout-kill";
+		});
+		expect(findings(r)).toContain(
+			`${X}: upgrade: the app ended by quit-timeout-kill, not by the planned quit`,
+		);
+	});
+	test("a quit that the app was never asked for", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.end.quit_request = "nil";
+		});
+		expect(findings(r)).toContain(
+			`${X}: upgrade: the quit request was nil, not sent`,
+		);
+	});
+	test("a negative control whose daemon the harness did not end", () => {
+		const r = edit(killedRecord(), 0, (t) => {
+			t.daemon_end = null;
+		});
+		expect(findings(r)).toContain(
+			`${X}: killed: the harness did not end the daemon as planned`,
+		);
+	});
+	test("a daemon ended in a transition that does not plan it", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.daemon_end = { daemon_gone: true, shell_gone: true };
+		});
+		expect(findings(r)).toContain(
+			`${X}: upgrade: the daemon was ended in a transition that does not plan it`,
+		);
+	});
+});
+
+describe("the answers and samples of a transition are in order", () => {
+	test("an after answer that is the before answer", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.after.trap = t.before.trap;
+		});
+		expect(findings(r)).toContain(`${X}: upgrade: fails trap`);
+	});
+	test("a sample while no app ran that is later than the after sample", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.gone.sample.t = t.after.sample.t + 1;
+		});
+		expect(findings(r)).toContain(
+			`${X}: upgrade: the samples are out of order`,
+		);
+	});
+});
+
+describe("a record states executed evidence and each launch's restore decision", () => {
+	test("evidence that is not an executed run", () => {
+		const r = upgradeRecord();
+		r.evidence = "source-inspected";
+		expect(findings(r)).toContain(`${X}: the record is not an executed run`);
+	});
+	test("a launch with no restore decision", () => {
+		const r = upgradeRecord();
+		(r.launches as { restored_state: unknown }[])[1] = {
+			app: "candidate",
+			pid: 800,
+			restored_state: null,
+		} as never;
+		expect(findings(r)).toContain(`${X}: launch 2 has no restore decision`);
+	});
+	test("launches that are not the run's apps and PIDs", () => {
+		const r = upgradeRecord();
+		(r.launches as { pid: number }[])[1] = {
+			app: "candidate",
+			pid: 801,
+			restored_state: false,
+		} as never;
+		expect(findings(r).join("\n")).toContain("the launches are not the run's");
+		const short = upgradeRecord();
+		(short.launches as unknown[]).pop();
+		expect(findings(short).join("\n")).toContain(
+			"the launches are not the run's",
+		);
+	});
+});
+
+describe("the offline check needs no private name, and a run does", () => {
+	const run = (...args: string[]) =>
+		spawnSync(
+			process.execPath,
+			["scripts/rebuild/39-guest-survival.ts", ...args],
+			{ cwd: ROOT, encoding: "utf8" },
+		);
+	test("--check with no --forbid judges the committed records and rows", () => {
+		const r = run("--check");
+		expect(r.stdout).toContain(
+			"RAN|guest-survival|records=4 transitions=7 rows=56 stale=0 findings=0",
+		);
+		expect(r.status).toBe(0);
+	});
+	test("--run with no --forbid stops before it reaches a host", () => {
+		const r = run("--run", "sv-same");
+		expect(r.status).not.toBe(0);
+		expect(r.stderr).toContain("--run needs --forbid");
 	});
 });
 
