@@ -73,6 +73,7 @@ To run `xcodebuild` there without a Zig build, copy the canonical tree in as rea
 Without `zig-out/share`, the build fails on missing `terminfo`, `zsh` and `yen` folder references.
 The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodeproj`, each synchronized-group source folder, and the vendored `zmx` (`tests/164`, `tests/165`).
 `tests/203` also needs `minisign` on `PATH` (`brew install minisign`).
+`10-official-artifact.ts` fails when `minisign` is missing, instead of skipping the signature check of the official `libghostty-vt` release ([16-rebuild.md](16-rebuild.md#official-distribution-and-generated-tree-predicates)).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
 ## Overlay Rules
@@ -124,6 +125,8 @@ The patch phases call named operations in their required order, and `overlay-pat
   The slice fails when that invocation executes zero tests, because `xcodebuild` reports success for a suite name that resolves to nothing.
 - `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock.
   Remove a lock only when it is stale and no workflow PID is alive.
+- Xcode records each built app in the LaunchServices database, a scratch `HOME` does not move that record, and the record outlives the build folder, so an open by bundle identifier can reach a scratch copy.
+  The rebuild's build scripts remove the records under their work folder and fail when one stays ([Engine](16-rebuild.md#engine), [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)).
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.
 - `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports and the bundled reporter's `~/.local/state/yen/crash/*.yencrash` files whose main executable is `/Applications/YEN.app`.
   A framework abort, such as an AttributeGraph precondition, writes only the `.yencrash`, so the `.ips` scan alone misses it.
@@ -276,11 +279,13 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - For a pass isolated from the operator's files, add `--env CFFIXED_USER_HOME="$SCRATCH/home"`.
   The engine then reads `$SCRATCH/home/Library/Application Support/com.yenchat.yen/config.yen`, sessions go to `$SCRATCH/home/.local/state/yen/zmx`, and the token readers see only that home's tool records.
   A `theme` line in that config changes the terminal and the app appearance, where the same line in a `YEN_CONFIG_PATH` file does not.
-  The preferences domain and the window restore state do not move.
+  The preferences domain and the window restore state do not move, and Foundation's temporary folder follows neither `CFFIXED_USER_HOME` nor `TMPDIR` ([State isolation](16-rebuild.md#state-isolation)).
   `UserDefaults.standard` still reads and writes the real `com.yenchat.yenverify` domain, and macOS restores the windows saved for the bundle identifier.
   Export the domain before the pass and restore it afterwards, and set `window-save-state = never` in the scratch config when the pass must start with no restored window.
   The shell inside a pane does not move either, because `login(1)` sets `HOME` from the account.
   CLI state then uses the account's home unless the launch sets each variable of the shared-Mac list, and that list cannot move every shell startup file ([State isolation](16-rebuild.md#state-isolation)).
+- No override isolates the install location, the system privacy grants or the clipboard on a shared Mac, and the keychain item, ssh configuration and the release preference domain stay unsafe there ([State isolation](16-rebuild.md#state-isolation)).
+  The rebuild's reference and candidate runs therefore launch the app under test in a disposable macOS guest: a clone of a stopped Lima `macos-27` baseline on a second Mac, deleted after each run ([Reference runs in the guest](16-rebuild.md#reference-runs-in-the-guest), [Disposable macOS guest](16-rebuild.md#disposable-macos-guest)).
 - A pass that starts a persistent pane always uses `CFFIXED_USER_HOME`, with a short home such as `/tmp/<name>`, because a socket path over 103 bytes keeps the pane ephemeral.
   Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`.
   Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.

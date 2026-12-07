@@ -237,6 +237,12 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
   A missing xcframework is not a Settings regression.
 - **Provenance.** Binary assets must match GitHub release-asset SHA-256 metadata, source tags resolve to immutable archives, and Ghostty commits need verified forge status; the vendor gate targets the newest signed commit on `main`, since a rebase merge leaves the head unsigned.
   A local first-download digest is not provenance.
+- **Rebuild engine artifact.** The shipping line builds the engine from the vendored mirror; the rebuild's direct build, which does not ship, may use the official `libghostty-vt` release only as `10-official-artifact.ts` verifies it.
+  It checks `SHA256SUMS` and each file's own signature with minisign against the key pinned in `scripts/rebuild/lib/official-release.ts`, then each file against `SHA256SUMS`.
+  It fails on a missing minisign, a missing or extra file, a wrong digest, a signature by another key, the archive GitHub generates for a tag, and a version other than the pin ([16-rebuild.md](16-rebuild.md#official-distribution-and-generated-tree-predicates)).
+- **Disposable guest.** The rebuild's reference and candidate runs launch the app under test in a Lima macOS guest with no host folder mounted, because a shared Mac does not isolate the keychain item, system privacy grants, the clipboard or ssh configuration ([16-rebuild.md](16-rebuild.md#state-isolation)).
+  The guest's generated password stays inside the guest: only the guest-side commands of `18-guest-setup.ts` read it, and no command prints it, copies it to the host or logs it ([16-rebuild.md](16-rebuild.md#log-in-without-a-person)).
+  A committed guest record holds no host name, user name, home path, address or password, and its generator refuses one that does ([16-rebuild.md](16-rebuild.md#reference-runs-in-the-guest)).
 - **pbxproj exception sets.** Branding renames `Ghostty*` paths in exception sets while files keep the `Ghostty` prefix; `apply-overlays.sh` restores them and needs new patterns when upstream adds files.
 - **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it; never restore `GHOSTTY_RESOURCES_DIR`.
   Judge branding from the built `Contents/Resources/yen/shell-integration/`, not the gitignored source.
