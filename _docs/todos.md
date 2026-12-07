@@ -281,6 +281,11 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   A session daemon outlives the app that started it: never pass snapshot bytes between a daemon and an app unless both check the snapshot format version and fall back to replay. [Snapshots](https://lib.ghostty.org/vt/guide-snapshots.html)
   Build zmx without the generated app tree and test replay against the app’s pinned VT release.
   Exercise an upstream library update without editing product features.
+  `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable ([zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)).
+  `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
+  `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
+  `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
+  Still open: the direct app build itself, the recipe's name check that rejects a release-module zmx, and an exercised library update.
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.

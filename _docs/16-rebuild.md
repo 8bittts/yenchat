@@ -1287,3 +1287,65 @@ bun scripts/rebuild/26-root-compare.ts --work <dir> --compare
 bun scripts/rebuild/26-root-compare.ts --rows --check
 bun scripts/rebuild/27-offline-rebuild.ts --root <empty dir> --release <dir> --check
 ```
+
+## zmx and linked engines
+
+zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.
+Five generators record how it is built, what it could build against, how its replay compares, and which engine each executable of a bundle links.
+
+```bash
+bun scripts/rebuild/65-zmx-trace.ts --work <scratch> [--check]
+bun scripts/rebuild/66-zmx-options.ts --work <scratch> [--check]
+PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/67-zmx-experiment.ts --work <scratch> [--check]
+bun scripts/rebuild/69-zmx-replay.ts --work <scratch> --experiment-receipt <67 work>/zmx-experiment-receipt.json [--check]
+bun scripts/rebuild/68-linked-engines.ts --work <scratch> [--check]
+bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--direct]
+```
+
+### Build trace
+
+`65-zmx-trace.ts` writes one `zmx-trace` (`ZBT`) row per step of the shipped build, from a fresh download of the pinned archive and the text of `scripts/48-vendor-zmx.sh`.
+The recipe's seven listed source edits are nine anchors, and the trace runs them from an empty environment on a scratch copy.
+The engine input id is recomputed over 73 inputs and must equal both the baseline and the recipe's `--print-input-id`.
+Further rows name the branded `yen-vt` module, the Zig version, the build flags and fixed build root, the vendored binary, its bundle row and every gate predicate that names zmx.
+`rebuild/zmx/trace.json` adds the attach contract as file and line proofs in the zmx source and the reference app source.
+
+### Snapshot contract
+
+The daemon sends the attach replay as VT text from the engine's formatter, in the same `Output` message as live PTY output, and the client writes it to the pane's PTY unchanged.
+The client and daemon share frozen IPC tags with no version field.
+No library snapshot (`GHOSTSNP`) crosses that wire, so the library's statement that snapshot format version 1 carries no binary-compatibility guarantee does not reach the app today.
+The app attaches to a session with the recorded copy of the zmx build that started it, kept by digest beside the sockets.
+`next_release_accepts` in the trace record lists what the next release must accept from a daemon the reference release started, each rule tied to a proof or recipe edit: the recorded-copy attach, VT text on the PTY, unwrapped rows, the `<name>.tty` record, and a wire-compatible zmx when the copy is gone.
+
+### Dependency options
+
+`66-zmx-options.ts` writes one `zmx-options` (`ZDP`) row per engine zmx could use: the pinned mirror as today, the signed release source tarball as a Zig module, the released C ABI, and zmx's own upstream pin.
+It counts 50 engine call sites outside test code in the pinned zmx source and groups them into 18 needs.
+The release headers declare a C equivalent for 15 needs; the escape parser over client input, the shell-redraws-prompt flag zmx clears around a resize, and whether a program set the cursor shape have none.
+The stability page of the pinned release says the C ABI is stable across 1.x and does not mention the Zig module.
+The recommended option is the release Zig module: it changes no call site, needs one build patch, and its build and replay are executed; the C ABI is the promised surface once the three gaps close.
+The generator fails when the experiment or replay stops passing or when every need gains a C equivalent, so the recommendation is reviewed when its evidence changes.
+
+### Build experiment
+
+`67-zmx-experiment.ts` builds zmx in a scratch root from the pinned archive with the recipe's edits against the release source tarball, verified with `SHA256SUMS`, the pin and the minisign key.
+The `--system` folder holds the verified dependency tarball and zmx's own `translate_c` and `aro` packages, fetched by their pinned hashes.
+The first build fails with `panic: unable to find module "yen-vt"`; `rebuild/zmx/release-module-name.patch` changes the four lookups to `ghostty-vt`, and the second build gives an arm64 zmx that links only `libSystem`.
+Zig's cache manifests list every input the build read; none lies in the checkout, the canonical checkout or a `yen-terminal/` path.
+Two roots in one run give the same digest, but the digest changes between scratch folders, because the binary keeps one assert path under `.zig-cache/o/<digest>/`; the shipped zmx keeps one too.
+The release build holds `libghostty` and `ghostty_simd_*` strings, so the recipe's `strings | grep -qi ghostty` name check would reject it.
+The record names two unstable inputs, the Zig module and the Zig toolchain, each owned by the operator through the `/update-yen` vendor phase and checked by this build and the replay.
+
+### Replay comparison
+
+`69-zmx-replay.ts` runs seven synthetic streams (plain, wrapped, alternate screen, colors, wide characters, a resize and scrollback) in sessions of the shipped and the experiment zmx.
+Each session has its own short `ZMX_DIR`, which is also its `HOME`; the probe acts only on processes it started or that its own `ZMX_DIR` names, and requires each to be gone after `zmx kill`.
+The second client's replay must be equal byte for byte, without normalization, and all seven are.
+The negative control changes one input byte and requires a difference.
+
+### Linked engines
+
+`68-linked-engines.ts` classifies each Mach-O file of a bundle by engine family: the internal framework (`yen_*` embedder functions), the released library linked statically or dynamically, or a Zig module copy found by four marker strings with no symbol family.
+A file fails with two families, an engine import the release headers do not declare, no engine in the app or zmx, or an engine in any other file; `--direct` also fails on internal-framework symbols.
+On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass; the same bundle judged in direct mode fails on the main executable, as it must.
