@@ -73,6 +73,34 @@ struct CacheTests {
         #expect(uncached.caches.stats.reusedRows == 0)
     }
 
+    // One drawer shared by two panes draws each pane's own image: the library
+    // never reuses a generation across terminals, and row revisions are
+    // unique across panes, so neither cache can serve the other pane's entry.
+    @Test func sharedDrawerDrawsEachPanesOwnImage() throws {
+        let shared = CoreGraphicsDrawer(font: .systemMonospaced)
+        func pane() throws -> Pane {
+            let config = PaneConfiguration(launch: Fixture.command("sleep 10"), cols: 20, rows: 6,
+                                           identity: Fixture.identity, label: "test")
+            return try Pane(configuration: config, sink: EventRecorder().sink, drawer: shared,
+                            testSwitches: PaneTestSwitches())
+        }
+        let red = try pane()
+        defer { red.close() }
+        let blue = try pane()
+        defer { blue.close() }
+        red.writeOutput("\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(255, 0, 0), side: 8))\(esc)\\")
+        blue.writeOutput("\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(0, 0, 255), side: 8))\(esc)\\")
+        let redFrame = try red.capture()
+        let blueFrame = try blue.capture()
+        let redGeneration = try #require(redFrame.images.first?.generation)
+        let blueGeneration = try #require(blueFrame.images.first?.generation)
+        #expect(redGeneration != blueGeneration)
+        #expect(Set(redFrame.lines.map(\.revision)).isDisjoint(with: blueFrame.lines.map(\.revision)))
+        #expect(try red.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        #expect(try blue.draw(blueFrame).pixel(x: 2, y: 2) == RGB(0, 0, 255))
+        #expect(try red.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+    }
+
     // An unchanged image is neither copied out of the terminal nor made into
     // a texture again; a new transmission is a new generation.
     @Test func unchangedImageIsNotCopiedAgain() throws {

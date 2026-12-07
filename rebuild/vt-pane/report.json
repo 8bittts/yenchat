@@ -6,7 +6,7 @@
 		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
 		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
 	},
-	"declared_tests": 98,
+	"declared_tests": 99,
 	"evidence": "executed",
 	"frames": [
 		"rebuild/vt-pane/frames/shell-echo.png",
@@ -75,7 +75,7 @@
 			"test": "negativeControlBypassingTheQueueRaces"
 		}
 	],
-	"package_sources_sha256": "f23cb97aeab003211ae0cf9342fa01559dc262409ee8bb0fb82949326e4f2602",
+	"package_sources_sha256": "bc7bc834750a30aba3006308a42bf2eb9b89b3863e9083d309c2b3f24de9e18c",
 	"passed_tests": [
 		"barCursorIsAThinLeftEdge",
 		"blinkingCursorFollowsTheBlinkPhase",
@@ -151,6 +151,7 @@
 		"rowCacheFollowsDirtyRows",
 		"searchTicksOffTheQueueAndFeedsOnIt",
 		"secondaryDeviceAttributes",
+		"sharedDrawerDrawsEachPanesOwnImage",
 		"sharedMemoryMediumFollowsConfiguration",
 		"shellOutputIsDrawn",
 		"signalReachesOnlyTheRecordedChild",
@@ -180,40 +181,40 @@
 			"failed": 0,
 			"label": "run-1",
 			"libdispatch_strict": true,
-			"passed": 96,
+			"passed": 97,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 98
+			"summary_total": 99
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-2",
 			"libdispatch_strict": true,
-			"passed": 96,
+			"passed": 97,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 98
+			"summary_total": 99
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-3",
 			"libdispatch_strict": true,
-			"passed": 96,
+			"passed": 97,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 98
+			"summary_total": 99
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "tsan",
 			"libdispatch_strict": false,
-			"passed": 96,
+			"passed": 97,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 98
+			"summary_total": 99
 		}
 	],
 	"skipped_tests": [

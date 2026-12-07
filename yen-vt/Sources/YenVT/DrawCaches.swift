@@ -3,8 +3,11 @@
 // new revision exactly when it rebuilds the row because the row is new or
 // dirty, so a clean row reuses its shaped cells. Textures are keyed on the
 // image generation, which changes whenever the image's pixels do. Each draw
-// keeps only the entries its frame uses. Generations are unique within one
-// terminal only, so a drawer that caches serves one pane.
+// keeps only the entries its frame uses. The library never reuses a
+// generation, not even in another terminal, and a row revision is unique
+// across panes, so a drawer shared by several panes draws each one correctly;
+// it drops one pane's entries when it draws another's, so a pane that wants
+// the caches keeps its own drawer.
 import CoreGraphics
 import CoreText
 import Foundation

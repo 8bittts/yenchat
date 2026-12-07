@@ -242,6 +242,7 @@ export const REQUIREMENTS: Requirement[] = [
 			"unchangedRowsAreNotShapedAgain",
 			"cachedDrawingEqualsAFreshDrawing",
 			"unchangedImageIsNotCopiedAgain",
+			"sharedDrawerDrawsEachPanesOwnImage",
 		],
 		negative_controls: ["negativeControlUncachedDrawerShapesEveryRow"],
 		gap: "",

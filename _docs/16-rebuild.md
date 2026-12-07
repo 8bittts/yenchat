@@ -1567,7 +1567,8 @@ Against the reference it lacks ligatures and shaping across cells, a glyph atlas
 Shaped text is cached per row, keyed on the row's id and its revision; the pipeline gives a row a new revision exactly when it rebuilds the row because the row is new or dirty, so a clean row reuses its shaped cells.
 Each `CTLine` takes its color from the context, so selection, inverse and cursor colors never invalidate the shaping.
 Kitty images draw from the render state's placement list; the pane copies an image's pixels out of the terminal once per generation, and the drawer makes its texture once per generation.
-Both caches keep only what the current frame uses, and image generations are unique within one terminal only, so a drawer that caches serves one pane.
+The library never reuses an image generation, not even in another terminal, and a row revision is unique across panes, so a drawer that two panes share draws each one correctly.
+Both caches keep only what the current frame uses, so a shared drawer drops one pane's entries when it draws the other's; each pane keeps its own drawer.
 The drawing sits behind the `FrameDrawing` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
 
 The reference enables the Kitty file, temporary-file and shared-memory media with its temporary folder (`src/termio/Termio.zig`, `.allWithTempDir(global.tmpDirPath())`).
