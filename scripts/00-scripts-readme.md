@@ -220,9 +220,9 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/74-pane-budget-comparison.ts [--check]`                     | Writes the `PXD` rows: each pane measurement and budget row with comparability, values, threshold and verdict; fails on an unjudged row (`tests/214`)      |
 | `rebuild/75-phase1-decision.ts [--check]`                            | Writes the Phase 1 stop decision from the `PXD` verdicts and pane capabilities; fails on continue past a failing or pending row (`tests/214`)              |
 | `rebuild/76-vt-replay.ts [--run --work <dir>] [--check]`             | Builds both VT cores in scratch, replays streams at ten chunkings, writes the `VRP` and `VRO` rows; fails on a foreign record or an unexplained difference |
-| `rebuild/93-vt-pane-run.ts --work <dir>`                             | Verifies the pinned release, builds `yen-vt` in scratch, runs its suite three times with strict libdispatch and once under the thread sanitizer            |
+| `rebuild/93-vt-pane-run.ts --work <dir>`                             | Verifies the pinned release, builds `yen-vt` in scratch, runs its suite three times in strict libdispatch and once in TSan, and records memory workloads   |
 | `rebuild/94-vt-effect-decisions.ts [--check]`                        | Writes the `EFD` rows: each effect option's callback or off decision, checked against the package source and the reference lines (`tests/217`)             |
-| `rebuild/95-vt-pane-ledger.ts [--check]`                             | Writes the `VTP` rows for each Phase 4 pane requirement and failing `PAN` row, and the `ADP` coverage; fails on a run record for other package sources     |
+| `rebuild/95-vt-pane-ledger.ts [--check]`                             | Writes the `VTP` rows and `ADP` coverage; fails on a run record for other sources, or a row citing a test or control the record did not pass               |
 
 ## Shared Library (`scripts/lib/`)
 

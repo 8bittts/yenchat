@@ -1503,9 +1503,9 @@ No binary or header enters the repository, and `yen-vt/.gitignore` ignores the l
 | PTY and child | `PTYProcess`, C target `YenVTPTY` | `forkpty` and `execve` with an explicit argument list, environment and working folder; the window size; the reader; the non-blocking writer; signals to the recorded pid; the exit status; teardown |
 | Terminal handle | `TerminalCore` | The `GhosttyTerminal` handle and every handle that reads it, on one serial queue; every `GhosttyResult` goes through one checking function |
 | Effects | `Effects` | The pty write callback, registered first, then one callback or a recorded off decision per effect option |
-| Renderer | `RenderPipeline`, `FrameDrawer` | The render state, the render hold with its host timeout, the frame model with its row cache, and the drawing behind a protocol |
+| Renderer | `RenderPipeline`, `FrameDrawer`, `CoreGraphicsDrawer`, `DrawCaches` | The render state, the render hold with its host timeout, the frame model with its row cache, and the drawing behind a protocol with its shaped-row and texture caches |
 | Input | `InputEncoder` | The key, mouse and focus encoders, paste through the library, and the selection gesture |
-| View | `PaneView` | An `NSView` that shows the drawn frame and forwards AppKit key, mouse, focus and size events |
+| View | `PaneView` | An `NSView` that shows the drawn frame, forwards AppKit key, mouse, focus and size events, and takes input-method marked text through `NSTextInputClient` |
 
 `Pane` composes the layers and is the adapter boundary product code calls.
 Its public API follows the `ADP` operations, not the engine's embedder API, and `rebuild/vt-pane/adapter-coverage.json` records which operations the package provides and which it does not yet.
@@ -1530,9 +1530,11 @@ The render state is a separate handle with its own lock.
 The renderer takes the terminal queue only for `ghostty_render_state_begin_update()`, as the rendering guide's two-phase update shows, and calls `ghostty_render_state_end_update()` and reads the rows outside it.
 The lock order is always the terminal queue first and the render lock second, so the render-hold callback, which runs on the terminal queue inside `ghostty_terminal_vt_write()`, can update the render state without a deadlock.
 That callback waits at most for one frame capture, because the capture only copies rows into a frame model and the drawing reads the copy with no lock held.
+An internal probe, which only the package's tests install, notes whether `begin_update`, `end_update`, `clean`, each search tick and each search feed runs on the terminal queue, right before the call, so moving a call moves its note.
 
 Effect callbacks copy every borrowed string, never call back into the terminal's write functions, and pass each event to a sink queue that is the main queue in the app, so UI work runs on the main actor.
-A test passes its own serial queue instead, because the test runner does not service the main queue.
+A test passes its own serial queue instead, so it can drain the events it checks.
+The terminal refuses and counts a write that a callback makes from inside `ghostty_terminal_vt_write()`, so a callback that feeds its own terminal never re-enters the parser.
 The search handle ticks on its own queue and takes the terminal queue only to feed, as the search guide describes.
 
 ### Effects
@@ -1541,6 +1543,10 @@ The release has 19 effect options.
 `rebuild/rows/vt-effect-decisions.jsonl` (`EFD`, written by `94-vt-effect-decisions.ts`) gives each one its callback or its off decision, the reason, what the reference engine does for the same sequence at the engine pin with file and line, and the test that proves the answer reaches the PTY.
 Program status (OSC 7501) is off, because the reference leaves it unimplemented and a registered callback would answer the support query that the reference ignores.
 The render hold is on, and the renderer owns it.
+
+The library asks for a clipboard answer before the callback returns, so a provider answers from state it already has.
+`DecidedClipboard` keeps one decision per pane for reads and one for writes: `allow` answers from the stored contents or stores the written ones, `deny` refuses, and `ask` refuses now and sends the question to the host's queue, the main queue by default.
+The host asks the user there and stores the answer with `decide`, which the next request uses, and hands allowed writes to the system pasteboard; no part of the package touches the pasteboard.
 
 ### Identity
 
@@ -1552,9 +1558,21 @@ The reference does not answer DA3 (`ESC [ = c`); the release always answers it o
 
 The drawer rasterizes the frame model with CoreGraphics and CoreText into a bitmap, one `CTLine` per cell, at the backing scale it is given.
 CoreText's cascade list supplies fallback glyphs, a wide cell spans two columns, a grapheme cluster with combining marks draws as one line, and bold and italic use font traits.
-Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, the configured fallback order and font features, and underline and strikethrough, which it does not draw; emoji draw from the system emoji font fitted to the cell.
-Kitty images draw from the render state's placement list, with the decoded pixels cached by image ID and image generation.
+It draws the five underline styles (single, double, curly, dotted, dashed) in the SGR 58 color when one is set, strikethrough and overline.
+The cursor follows the render state's style and blink flag: a block with the glyph in the background color, a bar or an underline, and a hollow block while the pane is unfocused, as the reference draws it.
+The host reports focus through `focus(_:)` and flips `cursorBlinkOn` on its blink timer; a blinking style is hidden in the off phase and a steady one is not.
+Input-method marked text draws over the cells from the cursor on, underlined, and never reaches the terminal.
+Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, and the configured fallback order and font features; emoji draw from the system emoji font fitted to the cell.
+
+Shaped text is cached per row, keyed on the row's id and its revision; the pipeline gives a row a new revision exactly when it rebuilds the row because the row is new or dirty, so a clean row reuses its shaped cells.
+Each `CTLine` takes its color from the context, so selection, inverse and cursor colors never invalidate the shaping.
+Kitty images draw from the render state's placement list; the pane copies an image's pixels out of the terminal once per generation, and the drawer makes its texture once per generation.
+Both caches keep only what the current frame uses, and image generations are unique within one terminal only, so a drawer that caches serves one pane.
 The drawing sits behind the `FrameDrawing` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
+
+The reference enables the Kitty file, temporary-file and shared-memory media with its temporary folder (`src/termio/Termio.zig`, `.allWithTempDir(global.tmpDirPath())`).
+The pane enables all three when the host passes `kittyTempDirectory`, which the host sets to its temporary folder to match, and leaves them off, the library default, otherwise.
+A temporary file must sit in that folder and carry `tty-graphics-protocol` in its name, and the terminal deletes it once loaded; a shared memory object is unlinked once read.
 
 ### Proof without a window
 
@@ -1562,7 +1580,11 @@ The drawing sits behind the `FrameDrawing` protocol, so a later slice can replac
 In strict mode libdispatch traps the test process when a descriptor closes under a live dispatch source, where it otherwise only logs.
 The runner then runs each gated control alone: closing a monitored descriptor must trap, and reading shared state from two threads must make the sanitizer report a race.
 Each test starts a real `/bin/zsh -f` on a real PTY with an explicit environment, a scratch `HOME` and `ZDOTDIR` and no history file, renders offscreen, and gives each clipboard effect an injected fake, so no test touches the pasteboard, a window or the operator's state.
-The other negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered and keep the default scrollback limits.
+The other negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered, keep the default scrollback limits, move `end_update` and a search tick onto the terminal queue, wait for the host in a clipboard callback, write to the terminal from one, draw without the caches, and turn each Kitty medium off.
+The tests drive marked text by calling the `NSTextInputClient` methods on a view in no window, as the input context calls them; the input context's own path inside `keyDown` needs a window.
+
+Each plain run also prints the resident bytes of the library's memory report for three workloads: an empty pane, 10,000 plain lines, and 32 MiB of 80-byte lines with every eighth one colored, the print of `BUD-memory-after-workload`.
+The runner records them under `memory` in `report.json`, beside that budget row, with the verdict that the two are not comparable: the pane's number is the terminal's resident pages in a test process, and the budget's is the physical footprint of the whole signed app in a window after its print and keys, which has no reference value yet.
 `tests/217` plants a parser state machine, a cell grid, an unchecked result and a missing effect decision, and requires each scan to catch it.
 The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two Phase 4 pane checkboxes, and the real pane's state for each `PAN` row the throwaway pane did not make work.
 What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
@@ -1574,6 +1596,7 @@ A `proven` row names at least one check, every Swift check it names passed in `r
 A check is a Swift test in `yen-vt` or one of the offline checks in `tests/217` (`ts:` prefix).
 The run record holds the digest of the package sources it ran, and `95-vt-pane-ledger.ts` fails when that digest differs from the tracked sources, so a package change needs a new run of `93-vt-pane-run.ts` before any row counts as executed.
 It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
+A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
 `95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
 The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
 
