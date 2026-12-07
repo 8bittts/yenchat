@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -188,5 +194,210 @@ describe("app probe harness", () => {
 		expect(rc).toContain('export YEN_BIN_DIR="/Users/Shared/yen-run/clibin"');
 		const zsh = spawnSync("/bin/zsh", ["-n"], { input: rc });
 		expect(zsh.status).toBe(0);
+	});
+});
+
+// The source rule: on a Mac without the Command Line Tools, the app must not
+// start a /usr/bin developer-tools shim on its own (the tab sidebar's git
+// status, the split labels' worktree names). Every process start whose
+// executable is a shim path, a constant holding one, or a local copy of such
+// a constant must follow, in the same function, a `developerToolsInstalled()`
+// call. User-invoked features, where git is a stated requirement, are listed
+// below with the reason.
+
+const SOURCES = "yen-terminal/overlays/macos/Sources";
+const GUARD = "developerToolsInstalled()";
+
+/** Sites the user starts on purpose: `<file>#<function>` and why the dialog is acceptable there. */
+const USER_INVOKED: Record<string, string> = {
+	"Features/Review/PRReviewShellClient.swift#resolveRepositoryRoot":
+		"The user opens desktop PR review, which needs git and gh.",
+	"Features/Review/MergeConflictWorkspace.swift#resolveRepositoryRoot":
+		"The user opens the merge-conflict workspace, which needs git.",
+	"Features/Review/MergeConflictWorkspace.swift#loadSnapshot":
+		"The user opens the merge-conflict workspace, which needs git.",
+	"Features/Review/MergeConflictWorkspace.swift#markResolved":
+		"The user marks a conflict resolved, which runs git add.",
+};
+
+/** The shim names the guest recorded in /usr/bin (a Mac without the tools). */
+function recordedShims(): string[] {
+	const record = JSON.parse(
+		readFileSync("rebuild/guest/probes/gs-app-home.json", "utf8"),
+	) as { steps: { name: string; markers: Record<string, string> }[] };
+	const names =
+		record.steps
+			.find((s) => s.name === "system-tools")
+			?.markers.shim_names?.split(",")
+			.filter(Boolean) ?? [];
+	if (!names.includes("git") || names.length < 20)
+		throw new Error("the guest record lists no developer-tools shims");
+	return names;
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+interface Violation {
+	site: string;
+	line: number;
+}
+
+function lineOf(text: string, index: number): number {
+	return text.slice(0, index).split("\n").length;
+}
+
+function enclosingFunction(
+	text: string,
+	index: number,
+): { name: string; start: number } {
+	const before = text.slice(0, index);
+	const matches = [...before.matchAll(/\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)/g)];
+	const last = matches.at(-1);
+	return last
+		? { name: last[1] ?? "?", start: last.index ?? 0 }
+		: { name: "?", start: 0 };
+}
+
+const IDENT = "([A-Za-z_][A-Za-z0-9_]*)";
+const QUALIFIER = "(?:(?:Self|self|[A-Z][A-Za-z0-9_]*)\\.)?";
+
+/** Names declared `let|var <name> [: URL] = <value>` in `text`. */
+function declaredAs(text: string, value: string): string[] {
+	const pattern = new RegExp(
+		`\\b(?:let|var)\\s+${IDENT}\\s*(?::\\s*URL)?\\s*=\\s*${value}`,
+		"g",
+	);
+	return [...text.matchAll(pattern)].flatMap((m) => (m[1] ? [m[1]] : []));
+}
+
+/** The constants plus every local copy of one in `text`, followed transitively. */
+function localNames(text: string, constants: Set<string>): Set<string> {
+	const names = new Set(constants);
+	let size = -1;
+	while (names.size > 0 && names.size !== size) {
+		size = names.size;
+		const alt = [...names].map(esc).join("|");
+		for (const name of declaredAs(text, `${QUALIFIER}(?:${alt})\\b`))
+			names.add(name);
+	}
+	return names;
+}
+
+/** Every unguarded shim process start in `files` (relative path to source text). */
+function unguardedShimStarts(
+	files: Record<string, string>,
+	shims: string[],
+	userInvoked: Record<string, string>,
+): Violation[] {
+	const literal = `URL\\(fileURLWithPath:\\s*"/usr/bin/(?:${shims.map(esc).join("|")})"\\)`;
+	// Constants that hold a shim URL, usable from any file.
+	const constants = new Set(
+		Object.values(files).flatMap((text) => declaredAs(text, literal)),
+	);
+	const out: Violation[] = [];
+	for (const [path, text] of Object.entries(files)) {
+		const alt = [...localNames(text, constants)].map(esc).join("|");
+		const value = alt ? `(?:${literal}|${QUALIFIER}(?:${alt})\\b)` : literal;
+		const start = new RegExp(
+			`(?:\\bexecutableURL:|\\.executableURL\\s*=)\\s*${value}`,
+			"g",
+		);
+		for (const m of text.matchAll(start)) {
+			const index = m.index ?? 0;
+			const fn = enclosingFunction(text, index);
+			const site = `${path}#${fn.name}`;
+			const guarded = text.slice(fn.start, index).includes(GUARD);
+			if (!userInvoked[site] && !guarded)
+				out.push({ site, line: lineOf(text, index) });
+		}
+	}
+	return out;
+}
+
+function swiftSources(dir: string, root = dir): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) Object.assign(out, swiftSources(full, root));
+		else if (entry.name.endsWith(".swift"))
+			out[full.slice(root.length + 1)] = readFileSync(full, "utf8");
+	}
+	return out;
+}
+
+describe("the app starts no developer-tools shim on its own", () => {
+	test("every automatic shim start in the overlay sources follows the availability check", () => {
+		const files = swiftSources(SOURCES);
+		expect(Object.keys(files).length).toBeGreaterThan(100);
+		const violations = unguardedShimStarts(
+			files,
+			recordedShims(),
+			USER_INVOKED,
+		);
+		expect(violations.map((v) => `${v.site}:${v.line}`)).toEqual([]);
+	});
+
+	test("each user-invoked exemption still names a shim start", () => {
+		const files = swiftSources(SOURCES);
+		const all = unguardedShimStarts(files, recordedShims(), {});
+		for (const site of Object.keys(USER_INVOKED))
+			expect(all.map((v) => v.site)).toContain(site);
+	});
+
+	test("negative controls: the scan reports an unguarded start and accepts a guarded one", () => {
+		const shims = ["git", "python3"];
+		const unguarded = `struct A {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/git"))
+    }
+}`;
+		const guarded = `struct A {
+    func load() {
+        guard developerToolsInstalled() else { return }
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/git"))
+    }
+}`;
+		const guardAfter = `struct A {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/git"))
+        _ = developerToolsInstalled()
+    }
+}`;
+		const viaConstant = `struct A {
+    static let gitURL = URL(fileURLWithPath: "/usr/bin/git")
+    var executable: URL = Self.gitURL
+    func load() {
+        run(executableURL: executable)
+    }
+}`;
+		const otherFile = `struct B {
+    func load() {
+        let p = Process()
+        p.executableURL = A.gitURL
+    }
+}`;
+		const notAShim = `struct C {
+    func load() {
+        run(executableURL: URL(fileURLWithPath: "/usr/bin/env"))
+    }
+}`;
+		const scan = (
+			files: Record<string, string>,
+			allow: Record<string, string> = {},
+		) =>
+			unguardedShimStarts(files, shims, allow).map(
+				(v) => `${v.site}:${v.line}`,
+			);
+		expect(scan({ "a.swift": unguarded })).toEqual(["a.swift#load:3"]);
+		expect(scan({ "a.swift": guarded })).toEqual([]);
+		expect(scan({ "a.swift": guardAfter })).toEqual(["a.swift#load:3"]);
+		expect(scan({ "a.swift": viaConstant, "b.swift": otherFile })).toEqual([
+			"a.swift#load:5",
+			"b.swift#load:4",
+		]);
+		expect(scan({ "c.swift": notAShim })).toEqual([]);
+		expect(
+			scan({ "a.swift": unguarded }, { "a.swift#load": "user asked" }),
+		).toEqual([]);
 	});
 });
