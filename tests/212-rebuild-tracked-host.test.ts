@@ -427,7 +427,7 @@ describe("negative controls", () => {
 			JSON.parse(read(HOST_BUILD_FILE)) as { builds: FullBuild[] }
 		).builds.find((b) => b.configuration === ref.configuration) as FullBuild;
 		const base = comparisonKeys(host, ref);
-		const renamed: FullBuild = JSON.parse(JSON.stringify(host));
+		const renamed: FullBuild = structuredClone(host);
 		(renamed.bundles["YEN.app"] as { module: string }).module = "YENRenamed";
 		expect(
 			comparisonKeys(renamed, ref).filter((k) => !base.includes(k)),

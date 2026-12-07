@@ -92,9 +92,7 @@ function learn(root: string, logPath: string, through: number): void {
 	const list = (
 		JSON.parse(readFileSync(path, "utf8")) as { deviations: Deviation[] }
 	).deviations;
-	const unplanned = (
-		JSON.parse(JSON.stringify(loaded.plan)) as typeof loaded.plan
-	).filter(() => true);
+	const unplanned = structuredClone(loaded.plan);
 	const recorded = new Map(
 		loadPlan(root, { deviations: false }).plan.map((f) => [f.path, f.order]),
 	);
