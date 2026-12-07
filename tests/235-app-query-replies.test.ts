@@ -37,6 +37,7 @@ import {
 import {
 	DIRECT_PANE,
 	DIRECT_RECORD,
+	PROBE_SUITE,
 	parseTheme,
 	probeTestSource,
 	THEME_FILE,
@@ -505,8 +506,10 @@ function fixtureRoot(
 		direct: {
 			artifact: { xcframework_sha256: ARCHIVE },
 			package_sources_sha256: tree,
+			pane: DIRECT_PANE,
 			probe_test_sha256: sha256(probeTestSource()),
 			replies: replies(outcomes()),
+			test: { exit: 0, passed: 1, suite: PROBE_SUITE },
 		},
 	};
 	edit(r);
@@ -666,6 +669,30 @@ describe("96 --check rules", () => {
 		expect(problemsOf(root)).toEqual([
 			`${DIRECT_RECORD}: made with another probe test`,
 		]);
+	});
+
+	test("a direct record of another pane than the probe starts, or of a probe test that did not pass, fails", () => {
+		const pane = `${DIRECT_RECORD}: not the pane the probe starts`;
+		const otherTheme = fixtureRoot((r) => {
+			r.direct.pane = { ...DIRECT_PANE, theme: "themes/Other" };
+		});
+		expect(problemsOf(otherTheme)).toEqual([pane]);
+		const noPane = fixtureRoot((r) => {
+			r.direct.pane = undefined;
+		});
+		expect(problemsOf(noPane)).toEqual([pane]);
+		const test = `${DIRECT_RECORD}: the probe test did not pass`;
+		for (const run of [
+			{ exit: 1, passed: 1, suite: PROBE_SUITE },
+			{ exit: 0, passed: 0, suite: PROBE_SUITE },
+			{ exit: 0, passed: 1, suite: "AnotherSuite" },
+			undefined,
+		]) {
+			const root = fixtureRoot((r) => {
+				r.direct.test = run;
+			});
+			expect(problemsOf(root)).toEqual([test]);
+		}
 	});
 
 	test("two records of one probe, or no direct record, fail", () => {
