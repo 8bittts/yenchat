@@ -1,0 +1,175 @@
+{
+	"capabilities_without_reuse": [
+		"CAP-app-lifecycle",
+		"CAP-cli",
+		"CAP-configuration",
+		"CAP-inspector",
+		"CAP-keybinding",
+		"CAP-renderer"
+	],
+	"direct_vt_adds": {
+		"by_capability": [
+			{
+				"capability": "CAP-accessibility",
+				"groups": [
+					"a11y"
+				],
+				"macos_estimate": 1289,
+				"recommended": "AppKit NSAccessibility with the released formatter and grid references",
+				"recommended_source": "maintained-component",
+				"upper_bound": 1289
+			},
+			{
+				"capability": "CAP-app-lifecycle",
+				"groups": [
+					"apprt-embedded"
+				],
+				"macos_estimate": 3945,
+				"recommended": "YEN-owned app object and main-actor event loop",
+				"recommended_source": "yen-owned",
+				"upper_bound": 3945
+			},
+			{
+				"capability": "CAP-cli",
+				"groups": [
+					"cli"
+				],
+				"macos_estimate": 9165,
+				"recommended": "YEN-owned Swift +action dispatcher",
+				"recommended_source": "yen-owned",
+				"upper_bound": 9165
+			},
+			{
+				"capability": "CAP-configuration",
+				"groups": [
+					"config"
+				],
+				"macos_estimate": 13722,
+				"recommended": "YEN-owned Swift config layer",
+				"recommended_source": "yen-owned",
+				"upper_bound": 13722
+			},
+			{
+				"capability": "CAP-font",
+				"groups": [
+					"font",
+					"pkg-macos"
+				],
+				"macos_estimate": 26321,
+				"recommended": "CoreText for discovery, fallback and shaping",
+				"recommended_source": "maintained-component",
+				"upper_bound": 30403
+			},
+			{
+				"capability": "CAP-input",
+				"groups": [
+					"core"
+				],
+				"macos_estimate": 6640,
+				"recommended": "YEN-owned input routing on the released encoders",
+				"recommended_source": "yen-owned",
+				"upper_bound": 6640
+			},
+			{
+				"capability": "CAP-inspector",
+				"groups": [
+					"inspector",
+					"pkg-dcimgui"
+				],
+				"macos_estimate": 4817,
+				"recommended": "A YEN-owned SwiftUI inspector on the released introspection API",
+				"recommended_source": "yen-owned",
+				"upper_bound": 4817
+			},
+			{
+				"capability": "CAP-keybinding",
+				"groups": [
+					"input"
+				],
+				"macos_estimate": 6121,
+				"recommended": "YEN-owned binding layer extending KeybindRegistry",
+				"recommended_source": "yen-owned",
+				"upper_bound": 6121
+			},
+			{
+				"capability": "CAP-pty-process",
+				"groups": [
+					"os",
+					"pty",
+					"termio"
+				],
+				"macos_estimate": 11033,
+				"recommended": "YEN-owned IO thread and process model",
+				"recommended_source": "yen-owned",
+				"upper_bound": 11883
+			},
+			{
+				"capability": "CAP-renderer",
+				"groups": [
+					"renderer"
+				],
+				"macos_estimate": 11500,
+				"recommended": "YEN-owned Metal renderer on render state",
+				"recommended_source": "yen-owned",
+				"upper_bound": 13768
+			}
+		],
+		"macos_estimate_total": 94553,
+		"upper_bound_total": 101753
+	},
+	"direction": "Direct VT adds an estimated 94553 owned lines (upper bound 101753) to the 97163 lines YEN owns for the extracted host, 97.3% to 104.7% more; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.",
+	"evidence": "source-inspected",
+	"extracted_host": {
+		"app_swift_lines": {
+			"inherited": 11683,
+			"patched": 19712,
+			"total": 79539,
+			"yen": 48144
+		},
+		"engine_lines_owned": 0,
+		"non_product_lines": 17624,
+		"note": "The extracted host keeps the pinned upstream engine, so YEN owns its app Swift (every file under macos/Sources once the tracked host admits it) and its pipeline scripts, and no engine code; its cost is the engine bump work in BUD-bump-* instead.",
+		"total": 97163
+	},
+	"inputs_sha256": {
+		"capabilities": "053b4e25d60827ab112a88138c24a2db99d4e192cbb4daac0535e02abb54e8f3",
+		"sources": "c0018b1d78997d86c943eb336e2213d45e77a19d5d13c7ea0f0280b9dc3e76ce",
+		"upstream": "30b427b5ffa2da244f205bb72848dfc50af2114ece56c501b5851846cdfdd61b"
+	},
+	"limits": [
+		"Upstream lines measure the code a capability replaces, not the code YEN would write: Swift on system frameworks, for one platform, may need fewer lines, and matching every Ghostty behavior may need more.",
+		"The macOS estimate drops only files a path marks as another platform's; files that mix platforms stay counted, so it is still an upper bound for macOS.",
+		"Inline Zig tests are counted with the code they test.",
+		"Windowing, clipboard and macOS integration add no lines here because the Swift app already owns them in both backends; the engine-side dispatch they lose is counted under app-lifecycle and input.",
+		"The throwaway pane is the only YEN-side measurement: it needed 799 lines for one pane that draws with CoreGraphics and leaves configuration, keybindings, the input method, threads and images out."
+	],
+	"method": "Extracted host: non-blank Swift lines under macos/Sources by owner (rebuild/adapter/sources.json) plus BUD-lines-total. Direct VT: for each CAP row with comparator groups, the non-blank lines at the engine pin of those groups that the released library does not compile (upper bound) and the same minus other-platform files (macOS estimate), from rebuild/adapter/upstream.json.",
+	"pane_facts": [
+		{
+			"capability": "CAP-renderer",
+			"fact": "A Metal renderer on render state meets the frame comparison and the scroll, memory and idle budgets with several panes.",
+			"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the fourth Phase 4 checkbox passing"
+		},
+		{
+			"capability": "CAP-font",
+			"fact": "CoreText shaping with YEN's atlas reproduces ligatures, fallback, emoji and wide and combining characters at a fixed font and scale.",
+			"settled_by": "PAN-font at works and the frame comparison failing when ligatures are disabled"
+		},
+		{
+			"capability": "CAP-accessibility",
+			"fact": "VoiceOver reads the screen text, the cursor and the selection through NSAccessibility built on the released formatter.",
+			"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the fourth Phase 4 checkbox"
+		},
+		{
+			"capability": "CAP-pty-process",
+			"fact": "An IO thread and a render thread share one terminal with the render-state lock without a data race or a dropped frame.",
+			"settled_by": "PAN-threading and PAN-pty-io at works under Thread Sanitizer with two panes"
+		},
+		{
+			"capability": "CAP-input",
+			"fact": "Marked text, dead keys and keyboard layouts produce the reference PTY bytes.",
+			"settled_by": "PAN-key-events at works and the key matrix comparison"
+		}
+	],
+	"pane_owned_lines": 799
+}
