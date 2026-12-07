@@ -1,0 +1,254 @@
+// The two-pipeline statement (`_docs/16-rebuild.md` → Build
+// responsibilities): which pipeline produces public releases until cutover,
+// how each input class reaches both pipelines, and the steps by which a
+// vendor bump and a shipping fix reach both in one commit. Every statement
+// cites the file and text it rests on; `48-two-pipelines.ts` resolves each
+// citation on every run. A statement about the tracked project the other
+// Phase 3 slice builds is marked `depends_on_tracked_host` and says what the
+// ledger requires of it, not how it is laid out.
+
+import type { Cite } from "./duty-model";
+
+export type Mechanism = "equality-check" | "single-path";
+export type Status = "holds" | "missing" | "partial";
+
+export interface InputClass {
+	class: string;
+	reference_reads: string;
+	mechanism: Mechanism;
+	required_of_tracked_host: string;
+	check_today: string;
+	status: Status;
+	depends_on_tracked_host: boolean;
+	cites: Cite[];
+}
+
+export interface Step {
+	step: string;
+	depends_on_tracked_host: boolean;
+	cites: Cite[];
+}
+
+export const PUBLIC_RELEASES = {
+	pipeline: "reference",
+	statement:
+		"The reference pipeline produces every public release until cutover: /update-yen runs build-release.sh, which applies the overlays to the generated tree, builds, signs, notarizes and publishes from it. The tracked host builds candidates only and ships nothing before the Phase 6 release decision.",
+	cutover:
+		"Cutover is the Phase 6 release decision; the old pipeline is retired only after the observation window and recovery sign-off.",
+	cites: [
+		{ file: ".agents/skills/update-yen/SKILL.md", anchor: "| build | 2-5 |" },
+		{
+			file: "scripts/lib/build-release-phases/06-package.sh",
+			anchor: "bash customizations/finalize-build.sh || {",
+		},
+		{
+			file: "_docs/todos.md",
+			anchor:
+				"A public release uses the existing release process and its own acceptance decision.",
+		},
+		{
+			file: "_docs/todos.md",
+			anchor:
+				"Retire the old app-generation pipeline after the agreed observation window and recovery sign-off.",
+		},
+	],
+};
+
+export const INPUT_CLASSES: InputClass[] = [
+	{
+		class: "yen-owned-source",
+		reference_reads:
+			"yen-terminal/overlays/macos, copied over the mirror by the overlay copy phase",
+		mechanism: "single-path",
+		required_of_tracked_host:
+			"Compile YEN-owned Swift, xib, assets, entitlements and the AppleScript dictionary from the same tracked files the overlay copy reads; if a file moves, the overlay copy must read the new path in the same commit.",
+		check_today:
+			"None: nothing yet fails when the two pipelines compile different copies of a YEN-owned file.",
+		status: "missing",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "scripts/lib/overlay-phases/06-copy.sh",
+				anchor: "cp -Rp overlays/* ghostty/",
+			},
+		],
+	},
+	{
+		class: "inherited-upstream-file",
+		reference_reads:
+			"yen-terminal/ghostty at the engine pin, regenerated from the upstream archive on every build",
+		mechanism: "equality-check",
+		required_of_tracked_host:
+			"Hold one tracked copy of each inherited file, byte-equal to the blob host-inherited pins, or carry a recorded disposition for the difference.",
+		check_today:
+			"35-inherited-bump.ts fails a bump with an undisposed upstream change; nothing compares the tracked copies with their pinned blobs yet.",
+		status: "partial",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "scripts/rebuild/35-inherited-bump.ts",
+				anchor: "// The inherited-file bump check",
+			},
+			{
+				file: "scripts/rebuild/34-inherited-manifest.ts",
+				anchor: "sha256: digests.get(entry.blob) as string,",
+			},
+		],
+	},
+	{
+		class: "patched-file",
+		reference_reads:
+			"the mirror after the branding, rename and patch phases, applied at build time",
+		mechanism: "equality-check",
+		required_of_tracked_host:
+			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin, the source-inventory digest of each patched row.",
+		check_today:
+			"None for the tracked copy; 07-patches.sh fails closed when a patch anchor is gone.",
+		status: "missing",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "scripts/lib/overlay-phases/07-patches.sh",
+				anchor: "refusing to ship an unscoped input intent",
+			},
+		],
+	},
+	{
+		class: "resource",
+		reference_reads:
+			"yen-terminal/customizations and yen-cli, read in place by the bundle-resource phases",
+		mechanism: "single-path",
+		required_of_tracked_host:
+			"Read the same tracked resource paths; keep no second copy.",
+		check_today:
+			"The bundle-resource phases and the post-build gate read these paths in place; the build-duties rows with proposal keep list them.",
+		status: "holds",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "yen-terminal/customizations/bundle-yen-resources.sh",
+				anchor: 'YEN_CLI_DIR="$PROJECT_ROOT/yen-cli"',
+			},
+		],
+	},
+	{
+		class: "vendored-tool",
+		reference_reads:
+			"yen-terminal/customizations/vendor, pinned by the vendor manifest",
+		mechanism: "single-path",
+		required_of_tracked_host: "Bundle the tools from the same vendored paths.",
+		check_today:
+			"14-vendor.sh --check fails the build on a missing or drifted tool.",
+		status: "holds",
+		depends_on_tracked_host: false,
+		cites: [
+			{ file: "scripts/lib/vendor-manifest.sh", anchor: '"zmx|source-built|' },
+			{
+				file: "scripts/lib/build-release-phases/01-preflight.sh",
+				anchor: 'bash "$REPO_ROOT/scripts/14-vendor.sh" --check',
+			},
+		],
+	},
+	{
+		class: "version-and-identity",
+		reference_reads:
+			"public/stable/version.json, written into the generated project and plist by 02-sync-versions.sh and into the bundle by the CLI resource phase; the bundle identifier comes from the branded upstream plist",
+		mechanism: "single-path",
+		required_of_tracked_host:
+			"Read the version from public/stable/version.json at build time and hold the bundle identifier, the Sparkle feed and key, and the signing identity in tracked files the reference pipeline does not need; compare both bundles' Info.plist value digests with the bundle-info-plist rows.",
+		check_today:
+			"05-detect-failures.sh fails on a wrong bundle identifier or a version that differs from version.json, for the reference bundle only.",
+		status: "partial",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "scripts/02-sync-versions.sh",
+				anchor: "MARKETING_VERSION = $VERSION/g",
+			},
+			{
+				file: "scripts/05-detect-failures.sh",
+				anchor:
+					'fail "Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)"',
+			},
+		],
+	},
+];
+
+export const VENDOR_BUMP: Step[] = [
+	{
+		step: "Run the /update-yen vendor phase once; it moves the engine pin and the vendored tools both pipelines read.",
+		depends_on_tracked_host: false,
+		cites: [
+			{
+				file: "scripts/10-update-ghostty.sh",
+				anchor: 'if [ -f ".ghostty-baseline" ]; then',
+			},
+		],
+	},
+	{
+		step: "Run 35-inherited-bump.ts and 36-upstream-surface.ts from the manifest's pin to the new pin, and record a disposition for each changed inherited file and each surface addition.",
+		depends_on_tracked_host: false,
+		cites: [
+			{
+				file: ".agents/skills/update-yen/scripts/verify-audit-layers.sh",
+				anchor: 'check_upstream_receipt "upstream-inherited-bump"',
+			},
+		],
+	},
+	{
+		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes.",
+		depends_on_tracked_host: true,
+		cites: [],
+	},
+	{
+		step: "Build and gate both pipelines from that tree: the reference release build and the tracked host build with its native lanes.",
+		depends_on_tracked_host: true,
+		cites: [
+			{
+				file: "_docs/todos.md",
+				anchor:
+					"The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.",
+			},
+		],
+	},
+	{
+		step: "Commit the pins, the dispositions and the tracked copies together; 64-shipping-commits.ts --check then needs an upgrade decision for the product commit.",
+		depends_on_tracked_host: false,
+		cites: [
+			{
+				file: "scripts/rebuild/64-shipping-commits.ts",
+				anchor: "and has an upgrade decision",
+			},
+		],
+	},
+];
+
+export const SHIPPING_FIX: Step[] = [
+	{
+		step: "Change the one tracked path the fix touches: a YEN-owned file at the shared source path, a resource under customizations or yen-cli, or a script.",
+		depends_on_tracked_host: true,
+		cites: [],
+	},
+	{
+		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit; the equality check fails when they differ.",
+		depends_on_tracked_host: true,
+		cites: [],
+	},
+	{
+		step: "Run the declared gates and both native lanes, and record the upgrade decision that 64-shipping-commits.ts --check requires.",
+		depends_on_tracked_host: false,
+		cites: [
+			{
+				file: "scripts/rebuild/64-shipping-commits.ts",
+				anchor: "and has an upgrade decision",
+			},
+		],
+	},
+	{
+		step: "Release through /update-yen from the reference pipeline; the tracked host's candidate is not shipped.",
+		depends_on_tracked_host: false,
+		cites: [
+			{ file: ".agents/skills/update-yen/SKILL.md", anchor: "| build | 2-5 |" },
+		],
+	},
+];
