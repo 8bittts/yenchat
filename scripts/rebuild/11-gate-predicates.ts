@@ -588,6 +588,16 @@ export const RULES: Rule[] = [
 		reason:
 			"An absent mirror throws before the sources record is read or written, so the generator exits non-zero.",
 	},
+	{
+		id: "rebuild.65-zmx-trace",
+		file: "scripts/rebuild/65-zmx-trace.ts",
+		match: /requireGeneratedPath\(/,
+		behavior: "fails-unless-opt-out",
+		reason:
+			"requireGeneratedPath throws when the mirror or the vendored zmx is absent, so the generator exits non-zero; under the opt-out it prints a SKIP line and the trace records the missing fact, which `--check` reports stale.",
+		says: OPT_OUT_TS,
+		evidence: "executed",
+	},
 	...RELEASE_RULES,
 	{
 		id: "rebuild.root-compare-control-times",
