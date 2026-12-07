@@ -4,7 +4,7 @@
  * tests/171-third-party-notices.test.ts checks that the notice still matches the pins.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export interface ComponentSource {
@@ -234,12 +234,16 @@ export function bundlePathOf(repoRoot: string, resource: string): string {
 	return `${root.bundle}${resource.slice(root.source.length)}`;
 }
 
-function filesUnder(dir: string, prefix = ""): string[] {
+/** Every file below a folder, by its path from there; a missing folder throws. */
+function filesUnder(folder: string, prefix = ""): string[] {
 	const files: string[] = [];
-	for (const name of readdirSync(dir).sort()) {
-		const relative = prefix ? `${prefix}/${name}` : name;
-		if (statSync(join(dir, name)).isDirectory()) {
-			files.push(...filesUnder(join(dir, name), relative));
+	const entries = readdirSync(folder, { withFileTypes: true }).sort((a, b) =>
+		a.name.localeCompare(b.name),
+	);
+	for (const entry of entries) {
+		const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+		if (entry.isDirectory()) {
+			files.push(...filesUnder(join(folder, entry.name), relative));
 		} else {
 			files.push(relative);
 		}
