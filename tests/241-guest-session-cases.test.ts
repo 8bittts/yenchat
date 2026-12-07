@@ -1,10 +1,19 @@
-import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { afterAll, describe, expect, test } from "bun:test";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
 	type CaseFile,
 	caseFindings,
 	caseRows,
+	checkCases,
 	traits,
 } from "../scripts/rebuild/lib/guest-sessions-check";
 import {
@@ -18,6 +27,7 @@ import {
 	PLANTED_SESSION,
 	SESSION_RUNS,
 	SESSIONS_DIR,
+	SESSIONS_ROWS,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
@@ -387,6 +397,26 @@ describe("an observation shorter than declared", () => {
 			),
 		).toBe(true);
 	});
+	test("a watch that saw no session", () => {
+		const change: Change = (r) => {
+			const w = watch(r, "interrupt");
+			w.events = w.events.filter((e) => !e.includes("daemon="));
+		};
+		expect(
+			broken("se-interrupt-control", change).some((f) =>
+				f.startsWith("watch interrupt lasted"),
+			),
+		).toBe(true);
+	});
+	test("a watch that was not taken", () => {
+		const change: Change = (r) => {
+			const { t2: _, ...rest } = r.watches;
+			r.watches = rest;
+		};
+		expect(broken("se-upgrade", change)).toEqual([
+			"the watches are not the plan's",
+		]);
+	});
 	test("a watch that stopped before every session was back", () => {
 		const change: Change = (r) => {
 			const w = watch(r, "interrupt");
@@ -567,6 +597,26 @@ describe("what needs a cause", () => {
 		};
 		expect(broken("se-relaunch-control", change)).toEqual([
 			"run.t1.crashes fails with no cause: 1 system reports, 0 YEN records",
+		]);
+	});
+
+	test("a control command that failed", () => {
+		const change: Change = (r) => {
+			must(r.commands[0]).exit = 1;
+		};
+		expect(broken("se-relaunch-control", change)).toEqual([
+			"a.split.script fails with no cause: exit 1",
+		]);
+	});
+
+	test("a lost shell in a run that ended none", () => {
+		const change: Change = (r) => {
+			const c = must(r.commands.find((x) => x.stage === "t1"));
+			c.asked = "no-shell";
+			c.exit = null;
+		};
+		expect(broken("se-upgrade", change)).toEqual([
+			"a.t1.info fails with no cause: no-shell",
 		]);
 	});
 
@@ -787,11 +837,63 @@ describe("what the two apps are compared by", () => {
 			).toBe(1);
 		});
 
+	test("a session that never came back is told from one that came back early", () => {
+		const files = changed("se-relaunch-candidate", (r) => {
+			const w = watch(r, "t1");
+			w.events = w.events.map((e) =>
+				e.replace(/ a daemon=1 client=1$/, " a daemon=1 client=0"),
+			);
+		});
+		expect(findings(files)).toEqual([
+			"se-relaunch-candidate: attached.t1.a differs with no cause: before the first sweep in se-relaunch-release, never here",
+		]);
+	});
+
 	test("the sessions past the limit do not depend on which UUIDs a run drew", () => {
 		const a = JSON.parse(must(good.get("se-limit-release")));
 		const b = JSON.parse(must(good.get("se-limit-candidate")));
 		const plan = planOf("se-limit-release");
 		expect(traits(a, plan)).toEqual(traits(b, plan));
+	});
+});
+
+describe("a tree", () => {
+	const temp = mkdtempSync(join(tmpdir(), "yen-241-"));
+	afterAll(() => rmSync(temp, { recursive: true, force: true }));
+	const tree = (name: string, files: CaseFile[], rows: string | null) => {
+		const root = join(temp, name);
+		const put = (path: string, text: string) => {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			writeFileSync(join(root, path), text);
+		};
+		for (const path of [
+			"rebuild/reference.json",
+			"rebuild/captures/reference-artifact-files.jsonl",
+			"rebuild/build/candidate/root.json",
+			"rebuild/build/candidate/parity-bundle.json",
+		])
+			put(path, readFileSync(join(ROOT, path), "utf8"));
+		for (const f of files) put(f.path, f.text);
+		if (rows !== null) put(SESSIONS_ROWS, rows);
+		return checkCases(root, [], []);
+	};
+	const files = changed("", () => undefined);
+
+	test("with every record and its rows passes", () => {
+		const report = tree("good", files, caseRows(files, []));
+		expect(report.errors).toEqual([]);
+		expect(report.status).toBe(0);
+		expect(report.receipt).toContain("RAN|guest-sessions|records=19 of 19");
+	});
+	test("with no record fails", () => {
+		const report = tree("empty", [], "");
+		expect(report.status).toBe(1);
+		expect(report.receipt).toContain("FAIL|guest-sessions|records=0 of 19");
+	});
+	test("with no rows fails", () => {
+		expect(tree("no-rows", files, null).errors).toEqual([
+			`FAIL ${SESSIONS_ROWS} is stale`,
+		]);
 	});
 });
 
@@ -990,7 +1092,14 @@ describe("each condition of each fact", () => {
 				"counter pause",
 				"a.t1.counter",
 				(r) => {
-					tick(r, 401);
+					const at = must(seen(r, "g1", "a").counter.n) - series(r).n;
+					const ticks = series(r).ticks.split(" ").map(Number);
+					// One pause past the bound, made up by the ten lines after it.
+					series(r).ticks = ticks
+						.map((d, i) =>
+							i === at ? 501 : i > at && i <= at + 10 ? d - 40.1 : d,
+						)
+						.join(" ");
 				},
 			],
 			[
@@ -1184,6 +1293,14 @@ describe("each condition of each fact", () => {
 				"a.open.own-session",
 				(r) => {
 					must(r.panes[0]).session = null;
+				},
+			],
+			[
+				"another pane's session",
+				"a.open.own-session",
+				(r) => {
+					const [a, b] = [must(r.panes[0]), must(r.panes[1])];
+					[a.session, b.session] = [b.session, a.session];
 				},
 			],
 			[

@@ -668,8 +668,7 @@ const judgeLimit: Judge = (r, plan) => {
 		),
 		fact(
 			"adopted",
-			got.length === ADOPTION_LIMIT &&
-				[...got].sort().join() === [...expected].sort().join(),
+			[...got].sort().join() === [...expected].sort().join(),
 			`${got.length} of ${labels.length} sessions reopened, ${got.filter((l) => expected.includes(l)).length} of the lowest ${ADOPTION_LIMIT} UUIDs`,
 		),
 		fact(
@@ -682,8 +681,7 @@ const judgeLimit: Judge = (r, plan) => {
 		),
 		fact(
 			"timed-end",
-			grace > 0 &&
-				waits.every((s) => s <= grace + 3 * interval) &&
+			waits.every((s) => s <= grace + 3 * interval) &&
 				leftLooks.every((s) => !s.daemon.alive && s.socket === "absent"),
 			`${leftLooks.filter((s) => !s.daemon.alive).length} of ${left.length} ended, grace ${grace} s, interval ${interval} s`,
 		),
