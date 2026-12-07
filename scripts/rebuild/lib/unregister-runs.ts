@@ -9,6 +9,7 @@ import { join } from "node:path";
 import {
 	canonicalJsonl,
 	type PrivacyContext,
+	privacyFindings,
 	type Row,
 } from "../../lib/rebuild-data";
 
@@ -184,9 +185,70 @@ export function recordFindings(
 	committedRows: string | null,
 	privacy: PrivacyContext,
 ): string[] {
-	void repoRoot;
-	void recordText;
-	void committedRows;
-	void privacy;
-	return [];
+	const record = JSON.parse(recordText) as UnregisterRecord;
+	const findings: string[] = [];
+	for (const script of Object.keys(SCRIPTS)) {
+		const runs = record.runs.filter((r) => r.script === script);
+		if (runs.length === 0) findings.push(`${script}: no run recorded`);
+		for (const r of runs) findings.push(...runFindings(repoRoot, r));
+	}
+	for (const f of privacyFindings(recordText, RECORD_PATH, privacy))
+		findings.push(`${f.where}: ${f.problem}`);
+	if (committedRows !== rowsText(record))
+		findings.push(`${ROWS_PATH} is stale`);
+	return findings;
+}
+
+/** The receipt of one run: it printed RAN, exited 0, left nothing, and removed something when it built the app. */
+function receiptFindings(r: RunEntry, spec: ScriptSpec): string[] {
+	const out: string[] = [];
+	const at = `${r.script}:`;
+	if (r.builds_app !== spec.builds_app)
+		out.push(
+			`${at} builds_app=${r.builds_app}, but the script ${spec.builds_app ? "builds" : "does not build"} YEN.app`,
+		);
+	if (r.status !== "RAN") out.push(`${at} status=${r.status}, not RAN`);
+	if (r.exit !== 0) out.push(`${at} exit=${r.exit}, not 0`);
+	if (r.remaining !== 0) out.push(`${at} remaining=${r.remaining}, not 0`);
+	if (spec.builds_app && !(Number(r.unregistered) > 0))
+		out.push(`${at} builds YEN.app but unregistered=${r.unregistered}`);
+	return out;
+}
+
+/** The counts read outside the script: nothing under the work or scratch folder, and the installed app unchanged. */
+function countFindings(r: RunEntry): string[] {
+	const out: string[] = [];
+	const c = r.counts;
+	for (const key of [
+		"work_before",
+		"work_after",
+		"work_after_removal",
+		"scratch_after",
+	] as const)
+		if (c[key] !== 0) out.push(`${r.script}: ${key}=${c[key]}, not 0`);
+	if (c.installed_app_after !== c.installed_app_before)
+		out.push(
+			`${r.script}: installed_app_after=${c.installed_app_after}, but installed_app_before=${c.installed_app_before}`,
+		);
+	return out;
+}
+
+/** The run's sources must be the tree's: the script and both unregister libraries. */
+function sourceFindings(repoRoot: string, r: RunEntry): string[] {
+	const out: string[] = [];
+	for (const path of sourcesOf(r.script)) {
+		const current = fileDigest(repoRoot, path);
+		if (!current || r.sources?.[path] !== current)
+			out.push(`${r.script}: ${path} digest differs from the tree's`);
+	}
+	return out;
+}
+
+function runFindings(repoRoot: string, r: RunEntry): string[] {
+	const spec = SCRIPTS[r.script] as ScriptSpec;
+	return [
+		...receiptFindings(r, spec),
+		...countFindings(r),
+		...sourceFindings(repoRoot, r),
+	];
 }
