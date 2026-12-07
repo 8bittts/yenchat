@@ -1,0 +1,370 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { keyValues } from "../scripts/rebuild/lib/guest-remote";
+import {
+	type CaptureShell,
+	NAME_CAUSES,
+	type ShellProbe,
+	shellBacking,
+} from "../scripts/rebuild/lib/guest-backing";
+import {
+	APP_PROBES,
+	appHomeScript,
+	appWatchScript,
+	RUN_DIR,
+} from "../scripts/rebuild/lib/guest-run";
+import {
+	SHELL_CONSTANTS,
+	SHELL_PATHS,
+	shellFactsOf,
+	shellMarkersScript,
+	shellRcFragment,
+} from "../scripts/rebuild/lib/guest-shell";
+
+// The shell probes of the guest harness (`_docs/16-rebuild.md` → Reference
+// runs in the guest): the pane shell of the release records the names of its
+// environment variables and its terminal identity, and 29-guest-reconcile.ts
+// backs the Phase 1 capture's shell facts with them. Values are never
+// recorded, except YEN's own terminal constants; a path is a class.
+
+const temp = mkdtempSync(join(tmpdir(), "yen-229-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+const ZSH = "/bin/zsh";
+const CANARY_VALUE = "/Users/someone/secret-canary-value";
+
+/** Run the rc fragment's first-prompt function in a real zsh with a chosen environment; return the files it wrote. */
+function runFragment(env: Record<string, string>): {
+	names: string;
+	identity: string;
+} {
+	const dir = mkdtempSync(join(temp, "run-"));
+	const rc = join(dir, "rc.zsh");
+	writeFileSync(rc, shellRcFragment(dir));
+	const run = spawnSync(
+		ZSH,
+		["-f", "-c", `source ${rc}; for f in $precmd_functions; do $f; done`],
+		{ env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", ...env } },
+	);
+	expect(run.status).toBe(0);
+	return {
+		names: readFileSync(join(dir, "shell-names.txt"), "utf8"),
+		identity: readFileSync(join(dir, "shell-identity.txt"), "utf8"),
+	};
+}
+
+const goodWatched = () =>
+	new Map([
+		["shell_recorded", "yes"],
+		["shell_env_names", "COLORTERM,HOME,TERM,TERMINFO,TERM_PROGRAM,"],
+		["shell_id_COLORTERM", "truecolor"],
+		["shell_id_TERM", "xterm-yen"],
+		["shell_id_TERM_PROGRAM", "yen"],
+		["shell_id_TERM_PROGRAM_VERSION", "1.313"],
+		["shell_id_TERMINFO", "<bundle>"],
+		["shell_login", "1"],
+		["shell_interactive", "1"],
+		["shell_yen_precmd", "1"],
+	]);
+
+const home = (value: string) =>
+	new Map([
+		["sessions_type", "boolean"],
+		["sessions_value", value],
+	]);
+
+const OFF = APP_PROBES["app-shell-off"];
+const ON = APP_PROBES["app-shell-on"];
+
+describe("shell probes", () => {
+	test("there is one shell probe per sessions setting, in the home folder with the default sidebar", () => {
+		expect(OFF).toEqual({
+			folder: "home",
+			sidebar: "default",
+			sessions: false,
+			shell: true,
+		});
+		expect(ON).toEqual({
+			folder: "home",
+			sidebar: "default",
+			sessions: true,
+			shell: true,
+		});
+	});
+
+	test("only the shell probes write the sessions preference and the shell fragment", () => {
+		for (const [name, spec] of Object.entries(APP_PROBES)) {
+			const script = appHomeScript(name);
+			expect(spawnSync("/bin/sh", ["-n"], { input: script }).status).toBe(0);
+			expect(script.includes("com.yenchat.yen.persistentSessions")).toBe(
+				spec.sessions !== undefined,
+			);
+			expect(script.includes("_yen_probe_shell")).toBe(spec.shell === true);
+		}
+		expect(appHomeScript("app-shell-on")).toContain(
+			"com.yenchat.yen.persistentSessions -bool true",
+		);
+		expect(appHomeScript("app-shell-off")).toContain(
+			"com.yenchat.yen.persistentSessions -bool false",
+		);
+		expect(appWatchScript()).toContain(shellMarkersScript(RUN_DIR));
+	});
+
+	test("the fragment records names and YEN's constants, never another value", () => {
+		const out = runFragment({
+			HOME: temp,
+			TERM: "xterm-yen",
+			TERM_PROGRAM: "yen",
+			TERM_PROGRAM_VERSION: "1.313",
+			COLORTERM: "truecolor",
+			TERMINFO: "/Applications/YEN.app/Contents/Resources/terminfo",
+			PROBE_SECRET: CANARY_VALUE,
+		});
+		const names = out.names.trim().split("\n");
+		expect(names).toContain("PROBE_SECRET");
+		expect(names).toContain("TERMINFO");
+		expect(out.names).not.toContain(CANARY_VALUE);
+		expect(out.identity).not.toContain(CANARY_VALUE);
+		const id = keyValues(out.identity);
+		expect(id.get("TERM")).toBe("xterm-yen");
+		expect(id.get("TERMINFO")).toBe("<bundle>");
+		expect(id.get("login")).toBe("0");
+	});
+
+	test("a constant holding a path, and each path class, are recorded as classes", () => {
+		const out = runFragment({
+			HOME: temp,
+			TERM: CANARY_VALUE,
+			TERMINFO: join(temp, "terminfo"),
+		});
+		const id = keyValues(out.identity);
+		expect(id.get("TERM")).toBe("<other>");
+		expect(id.get("TERMINFO")).toBe("<home>");
+		expect(id.get("TERM_PROGRAM")).toBe("<unset>");
+		expect(out.identity).not.toContain(CANARY_VALUE);
+		const tmp = keyValues(
+			runFragment({ HOME: temp, TERMINFO: "/private/tmp/x" }).identity,
+		);
+		expect(tmp.get("TERMINFO")).toBe("<tmp>");
+		const other = keyValues(
+			runFragment({ HOME: temp, TERMINFO: "/opt/terminfo" }).identity,
+		);
+		expect(other.get("TERMINFO")).toBe("<other>");
+	});
+
+	test("the watch prints the fragment's files as markers, and says when there are none", () => {
+		const dir = mkdtempSync(join(temp, "markers-"));
+		const script = shellMarkersScript(dir);
+		const none = spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" });
+		expect(keyValues(none.stdout).get("shell_recorded")).toBe("no");
+		writeFileSync(join(dir, "shell-names.txt"), "HOME\nTERM\nbad name\n");
+		writeFileSync(
+			join(dir, "shell-identity.txt"),
+			"TERM=xterm-yen\nTERMINFO=<bundle>\n",
+		);
+		const kv = keyValues(
+			spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" }).stdout,
+		);
+		expect(kv.get("shell_recorded")).toBe("yes");
+		expect(kv.get("shell_env_names")).toBe("HOME,TERM,");
+		expect(kv.get("shell_id_TERM")).toBe("xterm-yen");
+		expect(kv.get("shell_id_TERMINFO")).toBe("<bundle>");
+	});
+
+	test("shell facts are read from a complete watch", () => {
+		if (!OFF) throw new Error("no off probe");
+		const facts = shellFactsOf(goodWatched(), home("0"), OFF);
+		expect(facts.sessions).toEqual({ probe: "off", value: "0" });
+		expect(facts.shell.environment_names).toEqual([
+			"COLORTERM",
+			"HOME",
+			"TERM",
+			"TERMINFO",
+			"TERM_PROGRAM",
+		]);
+		expect(facts.shell.identity).toEqual({
+			COLORTERM: "truecolor",
+			TERM: "xterm-yen",
+			TERMINFO: "<bundle>",
+			TERM_PROGRAM: "yen",
+			TERM_PROGRAM_VERSION: "1.313",
+		});
+		expect([...SHELL_CONSTANTS, ...SHELL_PATHS].sort()).toEqual(
+			Object.keys(facts.shell.identity).sort(),
+		);
+	});
+
+	test("a watch that cannot back the shell facts is refused", () => {
+		if (!OFF || !ON) throw new Error("no shell probes");
+		const broken: [string, string, RegExp][] = [
+			["shell_recorded", "no", /recorded no shell facts/],
+			["shell_env_names", "", /no environment names/],
+			["shell_env_names", "HOME,a b,", /not a variable name/],
+			["shell_id_TERM", "", /TERM/],
+			["shell_id_TERM", "/Users/x/terminfo", /TERM/],
+			["shell_id_TERMINFO", "/Applications/YEN.app/x", /TERMINFO/],
+			["shell_id_TERMINFO", "", /TERMINFO/],
+		];
+		for (const [key, value, reason] of broken) {
+			const kv = goodWatched().set(key, value);
+			expect(() => shellFactsOf(kv, home("0"), OFF)).toThrow(reason);
+		}
+		expect(() => shellFactsOf(goodWatched(), home("1"), OFF)).toThrow(
+			/sessions preference/,
+		);
+		expect(() => shellFactsOf(goodWatched(), home("0"), ON)).toThrow(
+			/sessions preference/,
+		);
+		const notBoolean = home("1").set("sessions_type", "string");
+		expect(() => shellFactsOf(goodWatched(), notBoolean, ON)).toThrow(
+			/sessions preference/,
+		);
+	});
+});
+
+const CAPTURE: CaptureShell = {
+	environment_names: ["COLORTERM", "HOME", "P1_OUT", "TERM", "TERMINFO"],
+	identity: {
+		COLORTERM: "truecolor",
+		TERM: "xterm-yen",
+		TERMINFO: "<verify-copy>/Contents/Resources/terminfo",
+		TERM_PROGRAM: "yen",
+		TERM_PROGRAM_VERSION: "1.313",
+	},
+};
+
+const CAUSES = [
+	{
+		name: "P1_OUT",
+		side: "capture" as const,
+		sessions: "both" as const,
+		cause: "the capture harness",
+	},
+	{
+		name: "ZMX_SESSION",
+		side: "guest" as const,
+		sessions: "on" as const,
+		cause: "zmx",
+	},
+];
+
+function probeOf(id: string, sessions: boolean, names: string[]): ShellProbe {
+	return {
+		id,
+		path: `rebuild/guest/probes/${id}.json`,
+		probe: sessions ? "app-shell-on" : "app-shell-off",
+		source: "release",
+		version: "1.313",
+		sessions,
+		shell: {
+			environment_names: names,
+			identity: {
+				COLORTERM: "truecolor",
+				TERM: "xterm-yen",
+				TERMINFO: "<bundle>",
+				TERM_PROGRAM: "yen",
+				TERM_PROGRAM_VERSION: "1.313",
+			},
+		},
+	};
+}
+
+const goodProbes = () => [
+	probeOf("p-off", false, ["COLORTERM", "HOME", "TERM", "TERMINFO"]),
+	probeOf("p-on", true, [
+		"COLORTERM",
+		"HOME",
+		"TERM",
+		"TERMINFO",
+		"ZMX_SESSION",
+	]),
+];
+
+describe("shell backing", () => {
+	test("both sessions settings with the capture's identity and explained differences back the fact", () => {
+		const r = shellBacking(goodProbes(), CAPTURE, CAUSES);
+		expect(r.findings).toEqual([]);
+		expect(r.fact.backed).toBe(true);
+		expect(r.fact.runs).toEqual(["p-off", "p-on"]);
+		expect(r.comparison).toHaveLength(2);
+	});
+
+	test("one sessions setting alone leaves the fact unbacked", () => {
+		const [off] = goodProbes();
+		if (!off) throw new Error("no probe");
+		const r = shellBacking([off], CAPTURE, CAUSES.slice(0, 1));
+		expect(r.fact.backed).toBe(false);
+		expect(r.fact.still_needs).toMatch(/sessions on/);
+		expect(shellBacking([], CAPTURE, []).fact.backed).toBe(false);
+	});
+
+	test("a shell probe record without shell facts is a finding", () => {
+		const probes = goodProbes();
+		(probes[0] as ShellProbe).shell = null;
+		const r = shellBacking(probes, CAPTURE, CAUSES);
+		expect(r.fact.backed).toBe(false);
+		expect(r.findings.join("\n")).toMatch(/p-off.*no shell facts/);
+	});
+
+	test("an identity that differs from the capture is a finding", () => {
+		for (const [key, value] of [
+			["TERM", "xterm-256color"],
+			["TERM_PROGRAM_VERSION", "1.312"],
+			["TERMINFO", "<home>"],
+		] as const) {
+			const probes = goodProbes();
+			const shell = (probes[1] as ShellProbe).shell;
+			if (!shell) throw new Error("no shell");
+			shell.identity[key] = value;
+			const r = shellBacking(probes, CAPTURE, CAUSES);
+			expect(r.fact.backed).toBe(false);
+			expect(r.findings.join("\n")).toMatch(new RegExp(`p-on.*${key}`));
+		}
+	});
+
+	test("a name difference without a cause, and a cause that explains nothing, are findings", () => {
+		const extra = goodProbes();
+		(extra[0] as ShellProbe).shell?.environment_names.push("SURPRISE");
+		const r1 = shellBacking(extra, CAPTURE, CAUSES);
+		expect(r1.fact.backed).toBe(false);
+		expect(r1.findings.join("\n")).toMatch(/SURPRISE.*no cause/);
+		const missing = goodProbes();
+		const offShell = (missing[0] as ShellProbe).shell;
+		if (!offShell) throw new Error("no shell");
+		offShell.environment_names = offShell.environment_names.filter(
+			(n) => n !== "HOME",
+		);
+		expect(shellBacking(missing, CAPTURE, CAUSES).findings.join("\n")).toMatch(
+			/HOME.*no cause/,
+		);
+		const stale = [
+			...CAUSES,
+			{
+				name: "NEVER",
+				side: "guest" as const,
+				sessions: "both" as const,
+				cause: "x",
+			},
+		];
+		expect(
+			shellBacking(goodProbes(), CAPTURE, stale).findings.join("\n"),
+		).toMatch(/NEVER.*explains no difference/);
+	});
+
+	test("a cause for sessions on does not explain the same name with sessions off", () => {
+		const probes = goodProbes();
+		(probes[0] as ShellProbe).shell?.environment_names.push("ZMX_SESSION");
+		const r = shellBacking(probes, CAPTURE, CAUSES);
+		expect(r.findings.join("\n")).toMatch(/p-off.*ZMX_SESSION.*no cause/);
+	});
+
+	test("every committed cause names a variable and says why", () => {
+		for (const c of NAME_CAUSES) {
+			expect(c.name).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
+			expect(c.cause.length).toBeGreaterThan(10);
+		}
+	});
+});
