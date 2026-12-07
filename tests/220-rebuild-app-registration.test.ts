@@ -192,6 +192,90 @@ for (const script of SCRIPTS) {
 	});
 }
 
+/**
+ * Problems when a function deletes a build folder before the records under
+ * it are removed: each `remove` call needs one of `guards` earlier in the
+ * same function, or the records outlive the folder.
+ */
+function removalProblems(
+	source: string,
+	fn: string,
+	remove: string,
+	guards: string[],
+): string[] {
+	const body = new RegExp(
+		`\\nfunction ${fn}\\(\\): void \\{\\n([\\s\\S]*?)\\n\\}\\n`,
+	).exec(source)?.[1];
+	if (body === undefined) return [`no ${fn} function`];
+	const problems: string[] = [];
+	let at = body.indexOf(remove);
+	if (at < 0) problems.push(`${fn} has no ${remove}`);
+	while (at >= 0) {
+		const before = body.slice(0, at);
+		if (!guards.some((g) => before.includes(g)))
+			problems.push(
+				`${fn} deletes the folder before its records: line ${before.split("\n").length} of the function`,
+			);
+		at = body.indexOf(remove, at + 1);
+	}
+	return problems;
+}
+
+/** Each place a script deletes a folder that a build may have left records under. */
+const REMOVALS = [
+	{
+		file: "24-clean-root",
+		fn: "removeMode",
+		remove: "removeRoot(",
+		guards: ["unregisterUnder(root)"],
+	},
+	{
+		file: "82-budget-build",
+		fn: "main",
+		remove: "rmSync(root",
+		// The first deletion drops a root that a killed run left behind.
+		guards: ["unregisterUnder(root)"],
+	},
+];
+
+describe("a build folder is deleted only after its records", () => {
+	for (const r of REMOVALS) {
+		test(`${r.file} ${r.fn}`, () => {
+			const source = readFileSync(
+				join(import.meta.dir, "..", "scripts", "rebuild", `${r.file}.ts`),
+				"utf8",
+			);
+			expect(removalProblems(source, r.fn, r.remove, r.guards)).toEqual([]);
+		});
+	}
+
+	test("a deletion before the cleanup is caught", () => {
+		const fn = (body: string) => `\nfunction main(): void {\n${body}\n}\n`;
+		const guards = ["unregisterUnder(root)"];
+		expect(
+			removalProblems(
+				fn("\tunregisterUnder(root);\n\trmSync(root, {});"),
+				"main",
+				"rmSync(root",
+				guards,
+			),
+		).toEqual([]);
+		expect(
+			removalProblems(
+				fn("\trmSync(root, {});\n\tunregisterUnder(root);"),
+				"main",
+				"rmSync(root",
+				guards,
+			),
+		).toEqual([
+			"main deletes the folder before its records: line 1 of the function",
+		]);
+		expect(
+			removalProblems(fn("\treturn;"), "main", "rmSync(root", guards),
+		).toEqual(["main has no rmSync(root"]);
+	});
+});
+
 describe("each script's main builds only through its seam", () => {
 	for (const script of SCRIPTS) {
 		test(script.file, () => {
