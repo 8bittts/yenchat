@@ -1,0 +1,2531 @@
+{
+	"builds": [
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [],
+			"errors": 0,
+			"exit": 0,
+			"files": 0,
+			"findings": [],
+			"link_waits_for": null,
+			"marker": "** BUILD SUCCEEDED **",
+			"steps": [],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 0,
+			"warnings": 1
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [],
+			"errors": 0,
+			"exit": 0,
+			"files": 2,
+			"findings": [],
+			"link_waits_for": null,
+			"marker": "** BUILD SUCCEEDED **",
+			"steps": [
+				"ADM-L00.project.macos-engine-bridge"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 1,
+			"warnings": 1
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [],
+			"errors": 0,
+			"exit": 0,
+			"files": 3,
+			"findings": [],
+			"link_waits_for": null,
+			"marker": "** BUILD SUCCEEDED **",
+			"steps": [
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 2,
+			"warnings": 1
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [],
+			"errors": 0,
+			"exit": 0,
+			"files": 11,
+			"findings": [],
+			"link_waits_for": null,
+			"marker": "** BUILD SUCCEEDED **",
+			"steps": [
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 3,
+			"warnings": 1
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [],
+			"errors": 0,
+			"exit": 0,
+			"files": 13,
+			"findings": [],
+			"link_waits_for": null,
+			"marker": "** BUILD SUCCEEDED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 0,
+					"expected": 0,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 4,
+			"warnings": 1
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 68,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 2,
+					"expected": 2,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 48,
+					"expected": 48,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 5,
+			"warnings": 5
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 69,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 2,
+					"expected": 2,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 49,
+					"expected": 49,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 6,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 75,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 2,
+					"expected": 2,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 55,
+					"expected": 55,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 7,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 88,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 56,
+					"expected": 56,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 8,
+			"warnings": 5
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 92,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 59,
+					"expected": 59,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 9,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 94,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 60,
+					"expected": 60,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 10,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 95,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 61,
+					"expected": 61,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 11,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 103,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 68,
+					"expected": 68,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 12,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 110,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 74,
+					"expected": 74,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 13,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 111,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 75,
+					"expected": 75,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 14,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 114,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 76,
+					"expected": 76,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 15,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 124,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 86,
+					"expected": 86,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 16,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 179,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 3,
+					"expected": 3,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 86,
+					"expected": 86,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 17,
+			"warnings": 2
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 186,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 5,
+					"expected": 5,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 93,
+					"expected": 93,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 18,
+			"warnings": 5
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 188,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 5,
+					"expected": 5,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 94,
+					"expected": 94,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 19,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 198,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 6,
+					"expected": 6,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 103,
+					"expected": 103,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 20,
+			"warnings": 5
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 200,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 6,
+					"expected": 6,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 105,
+					"expected": 105,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 21,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 208,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 6,
+					"expected": 6,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 111,
+					"expected": 111,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 22,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 209,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 6,
+					"expected": 6,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 112,
+					"expected": 112,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 23,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 218,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 6,
+					"expected": 6,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 121,
+					"expected": 121,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 24,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 223,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 124,
+					"expected": 124,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 25,
+			"warnings": 5
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 224,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 125,
+					"expected": 125,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 26,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 226,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 127,
+					"expected": 127,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 27,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 227,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 128,
+					"expected": 128,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 28,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 229,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 129,
+					"expected": 129,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 29,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 230,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 130,
+					"expected": 130,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 30,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 231,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 131,
+					"expected": 131,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 31,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 235,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 135,
+					"expected": 135,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 32,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 236,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 136,
+					"expected": 136,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 33,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 237,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 137,
+					"expected": 137,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 34,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 241,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 140,
+					"expected": 140,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 35,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 243,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 142,
+					"expected": 142,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 36,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 247,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 146,
+					"expected": 146,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 37,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 249,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 148,
+					"expected": 148,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 38,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 250,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 149,
+					"expected": 149,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 39,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 254,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 153,
+					"expected": 153,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 40,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 255,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 154,
+					"expected": 154,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 41,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 256,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper",
+				"ADM-L05.YEN.macos-token-usage"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 155,
+					"expected": 155,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 42,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 257,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper",
+				"ADM-L05.YEN.macos-token-usage",
+				"ADM-L05.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 156,
+					"expected": 156,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 43,
+			"warnings": 4
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 257,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper",
+				"ADM-L05.YEN.macos-token-usage",
+				"ADM-L05.YEN.macos-wallpaper",
+				"ADM-L06.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 156,
+					"expected": 156,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 44,
+			"warnings": 2
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 257,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper",
+				"ADM-L05.YEN.macos-token-usage",
+				"ADM-L05.YEN.macos-wallpaper",
+				"ADM-L06.YEN.macos-wallpaper",
+				"ADM-L07.YEN.macos-wallpaper"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 156,
+					"expected": 156,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 45,
+			"warnings": 2
+		},
+		{
+			"action": "build",
+			"configuration": "Debug",
+			"error_lines": [
+				"<repo>/yen-app/YEN.xcodeproj: YEN: clang: error: linker command failed with exit code 1 (use -v to see invocation)"
+			],
+			"errors": 1,
+			"exit": 65,
+			"files": 258,
+			"findings": [],
+			"link_waits_for": "macos/Sources/App/main.swift",
+			"marker": "** BUILD FAILED **",
+			"steps": [
+				"ADM-L00.YEN.embedder-runtime",
+				"ADM-L00.YEN.macos-app-shell",
+				"ADM-L00.YEN.macos-browser",
+				"ADM-L00.YEN.macos-dictation",
+				"ADM-L00.YEN.macos-engine-bridge",
+				"ADM-L00.YEN.macos-git-review",
+				"ADM-L00.YEN.macos-intents-scripting",
+				"ADM-L00.YEN.macos-scratchpad",
+				"ADM-L00.YEN.macos-settings",
+				"ADM-L00.YEN.macos-terminal-windows",
+				"ADM-L00.YEN.macos-token-usage",
+				"ADM-L00.YEN.macos-update",
+				"ADM-L00.YEN.macos-wallpaper",
+				"ADM-L00.YEN.project-assets",
+				"ADM-L00.project.macos-engine-bridge",
+				"ADM-L00.project.native-tests",
+				"ADM-L00.project.project-assets",
+				"ADM-L01.YEN.macos-app-shell",
+				"ADM-L01.YEN.macos-browser",
+				"ADM-L01.YEN.macos-engine-bridge",
+				"ADM-L01.YEN.macos-git-review",
+				"ADM-L01.YEN.macos-terminal-windows",
+				"ADM-L01.YEN.macos-update",
+				"ADM-L01.YEN.macos-wallpaper",
+				"ADM-L02.YEN.macos-app-shell",
+				"ADM-L02.YEN.macos-browser",
+				"ADM-L02.YEN.macos-dictation",
+				"ADM-L02.YEN.macos-intents-scripting",
+				"ADM-L02.YEN.macos-scratchpad",
+				"ADM-L02.YEN.macos-terminal-windows",
+				"ADM-L02.YEN.macos-token-usage",
+				"ADM-L02.YEN.macos-wallpaper",
+				"ADM-L03.YEN.macos-app-shell",
+				"ADM-L03.YEN.macos-browser",
+				"ADM-L03.YEN.macos-dictation",
+				"ADM-L03.YEN.macos-settings",
+				"ADM-L03.YEN.macos-token-usage",
+				"ADM-L03.YEN.macos-wallpaper",
+				"ADM-L04.YEN.macos-dictation",
+				"ADM-L04.YEN.macos-token-usage",
+				"ADM-L04.YEN.macos-wallpaper",
+				"ADM-L05.YEN.macos-token-usage",
+				"ADM-L05.YEN.macos-wallpaper",
+				"ADM-L06.YEN.macos-wallpaper",
+				"ADM-L07.YEN.macos-wallpaper",
+				"ADM-L08.YEN.cycle-keybinding-layer"
+			],
+			"targets": {
+				"DockTilePlugin": {
+					"compiled": 7,
+					"expected": 7,
+					"extra": [],
+					"missing": []
+				},
+				"YEN": {
+					"compiled": 157,
+					"expected": 157,
+					"extra": [],
+					"missing": []
+				}
+			},
+			"through": 46,
+			"warnings": 4
+		}
+	]
+}

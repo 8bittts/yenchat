@@ -1,0 +1,419 @@
+// Build the tracked host at admission steps (`_docs/16-rebuild.md` →
+// Tracked host): for each `--through` order, render the project with the
+// files admitted so far, build it in scratch against the declared engine
+// artifact, read each target's compiled Swift file list from the build, and
+// record the receipt.
+//
+// Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
+//          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
+//          [--action build|build-for-testing] [--clean] [--record]
+//
+// Every build product, DerivedData folder, module cache, package checkout
+// and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
+// and TMPDIR. The engine artifact is verified before the first build and
+// only read. The committed project is restored after the last build.
+
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { canonicalJson } from "../lib/rebuild-data";
+import { type Loaded, lastOrder, loadPlan } from "./53-tracked-host";
+import {
+	DISK_FLOOR_KB,
+	DISK_WATCHDOG,
+	diskFreeKb,
+	mustSpawn,
+} from "./lib/budget-host";
+import { writeChecked } from "./lib/checked-write";
+import { requireGeneratedPath } from "./lib/generated-tree";
+import { argValue, REPO_ROOT } from "./lib/host";
+import {
+	ENGINE_FILE,
+	type EngineDecl,
+	engineFindings,
+	expectedSwift,
+	PBXPROJ,
+	REF_TREE,
+} from "./lib/tracked-host";
+import { renderProject } from "./lib/tracked-project";
+
+export const RECEIPTS_FILE = "rebuild/tracked/admission-builds.json";
+export const SWIFT_TARGETS = [
+	"YEN",
+	"DockTilePlugin",
+	"YENTests",
+	"YENUITests",
+];
+
+/** Space a build needs above the shared floor before it starts. */
+const BUILD_MARGIN_KB = 6 * 1024 * 1024;
+
+export interface TargetResult {
+	expected: number;
+	compiled: number;
+	missing: string[];
+	extra: string[];
+}
+
+export interface Receipt {
+	through: number;
+	configuration: string;
+	action: string;
+	steps: string[];
+	files: number;
+	exit: number;
+	marker: string | null;
+	targets: Record<string, TargetResult>;
+	warnings: number;
+	errors: number;
+	error_lines: string[];
+	/** Set when the app compiled but cannot link yet because its entry point is not admitted. */
+	link_waits_for: string | null;
+	findings: string[];
+}
+
+export const ENTRY_POINT = "macos/Sources/App/main.swift";
+
+/** Symbols the linker reported undefined. */
+export function undefinedSymbols(log: string): string[] {
+	const out = new Set<string>();
+	let inBlock = false;
+	for (const line of log.split("\n")) {
+		if (line.startsWith("Undefined symbols for architecture")) inBlock = true;
+		else if (inBlock && /^ {2}"(.+)", referenced from:/.test(line))
+			out.add(
+				(
+					/^ {2}"(.+)", referenced from:/.exec(line) as RegExpExecArray
+				)[1] as string,
+			);
+		else if (inBlock && !line.startsWith(" ")) inBlock = false;
+	}
+	return [...out].sort();
+}
+
+/** Targets an action builds: plain `build` of the scheme builds the app and its plug-in only. */
+export function builtTargets(action: string): string[] {
+	return action === "build" ? ["YEN", "DockTilePlugin"] : SWIFT_TARGETS;
+}
+
+/** The build environment: scratch HOME, TMPDIR and caches, no operator variables. */
+export function buildEnv(work: string): NodeJS.ProcessEnv {
+	const home = join(work, "home");
+	const tmp = join(work, "tmp");
+	mkdirSync(home, { recursive: true });
+	mkdirSync(tmp, { recursive: true });
+	return {
+		NODE_ENV: "production",
+		HOME: home,
+		CFFIXED_USER_HOME: home,
+		TMPDIR: `${tmp}/`,
+		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+		LANG: "en_US.UTF-8",
+	};
+}
+
+export function xcodebuildArgs(
+	work: string,
+	config: string,
+	action: string,
+): string[] {
+	return [
+		"-project",
+		join(REPO_ROOT, "yen-app/YEN.xcodeproj"),
+		"-scheme",
+		"YEN",
+		"-configuration",
+		config,
+		"-destination",
+		"platform=macOS,arch=arm64",
+		"-derivedDataPath",
+		join(work, "dd"),
+		"-clonedSourcePackagesDirPath",
+		join(work, "spm"),
+		"-packageCachePath",
+		join(work, "spm-cache"),
+		"-onlyUsePackageVersionsFromResolvedFile",
+		"COMPILER_INDEX_STORE_ENABLE=NO",
+		action,
+	];
+}
+
+/** Each target's compiled Swift files, as generated-tree paths through the plan. */
+export function compiledSwift(
+	work: string,
+	config: string,
+	loaded: Loaded,
+	root = REPO_ROOT,
+): Map<string, string[]> {
+	const byHost = new Map(
+		loaded.plan.filter((f) => f.host).map((f) => [f.host as string, f.path]),
+	);
+	const out = new Map<string, string[]>();
+	for (const target of SWIFT_TARGETS) {
+		const list = join(
+			work,
+			`dd/Build/Intermediates.noindex/YEN.build/${config}/${target}.build/Objects-normal/arm64/${target}.SwiftFileList`,
+		);
+		if (!existsSync(list)) continue;
+		const paths = readFileSync(list, "utf8")
+			.split("\n")
+			.filter(Boolean)
+			.map((line) => {
+				const rel = relative(root, line.replace(/\\ /g, " "));
+				return (
+					byHost.get(rel) ??
+					`unplanned:${rel.startsWith("..") ? "outside-repository" : rel}`
+				);
+			});
+		out.set(target, paths.sort());
+	}
+	return out;
+}
+
+/** Compare compiled with expected Swift lists; a target with admitted files and nothing compiled fails. */
+export function targetFindings(
+	expected: Map<string, string[]>,
+	compiled: Map<string, string[]>,
+	targets: string[] = SWIFT_TARGETS,
+): { results: Record<string, TargetResult>; findings: string[] } {
+	const results: Record<string, TargetResult> = {};
+	const findings: string[] = [];
+	for (const target of targets) {
+		const want = expected.get(target) ?? [];
+		const have = compiled.get(target) ?? [];
+		const missing = want.filter((p) => !have.includes(p));
+		const extra = have.filter((p) => !want.includes(p));
+		results[target] = {
+			expected: want.length,
+			compiled: have.length,
+			missing,
+			extra,
+		};
+		if (want.length > 0 && have.length === 0)
+			findings.push(
+				`${target}: compiled zero sources with ${want.length} admitted`,
+			);
+		else if (missing.length > 0 || extra.length > 0)
+			findings.push(
+				`${target}: compiled list differs (missing ${missing.length}, extra ${extra.length})`,
+			);
+	}
+	return { results, findings };
+}
+
+/** Error and warning lines of a build log with machine paths removed. */
+export function diagnostics(
+	log: string,
+	work: string,
+): { warnings: number; errors: number; lines: string[] } {
+	const clean = (l: string) =>
+		l.split(REPO_ROOT).join("<repo>").split(work).join("<work>").trim();
+	const warn = new Set<string>();
+	const err = new Set<string>();
+	for (const l of log.split("\n")) {
+		if (/\berror: /.test(l)) err.add(clean(l));
+		else if (/\bwarning: /.test(l)) warn.add(clean(l));
+	}
+	return {
+		warnings: warn.size,
+		errors: err.size,
+		lines: [...err].sort().slice(0, 40),
+	};
+}
+
+function marker(log: string): string | null {
+	const m = /\*\* (?:TEST )?BUILD (?:SUCCEEDED|FAILED) \*\*/.exec(log);
+	return m ? m[0] : null;
+}
+
+function preflight(work: string, loaded: Loaded): void {
+	if (resolve(work).startsWith(`${REPO_ROOT}/`))
+		throw new Error("--work must lie outside the repository");
+	requireGeneratedPath(
+		join(REPO_ROOT, REF_TREE),
+		"54-tracked-build",
+		"rebuild the generated tree with /update-yen",
+	);
+	const decl = JSON.parse(
+		readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	const engine = engineFindings(REPO_ROOT, decl);
+	if (engine.length > 0)
+		throw new Error(`engine artifact refused: ${engine.join("; ")}`);
+	if (loaded.plan.length === 0) throw new Error("the admission plan is empty");
+}
+
+function buildOne(
+	work: string,
+	loaded: Loaded,
+	through: number,
+	config: string,
+	action: string,
+): Receipt {
+	const free = diskFreeKb(work);
+	if (free < DISK_FLOOR_KB + BUILD_MARGIN_KB)
+		throw new Error(
+			`disk: ${Math.round(free / 1048576)} GiB free, below the floor plus the build margin`,
+		);
+	writeFileSync(
+		join(REPO_ROOT, PBXPROJ),
+		renderProject(loaded.model, loaded.plan, through),
+	);
+	const log = join(work, "logs", `${config}-${action}-${through}.log`);
+	mkdirSync(dirname(log), { recursive: true });
+	const r = mustSpawn(
+		"/bin/bash",
+		[
+			"-c",
+			DISK_WATCHDOG,
+			"watchdog",
+			String(DISK_FLOOR_KB),
+			"/usr/bin/xcodebuild",
+			...xcodebuildArgs(work, config, action),
+		],
+		{ cwd: work, env: buildEnv(work) },
+	);
+	const text = `${r.stdout}\n${r.stderr}`;
+	writeFileSync(log, text);
+	const { results, findings } = targetFindings(
+		expectedSwift(loaded.plan, through),
+		compiledSwift(work, config, loaded),
+		builtTargets(action),
+	);
+	const d = diagnostics(text, work);
+	const m = marker(text);
+	const entry = loaded.plan.find((f) => f.path === ENTRY_POINT);
+	const waits =
+		r.status !== 0 &&
+		entry !== undefined &&
+		entry.order > through &&
+		undefinedSymbols(text).join(",") === "_main" &&
+		d.lines.every((l) => /linker command failed/.test(l));
+	if (r.status !== 0 && !waits)
+		findings.unshift(`xcodebuild exited ${r.status}`);
+	if (!m?.includes("SUCCEEDED") && !waits)
+		findings.unshift("no success marker");
+	return {
+		through,
+		configuration: config,
+		action,
+		steps: loaded.admission
+			.filter((a) => a.order <= through)
+			.map((a) => a.id)
+			.sort(),
+		files: loaded.plan.filter((f) => f.order <= through).length,
+		exit: r.status ?? -1,
+		marker: m,
+		targets: results,
+		warnings: d.warnings,
+		errors: d.errors,
+		error_lines: d.lines,
+		link_waits_for: waits ? ENTRY_POINT : null,
+		findings,
+	};
+}
+
+function throughList(loaded: Loaded): number[] {
+	const raw = argValue("--through");
+	if (!raw) throw new Error("--through <order>[,<order>...|all] is required");
+	if (raw === "all") return [lastOrder(loaded.admission)];
+	return raw.split(",").map((s) => {
+		const n = Number(s);
+		if (!Number.isInteger(n) || n < 0)
+			throw new Error(`--through: ${s} is not an admission order`);
+		return n;
+	});
+}
+
+function record(receipts: Receipt[]): void {
+	const path = join(REPO_ROOT, RECEIPTS_FILE);
+	const prior = existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as { builds: Receipt[] }).builds
+		: [];
+	const key = (r: Receipt) => `${r.configuration}|${r.action}|${r.through}`;
+	const merged = new Map(prior.map((r) => [key(r), r]));
+	for (const r of receipts) merged.set(key(r), r);
+	const builds = [...merged.values()].sort((a, b) =>
+		key(a).localeCompare(key(b), "en", { numeric: true }),
+	);
+	writeChecked(RECEIPTS_FILE, canonicalJson({ builds }));
+}
+
+/** The file that marks a work folder as this script's own. */
+export const WORK_MARKER = ".tracked-build-work";
+
+/**
+ * Remove the work folder's DerivedData, only when the folder is provably this
+ * script's: outside the repository, not a symbolic link, holding the marker.
+ */
+export function cleanDerivedData(work: string): void {
+	const dd = join(work, "dd");
+	if (resolve(work).startsWith(`${REPO_ROOT}/`))
+		throw new Error("refusing to clean inside the repository");
+	if (lstatSync(work).isSymbolicLink() || !existsSync(join(work, WORK_MARKER)))
+		throw new Error(`refusing to clean ${work}: not a marked work folder`);
+	if (existsSync(dd)) {
+		if (lstatSync(dd).isSymbolicLink())
+			throw new Error("refusing to clean a symbolic link");
+		rmSync(dd, { recursive: true });
+	}
+}
+
+/** Create and mark the work folder; refuse a symbolic link. */
+function prepareWork(): string {
+	const work = argValue("--work");
+	if (!work) throw new Error("--work <scratch folder> is required");
+	mkdirSync(work, { recursive: true });
+	if (lstatSync(work).isSymbolicLink())
+		throw new Error("--work must not be a symbolic link");
+	if (!existsSync(join(work, WORK_MARKER)))
+		writeFileSync(join(work, WORK_MARKER), "54-tracked-build\n");
+	if (process.argv.includes("--clean")) cleanDerivedData(work);
+	return work;
+}
+
+function printReceipt(r: Receipt, config: string, action: string): void {
+	for (const f of r.findings)
+		console.log(`FAIL|tracked-build|${config}|${r.through}|${f}`);
+	const targets = Object.entries(r.targets)
+		.map(([t, x]) => `${t}=${x.compiled}/${x.expected}`)
+		.join(" ");
+	const wait = r.link_waits_for ? " link-waits-for-entry-point" : "";
+	console.log(
+		`${r.findings.length === 0 ? "RAN" : "FAIL"}|tracked-build|${config} ${action} through=${r.through} files=${r.files} marker=${r.marker ?? "none"}${wait} errors=${r.errors} ${targets}`,
+	);
+}
+
+function main(): void {
+	const work = prepareWork();
+	const config = argValue("--config") ?? "Debug";
+	const action = argValue("--action") ?? "build-for-testing";
+	const loaded = loadPlan(REPO_ROOT);
+	preflight(work, loaded);
+	const committed = renderProject(
+		loaded.model,
+		loaded.plan,
+		lastOrder(loaded.admission),
+	);
+	const receipts: Receipt[] = [];
+	try {
+		for (const through of throughList(loaded)) {
+			const r = buildOne(work, loaded, through, config, action);
+			receipts.push(r);
+			printReceipt(r, config, action);
+			if (r.findings.length > 0) break;
+		}
+	} finally {
+		writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
+	}
+	if (process.argv.includes("--record")) record(receipts);
+	if (receipts.some((r) => r.findings.length > 0)) process.exit(1);
+}
+
+if (import.meta.main) main();
