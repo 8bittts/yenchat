@@ -1,0 +1,24 @@
+{
+	"differences": [
+		{
+			"cause": "The bundle driver writes the short commit of the checkout it runs in (scripts/lib/bundle-resource-phases/02-cli-resources.sh, get_git_commit); the reference bundle was built at an earlier commit than the host, so the values differ whenever the two commits do.",
+			"key": "plist:Contents/Info.plist#YENCommit"
+		},
+		{
+			"cause": "Same Swift file set as the reference (56 --check), but the compiler reads it in another order: Xcode lists a synchronized group's files in folder order, and the host's folders differ from the generated tree's. Whole-module optimization emits code in input order, so the bytes and UUID differ; that order is the only cause is unverified.",
+			"key": "content:Contents/MacOS/yen"
+		},
+		{
+			"cause": "Same Swift file set as the reference (56 --check), but the compiler reads it in another order (ColorizedYENIcon.swift first in the host, fourth in the reference); the text section has the same size and the bytes and UUID differ. That order is the only cause is unverified.",
+			"key": "content:Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+		},
+		{
+			"cause": "The notices source yen-terminal/customizations/notices/ThirdPartyComponents.txt changed after the commit the reference bundle was built at; the host copies the current file.",
+			"key": "content:Contents/Resources/Notices/ThirdPartyComponents.txt"
+		},
+		{
+			"cause": "The driver copies public/stable/version.json, whose sha256 field the release filled after the commit the reference bundle was built at; the reference copy has an empty sha256.",
+			"key": "content:Contents/Resources/yen/version.json"
+		}
+	]
+}

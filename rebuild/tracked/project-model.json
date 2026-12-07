@@ -117,6 +117,12 @@
 		"scripts": [
 			{
 				"after": "Copy DockTilePlugin",
+				"edits": [
+					"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YEN.icns",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/locale",
+					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yen"
+				],
 				"name": "Bundle YEN resources",
 				"outputs": [
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Notices",
@@ -127,7 +133,7 @@
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/lib",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yazi-config"
 				],
-				"reason": "The reference runs yen-terminal/customizations/bundle-yen-resources.sh on the built app after xcodebuild; the host runs the same driver as the last phase before signing, through a view of declared inputs. It runs every build because the driver edits Info.plist, YEN.icns and the locale and yen folders in place, which other tasks produce, so Xcode cannot list them as this phase's outputs.",
+				"reason": "The reference runs yen-terminal/customizations/bundle-yen-resources.sh on the built app after xcodebuild; the host runs the same driver as the last phase before signing, through a view of declared inputs. It edits Info.plist, YEN.icns and the locale and yen folders in place, which other tasks of the target write, so it declares them as inputs to run after those tasks and runs every build, because Xcode refuses a second producer of one output.",
 				"target": "YEN",
 				"view": [
 					{
@@ -238,20 +244,6 @@
 			"reason": "The host keeps each inherited file at one path, under yen-app/inherited/, and the project lives in yen-app/.",
 			"reference": "YENReleaseLocal.entitlements",
 			"scope": "YEN"
-		}
-	],
-	"comparison_exceptions": [
-		{
-			"cause": "Only a __swift_FORCE_LOAD_$_swiftCoreAudio reference binds it: whole-module compilation gives every reference object the imports of GeneratedAssetSymbols.swift (SwiftUI), and no host object carries that reference while the asset catalog is deferred.",
-			"key": "library-only-reference:DockTilePlugin.plugin:/usr/lib/swift/libswiftCoreAudio.dylib"
-		},
-		{
-			"cause": "Xcode generates GeneratedAssetSymbols.swift from an asset catalog; the host defers the catalogs to the build-responsibilities slice, so the file is absent until they are admitted.",
-			"key": "swift-only-reference:DockTilePlugin:macos/build/YEN.build/ReleaseLocal/DockTilePlugin.build/DerivedSources/GeneratedAssetSymbols.swift"
-		},
-		{
-			"cause": "Xcode generates GeneratedAssetSymbols.swift from an asset catalog; the host defers the catalogs to the build-responsibilities slice, so the file is absent until they are admitted.",
-			"key": "swift-only-reference:YEN:macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
 		}
 	],
 	"removed_phases": [

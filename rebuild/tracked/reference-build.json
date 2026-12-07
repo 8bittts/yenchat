@@ -110,6 +110,7 @@
 	},
 	"compiled": {
 		"DockTilePlugin": [
+			"derived:GeneratedAssetSymbols.swift",
 			"macos/Sources/Features/Custom App Icon/AppIcon.swift",
 			"macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift",
 			"macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
@@ -119,10 +120,10 @@
 			"macos/Sources/Helpers/Extensions/OSColor+Extension.swift",
 			"macos/Sources/Helpers/Extensions/OSPasteboard+Extension.swift",
 			"macos/Sources/YEN/Ghostty.ConfigTypes.swift",
-			"macos/Sources/YEN/GhosttyPackageMeta.swift",
-			"macos/build/YEN.build/ReleaseLocal/DockTilePlugin.build/DerivedSources/GeneratedAssetSymbols.swift"
+			"macos/Sources/YEN/GhosttyPackageMeta.swift"
 		],
 		"YEN": [
+			"derived:GeneratedAssetSymbols.swift",
 			"macos/Sources/App/AppDelegate+Build.swift",
 			"macos/Sources/App/AppDelegate+FileBrowser.swift",
 			"macos/Sources/App/AppDelegate+Ghostty.swift",
@@ -522,8 +523,7 @@
 			"macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift",
 			"macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
-			"macos/Sources/YEN/YENCustomNotifications.swift",
-			"macos/build/YEN.build/ReleaseLocal/YEN.build/DerivedSources/GeneratedAssetSymbols.swift"
+			"macos/Sources/YEN/YENCustomNotifications.swift"
 		]
 	},
 	"configuration": "ReleaseLocal"

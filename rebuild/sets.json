@@ -1569,6 +1569,29 @@
 			"id_prefix": "VTP",
 			"kind": "record",
 			"name": "vt-pane-wiring"
+		},
+		{
+			"description": "One row per path of the tracked host's ReleaseLocal bundle or the reference bundle: how the two compare (equal, equal under a named rule, or a recorded difference with its cause), its BND row, and the host mechanism that produces it (scripts/rebuild/57-host-bundle.ts).",
+			"enums": {
+				"result": [
+					"difference",
+					"equal",
+					"rule"
+				]
+			},
+			"fields": [
+				"bnd",
+				"causes",
+				"host_mechanism",
+				"path",
+				"producer",
+				"result",
+				"rule"
+			],
+			"file": "rows/host-bundle.jsonl",
+			"id_prefix": "HBN",
+			"kind": "record",
+			"name": "host-bundle"
 		}
 	]
 }

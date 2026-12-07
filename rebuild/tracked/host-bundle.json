@@ -1,0 +1,29 @@
+{
+	"by_result": {
+		"difference": 5,
+		"equal": 455,
+		"rule": 24
+	},
+	"by_rule": {
+		"app-intents-order": 1,
+		"asset-catalog-time": 1,
+		"macho-signature": 16,
+		"signature": 6
+	},
+	"differences": 5,
+	"host_paths": 484,
+	"reference_paths": 484,
+	"required_resources": {
+		"copy_status": 1,
+		"host_status": 0,
+		"removed_class": "terminfo"
+	},
+	"rows": 484,
+	"rows_sha256": "fb6bf51d99165909e5997adb03bdebf962537fe61a5849aea4b4567eda26be6e",
+	"rules": {
+		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
+		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
+		"macho-signature": "A Mach-O file is compared by the digest of a copy with its signature removed (`codesign --remove-signature`) and each slice's __LINKEDIT vmsize zeroed, because the removal keeps the size the removed signature needed.",
+		"signature": "A code signature's CodeResources differs with every signing; both bundles must hold it, and only its presence is compared."
+	}
+}
