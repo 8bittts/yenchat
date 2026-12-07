@@ -14,7 +14,10 @@ import {
 	ALIGN_DOCS,
 	CITES,
 	docFindings,
+	headingAnchors,
+	namedPaths,
 	OWNER_DOC,
+	shipClaims,
 } from "../scripts/rebuild/lib/host-exit-docs";
 
 const root = join(import.meta.dir, "..");
@@ -106,6 +109,76 @@ describe("a citing sentence that is gone fails", () => {
 		const texts: Record<string, string | undefined> = committedTexts();
 		texts[QUALITY] = undefined;
 		expect(findingsOf(texts).some((x) => x.includes(QUALITY))).toBe(true);
+		expect(findingsOf(texts)).toContain(`${QUALITY}: missing`);
+	});
+
+	test("a citing sentence that keeps its words and loses its link fails", () => {
+		const texts = broken(INFRA, " ([Engine](16-rebuild.md#engine))", "");
+		expect(
+			findingsOf(texts).some((x) => x.includes(INFRA) && x.includes("#engine")),
+		).toBe(true);
+	});
+
+	test("docs with no link and no path fail instead of passing on nothing", () => {
+		const texts = committedTexts();
+		for (const doc of ALIGN_DOCS) texts[doc] = "No link and no path.\n";
+		const findings = findingsOf(texts);
+		expect(findings).toContain("no link into the owner doc was read");
+		expect(findings).toContain("no named path was read");
+	});
+});
+
+describe("heading anchors and named paths", () => {
+	test("a heading in a code fence is no anchor, a repeat is numbered, punctuation drops", () => {
+		expect([
+			...headingAnchors("```\n# Not a heading\n```\n# Real one (v2)!\n"),
+		]).toEqual(["real-one-v2"]);
+		expect([...headingAnchors("# Layout\n## Layout\n### Layout\n")]).toEqual([
+			"layout",
+			"layout-1",
+			"layout-2",
+		]);
+	});
+
+	test("a placeholder or a glob in code is not a named path", () => {
+		expect(
+			namedPaths(
+				"_docs/x.md",
+				"`scripts/rebuild/<nn>-x.ts`, `rebuild/rows/*.jsonl` and `rebuild/sets.json`",
+			),
+		).toEqual(["rebuild/sets.json"]);
+	});
+});
+
+describe("a cited anchor that names more than one heading fails", () => {
+	test("a second heading of the same text makes its cites ambiguous", () => {
+		const texts = committedTexts();
+		texts[OWNER_DOC] = `${texts[OWNER_DOC]}\n## Engine\n`;
+		const findings = findingsOf(texts);
+		expect(findings.length).toBeGreaterThan(0);
+		expect(
+			findings.every((x) =>
+				/cites 16-rebuild\.md#engine, a heading _docs\/16-rebuild\.md has more than once$/.test(
+					x,
+				),
+			),
+		).toBe(true);
+	});
+
+	test("a numbered anchor of a repeated heading is ambiguous too", () => {
+		const texts = committedTexts();
+		texts[OWNER_DOC] = `${texts[OWNER_DOC]}\n## Engine\n`;
+		texts[ARCH] = (texts[ARCH] ?? "").replace(
+			"16-rebuild.md#tracked-host)",
+			"16-rebuild.md#engine-1)",
+		);
+		expect(
+			findingsOf(texts).some((x) =>
+				x.includes(
+					"#engine-1, a heading _docs/16-rebuild.md has more than once",
+				),
+			),
+		).toBe(true);
 	});
 });
 
@@ -174,6 +247,12 @@ describe("a doc that states the tracked host ships fails", () => {
 		"`yen-app/` produces every public release.",
 		"Public releases are built from the tracked host, which is authoritative.",
 		"The release pipeline is retired; the tracked host is shipped to users.",
+		"The tracked host is the release pipeline.",
+		"Public releases come from the tracked host.",
+		"`yen-app/` builds the public release.",
+		"The tracked host builds every release.",
+		"The tracked host is the shipping line.",
+		"The tracked host replaces the release scripts.",
 	];
 	for (const claim of claims)
 		test(claim, () => {
@@ -189,6 +268,16 @@ describe("a doc that states the tracked host ships fails", () => {
 		texts[ARCH] =
 			`${texts[ARCH]}The tracked host does not ship; the release scripts produce every public release.\nThe tracked host never ships a release.\n`;
 		expect(findingsOf(texts)).toEqual([]);
+	});
+
+	test("a sentence that denies a release in other words passes", () => {
+		for (const line of [
+			"The tracked host builds rebuild candidates only and ships nothing.",
+			"The tracked host does not build a release.",
+			"Until cutover the tracked host produces no release.",
+			"The tracked host never replaces the release scripts.",
+		])
+			expect(shipClaims(line)).toEqual([]);
 	});
 });
 
