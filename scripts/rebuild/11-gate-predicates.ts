@@ -598,6 +598,16 @@ export const RULES: Rule[] = [
 		says: OPT_OUT_TS,
 		evidence: "executed",
 	},
+	{
+		id: "rebuild.68-linked-engines",
+		file: "scripts/rebuild/68-linked-engines.ts",
+		match: /requireGeneratedPath\(/,
+		behavior: "fails-unless-opt-out",
+		reason:
+			"requireGeneratedPath throws when the vendored zmx is absent, so the generator exits non-zero; under the opt-out it prints a SKIP line and the record lacks the zmx row, which `--check` reports stale.",
+		says: OPT_OUT_TS,
+		evidence: "executed",
+	},
 	...RELEASE_RULES,
 	{
 		id: "rebuild.root-compare-control-times",

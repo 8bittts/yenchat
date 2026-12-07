@@ -1,0 +1,25 @@
+{
+	"bundle": {
+		"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"macho_files": 18,
+		"macho_files_matching_manifest": 18,
+		"release": "1.313"
+	},
+	"direct_mode_problems": [
+		"Contents/MacOS/yen: internal-framework symbols in a direct build"
+	],
+	"markers": [
+		"stream_terminal",
+		"failed to restore compressed terminal page",
+		"kitty_keyboard_push",
+		"osc_hierarchical_context"
+	],
+	"reference_mode_problems": [],
+	"rows": 19,
+	"set_digest": "65da79c27caf7944f24f1ad7554bc452d80ef876902a7a977f9bd54b530adc21",
+	"surfaces": {
+		"embedder_functions": 92,
+		"released_functions": 214
+	},
+	"vendored_zmx_problems": []
+}
