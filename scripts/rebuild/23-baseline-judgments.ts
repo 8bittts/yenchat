@@ -9,7 +9,7 @@
 // - `adopt`: the port is a `_docs/todos.md` item marked `Decision: adopt`.
 // - `adopted`: the port shipped, so no backlog item remains.
 // - `opted-out`: `_docs/04-security.md` → Ghostty Feature Baseline has the
-//   row. Never set it without that table row.
+//   row, and `table` names its first cell; `tests/192` fails without it.
 // An `open` or `adopt` row needs its backlog line, and `tests/192` fails while
 // the two disagree.
 
@@ -47,6 +47,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"The operator already opted out: the `+action` tiers hide support and internal actions (04-security.md table).",
+		table: "`+show-config`, `+crash-report` and `+boo` as plain CLI actions",
 		decision: "opted-out",
 	},
 	{
@@ -59,6 +60,8 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"The operator already opted out: automation accepts only YEN's allowlist (04-security.md table).",
+		table:
+			"Every keybind action through AppleScript `perform action` and App Intents",
 		decision: "opted-out",
 	},
 	// Config defaults.
@@ -69,6 +72,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"YEN chose `both` deliberately and Settings can write `false`; Ghostty's value stays one config line away. The 04-security.md table records the opt-out.",
+		table: "`copy-on-select = primary` as the default",
 		decision: "opted-out",
 	},
 	{
@@ -78,6 +82,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"YEN's horizontal titlebar tabs are a designed surface; Ghostty's style stays available by config. The 04-security.md table records the opt-out.",
+		table: "`macos-titlebar-style = transparent` as the default",
 		decision: "opted-out",
 	},
 	{
@@ -96,6 +101,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Persistent sessions depend on restored windows; Ghostty's `default` stays available by config. The 04-security.md table records the opt-out.",
+		table: "`window-save-state = default` as the default",
 		decision: "opted-out",
 	},
 	// Config values the app ignores.
@@ -106,6 +112,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"YEN publishes one signed stable feed and no tip channel to switch to. The 04-security.md table records the opt-out.",
+		table: "`auto-update-channel`",
 		decision: "opted-out",
 	},
 	{
@@ -138,6 +145,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Push-to-talk dictation is a fixed YEN shortcut by design, and Ghostty binds nothing there. The 04-security.md table records the opt-out.",
+		table: "Option + Space unbound",
 		decision: "opted-out",
 	},
 	{
@@ -147,6 +155,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"A default Quick Terminal shortcut is documented YEN behavior and Ghostty ships none to conflict with. The 04-security.md table records the opt-out.",
+		table: "Control + Backtick unbound",
 		decision: "opted-out",
 	},
 	{
@@ -156,6 +165,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Agent CLIs rely on it today; 04-security.md already watches for first-class upstream behavior.",
+		table: "Encoded Shift + Return",
 		decision: "opted-out",
 	},
 	{
@@ -165,6 +175,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Ghostty binds nothing there, so YEN's layout shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
+		table: "Command + Option + digit unbound",
 		decision: "opted-out",
 	},
 	{
@@ -181,6 +192,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"The action keeps all three modes on a nearby key, and the Scratchpad needs a fixed key. The 04-security.md table records the opt-out.",
+		table: "Write Screen File on Command + Shift + J",
 		decision: "opted-out",
 	},
 	{
@@ -190,6 +202,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Settings is the macOS convention for that key, and the menu still opens the config file. The 04-security.md table records the opt-out.",
+		table: "Command + Comma opens the config file",
 		decision: "opted-out",
 	},
 	{
@@ -203,6 +216,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
+		table: "Command + Shift + B, O and S unbound",
 		decision: "opted-out",
 	},
 	// Menus.
@@ -230,6 +244,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Both paths stay one click away under clearer names. The 04-security.md table records the opt-out.",
+		table: "Preferences… menu label",
 		decision: "opted-out",
 	},
 	{
@@ -242,6 +257,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"A label change takes no feature away. The 04-security.md table records the opt-out.",
+		table: "Change Terminal Title and Quick Terminal menu labels",
 		decision: "opted-out",
 	},
 	{
@@ -251,6 +267,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"The YEN label says what the action does under Float on Top. The 04-security.md table records the opt-out.",
+		table: "Use as Default menu label",
 		decision: "opted-out",
 	},
 	{
@@ -260,6 +277,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"The intent is the same; the signed-app check confirms it raises every terminal window. The 04-security.md table records the opt-out.",
+		table: "AppKit's handler for Bring All to Front",
 		decision: "opted-out",
 	},
 	// Themes: one family.

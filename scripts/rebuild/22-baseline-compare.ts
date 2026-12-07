@@ -400,10 +400,25 @@ export function backlogFindings(markdown: string, gaps: Row[]): string[] {
 
 /** Each opted-out judgment names one row of the 04-security.md baseline table, and that row says `Opted out`. */
 export function optOutFindings(
-	_markdown: string,
-	_judgments: Judgment[],
+	markdown: string,
+	judgments: Judgment[],
 ): string[] {
-	return [];
+	const start = markdown.indexOf("\n### Ghostty Feature Baseline\n");
+	const section = start < 0 ? "" : markdown.slice(start + 1);
+	const end = section.indexOf("\n### ");
+	const lines = (end < 0 ? section : section.slice(0, end)).split("\n");
+	return judgments
+		.filter((j) => j.decision === "opted-out")
+		.flatMap((j) => {
+			if (!j.table)
+				return [`opt-out ${j.ids?.[0] ?? j.surface} names no table row`];
+			const n = lines.filter((l) =>
+				l.startsWith(`| ${j.table} | Opted out | `),
+			).length;
+			return n === 1
+				? []
+				: [`opt-out ${j.table} has ${n} rows in the baseline table`];
+		});
 }
 
 function readRows(path: string): Row[] {
