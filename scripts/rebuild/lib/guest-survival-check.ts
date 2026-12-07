@@ -605,6 +605,24 @@ function factRow(
 	};
 }
 
+/** Every finding of the survival records under `root`, and whether the committed rows are theirs. */
+export function checkFindings(
+	root: string,
+	forbid: string[],
+): { findings: string[]; files: SurvivalFile[]; rows: string } {
+	const pins = readPins(root);
+	const files = readSurvivalRecords(root);
+	const findings = [
+		...countFindings(files),
+		...files.flatMap((f) => recordFindings(f.path, f.text, pins, forbid)),
+	];
+	const rows = survivalRows(files);
+	const path = join(root, SURVIVAL_ROWS);
+	if (!existsSync(path) || readFileSync(path, "utf8") !== rows)
+		findings.push(`${SURVIVAL_ROWS} is stale`);
+	return { findings, files, rows };
+}
+
 /** One row per transition and fact (`session-survival`, SSV); a transition whose proof lacks a fact has a finding and no rows. */
 export function survivalRows(files: SurvivalFile[]): string {
 	return canonicalJsonl(

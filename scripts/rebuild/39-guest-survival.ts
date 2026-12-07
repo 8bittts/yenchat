@@ -23,7 +23,7 @@
 // modes take it as an option, as the other guest checks do.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
@@ -77,7 +77,7 @@ import {
 } from "./lib/guest-survival";
 import {
 	COUNTER_GAP_SECONDS,
-	countFindings,
+	checkFindings,
 	expectedExe,
 	failedFacts,
 	type Observed,
@@ -85,7 +85,6 @@ import {
 	type PlannedTransition,
 	readPins,
 	readSurvivalRecords,
-	recordFindings,
 	type SetLine,
 	SURVIVAL_KIND,
 	SURVIVAL_ROWS,
@@ -606,17 +605,9 @@ function runSurvival(forbid: string[]): void {
 }
 
 function check(forbid: string[], write: boolean): void {
-	const pins = readPins(REPO_ROOT);
-	const files = readSurvivalRecords(REPO_ROOT);
-	const findings = [
-		...countFindings(files),
-		...files.flatMap((f) => recordFindings(f.path, f.text, pins, forbid)),
-	];
-	const rows = survivalRows(files);
-	const path = join(REPO_ROOT, SURVIVAL_ROWS);
-	if (write) writeChecked(SURVIVAL_ROWS, rows);
-	else if (!existsSync(path) || readFileSync(path, "utf8") !== rows)
-		findings.push(`${SURVIVAL_ROWS} is stale`);
+	if (write)
+		writeChecked(SURVIVAL_ROWS, survivalRows(readSurvivalRecords(REPO_ROOT)));
+	const { findings, files, rows } = checkFindings(REPO_ROOT, forbid);
 	for (const f of findings) console.error(`FAIL ${f}`);
 	const transitions = files.reduce(
 		(n, f) => n + ((f.record.transitions as unknown[]) ?? []).length,

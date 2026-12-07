@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -26,7 +27,9 @@ import {
 } from "../scripts/rebuild/lib/guest-survival";
 import {
 	COUNTER_GAP_SECONDS,
+	checkFindings,
 	countFindings,
+	type Fact,
 	failedFacts,
 	readPins,
 	readSurvivalRecords,
@@ -879,5 +882,436 @@ describe("each launch's restore decision comes from AppKit's own log line", () =
 			[11, false],
 			[22, true],
 		]);
+	});
+});
+
+const OTHER = "f".repeat(64);
+
+describe("each condition of a fact fails that fact, and only that fact", () => {
+	const cases: [string, Fact, (t: TransitionRecord) => void][] = [
+		[
+			"the app before is not alive",
+			"app-before",
+			(t) => {
+				t.before.sample.app.alive = false;
+			},
+		],
+		[
+			"the app before runs another executable",
+			"app-before",
+			(t) => {
+				t.before.sample.app.exe_sha256 = OTHER;
+			},
+		],
+		[
+			"the ended app is still alive",
+			"app-gone",
+			(t) => {
+				t.gone.sample.app.alive = true;
+			},
+		],
+		[
+			"the ended app has another PID",
+			"app-gone",
+			(t) => {
+				t.gone.sample.app.pid = 9;
+			},
+		],
+		[
+			"the relaunched app is not alive",
+			"app-after",
+			(t) => {
+				t.after.sample.app.alive = false;
+			},
+		],
+		[
+			"the relaunched app keeps the old PID",
+			"app-after",
+			(t) => {
+				t.after.sample.app.pid = t.before.sample.app.pid;
+			},
+		],
+		[
+			"the daemon is not alive before",
+			"daemon",
+			(t) => {
+				t.before.sample.daemon.alive = false;
+			},
+		],
+		[
+			"the daemon is not alive while no app ran",
+			"daemon",
+			(t) => {
+				t.gone.sample.daemon.alive = false;
+			},
+		],
+		[
+			"the daemon is not alive after",
+			"daemon",
+			(t) => {
+				t.after.sample.daemon.alive = false;
+			},
+		],
+		[
+			"another daemon PID while no app ran",
+			"daemon",
+			(t) => {
+				t.gone.sample.daemon.pid = 601;
+			},
+		],
+		[
+			"another daemon start while no app ran",
+			"daemon",
+			(t) => {
+				t.gone.sample.daemon.start = 9;
+			},
+		],
+		[
+			"no daemon start in any sample",
+			"daemon",
+			(t) => {
+				for (const o of [t.before, t.gone, t.after])
+					o.sample.daemon.start = null;
+			},
+		],
+		[
+			"the shell is not alive before",
+			"shell",
+			(t) => {
+				t.before.sample.shell.alive = false;
+			},
+		],
+		[
+			"the shell is not alive after",
+			"shell",
+			(t) => {
+				t.after.sample.shell.alive = false;
+			},
+		],
+		[
+			"another shell PID before",
+			"shell",
+			(t) => {
+				t.before.sample.shell.pid = 701;
+			},
+		],
+		[
+			"the shell before is not the daemon's child",
+			"shell",
+			(t) => {
+				t.before.sample.shell.ppid = 1;
+			},
+		],
+		[
+			"the shell after is not the daemon's child",
+			"shell",
+			(t) => {
+				t.after.sample.shell.ppid = 1;
+			},
+		],
+		[
+			"the shell after is not zsh",
+			"shell",
+			(t) => {
+				t.after.sample.shell.name = "bash";
+			},
+		],
+		[
+			"a before answer with another digest",
+			"trap",
+			(t) => {
+				if (t.before.trap) t.before.trap.digest = OTHER;
+			},
+		],
+		[
+			"an after answer the trap did not give",
+			"trap",
+			(t) => {
+				if (t.after.trap) t.after.trap.answered = false;
+			},
+		],
+		[
+			"a before answer given after the app ended",
+			"trap",
+			(t) => {
+				if (t.before.trap) t.before.trap.t = t.gone.sample.t + 1;
+			},
+		],
+		[
+			"a window that starts at another count than the before sample",
+			"counter",
+			(t) => {
+				t.before.sample.counter.last_n = 19;
+			},
+		],
+		[
+			"a window that starts after the before sample",
+			"counter",
+			(t) => {
+				t.before.sample.t -= 0.5;
+			},
+		],
+		[
+			"a window that ends at another count than the after sample",
+			"counter",
+			(t) => {
+				t.after.sample.counter.last_n = 99;
+			},
+		],
+		[
+			"a window that ends after the after sample",
+			"counter",
+			(t) => {
+				t.after.sample.t -= 2;
+			},
+		],
+		[
+			"one line and no later one",
+			"counter",
+			(t) => {
+				const first = t.counter[0] as [number, number];
+				t.counter = [first];
+				t.after.sample.counter.last_n = first[0];
+				t.after.sample.t = first[1] + 2;
+			},
+		],
+		[
+			"no client after the relaunch",
+			"client",
+			(t) => {
+				t.after.sample.client.count = 0;
+			},
+		],
+		[
+			"a client with no PID",
+			"client",
+			(t) => {
+				t.after.sample.client.pid = null;
+			},
+		],
+		[
+			"the daemon counted as the client",
+			"client",
+			(t) => {
+				t.after.sample.client.pid = t.after.sample.daemon.pid;
+			},
+		],
+	];
+	for (const [name, fact, change] of cases)
+		test(name, () => {
+			const r = edit(upgradeRecord(), 0, change);
+			expect(
+				failedFacts(r.transitions[0] as TransitionRecord, SET, pins),
+			).toEqual([fact]);
+		});
+
+	test("a negative control whose counter kept going", () => {
+		const live = passing("killed", "release", "candidate", 20, 500);
+		const r = edit(killedRecord(), 0, (t) => {
+			t.counter = live.counter;
+			t.after.sample.counter = live.after.sample.counter;
+			t.failed = ["daemon", "shell", "trap"];
+		});
+		expect(findings(r)).toContain(
+			`${X}: killed: the negative control does not fail by counter`,
+		);
+	});
+});
+
+describe("each pinned field, each record field and each claim is judged on its own", () => {
+	type Apps = {
+		release: Record<string, string>;
+		candidate: Record<string, string>;
+	};
+	const apps = (r: Rec) => r.apps as Apps;
+	const first = (r: Rec) => r.transitions[0] as TransitionRecord;
+	const cases: [string, (r: Rec) => void, string][] = [
+		[
+			"the release image",
+			(r) => {
+				apps(r).release.dmg_sha256 = OTHER;
+			},
+			"not the pinned release",
+		],
+		[
+			"the release version",
+			(r) => {
+				apps(r).release.version = "1.312";
+			},
+			"not the pinned release",
+		],
+		[
+			"the release executable",
+			(r) => {
+				apps(r).release.executable_sha256 = OTHER;
+			},
+			"not the pinned release",
+		],
+		[
+			"the candidate tar",
+			(r) => {
+				apps(r).candidate.tar_sha256 = OTHER;
+			},
+			"not the pinned candidate",
+		],
+		[
+			"the candidate manifest",
+			(r) => {
+				apps(r).candidate.manifest_sha256 = OTHER;
+			},
+			"not the pinned candidate",
+		],
+		[
+			"the candidate commit",
+			(r) => {
+				apps(r).candidate.commit = "f".repeat(40);
+			},
+			"not the pinned candidate",
+		],
+		[
+			"the candidate executable",
+			(r) => {
+				apps(r).candidate.executable_sha256 = OTHER;
+			},
+			"not the pinned candidate",
+		],
+		[
+			"a run that is not declared",
+			(r) => {
+				r.id = "sv-other";
+			},
+			"sv-other is not a declared survival run",
+		],
+		[
+			"a set line whose digest is not a SHA-256",
+			(r) => {
+				(r.set as { digest: string }).digest = "xyz";
+			},
+			"no nonce digest or no session in the set line",
+		],
+		[
+			"a set line with no session",
+			(r) => {
+				(r.set as { session: string }).session = "none";
+			},
+			"no nonce digest or no session in the set line",
+		],
+		[
+			"one state snapshot fewer than the launches need",
+			(r) => {
+				(r.state as unknown[]).pop();
+			},
+			"a state snapshot is missing",
+		],
+		[
+			"another counter bound",
+			(r) => {
+				r.counter_gap_seconds = 60;
+			},
+			`upgrade: another counter bound than ${COUNTER_GAP_SECONDS} s`,
+		],
+		[
+			"a claimed result that the facts do not give",
+			(r) => {
+				first(r).result = "fail";
+			},
+			"upgrade: the record says fail (none), the facts say pass (none)",
+		],
+		[
+			"a claimed failed fact that the facts do not give",
+			(r) => {
+				first(r).failed = ["daemon"];
+			},
+			"upgrade: the record says pass (daemon), the facts say pass (none)",
+		],
+		[
+			"a sample holder with no sample",
+			(r) => {
+				(first(r) as { gone: unknown }).gone = {};
+			},
+			"upgrade: the proof lacks gone sample",
+		],
+		[
+			"a sample whose daemon is null",
+			(r) => {
+				(first(r).after.sample as { daemon: unknown }).daemon = null;
+			},
+			"upgrade: the proof lacks after daemon",
+		],
+		[
+			"no end",
+			(r) => {
+				(first(r) as { end?: unknown }).end = undefined;
+			},
+			"upgrade: the proof lacks end",
+		],
+	];
+	for (const [name, change, finding] of cases)
+		test(name, () => {
+			const r = JSON.parse(JSON.stringify(upgradeRecord())) as Rec;
+			change(r);
+			expect(findings(r)).toContain(`${X}: ${finding}`);
+			expect(() => survivalRows([asFile(r)])).not.toThrow();
+		});
+});
+
+describe("the check of a tree names stale rows", () => {
+	const INPUTS = [
+		"rebuild/reference.json",
+		"rebuild/captures/reference-artifact-files.jsonl",
+		"rebuild/build/candidate/root.json",
+		"rebuild/build/candidate/parity-bundle.json",
+		SURVIVAL_ROWS,
+	];
+	const tree = (name: string): string => {
+		const root = join(temp, name);
+		for (const path of INPUTS) {
+			mkdirSync(join(root, path, ".."), { recursive: true });
+			cpSync(join(ROOT, path), join(root, path));
+		}
+		mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
+		for (const f of readSurvivalRecords(ROOT))
+			cpSync(join(ROOT, f.path), join(root, f.path));
+		return root;
+	};
+	test("a copy of the committed tree has no finding", () => {
+		const c = checkFindings(tree("clean"), []);
+		expect(c.findings).toEqual([]);
+		expect(c.files.length).toBe(Object.keys(SURVIVAL_RUNS).length);
+	});
+	test("rows that are not the records' rows", () => {
+		const root = tree("stale");
+		const path = join(root, SURVIVAL_ROWS);
+		writeFileSync(
+			path,
+			readFileSync(path, "utf8").replace(
+				'"result":"holds"',
+				'"result":"fails"',
+			),
+		);
+		expect(checkFindings(root, []).findings).toEqual([
+			`${SURVIVAL_ROWS} is stale`,
+		]);
+	});
+	test("no rows file", () => {
+		const root = tree("norows");
+		rmSync(join(root, SURVIVAL_ROWS));
+		expect(checkFindings(root, []).findings).toEqual([
+			`${SURVIVAL_ROWS} is stale`,
+		]);
+	});
+	test("a forbidden name in a committed record", () => {
+		const root = tree("private");
+		const path = join(root, "rebuild/guest/probes/sv-same.json");
+		writeFileSync(
+			path,
+			readFileSync(path, "utf8").replace(
+				'"id": "sv-same"',
+				'"id": "sv-same", "note": "guesthost"',
+			),
+		);
+		expect(checkFindings(root, FORBID).findings.join("\n")).toContain(
+			"rebuild/guest/probes/sv-same.json: forbidden name",
+		);
 	});
 });
