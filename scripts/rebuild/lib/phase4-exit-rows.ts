@@ -576,9 +576,21 @@ function budgetRows(inputs: ExitInputs): ExitRow[] {
 	});
 }
 
+/**
+ * The Phase 1 rule gives continue or stop only from comparable measured pairs
+ * (75-phase1-decision.ts, whose rules 97 runs against the tree); an undecided
+ * record measures nothing.
+ */
+function phase1Evidence(phase1: ExitInputs["phase1"]): string | undefined {
+	if (!phase1) return undefined;
+	return phase1.outcome === "continue" || phase1.outcome === "stop"
+		? "executed"
+		: "source-inspected";
+}
+
 function phase1Row(phase1: ExitInputs["phase1"]): ExitRow {
 	return exitRow({
-		evidence: "source-inspected",
+		evidence: phase1Evidence(phase1),
 		field: "outcome",
 		input: PHASE1_DECISION,
 		slug: "phase1-decision",

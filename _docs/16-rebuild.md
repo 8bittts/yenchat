@@ -2182,6 +2182,7 @@ While the outcome is not `proceed`, the stop rule that opens Phase 4 in `_docs/t
 - A `WHO_OVERRIDES` entry whose input has no row that is not met, a Phase 4 exit box in `_docs/todos.md` that no longer says a sentence of the rule, and a Phase 4 that no longer states its stop rule.
 
 A check that throws is a finding, never a pass, and the receipt counts the generators it checked.
+The zmx experiment and replay records, the zmx option rows and the `VTC` rows have no offline rule here, because `66`, `67`, `69` and `03` need a work folder or the upstream clones: a change to one makes the record stale, and `97` then writes what the changed input says.
 
 ### Outcome
 
