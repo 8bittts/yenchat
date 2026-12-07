@@ -755,9 +755,12 @@ export function traceCandidates(
 			const path = join(homebrew, name);
 			if (executableFile(path)) out.push({ name, real: realpathSync(path) });
 		}
-	for (const path of system)
-		if (executableFile(path))
-			out.push({ name: path.slice(path.lastIndexOf("/") + 1), real: path });
+	// Homebrew stood before /usr/bin on PATH, so a name in both resolves to Homebrew's file.
+	for (const path of system) {
+		const name = path.slice(path.lastIndexOf("/") + 1);
+		if (executableFile(path) && !out.some((c) => c.name === name))
+			out.push({ name, real: path });
+	}
 	return out;
 }
 
