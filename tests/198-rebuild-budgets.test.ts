@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -542,7 +549,13 @@ describe("rebuild acceptance budgets: negative controls", () => {
 
 	test("the watchdog counts other work outside the step's own process tree only", () => {
 		const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin" };
-		// The step itself keeps one core busy for about 4 s: two polls.
+		// The step itself keeps one core busy for about 4 s: two polls. Its busy
+		// child runs yes through a uniquely named link, which ps reports as the
+		// command's path, because another test file or session may run
+		// /usr/bin/yes at the same time, and that one is other work.
+		const own = mkdtempSync(join(tmpdir(), "budget-own-"));
+		const yes = join(own, "budget-own-busy");
+		symlinkSync("/usr/bin/yes", yes);
 		const busy = spawnSync(
 			"/bin/bash",
 			[
@@ -552,10 +565,11 @@ describe("rebuild acceptance budgets: negative controls", () => {
 				"1",
 				"/bin/sh",
 				"-c",
-				"/usr/bin/yes > /dev/null & y=$!; /bin/sleep 4; kill $y",
+				`'${yes}' > /dev/null & y=$!; /bin/sleep 4; kill $y`,
 			],
 			{ env, encoding: "utf8" },
 		);
+		rmSync(own, { recursive: true, force: true });
 		expect(busy.status).toBe(0);
 		const load = loadMaxFrom(busy.stderr);
 		expect(Number.isFinite(load)).toBe(true);
@@ -567,7 +581,7 @@ describe("rebuild acceptance budgets: negative controls", () => {
 			.split("\n")
 			.filter((l) => l.startsWith("BUDGET_OTHER"));
 		expect(lines.length).toBeGreaterThanOrEqual(1);
-		for (const line of lines) expect(line).not.toMatch(/ \S*yes:/);
+		for (const line of lines) expect(line).not.toContain("budget-own-busy:");
 	});
 
 	test("the load parsers read the highest sample and report none as NaN", () => {
