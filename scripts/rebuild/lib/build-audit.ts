@@ -307,6 +307,9 @@ const VALUE_FLAGS: Record<string, "read" | "write"> = {
 	"-fdebug-compilation-dir=": "write",
 	"-fcoverage-compilation-dir=": "write",
 	"-module-cache-path": "write",
+	// The tracked host's Swift driver names both module caches; the reference does not.
+	"-clang-scanner-module-cache-path": "write",
+	"-sdk-module-cache-path": "write",
 	"-fmodules-cache-path=": "write",
 	"-o": "write",
 	"-MF": "write",

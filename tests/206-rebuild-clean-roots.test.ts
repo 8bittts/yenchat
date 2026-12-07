@@ -661,6 +661,20 @@ describe("the build audit on synthetic roots", () => {
 		expect(reasonsOf(audit(unresolved))).toEqual(["unresolved-relative-path"]);
 	});
 
+	test("the tracked host's module cache flags are outputs that must stay in the root", () => {
+		for (const flag of [
+			"-clang-scanner-module-cache-path",
+			"-sdk-module-cache-path",
+		]) {
+			const inside = goodRoot();
+			addArgs(inside.root, [flag, join(inside.root, "dd", "ModuleCache")]);
+			expect(audit(inside)).toEqual([]);
+			const outside = goodRoot();
+			addArgs(outside.root, [flag, "/opt/cache/ModuleCache"]);
+			expect(reasonsOf(audit(outside))).toEqual(["search-path"]);
+		}
+	});
+
 	test("a flag the audit has not classified that names an absolute path fails", () => {
 		const r = goodRoot();
 		addArgs(r.root, ["-fprofile-instr-use", join(r.root, "profile.data")]);

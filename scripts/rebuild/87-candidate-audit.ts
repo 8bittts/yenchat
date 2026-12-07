@@ -22,9 +22,9 @@ import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -349,6 +349,8 @@ function fileControls(
 		() => {
 			copyFileSync(header, keep);
 			copyFileSync(vtHeader, header);
+			// The engine header's own time, so only its content differs (not stale-product).
+			utimesSync(header, time, time);
 		},
 		() => {
 			copyFileSync(keep, header);
@@ -388,7 +390,13 @@ function fileControls(
 	);
 }
 
-/** An incremental host build with HEADER_SEARCH_PATHS in a reference root. */
+/**
+ * An incremental host build with HEADER_SEARCH_PATHS in a reference root.
+ * Xcode keeps the setting in build.db and rewrites the dependency-scan files,
+ * so the undo puts back an APFS clone of the whole DerivedData folder taken
+ * before the build; the control's log goes to the work folder, outside the
+ * root the audit reads.
+ */
 function settingControl(
 	results: ControlResult[],
 	root: string,
@@ -396,8 +404,10 @@ function settingControl(
 	audit: () => string[],
 ): void {
 	const work = join(root, HOST_WORK);
-	const xcb = join(work, "dd/Build/Intermediates.noindex/XCBuildData");
-	const before = new Set(readdirSync(xcb));
+	const dd = join(work, "dd");
+	const outside = dirname(root);
+	const keep = join(outside, "control-dd-keep");
+	if (existsSync(keep)) throw new Error(`${keep} exists from an earlier run`);
 	const args = xcodebuildArgs(work, "ReleaseLocal", "build");
 	args[args.indexOf("-project") + 1] = join(root, "src/yen-app/YEN.xcodeproj");
 	args.splice(
@@ -405,7 +415,6 @@ function settingControl(
 		0,
 		`HEADER_SEARCH_PATHS=$(inherited) ${join(other, "include")}`,
 	);
-	const logs = join(root, "logs");
 	control(
 		results,
 		{
@@ -416,18 +425,23 @@ function settingControl(
 		},
 		audit,
 		() => {
+			const cp = spawnSync("/bin/cp", ["-cRp", dd, keep]);
+			if (cp.status !== 0) throw new Error(`cp -cRp exited ${cp.status}`);
 			guardedStep("control-injected-setting", "/usr/bin/xcodebuild", args, {
 				cwd: work,
 				env: buildEnv(work, toolsFolder(work, join(root, "src"))),
-				logs,
+				logs: join(outside, "control-logs"),
 				marker: /\*\* BUILD SUCCEEDED \*\*/,
 			});
 		},
 		() => {
-			for (const name of readdirSync(xcb))
-				if (!before.has(name))
-					rmSync(join(xcb, name), { recursive: true, force: true });
 			unregisterUnder(root);
+			if (existsSync(keep)) {
+				rmSync(dd, { recursive: true, force: true });
+				renameSync(keep, dd);
+			}
+			unregisterUnder(root);
+			unregisterUnder(outside);
 		},
 	);
 }
