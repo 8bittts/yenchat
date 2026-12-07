@@ -6,7 +6,7 @@
 
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import {
 	ARCHIVE_NAMES,
 	BUILD_DIR,
@@ -233,7 +233,7 @@ export function manifestFindings(
 	}
 	for (const path of items.keys())
 		if (!seen.has(path)) out.push(`the manifest lacks ${path}`);
-	if (JSON.stringify(manifest.named) !== JSON.stringify(namedInputs(pins)))
+	if (canonicalJson(manifest.named) !== canonicalJson(namedInputs(pins)))
 		out.push("the named inputs are not the ones the repository pins");
 	if (manifest.app_commit !== pins.declared.app_commit)
 		out.push("the manifest is for another app commit");
