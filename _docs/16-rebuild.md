@@ -1826,6 +1826,9 @@ It also fails when the record's library archive digest is not the one `yen-vt/vt
 It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
 A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
 `95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
+Each `ADP` operation the package provides or partly provides names its tests in `ADAPTER_COVERAGE` (`scripts/rebuild/lib/vt-pane-ledger.ts`): the `yen-vt` tests that call or read one of its symbols and assert on the result.
+`95-vt-pane-ledger.ts` fails when a named test is not a `@Test` function in `yen-vt/Tests`, when that function's source, without its comments, names none of the operation's symbols, when the test is not in the run record's `passed_tests` or is in its `skipped_tests`, and when a run of the record failed or skipped a test outside `skipped_tests`.
+`rebuild/vt-pane/adapter-coverage.json` carries each operation's `checks` and `evidence`: `executed` only for a `provided` operation with at least one check that passes every rule, and `source-inspected` for every other operation, so a `partial` operation never reads `executed` and its note says what is missing.
 The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
 
 ### Adopting the package
@@ -2201,7 +2204,7 @@ The rule asks three questions, each answered by rows:
 A row is `not-met` only on a value the judgment declares a failure: a `VRO` or `VTC` status of `fail`, an `AQR` result of `finding`, a `PXD` verdict of `fails`, a Phase 1 outcome of `stop`, a failed rehearsal, an update that edits another file, a zmx build or replay that fails, or an owned-code count over a set limit.
 The zmx name check's `fails` is `pending`: it records a release check to decide, not a build that failed.
 Any other value is `pending`, so a row the generator cannot read is never `met`.
-A row is `met` only on executed evidence: a value that reads as met on a source read stays `pending`, so an `ADP` operation that has a public symbol and no test tied to it is pending.
+A row is `met` only on executed evidence: a value that reads as met on a source read stays `pending`, so an `ADP` operation is met only when it is `provided` and the coverage record gives it `executed` evidence from its named tests, and an operation the record gives no evidence for is `unverified`.
 `scripts/rebuild/lib/phase4-exit-rows.ts` holds each judgment, and `WHO_OVERRIDES` names the pending rows whose next step is the operator's or a person's.
 The owned-code row counts the non-blank lines of the Swift, C and header files under `yen-direct/Sources`, `yen-vt/Sources` and `yen-vt/Tests`, against the extracted-host total that `44-adapter-tradeoff.ts` computes from the tree.
 No owner doc sets a limit on that count, so `OWNED_CODE_LIMIT` is empty and the row stays pending.
@@ -2226,12 +2229,12 @@ The zmx experiment and replay records, the zmx option rows and the `VTC` rows ha
 
 ### Outcome
 
-The outcome is `undecided`: of 272 rows, 77 are met, none is not met, and 195 are pending.
+The outcome is `undecided`: of 272 rows, 85 are met, none is not met, and 187 are pending.
 No row is `not-met`, so no input shows the direct route failing; the pending rows below hold the decision.
 
 | Rows | Pending | Who | What closes them |
 |------|---------|-----|------------------|
-| `ADP` | 98 of 98 | An agent | 10 have a public `yen-vt` symbol and no test tied to the operation, 10 are partial and 78 are not provided; `yen-vt` or the host that adopts it provides each operation with a test the ledger names |
+| `ADP` | 90 of 98 | An agent | `ADP-config.color-scheme` and `ADP-events.terminal` have a public `yen-vt` symbol and no test whose source names it, 10 are partial and 78 are not provided; `yen-vt` or the host that adopts it provides each operation with a test the ledger names |
 | `CAP` | 19 of 19 | An agent; a person for `CAP-accessibility` | Each recommended implementation built on the direct route and tested against the reference; the set's only status is `proposed`, and VoiceOver needs a person |
 | `VTP` | 10 of 38 | An agent for 5, a person for `VTP-input-3`, `VTP-pane-1`, `VTP-pane-5` and `VTP-pan-key-events`, the operator for `VTP-memory-search-2` | Configuration and keybindings are the host's; the font and cell drawing rows lack shaping across cells and ligatures; the window row's pane draws offscreen; paste, selection, typing and the input method path need a person in a shown window; the memory row needs `BUD-memory-after-workload` |
 | `VRO` | 5 of 8 | An agent | Frames, the host key matrix, synchronized-output redraw, password prompts and the app's stream handler, each in a running app that uses `yen-vt`, in the guest or as an operator step |
@@ -2241,7 +2244,7 @@ No row is `not-met`, so no input shows the direct route failing; the pending row
 | `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
 | Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
 
-The met rows: 28 `VTP` rows, all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
+The met rows: 28 `VTP` rows, the 8 `ADP` operations whose named tests passed, all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
 
 ```bash
 bun scripts/rebuild/97-phase4-exit.ts --check
