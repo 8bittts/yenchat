@@ -497,7 +497,7 @@ describe("fixture coverage fills", () => {
 			),
 		).toBe(true);
 		const saved = COVERAGE_FILLS["UPS-system.grants"];
-		delete COVERAGE_FILLS["UPS-system.grants"];
+		Reflect.deleteProperty(COVERAGE_FILLS, "UPS-system.grants");
 		try {
 			expect(coverageFills(root, matched).findings).toContain(
 				"no coverage fill for UPS-system.grants",

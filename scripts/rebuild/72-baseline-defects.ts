@@ -730,7 +730,7 @@ export const DEFECTS: Row[] = [
 				root: "app",
 				path: "yen-cli/lib/ide/common.sh",
 				line: 428,
-				text: 'python3 - "${start_dir}" <<\'PY\'',
+				text: "python3 - \"${start_dir}\" <<'PY'",
 			},
 			{
 				kind: "field",
@@ -758,7 +758,11 @@ export const DEFECTS: Row[] = [
 			},
 		],
 		subject: "app",
-		touches: ["GST-developer-tools-dialog-source", "ECA-ide-auto-context", "ECA-ide-detect"],
+		touches: [
+			"GST-developer-tools-dialog-source",
+			"ECA-ide-auto-context",
+			"ECA-ide-detect",
+		],
 	},
 ];
 
