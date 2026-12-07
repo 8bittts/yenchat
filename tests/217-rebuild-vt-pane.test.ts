@@ -696,6 +696,41 @@ describe("adapter operations need their tests in the run record", () => {
 		]);
 	});
 
+	test.each([
+		["a nonzero exit", { exit: 1 }],
+		["a failure", { failed: 1 }],
+		["one pass fewer", { passed: 103 }],
+		["one skip more", { skipped: 3 }],
+	])("a run with %s alone fails", (_name, change) => {
+		expect(report.runs[0]).toMatchObject({
+			exit: 0,
+			failed: 0,
+			passed: 104,
+			skipped: 2,
+		});
+		const runs = report.runs.map((run) =>
+			run.label === "run-1" ? { ...run, ...change } : run,
+		);
+		expect(problems(op, { ...report, runs })).toEqual([
+			`run-1 of ${REPORT_FILE} failed or skipped a test outside skipped_tests`,
+		]);
+	});
+
+	test("a symbol inside a longer name is not a call", () => {
+		const longer = {
+			...bodies,
+			focusReportedOnlyInMode1004:
+				"{\n    #expect(!frame.focused)\n    refocus()\n}",
+		};
+		expect(
+			problems(
+				{ ...op, checks: ["focusReportedOnlyInMode1004"] },
+				report,
+				longer,
+			),
+		).toEqual(["focusReportedOnlyInMode1004 names none of focus"]);
+	});
+
 	test("a name that is not a test function in yen-vt fails", () => {
 		expect(problems({ ...op, checks: ["focusIsReported"] })).toEqual([
 			"focusIsReported is not a test function in yen-vt/Tests",
@@ -766,6 +801,7 @@ describe("adapter operations need their tests in the run record", () => {
 		expect(found.one).toContain("#expect(f(1) == 1)");
 		expect(found.two).toBe("{ focus() }");
 		expect(testBodies({ "b.swift": "@Test func open() { {" })).toEqual({});
+		expect(testBodies({ "c.swift": "@Test func noBody()" })).toEqual({});
 	});
 
 	test("only a provided operation with a check that passes every rule is executed", () => {
