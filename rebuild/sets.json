@@ -1035,6 +1035,35 @@
 			"id_prefix": "BUD",
 			"kind": "record",
 			"name": "budgets"
+		},
+		{
+			"description": "One row per upstream Ghostty file the 1.313 app compiles, bundles or ships, pinned by its git blob at the engine pin, with how YEN uses it and its inventory label (scripts/rebuild/34-inherited-manifest.ts).",
+			"enums": {
+				"use": [
+					"patched",
+					"replaced",
+					"unchanged"
+				]
+			},
+			"fields": [
+				"consumers",
+				"group",
+				"kind",
+				"label",
+				"license",
+				"path",
+				"revision",
+				"source_row",
+				"upstream_blob",
+				"upstream_path",
+				"upstream_sha256",
+				"use",
+				"via"
+			],
+			"file": "rows/host-inherited.jsonl",
+			"id_prefix": "UIF",
+			"kind": "record",
+			"name": "host-inherited"
 		}
 	]
 }

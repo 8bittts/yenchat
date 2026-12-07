@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"blob": "71d71049c306843325666ed87fced17f822c685a",
+			"from_path": null,
+			"kind": "changed",
+			"path": "src/extra/bash.zig"
+		},
+		{
+			"blob": "27021fe4a9674f8082dfc2371685256d1455b60c",
+			"from_path": null,
+			"kind": "added",
+			"path": "src/extra/completion.zig"
+		},
+		{
+			"blob": "b070c585483684b5492ec7a03281e6c31e98d325",
+			"from_path": null,
+			"kind": "changed",
+			"path": "src/extra/fish.zig"
+		},
+		{
+			"blob": "c368369da2c2e18a41996fa2240ee45f3c9aced8",
+			"from_path": null,
+			"kind": "changed",
+			"path": "src/extra/zsh.zig"
+		}
+	],
+	"counts": {
+		"added": 1,
+		"changed": 3,
+		"removed": 0,
+		"renamed": 0
+	},
+	"evidence": "executed",
+	"from": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"method": "scripts/rebuild/35-inherited-bump.ts against a blobless clone of ghostty-org/ghostty",
+	"retired": 0,
+	"to": "83fbe39d4102802cfdbb3aef79087174035a57b5",
+	"undisposed": 4
+}

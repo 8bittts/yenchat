@@ -1,0 +1,5 @@
+# Dispositions for upstream changes to inherited files (_docs/16-rebuild.md -> Upstream tracking for the tracked host).
+# One line per change that scripts/rebuild/35-inherited-bump.ts reports, keyed by kind, path and new blob:
+# kind (changed, renamed, removed, added), path at the new revision (the old path for a removal),
+# new blob (- for a removal), disposition (take, adapt, skip), reviewer (maintainer, operator), reason.
+# A skip needs a reason and the operator. A later upstream change to the same file has a new blob and needs a new line.
