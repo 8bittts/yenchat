@@ -589,6 +589,29 @@ export const RULES: Rule[] = [
 			"An absent mirror throws before the sources record is read or written, so the generator exits non-zero.",
 	},
 	...RELEASE_RULES,
+	{
+		id: "rebuild.root-compare-control-times",
+		file: "scripts/rebuild/26-root-compare.ts",
+		match: /statSync\((sparkle|header)\)\.mtime/,
+		behavior: "not-tree",
+		reason:
+			"The path is a clean root's built copy under the scratch work folder, not the generated tree; statSync throws when it is absent, so the control run fails.",
+	},
+	{
+		id: "rebuild.root-compare-mirror-fact",
+		file: "scripts/rebuild/26-root-compare.ts",
+		match: /existsSync\(join\(src, PROBE_MIRROR\)\)/,
+		behavior: "records",
+		reason:
+			"Records in the removed-source control whether the clean root's mirror keeps the removed overlay file; the control's verdict is the audit's stale-source finding.",
+	},
+	{
+		id: "rebuild.root-compare-vt-header",
+		file: "scripts/rebuild/26-root-compare.ts",
+		match: /!existsSync\(vt\)/,
+		behavior: "fails",
+		reason: "Throws when the --vt-header file is absent.",
+	},
 ];
 
 export const MANIFEST_FILE = "scripts/lib/ghostty-paths.sh";
