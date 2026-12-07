@@ -795,6 +795,22 @@
 			"probe": "app-repo-sidebar",
 			"probe_exit": 0,
 			"sha256": "62076e7a273604e00c374d277bb79739b9913455f1aa14681c5b49633069bbfc"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sh-shell-off.json",
+			"probe": "app-shell-off",
+			"probe_exit": 0,
+			"sha256": "9110e1212dc449e9cbf73b53d46615baf9682471b48d4fe6df99f48970b5c6a6"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/sh-shell-on.json",
+			"probe": "app-shell-on",
+			"probe_exit": 0,
+			"sha256": "b3250ff0e2fe12b168c2566d797c4e7e7f4038ead1bb7f9aaa45822ac094923e"
 		}
 	],
 	"runs": [

@@ -94,26 +94,108 @@
 			"still_needs": null
 		},
 		{
-			"backed": false,
-			"basis": "not shown by a guest run",
+			"backed": true,
+			"basis": "the release's pane shell recorded its variable names and terminal identity at its first prompt with sessions off and on; the identity equals the capture's and every name difference has a cause",
 			"fact": "shell.environment_names and shell.identity",
-			"runs": [],
-			"still_needs": "a shell probe with sessions off and sessions on"
+			"runs": [
+				"sh-shell-off",
+				"sh-shell-on"
+			],
+			"still_needs": null
 		},
 		{
 			"backed": false,
 			"basis": "not shown by a guest run",
 			"fact": "launch.front_app_before and front_app_after",
 			"runs": [],
-			"still_needs": "the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it"
+			"still_needs": "the ui block of the shell probes reads the front app through NSWorkspace (lsappinfo front answers nothing over SSH): Setup Assistant before the launch and UserNotificationCenter at the end; the capture's fact is an open -g launch that leaves the front app unchanged, which needs an open -g run after a person clears Setup Assistant"
 		},
 		{
 			"backed": false,
 			"basis": "not shown by a guest run",
 			"fact": "window contents and the Accessibility prompt answer",
 			"runs": [],
-			"still_needs": "the guest cannot capture its own screen and no script answers a dialog, so these need pixels or a person"
+			"still_needs": "the ui block of the shell probes shows the Accessibility prompt window but no window title, screencapture fails with no image, and both privacy databases refuse a read, so the contents need a Screen Recording grant or host pixels and the answer needs a person"
 		}
 	],
-	"shell_comparison": []
+	"shell_comparison": [
+		{
+			"only_capture": [
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "CFFIXED_USER_HOME"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "P1_OUT"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "YEN_P1_RUN"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "ZDOTDIR"
+				}
+			],
+			"only_guest": [
+				{
+					"cause": "the guest probe runs open inside limactl shell, an SSH session, and open passes its caller's environment to the app and so to the pane; the capture ran open under env -i",
+					"name": "SSH_CLIENT"
+				},
+				{
+					"cause": "the guest probe runs open inside limactl shell, an SSH session, and open passes its caller's environment to the app and so to the pane; the capture ran open under env -i",
+					"name": "SSH_CONNECTION"
+				}
+			],
+			"probe": "sh-shell-off",
+			"same": 32,
+			"sessions": "off"
+		},
+		{
+			"only_capture": [
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "CFFIXED_USER_HOME"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "P1_OUT"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "YEN_P1_RUN"
+				},
+				{
+					"cause": "the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable",
+					"name": "ZDOTDIR"
+				}
+			],
+			"only_guest": [
+				{
+					"cause": "the guest probe runs open inside limactl shell, an SSH session, and open passes its caller's environment to the app and so to the pane; the capture ran open under env -i",
+					"name": "SSH_CLIENT"
+				},
+				{
+					"cause": "the guest probe runs open inside limactl shell, an SSH session, and open passes its caller's environment to the app and so to the pane; the capture ran open under env -i",
+					"name": "SSH_CONNECTION"
+				},
+				{
+					"cause": "with persistent sessions on, the pane's shell runs under the zmx daemon, which sets it; the capture ran with sessions off",
+					"name": "ZMX_DIR"
+				},
+				{
+					"cause": "with persistent sessions on, the pane's shell runs under the zmx daemon, which sets it; the capture ran with sessions off",
+					"name": "ZMX_DIR_MODE"
+				},
+				{
+					"cause": "with persistent sessions on, the pane's shell runs under the zmx daemon, which sets it; the capture ran with sessions off",
+					"name": "ZMX_SESSION"
+				}
+			],
+			"probe": "sh-shell-on",
+			"same": 32,
+			"sessions": "on"
+		}
+	]
 }

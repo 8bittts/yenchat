@@ -113,7 +113,33 @@ export interface NameCause {
 	cause: string;
 }
 
-export const NAME_CAUSES: NameCause[] = [];
+const CAPTURE_HARNESS =
+	"the Phase 1 capture harness passes it to open --env on the main Mac (04-capture-runtime.ts launch); the guest probe sets no such variable";
+const SSH_CALLER =
+	"the guest probe runs open inside limactl shell, an SSH session, and open passes its caller's environment to the app and so to the pane; the capture ran open under env -i";
+const ZMX_DAEMON =
+	"with persistent sessions on, the pane's shell runs under the zmx daemon, which sets it; the capture ran with sessions off";
+
+export const NAME_CAUSES: NameCause[] = [
+	...["CFFIXED_USER_HOME", "P1_OUT", "YEN_P1_RUN", "ZDOTDIR"].map((name) => ({
+		name,
+		side: "capture" as const,
+		sessions: "both" as const,
+		cause: CAPTURE_HARNESS,
+	})),
+	...["SSH_CLIENT", "SSH_CONNECTION"].map((name) => ({
+		name,
+		side: "guest" as const,
+		sessions: "both" as const,
+		cause: SSH_CALLER,
+	})),
+	...["ZMX_DIR", "ZMX_DIR_MODE", "ZMX_SESSION"].map((name) => ({
+		name,
+		side: "guest" as const,
+		sessions: "on" as const,
+		cause: ZMX_DAEMON,
+	})),
+];
 
 /** The committed shell probe records, oldest name first. */
 export function readShellProbes(root: string): ShellProbe[] {
@@ -345,11 +371,11 @@ export function runtimeBacking(
 	const unbacked = [
 		[
 			"launch.front_app_before and front_app_after",
-			"the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it",
+			"the ui block of the shell probes reads the front app through NSWorkspace (lsappinfo front answers nothing over SSH): Setup Assistant before the launch and UserNotificationCenter at the end; the capture's fact is an open -g launch that leaves the front app unchanged, which needs an open -g run after a person clears Setup Assistant",
 		],
 		[
 			"window contents and the Accessibility prompt answer",
-			"the guest cannot capture its own screen and no script answers a dialog, so these need pixels or a person",
+			"the ui block of the shell probes shows the Accessibility prompt window but no window title, screencapture fails with no image, and both privacy databases refuse a read, so the contents need a Screen Recording grant or host pixels and the answer needs a person",
 		],
 	].map(([fact, still]) => ({
 		fact,
