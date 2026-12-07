@@ -28,12 +28,20 @@ public struct PaneConfiguration: Sendable {
     /// The Kitty image mediums the reference enables, restricted to this
     /// temporary folder; nil turns the file mediums off.
     public var kittyTempDirectory: String?
+    /// The theme's default colors and palette; nil keeps the library's.
+    public var theme: PaneTheme?
+    /// Mode 2027 from the start, as the reference's default
+    /// `grapheme-width-method = unicode` sets it.
+    public var graphemeClustering: Bool
+    /// The reference's `cursor-style-blink`; nil is unset, which blinks.
+    public var cursorBlink: Bool?
     public var label: String
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
                 colorScheme: ColorScheme = .dark, enquiryResponse: String = "", renderHoldTimeout: TimeInterval = 1,
-                kittyTempDirectory: String? = nil, label: String = "pane") {
+                kittyTempDirectory: String? = nil, theme: PaneTheme? = nil, graphemeClustering: Bool = true,
+                cursorBlink: Bool? = nil, label: String = "pane") {
         self.launch = launch
         self.cols = cols
         self.rows = rows
@@ -45,6 +53,9 @@ public struct PaneConfiguration: Sendable {
         self.enquiryResponse = enquiryResponse
         self.renderHoldTimeout = renderHoldTimeout
         self.kittyTempDirectory = kittyTempDirectory
+        self.theme = theme
+        self.graphemeClustering = graphemeClustering
+        self.cursorBlink = cursorBlink
         self.label = label
     }
 }
@@ -94,6 +105,8 @@ public final class Pane: @unchecked Sendable {
         let cell = c.font.cellSize()
         let geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: UInt32(cell.width), cellHeight: UInt32(cell.height))
         core = try TerminalCore(geometry: geometry, scrollback: c.scrollback, label: c.label)
+        try core.applyStartModes(graphemeClustering: c.graphemeClustering, cursorBlink: c.cursorBlink)
+        try core.applyTheme(c.theme)
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
