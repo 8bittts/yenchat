@@ -82,6 +82,7 @@ import {
 	systemToolsScript,
 	toolsScript,
 } from "./lib/guest-run";
+import { shellFactsOf } from "./lib/guest-shell";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { buildFixture, type HomeVariant } from "./lib/upgrade-fixture";
 
@@ -973,6 +974,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 	);
 	const seen = checkAppProbed(result.watched, spec, built === null);
 	const w = result.watched;
+	const shell = spec.shell ? shellFactsOf(w, result.home, spec) : null;
 	const record = canonicalJson({
 		app: appFields(result.installed, w, params, built),
 		boot,
@@ -994,6 +996,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		probe: name,
 		probe_exit: 0,
 		prompts: Number(w.get("prompts")),
+		...(shell ?? {}),
 		shim_count: Number(result.tools.get("shim_count")),
 		shim_sightings: triggersOf(w),
 		sidebar: {
@@ -1081,13 +1084,17 @@ function main(): void {
 	const forbid = forbidFromArgs();
 	if (forbid.length === 0)
 		throw new Error("--forbid <guest-host user>,<guest-host name> is required");
-	// Every other mode installs the release and would ignore the flag.
+	// Every other mode installs the release and would ignore the flag; the
+	// shell probes back the release's capture, so they refuse it too.
+	const builtProbes = Object.keys(APP_PROBES).filter(
+		(n) => !APP_PROBES[n]?.shell,
+	);
 	if (
 		argValue("--built") !== undefined &&
-		!((argValue("--probe") ?? "") in APP_PROBES)
+		!builtProbes.includes(argValue("--probe") ?? "")
 	)
 		throw new Error(
-			`--built applies to an app probe only: ${Object.keys(APP_PROBES).join(", ")}`,
+			`--built applies to an app probe only: ${builtProbes.join(", ")}`,
 		);
 	if (argValue("--probe")) {
 		probe(forbid);

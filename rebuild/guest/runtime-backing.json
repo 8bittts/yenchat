@@ -96,16 +96,16 @@
 		{
 			"backed": false,
 			"basis": "not shown by a guest run",
-			"fact": "launch.front_app_before and front_app_after",
+			"fact": "shell.environment_names and shell.identity",
 			"runs": [],
-			"still_needs": "the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it"
+			"still_needs": "a shell probe with sessions off and sessions on"
 		},
 		{
 			"backed": false,
 			"basis": "not shown by a guest run",
-			"fact": "shell.environment_names and shell.identity",
+			"fact": "launch.front_app_before and front_app_after",
 			"runs": [],
-			"still_needs": "the guest runs have no probe shell; they need a shell probe in a pane, which does not need pixels"
+			"still_needs": "the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it"
 		},
 		{
 			"backed": false,
@@ -114,5 +114,6 @@
 			"runs": [],
 			"still_needs": "the guest cannot capture its own screen and no script answers a dialog, so these need pixels or a person"
 		}
-	]
+	],
+	"shell_comparison": []
 }

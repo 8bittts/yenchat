@@ -26,8 +26,11 @@ import { readRows, STATE_ROWS } from "./60-persisted-state";
 import { writeOrCheck } from "./lib/exit-data";
 import {
 	type BackingRun,
+	type CaptureShell,
 	readProbes,
+	readShellProbes,
 	runtimeBacking,
+	shellBacking,
 } from "./lib/guest-backing";
 import { COVERAGE_FILLS } from "./lib/guest-coverage";
 import { mergeItems, reconcile, type WrittenItem } from "./lib/guest-reconcile";
@@ -188,6 +191,26 @@ function backingRun(r: RunRecord): BackingRun {
 }
 
 const FIXTURE_MANIFEST = "rebuild/upgrade/fixture-manifest.json";
+const CAPTURE = "rebuild/captures/reference-runtime.json";
+
+/** The capture's `shell` block; a capture without names or identity fails the generator. */
+export function captureShell(root: string): CaptureShell {
+	const record = JSON.parse(readFileSync(join(root, CAPTURE), "utf8")) as {
+		shell?: Partial<CaptureShell>;
+	};
+	const shell = record.shell;
+	if (
+		!shell ||
+		!Array.isArray(shell.environment_names) ||
+		shell.environment_names.length === 0 ||
+		!shell.identity
+	)
+		throw new Error(`${CAPTURE} has no shell names or identity`);
+	return {
+		environment_names: shell.environment_names,
+		identity: shell.identity,
+	};
+}
 
 /**
  * The fill of each fixture coverage entry still marked phase2 or partial;
@@ -349,10 +372,13 @@ export function build(root: string): {
 		probes: readProbes(root),
 		variance: variance(runs.map((r) => r.record)),
 	});
+	const shell = shellBacking(readShellProbes(root), captureShell(root));
+	findings.push(...shell.findings);
 	const backing = canonicalJson(
 		runtimeBacking(
 			runs.map(({ record }) => backingRun(record)),
 			findings.length === 0,
+			shell,
 		),
 	);
 	return {

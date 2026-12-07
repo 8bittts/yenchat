@@ -6,6 +6,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
+import { APP_PROBES } from "./guest-run";
+import { SHELL_CONSTANTS, SHELL_PATHS, type ShellFacts } from "./guest-shell";
 
 export const PROBES_DIR = "rebuild/guest/probes";
 
@@ -55,7 +57,7 @@ export function readProbes(root: string): ProbeRecord[] {
 		});
 }
 
-interface Fact {
+export interface Fact {
 	fact: string;
 	backed: boolean;
 	runs: string[];
@@ -81,10 +83,207 @@ function backedWhen(
 	};
 }
 
+/** The `shell` block of the Phase 1 capture that the shell probes are compared with. */
+export interface CaptureShell {
+	environment_names: string[];
+	identity: Record<string, string | null>;
+}
+
+/** One committed shell probe record (`APP_PROBES` entries with `shell`). */
+export interface ShellProbe {
+	id: string;
+	path: string;
+	probe: string;
+	source: unknown;
+	version: unknown;
+	sessions: boolean;
+	shell: ShellFacts | null;
+}
+
+/**
+ * Why a variable name is in the capture's pane shell and not in the guest's
+ * (`capture`), or the other way (`guest`), for the sessions setting named.
+ * A difference with no cause, and a cause that explains no difference, are
+ * findings.
+ */
+export interface NameCause {
+	name: string;
+	side: "capture" | "guest";
+	sessions: "off" | "on" | "both";
+	cause: string;
+}
+
+export const NAME_CAUSES: NameCause[] = [];
+
+/** The committed shell probe records, oldest name first. */
+export function readShellProbes(root: string): ShellProbe[] {
+	const dir = join(root, PROBES_DIR);
+	if (!existsSync(dir)) return [];
+	const out: ShellProbe[] = [];
+	for (const name of readdirSync(dir)
+		.filter((n) => n.endsWith(".json"))
+		.sort()) {
+		const r = JSON.parse(readFileSync(join(dir, name), "utf8")) as Record<
+			string,
+			unknown
+		>;
+		const spec = APP_PROBES[String(r.probe)];
+		if (!spec?.shell) continue;
+		const app = (r.app ?? {}) as Record<string, unknown>;
+		const shell = r.shell as ShellFacts | undefined;
+		out.push({
+			id: String(r.id),
+			path: `${PROBES_DIR}/${name}`,
+			probe: String(r.probe),
+			source: app.source,
+			version: app.version,
+			sessions: spec.sessions === true,
+			shell:
+				shell &&
+				Array.isArray(shell.environment_names) &&
+				typeof shell.identity === "object"
+					? shell
+					: null,
+		});
+	}
+	return out;
+}
+
+/** The capture's identity in the probe's form: constants as text, a path as its class. */
+export function captureIdentity(capture: CaptureShell): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const key of SHELL_CONSTANTS)
+		out[key] = capture.identity[key] ?? "<unset>";
+	for (const key of SHELL_PATHS) {
+		const v = capture.identity[key];
+		out[key] = !v
+			? "<unset>"
+			: v.startsWith("<verify-copy>/")
+				? "<bundle>"
+				: v.startsWith("<fixture-home>/")
+					? "<home>"
+					: "<other>";
+	}
+	return out;
+}
+
+const applies = (c: NameCause, sessions: boolean) =>
+	c.sessions === "both" || c.sessions === (sessions ? "on" : "off");
+
+/** Compare one probe's names with the capture's; every difference needs a cause. */
+function compareNames(
+	p: ShellProbe & { shell: ShellFacts },
+	capture: CaptureShell,
+	causes: NameCause[],
+	used: Set<NameCause>,
+	findings: string[],
+): Record<string, unknown> {
+	const guest = new Set(p.shell.environment_names);
+	const captured = new Set(capture.environment_names);
+	const explain = (name: string, side: NameCause["side"]) => {
+		const cause = causes.find(
+			(c) => c.name === name && c.side === side && applies(c, p.sessions),
+		);
+		if (cause) used.add(cause);
+		else
+			findings.push(
+				`${p.id}: ${name} is only in the ${side === "capture" ? "capture" : "guest"} and has no cause`,
+			);
+		return { name, cause: cause?.cause ?? null };
+	};
+	return {
+		probe: p.id,
+		sessions: p.sessions ? "on" : "off",
+		same: [...guest].filter((n) => captured.has(n)).length,
+		only_capture: [...captured]
+			.filter((n) => !guest.has(n))
+			.sort()
+			.map((n) => explain(n, "capture")),
+		only_guest: [...guest]
+			.filter((n) => !captured.has(n))
+			.sort()
+			.map((n) => explain(n, "guest")),
+	};
+}
+
+/**
+ * Back `shell.environment_names` and `shell.identity` with the release's shell
+ * probes: both sessions settings must be present, each identity must equal
+ * the capture's and every name difference must have a cause.
+ */
+export function shellBacking(
+	probes: ShellProbe[],
+	capture: CaptureShell,
+	causes: NameCause[] = NAME_CAUSES,
+): { fact: Fact; comparison: Record<string, unknown>[]; findings: string[] } {
+	const findings: string[] = [];
+	const expected = captureIdentity(capture);
+	const used = new Set<NameCause>();
+	const comparison: Record<string, unknown>[] = [];
+	for (const p of probes) {
+		if (!p.shell) {
+			findings.push(`${p.path}: ${p.id} has no shell facts`);
+			continue;
+		}
+		findings.push(...identityFindings(p, p.shell, expected));
+		comparison.push(
+			compareNames({ ...p, shell: p.shell }, capture, causes, used, findings),
+		);
+	}
+	if (probes.length > 0)
+		for (const c of causes.filter((c) => !used.has(c)))
+			findings.push(
+				`cause for ${c.name} (${c.side}, sessions ${c.sessions}) explains no difference`,
+			);
+	return {
+		fact: shellFact(probes, findings.length === 0),
+		comparison,
+		findings,
+	};
+}
+
+function identityFindings(
+	p: ShellProbe,
+	shell: ShellFacts,
+	expected: Record<string, string>,
+): string[] {
+	const out: string[] = [];
+	if (p.source !== "release" || p.version !== expected.TERM_PROGRAM_VERSION)
+		out.push(`${p.id}: not the release the capture ran`);
+	for (const [key, want] of Object.entries(expected))
+		if (shell.identity[key] !== want)
+			out.push(
+				`${p.id}: ${key} is ${shell.identity[key] ?? "absent"}, the capture's is ${want}`,
+			);
+	return out;
+}
+
+function shellFact(probes: ShellProbe[], clean: boolean): Fact {
+	const missing = [
+		!probes.some((p) => !p.sessions) && "sessions off",
+		!probes.some((p) => p.sessions) && "sessions on",
+	].filter(Boolean);
+	const backed = clean && missing.length === 0;
+	let stillNeeds: string | null = null;
+	if (missing.length > 0)
+		stillNeeds = `a shell probe with ${missing.join(" and ")}`;
+	else if (!backed) stillNeeds = "shell probes with no finding";
+	return {
+		fact: "shell.environment_names and shell.identity",
+		backed,
+		runs: probes.map((p) => p.id).sort(),
+		basis: backed
+			? "the release's pane shell recorded its variable names and terminal identity at its first prompt with sessions off and on; the identity equals the capture's and every name difference has a cause"
+			: "not shown by a guest run",
+		still_needs: stillNeeds,
+	};
+}
+
 /** The per-fact backing of the Phase 1 runtime capture. */
 export function runtimeBacking(
 	runs: BackingRun[],
 	reconciled: boolean,
+	shell: { fact: Fact; comparison: Record<string, unknown>[] },
 ): Record<string, unknown> {
 	const plain = runs.filter((r) => r.config.length === 0);
 	const off = plain.filter((r) => !r.sessions);
@@ -149,10 +348,6 @@ export function runtimeBacking(
 			"the guest's front app was not sampled; Setup Assistant covers the screen at every login, so it needs a person to clear it",
 		],
 		[
-			"shell.environment_names and shell.identity",
-			"the guest runs have no probe shell; they need a shell probe in a pane, which does not need pixels",
-		],
-		[
 			"window contents and the Accessibility prompt answer",
 			"the guest cannot capture its own screen and no script answers a dialog, so these need pixels or a person",
 		],
@@ -167,6 +362,7 @@ export function runtimeBacking(
 		capture: "rebuild/captures/reference-runtime.json",
 		capture_provisional_flag:
 			"stays true: the record is 04-capture-runtime.ts output from the operator's Mac, and only its facts listed backed here are confirmed by guest runs",
-		facts: [...facts, ...unbacked],
+		facts: [...facts, shell.fact, ...unbacked],
+		shell_comparison: shell.comparison,
 	};
 }

@@ -1,15 +1,23 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { keyValues } from "../scripts/rebuild/lib/guest-remote";
+import { captureShell } from "../scripts/rebuild/29-guest-reconcile";
 import {
 	type CaptureShell,
 	NAME_CAUSES,
+	readShellProbes,
 	type ShellProbe,
 	shellBacking,
 } from "../scripts/rebuild/lib/guest-backing";
+import { keyValues } from "../scripts/rebuild/lib/guest-remote";
 import {
 	APP_PROBES,
 	appHomeScript,
@@ -192,8 +200,8 @@ describe("shell probes", () => {
 			TERM_PROGRAM: "yen",
 			TERM_PROGRAM_VERSION: "1.313",
 		});
-		expect([...SHELL_CONSTANTS, ...SHELL_PATHS].sort()).toEqual(
-			Object.keys(facts.shell.identity).sort(),
+		expect(Object.keys(facts.shell.identity).sort()).toEqual(
+			[...SHELL_CONSTANTS, ...SHELL_PATHS].sort(),
 		);
 	});
 
@@ -366,5 +374,41 @@ describe("shell backing", () => {
 			expect(c.name).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
 			expect(c.cause.length).toBeGreaterThan(10);
 		}
+	});
+
+	test("a committed shell probe record without shell facts reads as none, and a capture without names is refused", () => {
+		const root = mkdtempSync(join(temp, "root-"));
+		mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
+		mkdirSync(join(root, "rebuild/captures"), { recursive: true });
+		const write = (name: string, record: unknown) =>
+			writeFileSync(
+				join(root, "rebuild/guest/probes", name),
+				JSON.stringify(record),
+			);
+		write("a.json", {
+			id: "a",
+			probe: "app-shell-off",
+			app: { source: "release", version: "1.313" },
+		});
+		write("b.json", { id: "b", probe: "app-home", app: {} });
+		write("c.json", {
+			id: "c",
+			probe: "app-shell-on",
+			app: { source: "release", version: "1.313" },
+			shell: { identity: {} },
+		});
+		const probes = readShellProbes(root);
+		expect(probes.map((p) => [p.id, p.shell])).toEqual([
+			["a", null],
+			["c", null],
+		]);
+		expect(shellBacking(probes, CAPTURE, []).findings.join("\n")).toMatch(
+			/a has no shell facts/,
+		);
+		const capture = join(root, "rebuild/captures/reference-runtime.json");
+		writeFileSync(capture, JSON.stringify({ shell: { identity: {} } }));
+		expect(() => captureShell(root)).toThrow(/no shell names/);
+		writeFileSync(capture, JSON.stringify({ shell: CAPTURE }));
+		expect(captureShell(root)).toEqual(CAPTURE);
 	});
 });

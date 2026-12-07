@@ -11,6 +11,7 @@ import {
 	SNAPSHOT_PL,
 	WINDOWS_JS,
 } from "./guest-collect";
+import { shellMarkersScript, shellRcFragment } from "./guest-shell";
 
 export const RUN_DIR = "/Users/Shared/yen-run";
 export const APP_PATH = "/Applications/YEN.app";
@@ -451,6 +452,10 @@ tar -czf - -C "${R}" out
 export interface AppProbe {
 	folder: "home" | "repo";
 	sidebar: "default" | "persistent";
+	/** The persistent-sessions preference the probe writes before launch; unset when absent. */
+	sessions?: boolean;
+	/** Whether the pane shell records its environment names and identity (`lib/guest-shell.ts`). */
+	shell?: boolean;
 }
 
 export const APP_PROBES: Record<string, AppProbe> = {
@@ -458,6 +463,18 @@ export const APP_PROBES: Record<string, AppProbe> = {
 	"app-repo": { folder: "repo", sidebar: "default" },
 	"app-repo-sidebar": { folder: "repo", sidebar: "persistent" },
 	"app-home-sidebar": { folder: "home", sidebar: "persistent" },
+	"app-shell-off": {
+		folder: "home",
+		sidebar: "default",
+		sessions: false,
+		shell: true,
+	},
+	"app-shell-on": {
+		folder: "home",
+		sidebar: "default",
+		sessions: true,
+		shell: true,
+	},
 };
 
 /** How long an app probe watches after the launch; the sidebar asks git again after 15 s. */
@@ -500,6 +517,18 @@ echo "sidebar_mode=$(defaults read com.yenchat.yen com.yenchat.yen.tabSidebarPre
 `
 			: `echo "sidebar_mode=$(defaults read com.yenchat.yen com.yenchat.yen.tabSidebarPresentationMode 2>/dev/null || echo unset)"
 `;
+	const sessions =
+		spec.sessions === undefined
+			? ""
+			: `defaults write com.yenchat.yen com.yenchat.yen.persistentSessions -bool ${spec.sessions ? "true" : "false"}
+echo "sessions_type=$(defaults read-type com.yenchat.yen com.yenchat.yen.persistentSessions | awk '{print $NF}')"
+echo "sessions_value=$(defaults read com.yenchat.yen com.yenchat.yen.persistentSessions)"
+`;
+	const shell = spec.shell
+		? `cat >> "$HOME/.zshrc" <<'YEN_SHELL'
+${shellRcFragment(RUN_DIR)}YEN_SHELL
+`
+		: "";
 	return `set -e
 test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
 mkdir -p "${CLI_WRAPPER_DIR}"
@@ -516,7 +545,7 @@ _yen_probe_mark() { if [[ "$PWD" == "$HOME" ]]; then print home; elif [[ "$PWD" 
 typeset -ga precmd_functions
 precmd_functions+=(_yen_probe_mark)
 YEN_RC
-${repo}${sidebar}echo "marker=app-home"
+${shell}${repo}${sidebar}${sessions}echo "marker=app-home"
 `;
 }
 
@@ -665,7 +694,7 @@ echo "yen_log_lines=$(grep -c . "${R}/app-yen-log.txt" || true)"
 SHIMS="${SHIM_NAMES.join(",")}" perl "${R}/triggers.pl" "${R}/app-poll.txt" "$t0" "$pid" | grep -v '^END$'
 echo "prompts=$(if [ -f "${R}/prompts.txt" ]; then wc -l < "${R}/prompts.txt" | tr -d ' '; else echo 0; fi)"
 echo "prompt_folders=$(sort -u "${R}/prompts.txt" 2>/dev/null | tr '\\n' ',' )"
-echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
+${shellMarkersScript(R)}echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then wc -l < "${R}/cli-calls.txt" | tr -d ' '; else echo 0; fi)"
 log show --style syslog --info --debug --start "$log_start" --predicate 'process == "xcode-select" OR process == "xcrun" OR process == "git" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select" OR eventMessage CONTAINS[c] "/usr/bin/git" OR eventMessage CONTAINS[c] "installondemand"' > "${R}/app-log.txt" 2>/dev/null || true
 echo "log_lines=$(grep -c . "${R}/app-log.txt" || true)"
 perl "${R}/xcselect.pl" "${R}/app-log.txt" "$t0" "$pid" | grep -v '^END$'
