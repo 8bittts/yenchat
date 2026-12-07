@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -54,6 +54,10 @@ import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
 // kept as a tar, is compared offline with the checkout-built host snapshot
 // and installed in the guest through the built-app path. These tests break
 // each rule on a small fixture.
+
+// builtFromTar reads the whole LaunchServices database to unregister its
+// unpacked copy, which takes seconds on a Mac with many registered apps.
+setDefaultTimeout(30_000);
 
 const ROOT = join(import.meta.dir, "..");
 const temp = mkdtempSync(join(tmpdir(), "yen-237-"));
