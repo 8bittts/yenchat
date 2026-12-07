@@ -25,7 +25,10 @@ import {
 	STOP_RULE,
 	type State,
 } from "../scripts/rebuild/lib/phase4-exit";
-import { freshnessFindings } from "../scripts/rebuild/lib/phase4-exit-fresh";
+import {
+	FRESHNESS_CHECKS,
+	freshnessFindings,
+} from "../scripts/rebuild/lib/phase4-exit-fresh";
 import {
 	citationFindings,
 	inputFileFindings,
@@ -33,14 +36,32 @@ import {
 	readExitInputs,
 } from "../scripts/rebuild/lib/phase4-exit-inputs";
 import {
+	AQR_ROWS,
 	allExitRows,
+	CAP_ROWS,
+	capabilityState,
 	type ExitInputs,
+	ownedCodeState,
+	PHASE1_DECISION,
+	PXD_ROWS,
+	REHEARSAL,
+	type RehearsalFacts,
 	replayVtcIds,
 	stateOf,
+	TRADEOFF,
 	UNTESTED,
+	VDA_ROWS,
+	VRO_ROWS,
 	VTC_ROWS,
+	VTP_ROWS,
 	ZMX_EXPERIMENT,
+	ZMX_REPLAY,
+	type ZmxFacts,
 } from "../scripts/rebuild/lib/phase4-exit-rows";
+import {
+	type Rehearsal,
+	ROWS_FILE as VUR_ROWS,
+} from "../scripts/rebuild/lib/vt-update-record";
 
 // The Phase 4 exit rule as data (_docs/16-rebuild.md → Phase 4 exit
 // decision): proceed only when every row is met, keep the extracted host when
@@ -507,5 +528,385 @@ describe("freshness", () => {
 			"95-vt-pane-ledger.ts: rebuild/vt-pane/report.json: the run record is for other package sources; run 93-vt-pane-run.ts again",
 		);
 		expect(found).toContain(`78-direct-app.ts: ${sourcesFinding("yen-vt")}`);
+	});
+});
+
+/** A fixture tree whose JSON record at `path` is changed. */
+function edited<T>(path: string, change: (record: T) => void): string {
+	const record = JSON.parse(committed(path)) as T;
+	change(record);
+	return fixture({ [path]: JSON.stringify(record) });
+}
+
+/** A fixture tree whose row file at `path` has its first picked row changed. */
+function rowEdited(
+	path: string,
+	pick: (row: Record<string, unknown>) => boolean,
+	change: Record<string, unknown>,
+): string {
+	let done = false;
+	const text = committed(path)
+		.split("\n")
+		.map((line) => {
+			if (done || line.length === 0) return line;
+			const row = JSON.parse(line) as Record<string, unknown>;
+			if (!pick(row)) return line;
+			done = true;
+			return JSON.stringify({ ...row, ...change });
+		})
+		.join("\n");
+	if (!done) throw new Error(`no row of ${path} to change`);
+	return fixture({ [path]: text });
+}
+
+describe("the rule's place in the plan", () => {
+	test("a sentence that stands outside Phase 4 does not count", () => {
+		const plan = committed("_docs/todos.md");
+		const moved = (sentence: string) =>
+			`${plan.replace(sentence, "Moved.")}\n${sentence}\n`;
+		expect(problems(ruleFindings(moved(RULE[1])))).toEqual([
+			`_docs/todos.md: the Phase 4 exit box no longer says: ${RULE[1]}`,
+		]);
+		expect(problems(ruleFindings(moved(STOP_RULE)))).toEqual([
+			`_docs/todos.md: Phase 4 no longer states its stop rule: ${STOP_RULE}`,
+		]);
+	});
+});
+
+describe("the maintenance judgments", () => {
+	const real = readExitInputs(root);
+	const rehearsal = real.rehearsal as RehearsalFacts;
+	const zmx = real.zmx as ZmxFacts;
+	const rowOf = (inputs: ExitInputs, slug: string) =>
+		allExitRows(inputs).find((r) => r.id === `PFE-maintenance.${slug}`);
+	const withRehearsal = (change: Partial<RehearsalFacts>): ExitInputs => ({
+		...real,
+		rehearsal: { ...rehearsal, ...change },
+	});
+	const withZmx = (change: Partial<ZmxFacts>): ExitInputs => ({
+		...real,
+		zmx: { ...zmx, ...change },
+	});
+
+	test("the committed rehearsal and zmx records are met", () => {
+		for (const slug of ["library-update", "update-edits", "zmx-dependency"])
+			expect([slug, rowOf(real, slug)?.state]).toEqual([slug, "met"]);
+	});
+
+	test("a rehearsal that fails its own rules, ran no suite or lists no file is pending", () => {
+		const failing = withRehearsal({ problems: ["fixture"] });
+		expect(rowOf(failing, "library-update")?.state).toBe("pending");
+		expect(rowOf(failing, "update-edits")?.state).toBe("pending");
+		expect(
+			rowOf(withRehearsal({ suites_run: 0 }), "library-update")?.state,
+		).toBe("pending");
+		expect(
+			rowOf(withRehearsal({ update_must_edit: [] }), "update-edits")?.state,
+		).toBe("pending");
+	});
+
+	test("a failed suite, a replay or key difference, or a removed header symbol fails the update", () => {
+		const changes: Partial<RehearsalFacts>[] = [
+			{ suites_failed: 1 },
+			{ replay_differences: 1 },
+			{ key_differences: 1 },
+			{ header_removed: 1 },
+		];
+		for (const change of changes)
+			expect([
+				change,
+				rowOf(withRehearsal(change), "library-update")?.state,
+			]).toEqual([change, "not-met"]);
+		expect(
+			decide(allExitRows(withRehearsal({ suites_failed: 1 }))).outcome,
+		).toBe("keep-extracted-host");
+	});
+
+	test("an update that edits a file that is no pin, or a pin outside yen-vt, fails", () => {
+		const edits = (
+			update_must_edit: string[],
+			second_pins = rehearsal.second_pins,
+		) =>
+			rowOf(withRehearsal({ second_pins, update_must_edit }), "update-edits")
+				?.state;
+		expect(
+			edits([...rehearsal.update_must_edit, "yen-vt/Sources/YenVT/Pane.swift"]),
+		).toBe("not-met");
+		const outside = "yen-app/Sources/App.swift";
+		expect(edits(["yen-vt/vt-inputs.json", outside], [outside])).toBe(
+			"not-met",
+		);
+	});
+
+	test("zmx records of another release, or an option that is not executed, are pending", () => {
+		const other = withZmx({
+			release_versions: ["1.0.1", zmx.release_versions[1] as string],
+		});
+		expect(rowOf(other, "zmx-dependency")?.state).toBe("pending");
+		expect(
+			rowOf(
+				withZmx({ recommended_evidence: "source-inspected" }),
+				"zmx-dependency",
+			)?.state,
+		).toBe("pending");
+	});
+
+	test("a zmx build that fails, a replay that differs or is empty, or an unstable input with no owner fails", () => {
+		const changes: Partial<ZmxFacts>[] = [
+			{ exit_with_patch: 1 },
+			{ replay_equal: 0, replay_streams: 0 },
+			{ replay_equal: zmx.replay_streams - 1 },
+			{ unstable_without_owner: 1 },
+		];
+		for (const change of changes)
+			expect([change, rowOf(withZmx(change), "zmx-dependency")?.state]).toEqual(
+				[change, "not-met"],
+			);
+	});
+
+	test("the recipe's name check is met only when it passes, and its failure waits for the operator", () => {
+		const check = (recipe_name_check: string) =>
+			rowOf(withZmx({ recipe_name_check }), "zmx-recipe-name-check");
+		expect(check("passes")?.state).toBe("met");
+		expect(check("rejects")?.state).toBe("pending");
+		expect([check("fails")?.state, check("fails")?.who]).toEqual([
+			"pending",
+			"operator",
+		]);
+	});
+
+	test("the owned code is judged only against a set limit", () => {
+		const owned = real.owned;
+		expect(ownedCodeState(owned)).toBe("pending");
+		expect(ownedCodeState(owned, owned.direct_total)).toBe("met");
+		expect(ownedCodeState(owned, owned.direct_total - 1)).toBe("not-met");
+		expect(
+			ownedCodeState(
+				{ ...owned, extracted_host_total: null },
+				owned.direct_total,
+			),
+		).toBe("pending");
+	});
+
+	test("a capability is met only with an owner and a tested status", () => {
+		const cap = real.cap[0] as (typeof real.cap)[number];
+		expect(capabilityState(cap)).toBe("pending");
+		expect(capabilityState({ ...cap, status: "tested" }, ["tested"])).toBe(
+			"met",
+		);
+		expect(capabilityState({ ...cap, status: "proposed" }, ["tested"])).toBe(
+			"pending",
+		);
+		expect(
+			capabilityState({ ...cap, owner_role: "", status: "tested" }, ["tested"]),
+		).toBe("pending");
+	});
+
+	test("a ledger row that needs a person waits for a person", () => {
+		const first = real.vtp[0] as (typeof real.vtp)[number];
+		const vtp = [{ ...first, id: "VTP-fixture", state: "needs-person" }];
+		expect(
+			allExitRows({ ...real, vtp }).find((r) => r.input === "VTP-fixture")?.who,
+		).toBe("person");
+	});
+});
+
+describe("the record readers", () => {
+	const real = readExitInputs(root);
+	const pinPath = "yen-vt/vt-inputs.json";
+
+	test("an unequal zmx replay stream fails the dependency and keeps the extracted host", () => {
+		const fix = edited<{ streams: { equal: boolean }[] }>(ZMX_REPLAY, (j) => {
+			(j.streams[0] as { equal: boolean }).equal = false;
+		});
+		const inputs = readExitInputs(fix);
+		const streams = real.zmx?.replay_streams as number;
+		expect([inputs.zmx?.replay_equal, inputs.zmx?.replay_streams]).toEqual([
+			streams - 1,
+			streams,
+		]);
+		expect(decide(allExitRows(inputs)).outcome).toBe("keep-extracted-host");
+	});
+
+	test("an unstable zmx input with no owner is counted", () => {
+		const fix = edited<{ unstable_inputs: { owner?: string }[] }>(
+			ZMX_EXPERIMENT,
+			(j) => {
+				j.unstable_inputs[0] = { ...j.unstable_inputs[0], owner: "" };
+			},
+		);
+		expect(real.zmx?.unstable_without_owner).toBe(0);
+		expect(readExitInputs(fix).zmx?.unstable_without_owner).toBe(1);
+	});
+
+	test("a failed test of the rehearsal's final attempt is counted", () => {
+		const fix = edited<Rehearsal>(REHEARSAL, (j) => {
+			const results = j.sides.to.attempts.at(-1)?.suite?.results as Record<
+				string,
+				string
+			>;
+			results[Object.keys(results)[0] as string] = "failed";
+		});
+		expect(real.rehearsal?.suites_failed).toBe(0);
+		expect(readExitInputs(fix).rehearsal?.suites_failed).toBe(1);
+	});
+
+	test("a rehearsal of another pin fails its own rules and is pending", () => {
+		const pin = JSON.parse(committed(pinPath));
+		const fix = fixture({
+			[pinPath]: JSON.stringify({ ...pin, version: "1.0.3" }),
+		});
+		const inputs = readExitInputs(fix);
+		expect(real.rehearsal?.problems).toEqual([]);
+		expect(inputs.rehearsal?.problems.length).toBeGreaterThan(0);
+		expect(
+			allExitRows(inputs).find((r) => r.id === "PFE-maintenance.library-update")
+				?.state,
+		).toBe("pending");
+	});
+
+	test("an empty input record fails", () => {
+		const fix = fixture({ [VTC_ROWS]: "\n" });
+		expect(problems(inputFileFindings(fix))).toEqual([
+			`${VTC_ROWS}: an input record is missing or empty`,
+		]);
+	});
+});
+
+describe("each input generator's rules", () => {
+	const differs = (script: string, path: string) =>
+		`${script}: ${path} differs from what the generator writes from the tree`;
+	const cases: [string, string, () => string][] = [
+		[
+			"43-capability-assignments.ts",
+			CAP_ROWS,
+			() =>
+				rowEdited(CAP_ROWS, (r) => r.status === "proposed", {
+					status: "tested",
+				}),
+		],
+		[
+			"44-adapter-tradeoff.ts",
+			TRADEOFF,
+			() =>
+				edited<{ extracted_host: { total: number } }>(TRADEOFF, (j) => {
+					j.extracted_host.total += 1;
+				}),
+		],
+		[
+			"74-pane-budget-comparison.ts",
+			PXD_ROWS,
+			() =>
+				rowEdited(PXD_ROWS, (r) => r.subject === "budget", {
+					verdict: "within",
+				}),
+		],
+		[
+			"75-phase1-decision.ts",
+			PHASE1_DECISION,
+			() =>
+				edited<{ outcome: string }>(PHASE1_DECISION, (j) => {
+					j.outcome = "continue";
+				}),
+		],
+		[
+			"76-vt-replay.ts",
+			VRO_ROWS,
+			() =>
+				rowEdited(VRO_ROWS, (r) => r.status === "pending", { status: "pass" }),
+		],
+		[
+			"77-vt-update-rehearsal.ts",
+			VUR_ROWS,
+			() => rowEdited(VUR_ROWS, () => true, { evidence: "unverified" }),
+		],
+		[
+			"79-direct-guest.ts",
+			VDA_ROWS,
+			() =>
+				rowEdited(VDA_ROWS, (r) => r.state === "not-observed", {
+					state: "observed",
+				}),
+		],
+		[
+			"95-vt-pane-ledger.ts",
+			VTP_ROWS,
+			() =>
+				rowEdited(VTP_ROWS, (r) => r.state === "partial", { state: "proven" }),
+		],
+		[
+			"96-app-replies.ts",
+			AQR_ROWS,
+			() =>
+				rowEdited(AQR_ROWS, (r) => r.result === "equal", { result: "finding" }),
+		],
+	];
+
+	for (const [script, path, make] of cases)
+		test(`${script} fails on a record its generator does not write`, () => {
+			const checks = FRESHNESS_CHECKS.filter((c) => c.script === script);
+			expect(checks.length).toBe(1);
+			expect(problems(freshnessFindings(root, checks))).toEqual([]);
+			expect(problems(freshnessFindings(make(), checks))).toContain(
+				differs(script, path),
+			);
+		});
+
+	test("the generator runs the rules of eleven input generators", () => {
+		expect(FRESHNESS_CHECKS.map((c) => c.script)).toEqual([
+			"43-capability-assignments.ts",
+			"44-adapter-tradeoff.ts",
+			"66-zmx-options.ts",
+			"74-pane-budget-comparison.ts",
+			"75-phase1-decision.ts",
+			"76-vt-replay.ts",
+			"77-vt-update-rehearsal.ts",
+			"78-direct-app.ts",
+			"79-direct-guest.ts",
+			"95-vt-pane-ledger.ts",
+			"96-app-replies.ts",
+		]);
+	});
+});
+
+describe("the generator's findings", () => {
+	const pinPath = "yen-vt/vt-inputs.json";
+
+	test("hold the plan, the input files, the input generators and the citations", () => {
+		const plan = committed("_docs/todos.md");
+		const cut = fixture({
+			"_docs/todos.md": plan.replace(RULE[1], "Proceed when ready."),
+		});
+		expect(problems(exitFindings(cut, exitOutput(cut), false))).toContain(
+			`_docs/todos.md: the Phase 4 exit box no longer says: ${RULE[1]}`,
+		);
+		const gone = fixture({ [ZMX_EXPERIMENT]: null });
+		const found = problems(exitFindings(gone, exitOutput(gone), false));
+		expect(found).toContain(
+			`${ZMX_EXPERIMENT}: an input record is missing or empty`,
+		);
+		expect(found).toContain(
+			`PFE-maintenance.zmx-recipe-name-check: cites ${ZMX_EXPERIMENT}, which does not exist`,
+		);
+		const pin = JSON.parse(committed(pinPath));
+		const other = fixture({
+			[pinPath]: JSON.stringify({ ...pin, version: "1.0.3" }),
+		});
+		expect(problems(exitFindings(other, exitOutput(other), false))).toContain(
+			`66-zmx-options.ts: rebuild/zmx/options.json names release ${pin.version}, and yen-vt/vt-inputs.json pins 1.0.3`,
+		);
+	});
+
+	test("hold the overrides and refuse an empty row set", () => {
+		const out = exitOutput(root);
+		const rows = out.rows.map((r) =>
+			r.input === "VTP-input-3" ? { ...r, state: "met" as State } : r,
+		);
+		expect(problems(exitFindings(root, { ...out, rows }, false))).toContain(
+			"scripts/rebuild/lib/phase4-exit-rows.ts: WHO_OVERRIDES names VTP-input-3, which has no row that is not met",
+		);
+		expect(problems(exitFindings(root, { ...out, rows: [] }, false))).toContain(
+			`${ROWS_FILE}: no rows`,
+		);
 	});
 });

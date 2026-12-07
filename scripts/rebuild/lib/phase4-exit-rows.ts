@@ -310,6 +310,16 @@ function capabilityNeeds(row: Row): string {
 	);
 }
 
+/** A capability is met only with an owner and a status that means built and tested. */
+export function capabilityState(
+	row: Row,
+	tested: readonly string[] = CAP_TESTED_STATUSES,
+): State {
+	return typeof row.owner_role === "string" && row.owner_role.length > 0
+		? stateOf(row.status, tested)
+		: "pending";
+}
+
 function capabilityRows(cap: Row[]): ExitRow[] {
 	return cap.map((row) =>
 		exitRow({
@@ -320,10 +330,7 @@ function capabilityRows(cap: Row[]): ExitRow[] {
 			needs: capabilityNeeds(row),
 			question: "coverage",
 			record: CAP_ROWS,
-			state:
-				typeof row.owner_role === "string" && row.owner_role.length > 0
-					? stateOf(row.status, CAP_TESTED_STATUSES)
-					: "pending",
+			state: capabilityState(row),
 			value: row.status,
 			who: "agent",
 		}),
@@ -510,10 +517,13 @@ function recipeRow(z: ZmxFacts | null): ExitRow {
 	});
 }
 
-function ownedCodeState(o: OwnedCode): State {
-	if (OWNED_CODE_LIMIT === null || o.extracted_host_total === null)
-		return "pending";
-	return o.direct_total <= OWNED_CODE_LIMIT ? "met" : "not-met";
+/** The owned code is judged only against a set limit and a readable extracted-host total. */
+export function ownedCodeState(
+	o: OwnedCode,
+	limit: number | null = OWNED_CODE_LIMIT,
+): State {
+	if (limit === null || o.extracted_host_total === null) return "pending";
+	return o.direct_total <= limit ? "met" : "not-met";
 }
 
 function ownedCodeRow(o: OwnedCode): ExitRow {
