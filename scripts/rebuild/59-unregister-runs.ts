@@ -22,35 +22,25 @@ import { LSREGISTER } from "./lib/app-registration";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, git, REPO_ROOT } from "./lib/host";
 import {
-	type Counts,
 	countUnder,
+	entryFrom,
 	fileDigest,
 	parseRunLog,
 	pathCount,
 	RECORD_PATH,
 	ROWS_PATH,
 	RULE,
-	type RunEntry,
+	type RunSamples,
 	recordFindings,
 	rowsText,
+	type Sample,
 	SCRIPTS,
+	sampleProblems,
 	sourcesOf,
 	type UnregisterRecord,
 } from "./lib/unregister-runs";
 
 const INSTALLED_APP = "/Applications/YEN.app";
-
-interface Sample {
-	script: string;
-	commit: string;
-	sources: Record<string, string>;
-	work: number;
-	scratch: number;
-	installed_app: number;
-	dump_paths: number;
-	work_path: string;
-	scratch_path: string;
-}
 
 function need(flag: string): string {
 	const v = argValue(flag);
@@ -111,24 +101,17 @@ function sampleMode(): void {
 	);
 }
 
-function readSample(flag: string, script: string): Sample {
-	const s = JSON.parse(readFileSync(need(flag), "utf8")) as Sample;
-	if (s.script !== script)
-		throw new Error(`${flag} is a sample of ${s.script}`);
-	if (!(s.dump_paths > 0)) throw new Error(`${flag} read no dump`);
-	return s;
+function readSample(flag: string): Sample {
+	return JSON.parse(readFileSync(need(flag), "utf8")) as Sample;
 }
 
-/** The peak and count of the samples taken during the run, one JSON sample per line. */
-function during(path: string | undefined, script: string): [number, number] {
-	if (!path) return [0, 0];
-	const lines = readFileSync(path, "utf8")
+/** The samples taken during the run, one JSON sample per line. */
+function during(path: string | undefined): Sample[] {
+	if (!path) return [];
+	return readFileSync(path, "utf8")
 		.split("\n")
-		.filter((l) => l.trim().length > 0);
-	const samples = lines.map((l) => JSON.parse(l) as Sample);
-	if (samples.some((s) => s.script !== script || !(s.dump_paths > 0)))
-		throw new Error("--during holds a sample of another script or no dump");
-	return [Math.max(0, ...samples.map((s) => s.work)), samples.length];
+		.filter((l) => l.trim().length > 0)
+		.map((l) => JSON.parse(l) as Sample);
 }
 
 function readRecord(): UnregisterRecord {
@@ -137,50 +120,23 @@ function readRecord(): UnregisterRecord {
 	return JSON.parse(readFileSync(path, "utf8")) as UnregisterRecord;
 }
 
-function numberField(
-	fields: Record<string, string>,
-	key: string,
-): number | null {
-	const v = fields[key];
-	return v !== undefined && /^\d+$/.test(v) ? Number(v) : null;
-}
-
 function recordMode(): void {
 	const script = scriptArg();
 	const spec = SCRIPTS[script] as (typeof SCRIPTS)[string];
 	const run = parseRunLog(readFileSync(need("--log"), "utf8"), spec.receipt);
-	if (run.exit === null || !run.status)
+	const { exit, status } = run;
+	if (exit === null || !status)
 		throw new Error("the log holds no exit= marker or no receipt line");
-	const before = readSample("--before", script);
-	const after = readSample("--after", script);
-	const removed = readSample("--removed", script);
-	if (before.work_path !== after.work_path)
-		throw new Error("--before and --after sample other work folders");
-	const [peak, n] = during(argValue("--during"), script);
-	const counts: Counts = {
-		work_before: before.work,
-		work_peak_during: peak,
-		samples_during: n,
-		work_after: after.work,
-		work_after_removal: removed.work,
-		scratch_before: before.scratch,
-		scratch_after: removed.scratch,
-		installed_app_before: before.installed_app,
-		installed_app_after: removed.installed_app,
+	const samples: RunSamples = {
+		before: readSample("--before"),
+		during: during(argValue("--during")),
+		after: readSample("--after"),
+		removed: readSample("--removed"),
 	};
-	const entry: RunEntry = {
-		script,
-		file: spec.file,
-		builds_app: spec.builds_app,
-		status: run.status,
-		exit: run.exit,
-		unregistered: numberField(run.fields, "unregistered"),
-		remaining: numberField(run.fields, "remaining"),
-		fields: run.fields,
-		counts,
-		commit: before.commit,
-		sources: before.sources,
-	};
+	const problems = sampleProblems(script, samples);
+	if (problems.length > 0) throw new Error(problems.join("; "));
+	const entry = entryFrom(script, { ...run, exit, status }, samples);
+	const counts = entry.counts;
 	const record = readRecord();
 	record.runs = [...record.runs.filter((r) => r.script !== script), entry].sort(
 		(a, b) => a.script.localeCompare(b.script),

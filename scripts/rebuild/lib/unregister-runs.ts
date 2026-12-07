@@ -136,6 +136,93 @@ export interface Counts {
 	installed_app_after: number;
 }
 
+/** One read of the database, as `59-unregister-runs.ts --sample` writes it. Paths stay in the sample. */
+export interface Sample {
+	script: string;
+	commit: string;
+	sources: Record<string, string>;
+	work: number;
+	scratch: number;
+	installed_app: number;
+	dump_paths: number;
+	work_path: string;
+	scratch_path: string;
+}
+
+/** The samples around one run: before it, during it, after it, and after its folder was removed. */
+export interface RunSamples {
+	before: Sample;
+	during: Sample[];
+	after: Sample;
+	removed: Sample;
+}
+
+/** Every reason the samples are not reads of one run of `script`; empty when they are. */
+export function sampleProblems(script: string, s: RunSamples): string[] {
+	const out: string[] = [];
+	const named: [string, Sample][] = [
+		["--before", s.before],
+		["--after", s.after],
+		["--removed", s.removed],
+	];
+	for (const [flag, sample] of named) {
+		if (sample.script !== script)
+			out.push(`${flag} is a sample of ${sample.script}`);
+		if (!(sample.dump_paths > 0)) out.push(`${flag} read no dump`);
+	}
+	if (s.before.work_path !== s.after.work_path)
+		out.push("--before and --after sample other work folders");
+	if (s.during.some((x) => x.script !== script || !(x.dump_paths > 0)))
+		out.push("--during holds a sample of another script or no dump");
+	return out;
+}
+
+/** Which sample feeds which count: the end counts come from the sample taken after the folder's removal. */
+export function countsFrom(s: RunSamples): Counts {
+	return {
+		work_before: s.before.work,
+		work_peak_during: Math.max(0, ...s.during.map((x) => x.work)),
+		samples_during: s.during.length,
+		work_after: s.after.work,
+		work_after_removal: s.removed.work,
+		scratch_before: s.before.scratch,
+		scratch_after: s.removed.scratch,
+		installed_app_before: s.before.installed_app,
+		installed_app_after: s.removed.installed_app,
+	};
+}
+
+function numberField(
+	fields: Record<string, string>,
+	key: string,
+): number | null {
+	const v = fields[key];
+	return v !== undefined && /^\d+$/.test(v) ? Number(v) : null;
+}
+
+/** The record entry of one run, from its log and its samples. */
+export function entryFrom(
+	script: string,
+	run: RunLine & { exit: number; status: "RAN" | "FAIL" },
+	s: RunSamples,
+): RunEntry {
+	const spec = SCRIPTS[script];
+	if (!spec) throw new Error(`unknown script ${script}`);
+	return {
+		script,
+		file: spec.file,
+		builds_app: spec.builds_app,
+		status: run.status,
+		exit: run.exit,
+		unregistered: numberField(run.fields, "unregistered"),
+		remaining: numberField(run.fields, "remaining"),
+		fields: run.fields,
+		counts: countsFrom(s),
+		commit: s.before.commit,
+		sources: s.before.sources,
+	};
+}
+
 export interface RunEntry {
 	script: string;
 	file: string;
