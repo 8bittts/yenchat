@@ -623,7 +623,7 @@ describe("the guest side and the parsers", () => {
 		expect(launchOutcome({ ...base, alive_at_end: false })).toBe("died");
 		expect(launchOutcome(base)).toBe("lived");
 	});
-	test("new files: the snapshot roots are skipped, the app's own files outside them are kept and normalized", () => {
+	test("new files: the snapshot roots and the Metal shader cache are skipped, the app's own files outside them are kept", () => {
 		const o = outsideOf([
 			"HOME/Library/Application Support/com.yenchat.yen/config.yen",
 			"HOME/.local/state/yen/zmx/bin/zmx-0123456789abcdef",
@@ -632,11 +632,8 @@ describe("the guest side and the parsers", () => {
 			"HOME/Library/Preferences/com.apple.Spotlight.plist",
 			"",
 		]);
-		expect(o.outside).toEqual([
-			"DARWIN/C/com.yenchat.yen/com.apple.metal/<n>/libraries.data",
-			"HOME/.cache/yen/sentry/scope_v3.json",
-		]);
-		expect(o.other).toBe(1);
+		expect(o.outside).toEqual(["HOME/.cache/yen/sentry/scope_v3.json"]);
+		expect(o.other).toBe(2);
 	});
 	test("a command marker needs seven fields and two digests; exit 142 is a timeout", () => {
 		expect(() => commandMarker("0|1|x")).toThrow("no complete marker");

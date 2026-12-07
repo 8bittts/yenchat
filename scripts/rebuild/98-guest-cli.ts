@@ -64,6 +64,7 @@ import {
 	launchOutcome,
 	launchScript,
 	markerKey,
+	normalizePath,
 	outsideOf,
 	planSha256,
 	prepareLaunchScript,
@@ -450,8 +451,8 @@ function collectApp(
 	const home = readFileSync(join(dir, "home-files.txt"), "utf8")
 		.split("\n")
 		.filter(Boolean)
-		.map((p) => normalizeText(p, raw.names));
-	return { commands, fixtures, launches, home };
+		.map((p) => normalizePath(normalizeText(p, raw.names)));
+	return { commands, fixtures, launches, home: [...new Set(home)].sort() };
 }
 
 /** One map of `id → {release, candidate}` from the two apps' maps. */

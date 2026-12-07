@@ -974,6 +974,7 @@ export const STATE_ROOTS = [
 
 /** A path that belongs to the app, by its name: yen, zmx or the crash reporter's folder. */
 const APP_OWNED = /yen|zmx|sentry/i;
+const SYSTEM_CACHE = /\/com\.apple\.metal\//;
 
 /** Normalize a new-file path: long digit runs, hex runs and UUIDs become placeholders. */
 export function normalizePath(path: string): string {
@@ -995,7 +996,8 @@ export function outsideOf(lines: string[]): {
 	let other = 0;
 	for (const line of lines.filter(Boolean)) {
 		if (STATE_ROOTS.some((r) => line === r || line.startsWith(r))) continue;
-		if (line.startsWith("HOME/.zsh") || !APP_OWNED.test(line)) {
+		// The Metal shader cache is written by the system's compiler service, lazily, under the app's name.
+		if (SYSTEM_CACHE.test(line) || !APP_OWNED.test(line)) {
 			other++;
 			continue;
 		}
