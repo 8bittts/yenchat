@@ -132,7 +132,7 @@ const evidenceOf = (value: unknown): string =>
 
 interface Judged {
 	question: Question;
-	key: string;
+	slug: string;
 	input: string;
 	record: string;
 	field: string;
@@ -148,7 +148,7 @@ function exitRow(j: Judged): ExitRow {
 	return {
 		evidence: evidenceOf(j.evidence),
 		field: j.field,
-		id: `${ID_PREFIX}-${j.question}.${j.key}`,
+		id: `${ID_PREFIX}-${j.question}.${j.slug}`,
 		input: j.input,
 		needs: j.state === "met" ? null : j.needs,
 		owner: OWNER,
@@ -186,7 +186,7 @@ function ledgerRows(vtp: Row[]): ExitRow[] {
 			evidence: row.evidence,
 			field: "state",
 			input: String(row.id),
-			key: String(row.id),
+			slug: String(row.id),
 			needs: text(
 				row.gap,
 				row.proving_run ? `Run: ${String(row.proving_run)}` : null,
@@ -206,7 +206,7 @@ function adapterRows(adp: ExitInputs["adp"]): ExitRow[] {
 			evidence: "source-inspected",
 			field: "operations[].coverage",
 			input: op.id,
-			key: op.id,
+			slug: op.id,
 			needs:
 				op.coverage === "partial"
 					? text(op.note, "Finish it in yen-vt or the host and test it.")
@@ -226,7 +226,7 @@ function replayOpenRows(vro: Row[]): ExitRow[] {
 			evidence: row.evidence,
 			field: "status",
 			input: String(row.id),
-			key: String(row.id),
+			slug: String(row.id),
 			needs: text(row.needs),
 			question: "coverage",
 			record: VRO_ROWS,
@@ -243,7 +243,7 @@ function replyRows(aqr: Row[]): ExitRow[] {
 			evidence: row.evidence,
 			field: "result",
 			input: String(row.id),
-			key: String(row.id),
+			slug: String(row.id),
 			needs: text(row.gap) ?? "A reply the comparison cannot judge.",
 			question: "coverage",
 			record: AQR_ROWS,
@@ -260,7 +260,7 @@ function directAppRows(vda: Row[]): ExitRow[] {
 			evidence: row.evidence,
 			field: "state",
 			input: String(row.id),
-			key: String(row.id),
+			slug: String(row.id),
 			needs: text("A run that observes:", row.claim),
 			question: "coverage",
 			record: VDA_ROWS,
@@ -294,7 +294,7 @@ function capabilityRows(cap: Row[]): ExitRow[] {
 			evidence: row.evidence,
 			field: "status",
 			input: String(row.id),
-			key: String(row.id),
+			slug: String(row.id),
 			needs: capabilityNeeds(row),
 			question: "coverage",
 			record: CAP_ROWS,
@@ -328,7 +328,7 @@ function vtcRows(inputs: ExitInputs): ExitRow[] {
 			evidence: row?.evidence,
 			field: "status",
 			input: id,
-			key: id,
+			slug: id,
 			needs: row
 				? "The replay shows the pinned release lacks this upstream change, and the update rehearsal finds no release that carries it: a release that does, or the operator's decision on the release's behavior."
 				: "The replay names this VTC row, and the upstream-vt set has no such row.",
@@ -371,7 +371,7 @@ function libraryUpdateRow(r: RehearsalFacts | null): ExitRow {
 		field:
 			"sides.*.attempts[last].suite, replay.differences, header_diff.removed",
 		input: REHEARSAL,
-		key: "library-update",
+		slug: "library-update",
 		needs: r
 			? text(
 					r.problems.length > 0
@@ -407,7 +407,7 @@ function updateEditsRow(r: RehearsalFacts | null): ExitRow {
 		evidence: r?.evidence,
 		field: "update_must_edit",
 		input: REHEARSAL,
-		key: "update-edits",
+		slug: "update-edits",
 		needs:
 			"An update must edit only yen-vt/vt-inputs.json and the package files that quote the pinned version; a rehearsal that lists another file shows an update edits a product feature.",
 		question: "maintenance",
@@ -436,7 +436,7 @@ function zmxDependencyRow(z: ZmxFacts | null, pin: string | null): ExitRow {
 		field:
 			"options.recommended, experiment.attempts[last].exit, replay.streams[].equal, experiment.unstable_inputs[].owner",
 		input: ZMX_OPTIONS,
-		key: "zmx-dependency",
+		slug: "zmx-dependency",
 		needs:
 			"The recommended zmx dependency builds from the pinned release, replays equal to the shipped zmx, and names an owner for each unstable input; run 67 and 69 on the pinned release.",
 		question: "maintenance",
@@ -454,7 +454,7 @@ function recipeRow(z: ZmxFacts | null): ExitRow {
 		evidence: z?.evidence,
 		field: "output.recipe_name_check",
 		input: ZMX_EXPERIMENT,
-		key: "zmx-recipe-name-check",
+		slug: "zmx-recipe-name-check",
 		needs:
 			"The name check of scripts/48-vendor-zmx.sh rejects a zmx built from the release module, whose strings name libghostty: change the check so the release build passes, then run 67-zmx-experiment.ts again.",
 		question: "maintenance",
@@ -476,7 +476,7 @@ function ownedCodeRow(o: OwnedCode): ExitRow {
 		evidence: "executed",
 		field: "owned_code.direct_total",
 		input: TRADEOFF,
-		key: "owned-code",
+		slug: "owned-code",
 		needs:
 			"No owner doc sets a limit on the YEN-owned code the direct route adds; the operator sets OWNED_CODE_LIMIT in scripts/rebuild/lib/phase4-exit-rows.ts, or decides by BUD-lines-total on a direct app that carries every capability.",
 		question: "maintenance",
@@ -520,7 +520,7 @@ function budgetRows(inputs: ExitInputs): ExitRow[] {
 			evidence: pxd?.evidence,
 			field: "verdict",
 			input: pxd ? String(pxd.id) : String(bud.id),
-			key: String(bud.id),
+			slug: String(bud.id),
 			needs: budgetNeeds(pxd),
 			question: "budgets",
 			record: pxd ? PXD_ROWS : BUD_ROWS,
@@ -536,7 +536,7 @@ function phase1Row(phase1: ExitInputs["phase1"]): ExitRow {
 		evidence: "source-inspected",
 		field: "outcome",
 		input: PHASE1_DECISION,
-		key: "phase1-decision",
+		slug: "phase1-decision",
 		needs:
 			"The Phase 1 rule stays undecided while its undecided_by rows are open; they are the PXD rows behind the budget rows of this set.",
 		question: "budgets",
