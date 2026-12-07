@@ -298,9 +298,9 @@ function generateMirror(ctx: Ctx): void {
 		throw new Error("the mirror steps changed a tracked file of the root");
 }
 
-/** The engine build script: the release's zig line, checked against 04-build.sh, without the app. */
+/** The engine build script: the release's zig line, checked against 04-build.sh, without the app; `set -eo pipefail` as build-release.sh, whose sourced helpers read unset variables. */
 export function engineScript(src: string): string {
-	return `set -euo pipefail
+	return `set -eo pipefail
 phase="${src}/scripts/lib/build-release-phases/04-build.sh"
 /usr/bin/grep -qF -- '${ENGINE_BUILD_LINE}' "$phase" || { echo "ERROR: 04-build.sh no longer runs the declared zig line" >&2; exit 1; }
 source "${src}/scripts/lib/version-utils.sh"
