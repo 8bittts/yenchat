@@ -1587,6 +1587,7 @@ A recorded difference accepts any content of its file, so none may name a Mach-O
 The snapshot also runs `verify_bundle_required_resources` on the host bundle and on an APFS clone without `terminfo`, which must fail on that class; the clone is unregistered and removed.
 
 `54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
+Without `--clean` the run is refused unless an earlier build in the work folder compiled the file, so an incremental receipt starts from a build that held it.
 
 ```bash
 bun scripts/rebuild/57-host-bundle.ts --check

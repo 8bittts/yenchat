@@ -20,7 +20,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
 import { loadPlan } from "../scripts/rebuild/53-tracked-host";
-import { DROP_FILE, withDropped } from "../scripts/rebuild/54-tracked-build";
+import {
+	DROP_FILE,
+	dropStartProblem,
+	withDropped,
+} from "../scripts/rebuild/54-tracked-build";
 import {
 	type BndRow,
 	bndFindings,
@@ -155,6 +159,35 @@ describe("committed host bundle comparison", () => {
 			?.path as string;
 		expect(() => withDropped(loaded, inherited)).toThrow(
 			"is not an overlay Swift source",
+		);
+	});
+});
+
+describe("incremental drop builds", () => {
+	const path = "macos/Sources/App/AppDelegate+Settings.swift";
+
+	test("a run without --clean needs an earlier build that compiled the file", () => {
+		// Otherwise a first build in an empty folder would carry the
+		// incremental label and prove nothing about a removed source.
+		expect(
+			dropStartProblem(new Map([["YEN", ["a.swift", path]]]), path),
+		).toBeNull();
+		expect(dropStartProblem(new Map([["YEN", ["a.swift"]]]), path)).toContain(
+			`needs an earlier build in --work that compiled ${path}`,
+		);
+		expect(dropStartProblem(new Map(), path)).toContain("--clean");
+	});
+
+	test("54's main checks the start before the first build", () => {
+		const source = read("scripts/rebuild/54-tracked-build.ts");
+		const main = /\nfunction main\(\): void \{\n([\s\S]*?)\n\}\n/.exec(
+			source,
+		)?.[1] as string;
+		const check = main.indexOf("requireDropStart(work, config, drop)");
+		expect(check).toBeGreaterThan(-1);
+		expect(check).toBeLessThan(main.indexOf("buildOne("));
+		expect(source).toContain(
+			'if (!drop || process.argv.includes("--clean")) return;',
 		);
 	});
 });

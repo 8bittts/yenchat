@@ -12,7 +12,8 @@
 // --drop takes one overlay Swift source out of the plan for this run only,
 // as a scratch removal: the rendered project excludes it, the expected
 // compile lists omit it, and the committed project is restored afterwards.
-// It cannot be combined with --record.
+// It cannot be combined with --record. Without --clean it is an incremental
+// build, so it is refused unless an earlier build in --work compiled the file.
 //
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
@@ -491,6 +492,39 @@ export interface DropBuild {
 	compiled: Record<string, number>;
 }
 
+/** Targets whose compiled list holds a file. */
+export function compiledIn(
+	lists: Map<string, string[]>,
+	path: string,
+): string[] {
+	return [...lists].filter(([, l]) => l.includes(path)).map(([t]) => t);
+}
+
+/**
+ * Why a `--drop` run without `--clean` would prove nothing: no earlier
+ * build in the work folder compiled the file, so the run would be a first
+ * build with an incremental label. Null when an earlier build did.
+ */
+export function dropStartProblem(
+	before: Map<string, string[]>,
+	path: string,
+): string | null {
+	return compiledIn(before, path).length > 0
+		? null
+		: `--drop without --clean needs an earlier build in --work that compiled ${path}; run a full build there first, or pass --clean for a fresh build`;
+}
+
+function requireDropStart(
+	work: string,
+	config: string,
+	drop: string | undefined,
+): void {
+	if (!drop || process.argv.includes("--clean")) return;
+	const before = compiledSwift(work, config, loadPlan(REPO_ROOT));
+	const problem = dropStartProblem(before, drop);
+	if (problem) throw new Error(problem);
+}
+
 /** Record a dropped-source build; only a build with no finding counts. */
 function recordDrop(
 	work: string,
@@ -508,7 +542,7 @@ function recordDrop(
 		mode: process.argv.includes("--clean") ? "fresh" : "incremental",
 		configuration: r.configuration,
 		marker: r.marker,
-		compiled_in: [...lists].filter(([, l]) => l.includes(path)).map(([t]) => t),
+		compiled_in: compiledIn(lists, path),
 		compiled: Object.fromEntries([...lists].map(([t, l]) => [t, l.length])),
 	};
 	const file = join(REPO_ROOT, DROP_FILE);
@@ -554,6 +588,7 @@ function main(): void {
 	const drop = argValue("--drop");
 	const loaded = planFor(drop);
 	preflight(work, loaded);
+	requireDropStart(work, config, drop);
 	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
 	const receipts: Receipt[] = [];
 	try {
