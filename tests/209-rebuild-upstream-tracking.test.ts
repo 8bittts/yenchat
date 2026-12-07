@@ -60,6 +60,7 @@ import {
 	SURFACE_RECORD,
 	USF_SET_FILE,
 } from "../scripts/rebuild/lib/host-surface";
+import { makeAuditRoot } from "./fixtures/audit-root";
 
 // The tracked host copies upstream files instead of regenerating them, so an
 // inherited file silently ages unless a check compares it with upstream at
@@ -219,18 +220,20 @@ describe("inherited-file manifest (34)", () => {
 			)
 		)
 			return;
-		let checked = 0;
-		for (const row of set) {
-			if (row.use !== "unchanged" || String(row.path).startsWith("Contents/"))
-				continue;
+		const unchanged = set.filter(
+			(row) =>
+				row.use === "unchanged" && !String(row.path).startsWith("Contents/"),
+		);
+		expect(unchanged.length).toBeGreaterThan(100);
+		for (const row of unchanged) {
 			const file = join(mirror, String(row.path));
-			if (!existsSync(file) || lstatSync(file).isSymbolicLink()) continue;
+			// A row the generated tree cannot back with a regular file is wrong.
+			const regular = existsSync(file) && !lstatSync(file).isSymbolicLink();
+			expect(`${row.path} regular=${regular}`).toBe(`${row.path} regular=true`);
 			expect(`${row.path} ${sha256(readFileSync(file))}`).toBe(
 				`${row.path} ${row.upstream_sha256}`,
 			);
-			checked++;
 		}
-		expect(checked).toBeGreaterThan(100);
 	});
 });
 
@@ -780,35 +783,106 @@ function parseSurfaceLines(body: string): number {
 
 // ---------------------------------------------------------------------------
 describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
-	const script = join(
-		repoRoot,
-		".agents/skills/update-yen/scripts/verify-audit-layers.sh",
-	);
-	const pin12 = text("yen-terminal/.ghostty-baseline").match(
-		/^upstream_commit=([0-9a-f]{12})/m,
-	)?.[1] as string;
+	// A Ghostty audit runs after a bump, when the baseline pin is ahead of the
+	// revision the manifest pins. The checkout has no bump in progress, so the
+	// passing case needs a stand-in root that states both revisions.
+	const bumped = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
+	temps.push(bumped.root);
+	const { pin12, tracked12 } = bumped;
 	const dir = temp("yen-209-audit-");
 	const layers = [1, 2, 3, 5, 6].map(
 		(n) => `LAYER ${n}: recorded finding for layer ${n}`,
 	);
 	const layer4 =
 		"LAYER 4: reviewed; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0 asked=0 vt=1.0.2";
-	const files = `RAN|upstream-inherited-bump|from=000000000000 to=${pin12} changed=2 renamed=0 removed=1 added=1 retired=0 disposed=4 findings=0`;
-	const surface = `RAN|upstream-surface-bump|from=000000000000 to=${pin12} added=2 removed=1 changed=3 disposed=2 findings=0`;
-	const audit = (name: string, extra: string[]) => {
+	const files = `RAN|upstream-inherited-bump|from=${tracked12} to=${pin12} changed=2 renamed=0 removed=1 added=1 retired=0 disposed=4 findings=0`;
+	const surface = `RAN|upstream-surface-bump|from=${tracked12} to=${pin12} added=2 removed=1 changed=3 disposed=2 findings=0`;
+	const auditIn = (script: string, name: string, extra: string[]) => {
 		const path = join(dir, `${name}.log`);
 		writeFileSync(path, [...layers, layer4, ...extra, ""].join("\n"));
 		return spawnSync("bash", [script, "ghostty", path], { encoding: "utf8" });
 	};
+	const audit = (name: string, extra: string[]) =>
+		auditIn(bumped.script, name, extra);
 
-	test("both receipts for the baseline pin pass", () => {
+	test("both receipts from the tracked revision to the baseline pin pass", () => {
 		const r = audit("ok", [files, surface]);
 		expect(r.status).toBe(0);
 		expect(r.stdout).toContain(
-			`upstream-inherited-bump receipt: 4 changes disposed, 000000000000..${pin12}`,
+			`upstream-inherited-bump receipt: 4 changes disposed, ${tracked12}..${pin12}`,
 		);
 		expect(r.stdout).toContain(
-			"upstream-surface-bump receipt: 2 changes disposed",
+			`upstream-surface-bump receipt: 2 changes disposed, ${tracked12}..${pin12}`,
+		);
+	});
+
+	// A check run from a later revision than the manifest pins reports fewer
+	// changes than the host has to absorb, so its receipt must not count.
+	test("a receipt that starts at another revision than the manifest pins fails", () => {
+		for (const [name, extra, reason] of [
+			[
+				"files-narrowed",
+				[files.replace(`from=${tracked12}`, "from=cccccccccccc"), surface],
+				`upstream-inherited-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
+			],
+			[
+				"surface-narrowed",
+				[files, surface.replace(`from=${tracked12}`, "from=cccccccccccc")],
+				`upstream-surface-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
+			],
+			[
+				"no-from",
+				[files.replace(`from=${tracked12} `, ""), surface],
+				"upstream-inherited-bump receipt starts at from=none",
+			],
+		] as const) {
+			const r = audit(name, [...extra]);
+			expect(r.status).not.toBe(0);
+			expect(r.stdout).toContain(reason);
+		}
+	});
+
+	test("a root whose manifest is missing or names no revision fails", () => {
+		for (const tracked of [null, ""] as const) {
+			const bare = makeAuditRoot(repoRoot, { tracked });
+			temps.push(bare.root);
+			const r = auditIn(
+				bare.script,
+				`bare-${tracked === null ? "none" : "empty"}`,
+				[files, surface],
+			);
+			expect(r.status).not.toBe(0);
+			expect(r.stdout).toContain(
+				"names no '# revision=', so the tracked revision is unknown",
+			);
+		}
+	});
+
+	test("the checkout itself fails a Ghostty audit, because no bump is in progress", () => {
+		const here = text("yen-terminal/.ghostty-baseline").match(
+			/^upstream_commit=([0-9a-f]{12})/m,
+		)?.[1] as string;
+		// The manifest pins the reference engine pin, which is the baseline pin
+		// until a vendor bump moves the baseline.
+		expect(here).toBe(pin.slice(0, 12));
+		const r = auditIn(
+			join(
+				repoRoot,
+				".agents/skills/update-yen/scripts/verify-audit-layers.sh",
+			),
+			"no-bump",
+			[
+				files
+					.replace(`from=${tracked12}`, `from=${here}`)
+					.replace(`to=${pin12}`, `to=${here}`),
+				surface
+					.replace(`from=${tracked12}`, `from=${here}`)
+					.replace(`to=${pin12}`, `to=${here}`),
+			],
+		);
+		expect(r.status).not.toBe(0);
+		expect(r.stdout).toContain(
+			"upstream-inherited-bump receipt has no earlier from= revision",
 		);
 	});
 
@@ -819,11 +893,6 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 			"other-pin",
 			[files.replace(`to=${pin12}`, "to=abcdefabcdef"), surface],
 			"receipt is for to=abcdefabcdef, not the baseline pin",
-		],
-		[
-			"same-from",
-			[files.replace("from=000000000000", `from=${pin12}`), surface],
-			"upstream-inherited-bump receipt has no earlier from= revision",
 		],
 		[
 			"undisposed",
@@ -861,7 +930,9 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 				.map((n) => `LAYER ${n}: recorded finding for layer ${n}`)
 				.join("\n"),
 		);
-		const r = spawnSync("bash", [script, "yazi", path], { encoding: "utf8" });
+		const r = spawnSync("bash", [bumped.script, "yazi", path], {
+			encoding: "utf8",
+		});
 		expect(r.status).toBe(0);
 		expect(r.stdout).not.toContain("upstream-inherited-bump");
 	});

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { makeAuditRoot } from "./fixtures/audit-root";
 
 const repoRoot = process.cwd();
 const vendorSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
@@ -812,16 +813,16 @@ describe("unknown-status fail-closed gates", () => {
 		);
 		// Layer 4 of a Ghostty audit carries the feature-baseline receipt: every
 		// upstream addition has exactly one disposition. A Ghostty audit also
-		// carries the tracked-host receipts for the baseline pin, whose negative
-		// controls live in tests/209-rebuild-upstream-tracking.test.ts.
-		const pin =
-			readFileSync(
-				join(repoRoot, "yen-terminal/.ghostty-baseline"),
-				"utf8",
-			).match(/^upstream_commit=([0-9a-f]{12})/m)?.[1] ?? "missing";
+		// carries the tracked-host receipts, from the revision the manifest pins
+		// to the baseline pin; their negative controls live in
+		// tests/209-rebuild-upstream-tracking.test.ts. The checkout has no bump
+		// in progress, so a complete audit runs in a stand-in root whose pin is
+		// ahead of the tracked revision.
+		const bumped = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
+		const auditInBumpedRoot = bumped.script;
 		const trackedHostReceipts = [
-			`RAN|upstream-inherited-bump|from=000000000000 to=${pin} changed=1 renamed=0 removed=0 added=1 retired=0 disposed=2 findings=0`,
-			`RAN|upstream-surface-bump|from=000000000000 to=${pin} added=1 removed=0 changed=0 disposed=1 findings=0`,
+			`RAN|upstream-inherited-bump|from=${bumped.tracked12} to=${bumped.pin12} changed=1 renamed=0 removed=0 added=1 retired=0 disposed=2 findings=0`,
+			`RAN|upstream-surface-bump|from=${bumped.tracked12} to=${bumped.pin12} added=1 removed=0 changed=0 disposed=1 findings=0`,
 		];
 		const layersWith = (layer4: string) =>
 			[
@@ -897,7 +898,7 @@ describe("unknown-status fail-closed gates", () => {
 		expect(partial.status).not.toBe(0);
 		expect(partial.stdout).toContain("Layer 2");
 
-		const full = spawnSync("bash", [auditLayersPath, "ghostty", fullLog], {
+		const full = spawnSync("bash", [auditInBumpedRoot, "ghostty", fullLog], {
 			encoding: "utf8",
 		});
 		expect(full.status).toBe(0);
@@ -914,21 +915,26 @@ describe("unknown-status fail-closed gates", () => {
 			[noAskedLog, "baseline receipt is missing: asked"],
 			[unaskedOptOutLog, "2 opted out but only 1 put to the operator"],
 		] as const) {
-			const run = spawnSync("bash", [auditLayersPath, "ghostty", log], {
+			const run = spawnSync("bash", [auditInBumpedRoot, "ghostty", log], {
 				encoding: "utf8",
 			});
 			expect(run.status).not.toBe(0);
 			expect(run.stdout).toContain(reason);
+			// The receipt under test is the only failure of the run.
+			expect(run.stdout).toContain(
+				"Audit layer verification: 1 issue(s) found",
+			);
 		}
 
 		// A binary vendor has no feature baseline, so it needs no receipt.
-		const binary = spawnSync("bash", [auditLayersPath, "yazi", binaryLog], {
+		const binary = spawnSync("bash", [auditInBumpedRoot, "yazi", binaryLog], {
 			encoding: "utf8",
 		});
 		expect(binary.status).toBe(0);
 		expect(binary.stdout).not.toContain("baseline receipt");
 
 		rmSync(dir, { recursive: true, force: true });
+		rmSync(bumped.root, { recursive: true, force: true });
 	});
 
 	test("zip preflight keychain check exercises signing, not a negated grep", () => {
