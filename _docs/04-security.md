@@ -154,10 +154,25 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | `move_tab_to_new_window` palette action | Not applicable | Upstream marks it GTK-only |
 | `+show-config`, `+crash-report` and `+boo` as plain CLI actions | Opted out | The `+action` tiers hide or block them ([12-commands.md](12-commands.md)) |
 | Every keybind action through AppleScript `perform action` and App Intents | Opted out | YEN's action policy accepts only its allowlist ([12-commands.md](12-commands.md)) |
+| `copy-on-select = primary` as the default | Opted out | YEN's `both` also fills the system clipboard; Ghostty's value stays one config line away |
+| `macos-titlebar-style = transparent` as the default | Opted out | Titlebar tabs are a designed YEN surface; Ghostty's style stays available by config |
+| `window-save-state = default` as the default | Opted out | Persistent sessions depend on restored windows |
+| `auto-update-channel` | Opted out | YEN publishes one signed stable feed and no tip channel |
+| Option + Space unbound | Opted out | It is the push-to-talk dictation shortcut |
+| Control + Backtick unbound | Opted out | It toggles the Quick Terminal from any app |
+| Encoded Shift + Return | Opted out | Agent CLIs rely on the carriage return YEN sends |
+| Command + Option + digit unbound | Opted out | The keys apply YEN layouts |
+| Write Screen File on Command + Shift + J | Opted out | J opens the Scratchpad; the action keeps its three modes on U |
+| Command + Comma opens the config file | Opted out | It opens Settings, as macOS apps do; the menu still opens the config file |
+| Command + Shift + B, O and S unbound | Opted out | They open the tab sidebar and the file browser and take a screenshot |
+| Preferences… menu label | Opted out | Settings and Open Configuration File name the two paths |
+| Change Terminal Title and Quick Terminal menu labels | Opted out | The labels differ and the actions are the same |
+| Use as Default menu label | Opted out | Always Float on Top says what the action does |
+| AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent; the signed-app check is in [todos.md](todos.md) |
 
 Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
 The table holds the operator's recorded answers.
-The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build lists every other gap as an open decision ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
+The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build found the other gaps; each is a row above or a pending port ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
 
 ### AppleScript Vendor Posture
 

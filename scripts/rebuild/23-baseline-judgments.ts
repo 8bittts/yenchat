@@ -66,7 +66,8 @@ export const JUDGMENTS: Judgment[] = [
 			"A selection also lands on the system clipboard, not only the selection clipboard.",
 		recommendation: "opt-out",
 		reasoning:
-			"YEN chose `both` deliberately and Settings can write `false`; Ghostty's value stays one config line away.",
+			"YEN chose `both` deliberately and Settings can write `false`; Ghostty's value stays one config line away. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-config.macos-titlebar-style"],
@@ -74,7 +75,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Windows open with native titlebar tabs instead of Ghostty's transparent titlebar.",
 		recommendation: "opt-out",
 		reasoning:
-			"YEN's horizontal titlebar tabs are a designed surface; Ghostty's style stays available by config.",
+			"YEN's horizontal titlebar tabs are a designed surface; Ghostty's style stays available by config. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-config.term"],
@@ -83,6 +85,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "adopt",
 		reasoning:
 			"`xterm-ghostty` is in the ncurses database, so remote hosts and tools recognize it with no terminfo install.",
+		decision: "adopt",
 	},
 	{
 		ids: ["GFB-config.window-save-state"],
@@ -90,7 +93,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Windows and tabs always come back after a restart, even when macOS would not restore them.",
 		recommendation: "opt-out",
 		reasoning:
-			"Persistent sessions depend on restored windows; Ghostty's `default` stays available by config.",
+			"Persistent sessions depend on restored windows; Ghostty's `default` stays available by config. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	// Config values the app ignores.
 	{
@@ -99,7 +103,8 @@ export const JUDGMENTS: Judgment[] = [
 			"`auto-update-channel = tip` has no effect; YEN always follows its one release feed.",
 		recommendation: "opt-out",
 		reasoning:
-			"YEN publishes one signed stable feed and no tip channel to switch to.",
+			"YEN publishes one signed stable feed and no tip channel to switch to. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: [
@@ -112,6 +117,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "adopt",
 		reasoning:
 			"The port is a few lines in YEN's bell handler and restores a documented Ghostty option.",
+		decision: "adopt",
 	},
 	{
 		ids: ["GFB-config-value.bell-features-system.4a0c158c"],
@@ -120,6 +126,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "adopt",
 		reasoning:
 			"Ghostty's opt-in system beep should keep working beside YEN's notification routing.",
+		decision: "adopt",
 	},
 	// Default keybinds YEN changes or adds.
 	{
@@ -128,7 +135,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Option + Space starts dictation instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"Push-to-talk dictation is a fixed YEN shortcut by design, and Ghostty binds nothing there.",
+			"Push-to-talk dictation is a fixed YEN shortcut by design, and Ghostty binds nothing there. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-default-keybind.ctrl-backquote.63df797f"],
@@ -136,7 +144,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Control + Backtick toggles the Quick Terminal from any app instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"A default Quick Terminal shortcut is documented YEN behavior and Ghostty ships none to conflict with.",
+			"A default Quick Terminal shortcut is documented YEN behavior and Ghostty ships none to conflict with. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-default-keybind.shift-enter.0a5829b5"],
@@ -145,6 +154,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Agent CLIs rely on it today; 04-security.md already watches for first-class upstream behavior.",
+		decision: "opted-out",
 	},
 	{
 		ids: LAYOUT_IDS,
@@ -152,7 +162,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Command + Option + digit applies a YEN layout instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"Ghostty binds nothing there, so YEN's layout shortcuts take no Ghostty default away.",
+			"Ghostty binds nothing there, so YEN's layout shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: [
@@ -167,7 +178,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Write Screen File moves from Command + Shift + J to Command + Shift + U, and J opens the Scratchpad.",
 		recommendation: "opt-out",
 		reasoning:
-			"The action keeps all three modes on a nearby key, and the Scratchpad needs a fixed key.",
+			"The action keeps all three modes on a nearby key, and the Scratchpad needs a fixed key. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-default-keybind.super-comma.1a9c80ab"],
@@ -175,7 +187,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Command + Comma opens YEN Settings instead of opening the config file.",
 		recommendation: "opt-out",
 		reasoning:
-			"Settings is the macOS convention for that key, and the menu still opens the config file.",
+			"Settings is the macOS convention for that key, and the menu still opens the config file. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: [
@@ -187,7 +200,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Command + Shift + B, O and S run YEN features instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away.",
+			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	// Menus.
 	{
@@ -197,6 +211,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "adopt",
 		reasoning:
 			"The item is a one-click Ghostty feature with no YEN replacement.",
+		decision: "adopt",
 	},
 	{
 		ids: ["GFB-menu.app-Secure-Keyboard-Entry.3b957740"],
@@ -204,13 +219,16 @@ export const JUDGMENTS: Judgment[] = [
 			"The menu item reads Encrypted Keyboard Entry, not the macOS name Secure Keyboard Entry; the action is the same.",
 		recommendation: "adopt",
 		reasoning: "Users and Apple's documentation search for the standard name.",
+		decision: "adopt",
 	},
 	{
 		ids: ["GFB-menu.app-Preferences.ceb6b95e"],
 		user_effect:
 			"Preferences becomes Open Configuration File, and Settings opens YEN's Settings window.",
 		recommendation: "opt-out",
-		reasoning: "Both paths stay one click away under clearer names.",
+		reasoning:
+			"Both paths stay one click away under clearer names. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: [
@@ -220,14 +238,18 @@ export const JUDGMENTS: Judgment[] = [
 		user_effect:
 			"The menu item has a different label; it runs the same action.",
 		recommendation: "opt-out",
-		reasoning: "A label change takes no feature away.",
+		reasoning:
+			"A label change takes no feature away. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-menu.Window-Use-as-Default.98f6ea58"],
 		user_effect:
 			"Use as Default is labeled Always Float on Top; it runs the same action.",
 		recommendation: "opt-out",
-		reasoning: "The YEN label says what the action does under Float on Top.",
+		reasoning:
+			"The YEN label says what the action does under Float on Top. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-menu.Window-Bring-All-to-Front.f6cb1b79"],
@@ -235,7 +257,8 @@ export const JUDGMENTS: Judgment[] = [
 			"Bring All to Front runs YEN's own handler instead of the AppKit default.",
 		recommendation: "opt-out",
 		reasoning:
-			"The intent is the same; the signed-app check confirms it raises every terminal window.",
+			"The intent is the same; the signed-app check confirms it raises every terminal window. The 04-security.md table records the opt-out.",
+		decision: "opted-out",
 	},
 	// Themes: one family.
 	{
@@ -246,5 +269,6 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "adopt",
 		reasoning:
 			"Bundling the full upstream theme set keeps every Ghostty config working while Settings shows the curated list.",
+		decision: "adopt",
 	},
 ];

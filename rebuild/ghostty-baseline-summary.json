@@ -1,7 +1,7 @@
 {
 	"decisions": {
-		"open": 1265,
-		"opted-out": 5
+		"adopt": 1233,
+		"opted-out": 37
 	},
 	"per_surface": {
 		"app-intent": {

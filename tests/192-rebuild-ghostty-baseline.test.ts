@@ -158,7 +158,7 @@ describe("Ghostty feature baseline capture", () => {
 });
 
 describe("Ghostty feature baseline backlog", () => {
-	test("each open row is named by one Decision: open line and each named row is open", () => {
+	test("each undecided or pending row is named by one line with its decision", () => {
 		expect(backlogFindings(todos, gaps)).toEqual([]);
 	});
 
@@ -166,12 +166,12 @@ describe("Ghostty feature baseline backlog", () => {
 		const line = todos
 			.split("\n")
 			.find(
-				(l) => l.includes("`GFB-config.term`") && l.includes("Decision: open"),
+				(l) => l.includes("`GFB-config.term`") && l.includes("Decision: adopt"),
 			);
 		expect(line).toBeDefined();
 		const findings = backlogFindings(todos.replace(`${line}\n`, ""), gaps);
 		expect(findings).toContain(
-			"open row GFB-config.term is named by 0 backlog lines",
+			"adopt row GFB-config.term is named by 0 backlog lines",
 		);
 	});
 
@@ -193,28 +193,32 @@ describe("Ghostty feature baseline backlog", () => {
 // comparison row must carry the same answer, or the next run asks again about a
 // decision already made.
 describe("Ghostty feature baseline answers", () => {
-	const id = "GFB-config.copy-on-select";
+	// The committed backlog with one row put back to `open`, as a new gap starts.
+	const id = "GFB-config.term";
+	const adoptLine = todos;
 	const line = String(
 		todos
 			.split("\n")
-			.find((l) => l.includes(`\`${id}\``) && l.includes("Decision: open")),
+			.find((l) => l.includes(`\`${id}\``) && l.includes("Decision: adopt")),
 	);
-	const answered = (decision: string) =>
-		gaps.map((row) => (row.id === id ? { ...row, decision } : row));
-	const adoptLine = todos.replace(
+	const openLine = todos.replace(
 		line,
-		line.replace("Decision: open", "Decision: adopt"),
+		line.replace("Decision: adopt", "Decision: open"),
 	);
 	const noLine = todos.replace(`${line}\n`, "");
+	const answered = (decision: string) =>
+		gaps.map((row) => (row.id === id ? { ...row, decision } : row));
+	const openRows = answered("open");
 
-	test("the fixture line exists", () => {
-		expect(line).toContain("Decision: open");
-		expect(adoptLine).not.toBe(todos);
+	test("the fixture line exists, and an open row with its open line stands", () => {
+		expect(line).toContain("Decision: adopt");
+		expect(openLine).not.toBe(todos);
 		expect(noLine).not.toBe(todos);
+		expect(backlogFindings(openLine, openRows)).toEqual([]);
 	});
 
 	test("an adopt answer written only in the backlog fails until the row says adopt", () => {
-		expect(backlogFindings(adoptLine, gaps)).toEqual([
+		expect(backlogFindings(adoptLine, openRows)).toEqual([
 			`backlog names ${id}, which is not an adopt comparison row`,
 			`open row ${id} is named by 0 backlog lines`,
 		]);
@@ -231,14 +235,14 @@ describe("Ghostty feature baseline answers", () => {
 		"an %s row needs no backlog line, and a line that still names it fails",
 		(decision) => {
 			expect(backlogFindings(noLine, answered(decision))).toEqual([]);
-			expect(backlogFindings(todos, answered(decision))).toEqual([
+			expect(backlogFindings(openLine, answered(decision))).toEqual([
 				`backlog names ${id}, which is not an open comparison row`,
 			]);
 		},
 	);
 
 	test("an opt-out written only in the backlog fails until the row says opted-out", () => {
-		expect(backlogFindings(noLine, gaps)).toEqual([
+		expect(backlogFindings(noLine, openRows)).toEqual([
 			`open row ${id} is named by 0 backlog lines`,
 		]);
 	});
