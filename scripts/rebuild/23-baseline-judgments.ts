@@ -88,11 +88,12 @@ export const JUDGMENTS: Judgment[] = [
 	{
 		ids: ["GFB-config.term"],
 		user_effect:
-			"Shells see `TERM=xterm-yen`, which ncurses does not ship, so a remote host without YEN's terminfo falls back or fails.",
-		recommendation: "adopt",
+			"Shells see `TERM=xterm-yen`, so full-screen programs on a remote host without YEN's terminfo entry fail unless the SSH helper or a `term` line is in use.",
+		recommendation: "opt-out",
 		reasoning:
-			"`xterm-ghostty` is in the ncurses database, so remote hosts and tools recognize it with no terminfo install.",
-		decision: "adopt",
+			"The ncurses database names its entry `ghostty` and macOS has none, so `xterm-ghostty` helps only hosts with Ghostty's own entry, and it costs a zmx rebuild and surviving sessions after a rollback. The 04-security.md table records the opt-out.",
+		table: "`term = xterm-ghostty` as the default",
+		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-config.window-save-state"],

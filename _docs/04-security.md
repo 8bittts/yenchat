@@ -157,6 +157,7 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | `copy-on-select = primary` as the default | Opted out | YEN's `both` also fills the system clipboard; Ghostty's value stays one config line away |
 | `macos-titlebar-style = transparent` as the default | Opted out | Titlebar tabs are a designed YEN surface; Ghostty's style stays available by config |
 | `window-save-state = default` as the default | Opted out | Persistent sessions depend on restored windows |
+| `term = xterm-ghostty` as the default | Opted out | `xterm-yen` works on the Mac and neither ncurses nor macOS has an `xterm-ghostty` entry; the case for a later switch is in [todos.md](todos.md#xterm-ghostty-as-term) |
 | `auto-update-channel` | Opted out | YEN publishes one signed stable feed and no tip channel |
 | Option + Space unbound | Opted out | It is the push-to-talk dictation shortcut |
 | Control + Backtick unbound | Opted out | It toggles the Quick Terminal from any app |

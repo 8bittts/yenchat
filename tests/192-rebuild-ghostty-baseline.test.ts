@@ -197,6 +197,9 @@ describe("Ghostty feature baseline opt-outs", () => {
 	});
 });
 
+/** A row with a pending port, which the backlog names on a line of its own. */
+const BELL = "GFB-config-value.bell-features-system.4a0c158c";
+
 describe("Ghostty feature baseline backlog", () => {
 	test("each undecided or pending row is named by one line with its decision", () => {
 		expect(backlogFindings(todos, gaps)).toEqual([]);
@@ -205,21 +208,17 @@ describe("Ghostty feature baseline backlog", () => {
 	test("a missing backlog line fails for the rows it named", () => {
 		const line = todos
 			.split("\n")
-			.find(
-				(l) => l.includes("`GFB-config.term`") && l.includes("Decision: adopt"),
-			);
+			.find((l) => l.includes(`\`${BELL}\``) && l.includes("Decision: adopt"));
 		expect(line).toBeDefined();
 		const findings = backlogFindings(todos.replace(`${line}\n`, ""), gaps);
-		expect(findings).toContain(
-			"adopt row GFB-config.term is named by 0 backlog lines",
-		);
+		expect(findings).toContain(`adopt row ${BELL} is named by 0 backlog lines`);
 	});
 
 	test("a backlog line naming a row that does not exist fails", () => {
 		const extra =
 			"- [ ] Invented feature; recommend adopt. Decision: open. `GFB-config.not-a-real-key`";
 		const findings = backlogFindings(
-			todos.replace("`GFB-config.term`\n", `\`GFB-config.term\`\n${extra}\n`),
+			todos.replace(`\`${BELL}\`\n`, `\`${BELL}\`\n${extra}\n`),
 			gaps,
 		);
 		expect(findings).toContain(
@@ -234,7 +233,7 @@ describe("Ghostty feature baseline backlog", () => {
 // decision already made.
 describe("Ghostty feature baseline answers", () => {
 	// The committed backlog with one row put back to `open`, as a new gap starts.
-	const id = "GFB-config.term";
+	const id = BELL;
 	const adoptLine = todos;
 	const line = String(
 		todos

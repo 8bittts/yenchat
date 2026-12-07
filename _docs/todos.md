@@ -510,7 +510,6 @@ The ports change host inputs, so they go into the next candidate build, after th
 `tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each row whose decision is `open` or `adopt`, so record an answer in the row in the same change ([Rebuild data](16-rebuild.md#ghostty-feature-baseline)).
 
 - [ ] Built-in themes: YEN bundles 20 of Ghostty's 1,243, so `theme = <name>` fails for the rest. Decision: adopt. `GFB-theme.*`
-- [ ] `TERM`: YEN sets `xterm-yen`, which ncurses does not ship; adopt `xterm-ghostty`. Decision: adopt. `GFB-config.term`
 - [ ] Bell sound: `bell-features = audio`, `bell-audio-path` and `bell-audio-volume` do nothing. Decision: adopt. `GFB-config-value.bell-features-audio.04eb21c0` `GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8` `GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44`
 - [ ] System bell: `bell-features = system` plays no alert sound. Decision: adopt. `GFB-config-value.bell-features-system.4a0c158c`
 - [ ] Make the app the default terminal: the menu item is missing. Decision: adopt. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
@@ -521,3 +520,36 @@ The ports change host inputs, so they go into the next candidate build, after th
 
 - Check on occasion whether Ghostty has left GitHub (https://mitchellh.com/writing/ghostty-leaving-github); the `/update-yen` vendor phase breaks when it does, and `scripts/lib/upstream.sh` holds the forge plumbing.
 - Check each new `libghostty-vt` release for a renderer, font or configuration library with a stability promise; one reopens direct VT if the migration stopped at the extracted host.
+
+---
+## POSSIBLE LATER
+
+A change here is not active work, has no checkbox and holds no phase of the rebuild.
+The operator moves it to ACTIVE or removes it.
+
+### `xterm-ghostty` as `TERM`
+
+YEN sets `TERM=xterm-yen` and the rebuild keeps it; Ghostty sets `xterm-ghostty`. [Opt-out](04-security.md#ghostty-feature-baseline) · `GFB-config.term`
+
+Reasons to keep `xterm-yen`:
+
+- It works on the Mac: the app bundles the entry, and each pane's `TERMINFO` names that folder.
+- `xterm-ghostty` is not a name other computers know by default: macOS 27.2 has no such entry, and the ncurses database calls its entry `ghostty`. [ncurses terminfo source](https://invisible-island.net/datafiles/current/terminfo.src.gz)
+- A host without the entry has two answers today: the opt-in `ssh-terminfo` helper installs `xterm-yen` there, or a user sets `term = xterm-256color`.
+- A session that starts with `xterm-ghostty` finds no entry after a return to 1.313, so full-screen programs in it fail.
+- The name is an input of the engine and of zmx, so the switch needs both built again and an allowance in the fingerprint scan.
+
+Reasons to switch:
+
+- A host that already has Ghostty's own `xterm-ghostty` entry would work with no setup.
+- A program that turns on features when it reads `xterm-ghostty` would do so in YEN; no program is known to need it.
+- YEN would have one less difference from its feature baseline.
+
+Reopen it when one of these is true:
+
+- Users report terminal errors over SSH that the helper and the `term` setting do not solve.
+- macOS and the ncurses database ship an entry with the name `xterm-ghostty`.
+- A program that YEN users rely on needs the name.
+
+A switch takes two releases: the first ships both entries and keeps the default, and a later one changes the default, so that a rollback of one release keeps every session working.
+Before the default changes, prove that the new zmx and the previous release's zmx work together in both directions, and that the SSH helper does not treat a host prepared for `xterm-yen` as ready.
