@@ -2159,7 +2159,8 @@ The rule asks three questions, each answered by rows:
 | Maintenance work | The library update rehearsal, the files an update edits, the zmx dependency, the zmx recipe's name check, the owned code | Final suites pass and replay states are equal, an update edits only pin files, the recommended zmx option builds and replays equal on the pinned release, the name check passes, the owned code is within a set limit |
 | Budgets | One row per `BUD` row through its `PXD` verdict, and the Phase 1 decision | `within`, and `continue` |
 
-A row is `not-met` only on a value the judgment declares a failure: `fail`, `finding`, `fails`, `stop`, a failed rehearsal, an update that edits another file, or a zmx build or replay that fails.
+A row is `not-met` only on a value the judgment declares a failure: a `VRO` or `VTC` status of `fail`, an `AQR` result of `finding`, a `PXD` verdict of `fails`, a Phase 1 outcome of `stop`, a failed rehearsal, an update that edits another file, a zmx build or replay that fails, or an owned-code count over a set limit.
+The zmx name check's `fails` is `pending`: it records a release check to decide, not a build that failed.
 Any other value is `pending`, so a row the generator cannot read is never `met`.
 A row is `met` only on executed evidence: a value that reads as met on a source read stays `pending`, so an `ADP` operation that has a public symbol and no test tied to it is pending.
 `scripts/rebuild/lib/phase4-exit-rows.ts` holds each judgment, and `WHO_OVERRIDES` names the pending rows whose next step is the operator's or a person's.
