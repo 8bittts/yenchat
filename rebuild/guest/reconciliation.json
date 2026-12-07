@@ -669,6 +669,54 @@
 			"sha256": "8a03545f091ed0a751a9317981a98708a3b0d9788cca9bcf1a9781085c99c95b"
 		},
 		{
+			"installer_seen": true,
+			"installer_seen_seconds": 6.2,
+			"path": "rebuild/guest/probes/gs-app-home-sidebar.json",
+			"probe": "app-home-sidebar",
+			"probe_exit": 0,
+			"sha256": "ef377de1b0fe475aacc353ec2339a3c601b47761c671f9bfe066db54bdfec6ba"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/gs-app-home.json",
+			"probe": "app-home",
+			"probe_exit": 0,
+			"sha256": "139f3b04b8947bee992d4297d5b59f1adfad20b0f0c2cd8c54c09052b9de5631"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 6.1,
+			"path": "rebuild/guest/probes/gs-app-repo-sidebar.json",
+			"probe": "app-repo-sidebar",
+			"probe_exit": 0,
+			"sha256": "0028828399e412ff44f49a81a60b354628cb0d5869b7a51f572fccc055703ea9"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/gs-app-repo.json",
+			"probe": "app-repo",
+			"probe_exit": 0,
+			"sha256": "7cfbf293b19f1728aea731f791aae3f0c06e07ef961d2ba913858a8160dcb050"
+		},
+		{
+			"installer_seen": false,
+			"installer_seen_seconds": null,
+			"path": "rebuild/guest/probes/gs-control.json",
+			"probe": "control",
+			"probe_exit": 0,
+			"sha256": "3a77146ab5e4e122da13bb4473b5759dd2311d07dd5eb39e8cdc85ef148c60b5"
+		},
+		{
+			"installer_seen": true,
+			"installer_seen_seconds": 0.1,
+			"path": "rebuild/guest/probes/gs-git.json",
+			"probe": "git",
+			"probe_exit": 1,
+			"sha256": "fe485d133a752a3b2bd265047d3c6a4aaa4daf6ee7910e6a457acfc2ca44b726"
+		},
+		{
 			"installer_seen": false,
 			"installer_seen_seconds": null,
 			"path": "rebuild/guest/probes/probe-control.json",
