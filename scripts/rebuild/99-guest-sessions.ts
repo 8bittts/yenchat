@@ -46,6 +46,7 @@ import {
 	backupRecordsScript,
 	collectSessionsScript,
 	ephemeralScript,
+	type Fault,
 	faultScript,
 	historyScript,
 	launchSessionsScript,
@@ -60,9 +61,11 @@ import {
 	type WatchMode,
 	watchScript,
 } from "./lib/guest-sessions";
+import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
 import {
 	type Answer,
 	judge,
+	killedOf,
 	type SessionCaseRecord,
 } from "./lib/guest-sessions-judge";
 import {
@@ -81,9 +84,7 @@ import {
 import {
 	FIXTURE_TEXT,
 	historyFacts,
-	INHERITED,
 	type Pane,
-	PLANTED_SESSION,
 	planDigest,
 	SESSION_RUNS,
 	SESSIONS_DIR,
@@ -120,9 +121,6 @@ type Observed = Pick<
 	| "apple_events"
 >;
 
-/** How long a relaunched app runs before it is judged: past the reaper's first sweep at 30 s. */
-const SETTLE_SECONDS = 50;
-
 /** Read one file of a collected `se` tar; null when the run wrote none. */
 function fromTar(tgz: string, name: string): string | null {
 	const r = spawnSync("/usr/bin/tar", ["-xzOf", tgz, `se/${name}`], {
@@ -132,7 +130,7 @@ function fromTar(tgz: string, name: string): string | null {
 }
 
 /** One clone's run: every method is one guest step, and `seen` is what the record keeps. */
-class CaseRun {
+class CaseRun implements Steps {
 	readonly seen: Observed = {
 		panes: [],
 		launches: [],
@@ -150,6 +148,7 @@ class CaseRun {
 	};
 	private current: AppKind = "release";
 	private readonly histories: [string, string][] = [];
+	private live = new Map<string, string>();
 
 	constructor(
 		private readonly ctx: Context,
@@ -160,6 +159,28 @@ class CaseRun {
 	g(name: string, script: string, timeout = 300): Map<string, string> {
 		const { steps, target, clone } = this.ctx;
 		return step(steps, target, clone, name, script, timeout);
+	}
+
+	sessions(on: boolean): void {
+		this.g("sessions", sessionsScript(on));
+	}
+
+	pause(): void {
+		this.g("se-pause", `sleep 4\necho "marker=se-pause"\n`);
+	}
+
+	backup(): void {
+		this.g("se-backup", backupRecordsScript());
+	}
+
+	repair(label: string): void {
+		this.g(`se-repair-${label}`, repairScript(label));
+	}
+
+	ephemeral(stage: "open" | "live" | "gone", control = false): void {
+		const kv = this.g(`se-ephemeral-${stage}`, ephemeralScript(stage, control));
+		if (stage === "live") this.live = kv;
+		if (stage === "gone") this.seen.ephemeral = ephemeralOf(this.live, kv);
 	}
 
 	replace(kind: AppKind): void {
@@ -267,10 +288,10 @@ class CaseRun {
 		this.g("se-forget", forgetProbe(label));
 	}
 
-	watch(stage: string, seconds: number, mode: WatchMode, at = 1): void {
+	watch(stage: string, seconds: number, mode: WatchMode): boolean {
 		const kv = this.g(
 			`se-watch-${stage}`,
-			watchScript(stage, seconds, mode, at),
+			watchScript(stage, seconds, mode),
 			seconds + 120,
 		);
 		this.seen.watches[stage] = {
@@ -279,9 +300,10 @@ class CaseRun {
 			seconds,
 			events: eventsOf(kv),
 		};
+		return killedOf(this.seen.watches[stage].events) !== null;
 	}
 
-	fault(label: string, fault: SessionPlan["faults"][number]["fault"]): void {
+	fault(label: string, fault: Fault): void {
 		const kv = this.g(`se-fault-${label}`, faultScript(label, fault));
 		this.seen.faults.push({
 			label,
@@ -331,161 +353,6 @@ grep -v "^${label} " "$F" > "$F.new"
 mv "$F.new" "$F"
 echo "marker=se-forget"
 `;
-};
-
-// ---- the families ----
-
-type Flow = (run: CaseRun, plan: SessionPlan) => void;
-
-const openAll = (run: CaseRun, plan: SessionPlan) => {
-	for (const p of plan.panes) run.open(p);
-};
-
-const contractsFlow: Flow = (run, plan) => {
-	const env = plan.control
-		? {}
-		: {
-				YEN_SE_MARK: INHERITED,
-				YEN_PERSISTENT_SESSION: PLANTED_SESSION,
-				ZMX_SESSION: PLANTED_SESSION,
-			};
-	const [a, b, c] = plan.panes as [Pane, Pane, Pane];
-	// The control's first pane opens with the preference off, so it has no session.
-	if (plan.control) run.g("sessions", sessionsScript(false));
-	run.launch("a", env);
-	run.open(a);
-	if (plan.control) run.g("sessions", sessionsScript(true));
-	run.open(b);
-	// The control reads the app's list before the last pane exists.
-	if (plan.control) run.layout("open", "b");
-	run.open(plan.control ? { ...c, from: "b" } : c);
-	if (plan.control) run.ask("b", "cd", "open", "a");
-	run.g("se-ephemeral-open", ephemeralScript("open", plan.control));
-	run.ask("c", "script", "eph", "ephemeral");
-	for (const p of plan.panes) run.info("open", p.label);
-	if (!plan.control) run.layout("open", "a");
-	run.look("open");
-	const before = run.g("se-ephemeral-live", ephemeralScript("live", false));
-	if (!plan.control) run.ask("b", "exit", "end");
-	run.g("se-pause", `sleep 4\necho "marker=se-pause"\n`);
-	run.look("ended");
-	run.fault("a", "aged-records");
-	run.fault("b", "aged-records");
-	run.watch("swept", 30, "watch");
-	run.look("swept");
-	run.end("kill", "swept");
-	const after = run.g("se-ephemeral-gone", ephemeralScript("gone", false));
-	run.seen.ephemeral = ephemeralOf(before, after);
-};
-
-/** Ask every pane for its folder, its full-screen program's replies and the text its daemon holds. */
-const askAll = (run: CaseRun, plan: SessionPlan, stage: string) => {
-	for (const p of plan.panes) {
-		run.info(stage, p.label);
-		run.history(stage, p.label);
-		// The control asked `c` while no app ran; that answer stands.
-		if (!(plan.control && p.label === "c" && stage !== "t0"))
-			run.screen(stage, p.label);
-	}
-};
-
-const relaunchFlow: Flow = (run, plan) => {
-	run.launch("a");
-	openAll(run, plan);
-	for (const p of plan.panes) run.ask(p.label, "write", "t0");
-	askAll(run, plan, "t0");
-	run.layout("t0", "a");
-	run.watch("t0", SETTLE_SECONDS, "watch");
-	run.look("t0");
-	plan.relaunches.forEach((to, i) => {
-		const k = i + 1;
-		run.end(to.end, `t${i}`);
-		run.look(`g${k}`);
-		for (const f of plan.faults) run.fault(f.label, f.fault);
-		if (plan.control) {
-			run.ask("c", "wipe", "g1");
-			run.ask("c", "cd", "g1", "b");
-			run.screen("t1", "c");
-		}
-		run.replace(to.to);
-		run.launch(null);
-		run.watch(`t${k}`, SETTLE_SECONDS, "watch");
-		askAll(run, plan, `t${k}`);
-		run.look(`t${k}`);
-		run.layoutFromProbe(`t${k}`);
-	});
-	run.end("kill", `t${plan.relaunches.length}`);
-};
-
-const faultsFlow: Flow = (run, plan) => {
-	const to = plan.relaunches[0]?.to ?? plan.start;
-	run.launch("intact");
-	openAll(run, plan);
-	run.look("t0");
-	run.end("kill", "t0");
-	run.g("se-backup", backupRecordsScript());
-	for (const f of plan.faults) run.fault(f.label, f.fault);
-	run.look("g1");
-	run.replace(to);
-	run.launch(null);
-	// Past the first sweep, the grace and three more sweeps: an unreachable session must outlive them.
-	run.watch("t1", 80, "watch");
-	run.look("t1");
-	run.end("kill", "t1");
-	for (const label of plan.repairs)
-		run.g(`se-repair-${label}`, repairScript(label));
-	run.look("g2");
-	run.launch(null);
-	run.watch("t2", 30, "watch");
-	run.look("t2");
-	run.end("kill", "t2");
-};
-
-const interruptFlow: Flow = (run, plan) => {
-	const to = plan.relaunches[0]?.to ?? plan.start;
-	run.launch("r1");
-	openAll(run, plan);
-	run.look("t0");
-	run.end("kill", "t0");
-	for (const f of plan.faults) run.fault(f.label, f.fault);
-	run.look("g1");
-	run.replace(to);
-	run.launch(null);
-	if (plan.control) {
-		// The control lets the recovery finish, so the kill interrupts nothing.
-		run.watch("interrupt", 40, "all");
-		run.look("recovered");
-		run.end("kill", "recovered");
-	} else run.watch("interrupt", 60, "kill", 1);
-	run.look("g2");
-	run.launch(null);
-	run.watch("t1", 30, "watch");
-	run.look("t1");
-	run.end("kill", "t1");
-};
-
-const limitFlow: Flow = (run, plan) => {
-	const to = plan.relaunches[0]?.to ?? plan.start;
-	run.launch("s01");
-	openAll(run, plan);
-	run.layout("t0", "s01");
-	run.look("t0");
-	run.end("kill", "t0");
-	for (const f of plan.faults) run.fault(f.label, f.fault);
-	run.look("g1");
-	run.replace(to);
-	run.launch(null);
-	run.watch("t1", 110, "watch");
-	run.look("t1");
-	run.end("kill", "t1");
-};
-
-const FLOWS: Record<SessionPlan["family"], Flow> = {
-	contracts: contractsFlow,
-	relaunch: relaunchFlow,
-	faults: faultsFlow,
-	interrupt: interruptFlow,
-	limit: limitFlow,
 };
 
 // ---- one run ----
@@ -553,7 +420,7 @@ function guestPart(
 				grace: plan.grace,
 			}),
 		);
-		run.g("sessions", sessionsScript(true));
+		run.sessions(true);
 		run.replace(plan.start);
 		FLOWS[plan.family](run, plan);
 		const ae = run.g("se-apple-events", appleEventsScript());

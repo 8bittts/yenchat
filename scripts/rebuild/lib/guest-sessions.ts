@@ -495,7 +495,7 @@ while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1));
 echo "fault_state=$(kill -0 "$daemon" 2> /dev/null && echo alive || { [ -S "$Z/$uuid" ] && echo stale || echo no-socket; })"`,
 	"other-owner": `printf '%s\\n%s\\n%s\\n' ${DOMAIN} "${SE_DIR}/Other.app" 1 > "$Z/$uuid.owner"
 echo "fault_state=other"`,
-	"aged-records": `for s in zmx owner tty; do [ -e "$Z/$uuid.$s" ] && touch -t "$(date -v-30M +%Y%m%d%H%M)" "$Z/$uuid.$s"; done
+	"aged-records": `for s in zmx owner tty; do [ -e "$Z/$uuid.$s" ] && touch -t "$(date -v-30M +%Y%m%d%H%M)" "$Z/$uuid.$s" || true; done
 echo "fault_state=aged"`,
 };
 
