@@ -4,6 +4,8 @@
 // The real lsregister never runs here: each script's build seam takes a fake
 // build and a fake cleanup.
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 type Unregister = (dir: string) => string[];
 type Seam = (
@@ -15,6 +17,8 @@ type Seam = (
 interface Script {
 	file: string;
 	seam: (mod: Record<string, unknown>) => Seam;
+	/** The exported seam, and every step that builds or writes the folder. */
+	wiring: { seam: string; steps: string[] };
 }
 
 const call = (mod: Record<string, unknown>, name: string) => {
@@ -34,6 +38,19 @@ const SCRIPTS: Script[] = [
 				steps,
 				unregister,
 			),
+		wiring: {
+			seam: "buildInRoot",
+			steps: [
+				"rootSteps",
+				"hostTools",
+				"fetchSource",
+				"placeInputs",
+				"generateMirror",
+				"buildApp",
+				"buildZmx",
+				"collectOutputs",
+			],
+		},
 	},
 	{
 		file: "27-offline-rebuild",
@@ -46,13 +63,35 @@ const SCRIPTS: Script[] = [
 				steps,
 				unregister,
 			),
+		wiring: { seam: "buildOffline", steps: ["build"] },
 	},
 	{
 		file: "82-budget-build",
 		seam: (mod) => (dir, steps, unregister) =>
 			call(mod, "measure")({ root: dir }, true, 0, steps, unregister),
+		wiring: {
+			seam: "measure",
+			steps: ["cloneAndRun", "prepareClone", "allRuns", "gatedRun"],
+		},
 	},
 ];
+
+/**
+ * Problems when a script's `main` can build without its seam: the seam's
+ * own tests prove nothing for a `main` that calls a build step directly.
+ */
+function wiringProblems(source: string, wiring: Script["wiring"]): string[] {
+	const main = /\nfunction main\(\): void \{\n([\s\S]*?)\n\}\n/.exec(
+		source,
+	)?.[1];
+	if (main === undefined) return ["no main function"];
+	const calls = (name: string) => new RegExp(`\\b${name}\\(`).test(main);
+	const problems = wiring.steps
+		.filter(calls)
+		.map((step) => `main calls ${step} outside ${wiring.seam}`);
+	if (!calls(wiring.seam)) problems.push(`main does not call ${wiring.seam}`);
+	return problems;
+}
 
 const DIR = "/Users/dev/scratch/build-root";
 const APPS = [`${DIR}/out/YEN.app`, `${DIR}/out/YEN.app/Updater.app`];
@@ -152,3 +191,33 @@ for (const script of SCRIPTS) {
 		});
 	});
 }
+
+describe("each script's main builds only through its seam", () => {
+	for (const script of SCRIPTS) {
+		test(script.file, () => {
+			const source = readFileSync(
+				join(import.meta.dir, "..", "scripts", "rebuild", `${script.file}.ts`),
+				"utf8",
+			);
+			expect(wiringProblems(source, script.wiring)).toEqual([]);
+			for (const step of script.wiring.steps)
+				expect(source).toContain(`function ${step}(`);
+		});
+	}
+
+	test("a main that builds beside the seam, or without it, is caught", () => {
+		const wiring = { seam: "measure", steps: ["cloneAndRun", "allRuns"] };
+		const main = (body: string) => `\nfunction main(): void {\n${body}\n}\n`;
+		expect(wiringProblems(main("\tmeasure(ctx);"), wiring)).toEqual([]);
+		expect(
+			wiringProblems(main("\tallRuns(ctx);\n\tmeasure(ctx);"), wiring),
+		).toEqual(["main calls allRuns outside measure"]);
+		expect(wiringProblems(main("\tcloneAndRun(ctx);"), wiring)).toEqual([
+			"main calls cloneAndRun outside measure",
+			"main does not call measure",
+		]);
+		expect(wiringProblems("const x = 1;\n", wiring)).toEqual([
+			"no main function",
+		]);
+	});
+});
