@@ -1727,6 +1727,17 @@ The library's default replies differ from the reference, so the pane answers wit
 `tests/217` compares the package's identity constants with the `EID` rows, and a Swift test reads each reply back through a real shell on the PTY.
 The reference does not answer DA3 (`ESC [ = c`); the release always answers it once a device-attributes callback exists, so DA3 is a recorded difference.
 
+### Start modes and theme
+
+The reference creates each terminal with mode 2027 (grapheme clustering) set for the default `grapheme-width-method = unicode`, and DEC mode 12 (cursor blinking) set unless `cursor-style-blink` is false (`src/termio/Termio.zig`, `default_modes`).
+When the pane creates its terminal it sets mode 2027 as a reset default with `GHOSTTY_TERMINAL_OPT_MODE_DEFAULT`, so a full reset keeps it.
+The 1.0.2 library refuses a reset default for mode 12 (`GHOSTTY_INVALID_VALUE`) and derives the mode from the default cursor blink, so the pane sets `GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK`, which sets mode 12 at once and again on each full reset and each `CSI 0 q`, as the reference's unset `cursor-style-blink` blinks.
+`PaneConfiguration.graphemeClustering` and `cursorBlink` carry the host's two settings.
+`PaneConfiguration.theme` takes a `PaneTheme`: the default foreground, background and cursor color, and the palette entries the theme names, which replace those entries of the library's default palette.
+The pane passes them with `GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND`, `_BACKGROUND`, `_CURSOR` and `_PALETTE`, so OSC 10, 11, 12 and 4 answer with the theme; no theme keeps the library's defaults, which have no foreground, background or cursor color to report.
+All of these are `ghostty_terminal_set()` calls before the reader starts, not sequences fed to the parser, so no reply reaches the PTY and the screen does not change.
+The Swift suite `StartupTests` reads each answer back through a hex-echo child on the PTY, with the theme and without it.
+
 ### Renderer and fonts
 
 The drawer rasterizes the frame model with CoreGraphics and CoreText into a bitmap, one `CTLine` per cell, at the backing scale it is given.
@@ -1769,6 +1780,7 @@ Each `VTP` requirement row is `proven`, `partial`, `not-done`, `needs-window` or
 A `proven` row names at least one check, every Swift check it names passed in `rebuild/vt-pane/report.json`, and it has no gap; any other state names its gap and the run that would close it.
 A check is a Swift test in `yen-vt` or one of the offline checks in `tests/217` (`ts:` prefix).
 The run record holds the digest of the package sources it ran, and `95-vt-pane-ledger.ts` fails when that digest differs from the tracked sources, so a package change needs a new run of `93-vt-pane-run.ts` before any row counts as executed.
+It also fails when the record's library archive digest is not the one `yen-vt/vt-inputs.json` pins, because the sources digest does not cover the pin.
 It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
 A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
 `95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
@@ -1868,13 +1880,14 @@ The negative control is the same app built on a copy of the XCFramework whose `v
 `78 --check` reads the receipt offline and fails on:
 
 - A receipt of another pin than `yen-vt/vt-inputs.json`, or another bundle identifier, main executable or signature than the ad hoc signed `YenDirect.app`.
+- A receipt built from other `yen-vt` or other `yen-direct` sources than the tree's, each with its own message.
 - A linked-engine finding, a check outside direct mode, an executable whose engine is not the static release alone, a second engine file, or a framework.
 - A Mach-O file that is not arm64 only, or a local path outside the debug map.
 - A negative control on the pinned header or equal to the app.
 - A LaunchServices record left under the work folder, or a private token.
 
-The receipt names no digest of the Swift sources it compiled, so a source change does not fail `78 --check`.
-Run `78` and `79` again after a change to `yen-vt` or `yen-direct`.
+The receipt holds the digest of each staged package copy, the bytes the build compiled: for `yen-vt` the Swift, C and header files, the same digest `93-vt-pane-run.ts` records, and for `yen-direct` those files plus the bundle template `bundle/Info.plist`, which the bundle takes from the staged copy.
+`78 --check` digests the tree the same way, so a change to either package fails it until `78` runs again; `79` then runs again on the new archives, because `79 --check` compares the guest record's archive digests with the receipt's.
 
 `79-direct-guest.ts` clones the stopped baseline on the second Mac, installs both bundles, and runs the negative control directly and through `open`, then the app through `open` with `--self-test`.
 The self-test drives its own window in-process and writes a report of counts and booleans: window, resize with `stty size`, a typed command read back from the screen, a double-click selection, marked text, paste with its confirmation sheet from a private pasteboard, a layer bitmap, the guest's window list, the shell's exit and teardown.
@@ -2085,7 +2098,8 @@ A reply enters a record only when its bytes are one or more matches of the query
   The watch prints counts only, and the harness copies the reply file to local scratch before it judges each reply, so no reply byte reaches a step marker.
   The records are `rebuild/guest/probes/ar-replies-off.json` and `ar-replies-on.json`; the harness refuses `--built` for both.
 - Direct: `96 --direct --work <scratch>` stages `yen-vt` as `93-vt-pane-run.ts` does and adds one scratch Swift test.
-  The test starts the pane with a login, interactive zsh whose `ZDOTDIR` holds the fragment, at 80 by 24 cells with the dark scheme and 1.313's clipboard defaults (read ask, write allow) on a private queue, and writes `rebuild/vt-replies/direct.json`.
+  The test starts the pane with a login, interactive zsh whose `ZDOTDIR` holds the fragment, at 80 by 24 cells with the dark scheme, 1.313's clipboard defaults (read ask, write allow) on a private queue and the colors of YEN's default theme, and writes `rebuild/vt-replies/direct.json`.
+  The theme is `yen-terminal/customizations/themes/YEN`, the theme the app writes into a config that names none (`ThemeConfigRepair.defaultThemeName`); the probe reads it when `96` writes or checks, so a change to the file changes the probe digest and fails `96 --check` until `96 --direct` runs again.
   No window opens, nothing reaches the pasteboard, and no checkout file changes.
 
 The default mode writes `rebuild/vt-replies/comparison.json` and one `app-query-replies` (`AQR`) row per query; `--check` reads the committed records offline.
@@ -2095,23 +2109,14 @@ What the records show:
 
 - With sessions on every reply equals the reply with sessions off: no reply is doubled or changed, so zmx adds no answer of its own.
   The sessions-on record names the zmx daemon among the app's processes and the sessions-off record names none, so the two records differ in what they claim to differ in.
-- 17 queries are equal on all three sides, among them XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags and the Kitty graphics query.
-- 10 differ between the direct pane and the release:
+- 23 queries are equal on all three sides, among them XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags, the Kitty graphics query, mode 2027 set, the blinking block cursor, and OSC 10, 11, 12 and palette entry 1 in YEN's default theme ([Start modes and theme](#start-modes-and-theme)).
+- 4 differ between the direct pane and the release, and no cause is a finding:
 
 | Queries | Release | Direct pane | Cause |
 |---------|---------|-------------|-------|
 | `da3` | no reply | `DCS ! \| 00000000 ST` | `da3-library-answers`: the library answers once a device-attributes callback exists ([Identity](#identity)) |
 | `decrqss-margins`, `text-area-cells` | 96 by 37 | 80 by 24 | `window-grid`: the guest window sets the grid |
 | `color-scheme` | light (2) | dark (1) | `system-appearance`: the guest session is light, and the host sets the pane's scheme |
-| `mode-2027` | set | reset | `grapheme-cluster-mode` (finding) |
-| `decrqss-cursor-style` | blinking block (1) | steady block (2) | `cursor-blink-default` (finding) |
-| `color-foreground`, `color-background`, `color-cursor`, `palette-1` | theme colors | no reply, built-in palette | `theme-colors` (finding) |
-
-The three findings are gaps of the direct pane, and their `AQR` rows say what closes each:
-
-- Set mode 2027 when the pane creates its terminal, as `src/termio/Termio.zig` does for the default `grapheme-width-method = unicode`.
-- Set the blinking-cursor mode (DEC mode 12) at creation unless the host's `cursor-style-blink` is false, as `Termio.zig` does.
-- Pass the theme's foreground, background, cursor color and palette to the terminal when the pane creates it.
 
 `96-app-replies.ts` fails, with or without `--check`, on:
 
