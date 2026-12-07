@@ -66,6 +66,7 @@ export const DECISIONS: Record<string, Decision> = {
 	"6aa8e8c37d106f613700da8cd53034f338c545ad": { upg: [], reason: NOTICE_CHECK },
 	"72ba4d29fae6e5f375601d315429c5ae6e136966": { upg: [], reason: NOTICE_TEXT },
 	b4a7ed17bdb6f9d548f6fb68c1fbcd4c177b82b3: { upg: [], reason: NOTICE_TEXT },
+	f33fbcc06918b6d61fd7bc69d27468579865b495: { upg: [], reason: GATE_ONLY },
 };
 
 export interface ProductCommit {

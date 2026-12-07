@@ -410,11 +410,11 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The `undo-timeout-default-preservation` marker is a line the unpatched `Ghostty.Config.swift` already holds 36 times, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
   The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
   The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
-- [ ] Check every bundled resource class in a release gate.
+- [x] Check every bundled resource class in a release gate.
   `05-detect-failures.sh` runs `verify_bundle_required_resources` (`scripts/lib/bundle-required-resources.sh`), which fails on each missing path of `scripts/lib/bundle-required-resources.txt`: terminfo, the 10 nibs, the engine share files and man folder, the icons, `PkgInfo`, `YEN.sdef`, the CLI resources and the locale catalogs.
   The fingerprint scan records a `locale:missing` finding, which fails `enforce` mode, for an app bundle with no `locale` folder or no catalog.
   `tests/218-bundle-resource-gate.test.ts` fails each class on a fixture bundle and requires a list entry for every inventory path of the gated duties.
-  The check passes on the 1.313 bundle, and each 1.313 copy with one class removed fails for that class only. [Build responsibilities](16-rebuild.md#build-responsibilities)
+  The check passes on a build of the 1.313 commit, and each 1.313 copy with one class removed fails for that class only. [Required resource list](../scripts/lib/bundle-required-resources.txt) · [Build responsibilities](16-rebuild.md#build-responsibilities)
 
 ### Test isolation
 

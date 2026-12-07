@@ -103,9 +103,19 @@
 			"reason": "Changes the text of a bundled license notice only; no code the shipped app runs, so no persisted state, config or session contract moves.",
 			"subject": "State the bash-preexec change exactly in its notice",
 			"upg": []
+		},
+		{
+			"commit": "f33fbcc06918b6d61fd7bc69d27468579865b495",
+			"paths": [
+				"scripts/lib/bundle-required-resources.sh",
+				"scripts/lib/bundle-required-resources.txt"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Check every bundled resource class in the release gate",
+			"upg": []
 		}
 	],
-	"count": 11,
+	"count": 12,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
