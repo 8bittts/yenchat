@@ -45,7 +45,9 @@ import {
 	validInstanceName,
 } from "./lib/guest-remote";
 import {
+	CLI_OVERLAY_PROBES,
 	captureScript,
+	cliOverlayScript,
 	collectScript,
 	controlWaitScript,
 	fixtureScript,
@@ -295,6 +297,70 @@ ${lines.map((l) => `printf '%s\\n' '${l}' >> "$HOME/Library/Application Support/
 echo "overlay_lines=${lines.length}"
 echo "marker=config"
 `;
+}
+
+export interface CheckoutCli {
+	archive: Buffer;
+	record: {
+		/** The git tree of `yen-cli` at HEAD, which a rebase keeps when the content is unchanged. */
+		tree: string;
+		archive_sha256: string;
+		/** Every pushed file, relative to the bundle's Resources folder, with its SHA-256. */
+		files: Record<string, string>;
+	};
+}
+
+const CLI_PARTS = ["yen-cli/bin/yen", "yen-cli/lib", "yen-cli/commands"];
+
+function gitOut(args: string[], root: string): Buffer {
+	const result = spawnSync("git", args, {
+		cwd: root,
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	if (result.status !== 0 || !result.stdout)
+		throw new Error(`git ${args[0]} exited ${result.status}`);
+	return result.stdout;
+}
+
+/**
+ * The committed CLI at HEAD as a gzipped archive, with the digest of every
+ * file in it. A working tree that differs from HEAD under `yen-cli` is
+ * refused, so a probe never runs uncommitted code.
+ */
+export function checkoutCli(root = REPO_ROOT): CheckoutCli {
+	const dirty = gitOut(
+		["status", "--porcelain", "--untracked-files=all", "--", ...CLI_PARTS],
+		root,
+	).toString("utf8");
+	if (dirty.trim() !== "")
+		throw new Error("yen-cli differs from HEAD; commit it before a probe");
+	const names = gitOut(
+		["ls-tree", "-r", "--name-only", "HEAD", "--", ...CLI_PARTS],
+		root,
+	)
+		.toString("utf8")
+		.split("\n")
+		.filter(Boolean);
+	if (!names.includes("yen-cli/bin/yen") || names.length < 2)
+		throw new Error("HEAD has no yen-cli to push");
+	const files: Record<string, string> = {};
+	for (const name of names) {
+		files[name.replace(/^yen-cli\//, "")] = sha256(
+			gitOut(["show", `HEAD:${name}`], root),
+		);
+	}
+	const archive = gitOut(
+		["archive", "--format=tar.gz", "HEAD", "--", ...CLI_PARTS],
+		root,
+	);
+	return {
+		archive,
+		record: {
+			tree: gitOut(["rev-parse", "HEAD:yen-cli"], root).toString("utf8").trim(),
+			archive_sha256: sha256(archive),
+			files,
+		},
+	};
 }
 
 function install(ctx: Context): Map<string, string> {
@@ -551,6 +617,7 @@ function probe(forbid: string[]): void {
 	requireSafe(target, baseline);
 	requireSafe(target, clone);
 	const work = checkWorkDir(argValue("--work"));
+	const cli = CLI_OVERLAY_PROBES.has(name) ? checkoutCli() : null;
 	const hostBefore = preflight(target, baseline, clone);
 	const { result, boot, after, steps } = executeIn(
 		target,
@@ -562,6 +629,16 @@ function probe(forbid: string[]): void {
 			const id = step(s, target, clone, "identify", identifyScript());
 			step(s, target, clone, "tools", toolsScript());
 			const installed = install(ctx);
+			if (cli) {
+				push(target, clone, cli.archive, "cli.tgz");
+				step(
+					s,
+					target,
+					clone,
+					"cli",
+					cliOverlayScript(cli.record.archive_sha256, cli.record.files),
+				);
+			}
 			const probed = step(s, target, clone, "probe", probeScript(name));
 			return {
 				user: id.get("user") ?? "",
@@ -584,6 +661,7 @@ function probe(forbid: string[]): void {
 		},
 		boot,
 		cleanup: after,
+		...(cli ? { cli: cli.record } : {}),
 		command: PROBES[name],
 		evidence: "executed",
 		generator: "scripts/rebuild/28-guest-run.ts --probe",

@@ -9,6 +9,15 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { sha256 } from "../scripts/lib/rebuild-data";
+import { checkoutCli } from "../scripts/rebuild/28-guest-run";
+import {
+	APP_PATH,
+	CLI_OVERLAY_PROBES,
+	cliOverlayScript,
+	PROBES,
+	RUN_DIR,
+} from "../scripts/rebuild/lib/guest-run";
 import {
 	createIdeTemp,
 	IDE_CLI_SLOW_TEST_TIMEOUT_MS,
@@ -167,7 +176,7 @@ function runYen(
 	return spawnSync("/bin/bash", [yenBin, ...args], {
 		cwd,
 		encoding: "utf8",
-		env: { ...sandbox.env, ...extraEnv },
+		env: { ...sandbox.env, ...extraEnv, NODE_ENV: "test" },
 	});
 }
 
@@ -366,6 +375,7 @@ describe("the shell integration's first prompt starts no developer-tool shim", (
 			YEN_BIN_DIR: join(repoRoot, "yen-cli/bin"),
 			YEN_RESOURCES_DIR: resources,
 			YEN_WELCOME_SHOWN: "1",
+			NODE_ENV: "test" as const,
 		};
 		const report = [
 			'printf "root=%s\\n" "$YEN_PROJECT_ROOT"',
@@ -431,4 +441,147 @@ describe("the shell integration's first prompt starts no developer-tool shim", (
 			IDE_CLI_SLOW_TEST_TIMEOUT_MS,
 		);
 	}
+});
+
+describe("the guest probe puts the checkout's CLI over the installed one", () => {
+	function git(cwd: string, args: string[]) {
+		const result = spawnSync("git", args, {
+			cwd,
+			encoding: "utf8",
+			env: {
+				GIT_AUTHOR_NAME: "Test",
+				GIT_AUTHOR_EMAIL: "test@example.invalid",
+				GIT_COMMITTER_NAME: "Test",
+				GIT_COMMITTER_EMAIL: "test@example.invalid",
+				GIT_CONFIG_GLOBAL: "/dev/null",
+				GIT_CONFIG_NOSYSTEM: "1",
+				HOME: cwd,
+				NODE_ENV: "test",
+				PATH: "/usr/bin:/bin",
+			},
+		});
+		expect(result.status).toBe(0);
+		return result.stdout;
+	}
+
+	function fakeCheckout(): string {
+		const repo = realpathSync(ideTemp("yen-ide-nodevtools-repo-"));
+		git(repo, ["init", "-q"]);
+		const files: Record<string, string> = {
+			"yen-cli/bin/yen": "#!/bin/bash\necho fixed\n",
+			"yen-cli/lib/ide/common.sh": "fixed_common\n",
+			"yen-cli/commands/core/ide": "fixed_ide\n",
+		};
+		for (const path of Object.keys(files)) touch(join(repo, path));
+		for (const [path, text] of Object.entries(files)) {
+			writeFileSync(join(repo, path), text, "utf8");
+		}
+		git(repo, ["add", "-A"]);
+		git(repo, ["commit", "-q", "-m", "cli"]);
+		return repo;
+	}
+
+	/** Run the overlay step with its guest paths moved into a scratch folder. */
+	function runOverlay(
+		cli: ReturnType<typeof checkoutCli>,
+		archive: Buffer,
+		files = cli.record.files,
+	) {
+		const scratch = realpathSync(ideTemp("yen-ide-nodevtools-guest-"));
+		const app = join(scratch, "YEN.app");
+		const runDir = join(scratch, "run");
+		const resources = join(app, "Contents", "Resources");
+		mkdirSync(runDir, { recursive: true });
+		touch(join(resources, "lib", "ide", "common.sh"));
+		writeFileSync(join(resources, "lib", "ide", "common.sh"), "old\n", "utf8");
+		touch(join(resources, "bin", "yen"));
+		chmodSync(join(resources, "bin", "yen"), 0o755);
+		writeFileSync(join(runDir, "cli.tgz"), archive);
+		const script = cliOverlayScript(cli.record.archive_sha256, files)
+			.replaceAll(APP_PATH, app)
+			.replaceAll(RUN_DIR, runDir);
+		const result = spawnSync("/bin/sh", ["-c", script], {
+			encoding: "utf8",
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+		});
+		return { result, resources };
+	}
+
+	test("the fixed probes run the first-prompt command of the reference probe", () => {
+		expect([...CLI_OVERLAY_PROBES].sort()).toEqual([
+			"ide-detect-fixed",
+			"ide-detect-fixed-project",
+		]);
+		expect(PROBES["ide-detect-fixed"]).toBe(PROBES["ide-detect"]);
+		expect(PROBES["ide-detect-fixed-project"]).toBe(
+			PROBES["ide-detect-project"],
+		);
+		expect(PROBES["ide-detect"]).toContain(
+			'Contents/Resources/bin/yen" ide detect --cached --format env',
+		);
+	});
+
+	test("the overlay replaces the bundle's CLI and proves every file", () => {
+		const cli = checkoutCli(fakeCheckout());
+		expect(Object.keys(cli.record.files).sort()).toEqual([
+			"bin/yen",
+			"commands/core/ide",
+			"lib/ide/common.sh",
+		]);
+		expect(cli.record.files["lib/ide/common.sh"]).toBe(
+			sha256("fixed_common\n"),
+		);
+
+		const { result, resources } = runOverlay(cli, cli.archive);
+
+		expect(result.stderr).toBe("");
+		expect(result.status).toBe(0);
+		expect(result.stdout).toContain("cli_files_checked=3\n");
+		expect(result.stdout).toContain("marker=cli\n");
+		expect(readFileSync(join(resources, "lib/ide/common.sh"), "utf8")).toBe(
+			"fixed_common\n",
+		);
+	});
+
+	test("the overlay fails on an archive with another digest", () => {
+		const cli = checkoutCli(fakeCheckout());
+		const other = Buffer.concat([cli.archive, Buffer.from("x")]);
+
+		const { result } = runOverlay(cli, other);
+
+		expect(result.status).not.toBe(0);
+		expect(result.stdout).not.toContain("cli_archive=verified");
+	});
+
+	test("the overlay fails when an installed file differs from the checkout", () => {
+		const cli = checkoutCli(fakeCheckout());
+		const files = {
+			...cli.record.files,
+			"lib/ide/common.sh": sha256("other\n"),
+		};
+
+		const { result } = runOverlay(cli, cli.archive, files);
+
+		expect(result.status).not.toBe(0);
+		expect(result.stdout).toContain("cli_archive=verified");
+		expect(result.stdout).not.toContain("marker=cli");
+	});
+
+	test("the overlay refuses an unsafe path or an empty file list", () => {
+		const digest = "0".repeat(64);
+		expect(() => cliOverlayScript(digest, { "../x": digest })).toThrow(
+			"unsafe CLI path",
+		);
+		expect(() => cliOverlayScript(digest, {})).toThrow("no CLI file digests");
+		expect(() => cliOverlayScript("bad", { "bin/yen": digest })).toThrow(
+			"bad CLI archive digest",
+		);
+	});
+
+	test("a checkout whose CLI differs from HEAD is refused", () => {
+		const repo = fakeCheckout();
+		writeFileSync(join(repo, "yen-cli/lib/ide/common.sh"), "edited\n", "utf8");
+
+		expect(() => checkoutCli(repo)).toThrow("yen-cli differs from HEAD");
+	});
 });

@@ -264,16 +264,70 @@ echo "marker=launch"
 `;
 }
 
+const FIRST_PROMPT_DETECT = `"${APP_PATH}/Contents/Resources/bin/yen" ide detect --cached --format env`;
+const IN_HOME = `cd "$HOME"`;
+const IN_PROJECT = `mkdir -p "$HOME/probe-project" && : > "$HOME/probe-project/package.json" && cd "$HOME/probe-project"`;
+
 /**
  * The fixed commands the developer-tools probe may run, without the app
- * running: a control, the reference's bundled CLI as the shell integration
- * calls it at the first prompt, and the system python3 shim alone.
+ * running: a control, the bundled CLI as the shell integration calls it at
+ * the first prompt (in the home folder, which has no project marker, and in
+ * a folder with one), and the system python3 shim alone. The `-fixed` probes
+ * run the same command after `cliOverlayScript` put the checkout's CLI over
+ * the installed bundle's copy.
  */
 export const PROBES: Record<string, string> = {
 	control: "/usr/bin/true",
-	"ide-detect": `cd "$HOME" && "${APP_PATH}/Contents/Resources/bin/yen" ide detect --cached --format env`,
+	"ide-detect": `${IN_HOME} && ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-project": `${IN_PROJECT} && ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-fixed": `${IN_HOME} && ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-fixed-project": `${IN_PROJECT} && ${FIRST_PROMPT_DETECT}`,
 	python3: "/usr/bin/python3 -c 0",
 };
+
+/** The probes that run the checkout's CLI instead of the installed one. */
+export const CLI_OVERLAY_PROBES = new Set([
+	"ide-detect-fixed",
+	"ide-detect-fixed-project",
+]);
+
+/**
+ * Put the pushed CLI archive (`cli.tgz`, the checkout's `yen-cli/bin/yen`,
+ * `lib` and `commands`) over the installed bundle's copy, after checking the
+ * archive's digest, and prove the bundle now holds the checkout's files.
+ */
+export function cliOverlayScript(
+	archiveSha256: string,
+	fileSha256: Record<string, string>,
+): string {
+	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
+		throw new Error("bad CLI archive digest");
+	const entries = Object.entries(fileSha256);
+	if (entries.length === 0) throw new Error("no CLI file digests to check");
+	const checks = entries.map(([path, digest]) => {
+		if (!/^(bin\/yen|(lib|commands)\/[A-Za-z0-9_./-]+)$/.test(path))
+			throw new Error(`unsafe CLI path ${path}`);
+		if (!/^[0-9a-f]{64}$/.test(digest))
+			throw new Error(`bad digest for ${path}`);
+		return `test "$(shasum -a 256 "$R/${path}" | cut -d' ' -f1)" = "${digest}"`;
+	});
+	return `set -e
+test "$(shasum -a 256 "${RUN_DIR}/cli.tgz" | cut -d' ' -f1)" = "${archiveSha256}"
+echo "cli_archive=verified"
+R="${APP_PATH}/Contents/Resources"
+test -x "$R/bin/yen"
+test -f "$R/lib/ide/common.sh"
+mkdir "${RUN_DIR}/cli"
+tar -xzf "${RUN_DIR}/cli.tgz" -C "${RUN_DIR}/cli"
+ditto "${RUN_DIR}/cli/yen-cli/lib" "$R/lib"
+ditto "${RUN_DIR}/cli/yen-cli/commands" "$R/commands"
+cp "${RUN_DIR}/cli/yen-cli/bin/yen" "$R/bin/yen"
+${checks.join("\n")}
+echo "cli_files_checked=${entries.length}"
+echo "cli_archive_files=$(find "${RUN_DIR}/cli/yen-cli" -type f | wc -l | tr -d ' ')"
+echo "marker=cli"
+`;
+}
 
 /**
  * Run one probe command in the guest user's home and watch for the
