@@ -1,0 +1,4 @@
+# The verified release XCFramework is linked in by 93-vt-pane-run.ts and never committed.
+GhosttyVt.xcframework
+.build/
+.swiftpm/

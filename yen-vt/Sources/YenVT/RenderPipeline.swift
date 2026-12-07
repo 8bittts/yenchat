@@ -1,0 +1,279 @@
+// The render state and the render hold (guide-rendering). The renderer takes
+// the terminal queue only for ghostty_render_state_begin_update(), then calls
+// ghostty_render_state_end_update() and reads the rows outside it. The lock
+// order is always the terminal queue, then `renderLock`.
+import Dispatch
+import Foundation
+import GhosttyVt
+
+final class RenderPipeline: @unchecked Sendable {
+    private unowned let core: TerminalCore
+    // A semaphore, not a mutex: it is taken on the terminal queue and given
+    // back on the capturing thread.
+    private let renderLock = DispatchSemaphore(value: 1)
+    // Owned by renderLock.
+    private let state: GhosttyRenderState
+    private let rowIterator: GhosttyRenderStateRowIterator
+    private let rowCells: GhosttyRenderStateRowCells
+    private let imageIterator: GhosttyRenderStateImageIterator
+    private var held = false
+    private var holdStarted = DispatchTime.now()
+    private var rowCache: [[UInt64]: RowModel] = [:]
+    private(set) var holdTimeouts = 0
+
+    /// How long a program may hold the screen before the pane ends the hold
+    /// itself; the terminal has no clock (guide-rendering: Render holds).
+    let holdTimeout: TimeInterval
+    let sink: EventSink
+
+    init(core: TerminalCore, holdTimeout: TimeInterval, sink: EventSink) throws {
+        self.core = core
+        self.holdTimeout = holdTimeout
+        self.sink = sink
+        var s: GhosttyRenderState?
+        var rows: GhosttyRenderStateRowIterator?
+        var cells: GhosttyRenderStateRowCells?
+        var images: GhosttyRenderStateImageIterator?
+        try vt(ghostty_render_state_new(nil, &s), "ghostty_render_state_new")
+        try vt(ghostty_render_state_row_iterator_new(nil, &rows), "ghostty_render_state_row_iterator_new")
+        try vt(ghostty_render_state_row_cells_new(nil, &cells), "ghostty_render_state_row_cells_new")
+        try vt(ghostty_render_state_image_iterator_new(nil, &images), "ghostty_render_state_image_iterator_new")
+        guard let s, let rows, let cells, let images else { throw VTError.host("render state handles missing") }
+        state = s
+        rowIterator = rows
+        rowCells = cells
+        imageIterator = images
+    }
+
+    deinit {
+        ghostty_render_state_image_iterator_free(imageIterator)
+        ghostty_render_state_row_cells_free(rowCells)
+        ghostty_render_state_row_iterator_free(rowIterator)
+        ghostty_render_state_free(state)
+    }
+
+    var isHeld: Bool {
+        renderLock.wait()
+        defer { renderLock.signal() }
+        return held
+    }
+
+    /// Called by the render-hold effect on the terminal queue, inside
+    /// ghostty_terminal_vt_write(). At the start of a hold the terminal holds
+    /// exactly the frame the program wants left on screen, so capture it now.
+    func holdChanged(_ nowHeld: Bool, terminal: GhosttyTerminal) {
+        renderLock.wait()
+        defer { renderLock.signal() }
+        if nowHeld && !held {
+            // A failed update leaves unfinished rows dirty (1.0.1 notes), so
+            // the next capture rebuilds them; nothing else to do here.
+            if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
+                holdStarted = .now()
+            }
+        }
+        held = nowHeld
+    }
+
+    /// End a hold that outlived the timeout, by resetting mode 2026 on the
+    /// terminal queue before the render lock is taken.
+    private func expireHold(_ t: GhosttyTerminal) throws {
+        renderLock.wait()
+        let expired = held && DispatchTime.now().uptimeNanoseconds - holdStarted.uptimeNanoseconds
+            >= UInt64(holdTimeout * 1_000_000_000)
+        renderLock.signal()
+        guard expired else { return }
+        var mode = GhosttyTerminalModeConfig()
+        mode.mode = ghostty_mode_new(2026, false)
+        mode.value = false
+        try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &mode), "ghostty_terminal_set(MODE 2026)")
+        renderLock.wait()
+        held = false
+        holdTimeouts += 1
+        renderLock.signal()
+        sink.send(.renderHoldTimedOut)
+    }
+
+    /// Update (unless held), copy the frame out, and clean. The order is the
+    /// guide's: update, draw, clean.
+    func capture(cellWidth: Int, cellHeight: Int) throws -> FrameModel {
+        var wasHeld = false
+        try core.perform { t in
+            try expireHold(t)
+            renderLock.wait()
+            wasHeld = held
+            if !held {
+                let r = ghostty_render_state_begin_update(state, t)
+                if r != GHOSTTY_SUCCESS {
+                    renderLock.signal()
+                    try vt(r, "ghostty_render_state_begin_update")
+                }
+            }
+        }
+        defer { renderLock.signal() }
+        try vt(ghostty_render_state_end_update(state), "ghostty_render_state_end_update")
+        let frame = try readFrame(cellWidth: cellWidth, cellHeight: cellHeight, held: wasHeld)
+        try vt(ghostty_render_state_clean(state), "ghostty_render_state_clean")
+        return frame
+    }
+
+    // MARK: Reading the render state (renderLock held)
+
+    private func get(_ key: GhosttyRenderStateData, _ value: UnsafeMutableRawPointer, _ call: String) throws {
+        try vt(ghostty_render_state_get(state, key, value), call)
+    }
+
+    private func readFrame(cellWidth: Int, cellHeight: Int, held: Bool) throws -> FrameModel {
+        var cols: UInt16 = 0
+        var rows: UInt16 = 0
+        var dirty = GHOSTTY_RENDER_STATE_DIRTY_FALSE
+        var colors = GhosttyRenderStateColors()
+        colors.size = MemoryLayout<GhosttyRenderStateColors>.size
+        try get(GHOSTTY_RENDER_STATE_DATA_COLS, &cols, "render_state_get(COLS)")
+        try get(GHOSTTY_RENDER_STATE_DATA_ROWS, &rows, "render_state_get(ROWS)")
+        try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
+        try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
+        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL)
+        return FrameModel(
+            cols: Int(cols), rows: Int(rows), cellWidth: cellWidth, cellHeight: cellHeight,
+            background: rgb(colors.background), foreground: rgb(colors.foreground),
+            cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
+            lines: lines, cursor: try readCursor(), images: try readImages(),
+            dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
+                : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
+            rowsRebuilt: rebuilt, rowsReused: reused, held: held)
+    }
+
+    private func readRows(full: Bool) throws -> ([RowModel], Int, Int) {
+        var iterator: GhosttyRenderStateRowIterator? = rowIterator
+        try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
+        var lines: [RowModel] = []
+        var rebuilt = 0
+        var reused = 0
+        var next: [[UInt64]: RowModel] = [:]
+        while ghostty_render_state_row_iterator_next(rowIterator) {
+            var rid = GhosttyRenderStateRowId()
+            var rowDirty = false
+            try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_ID, &rid), "row_get(ID)")
+            try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY, &rowDirty),
+                   "row_get(DIRTY)")
+            let key = [rid.bits.0, rid.bits.1]
+            let selection = try readRowSelection()
+            if !rowDirty && !full, var cached = rowCache[key] {
+                cached.selection = selection
+                lines.append(cached)
+                next[key] = cached
+                reused += 1
+                continue
+            }
+            let row = RowModel(id: key, cells: try readCells(), selection: selection)
+            lines.append(row)
+            next[key] = row
+            rebuilt += 1
+        }
+        // Ids that no longer appear are dropped (guide-rendering: Row identity).
+        rowCache = next
+        return (lines, rebuilt, reused)
+    }
+
+    private func readRowSelection() throws -> ClosedRange<Int>? {
+        var sel = GhosttyRenderStateRowSelection()
+        sel.size = MemoryLayout<GhosttyRenderStateRowSelection>.size
+        guard try vtValue(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION, &sel),
+                          "row_get(SELECTION)") else { return nil }
+        return Int(sel.start_x)...Int(sel.end_x)
+    }
+
+    private func readCells() throws -> [CellModel] {
+        var handle: GhosttyRenderStateRowCells? = rowCells
+        try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &handle),
+               "row_get(CELLS)")
+        var cells: [CellModel] = []
+        var utf8 = [UInt8](repeating: 0, count: 128)
+        while ghostty_render_state_row_cells_next(rowCells) {
+            var style = GhosttyStyle()
+            try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &style),
+                   "row_cells_get(STYLE)")
+            var raw: GhosttyCell = 0
+            try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw),
+                   "row_cells_get(RAW)")
+            var wide = GHOSTTY_CELL_WIDE_NARROW
+            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "ghostty_cell_get(WIDE)")
+            cells.append(CellModel(text: try cellText(&utf8), foreground: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR),
+                                   background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
+                                   flags: style.flags, wide: UInt8(wide.rawValue)))
+        }
+        return cells
+    }
+
+    private func cellText(_ utf8: inout [UInt8]) throws -> String {
+        while true {
+            let (result, len) = utf8.withUnsafeMutableBufferPointer { buf in
+                var b = GhosttyBuffer(ptr: buf.baseAddress, cap: buf.count, len: 0)
+                let r = ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &b)
+                return (r, b.len)
+            }
+            if result == GHOSTTY_OUT_OF_SPACE {
+                utf8 = [UInt8](repeating: 0, count: max(len, utf8.count * 2))
+                continue
+            }
+            try vt(result, "row_cells_get(GRAPHEMES_UTF8)")
+            return String(decoding: utf8[0..<len], as: UTF8.self)
+        }
+    }
+
+    private func cellColor(_ key: GhosttyRenderStateRowCellsData) throws -> RGB? {
+        var c = GhosttyColorRgb()
+        return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
+    }
+
+    private func readCursor() throws -> CursorModel? {
+        var cursor = GhosttyRenderStateCursor()
+        cursor.size = MemoryLayout<GhosttyRenderStateCursor>.size
+        try get(GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursor, "render_state_get(CURSOR)")
+        guard cursor.viewport_has_value else { return nil }
+        return CursorModel(x: Int(cursor.viewport_x), y: Int(cursor.viewport_y), visible: cursor.visible,
+                           style: UInt32(cursor.visual_style.rawValue))
+    }
+
+    /// Image placements come from the render state only (guide-images).
+    private func readImages() throws -> [ImagePlacementModel] {
+        var iterator: GhosttyRenderStateImageIterator? = imageIterator
+        guard try vtValue(ghostty_render_state_get(state, GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR, &iterator),
+                          "render_state_get(IMAGE_ITERATOR)") else { return [] }
+        var out: [ImagePlacementModel] = []
+        while ghostty_render_state_image_iterator_next(imageIterator) {
+            var proto = GHOSTTY_IMAGE_PROTOCOL_KITTY
+            try vt(ghostty_render_state_image_get(imageIterator, GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL, &proto),
+                   "image_get(PROTOCOL)")
+            // Skip any protocol this renderer does not know (guide-images).
+            guard proto == GHOSTTY_IMAGE_PROTOCOL_KITTY else { continue }
+            func u32(_ k: GhosttyRenderStateImageData) throws -> UInt32 {
+                var v: UInt32 = 0
+                try vt(ghostty_render_state_image_get(imageIterator, k, &v), "image_get(\(k.rawValue))")
+                return v
+            }
+            func i32(_ k: GhosttyRenderStateImageData) throws -> Int32 {
+                var v: Int32 = 0
+                try vt(ghostty_render_state_image_get(imageIterator, k, &v), "image_get(\(k.rawValue))")
+                return v
+            }
+            var generation: UInt64 = 0
+            try vt(ghostty_render_state_image_get(imageIterator, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION,
+                                                  &generation), "image_get(IMAGE_GENERATION)")
+            out.append(ImagePlacementModel(
+                imageID: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID), generation: generation,
+                column: try i32(GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL),
+                row: try i32(GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW),
+                pixelWidth: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH),
+                pixelHeight: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT),
+                sourceX: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X),
+                sourceY: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y),
+                sourceWidth: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH),
+                sourceHeight: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT),
+                z: try i32(GHOSTTY_RENDER_STATE_IMAGE_DATA_Z)))
+        }
+        return out.sorted { $0.z < $1.z }
+    }
+}
+
+func rgb(_ c: GhosttyColorRgb) -> RGB { RGB(c.r, c.g, c.b) }

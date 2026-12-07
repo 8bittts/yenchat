@@ -1,0 +1,22 @@
+#ifndef YEN_VT_PTY_H
+#define YEN_VT_PTY_H
+
+#include <sys/types.h>
+
+// Start `path` on a new pseudo-terminal of the given size, in `cwd` when it is
+// not NULL, with exactly `envp` as its environment and a new session whose
+// controlling terminal is the pty. Returns the child pid, or a negative errno,
+// and stores the non-blocking, close-on-exec master in *master_fd.
+pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
+                       unsigned short width_px, unsigned short height_px,
+                       const char *path, char *const argv[], char *const envp[],
+                       const char *cwd);
+
+// Tell the kernel, and so the child, the new window size. Returns 0 or -1.
+int yen_vt_pty_resize(int master_fd, unsigned short cols, unsigned short rows,
+                      unsigned short width_px, unsigned short height_px);
+
+// The foreground process group of the pty, or -1.
+pid_t yen_vt_pty_foreground(int master_fd);
+
+#endif

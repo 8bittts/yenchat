@@ -1,0 +1,14 @@
+{
+  "library": "libghostty-vt",
+  "version": "1.0.2",
+  "release_dir": "https://release.files.ghostty.org/libghostty-vt/1.0.2/",
+  "xcframework": {
+    "name": "ghostty-vt-1.0.2.xcframework.zip",
+    "sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6",
+    "link_as": "GhosttyVt.xcframework"
+  },
+  "sha256sums_sha256": "1d898a3addba3e69014768eddbb3450eed242c87c563e2f43eaf573acc449f62",
+  "minisign_public_key": "RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV",
+  "deployment_target": "macOS 27.0",
+  "architecture": "arm64"
+}

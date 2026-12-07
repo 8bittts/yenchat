@@ -1,0 +1,87 @@
+// What one frame shows, copied out of the render state so the drawing reads a
+// value with no lock held. Rows keep the render state's row identity, so a
+// row that is neither new nor dirty is reused from the previous frame
+// (guide-rendering: Row identity).
+
+public struct RGB: Sendable, Equatable, Hashable {
+    public let r: UInt8
+    public let g: UInt8
+    public let b: UInt8
+
+    public init(_ r: UInt8, _ g: UInt8, _ b: UInt8) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+}
+
+public struct CellModel: Sendable, Equatable {
+    public var text: String
+    public var foreground: RGB?
+    public var background: RGB?
+    /// GhosttyStyleFlags bits: bold, italic, faint, blink, inverse,
+    /// invisible, strikethrough, overline, then the underline kind.
+    public var flags: UInt16
+    /// GhosttyCellWide: 0 narrow, 1 wide, 2 spacer tail, 3 spacer head.
+    public var wide: UInt8
+}
+
+public struct RowModel: Sendable, Equatable {
+    /// GhosttyRenderStateRowId, stable while the row moves.
+    public let id: [UInt64]
+    public var cells: [CellModel]
+    /// Inclusive selected columns of this row, if any.
+    public var selection: ClosedRange<Int>?
+
+    /// The row's text with trailing blanks trimmed.
+    public var text: String {
+        var s = ""
+        for cell in cells where cell.wide != 2 { s += cell.text.isEmpty ? " " : cell.text }
+        while s.hasSuffix(" ") { s.removeLast() }
+        return s
+    }
+}
+
+public struct CursorModel: Sendable, Equatable {
+    public let x: Int
+    public let y: Int
+    public let visible: Bool
+    /// GhosttyCursorStyle raw value.
+    public let style: UInt32
+}
+
+public struct ImagePlacementModel: Sendable, Equatable {
+    public let imageID: UInt32
+    public let generation: UInt64
+    public let column: Int32
+    public let row: Int32
+    public let pixelWidth: UInt32
+    public let pixelHeight: UInt32
+    public let sourceX: UInt32
+    public let sourceY: UInt32
+    public let sourceWidth: UInt32
+    public let sourceHeight: UInt32
+    public let z: Int32
+}
+
+public struct FrameModel: Sendable {
+    public let cols: Int
+    public let rows: Int
+    public let cellWidth: Int
+    public let cellHeight: Int
+    public let background: RGB
+    public let foreground: RGB
+    public let cursorColor: RGB?
+    public var lines: [RowModel]
+    public let cursor: CursorModel?
+    public let images: [ImagePlacementModel]
+    /// "clean", "partial" or "full", as the render state reported it.
+    public let dirty: String
+    /// Rows rebuilt from the render state, and rows reused from the cache.
+    public let rowsRebuilt: Int
+    public let rowsReused: Int
+    /// Whether the frame came from a render hold.
+    public let held: Bool
+
+    public var text: [String] { lines.map(\.text) }
+}

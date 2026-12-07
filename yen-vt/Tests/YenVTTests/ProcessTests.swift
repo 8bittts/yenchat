@@ -1,0 +1,124 @@
+// The child process on the pane's pty: launch, environment, working folder,
+// window size, signals, exit status, teardown and backpressure.
+import Darwin
+import Foundation
+import GhosttyVt
+import Testing
+@testable import YenVT
+
+@Suite("PTY and child process")
+struct ProcessTests {
+    @Test func environmentIsExactlyWhatThePaneGives() throws {
+        let spec = LaunchSpec(executable: "/usr/bin/env", arguments: [], environment: ["ONLY": "this"],
+                              workingDirectory: Fixture.home)
+        let pane = try Fixture.pane(spec)
+        defer { pane.close() }
+        #expect(pane.waitForExit(timeout: 10))
+        #expect(pane.waitForOutputEnd(timeout: 10))
+        let lines = Set(try pane.screenText().split(separator: "\n").map(String.init))
+        #expect(lines == ["COLORTERM=truecolor", "ONLY=this", "TERM=xterm-yen", "TERM_PROGRAM=yen"])
+    }
+
+    @Test func workingDirectory() throws {
+        let dir = Fixture.scratch.appendingPathComponent("cwd-check")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let pane = try Fixture.pane(Fixture.command("pwd -P; sleep 5", cwd: dir.path))
+        defer { pane.close() }
+        let want = try #require(realpath(dir.path, nil).map { p in defer { free(p) }; return String(cString: p) })
+        let text = { (try? pane.core.text(unwrap: true)) ?? "" }
+        #expect(waitUntil { text().contains("cwd-check") })
+        #expect(text().trimmingCharacters(in: .whitespacesAndNewlines) == want)
+    }
+
+    @Test func exitStatusIsReported() throws {
+        let recorder = EventRecorder()
+        let pane = try Fixture.pane(Fixture.command("exit 3"), recorder: recorder)
+        #expect(pane.waitForExit(timeout: 10))
+        #expect(pane.exitStatus?.code == 3)
+        #expect(recorder.events.contains { if case .childExited = $0 { true } else { false } })
+        pane.close()
+    }
+
+    @Test func signalReachesOnlyTheRecordedChild() throws {
+        let pane = try Fixture.pane(Fixture.command("exec sleep 30"))
+        #expect(pane.childPID > 0)
+        try pane.signal(SIGTERM)
+        #expect(pane.waitForExit(timeout: 10))
+        #expect(pane.exitStatus?.signal == SIGTERM)
+        pane.close()
+    }
+
+    @Test func interruptFromTheKeyboardReachesTheForegroundJob() throws {
+        let pane = try Fixture.pane(Fixture.shell())
+        defer { pane.close() }
+        waitUntil { (try? pane.screenText().contains("$")) ?? false }
+        try pane.type("sleep 30; echo after-$((1+1))")
+        usleep(300_000)
+        try pane.send(key: KeyInput(key: usKey("c"), mods: UInt16(GHOSTTY_MODS_CTRL), unshifted: 0x63))
+        // Ctrl-C stops the whole list, so the echo never runs.
+        try pane.type("echo next-$((2+2))")
+        #expect(waitUntil { (try? pane.screenText().contains("next-4")) ?? false })
+        #expect(!(try pane.screenText().contains("after-2")))
+    }
+
+    @Test func resizeReachesTheChild() throws {
+        let pane = try Fixture.pane(Fixture.shell(), cols: 80, rows: 24)
+        defer { pane.close() }
+        waitUntil { (try? pane.screenText().contains("$")) ?? false }
+        try pane.resize(cols: 100, rows: 30)
+        try pane.type("stty size")
+        #expect(waitUntil { (try? pane.screenText().contains("30 100")) ?? false })
+        #expect(try pane.capture().cols == 100)
+        #expect(pane.geometry.rows == 30)
+    }
+
+    @Test func teardownReapsTheChild() throws {
+        let pane = try Fixture.pane(Fixture.shell())
+        waitUntil { (try? pane.screenText().contains("$")) ?? false }
+        let pid = pane.childPID
+        let status = pane.close(grace: 2)
+        #expect(status != nil)
+        // The pid is reaped: signal 0 finds no process.
+        #expect(kill(pid, 0) == -1 && errno == ESRCH)
+    }
+
+    // A child that ignores the hangup is killed after the grace period.
+    @Test func teardownKillsAChildThatIgnoresHangup() throws {
+        let pane = try Fixture.pane(Fixture.command("trap '' HUP; exec sleep 30"))
+        usleep(200_000)
+        let pid = pane.childPID
+        let status = pane.close(grace: 0.3)
+        #expect(status?.signal == SIGKILL)
+        #expect(kill(pid, 0) == -1 && errno == ESRCH)
+    }
+
+    // Backpressure: while the terminal queue is busy, the reader holds the
+    // chunk it has and reads nothing more, so a fast child blocks on the pty.
+    @Test func readerStopsWhileTheTerminalIsBusy() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /usr/bin/yes yen"), cols: 40, rows: 10)
+        defer { pane.close() }
+        #expect(waitUntil { pane.bytesRead > 0 })
+        let release = DispatchSemaphore(value: 0)
+        let busy = DispatchSemaphore(value: 0)
+        pane.core.queue.async {
+            busy.signal()
+            release.wait()
+        }
+        busy.wait()
+        usleep(200_000)
+        let start = pane.bytesRead
+        usleep(500_000)
+        let held = pane.bytesRead - start
+        release.signal()
+        #expect(held <= PTYProcess.chunkSize)
+        #expect(waitUntil { pane.bytesRead > start + PTYProcess.chunkSize })
+    }
+
+    @Test func outputEndsAfterExit() throws {
+        let pane = try Fixture.pane(Fixture.command("print last-line"))
+        #expect(pane.waitForExit(timeout: 10))
+        #expect(pane.waitForOutputEnd(timeout: 10))
+        #expect(try pane.screenText().contains("last-line"))
+        pane.close()
+    }
+}

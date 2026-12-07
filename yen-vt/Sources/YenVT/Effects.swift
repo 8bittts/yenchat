@@ -1,0 +1,307 @@
+// One callback or one recorded off decision per effect option (guide-effects).
+// Every callback runs inside ghostty_terminal_vt_write() on the terminal queue,
+// so each one copies what it keeps, never writes to the terminal, never
+// blocks, and hands UI work to the event sink. The pty write callback is
+// registered first; scripts/rebuild/94-vt-effect-decisions.ts reads the `on(`
+// and `off(` lines below and fails on an effect with neither.
+import Foundation
+import GhosttyVt
+
+public enum ColorScheme: Sendable {
+    case light
+    case dark
+}
+
+/// Host-side state the callbacks read. Owned by the terminal queue.
+final class EffectContext: @unchecked Sendable {
+    let sink: EventSink
+    let writePTY: @Sendable ([UInt8]) -> Void
+    let clipboard: PaneClipboard
+    let identity: Identity
+    var colorScheme: ColorScheme
+    var geometry: Geometry
+    weak var renderer: RenderPipeline?
+    // Reply strings stay alive for the life of the pane, because the library
+    // reads a returned GhosttyString after the callback returns.
+    let xtversionReply: ContiguousArray<UInt8>
+    var enquiryReply: ContiguousArray<UInt8>
+    private(set) var effectsSeen: [String: Int] = [:]
+
+    init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard,
+         identity: Identity, colorScheme: ColorScheme, geometry: Geometry, enquiry: String) {
+        self.sink = sink
+        self.writePTY = writePTY
+        self.clipboard = clipboard
+        self.identity = identity
+        self.colorScheme = colorScheme
+        self.geometry = geometry
+        xtversionReply = ContiguousArray(identity.xtversion.utf8)
+        enquiryReply = ContiguousArray(enquiry.utf8)
+    }
+
+    func saw(_ effect: String) {
+        effectsSeen[effect, default: 0] += 1
+    }
+}
+
+private func context(_ userdata: UnsafeMutableRawPointer?) -> EffectContext {
+    Unmanaged<EffectContext>.fromOpaque(userdata!).takeUnretainedValue()
+}
+
+private func reply(_ bytes: ContiguousArray<UInt8>) -> GhosttyString {
+    bytes.withUnsafeBufferPointer { GhosttyString(ptr: $0.baseAddress, len: $0.count) }
+}
+
+// MARK: Callbacks
+
+private let onWritePty: GhosttyTerminalWritePtyFn = { _, ud, data, len in
+    let c = context(ud)
+    c.saw("write_pty")
+    guard let data, len > 0 else { return }
+    c.writePTY(Array(UnsafeBufferPointer(start: data, count: len)))
+}
+
+private let onBell: GhosttyTerminalBellFn = { _, ud in
+    let c = context(ud)
+    c.saw("bell")
+    c.sink.send(.bell)
+}
+
+private let onTitleChanged: GhosttyTerminalTitleChangedFn = { t, ud in
+    let c = context(ud)
+    c.saw("title_changed")
+    var s = GhosttyString()
+    let title = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TITLE, &s) == GHOSTTY_SUCCESS ? copyString(s) : ""
+    c.sink.send(.title(title))
+}
+
+private let onPwdChanged: GhosttyTerminalPwdChangedFn = { t, ud in
+    let c = context(ud)
+    c.saw("pwd_changed")
+    var s = GhosttyString()
+    let pwd = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_PWD, &s) == GHOSTTY_SUCCESS ? copyString(s) : ""
+    c.sink.send(.workingDirectory(pwd))
+}
+
+private let onEnquiry: GhosttyTerminalEnquiryFn = { _, ud in
+    let c = context(ud)
+    c.saw("enquiry")
+    return reply(c.enquiryReply)
+}
+
+private let onXtversion: GhosttyTerminalXtversionFn = { _, ud in
+    let c = context(ud)
+    c.saw("xtversion")
+    return reply(c.xtversionReply)
+}
+
+private let onSize: GhosttyTerminalSizeFn = { _, ud, out in
+    let c = context(ud)
+    c.saw("size")
+    guard let out else { return false }
+    out.pointee.rows = c.geometry.rows
+    out.pointee.columns = c.geometry.cols
+    out.pointee.cell_width = c.geometry.cellWidth
+    out.pointee.cell_height = c.geometry.cellHeight
+    return true
+}
+
+private let onColorScheme: GhosttyTerminalColorSchemeFn = { _, ud, out in
+    let c = context(ud)
+    c.saw("color_scheme")
+    guard let out else { return false }
+    out.pointee = c.colorScheme == .dark ? GHOSTTY_COLOR_SCHEME_DARK : GHOSTTY_COLOR_SCHEME_LIGHT
+    return true
+}
+
+/// The reference's answers (src/termio/stream_handler.zig deviceAttributes):
+/// DA1 62;22, plus 52 while clipboard writes are allowed, and DA2 1;10;0.
+private let onDeviceAttributes: GhosttyTerminalDeviceAttributesFn = { _, ud, out in
+    let c = context(ud)
+    c.saw("device_attributes")
+    guard let out else { return false }
+    let id = c.identity
+    var features = id.da1Features
+    if c.clipboard.allowsWrite { features.append(id.da1ClipboardFeature) }
+    out.pointee.primary.conformance_level = id.da1Conformance
+    withUnsafeMutableBytes(of: &out.pointee.primary.features) { raw in
+        let slots = raw.bindMemory(to: UInt16.self)
+        for (i, f) in features.prefix(slots.count).enumerated() { slots[i] = f }
+    }
+    out.pointee.primary.num_features = features.count
+    out.pointee.secondary.device_type = id.da2.0
+    out.pointee.secondary.firmware_version = id.da2.1
+    out.pointee.secondary.rom_cartridge = id.da2.2
+    out.pointee.tertiary.unit_id = 0
+    return true
+}
+
+private func contents(_ list: UnsafePointer<GhosttyClipboardContent>?, _ count: Int) -> [ClipboardContent] {
+    guard let list else { return [] }
+    return (0..<count).map { ClipboardContent(mime: copyString(list[$0].mime), data: copyBytes(list[$0].data)) }
+}
+
+private let onClipboardWrite: GhosttyTerminalClipboardWriteFn = { _, ud, request in
+    let c = context(ud)
+    c.saw("clipboard_write")
+    guard let request else { return }
+    let items = contents(request.pointee.contents, request.pointee.contents_len)
+    let ok = c.clipboard.write(location: Int32(request.pointee.location.rawValue), contents: items,
+                               granted: request.pointee.granted)
+    var answer = GhosttyClipboardWriteReply()
+    answer.size = MemoryLayout<GhosttyClipboardWriteReply>.size
+    answer.result = ok ? GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS : GHOSTTY_CLIPBOARD_WRITE_RESULT_DENIED
+    answer.remember = false
+    request.pointee.reply(request, &answer)
+    if ok { c.sink.send(.clipboardWritten(location: Int32(request.pointee.location.rawValue), mimes: items.map(\.mime))) }
+}
+
+private let onClipboardRead: GhosttyTerminalClipboardReadFn = { _, ud, request in
+    let c = context(ud)
+    c.saw("clipboard_read")
+    guard let request else { return }
+    let mimes: [String] = request.pointee.mimes.map { list in
+        (0..<request.pointee.mimes_len).map { copyString(list[$0]) }
+    } ?? []
+    let answer = c.clipboard.read(location: Int32(request.pointee.location.rawValue), mimes: mimes,
+                                  granted: request.pointee.granted)
+    var reply = GhosttyClipboardReadReply()
+    reply.size = MemoryLayout<GhosttyClipboardReadReply>.size
+    guard let answer else {
+        reply.result = GHOSTTY_CLIPBOARD_READ_RESULT_DENIED
+        request.pointee.reply(request, &reply)
+        return
+    }
+    // The reply borrows these bytes only for the duration of the call.
+    let mimeBytes = answer.map { ContiguousArray($0.mime.utf8) }
+    let dataBytes = answer.map { ContiguousArray($0.data) }
+    var items: [GhosttyClipboardContent] = []
+    var keep: [UnsafeBufferPointer<UInt8>] = []
+    func borrow(_ a: ContiguousArray<UInt8>) -> GhosttyString {
+        let copy = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: max(a.count, 1))
+        _ = copy.initialize(from: a)
+        keep.append(UnsafeBufferPointer(copy))
+        return GhosttyString(ptr: UnsafePointer(copy.baseAddress), len: a.count)
+    }
+    for i in answer.indices {
+        items.append(GhosttyClipboardContent(mime: borrow(mimeBytes[i]), data: borrow(dataBytes[i])))
+    }
+    items.withUnsafeBufferPointer { buf in
+        reply.result = GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS
+        reply.contents = buf.baseAddress
+        reply.contents_len = buf.count
+        request.pointee.reply(request, &reply)
+    }
+    keep.forEach { UnsafeMutableBufferPointer(mutating: $0).deallocate() }
+    c.sink.send(.clipboardRead(location: Int32(request.pointee.location.rawValue), mimes: mimes))
+}
+
+private let onDesktopNotification: GhosttyTerminalDesktopNotificationFn = { _, ud, n in
+    let c = context(ud)
+    c.saw("desktop_notification")
+    c.sink.send(.notification(title: n.map { copyString($0.pointee.title) } ?? "",
+                              body: n.map { copyString($0.pointee.body) } ?? ""))
+}
+
+private let onProgressReport: GhosttyTerminalProgressReportFn = { _, ud, r in
+    let c = context(ud)
+    c.saw("progress_report")
+    guard let r else { return }
+    c.sink.send(.progress(state: Int32(r.pointee.state.rawValue), percent: Int32(r.pointee.progress)))
+}
+
+private let onUnknownSequence: GhosttyTerminalUnknownSequenceFn = { _, ud, seq in
+    let c = context(ud)
+    c.saw("unknown_sequence")
+    guard let seq else { return }
+    let isOSC = seq.pointee.tag == GHOSTTY_TERMINAL_UNKNOWN_SEQUENCE_OSC
+    let content = isOSC ? seq.pointee.value.osc.content : seq.pointee.value.apc.content
+    let truncated = isOSC ? seq.pointee.value.osc.truncated : seq.pointee.value.apc.truncated
+    c.sink.send(.unknownSequence(tag: Int32(seq.pointee.tag.rawValue), bytes: copyBytes(content), truncated: truncated))
+}
+
+/// guide-rendering, Render holds: when a hold begins, capture the frame the
+/// program wants left on screen, here, before any later byte is parsed.
+private let onRenderHold: GhosttyTerminalRenderHoldFn = { t, ud, held in
+    let c = context(ud)
+    c.saw("render_hold")
+    guard let t else { return }
+    c.renderer?.holdChanged(held, terminal: t)
+    c.sink.send(.renderHold(held))
+}
+
+private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { _, ud, e in
+    let c = context(ud)
+    c.saw("semantic_prompt")
+    c.sink.send(.semanticPrompt(kind: Int32(e?.pointee.kind.rawValue ?? 0)))
+}
+
+private let onReset: GhosttyTerminalResetFn = { _, ud in
+    let c = context(ud)
+    c.saw("reset")
+    c.sink.send(.reset)
+}
+
+/// A pane does not own its window, so the request goes to the host.
+private let onResizeWindow: GhosttyTerminalResizeWindowFn = { _, ud, _ in
+    let c = context(ud)
+    c.saw("resize_window")
+    c.sink.send(.resizeWindowRequest)
+}
+
+// MARK: Registration
+
+struct EffectSwitches: Sendable {
+    /// False only in the negative control that removes the render-hold callback.
+    var renderHold = true
+}
+
+private func on<F>(_ t: GhosttyTerminal, _ option: GhosttyTerminalOption, _ fn: F) throws {
+    try vt(ghostty_terminal_set(t, option, unsafeBitCast(fn, to: UnsafeRawPointer.self)),
+           "ghostty_terminal_set(\(option.rawValue))")
+}
+
+/// An off decision: the option is cleared, so the library ignores the sequence.
+private func off(_ t: GhosttyTerminal, _ option: GhosttyTerminalOption) throws {
+    try vt(ghostty_terminal_set(t, option, nil), "ghostty_terminal_set(\(option.rawValue))")
+}
+
+/// Register the pty write callback first, then every other effect.
+func installEffects(_ t: GhosttyTerminal, context c: EffectContext, switches: EffectSwitches) throws {
+    try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_USERDATA, Unmanaged.passUnretained(c).toOpaque()),
+           "ghostty_terminal_set(USERDATA)")
+    try on(t, GHOSTTY_TERMINAL_OPT_WRITE_PTY, onWritePty)
+    try on(t, GHOSTTY_TERMINAL_OPT_BELL, onBell)
+    try on(t, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, onTitleChanged)
+    try on(t, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, onPwdChanged)
+    try on(t, GHOSTTY_TERMINAL_OPT_ENQUIRY, onEnquiry)
+    try on(t, GHOSTTY_TERMINAL_OPT_SIZE, onSize)
+    try on(t, GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, onColorScheme)
+    if c.identity.answersQueries {
+        try on(t, GHOSTTY_TERMINAL_OPT_XTVERSION, onXtversion)
+        try on(t, GHOSTTY_TERMINAL_OPT_DEVICE_ATTRIBUTES, onDeviceAttributes)
+        var name = ContiguousArray(c.identity.terminfoName.utf8)
+        try name.withUnsafeMutableBufferPointer { buf in
+            var s = GhosttyString(ptr: UnsafePointer(buf.baseAddress), len: buf.count)
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_TERMINFO_NAME, &s),
+                   "ghostty_terminal_set(TERMINFO_NAME)")
+        }
+    }
+    try on(t, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, onClipboardWrite)
+    try on(t, GHOSTTY_TERMINAL_OPT_CLIPBOARD_READ, onClipboardRead)
+    try on(t, GHOSTTY_TERMINAL_OPT_DESKTOP_NOTIFICATION, onDesktopNotification)
+    try on(t, GHOSTTY_TERMINAL_OPT_PROGRESS_REPORT, onProgressReport)
+    // The reference leaves OSC 7501 unimplemented, and a registered callback
+    // would answer `OSC 7501 ; ?`, which the reference ignores.
+    try off(t, GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS)
+    try on(t, GHOSTTY_TERMINAL_OPT_UNKNOWN_SEQUENCE, onUnknownSequence)
+    var unknownMax = 2048
+    try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES, &unknownMax),
+           "ghostty_terminal_set(UNKNOWN_MAX_BYTES)")
+    if switches.renderHold {
+        try on(t, GHOSTTY_TERMINAL_OPT_RENDER_HOLD, onRenderHold)
+    }
+    try on(t, GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT, onSemanticPrompt)
+    try on(t, GHOSTTY_TERMINAL_OPT_RESET, onReset)
+    try on(t, GHOSTTY_TERMINAL_OPT_RESIZE_WINDOW, onResizeWindow)
+}
