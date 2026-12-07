@@ -1,0 +1,462 @@
+// The candidate's vendor, license and bundle gates (`_docs/16-rebuild.md` →
+// Candidate root → Candidate gates). The first part runs the release gates on
+// small fixture bundles, one change at a time. The second part breaks one
+// field of a valid record at a time and expects `08 --check` to name it.
+// Offline: no native build beyond a C stub, no launch, no signing identity.
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { sha256 } from "../scripts/lib/rebuild-data";
+import {
+	blockOf,
+	detectProgram,
+	GATES,
+	type GateContext,
+	sandboxed,
+	verdict,
+} from "../scripts/rebuild/lib/candidate-gates-run";
+import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const t of temps) rmSync(t, { recursive: true, force: true });
+});
+
+function tempDir(label: string): string {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), `yen-gates-${label}-`)));
+	temps.push(dir);
+	mkdirSync(join(dir, "tmp"));
+	return dir;
+}
+
+function put(path: string, data: string | Uint8Array): void {
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, data);
+}
+
+function must(cmd: string, args: string[], input?: string): void {
+	const r = spawnSync(cmd, args, { encoding: "utf8", input });
+	expect(r.status, `${cmd}: ${r.stderr}`).toBe(0);
+}
+
+function contextFor(scratch: string, app: string): GateContext {
+	return {
+		root: REPO_ROOT,
+		scratch,
+		app,
+		inputs: join(scratch, "inputs"),
+		allowlist: join(REPO_ROOT, "scripts/lib/fingerprint-allowlist.txt"),
+	};
+}
+
+function runGate(id: string, ctx: GateContext): string[] {
+	const gate = GATES.find((g) => g.id === id);
+	if (!gate) throw new Error(`no gate ${id}`);
+	const run = gate.run(ctx, gate);
+	expect(run.passed).toBe(run.issues.length === 0);
+	return run.issues;
+}
+
+// ------------------------------------------------------------ vendor audit
+
+/** The eight pinned tools: baseline, binary name and the field that pins it. */
+const PINNED = [
+	["btop", "btop", "output_sha256"],
+	["fastfetch", "fastfetch", "output_sha256"],
+	["fd", "fd", "output_sha256"],
+	["lazygit", "lazygit", "output_sha256"],
+	["ripgrep", "rg", "output_sha256"],
+	["yazi", "yazi", "output_sha256"],
+	["yazi", "ya", "companion_output_sha256"],
+	["zmx", "zmx", "output_sha256"],
+] as const;
+const HELPERS = ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb"];
+const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B";
+const OTHER_MACHO = [
+	"Contents/MacOS/yen",
+	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+	`${SPARKLE}/Autoupdate`,
+	`${SPARKLE}/Sparkle`,
+	`${SPARKLE}/Updater.app/Contents/MacOS/Updater`,
+	`${SPARKLE}/XPCServices/Downloader.xpc/Contents/MacOS/Downloader`,
+	`${SPARKLE}/XPCServices/Installer.xpc/Contents/MacOS/Installer`,
+];
+const MARK = "fixture-code-marker";
+
+/**
+ * A checkout with the real audit script, library and doc, baselines that pin
+ * a compiled stub, and a bundle with every declared Mach-O file.
+ */
+class AuditFixture {
+	readonly dir = tempDir("audit");
+	readonly app = join(this.dir, "YEN.app");
+	readonly bin = join(this.app, "Contents/Resources/bin");
+
+	constructor(stub: string) {
+		mkdirSync(join(this.dir, "scripts"));
+		copyFileSync(
+			join(REPO_ROOT, "scripts/12-verify-vendor-audit.sh"),
+			join(this.dir, "scripts/12-verify-vendor-audit.sh"),
+		);
+		symlinkSync(join(REPO_ROOT, "scripts/lib"), join(this.dir, "scripts/lib"));
+		mkdirSync(join(this.dir, "_docs"));
+		copyFileSync(
+			join(REPO_ROOT, "_docs/04-security.md"),
+			join(this.dir, "_docs/04-security.md"),
+		);
+		mkdirSync(join(this.dir, "yen-terminal"));
+		for (const v of new Set(["ghostty", ...PINNED.map((p) => p[0])])) {
+			const name = `yen-terminal/.${v}-baseline`;
+			copyFileSync(join(REPO_ROOT, name), join(this.dir, name));
+		}
+		const digest = sha256(readFileSync(stub));
+		for (const [vendor, name, field] of PINNED) {
+			this.copy(stub, this.vendored(vendor, name));
+			this.copy(stub, join(this.bin, name));
+			this.pin(vendor, field, digest);
+		}
+		for (const name of HELPERS) this.copy(stub, join(this.bin, name));
+		for (const rel of OTHER_MACHO) this.copy(stub, join(this.app, rel));
+		put(join(this.app, "Contents/Resources/lib/common.sh"), "#!/bin/bash\n");
+	}
+
+	copy(from: string, to: string): void {
+		mkdirSync(dirname(to), { recursive: true });
+		copyFileSync(from, to);
+		chmodSync(to, 0o755);
+	}
+
+	vendored(vendor: string, name: string): string {
+		return join(this.dir, "yen-terminal/customizations/vendor", vendor, name);
+	}
+
+	pin(vendor: string, field: string, value: string): void {
+		const path = join(this.dir, `yen-terminal/.${vendor}-baseline`);
+		const text = readFileSync(path, "utf8");
+		const line = new RegExp(`^${field}=.*$`, "m");
+		expect(text).toMatch(line);
+		writeFileSync(path, text.replace(line, `${field}=${value}`));
+	}
+
+	/** Change one byte of a file's constant data. */
+	flip(path: string): void {
+		const data = readFileSync(path);
+		const at = data.indexOf(MARK);
+		expect(at).toBeGreaterThan(0);
+		data[at] = (data[at] as number) ^ 1;
+		writeFileSync(path, data);
+	}
+
+	run(): { status: number | null; out: string; errors: string[] } {
+		const r = spawnSync(
+			"/bin/bash",
+			[join(this.dir, "scripts/12-verify-vendor-audit.sh"), "--app", this.app],
+			{ encoding: "utf8" },
+		);
+		const out = `${r.stdout}${r.stderr}`;
+		return {
+			status: r.status,
+			out,
+			errors: out.split("\n").filter((l) => l.startsWith("ERROR: ")),
+		};
+	}
+}
+
+describe.skipIf(process.platform !== "darwin")("the vendor audit", () => {
+	let stub = "";
+	beforeAll(() => {
+		const dir = tempDir("stub");
+		stub = join(dir, "stub");
+		must(
+			"xcrun",
+			["clang", "-arch", "arm64", "-x", "c", "-", "-o", stub],
+			`#include <stdio.h>\nint main(void) { puts("${MARK}"); return 0; }\n`,
+		);
+	});
+
+	test("passes a bundle whose tools are the pinned files, and counts them", () => {
+		const r = new AuditFixture(stub).run();
+		expect(r.errors).toEqual([]);
+		expect(r.status).toBe(0);
+		expect(r.out).toContain("verified_bins=11/11 pinned_bins=8 macho=18");
+	});
+
+	test.each(["fd", "ya"])("fails on one changed byte in %s", (name) => {
+		const f = new AuditFixture(stub);
+		f.flip(join(f.bin, name));
+		const r = f.run();
+		expect(r.errors).toEqual([
+			`ERROR: Bundled binary differs from its baseline pin: ${name}`,
+		]);
+		expect(r.status).toBe(1);
+	});
+
+	test("passes a tool the signer signed again", () => {
+		const f = new AuditFixture(stub);
+		const fd = join(f.bin, "fd");
+		must("codesign", ["--force", "--options", "runtime", "-s", "-", fd]);
+		expect(sha256(readFileSync(fd))).not.toBe(sha256(readFileSync(stub)));
+		expect(f.run().errors).toEqual([]);
+	});
+
+	test("fails on a changed byte that a new signature covers", () => {
+		const f = new AuditFixture(stub);
+		const fd = join(f.bin, "fd");
+		f.flip(fd);
+		must("codesign", ["--force", "-s", "-", fd]);
+		expect(f.run().errors).toEqual([
+			"ERROR: Bundled binary differs from its baseline pin: fd",
+		]);
+	});
+
+	test("fails on bytes after the signature", () => {
+		const f = new AuditFixture(stub);
+		const fd = join(f.bin, "fd");
+		writeFileSync(fd, Buffer.concat([readFileSync(fd), Buffer.from("more")]));
+		expect(f.run().errors).toEqual([
+			"ERROR: Cannot read the code of the bundled binary: fd",
+		]);
+	});
+
+	test("fails when the vendored file a signed tool is compared with is not the pinned one", () => {
+		const f = new AuditFixture(stub);
+		must("codesign", ["--force", "-s", "-", join(f.bin, "fd")]);
+		f.flip(f.vendored("fd", "fd"));
+		expect(f.run().errors).toEqual([
+			"ERROR: Vendored binary is missing or differs from its baseline pin: fd",
+		]);
+	});
+
+	test("fails when the vendored file a signed tool is compared with is gone", () => {
+		const f = new AuditFixture(stub);
+		must("codesign", ["--force", "-s", "-", join(f.bin, "fd")]);
+		rmSync(f.vendored("fd", "fd"));
+		expect(f.run().errors).toEqual([
+			"ERROR: Vendored binary is missing or differs from its baseline pin: fd",
+		]);
+	});
+
+	test("fails when a baseline pins no digest", () => {
+		const f = new AuditFixture(stub);
+		f.pin("fd", "output_sha256", "none");
+		expect(f.run().errors).toEqual([
+			"ERROR: Baseline pins no digest for bundled binary: fd",
+		]);
+	});
+
+	test("fails on a Mach-O file no list declares, wherever it lies", () => {
+		const f = new AuditFixture(stub);
+		f.copy(stub, join(f.app, "Contents/Resources/lib/extra"));
+		expect(f.run().errors).toEqual([
+			"ERROR: Undeclared Mach-O file in the bundle: Contents/Resources/lib/extra",
+		]);
+	});
+
+	test("fails on a Mach-O file that has a declared tool's name in another folder", () => {
+		const f = new AuditFixture(stub);
+		f.copy(stub, join(f.app, "Contents/Resources/lib/fd"));
+		expect(f.run().errors).toEqual([
+			"ERROR: Undeclared Mach-O file in the bundle: Contents/Resources/lib/fd",
+		]);
+	});
+});
+
+// ------------------------------------------------------- the blocks of 05
+
+const IDS: [string, string][] = [
+	["Contents", "com.yenchat.yen"],
+	[
+		"Contents/PlugIns/DockTilePlugin.plugin/Contents",
+		"com.yenchat.yen-dock-tile",
+	],
+	[`${SPARKLE}/Resources`, "org.sparkle-project.Sparkle"],
+	[`${SPARKLE}/Updater.app/Contents`, "org.sparkle-project.Sparkle.Updater"],
+	[
+		`${SPARKLE}/XPCServices/Downloader.xpc/Contents`,
+		"org.sparkle-project.DownloaderService",
+	],
+	[
+		`${SPARKLE}/XPCServices/Installer.xpc/Contents`,
+		"org.sparkle-project.InstallerLauncher",
+	],
+];
+
+function plist(id: string): string {
+	return `<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${id}</string></dict></plist>`;
+}
+
+function plistBundle(): GateContext {
+	const dir = tempDir("ids");
+	const app = join(dir, "YEN.app");
+	for (const [folder, id] of IDS)
+		put(join(app, folder, "Info.plist"), plist(id));
+	return contextFor(dir, app);
+}
+
+describe.skipIf(process.platform !== "darwin")("bundle identifiers", () => {
+	test("pass when each bundle has its own", () => {
+		expect(runGate("bundle-identifiers", plistBundle())).toEqual([]);
+	});
+
+	test.each(IDS.slice(1))("fail on another identifier in %s", (folder, id) => {
+		const ctx = plistBundle();
+		put(join(ctx.app, folder, "Info.plist"), plist("com.example.other"));
+		expect(runGate("bundle-identifiers", ctx)).toEqual([
+			`Nested bundle ID incorrect: com.example.other (expected ${id}) in ${folder}/Info.plist`,
+		]);
+	});
+
+	test("fail on a nested bundle with no Info.plist", () => {
+		const ctx = plistBundle();
+		rmSync(join(ctx.app, `${SPARKLE}/Resources/Info.plist`));
+		expect(runGate("bundle-identifiers", ctx)).toEqual([
+			`Nested bundle ID incorrect: missing (expected org.sparkle-project.Sparkle) in ${SPARKLE}/Resources/Info.plist`,
+		]);
+	});
+
+	test("fail on another app identifier", () => {
+		const ctx = plistBundle();
+		put(join(ctx.app, "Contents/Info.plist"), plist("com.example.other"));
+		expect(runGate("bundle-identifiers", ctx)).toEqual([
+			"Bundle ID incorrect: com.example.other (expected com.yenchat.yen)",
+		]);
+	});
+});
+
+// Joined at run time, so no line of this file looks like a credential.
+const CREDENTIALS: [string, string][] = [
+	["GitHub token", ["gh", "p_", "a1".repeat(18)].join("")],
+	["GitHub fine-grained token", ["github", "_pat_", "b2".repeat(20)].join("")],
+	["AWS key", ["AK", "IA", "Q7".repeat(8)].join("")],
+	["Slack token", ["xox", "b-", "1234567890"].join("")],
+	["private key", ["-----BEGIN EC", "PRIVATE KEY-----"].join(" ")],
+];
+
+describe.skipIf(process.platform !== "darwin")("bundle credentials", () => {
+	test.each(CREDENTIALS)(
+		"fail on a %s in a text resource, by path only",
+		(_, value) => {
+			const ctx = plistBundle();
+			const rel = "Contents/Resources/lib/common.sh";
+			put(join(ctx.app, rel), `#!/bin/bash\nkey=${value}\n`);
+			expect(runGate("bundle-credentials", ctx)).toEqual([
+				`Credential-shaped value in the app: ${rel}`,
+			]);
+		},
+	);
+
+	test("fail on a value between bytes that are no text", () => {
+		const ctx = plistBundle();
+		const value = (CREDENTIALS[2] as [string, string])[1];
+		put(
+			join(ctx.app, "Contents/Resources/blob"),
+			Buffer.concat([Buffer.from([0, 255, 254]), Buffer.from(value)]),
+		);
+		expect(runGate("bundle-credentials", ctx)).toEqual([
+			"Credential-shaped value in the app: Contents/Resources/blob",
+		]);
+	});
+
+	test("pass a bundle with none", () => {
+		expect(runGate("bundle-credentials", plistBundle())).toEqual([]);
+	});
+
+	test("fail when a file cannot be read", () => {
+		const ctx = plistBundle();
+		const path = join(ctx.app, "Contents/Resources/locked");
+		put(path, "x");
+		chmodSync(path, 0);
+		expect(runGate("bundle-credentials", ctx)).toEqual([
+			"Bundle credential scan could not read every file of the app",
+		]);
+	});
+});
+
+// ------------------------------------------------------------- the runner
+
+describe("the gate runner", () => {
+	const TEXT = "a\n  start\nb\n    end\nc\n    end\n";
+
+	test("cuts a block from its first line to the next last line", () => {
+		expect(blockOf(TEXT, "start", "    end")).toBe("  start\nb\n    end");
+	});
+
+	test("refuses a first line that is absent or not unique", () => {
+		expect(() => blockOf(TEXT, "begin", "    end")).toThrow("0 lines read");
+		expect(() => blockOf(`${TEXT}start\n`, "start", "    end")).toThrow(
+			"2 lines read",
+		);
+	});
+
+	test("refuses a block that never ends", () => {
+		expect(() => blockOf(TEXT, "start", "fin")).toThrow('no line "fin"');
+	});
+
+	const ctx = contextFor("/scratch", "/scratch/YEN.app");
+	const read = (out: string) =>
+		verdict({ status: 0, out }, /^ERROR: (.+)$/, ctx);
+
+	test("passes a gate only when it reached its end, returned 0 and gave no reason", () => {
+		expect(read("fine\nYEN-GATE-END 0\n")).toEqual({
+			passed: true,
+			issues: [],
+		});
+		expect(read("fine\n")).toEqual({
+			passed: false,
+			issues: ["the gate stopped before its end"],
+		});
+		expect(read("YEN-GATE-END 2\n")).toEqual({
+			passed: false,
+			issues: ["the gate returned 2 and gave no reason"],
+		});
+		expect(read("ERROR: no /scratch/YEN.app/x\nYEN-GATE-END 0\n")).toEqual({
+			passed: false,
+			issues: ["no <app>/x"],
+		});
+	});
+
+	test("takes fail from 05 itself", () => {
+		const text = readFileSync(
+			join(REPO_ROOT, "scripts/05-detect-failures.sh"),
+			"utf8",
+		);
+		expect(detectProgram(text, [], ":")).toContain(
+			'DETAILS="$DETAILS\\n    X $1"',
+		);
+	});
+
+	test.skipIf(process.platform !== "darwin")(
+		"lets a gate execute no file in the scratch folder and write none outside it",
+		() => {
+			const dir = tempDir("sandbox");
+			const outside = tempDir("outside");
+			const tool = join(dir, "YEN.app/Contents/Resources/bin/tool");
+			put(tool, "#!/bin/bash\necho ran\n");
+			chmodSync(tool, 0o755);
+			const bash = (program: string) =>
+				sandboxed(dir, ["/bin/bash", "-c", program]).out;
+			const refused = bash(`"${tool}"; echo "status $?"`);
+			expect(refused).toContain("status 126");
+			expect(refused).toContain("Operation not permitted");
+			expect(bash(`echo x > "${outside}/f"; echo "status $?"`)).toContain(
+				"status 1",
+			);
+			expect(bash(`echo x > "${dir}/f"; echo "status $?"`)).toContain(
+				"status 0",
+			);
+		},
+	);
+});

@@ -1,0 +1,512 @@
+// The release gates that can read a tracked-host bundle, and how one is run
+// (`_docs/16-rebuild.md` → Candidate root → Candidate gates).
+//
+// A gate runs from its own file: a whole script, a function the file defines,
+// or a block of `05-detect-failures.sh` cut out between two of its own lines.
+// No gate text is copied here. Every shell gate runs under a sandbox that
+// refuses to execute a file inside the scratch folder that holds the bundle,
+// refuses the network, and refuses a write outside that folder.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	DECLARED_INPUTS,
+	type DeclaredInputs,
+	digestTree,
+	inputFindings,
+} from "./build-root";
+import { type EngineDecl, engineFindings } from "./tracked-host";
+
+const DETECT = "scripts/05-detect-failures.sh";
+const ENGINE_FILE = "yen-app/engine.json";
+const NOTICE_TEST = "tests/171-third-party-notices.test.ts";
+
+export type Subject = "bundle" | "inputs" | "signature";
+
+export interface GateContext {
+	/** The checkout whose gates run. */
+	root: string;
+	/** The scratch folder: it holds the bundle, the inputs and the temp folder. */
+	scratch: string;
+	app: string;
+	/** A folder with the notices, baselines, vendored tools and engine artifact at their repository paths. */
+	inputs: string;
+	/** The allowlist the fingerprint scan reads. */
+	allowlist: string;
+}
+
+export interface GateRun {
+	passed: boolean;
+	/** One line per stated reason, with the run's folders replaced by names. */
+	issues: string[];
+}
+
+export interface Gate {
+	id: string;
+	subject: Subject;
+	file: string;
+	/** The function, the block or the mode of `file` that judges. */
+	unit: string;
+	/** The other files the verdict depends on. */
+	reads: string[];
+	run: (ctx: GateContext, gate: Gate) => GateRun;
+}
+
+const END = "YEN-GATE-END";
+
+// ------------------------------------------------------------------- sandbox
+
+/** The sandbox profile of one run; `scratch` is a resolved path. */
+export function sandboxProfile(scratch: string): string {
+	return [
+		"(version 1)",
+		"(allow default)",
+		"(deny network*)",
+		`(deny process-exec (subpath "${scratch}"))`,
+		"(deny file-write* (require-not (require-any",
+		`  (subpath "${scratch}")`,
+		'  (subpath "/dev")',
+		// gate-receipt.sh keeps its receipt in `mktemp -t`, which ignores TMPDIR.
+		'  (regex #"^/private/var/folders/[^/]+/[^/]+/T/yen-gate-"))))',
+	].join("\n");
+}
+
+export interface Spawned {
+	status: number | null;
+	out: string;
+}
+
+/** Run a command under the sandbox with an environment of its own. */
+export function sandboxed(scratch: string, command: string[]): Spawned {
+	const r = spawnSync(
+		"/usr/bin/sandbox-exec",
+		["-p", sandboxProfile(scratch), ...command],
+		{
+			cwd: scratch,
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+			env: {
+				NODE_ENV: "test",
+				HOME: scratch,
+				TMPDIR: join(scratch, "tmp"),
+				PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+				LC_ALL: "en_US.UTF-8",
+			},
+		},
+	);
+	if (r.error) throw r.error;
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+// ---------------------------------------------------------------- gate text
+
+/** The lines of `text` from the one line equal to `first` to the next line equal to `last`. */
+export function blockOf(text: string, first: string, last: string): string {
+	const lines = text.split("\n");
+	const starts = lines.flatMap((l, i) => (l.trim() === first ? [i] : []));
+	if (starts.length !== 1)
+		throw new Error(`${starts.length} lines read "${first}", expected one`);
+	const from = starts[0] as number;
+	const to = lines.findIndex((l, i) => i >= from && l === last);
+	if (to < 0) throw new Error(`no line "${last}" after "${first}"`);
+	return lines.slice(from, to + 1).join("\n");
+}
+
+/** The definition of a shell function as its file writes it. */
+export function functionOf(text: string, name: string): string {
+	return blockOf(text, `${name}() {`, "}");
+}
+
+const detectText = (root: string): string =>
+	readFileSync(join(root, DETECT), "utf8");
+
+/** A program that runs blocks of 05 with that file's own `fail` and names. */
+export function detectProgram(
+	text: string,
+	functions: string[],
+	body: string,
+): string {
+	return [
+		"set -euo pipefail",
+		'REPO_ROOT="$ROOT"',
+		'source "$REPO_ROOT/scripts/lib/required-app-bins.sh"',
+		"set_required_app_bins",
+		"FAILED=0",
+		'DETAILS=""',
+		'BUILT_APP="$APP"',
+		'INFO_PLIST="$BUILT_APP/Contents/Info.plist"',
+		'RESOURCES="$BUILT_APP/Contents/Resources"',
+		...["fail", ...functions].map((f) => functionOf(text, f)),
+		body,
+		'echo -e "$DETAILS"',
+		`echo "${END} $FAILED"`,
+	].join("\n");
+}
+
+// ----------------------------------------------------------------- reading
+
+/** Folder names for the run's paths, so a reason reads the same in every run. */
+export function neutral(line: string, ctx: GateContext): string {
+	const names: [string, string][] = [
+		[ctx.app, "<app>"],
+		[ctx.inputs, "<inputs>"],
+		[ctx.scratch, "<scratch>"],
+		[ctx.root, "<repo>"],
+	];
+	return names.reduce((l, [path, name]) => l.replaceAll(path, name), line);
+}
+
+/** A verdict from a gate's output: it passed only when it reached its end, returned 0 and gave no reason. */
+export function verdict(
+	run: Spawned,
+	reason: RegExp,
+	ctx: GateContext,
+): GateRun {
+	const lines = run.out.split("\n");
+	const issues = lines.flatMap((l) => {
+		const m = reason.exec(l);
+		return m ? [neutral((m[1] as string).trim(), ctx)] : [];
+	});
+	const end = lines.find((l) => l.startsWith(`${END} `));
+	const status = end ? end.slice(END.length + 1) : null;
+	if (status === null) issues.push("the gate stopped before its end");
+	else if (status !== "0" && issues.length === 0)
+		issues.push(`the gate returned ${status} and gave no reason`);
+	return { passed: status === "0" && issues.length === 0, issues };
+}
+
+function bash(ctx: GateContext, program: string, reason: RegExp): GateRun {
+	const named = `ROOT="$1"; APP="$2"; INPUTS="$3"; ALLOWLIST="$4"\n${program}`;
+	const run = sandboxed(ctx.scratch, [
+		"/bin/bash",
+		"-c",
+		named,
+		"gate",
+		ctx.root,
+		ctx.app,
+		ctx.inputs,
+		ctx.allowlist,
+	]);
+	return verdict(run, reason, ctx);
+}
+
+const ERROR = /^\s*(?:ERROR: )(.+)$/;
+const ANY = new RegExp(`^(?!${END} )(.+)$`);
+const DETAIL = /^ {4}X (.+)$/;
+/** A remaining finding of 13, without the line number in the `strings` output. */
+const FINGERPRINT = /^ {2}! (.+)$/;
+
+/** A whole script or a sourced function: `status` is what it returned. */
+const shell =
+	(program: string, reason: RegExp) =>
+	(ctx: GateContext): GateRun =>
+		bash(
+			ctx,
+			`status=0\n${program} || status=$?\necho "${END} $status"`,
+			reason,
+		);
+
+/** A block of 05, with the functions it calls. */
+const block =
+	(first: string, last: string, functions: string[] = []) =>
+	(ctx: GateContext): GateRun => {
+		const text = detectText(ctx.root);
+		const body = blockOf(text, first, last);
+		return bash(ctx, detectProgram(text, functions, body), DETAIL);
+	};
+
+function fingerprints(ctx: GateContext): GateRun {
+	const r = shell(
+		'bash "$ROOT/scripts/13-scan-artifact-fingerprints.sh" --app "$APP" --allowlist "$ALLOWLIST"',
+		FINGERPRINT,
+	)(ctx);
+	const issues = r.issues.map((l) => l.replace(/^([^|]+\|[^|]+):\d+\|/, "$1|"));
+	return { passed: r.passed, issues: [...new Set(issues)].sort() };
+}
+
+/** The credential and URL scan of 05 on the bundle's Info.plist, the one bundle file 05 gives it. */
+function plistUrls(ctx: GateContext): GateRun {
+	const program = detectProgram(
+		detectText(ctx.root),
+		[
+			"to_lowercase",
+			"repo_relative_path",
+			"is_domain_allowlisted",
+			"extract_urls_from_text_artifact",
+			"run_artifact_credential_url_scan",
+		],
+		[
+			'[ -s "$INFO_PLIST" ] || fail "no Info.plist to scan"',
+			'run_artifact_credential_url_scan "$TMPDIR/urls" "$REPO_ROOT/scripts/lib/artifact-url-domain-allowlist.txt" "$INFO_PLIST"',
+			'while IFS= read -r line; do fail "$line"; done < "$TMPDIR/urls"',
+		].join("\n"),
+	);
+	return bash(ctx, program, DETAIL);
+}
+
+/** The pin test of `tests/171`, run from the inputs folder, which it reads as the repository. */
+function noticePins(ctx: GateContext): GateRun {
+	const r = spawnSync(
+		process.execPath,
+		[
+			"test",
+			join(ctx.root, NOTICE_TEST),
+			"-t",
+			"the notice carries every shipped component at its current pin",
+		],
+		{
+			cwd: ctx.inputs,
+			encoding: "utf8",
+			env: { NODE_ENV: "test", HOME: ctx.scratch, PATH: "/usr/bin:/bin" },
+		},
+	);
+	const out = `${r.stdout}${r.stderr}`;
+	const count = (word: string) =>
+		Number(new RegExp(`^\\s*(\\d+) ${word}$`, "m").exec(out)?.[1] ?? 0);
+	if (count("pass") === 1 && count("fail") === 0 && r.status === 0)
+		return { passed: true, issues: [] };
+	const stale = [...out.matchAll(/^\+\s+"([^"]+)",?$/gm)].map(
+		(m) => `notice section at another pin: ${m[1]}`,
+	);
+	return {
+		passed: false,
+		issues: stale.length > 0 ? stale : ["the pin test did not run"],
+	};
+}
+
+const found = (issues: string[]): GateRun => ({
+	passed: issues.length === 0,
+	issues,
+});
+
+/** The candidate root's check of the vendored tools (`86-candidate-root.ts`). */
+function vendoredInputs(ctx: GateContext): GateRun {
+	const manifest = JSON.parse(
+		readFileSync(join(ctx.root, DECLARED_INPUTS), "utf8"),
+	) as DeclaredInputs;
+	const files = manifest.files.filter((f) => f.role === "vendored");
+	const dir = join(ctx.inputs, "yen-terminal/customizations/vendor");
+	const provided = (existsSync(dir) ? digestTree(dir) : []).map((f) => ({
+		name: `vendor/${f.name}`,
+		sha256: f.sha256,
+	}));
+	return found(
+		inputFindings({ ...manifest, files }, provided).map((f) =>
+			f.replace(/ [0-9a-f]{64}, the manifest declares [0-9a-f]{64}$/, ""),
+		),
+	);
+}
+
+/** The tracked build's check of the engine artifact (`54-tracked-build.ts`). */
+function engineArtifact(ctx: GateContext): GateRun {
+	const decl = JSON.parse(
+		readFileSync(join(ctx.root, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	return found(engineFindings(ctx.inputs, decl));
+}
+
+// ------------------------------------------------------------------- gates
+
+const LIB = "scripts/lib";
+const RECEIPT = `${LIB}/gate-receipt.sh`;
+const BINS = `${LIB}/required-app-bins.sh`;
+const ARCH = `${LIB}/bundle-arch-policy.sh`;
+const SIGNATURE = `${LIB}/signature-utils.sh`;
+const NOTICES = `${LIB}/third-party-notices.sh`;
+
+export const VENDORS = [
+	"btop",
+	"fastfetch",
+	"fd",
+	"ghostty",
+	"lazygit",
+	"ripgrep",
+	"yazi",
+	"zmx",
+] as const;
+const BASELINES = VENDORS.map((v) => `yen-terminal/.${v}-baseline`);
+
+export const GATES: Gate[] = [
+	{
+		id: "macos-floor",
+		subject: "bundle",
+		file: `${LIB}/verify-macos-floor.sh`,
+		unit: "the script",
+		reads: ["yen-cli/lib/macos-version.sh"],
+		run: shell('bash "$ROOT/scripts/lib/verify-macos-floor.sh" "$APP"', ERROR),
+	},
+	{
+		id: "bundle-arch",
+		subject: "bundle",
+		file: ARCH,
+		unit: "verify_bundle_arm64_only",
+		reads: [SIGNATURE],
+		run: shell(
+			'source "$ROOT/scripts/lib/bundle-arch-policy.sh"; verify_bundle_arm64_only "$APP"',
+			ERROR,
+		),
+	},
+	{
+		id: "required-resources",
+		subject: "bundle",
+		file: `${LIB}/bundle-required-resources.sh`,
+		unit: "verify_bundle_required_resources",
+		reads: [`${LIB}/bundle-required-resources.txt`],
+		run: shell(
+			'source "$ROOT/scripts/lib/bundle-required-resources.sh"; verify_bundle_required_resources "$APP"',
+			ERROR,
+		),
+	},
+	{
+		id: "bundled-notices",
+		subject: "bundle",
+		file: NOTICES,
+		unit: "third_party_notices_bundle_issues",
+		reads: [],
+		run: shell(
+			'source "$ROOT/scripts/lib/third-party-notices.sh"; third_party_notices_bundle_issues "$ROOT" "$APP"',
+			ANY,
+		),
+	},
+	{
+		id: "vendor-audit",
+		subject: "bundle",
+		file: "scripts/12-verify-vendor-audit.sh",
+		unit: "--app",
+		reads: [
+			RECEIPT,
+			`${LIB}/units/12-verify-vendor-audit.units`,
+			`${LIB}/vendor-manifest.sh`,
+			SIGNATURE,
+			BINS,
+			ARCH,
+			...BASELINES,
+		],
+		run: shell(
+			'bash "$ROOT/scripts/12-verify-vendor-audit.sh" --app "$APP"',
+			ERROR,
+		),
+	},
+	{
+		id: "fingerprints",
+		subject: "bundle",
+		file: "scripts/13-scan-artifact-fingerprints.sh",
+		unit: "--app, enforce mode",
+		reads: [
+			RECEIPT,
+			`${LIB}/units/13-scan-artifact-fingerprints.units`,
+			`${LIB}/version-utils.sh`,
+			`${LIB}/upstream.sh`,
+			`${LIB}/fingerprint-allowlist.txt`,
+		],
+		run: fingerprints,
+	},
+	{
+		id: "bundle-identifiers",
+		subject: "bundle",
+		file: DETECT,
+		unit: "block: Bundle ID",
+		reads: [BINS],
+		run: block("# Bundle ID", "NESTED_IDS"),
+	},
+	{
+		id: "bundled-cli",
+		subject: "bundle",
+		file: DETECT,
+		unit: "block: CLI bundled",
+		reads: [BINS],
+		run: block(
+			"# CLI bundled",
+			'    [ ! -d "$RESOURCES/commands" ] && fail "CLI commands directory missing"',
+		),
+	},
+	{
+		id: "bin-inventory",
+		subject: "bundle",
+		file: DETECT,
+		unit: "block: Detect unexpected Mach-O binaries",
+		reads: [BINS],
+		run: block(
+			"# Detect unexpected Mach-O binaries not in REQUIRED_APP_BINS",
+			"    done",
+		),
+	},
+	{
+		id: "plist-urls",
+		subject: "bundle",
+		file: DETECT,
+		unit: "run_artifact_credential_url_scan",
+		reads: [BINS, `${LIB}/artifact-url-domain-allowlist.txt`],
+		run: plistUrls,
+	},
+	{
+		id: "bundle-credentials",
+		subject: "bundle",
+		file: DETECT,
+		unit: "block: Credential-shaped values",
+		reads: [BINS],
+		run: block(
+			"# Credential-shaped values in any file of the app, by path only",
+			"    fi",
+			["bundle_credential_files"],
+		),
+	},
+	{
+		id: "source-notices",
+		subject: "inputs",
+		file: NOTICES,
+		unit: "third_party_notices_source_issues",
+		reads: BASELINES,
+		run: shell(
+			'source "$ROOT/scripts/lib/third-party-notices.sh"; third_party_notices_source_issues "$INPUTS"',
+			ANY,
+		),
+	},
+	{
+		id: "notice-pins",
+		subject: "inputs",
+		file: NOTICE_TEST,
+		unit: "test: the notice carries every shipped component at its current pin",
+		reads: [
+			`${LIB}/third-party-components.ts`,
+			"yen-terminal/customizations/third-party-components.json",
+		],
+		run: noticePins,
+	},
+	{
+		id: "vendored-inputs",
+		subject: "inputs",
+		file: "scripts/rebuild/lib/build-root.ts",
+		unit: "inputFindings",
+		reads: [DECLARED_INPUTS],
+		run: vendoredInputs,
+	},
+	{
+		id: "engine-artifact",
+		subject: "inputs",
+		file: "scripts/rebuild/lib/tracked-host.ts",
+		unit: "engineFindings",
+		reads: [ENGINE_FILE],
+		run: engineArtifact,
+	},
+	{
+		id: "signature",
+		subject: "signature",
+		file: DETECT,
+		unit: "block: Check 2: Security, to the app signature",
+		reads: [BINS],
+		run: block(
+			'CODESIGN_OUTPUT=$(codesign -d --verbose=2 "$BUILT_APP" 2>&1 || echo "")',
+			'    codesign --verify --deep --strict "$BUILT_APP" 2>&1 >/dev/null || fail "App signature invalid"',
+		),
+	},
+];
+
+export function runGates(
+	ctx: GateContext,
+	subject: Subject,
+): Record<string, GateRun> {
+	const gates = GATES.filter((g) => g.subject === subject);
+	return Object.fromEntries(gates.map((g) => [g.id, g.run(ctx, g)]));
+}
