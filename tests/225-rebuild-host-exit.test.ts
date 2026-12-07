@@ -22,6 +22,7 @@ import {
 	dropTestProblem,
 	type FullBuild,
 	HOST_BUILD_FILE,
+	scratchOf,
 } from "../scripts/rebuild/54-tracked-build";
 import type { Recorded, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import {
@@ -103,20 +104,15 @@ describe("committed exit rows", () => {
 		}
 	});
 
-	test("the rows the exit text names without a running app are proven", () => {
+	test("the rows that need no bundle record of this tree are proven", () => {
+		// The bundle and signature rows are proven only for the tree their
+		// record was built from; their own test below decides them.
 		const proven = rows.filter((r) => r.status === "proven").map((r) => r.id);
 		expect(proven).toEqual(
 			expect.arrayContaining([
 				"HEX-admission-count",
 				"HEX-control-plist-key",
 				"HEX-control-test-file",
-				"HEX-diff-app-intents",
-				"HEX-diff-designated-requirement",
-				"HEX-diff-entitlements",
-				"HEX-diff-info-plist",
-				"HEX-diff-linked-libraries",
-				"HEX-diff-resource-paths",
-				"HEX-diff-signing-identity",
 				"HEX-menu-edit-build",
 				"HEX-source-removal-build",
 			]),
@@ -626,6 +622,23 @@ describe("a bundle record proves only the tree it was built from", () => {
 		expect(
 			stampProblem({ files: 2, sha256: "sha256:b", scratch: null }, now),
 		).toContain("other host inputs");
+	});
+
+	test("a build that leaves a file out, or stops before the last order, is a scratch build", () => {
+		const whole = {
+			drop: undefined,
+			dropTest: undefined,
+			through: 67,
+			last: 67,
+		};
+		expect(scratchOf(whole)).toBeNull();
+		expect(scratchOf({ ...whole, drop: "macos/Sources/App/X.swift" })).toBe(
+			"--drop macos/Sources/App/X.swift",
+		);
+		expect(scratchOf({ ...whole, dropTest: "macos/Tests/XTests.swift" })).toBe(
+			"--drop-test macos/Tests/XTests.swift",
+		);
+		expect(scratchOf({ ...whole, through: 3 })).toBe("--through 3");
 	});
 
 	test("with other host inputs in the tree, the bundle and signature rows are open and name the build to record", () => {

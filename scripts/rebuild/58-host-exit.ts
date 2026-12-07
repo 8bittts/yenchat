@@ -73,6 +73,12 @@ import {
 	signDifferences,
 	signFindings,
 } from "./lib/host-exit-sign";
+import {
+	type HostInputs,
+	hostInputs,
+	inputsProblem,
+	workInputs,
+} from "./lib/host-inputs";
 import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
@@ -134,6 +140,8 @@ export interface MenuEdit {
 export interface Runs {
 	signatures?: {
 		built_at: { host: string; reference: string };
+		/** The host inputs the host bundle was built from (54's stamp). */
+		host_inputs?: HostInputs | undefined;
 		host: CodeItem[];
 		reference: CodeItem[];
 	};
@@ -257,6 +265,33 @@ export function hex(
 }
 
 const CHECK = "scripts/rebuild/58-host-exit.ts --check";
+
+const RERECORD =
+	"Build the host from this tree and record again: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean, then bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch> and bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>.";
+const RERECORD_WHO =
+	"A session that may build through 54-tracked-build.ts: no window opens, and the build needs 16 GiB of free disk.";
+
+/**
+ * The fields of a row that rests on a recorded bundle: the host inputs its
+ * record names, and, when they are not this tree's, the build to record. A
+ * record from other sources proves nothing about this tree, so its row is
+ * open; it is not a failure, because only a build can close it.
+ */
+function bound(
+	recorded: HostInputs | undefined,
+	current: HostInputs,
+): { facts: Record<string, unknown>; open: Partial<HexRow> } {
+	const problem = inputsProblem(recorded, current);
+	return {
+		facts: {
+			host_inputs: recorded?.sha256 ?? null,
+			host_inputs_current: problem === null,
+		},
+		open: problem
+			? { open_run: `${problem}. ${RERECORD}`, who: RERECORD_WHO }
+			: {},
+	};
+}
 
 /** What a recorded menu edit lacks to prove a build with no overlay step and no engine rebuild. */
 export function menuFindings(m: MenuEdit | undefined): string[] {
@@ -399,9 +434,10 @@ export function bundlePart(finding: string): string {
 	);
 }
 
-function bundleRows(root: string): HexRow[] {
+function bundleRows(root: string, current: HostInputs): HexRow[] {
 	const { record, findings } = evaluateBundle(root);
 	const snap = readJson<Snapshot>(root, SNAPSHOT_FILE);
+	const tie = bound(snap.host_inputs, current);
 	const hbn = readJsonl<{ path: string; result: string; causes: string[] }>(
 		root,
 		"rebuild/rows/host-bundle.jsonl",
@@ -421,35 +457,41 @@ function bundleRows(root: string): HexRow[] {
 	const checks = [CHECK, "scripts/rebuild/57-host-bundle.ts --check"];
 	return [
 		hex("diff-info-plist", "Diff the two bundles' Info.plist keys.", {
+			...tie.open,
 			findings: own("diff-info-plist"),
 			checks,
 			records,
 			facts: {
+				...tie.facts,
 				recorded_key_differences: hbn
 					.flatMap((r) => r.causes)
 					.filter((c) => c.startsWith("plist:")).length,
 			},
 		}),
 		hex("diff-resource-paths", "Diff the two bundles' resource paths.", {
+			...tie.open,
 			findings: own("diff-resource-paths"),
 			checks,
 			records,
 			facts: {
+				...tie.facts,
 				host_paths: record.host_paths,
 				reference_paths: record.reference_paths,
 				by_result: record.by_result,
 			},
 		}),
 		hex("diff-app-intents", "Diff the two bundles' App Intents metadata.", {
+			...tie.open,
 			findings: [
 				...own("diff-app-intents"),
 				...unsettledFindings(results, intents, "App Intents path"),
 			],
 			checks,
 			records,
-			facts: { app_intents_paths: intents.length },
+			facts: { ...tie.facts, app_intents_paths: intents.length },
 		}),
 		hex("diff-linked-libraries", "Diff the two bundles' linked libraries.", {
+			...tie.open,
 			findings: [
 				...own("diff-linked-libraries"),
 				...unsettledFindings(results, macho, "Mach-O path"),
@@ -460,7 +502,11 @@ function bundleRows(root: string): HexRow[] {
 				HOST_BUILD_FILE,
 				"rebuild/tracked/reference-build.json",
 			],
-			facts: { macho_paths: macho.length, by_rule: record.by_rule },
+			facts: {
+				...tie.facts,
+				macho_paths: macho.length,
+				by_rule: record.by_rule,
+			},
 		}),
 	];
 }
@@ -490,8 +536,13 @@ export function signaturePart(all: string[], re: RegExp): string[] {
 	return all.filter((f) => re.test(f) || !/(sig|ent|item):/.test(f));
 }
 
-function signatureRows(root: string, runs: Runs): HexRow[] {
+function signatureRows(
+	root: string,
+	runs: Runs,
+	current: HostInputs,
+): HexRow[] {
 	const sig = runs.signatures;
+	const tie = bound(sig?.host_inputs, current);
 	const causes = readJson<{ causes: SignCause[] }>(root, CAUSES_FILE).causes;
 	const diffs = sig ? signDifferences(sig.host, sig.reference) : [];
 	const all = signatureFindings(sig, causes);
@@ -499,12 +550,14 @@ function signatureRows(root: string, runs: Runs): HexRow[] {
 	const count = (re: RegExp) => diffs.filter((d) => re.test(d.key)).length;
 	const records = [RUNS_FILE, CAUSES_FILE];
 	const facts = (re: RegExp) => ({
+		...tie.facts,
 		code_items: sig?.host.length ?? 0,
 		differences: count(re),
 		built_at: sig?.built_at ?? null,
 	});
 	return [
 		hex("diff-entitlements", "Diff the two signed bundles' entitlements.", {
+			...tie.open,
 			findings: part(/ent:/),
 			checks: [CHECK],
 			records,
@@ -514,6 +567,7 @@ function signatureRows(root: string, runs: Runs): HexRow[] {
 			"diff-designated-requirement",
 			"Diff the two signed bundles' designated requirements.",
 			{
+				...tie.open,
 				findings: part(/#requirement/),
 				checks: [CHECK],
 				records,
@@ -524,6 +578,7 @@ function signatureRows(root: string, runs: Runs): HexRow[] {
 			"diff-signing-identity",
 			"Diff the two signed bundles' signing identifiers, team identifiers, signature kinds and flags, and their code items.",
 			{
+				...tie.open,
 				findings: part(/#(identifier|signature|team|flags)|item:/),
 				checks: [CHECK],
 				records,
@@ -703,18 +758,26 @@ function alignRow(): HexRow {
 	);
 }
 
-export function evaluate(root: string): {
+/**
+ * The rows and their record. `over.current` replaces this tree's host inputs,
+ * so a test can show what a tree with other sources gives.
+ */
+export function evaluate(
+	root: string,
+	over: { current?: HostInputs } = {},
+): {
 	rows: HexRow[];
 	record: Record<string, unknown>;
 } {
 	const runs = readRuns(root);
+	const current = over.current ?? hostInputs(root);
 	const rows = [
 		menuRow(runs),
 		dropRow(root),
 		runningCopyRow(),
 		matrixRow(root),
-		...bundleRows(root),
-		...signatureRows(root, runs),
+		...bundleRows(root, current),
+		...signatureRows(root, runs, current),
 		testControlRow(root, runs),
 		plistControlRow(root, runs),
 		admissionRow(root),
@@ -725,6 +788,7 @@ export function evaluate(root: string): {
 	const record = {
 		by_status: by,
 		open: rows.filter((r) => r.status === "open").map((r) => r.id),
+		other_inputs: otherInputs(rows),
 		rows: rows.length,
 		rows_sha256: sha256(canonicalJsonl(rows)),
 	};
@@ -754,6 +818,7 @@ function plutilRaw(key: string, plist: string): string {
 }
 
 function recordSignatures(work: string): void {
+	const inputs = workInputs(REPO_ROOT, work, "ReleaseLocal");
 	const snap = readJson<Snapshot>(REPO_ROOT, SNAPSHOT_FILE);
 	const items = codeItems(
 		snap.reference.filter((e) => e.type === "macho").map((e) => e.path),
@@ -769,6 +834,7 @@ function recordSignatures(work: string): void {
 				host: plutilRaw("YENCommit", join(app, INFO_PLIST)),
 				reference: plutilRaw("YENCommit", join(ref, INFO_PLIST)),
 			},
+			host_inputs: inputs,
 			host,
 			reference,
 		},
@@ -1019,7 +1085,16 @@ function staleOutputs(outputs: [string, string][]): [string, string][] {
 
 function summary(rows: HexRow[], failing: number): string {
 	const proven = rows.filter((r) => r.status === "proven").length;
-	return `rows=${rows.length} proven=${proven} open=${rows.length - proven} failing=${failing}`;
+	const other = otherInputs(rows).length;
+	const inputs = other === 0 ? "current" : `changed(${other} rows)`;
+	return `rows=${rows.length} proven=${proven} open=${rows.length - proven} failing=${failing} inputs=${inputs}`;
+}
+
+/** The rows whose record was made from other host inputs than this tree holds. */
+export function otherInputs(rows: HexRow[]): string[] {
+	return rows
+		.filter((r) => r.facts.host_inputs_current === false)
+		.map((r) => r.id);
 }
 
 /** The run passes only with rows, no row with a finding and no stale output; an open row is not a failure. */

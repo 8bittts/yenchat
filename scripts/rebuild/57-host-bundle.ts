@@ -36,6 +36,7 @@ import { type BundleEntry, bundleManifest } from "./lib/build-compare";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
+import { type HostInputs, workInputs } from "./lib/host-inputs";
 import { REF_TREE } from "./lib/tracked-host";
 import { rowId } from "./lib/tree";
 
@@ -80,6 +81,8 @@ export interface GateRun {
 export interface Snapshot {
 	/** The short commit each bundle's Info.plist names (`YENCommit`): the checkout it was built in. */
 	built_at: { host: string; reference: string };
+	/** The host inputs the host bundle was built from (54's stamp); 58 compares them with the tree. */
+	host_inputs?: HostInputs | undefined;
 	host: SnapEntry[];
 	reference: SnapEntry[];
 	required_resources: { host: GateRun; removed_class: string; copy: GateRun };
@@ -614,11 +617,13 @@ export function snapshot(root: string, work: string): Snapshot {
 		throw new Error(
 			`${app}: no host bundle; run 54-tracked-build.ts --config ReleaseLocal first`,
 		);
+	const hostInputs = workInputs(root, work, "ReleaseLocal");
 	const scratch = join(work, "bundle-compare");
 	mkdirSync(scratch, { recursive: true });
 	try {
 		return {
 			built_at: { host: builtAt(app), reference: builtAt(ref) },
+			host_inputs: hostInputs,
 			host: snapBundle(app, root, scratch),
 			reference: snapBundle(ref, root, scratch),
 			required_resources: requiredResources(app, root, scratch),

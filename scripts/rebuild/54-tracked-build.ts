@@ -48,6 +48,12 @@ import { type HostTool, writeToolsFolder } from "./lib/build-root";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
+import {
+	type HostInputs,
+	hostInputs,
+	stampFile,
+	type WorkStamp,
+} from "./lib/host-inputs";
 import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
@@ -611,6 +617,46 @@ function planFor(drop: string | undefined, action: string): Loaded {
 	return withDropped(loadPlan(REPO_ROOT), drop);
 }
 
+/** What a build left out of the committed plan, or null for a build of the whole plan. */
+export function scratchOf(build: {
+	drop: string | undefined;
+	dropTest: string | undefined;
+	through: number;
+	last: number;
+}): string | null {
+	if (build.drop) return `--drop ${build.drop}`;
+	if (build.dropTest) return `--drop-test ${build.dropTest}`;
+	if (build.through !== build.last) return `--through ${build.through}`;
+	return null;
+}
+
+/**
+ * Stamp the work folder with the host inputs this configuration's products
+ * were built from, when every build passed and no input changed meanwhile.
+ * 57 --snapshot and 58 --signatures record a bundle only with this stamp.
+ */
+function stampWork(
+	path: string,
+	inputs: HostInputs,
+	scratch: string | null,
+	receipts: Receipt[],
+): void {
+	if (receipts.length === 0 || receipts.some((r) => r.findings.length > 0))
+		return;
+	if (hostInputs(REPO_ROOT).sha256 !== inputs.sha256) {
+		console.log(
+			"FAIL|tracked-build|a host input changed during the build; the work folder gets no stamp",
+		);
+		process.exitCode = 1;
+		return;
+	}
+	const stamp: WorkStamp = { ...inputs, scratch };
+	writeFileSync(path, canonicalJson(stamp));
+	console.log(
+		`RAN|tracked-build|stamped host inputs files=${inputs.files} scratch=${scratch ?? "none"}`,
+	);
+}
+
 function main(): void {
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
@@ -619,6 +665,9 @@ function main(): void {
 	const loaded = planFor(drop, action);
 	preflight(work, loaded);
 	requireDropStart(work, config, drop);
+	const stamp = join(work, stampFile(config));
+	rmSync(stamp, { force: true });
+	const inputs = hostInputs(REPO_ROOT);
 	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
 	const restore = () => writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
 	const settled = restoreOnSignal(restore);
@@ -636,6 +685,13 @@ function main(): void {
 		const apps = unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
+	const scratch = scratchOf({
+		drop,
+		dropTest: argValue("--drop-test"),
+		through: receipts.at(-1)?.through ?? -1,
+		last: lastOrder(loaded.admission),
+	});
+	stampWork(stamp, inputs, scratch, receipts);
 	if (drop) for (const r of receipts) recordDrop(work, loaded, drop, r);
 	if (process.argv.includes("--record")) record(receipts);
 	if (process.argv.includes("--record"))
