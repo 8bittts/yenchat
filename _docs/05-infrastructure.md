@@ -77,7 +77,7 @@ The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodep
 Copy those prerequisites into a fresh worktree before starting the suite.
 
 The release scripts above produce every public release until cutover; the tracked host in `yen-app/` builds rebuild candidates only and ships nothing ([Two pipelines](16-rebuild.md#two-pipelines)).
-`scripts/rebuild/54-tracked-build.ts` builds it from tracked sources in a scratch folder with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`, links the engine artifact in place, and refuses to start when a file of `yen-app/engine.json` is missing, extra or has another size or SHA-256 ([Engine](16-rebuild.md#engine)).
+`scripts/rebuild/54-tracked-build.ts` builds it from tracked sources in a scratch folder with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`, links the engine artifact in place, and refuses to start when a file of `yen-app/engine.json` is missing, extra or has another size or SHA-256, unless the clean-root flag the owner section names admits a rebuilt library ([Engine](16-rebuild.md#engine)).
 A vendor bump or a shipping fix reaches both pipelines in one commit: `scripts/rebuild/48-two-pipelines.ts` lists the steps, and `53-tracked-host.ts --check` and `48-two-pipelines.ts --check` fail until the host copies, their derivations and the patch lock are written again ([Two pipelines](16-rebuild.md#two-pipelines)).
 `scripts/rebuild/46-build-duties.ts` gives each build responsibility its host mechanism and check; Developer ID signing, notarization, the DMG, the Sparkle feed and the arch and fingerprint gates stay release-only, and the host signs ad hoc ([Build responsibilities](16-rebuild.md#build-responsibilities), [Bundle](16-rebuild.md#bundle)).
 
