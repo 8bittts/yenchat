@@ -1,7 +1,7 @@
 // Run guards for a comparison harness run (`_docs/16-rebuild.md` → Run guards).
 //
 //   bun scripts/rebuild/15-run-guard.ts check-plan --plan <plan.json>
-//   bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file> [--quiet <s>]
+//   bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file> [--quiet <s>] [--class-dirs <fixed>,<temp>]
 //   bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [--started <pid,...>]
 //   bun scripts/rebuild/15-run-guard.ts mutate --state <file> --what control|canary
 //
@@ -12,14 +12,8 @@
 // Each command prints a `RAN|run-guard|...` receipt, or `FAIL|run-guard|...`
 // with every failing path and exits 1.
 
-import {
-	appendFileSync,
-	existsSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
 import { argValue, REPO_ROOT } from "./lib/host";
 import {
 	afterReceipt,
@@ -34,6 +28,7 @@ import {
 } from "./lib/run-guard";
 import type { RunPlan } from "./lib/run-guard-plan";
 import { procInfo } from "./lib/run-guard-proc";
+import { type CanaryClass, mutateWatched } from "./lib/run-guard-writes";
 
 function fail(command: string, problems: string[]): never {
 	for (const problem of problems)
@@ -66,6 +61,25 @@ function pidList(value: string | undefined): number[] {
 	});
 }
 
+/**
+ * `--class-dirs <fixed>,<temp>` places the record's class paths in stand-in
+ * folders instead of /tmp and the per-user temporary folder; tests use it.
+ */
+function classDirs(): Record<CanaryClass, string> | undefined {
+	const value = argValue("--class-dirs");
+	if (value === undefined) return undefined;
+	const [fixed, temp, ...rest] = value.split(",");
+	if (
+		!fixed ||
+		!temp ||
+		rest.length > 0 ||
+		!isAbsolute(fixed) ||
+		!isAbsolute(temp)
+	)
+		fail("before", ["--class-dirs takes two absolute folders: <fixed>,<temp>"]);
+	return { "fixed-paths": fixed, "temporary-files": temp };
+}
+
 function before(): void {
 	const state = statePath();
 	if (existsSync(state)) fail("before", [`state file ${state} already exists`]);
@@ -74,6 +88,7 @@ function before(): void {
 		const session = beforeRun(REPO_ROOT, readPlan(), {
 			harnessPid: process.ppid,
 			quietSeconds: quiet ? Number(quiet) : undefined,
+			classDirs: classDirs(),
 		});
 		writeFileSync(state, JSON.stringify(session));
 		console.log(beforeReceipt(session));
@@ -100,30 +115,14 @@ function after(): void {
 function mutate(): void {
 	const session = JSON.parse(readFileSync(statePath(), "utf8")) as GuardSession;
 	const what = argValue("--what");
-	const watched =
-		what === "control"
-			? session.writes.controls[0]
-			: session.writes.canaries[0];
-	if (!watched || (what !== "control" && what !== "canary"))
+	if (what !== "control" && what !== "canary")
 		fail("mutate", ["--what must be control or canary"]);
-	const file = firstFile(watched.path);
-	if (!file) fail("mutate", [`no file under ${watched.path}`]);
-	appendFileSync(file, "!");
-	console.log(`RAN|run-guard|mutate what=${what} bytes=1`);
-}
-
-function firstFile(dir: string): string | null {
-	for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-		a.name.localeCompare(b.name),
-	)) {
-		const path = join(dir, entry.name);
-		if (entry.isFile()) return path;
-		if (entry.isDirectory()) {
-			const found = firstFile(path);
-			if (found) return found;
-		}
+	try {
+		mutateWatched(session.writes, what);
+	} catch (error) {
+		fail("mutate", [(error as Error).message]);
 	}
-	return null;
+	console.log(`RAN|run-guard|mutate what=${what} bytes=1`);
 }
 
 function main(): void {

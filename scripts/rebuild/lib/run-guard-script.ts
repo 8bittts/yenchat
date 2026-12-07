@@ -62,20 +62,112 @@ function stripComments(text: string): string {
 
 const STRING = /"(?:[^"\\]|\\.)*"/g;
 
-function applicationProblems(text: string, target: ScriptTarget): string[] {
+/** The code with each string literal's content blanked, so indexes still line up. */
+function maskStrings(code: string): string {
+	return code.replace(
+		STRING,
+		(literal) => `"${"_".repeat(literal.length - 2)}"`,
+	);
+}
+
+function escapeRegExp(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Commands that act on the frontmost app or leave the target: never sent by the harness. */
+const GLOBAL_VERBS: [string, RegExp][] = [
+	["keystroke", /\bkeystroke\b/i],
+	["key code", /\bkey\s+code\b/i],
+	["key down", /\bkey\s+down\b/i],
+	["key up", /\bkey\s+up\b/i],
+	["click at", /\bclick\s+at\b/i],
+	["do shell script", /\bdo\s+shell\s+script\b/i],
+	["run script", /\brun\s+script\b/i],
+	["load script", /\bload\s+script\b/i],
+	["open location", /\bopen\s+location\b/i],
+	["launch", /\blaunch\b/i],
+];
+
+function verbProblems(masked: string): string[] {
+	const problems = GLOBAL_VERBS.filter(([, pattern]) =>
+		pattern.test(masked),
+	).map(([verb]) => `uses the global verb \`${verb}\``);
+	if (masked.includes("«")) problems.push("uses a raw Apple Event code");
+	if (/\bme\b/i.test(masked)) problems.push("addresses `me`");
+	return problems;
+}
+
+/** What one `app` or `application` token addresses, or null when it is allowed. */
+function applicationToken(
+	code: string,
+	masked: string,
+	at: number,
+	length: number,
+	target: ScriptTarget,
+): string | null {
+	if (/\bcurrent\s+$/i.test(masked.slice(0, at)))
+		return "addresses `current application`";
+	const rest = masked.slice(at + length);
+	if (/^\s+process\b/i.test(rest)) return null;
+	if (/^\s+id\b/i.test(rest))
+		return "addresses an application by bundle identifier";
+	const literal = /^\s+"/.exec(rest);
+	if (!literal)
+		return "addresses an application by a variable or an expression";
+	const open = at + length + literal[0].length - 1;
+	const name = (STRING.exec(code.slice(open)) ?? [""])[0].slice(1, -1);
+	STRING.lastIndex = 0;
+	if (name === "System Events" || name === target.bundle) return null;
+	return name.startsWith("/")
+		? `addresses the application at ${name}, not the guarded bundle`
+		: `addresses the application "${name}" by name`;
+}
+
+/** Every application must be the literal "System Events" or the guarded bundle path. */
+function applicationProblems(
+	code: string,
+	masked: string,
+	target: ScriptTarget,
+): string[] {
 	const problems: string[] = [];
-	if (/\bapp(?:lication)?\s+id\b/i.test(text))
-		problems.push("addresses an application by bundle identifier");
-	for (const match of text.matchAll(
-		/\bapp(?:lication)?\s+"((?:[^"\\]|\\.)*)"/gi,
-	)) {
-		const name = String(match[1]);
-		if (name === "System Events" || name === target.bundle) continue;
-		problems.push(
-			name.startsWith("/")
-				? `addresses the application at ${name}, not the guarded bundle`
-				: `addresses the application "${name}" by name`,
+	for (const match of masked.matchAll(/\bapp(?:lication)?\b/gi)) {
+		const problem = applicationToken(
+			code,
+			masked,
+			match.index ?? 0,
+			match[0].length,
+			target,
 		);
+		if (problem) problems.push(problem);
+	}
+	return problems;
+}
+
+/** A tell names an application literal or the process form, and a path tell checks that the copy runs. */
+function tellProblems(
+	code: string,
+	masked: string,
+	target: ScriptTarget,
+): string[] {
+	const problems: string[] = [];
+	for (const match of masked.matchAll(/\btell\s+/gi)) {
+		if (/\bend\s+$/i.test(masked.slice(0, match.index ?? 0))) continue;
+		const rest = masked.slice((match.index ?? 0) + match[0].length);
+		if (/^(app(lication)?\s+"|\(?\s*first\s+process\b)/i.test(rest)) continue;
+		problems.push(
+			"tells something other than an application named by a literal",
+		);
+	}
+	const path = new RegExp(
+		`\\bapp(?:lication)?\\s+"${escapeRegExp(target.bundle)}"`,
+		"gi",
+	);
+	const guarded = /^\s+to\s+if\s+it\s+is\s+running\s+then\s+\S/i;
+	for (const match of code.matchAll(path)) {
+		const at = match.index ?? 0;
+		const told = /\btell\s+$/i.test(code.slice(0, at));
+		if (!told || !guarded.test(code.slice(at + match[0].length)))
+			problems.push("tells the guarded bundle without `if it is running then`");
 	}
 	return problems;
 }
@@ -124,24 +216,39 @@ function referenceProblems(marked: string): string[] {
 /** Every reason the AppleScript text could reach a process other than the target. */
 export function lintScript(text: string, target: ScriptTarget): string[] {
 	const code = stripComments(text);
+	const masked = maskStrings(code);
 	const { problems, marked } = processProblems(code, target);
 	return [
-		...applicationProblems(code, target),
+		...applicationProblems(code, masked, target),
+		...tellProblems(code, masked, target),
+		...verbProblems(masked),
 		...problems,
 		...referenceProblems(marked),
 	];
 }
 
-/** Every reason a JavaScript for Automation text could reach another process. */
+const JXA_ESCAPES = ["currentApplication", "doShellScript", "ObjC"];
+
+/**
+ * Every reason a JavaScript for Automation text could reach another process:
+ * each `Application` token must be exactly `Application(<target pid>)`.
+ */
 export function lintJxa(text: string, target: ScriptTarget): string[] {
 	const problems: string[] = [];
-	const calls = [...text.matchAll(/\bApplication\s*\(([^)]*)\)/g)];
-	if (calls.length === 0) problems.push("names no Application(<pid>)");
-	for (const call of calls) {
-		const arg = String(call[1]).trim();
-		if (arg !== String(target.pid))
-			problems.push(`addresses Application(${arg}), not the target pid`);
+	const tokens = [...text.matchAll(/\bApplication\b/g)];
+	if (tokens.length === 0) problems.push("names no Application(<pid>)");
+	for (const token of tokens) {
+		const rest = text.slice((token.index ?? 0) + token[0].length);
+		const call = /^\s*\(([^)]*)\)/.exec(rest);
+		if (!call) problems.push("uses Application without the target pid");
+		else if (String(call[1]).trim() !== String(target.pid))
+			problems.push(
+				`addresses Application(${String(call[1]).trim()}), not the target pid`,
+			);
 	}
+	for (const name of JXA_ESCAPES)
+		if (new RegExp(`\\b${name}\\b`).test(text))
+			problems.push(`uses \`${name}\``);
 	return problems;
 }
 
@@ -186,7 +293,10 @@ export function appCommandScript(
 		throw new Error(`unknown command ${command}`);
 	if (target.bundle.includes('"'))
 		throw new Error("a bundle path with a quote cannot be addressed");
-	return mustLint(`tell application "${target.bundle}" to ${command}`, target);
+	return mustLint(
+		`tell application "${target.bundle}" to if it is running then ${command}`,
+		target,
+	);
 }
 
 /**

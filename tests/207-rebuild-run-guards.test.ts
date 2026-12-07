@@ -873,10 +873,19 @@ describe("one entry point runs every guard", () => {
 		expect(check.status).toBe(0);
 
 		const clean = join(base, "c-ok", "clean.json");
-		const before = runCli(["before", "--plan", plan, "--state", clean]);
+		const classDirs = `${folder("c-ok", "tmp")},${folder("c-ok", "T")}`;
+		const before = runCli([
+			"before",
+			"--plan",
+			plan,
+			"--state",
+			clean,
+			"--class-dirs",
+			classDirs,
+		]);
 		expect(before.status).toBe(0);
 		expect(before.stdout).toMatch(
-			/^RAN\|run-guard\|before backends=1 control_entries=\d+ canaries=2 operator_entries=\d+ host=shared_mac\n$/,
+			/^RAN\|run-guard\|before backends=1 control_entries=\d+ canaries=2 class_paths=2 operator_entries=\d+ host=shared_mac\n$/,
 		);
 		const after = runCli(["after", "--state", clean]);
 		expect(after.stderr).toBe("");
@@ -884,7 +893,17 @@ describe("one entry point runs every guard", () => {
 		expect(after.stdout).toMatch(/^RAN\|run-guard\|after .* problems=0\n$/);
 
 		const dirty = join(base, "c-ok", "dirty.json");
-		expect(runCli(["before", "--plan", plan, "--state", dirty]).status).toBe(0);
+		expect(
+			runCli([
+				"before",
+				"--plan",
+				plan,
+				"--state",
+				dirty,
+				"--class-dirs",
+				classDirs,
+			]).status,
+		).toBe(0);
 		expect(
 			runCli(["mutate", "--state", dirty, "--what", "canary"]).stdout,
 		).toBe("RAN|run-guard|mutate what=canary bytes=1\n");
@@ -1178,7 +1197,7 @@ describe("the write guard watches the record's paths for each class", () => {
 				join(root, "rebuild/isolation/state-isolation.json"),
 				"utf8",
 			),
-		) as { hash_skipped: { row: string }[] };
+		) as { hash_skipped: { row: string; what: string }[] };
 		const classes = new Map([
 			["ISO-class.fixed-tmp", "fixed-paths"],
 			["ISO-temp.clipboard-images", "temporary-files"],

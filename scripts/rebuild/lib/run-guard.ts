@@ -23,11 +23,15 @@ import {
 	afterWrites,
 	beforeWrites,
 	type CanaryClass,
+	type ClassPath,
 	defaultCanaryDirs,
+	defaultClassDirs,
 	quietWindow,
 	recordCanaryClasses,
+	recordClassPaths,
 	recordOperatorRoots,
 	removeWatched,
+	shapeSnapshot,
 	type WriteReport,
 	type WriteState,
 } from "./run-guard-writes";
@@ -72,6 +76,8 @@ export interface BeforeOptions {
 	harnessPid: number;
 	/** Override the canary folders; tests aim them at temporary folders. */
 	canaryDirs?: Record<CanaryClass, string> | undefined;
+	/** Override the folders the record's class paths are placed in; tests use stand-ins. */
+	classDirs?: Record<CanaryClass, string> | undefined;
 	/** Seconds the operator roots must stay unchanged before the run starts. */
 	quietSeconds?: number | undefined;
 }
@@ -79,6 +85,34 @@ export interface BeforeOptions {
 /** The control copy's path: a sibling of the fixture home, never inside it. */
 export function controlPath(fixtureHome: string, token: string): string {
 	return `${realpathSync(fixtureHome)}-control-${token}`;
+}
+
+/**
+ * Refuse to start while the operator's roots or the record's class paths
+ * change by themselves: a later difference is then less likely to be the
+ * operator's own YEN.
+ */
+function requireQuiet(
+	home: string,
+	roots: string[],
+	classPaths: ClassPath[],
+	seconds: number,
+): void {
+	const shapes = classPaths.map((c) => [c, shapeSnapshot(c.path)] as const);
+	const busy = quietWindow(home, roots, seconds).map(
+		(r) => `operator root $HOME/${r} changed during the quiet window`,
+	);
+	for (const [c, before] of shapes) {
+		const now = shapeSnapshot(c.path);
+		const same =
+			now.size === before.size &&
+			[...now].every(([path, shape]) => before.get(path) === shape);
+		if (!same)
+			busy.push(
+				`class path ${c.path} (${c.row}) changed during the quiet window`,
+			);
+	}
+	if (busy.length > 0) throw new RunGuardRefused(busy);
 }
 
 /** Check the plan, then take the write guard's snapshots; refuses with every problem. */
@@ -91,15 +125,12 @@ export function beforeRun(
 	if (report.problems.length > 0) throw new RunGuardRefused(report.problems);
 	const sharedMac = plan.host === "shared_mac";
 	const roots = recordOperatorRoots(root);
-	if (sharedMac && options.quietSeconds && options.quietSeconds > 0) {
-		const busy = quietWindow(plan.operator_home, roots, options.quietSeconds);
-		if (busy.length > 0)
-			throw new RunGuardRefused(
-				busy.map(
-					(r) => `operator root $HOME/${r} changed during the quiet window`,
-				),
-			);
-	}
+	const classPaths = recordClassPaths(
+		root,
+		options.classDirs ?? defaultClassDirs(),
+	);
+	if (sharedMac && options.quietSeconds && options.quietSeconds > 0)
+		requireQuiet(plan.operator_home, roots, classPaths, options.quietSeconds);
 	recordCanaryClasses(root);
 	const token = randomBytes(8).toString("hex");
 	const first = plan.backends[0]?.fixture_home as string;
@@ -110,6 +141,7 @@ export function beforeRun(
 		})),
 		token,
 		canaryDirs: options.canaryDirs ?? defaultCanaryDirs(first),
+		classPaths,
 		operatorHome: sharedMac ? plan.operator_home : null,
 		operatorRoots: roots,
 	});
@@ -141,19 +173,23 @@ export function afterRun(session: GuardSession): AfterReport {
 		started: session.started,
 		token: session.token,
 	});
-	removeWatched(session.writes);
 	const problems = [...writes.problems, ...left.problems];
+	try {
+		removeWatched(session.writes);
+	} catch (error) {
+		problems.push(`cleanup refused: ${(error as Error).message}`);
+	}
 	return { passed: problems.length === 0, problems, writes, leftovers: left };
 }
 
 export function beforeReceipt(session: GuardSession): string {
 	const w = session.writes;
 	const controls = w.controls.reduce((n, c) => n + c.entries.length, 0);
-	return `RAN|run-guard|before backends=${session.plan.backends.length} control_entries=${controls} canaries=${w.canaries.length} operator_entries=${w.operator?.entries.length ?? 0} host=${session.plan.host}`;
+	return `RAN|run-guard|before backends=${session.plan.backends.length} control_entries=${controls} canaries=${w.canaries.length} class_paths=${w.classes.length} operator_entries=${w.operator?.entries.length ?? 0} host=${session.plan.host}`;
 }
 
 export function afterReceipt(report: AfterReport): string {
-	return `RAN|run-guard|after control_entries=${report.writes.control_entries} canary_entries=${report.writes.canary_entries} operator_entries=${report.writes.operator_entries} processes=${report.leftovers.processes} problems=${report.problems.length}`;
+	return `RAN|run-guard|after control_entries=${report.writes.control_entries} canary_entries=${report.writes.canary_entries} class_entries=${report.writes.class_entries} operator_entries=${report.writes.operator_entries} processes=${report.leftovers.processes} problems=${report.problems.length}`;
 }
 
 export function planReceipt(report: PlanReport): string {
