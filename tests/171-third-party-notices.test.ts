@@ -330,6 +330,14 @@ describe("third-party notices and the fingerprint gate", () => {
 	function appWithNotices(root: string): string {
 		const appPath = join(root, "YEN.app");
 		write(join(appPath, "Contents/MacOS/yen"), "launcher fixture\n");
+		// The scan fails an app bundle with no locale catalog, as YEN.app has one.
+		write(
+			join(
+				appPath,
+				"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo",
+			),
+			"Project-Id-Version: YEN\n",
+		);
 		cpSync(noticesDir, join(appPath, "Contents/Resources/Notices"), {
 			recursive: true,
 		});
