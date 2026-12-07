@@ -10,9 +10,10 @@ import {
 	checkToolchain,
 	type IsolationRow,
 	isolationFailures,
+	UNREDIRECTABLE,
 } from "../24-clean-root";
 import { SNAPSHOT_FILE, type Snapshot } from "../57-host-bundle";
-import { BUILD_DIR } from "./build-root";
+import { BUILD_DIR, watchedLocations } from "./build-root";
 import type { StepRecord } from "./build-steps";
 import { REPO_ROOT } from "./host";
 import {
@@ -65,6 +66,23 @@ export interface RootRecord {
 	tool_locations: Row;
 	toolchain: Record<string, string>;
 	unregistered: string;
+}
+
+/**
+ * Each folder a root build must not touch is listed before and after, and a
+ * control shows that the profile hid it. The per-user cache folder has no
+ * control, because Xcode needs it and the profile leaves it readable.
+ */
+function folderFindings(r: RootRecord): string[] {
+	if (r.isolation.length === 0) return ["no operator folder was listed"];
+	const listed = new Set(r.isolation.map((i) => i.location));
+	const hidden = new Set(r.hidden_controls.map((c) => c.label));
+	return watchedLocations("", "", "").flatMap(({ label }) => [
+		...(listed.has(label) ? [] : [`${label} was not listed`]),
+		...(label === UNREDIRECTABLE || hidden.has(label)
+			? []
+			: [`no control shows that ${label} was hidden`]),
+	]);
 }
 
 /** The steps of an offline build in order, each with the marker it must leave. */
@@ -175,7 +193,7 @@ export function rootFindings(
 	} catch (error) {
 		out.push((error as Error).message);
 	}
-	if (r.isolation.length === 0) out.push("no operator folder was listed");
+	out.push(...folderFindings(r));
 	if (!/^unregistered=[1-9]\d* remaining=0$/.test(r.unregistered))
 		out.push(`the LaunchServices receipt is "${r.unregistered}"`);
 	return [
@@ -228,9 +246,11 @@ export function controlFindings(controls: Control[]): string[] {
 
 /** A record counts only when its script ran and wrote it. */
 export function evidenceFindings(
-	_records: Record<string, { evidence: string }>,
+	records: Record<string, { evidence: string }>,
 ): string[] {
-	return [];
+	return Object.entries(records)
+		.filter(([, r]) => r.evidence !== "executed")
+		.map(([name]) => `the ${name} record is not of an executed run`);
 }
 
 /** The paths that differ between the two recorded networked roots. */
@@ -291,6 +311,9 @@ export function judge(root: string = REPO_ROOT): Judged {
 	const { manifest, text } = committedManifest(root);
 	const record = read<RootRecord>(ROOT_RECORD);
 	const bundles = read<BundleRecord>(BUNDLE_RECORD);
+	const controls = read<{ controls: Control[]; evidence: string }>(
+		CONTROLS_RECORD,
+	);
 	const roots = read<{ differing: { path: string }[]; paths: number }>(
 		`${BUILD_DIR}/root-compare.json`,
 	);
@@ -335,9 +358,12 @@ export function judge(root: string = REPO_ROOT): Judged {
 				bundles.links,
 				comparisons.release.by_rule["macho-structure"] ?? [],
 			),
-			...controlFindings(
-				read<{ controls: Control[] }>(CONTROLS_RECORD).controls,
-			),
+			...controlFindings(controls.controls),
+			...evidenceFindings({
+				"offline build": record,
+				comparison: bundles,
+				controls,
+			}),
 		],
 	};
 }
