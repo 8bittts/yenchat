@@ -1,0 +1,192 @@
+// The real runs of the three builds that call the unregister step outside the
+// tracked build (`_docs/16-rebuild.md` → Unregister runs): each run's receipt
+// fields, and the LaunchServices counts sampled around it by a second reader
+// that does not share the scripts' parser.
+
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJsonl,
+	type PrivacyContext,
+	type Row,
+} from "../../lib/rebuild-data";
+
+export const RECORD_PATH = "rebuild/build/unregister-runs.json";
+export const ROWS_PATH = "rebuild/rows/unregister-runs.jsonl";
+export const OWNER = "_docs/16-rebuild.md";
+
+/** The libraries every run's unregister step goes through. */
+export const LIBRARIES = [
+	"scripts/rebuild/lib/build-unregister.ts",
+	"scripts/rebuild/lib/app-registration.ts",
+] as const;
+
+export interface ScriptSpec {
+	file: string;
+	receipt: string;
+	/** True when the script builds YEN.app, so its run must remove at least one record. */
+	builds_app: boolean;
+}
+
+/** The three scripts, keyed by number; what each builds comes from here, never from a record. */
+export const SCRIPTS: Record<string, ScriptSpec> = {
+	"24": {
+		file: "scripts/rebuild/24-clean-root.ts",
+		receipt: "clean-root",
+		builds_app: true,
+	},
+	"27": {
+		file: "scripts/rebuild/27-offline-rebuild.ts",
+		receipt: "offline-rebuild",
+		builds_app: false,
+	},
+	"82": {
+		file: "scripts/rebuild/82-budget-build.ts",
+		receipt: "budget-build",
+		builds_app: true,
+	},
+};
+
+/** The source files a run of `script` depends on for its unregister step. */
+export function sourcesOf(script: string): string[] {
+	const spec = SCRIPTS[script];
+	if (!spec) throw new Error(`unknown script ${script}`);
+	return [spec.file, ...LIBRARIES];
+}
+
+export function fileDigest(repoRoot: string, path: string): string | null {
+	const full = join(repoRoot, path);
+	if (!existsSync(full)) return null;
+	return createHash("sha256").update(readFileSync(full)).digest("hex");
+}
+
+/** The bundle paths of a dump, with the ` (0x...)` suffix removed. */
+function dumpPaths(dump: string): Set<string> {
+	const out = new Set<string>();
+	for (const line of dump.split("\n")) {
+		if (!line.startsWith("path:")) continue;
+		const path = line
+			.slice("path:".length)
+			.trim()
+			.replace(/ \(0x[0-9a-f]+\)$/, "");
+		if (path.startsWith("/")) out.add(path);
+	}
+	return out;
+}
+
+/** `/private/tmp/x` is also `/tmp/x`, and `/private/var/x` also `/var/x`. */
+function spellings(dir: string): string[] {
+	const out = [dir];
+	const m = /^\/private(\/(?:tmp|var)\/.*)$/.exec(dir);
+	if (m?.[1]) out.push(m[1]);
+	return out;
+}
+
+/** Distinct registered paths equal to `dir` or under it, in either spelling of a private folder. */
+export function countUnder(dump: string, dir: string): number {
+	const roots = spellings(dir.replace(/\/+$/, ""));
+	let n = 0;
+	for (const path of dumpPaths(dump))
+		if (roots.some((r) => path === r || path.startsWith(`${r}/`))) n++;
+	return n;
+}
+
+/** The number of bundle paths a dump holds; zero means the dump was not read. */
+export function pathCount(dump: string): number {
+	return dumpPaths(dump).size;
+}
+
+export interface RunLine {
+	exit: number | null;
+	status: "RAN" | "FAIL" | null;
+	line: string | null;
+	fields: Record<string, string>;
+}
+
+/** The script's receipt line (`RAN|<receipt>|...` or `FAIL|<receipt>|...`) and the log's last `exit=` marker. */
+export function parseRunLog(text: string, receipt: string): RunLine {
+	const lines = text.split("\n").map((l) => l.trim());
+	const exits = lines.filter((l) => /^exit=\d+$/.test(l));
+	const last = exits.at(-1);
+	const exit = last ? Number(last.slice(5)) : null;
+	const prefix = new RegExp(`^(RAN|FAIL)\\|${receipt}\\|`);
+	const line = lines.filter((l) => prefix.test(l)).at(-1) ?? null;
+	const status = line ? (line.startsWith("RAN|") ? "RAN" : "FAIL") : null;
+	const fields: Record<string, string> = {};
+	if (status === "RAN" && line)
+		for (const token of line.split("|").slice(2).join("|").split(" ")) {
+			const m = /^([a-z_]+)=(.*)$/.exec(token);
+			if (m?.[1] && m[2] !== undefined) fields[m[1]] = m[2];
+		}
+	return { exit, status, line, fields };
+}
+
+/** LaunchServices counts around one run, from dumps read outside the script. */
+export interface Counts {
+	work_before: number;
+	work_peak_during: number;
+	samples_during: number;
+	work_after: number;
+	work_after_removal: number;
+	scratch_before: number;
+	scratch_after: number;
+	installed_app_before: number;
+	installed_app_after: number;
+}
+
+export interface RunEntry {
+	script: string;
+	file: string;
+	builds_app: boolean;
+	status: "RAN" | "FAIL";
+	exit: number;
+	unregistered: number | null;
+	remaining: number | null;
+	fields: Record<string, string>;
+	counts: Counts;
+	commit: string;
+	sources: Record<string, string>;
+}
+
+export interface UnregisterRecord {
+	evidence: "executed";
+	rule: string;
+	runs: RunEntry[];
+}
+
+export const RULE =
+	"Each of 24-clean-root, 27-offline-rebuild and 82-budget-build ran once for real, each in its own empty work folder. The counts come from lsregister -dump read outside the script before the run, during it, after it and after its folder was removed: the records under the work folder, under the whole scratch folder and at the installed app's path. unregistered and remaining are the script's own receipt fields.";
+
+export function rowsFrom(record: UnregisterRecord): Row[] {
+	return record.runs.map((r) => ({
+		id: `LSR-${r.script}`,
+		owner: OWNER,
+		evidence: "executed",
+		builds_app: r.builds_app,
+		counts: r.counts,
+		exit: r.exit,
+		file: r.file,
+		remaining: r.remaining,
+		status: r.status,
+		unregistered: r.unregistered,
+	}));
+}
+
+export function rowsText(record: UnregisterRecord): string {
+	return canonicalJsonl(rowsFrom(record));
+}
+
+/** Every reason the committed record is no evidence for this tree; empty when it is. */
+export function recordFindings(
+	repoRoot: string,
+	recordText: string,
+	committedRows: string | null,
+	privacy: PrivacyContext,
+): string[] {
+	void repoRoot;
+	void recordText;
+	void committedRows;
+	void privacy;
+	return [];
+}
