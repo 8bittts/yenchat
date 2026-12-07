@@ -17,13 +17,22 @@ export interface SuiteRun {
 	issues: Record<string, string>;
 }
 
-/** Path → SHA-256 of each package file. */
+/** Path → `sha256:<hex>` of each package file. */
 export type FileMap = Record<string, string>;
+
+/**
+ * A file digest as the record stores it. The prefix keeps a path that names
+ * a key (`KeyMap.swift`, `key.h`) followed by bare hex from reading as a
+ * credential to gitleaks' generic rule.
+ */
+export function fileDigest(text: string): string {
+	return `sha256:${sha256(text)}`;
+}
 
 export function fileMap(files: Record<string, string>): FileMap {
 	const out: FileMap = {};
 	for (const [path, text] of Object.entries(files).sort())
-		out[path] = sha256(text);
+		out[path] = fileDigest(text);
 	return out;
 }
 

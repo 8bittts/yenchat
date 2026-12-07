@@ -9,6 +9,7 @@
 
 import { sha256 } from "../../lib/rebuild-data";
 import { headerFacts, maskComments } from "./vt-release";
+import { fileDigest } from "./vt-update-suite";
 
 export type SurfaceKind =
 	| "function"
@@ -219,9 +220,9 @@ export interface HeaderDiff {
 }
 
 export interface HeaderSide {
-	/** Header path → SHA-256 of its bytes. */
+	/** Header path → `sha256:<hex>` of its bytes. */
 	files: Record<string, string>;
-	/** Header path → SHA-256 of its code with comments and spacing removed. */
+	/** Header path → `sha256:<hex>` of its code with comments and spacing removed. */
 	code: Record<string, string>;
 	surface: Surface;
 }
@@ -230,8 +231,8 @@ export function headerSide(headers: Record<string, string>): HeaderSide {
 	const files: Record<string, string> = {};
 	const code: Record<string, string> = {};
 	for (const [path, text] of Object.entries(headers).sort()) {
-		files[path] = sha256(text);
-		code[path] = sha256(codeText(text));
+		files[path] = fileDigest(text);
+		code[path] = fileDigest(codeText(text));
 	}
 	return { files, code, surface: surfaceOf(headers) };
 }

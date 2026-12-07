@@ -541,6 +541,20 @@ describe("the committed rehearsal", () => {
 		);
 	});
 
+	test("every file digest carries its sha256: prefix", () => {
+		const maps = [
+			record.tracked_package,
+			...(["from", "to"] as const).flatMap((n) => [
+				record.sides[n].headers.files,
+				record.sides[n].headers.code,
+				...record.sides[n].attempts.map((a) => a.files),
+			]),
+		];
+		const values = maps.flatMap((m) => Object.values(m));
+		expect(values.length).toBeGreaterThan(0);
+		expect(values.filter((v) => !/^sha256:[0-9a-f]{64}$/.test(v))).toEqual([]);
+	});
+
 	test("holds no local path, user name or host name", () => {
 		expect(privacyFindings(text, RECORD_FILE, machinePrivacyContext())).toEqual(
 			[],
