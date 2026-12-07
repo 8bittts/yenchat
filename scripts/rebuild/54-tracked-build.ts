@@ -7,13 +7,18 @@
 // Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
 //          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean] [--record]
-//          [--drop <generated path>]
+//          [--drop <generated path>] [--drop-test <generated path>]
 //
 // --drop takes one overlay Swift source out of the plan for this run only,
 // as a scratch removal: the rendered project excludes it, the expected
 // compile lists omit it, and the committed project is restored afterwards.
 // It cannot be combined with --record. Without --clean it is an incremental
 // build, so it is refused unless an earlier build in --work compiled the file.
+//
+// --drop-test takes one Swift file of a test target out of the plan for this
+// run only, the same way, for the Phase 3 exit check's control (58-host-exit.ts
+// --control test-file). It needs --action build-for-testing, cannot be
+// combined with --record or --drop, and writes no committed record.
 //
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
@@ -573,8 +578,32 @@ export function withDropped(loaded: Loaded, path: string): Loaded {
 	};
 }
 
-/** The plan for this run: the committed plan, or with `--drop` one source taken out. */
-function planFor(drop: string | undefined): Loaded {
+/** Why `--drop-test <path>` cannot run with these arguments, or null. */
+export function dropTestProblem(
+	loaded: Loaded,
+	path: string,
+	action: string,
+	args: string[],
+): string | null {
+	const file = loaded.plan.find((f) => f.path === path);
+	if (!file?.targets.some((t) => t === "YENTests" || t === "YENUITests"))
+		return `--drop-test: ${path} is not a Swift file of a test target`;
+	if (action !== "build-for-testing")
+		return "--drop-test needs --action build-for-testing";
+	if (args.includes("--record") || args.includes("--drop"))
+		return "--drop-test is a scratch removal and cannot be recorded or combined with --drop";
+	return null;
+}
+
+/** The plan for this run: the committed plan, or with `--drop` or `--drop-test` one source taken out. */
+function planFor(drop: string | undefined, action: string): Loaded {
+	const dropTest = argValue("--drop-test");
+	if (dropTest) {
+		const loaded = loadPlan(REPO_ROOT);
+		const problem = dropTestProblem(loaded, dropTest, action, process.argv);
+		if (problem) throw new Error(problem);
+		return withDropped(loaded, dropTest);
+	}
 	if (!drop) return loadPlan(REPO_ROOT);
 	if (process.argv.includes("--record"))
 		throw new Error("--drop is a scratch removal and cannot be recorded");
@@ -586,7 +615,7 @@ function main(): void {
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
 	const drop = argValue("--drop");
-	const loaded = planFor(drop);
+	const loaded = planFor(drop, action);
 	preflight(work, loaded);
 	requireDropStart(work, config, drop);
 	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
