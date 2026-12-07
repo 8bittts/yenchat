@@ -76,6 +76,13 @@ The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodep
 `10-official-artifact.ts` fails when `minisign` is missing, instead of skipping the signature check of the official `libghostty-vt` release ([16-rebuild.md](16-rebuild.md#official-distribution-and-generated-tree-predicates)).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
+### Tracked host build
+
+The release scripts above produce every public release until cutover; the tracked host in `yen-app/` builds rebuild candidates only and ships nothing ([Two pipelines](16-rebuild.md#two-pipelines)).
+`scripts/rebuild/54-tracked-build.ts` builds it from tracked sources in a scratch folder with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`, links the engine artifact in place, and refuses to start when a file of `yen-app/engine.json` is missing, extra or has another size or SHA-256 ([Engine](16-rebuild.md#engine)).
+A vendor bump or a shipping fix reaches both pipelines in one commit: `scripts/rebuild/48-two-pipelines.ts` lists the steps, and `53-tracked-host.ts --check` and `48-two-pipelines.ts --check` fail until the host copies, their derivations and the patch lock are written again ([Two pipelines](16-rebuild.md#two-pipelines)).
+`scripts/rebuild/46-build-duties.ts` gives each build responsibility its host mechanism and check; Developer ID signing, notarization, the DMG, the Sparkle feed and the arch and fingerprint gates stay release-only, and the host signs ad hoc ([Build responsibilities](16-rebuild.md#build-responsibilities), [Bundle](16-rebuild.md#bundle)).
+
 ## Overlay Rules
 
 `apply-overlays.sh` runs eight ordered shell phases under `scripts/lib/overlay-phases/` in one shell.
@@ -94,6 +101,7 @@ The patch phases call named operations in their required order, and `overlay-pat
 
 - Edit only `yen-terminal/overlays/` and `yen-terminal/customizations/`; `yen-terminal/ghostty/` is regenerated.
 - New overlay `.swift` files compile without a pbxproj edit, because `macos/Sources` is a synchronized root group.
+  The tracked host compiles the same folders, and `58-host-exit.ts --check` fails on a file there that no `host-admission` entry names, so admit a new overlay file before the host builds ([Unplanned files](16-rebuild.md#unplanned-files)).
 - Never delete an overlay file mid-refactor: `cp -Rp` only adds and overwrites, so the deletion never reaches the build tree.
   When the deletion is the change, remove the copy under `yen-terminal/ghostty/macos/` in the same pass, and again in every other checkout once it has the commit: each checkout's build tree is separate and untracked, and a stale copy keeps compiling.
 - Code behind `#if DEBUG` also needs a `--build-only` Release compile.
