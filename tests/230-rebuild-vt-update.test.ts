@@ -13,7 +13,7 @@ import {
 	privacyFindings,
 } from "../scripts/lib/rebuild-data";
 import type { State } from "../scripts/rebuild/lib/replay-compare";
-import { readInputs } from "../scripts/rebuild/lib/vt-pane-run";
+import { GATED_TESTS, readInputs } from "../scripts/rebuild/lib/vt-pane-run";
 import {
 	declarations,
 	diffHeaders,
@@ -32,6 +32,7 @@ import {
 	listFailures,
 	pinLiterals,
 	type SuiteRun,
+	suiteProblems,
 	suiteRun,
 } from "../scripts/rebuild/lib/vt-update-suite";
 
@@ -134,6 +135,35 @@ describe("header diff on made-up headers", () => {
 		const d = diffHeaders(s.from, s.to);
 		expect(d.changed).toEqual([]);
 		expect(d.comment_only_files).toEqual(["ghostty/c.h"]);
+	});
+
+	test("a declaration that moves to another header unchanged is no declaration change", () => {
+		const from = headerSide({
+			"ghostty/a.h": HEADER_A,
+			"ghostty/c.h": COMMENTS_A,
+		});
+		const to = headerSide({
+			"ghostty/a.h": `${HEADER_A}GHOSTTY_API int ghostty_other(void);\n`,
+			"ghostty/c.h": "/** One comment. */\n",
+		});
+		const diff = diffHeaders(from, to);
+		expect([diff.added, diff.removed, diff.changed]).toEqual([[], [], []]);
+		expect(diff.files_changed).toEqual(["ghostty/a.h", "ghostty/c.h"]);
+	});
+
+	test("an added and a removed header file are named", () => {
+		const from = headerSide({
+			"ghostty/a.h": HEADER_A,
+			"ghostty/old.h": COMMENTS_A,
+		});
+		const to = headerSide({
+			"ghostty/a.h": HEADER_A,
+			"ghostty/new.h": COMMENTS_A,
+		});
+		const diff = diffHeaders(from, to);
+		expect(diff.files_added).toEqual(["ghostty/new.h"]);
+		expect(diff.files_removed).toEqual(["ghostty/old.h"]);
+		expect(diff.files_changed).toEqual([]);
 	});
 
 	test("an enum constant reads its kind from the enum's name", () => {
@@ -504,6 +534,145 @@ describe("77 --check rules on a fixture record", () => {
 			const d = r.sides.to.replay.digests.s1;
 			if (d) d.byte = "d2";
 		}, /s1\|byte: the versions differ and the record lists no difference/);
+	});
+});
+
+describe("suite rules", () => {
+	test("a run with no summary line, with no passing test, or whose summary disagrees fails", () => {
+		expect(
+			suiteProblems("x", { ...passing(), summary_total: null }, []),
+		).toEqual(["x: no test summary line"]);
+		const allFailed: SuiteRun = {
+			...passing(),
+			summary_passed: false,
+			results: { alpha: "failed", beta: "failed" },
+		};
+		const listed = ["alpha", "beta"].map((test) => ({
+			test,
+			cause: "second-pin",
+			reason: "the second pin",
+		}));
+		expect(suiteProblems("x", allFailed, listed)).toEqual([
+			"x: zero tests passed",
+		]);
+		expect(
+			suiteProblems("x", { ...passing(), summary_passed: false }, []),
+		).toEqual(["x: the summary and the results disagree"]);
+	});
+
+	test("a skipped test fails unless it is a gated control", () => {
+		const skipped: SuiteRun = {
+			...passing(),
+			results: { alpha: "passed", beta: "skipped" },
+		};
+		expect(suiteProblems("x", skipped, [])).toEqual(["x: beta skipped"]);
+		const gated = GATED_TESTS[0] as string;
+		const control: SuiteRun = {
+			...passing(),
+			results: { alpha: "passed", [gated]: "skipped" },
+		};
+		expect(suiteProblems("x", control, [])).toEqual([]);
+	});
+});
+
+describe("77 --check rules on a fixture record, each field", () => {
+	test("another pinned version, archive name or key fails by its own name", () => {
+		const reason = (name: string) =>
+			`the pinned side's ${name} is not the one yen-vt/vt-inputs.json names; rerun the rehearsal`;
+		expect(rehearsalProblems(fixture(), { ...PIN, version: "9.0.3" })).toEqual([
+			reason("version"),
+		]);
+		expect(
+			rehearsalProblems(fixture(), {
+				...PIN,
+				xcframework: { ...PIN.xcframework, name: "other.zip" },
+			}),
+		).toEqual([reason("XCFramework")]);
+		expect(
+			rehearsalProblems(fixture(), { ...PIN, minisign_public_key: "OTHER" }),
+		).toEqual([
+			reason("minisign key"),
+			"from 9.0.1: SHA256SUMS was not verified with the pinned key",
+			"to 9.0.2: SHA256SUMS was not verified with the pinned key",
+		]);
+	});
+
+	test("the other side's list verified with another key fails", () => {
+		failsWith((r) => {
+			r.sides.from.verification.minisign_public_key = "OTHER";
+		}, /^from 9\.0\.1: SHA256SUMS was not verified with the pinned key$/);
+	});
+
+	test("an archive of another version, headers of another version, and slices that differ fail", () => {
+		failsWith((r) => {
+			r.sides.from.verification.xcframework =
+				"ghostty-vt-9.0.2.xcframework.zip";
+		}, /^from 9\.0\.1: the archive name does not carry the version$/);
+		failsWith((r) => {
+			r.sides.from.verification.header_version = "9.0.2";
+		}, /^from 9\.0\.1: the headers say 9\.0\.2$/);
+		failsWith((r) => {
+			r.sides.to.verification.slice_headers_equal = false;
+		}, /^to 9\.0\.2: the slices' headers differ$/);
+	});
+
+	test("a staged change the attempt does not list, or lists with no edit, fails", () => {
+		failsWith((r) => {
+			const a = r.sides.from.attempts[0];
+			if (a) a.changed_files = [];
+		}, /^from 9\.0\.1 pin-only: the staged package changed yen-vt\/vt-inputs\.json, and the record lists nothing$/);
+		failsWith((r) => {
+			const a = r.sides.from.attempts[1];
+			if (a) a.edits = [];
+		}, /^from 9\.0\.1 pin-and-literals: yen-vt\/Sources\/YenVT\/Library\.swift changed with no edit that says why$/);
+	});
+
+	test("an earlier attempt whose build did not run, and a side with no attempt, fail", () => {
+		failsWith((r) => {
+			const a = r.sides.from.attempts[0];
+			if (!a) return;
+			a.build_exit = null;
+			a.suite = null;
+			a.listed_failures = [];
+		}, /^from 9\.0\.1 pin-only: the build did not run$/);
+		failsWith((r) => {
+			r.sides.to.attempts = [];
+		}, /^to 9\.0\.2: no staged build$/);
+	});
+
+	test("results that do not name every declared test fail", () => {
+		failsWith((r) => {
+			r.declared_tests = [...DECLARED, "gamma"];
+		}, /^(from 9\.0\.1|to 9\.0\.2): the results do not name every declared test$/);
+	});
+
+	test("a listed header change the surfaces do not show fails", () => {
+		failsWith((r) => {
+			r.header_diff.changed.push("function:ghostty_never");
+		}, /^header change listed in changed but not in the surfaces: function:ghostty_never$/);
+	});
+
+	test("a driver run that did not exit 0, and a difference listed where the versions are equal, fail", () => {
+		failsWith((r) => {
+			const e = r.sides.from.replay.exits.s1;
+			if (e) e.byte = 1;
+		}, /^s1\|byte: a driver run did not exit 0$/);
+		failsWith((r) => {
+			r.replay.differences.push({
+				stream: "s1",
+				chunking: "byte",
+				kind: "cell-text",
+				where: "row 0 col 0",
+			});
+		}, /^s1\|byte: a difference is listed where the versions are equal$/);
+	});
+
+	test("stored differing states whose recount is not the listed differences fail", () => {
+		failsWith((r) => {
+			const to = state();
+			(to.rows[1]?.c[0] as unknown[])[1] = "x";
+			r.replay.differing_states = { s1: { from: state(), to } };
+		}, /^s1\|whole: the listed differences are not the recount$/);
 	});
 });
 
