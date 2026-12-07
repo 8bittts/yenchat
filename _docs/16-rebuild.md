@@ -1141,6 +1141,10 @@ A run records names, sizes, modes and digests of every changed path, each change
 It never records file contents, preference values or pixels.
 A fixture run needs `command = /bin/zsh` and `auto-update = off`, which the harness appends to the fixture configuration.
 `--probe <control|ide-detect|python3>` runs one fixed command in a clone with the app installed but never launched, and records whether the developer-tools dialog appears; `--recollect` re-parses a run's saved raw output after a parser fix.
+`--probe ide-detect-project` runs the installed CLI's detect in a folder with a project marker.
+`--probe ide-detect-fixed` and `ide-detect-fixed-project` run the same detect with the committed `yen-cli`, unpacked beside the installed app after each file is proved by digest and the installed bundle by `codesign`, and require it to finish with a workspace identity.
+The installed bundle stays untouched, because a CLI copied over the bundle's copy never started within the probe's limit.
+A probe command ends after 120 seconds, and `--trace` makes each bash script it starts trace itself.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id ref-fresh-on --fixture fresh --sessions on --work <scratch> --forbid <ssh-user>,<host>
@@ -1158,7 +1162,8 @@ What the runs show:
 - With persistent sessions on it copies zmx to `.local/state/yen/zmx/bin/zmx-<16 lowercase hex>` and writes `.owner` and `.zmx` (0644), `.tty` (0600), logs and one socket per pane; the zmx daemon and the shell keep running after the app ends.
 - The AppKit status item key is `NSStatusItem VisibleCC Item-<n>`, not a key under the `YENTokenUsage` autosave name, and `UPS-prefs.appkit` records it.
 - No run writes saved application state, because SIGTERM is not a quit; saved windows still need a person.
-- Every run with the shell integration opens the Install Command Line Developer Tools dialog within about 7 seconds: the integration runs the bundled `yen ide detect` at the first prompt, which runs the `python3` shim in a folder with no project marker ([BDF-app.first-prompt-developer-tools-dialog](#phase-1-exit-records)).
+- 1.313 opens the Install Command Line Developer Tools dialog in every run with the shell integration, within about 7 seconds: the integration runs the bundled `yen ide detect` at the first prompt, which runs the `python3` shim for the workspace identity in every folder and for the descendant scan in a folder with no project marker ([BDF-app.first-prompt-developer-tools-dialog](#phase-1-exit-records)).
+  Main does not: its detect opened no dialog in the home folder or in a folder with a marker (`rebuild/guest/probes/fix-ide-detect-fixed.json`, `fix-ide-detect-fixed-proj.json`), while 1.313's opened it in both (`fix-ide-detect-unfixed.json`, `fix-ide-detect-project.json`).
   The `/usr/bin/strings` requester in the evaluation log did not recur.
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
 - The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.

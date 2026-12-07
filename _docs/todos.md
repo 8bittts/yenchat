@@ -433,6 +433,12 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   Xcode records each built `YEN.app` in the LaunchServices database, and the record outlives the scratch folder, so an open by bundle identifier can reach a scratch copy.
   `54-tracked-build.ts` removes the records under its work folder and fails when one stays; `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` do not yet. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine)
 
+### Shell integration
+
+- [x] Stop the first prompt from opening the Command Line Tools install dialog on a Mac without them.
+  In YEN 1.313 the first-prompt `yen ide detect` ran the `/usr/bin/python3` shim for the workspace identity and the descendant project scan.
+  The detect now uses shell builtins, and `tests/215-ide-detect-no-developer-tools.test.ts` fails when it, the opt-in history and env hooks or the zsh and bash first prompt start a developer-tool shim. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
+
 ### Ghostty feature baseline decisions
 
 Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty, with its recommendation; `/update-yen` asks the operator to adopt or opt out. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)
