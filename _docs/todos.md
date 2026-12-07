@@ -198,12 +198,14 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Share product code between candidate backends and keep the pinned reference artifact independent.
   Update the project’s source-editing rule when the tracked host becomes authoritative.
   Evidence so far: `rebuild/rows/host-inherited.jsonl` pins 325 inherited files by upstream path, revision, blob and license, `rebuild/rows/host-admission.jsonl` orders 649 admitted files into 67 steps, and `35-inherited-bump.ts` fails a bump on any undisposed change ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
+  Evidence so far: `yen-app/YEN.xcodeproj` builds from tracked sources at every admission step (`rebuild/tracked/admission-builds.json`), the full Debug, test and ReleaseLocal builds pass with 400 app, 10 plug-in, 155 unit-test and 8 UI-test Swift files, and `56-tracked-ledger.ts --check` fails on any unexplained difference from the reference build ([16-rebuild.md](16-rebuild.md#tracked-host)).
 - [ ] Initially link the exact same arm64 engine as the reference.
   Confine its internal calls to a terminal adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
   Keep product features outside the adapter.
   Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
   `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
   8 product files outside `macos/Sources/YEN/` call the engine directly, and `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; two are unverified until a run settles them.
+  Evidence so far: the tracked host links the reference engine artifact in place, and `54-tracked-build.ts` refuses to build when any file of it differs from `yen-app/engine.json` by size or SHA-256 ([16-rebuild.md](16-rebuild.md#engine)).
 - [ ] Transfer build responsibilities explicitly.
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
   Update path-dependent gates as their inputs move.

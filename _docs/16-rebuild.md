@@ -1364,9 +1364,10 @@ The reference pipeline (`apply-overlays.sh`, the overlay phases, the patch plan 
 | `yen-app/inherited/` | Byte copies of the inherited upstream files the host compiles, at their generated-tree path, and nothing else | `53` |
 | `yen-app/engine.json` | The engine artifact: its path in the generated tree and the size and SHA-256 of each file | `53` |
 | `rebuild/tracked/project-model.json` | The build settings per target and configuration, with each setting the host changes and the reason | Hand, reviewed |
-| `rebuild/tracked/derivations/<path>.diff` | For each patched inherited copy, the unified diff from the pinned upstream blob to the copy | `53` |
+| `yen-app/derivations/<path>.diff` | For each patched inherited copy, the zero-context diff from the pinned upstream blob to the copy; it holds upstream text, so it sits beside the copies rather than under the privacy-checked `rebuild/` | `53` |
+| `rebuild/tracked/admission-deviations.json` | Each file admitted at a later step than its recorded order, with the names it reads from the later step and whether the resolver or a build error found it | `scripts/rebuild/55-tracked-order.ts` |
 | `rebuild/tracked/admission-builds.json` | One build receipt per admission step: steps, files, targets, the completion marker and the compiler's diagnostics | `scripts/rebuild/54-tracked-build.ts` |
-| `rebuild/rows/tracked-host.jsonl` (`THA`, kind `record`) and `rebuild/tracked/ledger.json` | The admission ledger: one row per admitted file, deferred file and left-out file, with its host path, class, targets and step | `scripts/rebuild/55-tracked-ledger.ts` |
+| `rebuild/rows/tracked-host.jsonl` (`THA`, kind `record`) and `rebuild/tracked/ledger.json` | The admission ledger: one row per admitted file, deferred file and left-out file, with its host path, class, targets and step | `scripts/rebuild/56-tracked-ledger.ts` |
 
 `yen-app/` is a new top-level folder, so candidate commits stay out of the paths `64-shipping-commits.ts` watches (`yen-terminal/`, `yen-cli/`, `scripts/lib/`).
 
@@ -1392,12 +1393,22 @@ The project links `YENKit.xcframework` in place and only reads it; every build p
 
 ### Admission
 
+The recorded order (`37-admission-order.ts`) resolves type names, so a file that reads an extension member, a global or a nested type can sit before the file that declares it.
+`55` adds those dependencies: it moves a file to the step of the latest file it reads, carries the move to every file that names the moved file's types, and repeats until nothing moves.
+A move only goes later, never earlier, and each one is a deviation with its cause in `admission-deviations.json`.
+The resolver reads names only, so a build can still fail on a name it missed; `55 --learn <log> --through <order>` reads the compiler's missing-name errors from that build and records the move with the message as its cause.
+`main.swift` holds the app's entry point and reads members declared late, so until its step the app compiles but cannot link; a build whose only error is the undefined `_main` before that step counts as a compile pass and says so in its receipt.
+
 `54 --through <order>` writes the project with the steps up to that `host-admission` order, builds it in scratch, reads the compiled Swift file list of each target from the build, and records the receipt; `--through all` is the full build.
 A target whose compiled list differs from the steps admitted so far fails the step, and a target with zero compiled sources fails once its steps are admitted, so an empty synchronized group cannot pass as a build.
-`55` joins the receipts with the admission rows into the ledger and compares the full build with the reference build of the same commit: the compiled Swift sources per target, the linked libraries and frameworks, and the module, product and executable names and bundle identifiers.
+`56` joins the receipts with the admission rows into the ledger and compares the full build with the reference build of the same commit: the compiled Swift sources per target, the linked libraries and frameworks, and the module, product and executable names and bundle identifiers.
+`56 --snapshot` reads the reference build into `rebuild/tracked/reference-build.json`, so `56 --check` reads committed data only and runs offline.
+A difference fails unless `project-model.json` lists it under `comparison_exceptions` with its cause, and an exception that no longer matches a difference fails too.
+Today the only differences are the asset-symbol source Xcode generates from the deferred asset catalogs and one Swift overlay library the plug-in links only through that source's imports.
 
 ```bash
 bun scripts/rebuild/53-tracked-host.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all
-bun scripts/rebuild/55-tracked-ledger.ts --check
+bun scripts/rebuild/55-tracked-order.ts --check
+bun scripts/rebuild/56-tracked-ledger.ts --check
 ```
