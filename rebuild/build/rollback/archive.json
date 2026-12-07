@@ -1,0 +1,789 @@
+{
+	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"files": [
+		{
+			"bytes": 44,
+			"executable": false,
+			"path": "app/SUPublicEDKey",
+			"pin": {
+				"kind": "sha256",
+				"value": "e313af63a004ce43e66113f485a13010d6b47de454aeee08f4383e364fa99fba"
+			},
+			"role": "sparkle-key",
+			"sha256": "e313af63a004ce43e66113f485a13010d6b47de454aeee08f4383e364fa99fba"
+		},
+		{
+			"bytes": 430392832,
+			"executable": false,
+			"path": "app/source.tar",
+			"pin": {
+				"kind": "git-commit",
+				"value": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+			},
+			"role": "app-source",
+			"sha256": "c0d9037908ccb0ca8feabdda58c75c13478c366b2c49509464426f170e229edc"
+		},
+		{
+			"bytes": 282,
+			"executable": false,
+			"path": "app/version.json",
+			"pin": {
+				"kind": "sha256",
+				"value": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3"
+			},
+			"role": "release-record",
+			"sha256": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3"
+		},
+		{
+			"bytes": 53019249,
+			"executable": false,
+			"path": "release/yen-1313.dmg",
+			"pin": {
+				"kind": "sha256",
+				"value": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443"
+			},
+			"role": "release-dmg",
+			"sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443"
+		},
+		{
+			"bytes": 40358642,
+			"executable": false,
+			"path": "sources/engine.tar.gz",
+			"pin": {
+				"kind": "sha256",
+				"value": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938"
+			},
+			"role": "engine-archive",
+			"sha256": "c8899c4e8ed7ba5246da82a0ad936385b2aed63c3bc65f6d26253b07f3000938"
+		},
+		{
+			"bytes": 1240809,
+			"executable": false,
+			"path": "sources/zmx.tar.gz",
+			"pin": {
+				"kind": "sha256",
+				"value": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7"
+			},
+			"role": "zmx-archive",
+			"sha256": "8b0861d47ebdec154bec1de2843ab19135d3ea7dedebf6c80d7e78d2a135a8f7"
+		},
+		{
+			"bytes": 11577555,
+			"executable": false,
+			"path": "swift/Sparkle-for-Swift-Package-Manager.zip",
+			"pin": {
+				"kind": "swift-checksum",
+				"value": "8d5fb41d960b43f4a68aa14126bf62b098544ec8d191cdcc73eb14e63a8e7606"
+			},
+			"role": "swift-artifact",
+			"sha256": "8d5fb41d960b43f4a68aa14126bf62b098544ec8d191cdcc73eb14e63a8e7606"
+		},
+		{
+			"bytes": 13920768,
+			"executable": false,
+			"path": "swift/Sparkle.git.tar",
+			"pin": {
+				"kind": "git-commit",
+				"value": "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a"
+			},
+			"role": "swift-repository",
+			"sha256": "c9200da7b6f9448b95fea22e76ce08d0003bc1fea4a2a11c66e374a7dcac3424"
+		},
+		{
+			"bytes": 56668044,
+			"executable": false,
+			"path": "toolchain/zig-0.17.0.tar.xz",
+			"pin": {
+				"kind": "version",
+				"value": "0.17.0"
+			},
+			"role": "zig-toolchain",
+			"sha256": "a875c869f0da4b0d8728ffeb671ec4d61f7c636cae94649c625583ace6685902"
+		},
+		{
+			"bytes": 7,
+			"executable": false,
+			"path": "vendor/btop/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "b415d603cf77aa9da35eb66d901513b057d26dd77e187ef0a694f4b06d0b9534"
+			},
+			"role": "vendored",
+			"sha256": "b415d603cf77aa9da35eb66d901513b057d26dd77e187ef0a694f4b06d0b9534"
+		},
+		{
+			"bytes": 2074840,
+			"executable": true,
+			"path": "vendor/btop/btop",
+			"pin": {
+				"kind": "sha256",
+				"value": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18"
+			},
+			"role": "vendored",
+			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18"
+		},
+		{
+			"bytes": 7,
+			"executable": false,
+			"path": "vendor/fastfetch/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "bbf694ba2005a3783518baf4fcec46e458f17cd1962846b8eeda9690dff44a62"
+			},
+			"role": "vendored",
+			"sha256": "bbf694ba2005a3783518baf4fcec46e458f17cd1962846b8eeda9690dff44a62"
+		},
+		{
+			"bytes": 1836512,
+			"executable": true,
+			"path": "vendor/fastfetch/fastfetch",
+			"pin": {
+				"kind": "sha256",
+				"value": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6"
+			},
+			"role": "vendored",
+			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6"
+		},
+		{
+			"bytes": 8,
+			"executable": false,
+			"path": "vendor/fd/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "f3dcd724ff53fa0edcb7387f6d510b62b8175b3f70659244d06a0c4e38415514"
+			},
+			"role": "vendored",
+			"sha256": "f3dcd724ff53fa0edcb7387f6d510b62b8175b3f70659244d06a0c4e38415514"
+		},
+		{
+			"bytes": 3003760,
+			"executable": true,
+			"path": "vendor/fd/fd",
+			"pin": {
+				"kind": "sha256",
+				"value": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791"
+			},
+			"role": "vendored",
+			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791"
+		},
+		{
+			"bytes": 8,
+			"executable": false,
+			"path": "vendor/lazygit/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "96ae32a298ad34961d6bae36a46f0030f97be81bed6afd8f2fef723cf0320dea"
+			},
+			"role": "vendored",
+			"sha256": "96ae32a298ad34961d6bae36a46f0030f97be81bed6afd8f2fef723cf0320dea"
+		},
+		{
+			"bytes": 20382738,
+			"executable": true,
+			"path": "vendor/lazygit/lazygit",
+			"pin": {
+				"kind": "sha256",
+				"value": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7"
+			},
+			"role": "vendored",
+			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7"
+		},
+		{
+			"bytes": 7,
+			"executable": false,
+			"path": "vendor/ripgrep/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "63f771c327e92574fbd77919586079c38f669058a5e6b67ccec385ef8fcde882"
+			},
+			"role": "vendored",
+			"sha256": "63f771c327e92574fbd77919586079c38f669058a5e6b67ccec385ef8fcde882"
+		},
+		{
+			"bytes": 3833536,
+			"executable": true,
+			"path": "vendor/ripgrep/rg",
+			"pin": {
+				"kind": "sha256",
+				"value": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24"
+			},
+			"role": "vendored",
+			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24"
+		},
+		{
+			"bytes": 8,
+			"executable": false,
+			"path": "vendor/yazi/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "2614ebc036f7fda6a19125ff5ccf1c0cacb08827cb94eddd0c397ecffd6d3eb7"
+			},
+			"role": "vendored",
+			"sha256": "2614ebc036f7fda6a19125ff5ccf1c0cacb08827cb94eddd0c397ecffd6d3eb7"
+		},
+		{
+			"bytes": 7184352,
+			"executable": true,
+			"path": "vendor/yazi/ya",
+			"pin": {
+				"kind": "sha256",
+				"value": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f"
+			},
+			"role": "vendored",
+			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f"
+		},
+		{
+			"bytes": 18844400,
+			"executable": true,
+			"path": "vendor/yazi/yazi",
+			"pin": {
+				"kind": "sha256",
+				"value": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff"
+			},
+			"role": "vendored",
+			"sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff"
+		},
+		{
+			"bytes": 7,
+			"executable": false,
+			"path": "vendor/zmx/.version",
+			"pin": {
+				"kind": "sha256",
+				"value": "9362e356dc70deb5e30e3de8caca220d85d7034be0a1b708b9c9f1981de36135"
+			},
+			"role": "vendored",
+			"sha256": "9362e356dc70deb5e30e3de8caca220d85d7034be0a1b708b9c9f1981de36135"
+		},
+		{
+			"bytes": 2173552,
+			"executable": true,
+			"path": "vendor/zmx/zmx",
+			"pin": {
+				"kind": "sha256",
+				"value": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c"
+			},
+			"role": "vendored",
+			"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c"
+		},
+		{
+			"bytes": 1575997,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o"
+			},
+			"role": "zig-package",
+			"sha256": "afedfc21da5486fe7124a8de8cf496f912dafb8de743c9dd921981d0847481e9"
+		},
+		{
+			"bytes": 3754191,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy"
+			},
+			"role": "zig-package",
+			"sha256": "9bae393db671b1a0bd7d01658bfd370fc64eeedb720c4e694f65977e829e05ea"
+		},
+		{
+			"bytes": 3521,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc"
+			},
+			"role": "zig-package",
+			"sha256": "47f217a26e815226bc045409727d3d78af7aad9bd7a3f53cfa48fd085575e70b"
+		},
+		{
+			"bytes": 27367136,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-"
+			},
+			"role": "zig-package",
+			"sha256": "c918503d593d70daf4844d175a13d816afacb667c06fba1ec9dcd5002c1518b7"
+		},
+		{
+			"bytes": 2166336,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI"
+			},
+			"role": "zig-package",
+			"sha256": "e64454b1c5f17092ee0cc036dbb42bad265ed664502d42ceaed9a742c7a71147"
+		},
+		{
+			"bytes": 156153,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE"
+			},
+			"role": "zig-package",
+			"sha256": "8d4cbcb9e38507f4177f7b91a045b9e1a5e32cbef3b2317a8bff78a640df5a00"
+		},
+		{
+			"bytes": 216164,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAFdWDwA0ktbNUi9pFBHCRN4weXIgIfCrVjfGxqgA"
+			},
+			"role": "zig-package",
+			"sha256": "b1e540f53c6d2ceb0df2bc6b64784d9b48678dc92bc2977659a26c9c016e0358"
+		},
+		{
+			"bytes": 36872346,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G"
+			},
+			"role": "zig-package",
+			"sha256": "5f6e497dbc5ba3b12cdd3436a19842b2353ca3aa8f93be7851d6b7ee234ff413"
+		},
+		{
+			"bytes": 3751063,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK"
+			},
+			"role": "zig-package",
+			"sha256": "668202c8fd22dec6d93d69d0115004ec61964ca6c044219eea0f36caea782b38"
+		},
+		{
+			"bytes": 3554009,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE"
+			},
+			"role": "zig-package",
+			"sha256": "cf0f68a4275e59282383f46289da017166ea4cbbced04ad2af1b79f3eede3cc2"
+		},
+		{
+			"bytes": 640891,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c"
+			},
+			"role": "zig-package",
+			"sha256": "92b8d9ba88c3f553da73bbaa643e70d3163d7a57f98715b8d7a0b73b22a4a2e5"
+		},
+		{
+			"bytes": 5645351,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x"
+			},
+			"role": "zig-package",
+			"sha256": "909b7d55356a2968ea5ea289a550515aaa11dce5aa920d02c616ef02d5da982a"
+		},
+		{
+			"bytes": 1551271,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD"
+			},
+			"role": "zig-package",
+			"sha256": "1c343e4d933352e1acdb7c873a6b1038fc17c2db1fed5eae59d26f6bf57d587f"
+		},
+		{
+			"bytes": 2468566,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub"
+			},
+			"role": "zig-package",
+			"sha256": "eebf7c4d885d3dcbdf57593932fc7a5d0ee6078ceadb117d32457ad74da0fd92"
+		},
+		{
+			"bytes": 63482,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs"
+			},
+			"role": "zig-package",
+			"sha256": "e45d3e602fb741e8988c0611fdf1f103f2cb941c0ea4418fb78aaa45b9b033c3"
+		},
+		{
+			"bytes": 371245,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t"
+			},
+			"role": "zig-package",
+			"sha256": "0e3fcbc6317694da9493758f99ed2dfbcab8eb74aba9b4d96178058fcd34f941"
+		},
+		{
+			"bytes": 172754,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S"
+			},
+			"role": "zig-package",
+			"sha256": "31bf595fa01b79b10b95e44af4b2f60a8adc0254992c98bfe9d0778051141f1a"
+		},
+		{
+			"bytes": 68322,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr"
+			},
+			"role": "zig-package",
+			"sha256": "75f79b2abc0ec8ac841257e98e47b1e3a4c7107a15abef41ccf5cc7c25cf677b"
+		},
+		{
+			"bytes": 5485744,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ"
+			},
+			"role": "zig-package",
+			"sha256": "c4b4eb7700ee855ee0eff7872beb9989b4c92822b016757d5e38226627c2f0fb"
+		},
+		{
+			"bytes": 2943269,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s"
+			},
+			"role": "zig-package",
+			"sha256": "f0830fb4ef816f278967c4702421dbde51af8b0bcff976f077e734b0bc218a8a"
+		},
+		{
+			"bytes": 1072065,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr"
+			},
+			"role": "zig-package",
+			"sha256": "ef4e662c203a54614911208deeb3182ec94fd1961d8e56d6ae39cfbaf4bef99e"
+		},
+		{
+			"bytes": 1768272,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv"
+			},
+			"role": "zig-package",
+			"sha256": "e709ad07c94a7cd80aa18538d755383c143eacbb685f24bf77df74ce627f9304"
+		},
+		{
+			"bytes": 1820189,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAOgqbADacob-q2_DMQlmgaG4xKHRuW-6PJ4oJzMZ"
+			},
+			"role": "zig-package",
+			"sha256": "c46730d8fdc8d4262cdd13d05ac63672307ad445ccd0f725313cdcdc7695a07e"
+		},
+		{
+			"bytes": 771698,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI"
+			},
+			"role": "zig-package",
+			"sha256": "17877d346f7988651d6c62e45b2e3b05c86809a6442c5e34612374b2a9719a1c"
+		},
+		{
+			"bytes": 470696,
+			"executable": false,
+			"path": "zig-packages/N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG"
+			},
+			"role": "zig-package",
+			"sha256": "f5990151a0248e682957ecd53313c49c6581abe77cc277a974ef487115587869"
+		},
+		{
+			"bytes": 459925,
+			"executable": false,
+			"path": "zig-packages/aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa"
+			},
+			"role": "zig-package",
+			"sha256": "cbe70387fdec7ba9bdaea4c28f1ea4a09a771eec03fd8165bff1f9ae9f604daa"
+		},
+		{
+			"bytes": 460495,
+			"executable": false,
+			"path": "zig-packages/aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "aro-0.0.0-JSD1QvCRNwC2O1Jkop9TO6sXb1U1vhrH8FnYK1VdEMKn"
+			},
+			"role": "zig-package",
+			"sha256": "30c90107576c5bcc2afaa533b04f2c8c9f2e75e34fb8fb73520dd6114c50339f"
+		},
+		{
+			"bytes": 1860146,
+			"executable": false,
+			"path": "zig-packages/gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "gobject-0.3.2-Skun7LuIogBbEh-6WrLeEzMaRCnOMB3eOf__RaPYSMCZ"
+			},
+			"role": "zig-package",
+			"sha256": "0170fcd1fbb1a98d48cb8c9efbd4952fd32d1fb95a3691096fe4664d075d8d5f"
+		},
+		{
+			"bytes": 294696,
+			"executable": false,
+			"path": "zig-packages/libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "libxev-0.0.0-86vtc8QQFACz0sVc7U-VDiDIgH-XfBuEY5JpABLjHNpn"
+			},
+			"role": "zig-package",
+			"sha256": "d43afdf2dc0a1391398add7055792d902b29ed5894fc9c4d8b14b5a803edbda0"
+		},
+		{
+			"bytes": 92919,
+			"executable": false,
+			"path": "zig-packages/translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "translate_c-2.0.0-Q_BUWltOBwBYABF84EUL208pIFeUIwbBs29FmVBaafN5"
+			},
+			"role": "zig-package",
+			"sha256": "f54b4ab4ca4c48f42ecba86ba552957b49c032705bf1652f4bfc4ddc254c9b2c"
+		},
+		{
+			"bytes": 92911,
+			"executable": false,
+			"path": "zig-packages/translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx"
+			},
+			"role": "zig-package",
+			"sha256": "f32533c7ba31e4f9d00ee818dfa7e768f01c770adcf014015349ea59ed36800b"
+		},
+		{
+			"bytes": 982773,
+			"executable": false,
+			"path": "zig-packages/uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv"
+			},
+			"role": "zig-package",
+			"sha256": "416619f13abe89c786b7e9339ac7f2503540205b149bcdd79fde153c66023ecd"
+		},
+		{
+			"bytes": 982754,
+			"executable": false,
+			"path": "zig-packages/uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg"
+			},
+			"role": "zig-package",
+			"sha256": "3f9cd0ddf05de200781dafd2b5c90f8aab53db4c29f120a7cf8736b3cd27e50d"
+		},
+		{
+			"bytes": 170649,
+			"executable": false,
+			"path": "zig-packages/vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "vaxis-0.6.0-BWNV_LoTDQCQSGhvBbu_-fOf3I2P3TIiGaUzCDniO12E"
+			},
+			"role": "zig-package",
+			"sha256": "709254561b6f273ce976eb71b6caeda62e074ffecc4bd2fe2b393f7f1fb15c3a"
+		},
+		{
+			"bytes": 163532,
+			"executable": false,
+			"path": "zig-packages/vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "vaxis-0.6.0-BWNV_MafDAAEzkVUvrW9NFUqnnMUoeHqrs2mecnD6D7w"
+			},
+			"role": "zig-package",
+			"sha256": "5dbb8de8015d3f8a5339724cbe1475153f18d0acf9f56baee90cc978a6128322"
+		},
+		{
+			"bytes": 24368,
+			"executable": false,
+			"path": "zig-packages/wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "wayland-0.7.0-dev-lQa1klz9AQB87V0pMKMdm8JvyOx32XR9FxcWnw9wh6XZ"
+			},
+			"role": "zig-package",
+			"sha256": "13e5cb6255291a1ea26f7ff8c8b91dd40b1dfca2efa6f69cefbf0b95c2b92a57"
+		},
+		{
+			"bytes": 309270,
+			"executable": false,
+			"path": "zig-packages/z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "z2d-0.13.2-j5P_HkkVFAAtOSQPRTS7wbZLbYs7oETRn7nUKSUwDjM_"
+			},
+			"role": "zig-package",
+			"sha256": "065471f59bce7e0cca5437be7c64d03e0ae016b1e696087a1b004d3835ac9d3b"
+		},
+		{
+			"bytes": 7733,
+			"executable": false,
+			"path": "zig-packages/zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "zf-0.11.0-OIRy8XCRAAB6FiMwIrtD6FqlagnFwpI6YyOu7bXeYH5J"
+			},
+			"role": "zig-package",
+			"sha256": "2e9f3b7cd685b4036b15dabdcb592ac0dddd777d52269ce672552bebf9924b06"
+		},
+		{
+			"bytes": 10831,
+			"executable": false,
+			"path": "zig-packages/zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "zig_js-0.0.0-rjCAV7-GAADvMTBL7lPMuvDk7xgS9PCMIZWiOUXLZSlj"
+			},
+			"role": "zig-package",
+			"sha256": "0c14d3e3b9586c364cc20a20355cead34653ca06542792ff69a2aa20623ff308"
+		},
+		{
+			"bytes": 20855,
+			"executable": false,
+			"path": "zig-packages/zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "zig_objc-0.0.0-Ir_Sp_4tAQDXtPi51nW_jD9LOEzBvU9lofwO9Pzi6IB4"
+			},
+			"role": "zig-package",
+			"sha256": "2462feb63ea472fb1e8b5d4692b095fdd2333a35f95b0314e2ed99c1682f8d09"
+		},
+		{
+			"bytes": 219592,
+			"executable": false,
+			"path": "zig-packages/zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "zigimg-0.1.0-8_eo2ri_FwBqF5UYiggLz4IGjHJO_n9-B6gT9Ayqg8G4"
+			},
+			"role": "zig-package",
+			"sha256": "5e427099ae2f1a52592c947117b1abe25a6e17a26d78c260e21b86fdf46b418f"
+		},
+		{
+			"bytes": 223082,
+			"executable": false,
+			"path": "zig-packages/zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw.tar.gz",
+			"pin": {
+				"kind": "zig-hash",
+				"value": "zigimg-0.1.0-8_eo2sBLGACBebrhQZUwRliZNSUyDn6szp99eip_6-Rw"
+			},
+			"role": "zig-package",
+			"sha256": "4acc2cf01029244158d776dc1776e84f502117a3923905c2742115e0e53f7ba0"
+		}
+	],
+	"named": [
+		{
+			"name": "Xcode",
+			"sha256": null,
+			"version": "27.2 (27B52)",
+			"why": "Apple's license does not allow a copy to be passed on, and Apple serves it only to a signed-in developer; the build requires this exact build number."
+		},
+		{
+			"name": "bun",
+			"sha256": null,
+			"version": "1.4.5",
+			"why": "It runs the builder in this repository and compiles nothing into the app."
+		},
+		{
+			"name": "git",
+			"sha256": "ed6f5284033aa2aae6a58427c25ba3ab119947b40365627b24e5d51a4b70a1cd",
+			"version": "git version 2.54.0 (Apple Git-157)",
+			"why": "Part of macOS; the build checks its digest before and after."
+		},
+		{
+			"name": "macOS",
+			"sha256": null,
+			"version": "27.2.1 (26B131)",
+			"why": "The build runs on it; the build reads the linker, shell and system tools of the running system."
+		},
+		{
+			"name": "macOS SDK",
+			"sha256": null,
+			"version": "27.2 (26B118)",
+			"why": "It is part of the Xcode installation; the build requires this exact build number."
+		},
+		{
+			"name": "msgfmt",
+			"sha256": "f7d14d684c193497c08a3dcf6c89ef6d80a9cdf95d1e1e89dcdf0b10af9f2f37",
+			"version": "msgfmt (GNU gettext-tools) 1.0",
+			"why": "A Homebrew tool that loads libraries from its own installation; the build checks its digest before and after."
+		},
+		{
+			"name": "msgunfmt",
+			"sha256": "03c3ca2f799aca02b56adce816b48199dca3ef5947e23618e9dfe0fcd5b5b6b7",
+			"version": "msgunfmt (GNU gettext-tools) 1.0",
+			"why": "A Homebrew tool that loads libraries from its own installation; the build checks its digest before and after."
+		},
+		{
+			"name": "node",
+			"sha256": "d43ee9b814f9cfa96b87fb42325cedeecd7f16d4e3883f823dcf3f4073241cc9",
+			"version": "v26.14.0",
+			"why": "A Homebrew tool that loads libraries from its own installation; the build checks its digest before and after."
+		},
+		{
+			"name": "python3",
+			"sha256": "6cc907e4a022fefc843bcd93954eaf5a2cbfc77a095640bfadeeed96154190c5",
+			"version": "Python 3.15.2",
+			"why": "A Homebrew tool that loads libraries from its own installation; the build checks its digest before and after."
+		}
+	],
+	"release": "1.313",
+	"schema": 1
+}
