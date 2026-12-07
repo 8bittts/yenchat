@@ -17,6 +17,8 @@ import { join } from "node:path";
 import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
 import { loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
+	DROP_FILE,
+	type DropBuild,
 	dropTestProblem,
 	type FullBuild,
 	HOST_BUILD_FILE,
@@ -24,14 +26,24 @@ import {
 import type { Recorded, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import {
 	bundlePart,
+	dropFindings,
 	evaluate,
 	filesUnder,
+	hex,
+	type MenuEdit,
+	menuFindings,
 	PLIST_AUTHORITY,
+	plistControlFindings,
 	RECORD_FILE,
 	ROWS_FILE,
 	RUNS_FILE,
 	type Runs,
 	removePlistKey,
+	signatureFindings,
+	signaturePart,
+	testControlFindings,
+	unsettledFindings,
+	verdict,
 	withoutFile,
 	withScratchEdit,
 } from "../scripts/rebuild/58-host-exit";
@@ -47,6 +59,7 @@ import {
 } from "../scripts/rebuild/lib/host-exit";
 import {
 	type CodeItem,
+	causeMatches,
 	codeItems,
 	parseDisplay,
 	requirementForm,
@@ -271,6 +284,32 @@ describe("removing one Info.plist key fails the exit", () => {
 			expect(await child.exited).not.toBe(0);
 			expect(readFileSync(file, "utf8")).toBe("one\n");
 		}
+		// A run that waits without blocking has no `finally` to rely on: the
+		// handler itself restores the file.
+		const waiting = join(dir, "wait.ts");
+		writeFileSync(
+			waiting,
+			[
+				'import { writeFileSync } from "node:fs";',
+				`import { restoreOnSignal } from ${JSON.stringify(join(root, "scripts/rebuild/lib/scratch-restore.ts"))};`,
+				`const file = ${JSON.stringify(file)};`,
+				'restoreOnSignal(() => writeFileSync(file, "one\\n"));',
+				'writeFileSync(file, "two\\n");',
+				"await Bun.sleep(20_000);",
+			].join("\n"),
+		);
+		const child = Bun.spawn([process.execPath, waiting], {
+			stdout: "ignore",
+			stderr: "ignore",
+		});
+		const until = Date.now() + 10_000;
+		while (readFileSync(file, "utf8") !== "two\n") {
+			if (Date.now() > until) throw new Error("the waiting run never began");
+			await Bun.sleep(20);
+		}
+		child.kill("SIGTERM");
+		expect(await child.exited).toBe(143);
+		expect(readFileSync(file, "utf8")).toBe("one\n");
 	}, 30_000);
 });
 
@@ -389,6 +428,12 @@ describe("signature comparison", () => {
 		expect(signFindings(d, causes)).toContain(
 			"unexplained signature difference sig:#flags (host runtime,restrict, reference runtime)",
 		);
+		// The reference value binds too: the same host flags against another
+		// reference value are another change.
+		const bound = causes.find((c) => c.key === "sig:*#flags") as SignCause;
+		const diff = { key: "sig:#flags", host: "adhoc,runtime" };
+		expect(causeMatches(bound, { ...diff, reference: "runtime" })).toBe(true);
+		expect(causeMatches(bound, { ...diff, reference: "none" })).toBe(false);
 	});
 
 	test("a missing item, a stale cause, an empty cause and an entitlement glob fail", () => {
@@ -516,6 +561,172 @@ describe("matrix rows and the VT backend", () => {
 			coverage(row("c", { reference_evidence: "rebuild/rows/x.jsonl" })),
 		).toBe("reference-record");
 		expect(coverage(row("d"))).toBe("none");
+	});
+});
+
+describe("each row rule fails on the record it exists to refuse", () => {
+	test("a menu edit needs a passing receipt, the new title, an unchanged generated menu and engine, and a restored source", () => {
+		const menu = runs.menu_edit as MenuEdit;
+		expect(menuFindings(menu)).toEqual([]);
+		expect(menuFindings(undefined)).toEqual([`${RUNS_FILE}: no menu edit run`]);
+		const bad = (over: Partial<MenuEdit>) => menuFindings({ ...menu, ...over });
+		expect(
+			bad({ receipt: ["FAIL|tracked-build|ReleaseLocal build errors=1"] }),
+		).toEqual(["menu edit: no passing 54 receipt"]);
+		expect(bad({ nib_has_new_title: false })).toEqual([
+			"menu edit: the built nib lacks the new title",
+		]);
+		expect(bad({ generated_menu_unchanged: false })).toEqual([
+			"menu edit: the generated tree's main menu changed, so an overlay step ran",
+		]);
+		const engine = "menu edit: the engine artifact was not verified unchanged";
+		expect(bad({ engine_unchanged: false })).toEqual([engine]);
+		expect(bad({ engine_files_verified: 0 })).toEqual([engine]);
+		expect(bad({ restored: false })).toEqual([
+			"menu edit: the source was not restored",
+		]);
+	});
+
+	test("a source removal needs a fresh and an incremental build that pass without the file", () => {
+		const builds = json<{ builds: DropBuild[] }>(DROP_FILE).builds;
+		expect(dropFindings(builds)).toEqual([]);
+		expect(
+			dropFindings(builds.filter((b) => b.mode !== "incremental")),
+		).toEqual([`${DROP_FILE}: no incremental drop build`]);
+		const fresh = (over: Partial<DropBuild>) =>
+			dropFindings(
+				builds.map((b) => (b.mode === "fresh" ? { ...b, ...over } : b)),
+			);
+		const failed = `${DROP_FILE}: the fresh build still compiled ${builds[0]?.path} or failed`;
+		expect(fresh({ compiled_in: ["YEN"] })).toEqual([failed]);
+		expect(fresh({ marker: "** BUILD FAILED **" })).toEqual([failed]);
+		expect(fresh({ marker: null })).toEqual([failed]);
+	});
+
+	test("a path that is neither equal nor equal under a rule fails, and so does a kind with no path", () => {
+		const results = new Map([
+			["a", "equal"],
+			["b", "rule"],
+			["c", "difference"],
+		]);
+		expect(unsettledFindings(results, ["a", "b"], "Mach-O path")).toEqual([]);
+		expect(unsettledFindings(results, ["a", "c", "d"], "Mach-O path")).toEqual([
+			"c: neither equal nor equal under a rule",
+			"d: neither equal nor equal under a rule",
+		]);
+		expect(unsettledFindings(results, [], "Mach-O path")).toEqual([
+			"no Mach-O path recorded",
+		]);
+	});
+
+	test("a missing or empty signature record fails every signature row", () => {
+		const sig = runs.signatures as NonNullable<Runs["signatures"]>;
+		const causes = json<{ causes: SignCause[] }>(
+			"rebuild/tracked/signature-causes.json",
+		).causes;
+		expect(signatureFindings(sig, causes)).toEqual([]);
+		const none = signatureFindings(undefined, causes);
+		expect(none).toEqual([`${RUNS_FILE}: no signature record`]);
+		const empty = signatureFindings({ ...sig, host: [] }, causes);
+		expect(empty).toContain("signature record lists no code item");
+		for (const re of [/ent:/, /#requirement/, /#(identifier|team)|item:/]) {
+			expect(signaturePart(none, re)).toEqual(none);
+			expect(signaturePart(empty, re)).toContain(
+				"signature record lists no code item",
+			);
+		}
+		// A finding that names a key goes only to the row whose pattern names it.
+		const keyed = [
+			"unexplained signature difference ent:#k (host a, reference b)",
+		];
+		expect(signaturePart(keyed, /ent:/)).toEqual(keyed);
+		expect(signaturePart(keyed, /#requirement/)).toEqual([]);
+	});
+
+	test("the test-file control needs a recorded failure naming an admitted file that the replay still misses", () => {
+		const loaded = loadPlan(root);
+		const last = Math.max(...loaded.admission.map((a) => a.order));
+		const expected = expectedSwift(loaded.plan, last);
+		const build = json<{ builds: FullBuild[] }>(HOST_BUILD_FILE).builds.find(
+			(b) => b.configuration === "Debug" && b.action === "build-for-testing",
+		) as FullBuild;
+		const committed = new Map(Object.entries(build.compiled));
+		const c = runs.test_file as NonNullable<Runs["test_file"]>;
+		expect(testControlFindings(c, expected, committed)).toEqual([]);
+		expect(testControlFindings(undefined, expected, committed)).toEqual([
+			`${RUNS_FILE}: no test-file control run`,
+		]);
+		expect(
+			testControlFindings({ ...c, exit_lines: [] }, expected, committed),
+		).toEqual([
+			"test-file control: the recorded run did not fail naming the file",
+		]);
+		// A file no test target admits: the replay cannot miss it, and it is not a test file.
+		const other = "macos/Sources/App/main.swift";
+		expect(
+			testControlFindings(
+				{ ...c, file: other, exit_lines: [`x ${other}`] },
+				expected,
+				committed,
+			),
+		).toEqual([
+			"test-file control: the check passes the committed build without the file",
+			`test-file control: ${other} is not an admitted test file`,
+		]);
+		// A committed build that lacks an admitted test file fails on its own.
+		expect(
+			testControlFindings(c, expected, withoutFile(committed, c.file)),
+		).toContain(
+			`committed build: YENTests: ${c.file} is admitted but was not compiled`,
+		);
+	});
+
+	test("the plist-key control needs a recorded failure naming a key that the replay still misses, and a restored authority", () => {
+		const snap = json<Snapshot>("rebuild/tracked/bundle-snapshot.json");
+		const of = (l: Snapshot["host"]) =>
+			l.find((e) => e.path === "Contents/Info.plist")?.plist_keys ?? {};
+		const keys = { host: of(snap.host), reference: of(snap.reference) };
+		const recorded = json<{ differences: Recorded[] }>(
+			"rebuild/tracked/bundle-differences.json",
+		).differences;
+		const c = runs.plist_key as NonNullable<Runs["plist_key"]>;
+		expect(plistControlFindings(c, keys, recorded)).toEqual([]);
+		expect(plistControlFindings(undefined, keys, recorded)).toEqual([
+			`${RUNS_FILE}: no plist-key control run`,
+		]);
+		expect(
+			plistControlFindings({ ...c, exit_lines: [] }, keys, recorded),
+		).toEqual([
+			"plist-key control: the recorded run did not fail naming the key",
+		]);
+		expect(
+			plistControlFindings({ ...c, restored: false }, keys, recorded),
+		).toEqual(["plist-key control: the authority was not restored"]);
+		// A key neither bundle holds: removing it changes nothing, so the replay passes.
+		expect(
+			plistControlFindings(
+				{ ...c, key: "NoSuchKey", exit_lines: ["x #NoSuchKey"] },
+				keys,
+				recorded,
+			),
+		).toEqual([
+			"plist-key control: the check passes the committed snapshot without the key",
+		]);
+	});
+
+	test("a row with a finding is not proven, and it fails the run; an open row does not", () => {
+		const ok = hex("a", "r", { findings: [] });
+		const open = hex("b", "r", { findings: [], open_run: "run", who: "who" });
+		const bad = hex("c", "r", { findings: ["f"] });
+		expect([ok.status, open.status, bad.status]).toEqual([
+			"proven",
+			"open",
+			"open",
+		]);
+		expect(verdict([ok, open], 0)).toEqual({ ok: true, failing: [] });
+		expect(verdict([ok, bad], 0)).toEqual({ ok: false, failing: [bad] });
+		expect(verdict([ok], 1).ok).toBe(false);
+		expect(verdict([], 0).ok).toBe(false);
 	});
 });
 

@@ -235,7 +235,7 @@ export interface HexRow extends Row {
 	who: string | null;
 }
 
-function hex(
+export function hex(
 	key: string,
 	requirement: string,
 	fields: Partial<HexRow> & { findings: string[] },
@@ -258,29 +258,29 @@ function hex(
 
 const CHECK = "scripts/rebuild/58-host-exit.ts --check";
 
+/** What a recorded menu edit lacks to prove a build with no overlay step and no engine rebuild. */
+export function menuFindings(m: MenuEdit | undefined): string[] {
+	if (!m) return [`${RUNS_FILE}: no menu edit run`];
+	const findings: string[] = [];
+	if (
+		!m.receipt.some((l) => l.startsWith("RAN|tracked-build|ReleaseLocal build"))
+	)
+		findings.push("menu edit: no passing 54 receipt");
+	if (!m.nib_has_new_title)
+		findings.push("menu edit: the built nib lacks the new title");
+	if (!m.generated_menu_unchanged)
+		findings.push(
+			"menu edit: the generated tree's main menu changed, so an overlay step ran",
+		);
+	if (!m.engine_unchanged || m.engine_files_verified === 0)
+		findings.push("menu edit: the engine artifact was not verified unchanged");
+	if (!m.restored) findings.push("menu edit: the source was not restored");
+	return findings;
+}
+
 function menuRow(runs: Runs): HexRow {
 	const m = runs.menu_edit;
-	const findings: string[] = [];
-	if (!m) findings.push(`${RUNS_FILE}: no menu edit run`);
-	else {
-		if (
-			!m.receipt.some((l) =>
-				l.startsWith("RAN|tracked-build|ReleaseLocal build"),
-			)
-		)
-			findings.push("menu edit: no passing 54 receipt");
-		if (!m.nib_has_new_title)
-			findings.push("menu edit: the built nib lacks the new title");
-		if (!m.generated_menu_unchanged)
-			findings.push(
-				"menu edit: the generated tree's main menu changed, so an overlay step ran",
-			);
-		if (!m.engine_unchanged || m.engine_files_verified === 0)
-			findings.push(
-				"menu edit: the engine artifact was not verified unchanged",
-			);
-		if (!m.restored) findings.push("menu edit: the source was not restored");
-	}
+	const findings = menuFindings(m);
 	return hex(
 		"menu-edit-build",
 		"Make a visible menu edit in the tracked host, built without applying app overlays or rebuilding the engine.",
@@ -302,8 +302,8 @@ function menuRow(runs: Runs): HexRow {
 	);
 }
 
-function dropRow(root: string): HexRow {
-	const builds = readJson<{ builds: DropBuild[] }>(root, DROP_FILE).builds;
+/** A fresh and an incremental drop build must each succeed without compiling the dropped source. */
+export function dropFindings(builds: DropBuild[]): string[] {
 	const findings: string[] = [];
 	for (const mode of ["fresh", "incremental"]) {
 		const b = builds.find((x) => x.mode === mode);
@@ -313,6 +313,12 @@ function dropRow(root: string): HexRow {
 				`${DROP_FILE}: the ${mode} build still compiled ${b.path} or failed`,
 			);
 	}
+	return findings;
+}
+
+function dropRow(root: string): HexRow {
+	const builds = readJson<{ builds: DropBuild[] }>(root, DROP_FILE).builds;
+	const findings = dropFindings(builds);
 	return hex(
 		"source-removal-build",
 		"Remove a Swift source in the tracked host, built without applying app overlays or rebuilding the engine.",
@@ -371,6 +377,21 @@ const BUNDLE_PARTS: [string, RegExp][] = [
 	],
 ];
 
+/**
+ * Paths of one kind that the comparison leaves neither equal nor equal under
+ * a rule, and a kind with no path at all, so an empty list cannot pass.
+ */
+export function unsettledFindings(
+	results: Map<string, string>,
+	paths: string[],
+	what: string,
+): string[] {
+	if (paths.length === 0) return [`no ${what} recorded`];
+	return paths
+		.filter((p) => results.get(p) !== "equal" && results.get(p) !== "rule")
+		.map((p) => `${p}: neither equal nor equal under a rule`);
+}
+
 export function bundlePart(finding: string): string {
 	return (
 		BUNDLE_PARTS.find(([, re]) => re.test(finding))?.[0] ??
@@ -391,10 +412,6 @@ function bundleRows(root: string): HexRow[] {
 		p.includes("/Metadata.appintents/"),
 	);
 	const own = (id: string) => findings.filter((f) => bundlePart(f) === id);
-	const unsettled = (paths: string[]) =>
-		paths
-			.filter((p) => results.get(p) !== "equal" && results.get(p) !== "rule")
-			.map((p) => `${p}: neither equal nor equal under a rule`);
 	const records = [
 		SNAPSHOT_FILE,
 		DIFFERENCES_FILE,
@@ -402,8 +419,6 @@ function bundleRows(root: string): HexRow[] {
 		"rebuild/rows/host-bundle.jsonl",
 	];
 	const checks = [CHECK, "scripts/rebuild/57-host-bundle.ts --check"];
-	const empty = (list: string[], what: string) =>
-		list.length === 0 ? [`no ${what} recorded`] : [];
 	return [
 		hex("diff-info-plist", "Diff the two bundles' Info.plist keys.", {
 			findings: own("diff-info-plist"),
@@ -428,8 +443,7 @@ function bundleRows(root: string): HexRow[] {
 		hex("diff-app-intents", "Diff the two bundles' App Intents metadata.", {
 			findings: [
 				...own("diff-app-intents"),
-				...unsettled(intents),
-				...empty(intents, "App Intents path"),
+				...unsettledFindings(results, intents, "App Intents path"),
 			],
 			checks,
 			records,
@@ -438,8 +452,7 @@ function bundleRows(root: string): HexRow[] {
 		hex("diff-linked-libraries", "Diff the two bundles' linked libraries.", {
 			findings: [
 				...own("diff-linked-libraries"),
-				...unsettled(macho),
-				...empty(macho, "Mach-O path"),
+				...unsettledFindings(results, macho, "Mach-O path"),
 			],
 			checks: [...checks, "scripts/rebuild/56-tracked-ledger.ts --check"],
 			records: [
@@ -452,21 +465,37 @@ function bundleRows(root: string): HexRow[] {
 	];
 }
 
+/**
+ * Every finding of a signature record against its causes. A finding that
+ * names no difference key (no record, no code item, a bad cause) belongs to
+ * each signature row, so no row passes on a record that proves nothing.
+ */
+export function signatureFindings(
+	sig: Runs["signatures"],
+	causes: SignCause[],
+): string[] {
+	if (!sig) return [`${RUNS_FILE}: no signature record`];
+	const empty =
+		sig.host.length === 0 || sig.reference.length === 0
+			? ["signature record lists no code item"]
+			: [];
+	return [
+		...empty,
+		...signFindings(signDifferences(sig.host, sig.reference), causes),
+	];
+}
+
+/** The findings of one signature row: those its pattern names, and those that name no difference key. */
+export function signaturePart(all: string[], re: RegExp): string[] {
+	return all.filter((f) => re.test(f) || !/(sig|ent|item):/.test(f));
+}
+
 function signatureRows(root: string, runs: Runs): HexRow[] {
 	const sig = runs.signatures;
 	const causes = readJson<{ causes: SignCause[] }>(root, CAUSES_FILE).causes;
 	const diffs = sig ? signDifferences(sig.host, sig.reference) : [];
-	const all = sig
-		? signFindings(diffs, causes)
-		: [`${RUNS_FILE}: no signature record`];
-	const empty =
-		sig && (sig.host.length === 0 || sig.reference.length === 0)
-			? ["signature record lists no code item"]
-			: [];
-	const part = (re: RegExp) => [
-		...empty,
-		...all.filter((f) => re.test(f) || !/(sig|ent|item):/.test(f)),
-	];
+	const all = signatureFindings(sig, causes);
+	const part = (re: RegExp) => signaturePart(all, re);
 	const count = (re: RegExp) => diffs.filter((d) => re.test(d.key)).length;
 	const records = [RUNS_FILE, CAUSES_FILE];
 	const facts = (re: RegExp) => ({
@@ -504,29 +533,37 @@ function signatureRows(root: string, runs: Runs): HexRow[] {
 	];
 }
 
-function testControlRow(root: string, runs: Runs): HexRow {
-	const c = runs.test_file;
-	const expected = expectedTests(root);
-	const committed = testBuild(root);
+/**
+ * The committed test build must compile every admitted test file, and the
+ * recorded control must have failed naming an admitted test file that the
+ * check still misses when the committed build is replayed without it.
+ */
+export function testControlFindings(
+	c: TestControl | undefined,
+	expected: Map<string, string[]>,
+	committed: Map<string, string[]>,
+): string[] {
 	const findings = testListFindings(expected, committed).map(
 		(f) => `committed build: ${f}`,
 	);
-	if (!c) findings.push(`${RUNS_FILE}: no test-file control run`);
-	else {
-		if (!c.exit_lines.some((l) => l.includes(c.file)))
-			findings.push(
-				"test-file control: the recorded run did not fail naming the file",
-			);
-		const replay = testListFindings(expected, withoutFile(committed, c.file));
-		if (!replay.some((l) => l.includes(c.file)))
-			findings.push(
-				"test-file control: the check passes the committed build without the file",
-			);
-		if (!TEST_TARGETS.some((t) => (expected.get(t) ?? []).includes(c.file)))
-			findings.push(
-				`test-file control: ${c.file} is not an admitted test file`,
-			);
-	}
+	if (!c) return [...findings, `${RUNS_FILE}: no test-file control run`];
+	if (!c.exit_lines.some((l) => l.includes(c.file)))
+		findings.push(
+			"test-file control: the recorded run did not fail naming the file",
+		);
+	const replay = testListFindings(expected, withoutFile(committed, c.file));
+	if (!replay.some((l) => l.includes(c.file)))
+		findings.push(
+			"test-file control: the check passes the committed build without the file",
+		);
+	if (!TEST_TARGETS.some((t) => (expected.get(t) ?? []).includes(c.file)))
+		findings.push(`test-file control: ${c.file} is not an admitted test file`);
+	return findings;
+}
+
+function testControlRow(root: string, runs: Runs): HexRow {
+	const c = runs.test_file;
+	const findings = testControlFindings(c, expectedTests(root), testBuild(root));
 	return hex(
 		"control-test-file",
 		"Removing one test file from the target fails this exit.",
@@ -547,31 +584,45 @@ function testControlRow(root: string, runs: Runs): HexRow {
 	);
 }
 
-function plistControlRow(root: string, runs: Runs): HexRow {
-	const c = runs.plist_key;
-	const keys = snapshotPlist(root);
-	const recorded = recordedDifferences(root);
+/**
+ * The committed snapshot's Info.plist keys must match the reference's under
+ * the recorded differences, and the recorded control must have failed naming
+ * a key that the check still misses when the snapshot is replayed without it.
+ */
+export function plistControlFindings(
+	c: PlistControl | undefined,
+	keys: { host: Record<string, string>; reference: Record<string, string> },
+	recorded: Recorded[],
+): string[] {
 	const findings = plistFindings(keys.host, keys.reference, recorded).map(
 		(f) => `committed snapshot: ${f}`,
 	);
-	if (!c) findings.push(`${RUNS_FILE}: no plist-key control run`);
-	else {
-		if (!c.exit_lines.some((l) => l.includes(`#${c.key}`)))
-			findings.push(
-				"plist-key control: the recorded run did not fail naming the key",
-			);
-		if (!c.restored)
-			findings.push("plist-key control: the authority was not restored");
-		const { [c.key]: _gone, ...rest } = keys.host;
-		if (
-			!plistFindings(rest, keys.reference, recorded).some((l) =>
-				l.includes(`#${c.key}`),
-			)
+	if (!c) return [...findings, `${RUNS_FILE}: no plist-key control run`];
+	if (!c.exit_lines.some((l) => l.includes(`#${c.key}`)))
+		findings.push(
+			"plist-key control: the recorded run did not fail naming the key",
+		);
+	if (!c.restored)
+		findings.push("plist-key control: the authority was not restored");
+	const { [c.key]: _gone, ...rest } = keys.host;
+	if (
+		!plistFindings(rest, keys.reference, recorded).some((l) =>
+			l.includes(`#${c.key}`),
 		)
-			findings.push(
-				"plist-key control: the check passes the committed snapshot without the key",
-			);
-	}
+	)
+		findings.push(
+			"plist-key control: the check passes the committed snapshot without the key",
+		);
+	return findings;
+}
+
+function plistControlRow(root: string, runs: Runs): HexRow {
+	const c = runs.plist_key;
+	const findings = plistControlFindings(
+		c,
+		snapshotPlist(root),
+		recordedDifferences(root),
+	);
 	return hex(
 		"control-plist-key",
 		"Removing one Info.plist key fails this exit.",
@@ -971,6 +1022,18 @@ function summary(rows: HexRow[], failing: number): string {
 	return `rows=${rows.length} proven=${proven} open=${rows.length - proven} failing=${failing}`;
 }
 
+/** The run passes only with rows, no row with a finding and no stale output; an open row is not a failure. */
+export function verdict(
+	rows: HexRow[],
+	stale: number,
+): { ok: boolean; failing: HexRow[] } {
+	const failing = rows.filter((r) => r.findings.length > 0);
+	return {
+		ok: failing.length === 0 && stale === 0 && rows.length > 0,
+		failing,
+	};
+}
+
 function checkOrWrite(rows: HexRow[], record: Record<string, unknown>): void {
 	const outputs: [string, string][] = [
 		[ROWS_FILE, canonicalJsonl(rows)],
@@ -978,12 +1041,11 @@ function checkOrWrite(rows: HexRow[], record: Record<string, unknown>): void {
 	];
 	const check = process.argv.includes("--check");
 	const stale = check ? staleOutputs(outputs) : [];
-	const failing = rows.filter((r) => r.findings.length > 0);
+	const { ok, failing } = verdict(rows, stale.length);
 	for (const r of failing)
 		for (const f of r.findings) console.log(`FAIL|host-exit|${r.id}|${f}`);
 	for (const [p] of stale) console.log(`FAIL|host-exit|${p}|stale`);
 	if (!check) for (const [p, t] of outputs) writeChecked(p, t);
-	const ok = failing.length === 0 && stale.length === 0 && rows.length > 0;
 	const tail = check ? ` stale=${stale.length}` : "";
 	console.log(
 		`${ok ? "RAN" : "FAIL"}|host-exit|${summary(rows, failing.length)}${tail}`,
