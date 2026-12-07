@@ -269,6 +269,14 @@ describe("a record of another release or candidate than the pins is refused", ()
 });
 
 describe("a record of another plan, or one that did not finish, is refused", () => {
+	test("another record kind", () => {
+		const r = record();
+		(r as { kind: string }).kind = "session-survival";
+		expectOnly(
+			findings(r),
+			/the record's kind is session-survival, not guest-cli$/,
+		);
+	});
 	test("another plan digest", () => {
 		const r = record();
 		r.plan_sha256 = D(8);
