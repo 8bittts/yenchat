@@ -1,0 +1,136 @@
+// Authored dispositions for the path-dependent gates the generated-tree
+// scanner does not list (`_docs/16-rebuild.md` → Build responsibilities):
+// each predicate on an overlay source path, and each predicate on a
+// generated-tree path that `gate-predicates.ts` cannot resolve because the
+// path arrives as a function argument. A scanned site with no rule, and a
+// rule that matches no site, fail the generator. A line that also tests a
+// generated-tree path keeps its `GTP` row and needs no rule here.
+
+export type Behavior =
+	| "absence-required"
+	| "fails"
+	| "fails-unless-opt-out"
+	| "guarded"
+	| "not-a-gate"
+	| "passes"
+	| "records"
+	| "reports"
+	| "skips-recorded";
+
+export interface GateRule {
+	file: string;
+	/** A substring of the normalized predicate line. */
+	match: string;
+	behavior: Behavior;
+	/** For `guarded`: the check that fails in its place, as `file: anchor`. */
+	guard?: string;
+	reason: string;
+}
+
+/** An authored site: a predicate a scanner cannot find, with the path it tests. */
+export interface ExtraSite extends GateRule {
+	path: string;
+}
+
+export const OVERLAY_RULES: GateRule[] = [
+	{
+		file: "scripts/04-verify-branding.sh",
+		match: '[ ! -f "$APPLE_SCRIPT_OVERLAY_SDEF" ] && add_issue',
+		behavior: "fails",
+		reason: "Adds an issue, and the branding gate exits 1 on any issue.",
+	},
+	{
+		file: "scripts/41-lint-swift-view-modifiers.sh",
+		match: 'if [ ! -d "$SCAN_DIR" ]; then',
+		behavior: "fails",
+		reason: "Exits 1 when the overlay sources are absent.",
+	},
+	{
+		file: "scripts/lib/build-release-phases/04-build.sh",
+		match: 'if [ ! -f "$keybind_file" ]; then',
+		behavior: "reports",
+		reason:
+			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce; the default mode is report.",
+	},
+	{
+		file: "scripts/lib/build-release-phases/04-build.sh",
+		match: 'if [ ! -f "$details_file" ]; then',
+		behavior: "reports",
+		reason:
+			"Records a finding that fails only when YEN_APP_INTENTS_GATE_MODE=enforce; the default mode is report.",
+	},
+	...[
+		"SETTINGS_DEEPLINK_TEST",
+		"SETTINGS_PANE_TEST",
+		"SETTINGS_SHORTCUTS_CATALOG_TEST",
+		"COMMAND_PALETTE_PRESENTATION_TEST",
+		"COMMAND_PALETTE_JUMP_TARGETS_TEST",
+		"COMMAND_PALETTE_EDGE_CASES_TEST",
+	].map(
+		(name): GateRule => ({
+			file: "scripts/lib/component-xcode-regression.sh",
+			match: `[ -f "$${name}" ]`,
+			behavior: "guarded",
+			guard:
+				'scripts/lib/component-xcode-regression.sh: fail "Missing macOS regression test:',
+			reason:
+				"Runs the Xcode slice only when every test source exists; the loop above fails on each missing one.",
+		}),
+	),
+	{
+		file: "scripts/lib/overlay-phases/06-copy.sh",
+		match: 'if [ -f "$INTENT_PERMISSION_OVERLAY" ]; then',
+		behavior: "guarded",
+		guard:
+			'scripts/04-verify-branding.sh: grep -q "enum IntentPermissionScope"',
+		reason:
+			"Copies the permission helper only when it exists; the branding gate fails when the generated copy lacks its scope enum.",
+	},
+	{
+		file: "scripts/lib/overlay-verification.sh",
+		match: 'if [ ! -f "overlays/macos/YEN.sdef" ]; then',
+		behavior: "fails",
+		reason: "Exits 1.",
+	},
+	{
+		file: "scripts/manual/26-sync-theme-catalog.sh",
+		match: 'if [ ! -f "$SETTINGS_THEME_CATALOG_PATH" ]; then',
+		behavior: "fails",
+		reason: "Exits 1.",
+	},
+];
+
+const APP = "yen-terminal/ghostty/zig-out/YEN.app";
+
+export const EXTRA_SITES: ExtraSite[] = [
+	{
+		file: "scripts/13-scan-artifact-fingerprints.sh",
+		match: '[ -d "$locale_root" ] || return 0',
+		path: `${APP}/Contents/Resources/locale`,
+		behavior: "guarded",
+		guard:
+			'scripts/lib/bundle-resource-phases/06-locales.sh: if [ "$LOCALE_CATALOG_COUNT" -eq 0 ]; then',
+		reason:
+			"The fingerprint scan skips the catalogs without a word when the folder is absent; only the bundle phase that rebrands them fails on an empty set.",
+	},
+	{
+		file: "scripts/13-scan-artifact-fingerprints.sh",
+		match: '[ -f "$code_resources" ] || return 0',
+		path: `${APP}/Contents/_CodeSignature/CodeResources`,
+		behavior: "guarded",
+		guard:
+			'scripts/05-detect-failures.sh: codesign --verify --deep --strict "$BUILT_APP"',
+		reason:
+			"Scans signature metadata only when it exists; the post-build gate fails an app whose signature does not verify.",
+	},
+	{
+		file: "scripts/lib/bundle-resource-phases/01-themes.sh",
+		match: '[ -d "$base" ] || continue',
+		path: "yen-terminal/ghostty/zig-out/share/yen/themes",
+		behavior: "guarded",
+		guard:
+			'scripts/lib/bundle-resource-phases/01-themes.sh: if [ -s "$MANIFEST_MISSING_FILE" ]; then',
+		reason:
+			"Skips an absent theme source folder; a curated theme found in neither folder fails the phase.",
+	},
+];
