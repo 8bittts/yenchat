@@ -17,6 +17,8 @@ import {
 	NOTICE_PATH,
 	provenanceLines,
 	readManifest,
+	resourceNoticeIssues,
+	thirdPartyResourceFiles,
 } from "../scripts/lib/third-party-components";
 
 // MIT and Apache-2.0 require their notice in every copy of the software, so
@@ -137,8 +139,14 @@ describe("engine and framework components", () => {
 		expect(engineKeys.size).toBeGreaterThan(30);
 		expect([...engineKeys].filter((key) => !listed.has(key))).toEqual([]);
 
+		const resourceKeys = new Set(
+			manifest.bundled
+				.filter((component) => component.source.resource)
+				.map((component) => component.key),
+		);
 		const notEngine = [...listed].filter(
-			(key) => key !== "sparkle" && !engineKeys.has(key),
+			(key) =>
+				key !== "sparkle" && !resourceKeys.has(key) && !engineKeys.has(key),
 		);
 		expect(notEngine).toEqual([]);
 		for (const target of Object.values(manifest.coveredBy)) {
@@ -161,6 +169,22 @@ describe("engine and framework components", () => {
 			"Mozilla Public License Version 2.0",
 		];
 		expect(required.filter((line) => !text.includes(line))).toEqual([]);
+	});
+
+	// tests/211-third-party-resource-files.test.ts proves how the scan finds these files.
+	test("every third-party file in the engine's resource tree has a license, pinned to its digest", () => {
+		const found = thirdPartyResourceFiles(repoRoot);
+		// Floor against a scan that reads nothing: bash-preexec.sh names its own project.
+		expect(found.map((file) => file.path)).toContain(
+			"src/shell-integration/bash/bash-preexec.sh",
+		);
+		expect(resourceNoticeIssues(repoRoot, manifest)).toEqual([]);
+
+		// The license bash-preexec 0.7.0 publishes in its LICENSE.md.
+		const text = readFileSync(join(repoRoot, NOTICE_PATH), "utf8");
+		expect(text).toContain(
+			"Copyright (c) 2017 Ryan Caloras and contributors (see https://github.com/rcaloras/bash-preexec)",
+		);
 	});
 });
 

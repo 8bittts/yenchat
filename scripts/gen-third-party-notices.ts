@@ -20,6 +20,7 @@ import {
 	NOTICE_PATH,
 	provenanceLines,
 	readManifest,
+	resourceNoticeIssues,
 	spmPin,
 	zonArchiveUrl,
 } from "./lib/third-party-components";
@@ -119,6 +120,14 @@ async function section(component: BundledComponent): Promise<string> {
 
 async function main(): Promise<void> {
 	const manifest = readManifest(repoRoot);
+	const issues = resourceNoticeIssues(repoRoot, manifest);
+	if (issues.length > 0) {
+		for (const issue of issues) console.error(`[notices] ${issue}`);
+		console.error(
+			`[notices] refused to write ${NOTICE_PATH}: ${issues.length} third-party resource file issue(s)`,
+		);
+		process.exit(1);
+	}
 	const sections: string[] = [];
 	for (const component of manifest.bundled) {
 		sections.push(await section(component));
