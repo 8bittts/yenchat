@@ -368,11 +368,17 @@ describe("the judgments", () => {
 		const rows = allExitRows(real).filter((r) => r.record === VTC_ROWS);
 		expect(rows.map((r) => r.input).sort()).toEqual(open);
 		// A difference the replay shows waits for the operator; a change no stream exercises yet waits for an agent's run.
+		// A fail is not met, and only a fail.
 		for (const r of rows) {
-			expect(r.state).toBe("pending");
+			const status = real.vtc.find((v) => v.id === r.input)?.status;
+			expect(r.state).toBe(status === "fail" ? "not-met" : "pending");
 			expect(r.who).toBe(named.has(r.input) ? "operator" : "agent");
 		}
-		const unnamed = open.find((id) => !named.has(id)) as string;
+		const unnamed = open.find(
+			(id) =>
+				!named.has(id) &&
+				real.vtc.find((v) => v.id === id)?.status === "pending",
+		) as string;
 		const failed = real.vtc.map((r) =>
 			r.id === unnamed ? { ...r, status: "fail" } : r,
 		);
@@ -388,6 +394,36 @@ describe("the judgments", () => {
 		expect(
 			stateOfInput({ ...real, vtc: pass("source-inspected") }, unnamed),
 		).toBe("pending");
+	});
+
+	test("an open upstream row whose fixture ran says so and quotes its result, not a run to do", () => {
+		const id = "VTC-c83edf15b4db";
+		const ran = real.vtc.map((r) =>
+			r.id === id
+				? {
+						...r,
+						status: "pending",
+						evidence: "executed",
+						candidate_evidence: "rebuild/replay/run.json (stream s)",
+						result: "Both cores ignore it.",
+					}
+				: r,
+		);
+		const row = allExitRows({ ...real, vtc: ran }).find((r) => r.input === id);
+		expect(row?.state).toBe("pending");
+		expect(row?.needs).toBe(
+			"The row's fixture ran on both sides and did not settle the row. Both cores ignore it.",
+		);
+		const unran = real.vtc.map((r) =>
+			r.id === id
+				? { ...r, evidence: "source-inspected", candidate_evidence: null }
+				: r,
+		);
+		expect(
+			allExitRows({ ...real, vtc: unran }).find((r) => r.input === id)?.needs,
+		).toMatch(
+			/^The engine pin holds this upstream change, its row is open and no replay cause names it: a run of the row's fixture on both sides\./,
+		);
 	});
 
 	test("an upstream row the replay names and the set does not hold is pending as missing", () => {
