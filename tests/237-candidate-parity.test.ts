@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
+import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	builtFromTar,
@@ -152,6 +153,84 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 		).toThrow(/no such tar/);
 		expect(existsSync(join(temp, "missing-scratch", "built-app.tgz"))).toBe(
 			false,
+		);
+	});
+});
+
+describe("the reply probes take the candidate's tar", () => {
+	function run(
+		probe: string,
+		built: string,
+	): { status: number | null; stderr: string } {
+		// No `--ssh` target: every mode stops on its arguments, before any host.
+		return spawnSync(
+			process.execPath,
+			[
+				join(ROOT, "scripts/rebuild/28-guest-run.ts"),
+				"--forbid",
+				"fixtureuser,fixturehost",
+				"--run-id",
+				"t-candidate-flag",
+				"--built",
+				built,
+				"--probe",
+				probe,
+			],
+			{
+				encoding: "utf8",
+				env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+			},
+		);
+	}
+
+	test("a reply probe accepts --built, and a mode that installs the release still refuses it", () => {
+		const tar = join(temp, "flag.tar");
+		writeFileSync(tar, "");
+		for (const probe of ["app-replies-off", "app-replies-on", "app-home"]) {
+			const result = run(probe, tar);
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).not.toContain("--built applies");
+			expect(result.stderr).toContain("--ssh must be");
+		}
+		const control = run("control", tar);
+		expect(control.stderr).toContain("--built applies to an app probe only");
+	});
+
+	test("a reply record that names the candidate it ran is not a reference record of 96", () => {
+		const root = join(temp, "replies-root");
+		const dir = join(root, "rebuild/guest/probes");
+		mkdirSync(dir, { recursive: true });
+		const release = {
+			id: "x-off",
+			probe: "app-replies-off",
+			app: { source: "release" },
+		};
+		const candidate = {
+			id: "cp-off",
+			probe: "app-replies-off",
+			app: { source: "built" },
+			built: {
+				candidate: {
+					commit: "a".repeat(40),
+					manifest_sha256: "b".repeat(64),
+					tar_sha256: "c".repeat(64),
+				},
+			},
+		};
+		writeFileSync(join(dir, "x-off.json"), JSON.stringify(release));
+		writeFileSync(join(dir, "cp-off.json"), JSON.stringify(candidate));
+		const records = readRecords(root);
+		expect(records.off?.path).toBe("rebuild/guest/probes/x-off.json");
+		expect(records.problems.join("\n")).not.toContain(
+			"app-replies-off records",
+		);
+		// A built record that names no candidate still counts, and fails as no release.
+		writeFileSync(
+			join(dir, "cp-off.json"),
+			JSON.stringify({ ...candidate, built: {} }),
+		);
+		expect(readRecords(root).problems).toContain(
+			"2 committed app-replies-off records, not 1",
 		);
 	});
 });
