@@ -19,6 +19,7 @@ import {
 	sha256,
 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
+import { absentBranch, branchFinding } from "./lib/duty-branch";
 import { EXTRA_SITES, OVERLAY_RULES } from "./lib/duty-gate-rules";
 import {
 	effectOf,
@@ -127,6 +128,36 @@ function readerRows(root: string, predicateFiles: Set<string>): Row[] {
 	return out;
 }
 
+/**
+ * Fatal findings for the executed proofs: a predicate that answers the same
+ * with its path present and removed, and a `fails` row whose branch for the
+ * removed path holds no failure.
+ */
+export function proofFindings(
+	inputs: PdgInput[],
+	proofs: Map<string, Proof>,
+	read: (file: string) => string | null,
+): string[] {
+	const out: string[] = [];
+	for (const input of inputs) {
+		const p = proofs.get(input.key);
+		if (!p) continue;
+		if (p.present === p.absent) {
+			out.push(
+				`${input.key}|proof|the predicate answers ${p.present} with its path present and removed`,
+			);
+			continue;
+		}
+		if (effectOf(input.behavior) !== "fails") continue;
+		const lines = (read(input.file) ?? "").split("\n");
+		const f = branchFinding(
+			absentBranch(lines, input.line - 1, input.predicate, p.absent),
+		);
+		if (f) out.push(`${input.key}|branch|${f}`);
+	}
+	return out;
+}
+
 function rowFinding(effect: string, input: PdgInput): string | null {
 	if (effect !== "passes") return null;
 	return input.behavior === "reports"
@@ -207,11 +238,7 @@ export function build(root: string): {
 				path: i.paths[0] as string,
 			})),
 	);
-	for (const [key, p] of proofs)
-		if (p.present === p.absent)
-			fatal.push(
-				`${key}|proof|the predicate answers ${p.present} with its path present and removed`,
-			);
+	fatal.push(...proofFindings(inputs, proofs, read));
 	const testFiles = git(["ls-files", "tests/"], root)
 		.split("\n")
 		.filter((f) => /\.(test|policy|prod)\.tsx?$/.test(f));
