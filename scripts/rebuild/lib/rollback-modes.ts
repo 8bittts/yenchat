@@ -54,12 +54,11 @@ function sparkleKey(): string {
 
 export function collectMode(): void {
 	const dir = realpathSync(needArg("--collect"));
-	const root = realpathSync(needArg("--root"));
 	const pins = archivePins();
 	const ref = referenceFacts();
 	collect(dir, pins, {
 		inputs: argValue("--inputs") ?? null,
-		zigCache: join(root, "zmx/zig-global-cache"),
+		zigCache: realpathSync(needArg("--zig-cache")),
 		zig: zigDir(),
 		scratch: realpathSync(needArg("--scratch")),
 		urls: {

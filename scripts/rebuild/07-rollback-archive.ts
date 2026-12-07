@@ -3,8 +3,9 @@
 // Rollback archive).
 //
 // Usage:
-//   bun scripts/rebuild/07-rollback-archive.ts --collect <empty dir> --root <networked root> --scratch <empty dir> [--inputs <dir>]
-//     Fills the archive and writes rebuild/build/rollback/archive.json.
+//   bun scripts/rebuild/07-rollback-archive.ts --collect <empty dir> --zig-cache <dir> --scratch <empty dir> [--inputs <dir>]
+//     Fills the archive and writes rebuild/build/rollback/archive.json. The Zig
+//     cache holds the pinned packages; each must hash to its pinned name.
 //   bun scripts/rebuild/07-rollback-archive.ts --verify <archive dir>
 //     Checks an archive against the committed manifest.
 //   bun scripts/rebuild/07-rollback-archive.ts --build --archive <dir> --work <dir> --name <letter>

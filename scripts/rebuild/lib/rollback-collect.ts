@@ -1,8 +1,8 @@
 // Fill a new rollback archive (`07-rollback-archive.ts --collect`). Each item
-// comes from this repository, from the networked reference root
-// (`24-clean-root.ts`), whose Zig caches hold the packages Zig accepted by
-// their pinned hash, or from the URL the repository pins, and is accepted only
-// by its pin. The manifest is written last, from the bytes on disk.
+// comes from this repository, from a Zig cache, from the installed Zig, or from
+// the URL the repository pins, and is accepted only by its pin. A Zig package
+// may come from any cache, because Zig computes its hash from the content. The
+// manifest is written last, from the bytes on disk.
 
 import {
 	chmodSync,
@@ -33,7 +33,7 @@ const VENDOR_DIR = "yen-terminal/customizations/vendor";
 export interface CollectFrom {
 	/** A folder that may hold engine.tar.gz and zmx.tar.gz; a missing one is downloaded. */
 	inputs: string | null;
-	/** The zmx Zig cache of a networked reference root: every package of the engine and zmx. */
+	/** A Zig global cache that holds exactly the packages of the engine and zmx. */
 	zigCache: string;
 	/** The folder of the Zig installation that reports the pinned version. */
 	zig: string;
@@ -144,7 +144,7 @@ function collectSwift(dir: string, pins: ArchivePins, from: CollectFrom): void {
 	accept(dir, PATHS.swiftArtifact, checksum, null, from.sparkle.artifact);
 }
 
-/** The packages of the networked root, which must be exactly the pinned ones. */
+/** The packages of the cache, which must be exactly the pinned ones, each with the hash Zig computes. */
 function collectZigPackages(
 	dir: string,
 	pins: ArchivePins,
