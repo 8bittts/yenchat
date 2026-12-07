@@ -1,5 +1,6 @@
 # Dispositions for upstream surface additions (_docs/16-rebuild.md -> Upstream tracking for the tracked host).
 # One line per item that scripts/rebuild/36-upstream-surface.ts reports as added between two revisions:
 # kind (config-key, keybind-action, action-tag, cli-action, app-function, vt-function), name,
-# decision (adopt, opt-out, not-applicable) and reason. An opt-out is the operator's answer and also needs
-# its row in _docs/04-security.md -> Ghostty Feature Baseline.
+# decision (adopt, opt-out, not-applicable, pending) and reason. An opt-out is the operator's answer and also needs
+# its row in _docs/04-security.md -> Ghostty Feature Baseline. Pending records that the operator was asked and
+# deferred; it also needs its _docs/todos.md item, and the next run asks again.

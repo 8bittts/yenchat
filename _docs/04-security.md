@@ -143,6 +143,7 @@ The mirror delivers an upstream feature with no work unless a whole-file overlay
 Each `/update-yen` vendor audit therefore gives every upstream addition one disposition: inherited, adopted, pending, opted out or not applicable (`.agents/skills/update-yen/references/vendor-audit.md` → Layer 4).
 The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release.
 `verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions, their dispositions and the features put to the operator; whether the list is complete is a manual review.
+It also fails a Ghostty audit without the two tracked-host receipts: `35-inherited-bump.ts` needs a disposition for each changed inherited upstream file, and `36-upstream-surface.ts` needs one for each added config key, keybind action, action tag, CLI action and exported function ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 The audit asks the operator, during the run, to adopt or opt out of each addition YEN lacks, hides or changes.
 A pending adoption or an open decision is an item in [todos.md](todos.md), and the next run asks an open decision again.
 An opt-out is the operator's answer and a row below.

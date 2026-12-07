@@ -221,21 +221,27 @@ fi
 #   RAN|upstream-inherited-bump|from=<12> to=<12> changed=<n> renamed=<n> removed=<n> added=<n> retired=<n> disposed=<n> findings=0
 #   RAN|upstream-surface-bump|from=<12> to=<12> added=<n> removed=<n> changed=<n> disposed=<n> findings=0
 #
-# `to` must be the pin in yen-terminal/.ghostty-baseline and differ from
-# `from`, and every reported change must be disposed.
+# `to` must be the pin in yen-terminal/.ghostty-baseline. `from` must be the
+# revision rebuild/host/inherited-files.tsv pins and differ from `to`: a check
+# run from any later revision reports fewer changes than the host has to
+# absorb. Every reported change must be disposed.
+tracked_manifest="${REPO_ROOT}/rebuild/host/inherited-files.tsv"
+
 receipt_field() {
     printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9a-f][0-9a-f]*\).*/\1/p" | head -1
 }
 
 check_upstream_receipt() {
-    local name="$1" sum_keys="$2" line pin to from key total disposed
+    local name="$1" sum_keys="$2" line pin tracked to from key total disposed
     line=$(grep -F "RAN|${name}|" "$audit_log" 2>/dev/null | tail -1 || true)
     if [ -z "$line" ]; then
         note_error "no RAN|${name}| receipt; run the ${name} check against the new pin and append its last line"
         return
     fi
-    line=" ${line#*RAN|${name}|}"
-    pin=$(sed -n 's/^upstream_commit=\([0-9a-f]\{12\}\).*/\1/p' "$baseline_file" 2>/dev/null | head -1)
+    line=" ${line#*RAN|"${name}"|}"
+    # A missing file must reach the named error below, not end the script
+    # through pipefail with no message.
+    pin=$(sed -n 's/^upstream_commit=\([0-9a-f]\{12\}\).*/\1/p' "$baseline_file" 2>/dev/null | head -1 || true)
     to=$(receipt_field "$line" to)
     from=$(receipt_field "$line" from)
     if [ "$(receipt_field "$line" findings)" != "0" ]; then
@@ -246,7 +252,16 @@ check_upstream_receipt() {
         note_error "${name} receipt is for to=${to:-none}, not the baseline pin ${pin:-none}"
         return
     fi
-    if [ "${#from}" -ne 12 ] || [ "$from" = "$to" ]; then
+    tracked=$(sed -n 's/^# revision=\([0-9a-f]\{12\}\)[0-9a-f]*$/\1/p' "$tracked_manifest" 2>/dev/null | head -1 || true)
+    if [ -z "$tracked" ]; then
+        note_error "${name}: rebuild/host/inherited-files.tsv names no '# revision=', so the tracked revision is unknown"
+        return
+    fi
+    if [ "$from" != "$tracked" ]; then
+        note_error "${name} receipt starts at from=${from:-none}, not the tracked revision ${tracked}"
+        return
+    fi
+    if [ "$from" = "$to" ]; then
         note_error "${name} receipt has no earlier from= revision"
         return
     fi

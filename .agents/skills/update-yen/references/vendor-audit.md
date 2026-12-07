@@ -141,9 +141,11 @@ bun scripts/rebuild/36-upstream-surface.ts --ghostty-repo "$CLONE" --to "$NEW"
 
 1. Inherited files. Read the upstream diff of each `CHANGE|` line and complete its `TEMPLATE|` line in `rebuild/host/inherited-dispositions.tsv`: `take`, `adapt` or `skip`, the reviewer role and a reason. A skip drops an upstream fix, so it needs the operator.
 2. Surface additions. Each `ADDED|` line is an upstream addition: put it to the operator with the questions above, and record the answer in `rebuild/host/surface-dispositions.tsv` as `adopt`, `opt-out`, `not-applicable` or `pending` (decide later), with a reason. An opt-out also gets its Ghostty Feature Baseline row, and a pending answer its `_docs/todos.md` item.
-3. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
+3. Removals and changed defaults. Each `REMOVED|` and `CHANGED|` line needs no disposition; read it as Layer 4 evidence for a removed feature or a changed default.
+4. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
 
-`verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
+Never pass `--from`: both checks start at the revision `rebuild/host/inherited-files.tsv` pins.
+`verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `from=` other than that revision, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
 Delete the clone after the audit.
 
 End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, `asked` is the number of features put to the operator in this run, and `vt` is the newest `libghostty-vt` release read:

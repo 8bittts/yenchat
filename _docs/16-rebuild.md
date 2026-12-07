@@ -923,8 +923,9 @@ With `--to <rev>` the script diffs the two revisions and fails unless each addit
 
 The maintainer running `/update-yen` fills both disposition files during the Layer 4 vendor audit and asks the operator about each surface addition.
 A `take` or `adapt` may be the maintainer's decision; a `skip` is the operator's, and the check refuses a skip whose reviewer is not `operator`.
-`verify-audit-layers.sh` fails a Ghostty audit unless the audit log carries both `RAN|upstream-inherited-bump|` and `RAN|upstream-surface-bump|` for the new baseline pin, with `findings=0` and as many dispositions as changes.
-After a bump lands, regenerate `34` and `36` at the new pin, so the next bump diffs from it.
+`verify-audit-layers.sh` fails a Ghostty audit unless the audit log carries both `RAN|upstream-inherited-bump|` and `RAN|upstream-surface-bump|`, each from the revision the manifest pins to the new baseline pin, with `findings=0` and as many dispositions as changes.
+A receipt that starts at a later revision fails, because it reports fewer changes than the host has to absorb.
+Both checks start at the engine pin of `rebuild/reference.json`, which `34` and `36` read, so dispositions accumulate: a later bump needs a new line only for what upstream changed again.
 
 ### Admission order
 
