@@ -35,6 +35,7 @@ import {
 	bundleManifest,
 	CANDIDATE_RECORD,
 } from "../scripts/rebuild/lib/candidate-root-build";
+import { readShellProbes } from "../scripts/rebuild/lib/guest-backing";
 import {
 	builtFromTar,
 	FIX_LITERALS,
@@ -523,5 +524,72 @@ describe("the guest comparison holds only for finished candidate probes with sho
 			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/gs-app-home.json",
 			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/sg-built-home.json",
 		]);
+	});
+});
+
+describe("the shell probes take the candidate's tar, and the release readers keep their counts", () => {
+	function run(probe: string, built: string): string {
+		return spawnSync(
+			process.execPath,
+			[
+				join(ROOT, "scripts/rebuild/28-guest-run.ts"),
+				"--forbid",
+				"fixtureuser,fixturehost",
+				"--run-id",
+				"t-candidate-shell",
+				"--built",
+				built,
+				"--probe",
+				probe,
+			],
+			{
+				encoding: "utf8",
+				env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+			},
+		).stderr;
+	}
+
+	test("a shell probe accepts the candidate's tar and refuses a work folder", () => {
+		const tar = join(temp, "shell-flag.tar");
+		writeFileSync(tar, "");
+		for (const probe of ["app-shell-off", "app-shell-on"]) {
+			const stderr = run(probe, tar);
+			expect(stderr).not.toContain("--built applies");
+			expect(stderr).toContain("--ssh must be");
+			expect(run(probe, join(temp, "no-work"))).toContain(
+				"--built applies to an app probe only",
+			);
+		}
+	});
+
+	test("a built shell record beside the two release records changes no count of 29's reader", () => {
+		const root = join(temp, "shell-root");
+		const dir = join(root, "rebuild/guest/probes");
+		mkdirSync(dir, { recursive: true });
+		const release = (id: string, probe: string) => ({
+			id,
+			probe,
+			app: { source: "release", version: "1.313" },
+		});
+		writeFileSync(
+			join(dir, "sh-off.json"),
+			JSON.stringify(release("sh-off", "app-shell-off")),
+		);
+		writeFileSync(
+			join(dir, "sh-on.json"),
+			JSON.stringify(release("sh-on", "app-shell-on")),
+		);
+		const before = readShellProbes(root).map((p) => p.id);
+		writeFileSync(
+			join(dir, "cp-shell-off.json"),
+			JSON.stringify({
+				id: "cp-shell-off",
+				probe: "app-shell-off",
+				app: { source: "built", version: "1.313" },
+				built: { candidate: { tar_sha256: "c".repeat(64) } },
+			}),
+		);
+		expect(readShellProbes(root).map((p) => p.id)).toEqual(before);
+		expect(before).toEqual(["sh-off", "sh-on"]);
 	});
 });

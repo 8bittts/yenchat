@@ -1788,6 +1788,31 @@
 			"id_prefix": "LSR",
 			"kind": "record",
 			"name": "unregister-runs"
+		},
+		{
+			"description": "One row per path kind of the candidate clean root's bundle compared with the checkout-built host snapshot, and per guest probe of the candidate app compared with the release's and the checkout-built host's records, with each difference's cause (scripts/rebuild/49-candidate-parity.ts).",
+			"enums": {
+				"result": [
+					"equal",
+					"explained"
+				],
+				"side": [
+					"bundle",
+					"guest"
+				]
+			},
+			"fields": [
+				"causes",
+				"compared",
+				"result",
+				"results",
+				"side",
+				"subject"
+			],
+			"file": "rows/candidate-parity.jsonl",
+			"id_prefix": "CPR",
+			"kind": "record",
+			"name": "candidate-parity"
 		}
 	]
 }

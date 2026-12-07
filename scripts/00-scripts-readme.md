@@ -232,6 +232,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/96-app-replies.ts [--check]`                                | Compares the 1.313 replies (sessions off and on) with the direct pane's and writes the `AQR` rows; fails on a foreign record or an unexplained difference  |
 | `rebuild/78-direct-app.ts --work <dir> --keep <dir> [--check]`       | Builds the direct pane app on the verified release in scratch, and a version-mismatch control; judges engines, arch and paths; packs both bundles          |
 | `rebuild/79-direct-guest.ts --ssh <t> --keep <dir> [--check]`        | Runs both direct app bundles in one guest clone: the mismatch refusal and the self-test; writes the record and `VDA` rows; `--check` judges them           |
+| `rebuild/49-candidate-parity.ts --bundle <dir> --tar <tar>`          | Unpacks the candidate tar into scratch, reads its bundle as 57 reads the host's, writes `parity-bundle.json`; executes and opens nothing (`tests/237`)     |
+| `rebuild/49-candidate-parity.ts [--check]`                           | Compares the candidate with the host snapshot and its guest probes with the release's; fails on a foreign record or a difference without a cause           |
 
 ## Shared Library (`scripts/lib/`)
 
