@@ -305,3 +305,70 @@ describe("privacy", () => {
 		}
 	});
 });
+
+// The owner-doc sentences the Phase 1 exit audit corrected stay pinned to the
+// rebuild row or source that proves them, so they cannot drift again.
+describe("owner docs agree with the rows that measure them", () => {
+	const rowsOf = (file: string): Row[] =>
+		committed(file)
+			.split("\n")
+			.filter((line) => line.length > 0)
+			.map((line) => JSON.parse(line) as Row);
+	// Number words up to the current count; a longer list fails below until
+	// its word is added, so the check never passes on a missing word.
+	const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven"];
+
+	test("the vacuous patch marker count matches its defect row", () => {
+		const row = rowsOf("rebuild/rows/baseline-defects.jsonl").find(
+			(r) => r.id === "BDF-release.vacuous-patch-marker",
+		);
+		const count = /matches (\d+) other lines/.exec(String(row?.defect))?.[1];
+		expect(count).toBeDefined();
+		for (const doc of ["_docs/01-architecture.md", "_docs/04-security.md"]) {
+			const text = committed(doc);
+			expect(text, doc).toContain(`marker matches ${count} other lines`);
+			expect(text, doc).toContain("`BDF-release.vacuous-patch-marker`");
+		}
+	});
+
+	test("the Quick Terminal menu matches the captured main menu", () => {
+		const item = rowsOf("rebuild/rows/baseline-yen.jsonl").find((r) =>
+			/^YNB-menu\.[A-Za-z]+-Quick-Terminal\./.test(String(r.id)),
+		);
+		const menu = String(item?.name).split(" > ")[0];
+		expect(menu.length).toBeGreaterThan(0);
+		expect(committed("_docs/13-desktop-features.md")).toContain(
+			`**Quick Terminal** (\`Ctrl + Backtick\`, global, shown in the ${menu} menu).`,
+		);
+	});
+
+	test("the native helpers row names every folder a helper compiles from", () => {
+		const folders = new Set(
+			rowsOf("rebuild/rows/source-files.jsonl")
+				.filter((r) => r.root === "repo")
+				.filter((r) =>
+					(r.mechanisms as string[]).some((m) => m.startsWith("helper:")),
+				)
+				.map((r) => String(r.path).split("/")[0])
+				.filter((folder) => folder !== "yen-terminal"),
+		);
+		expect(folders.size).toBeGreaterThan(0);
+		const line = committed("_docs/01-architecture.md")
+			.split("\n")
+			.find((l) => l.startsWith("| Native helpers |"));
+		for (const folder of folders)
+			expect(line, folder).toContain(`\`${folder}/\``);
+	});
+
+	test("the finalize phase count matches the phase list", () => {
+		const list = /FINALIZE_BUILD_PHASES=\(([^)]*)\)/.exec(
+			committed("yen-terminal/customizations/finalize-build.sh"),
+		)?.[1];
+		const count = (list?.match(/"[^"]+\.sh"/g) ?? []).length;
+		expect(count).toBeGreaterThan(0);
+		expect(WORDS[count], `a number word for ${count}`).toBeDefined();
+		expect(committed("_docs/05-infrastructure.md")).toContain(
+			`\`finalize-build.sh\` sources ${WORDS[count]} ordered phases`,
+		);
+	});
+});

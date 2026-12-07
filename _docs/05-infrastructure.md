@@ -55,7 +55,7 @@ Quick Terminal has no suite, so open and close it by hand.
 `build-release.sh` retains argument handling and locks, then sources six ordered phases from `scripts/lib/build-release-phases/`.
 Missing build phases fail before sourcing, and exit traps preserve build failures and interrupt status.
 Cleanup removes DerivedData only when its `WorkspacePath` matches the current checkout's Xcode project.
-`finalize-build.sh` sources eight ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
+`finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
 `bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration, and locale verification.
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.

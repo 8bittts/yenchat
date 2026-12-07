@@ -399,7 +399,7 @@ Split labels and the tab sidebar read `effectiveWorkingDirectory`; new splits, t
 Claude Code reports through a user-level `CwdChanged` hook running `"$YEN_BIN_DIR/yen" pane cwd --hook` when `TERM_PROGRAM` is `yen` (`yen pane --help` has the guarded command); a hook's `terminalSequence` cannot carry OSC 7.
 Codex hooks expose only the session `cwd`, so Codex agents do not report a worktree directory.
 
-**Quick Terminal** (`Ctrl + Backtick`, global, shown in the Window menu).
+**Quick Terminal** (`Ctrl + Backtick`, global, shown in the View menu).
 Upstream ships no default binding.
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames and pane labels; a one-time geometry version bump drops frames from the retired YEN anchor path.
 
