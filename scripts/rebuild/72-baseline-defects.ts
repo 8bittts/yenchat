@@ -547,6 +547,47 @@ export const DEFECTS: Row[] = [
 		subject: "release-pipeline",
 		touches: ["IAC-undo-timeout-default"],
 	},
+	{
+		action: "fix",
+		defect:
+			"1.313 ships bash-preexec.sh, another project's MIT-licensed script, in its shell integration with no license notice: the file names its project and author but states no license, and no notice file, LICENSE line or notice check names it. The notice rule covered the engine, the vendored tools and the libraries and fonts the engine links, not third-party files in the engine's resources.",
+		evidence: "executed",
+		id: "BDF-app.bash-preexec-no-license-notice",
+		links: ["BND-84df73ac7f1f"],
+		notes:
+			"Fixed on main after 1.313 by an entry in third-party-components.json pinned to the file's SHA-256, which puts the project's LICENSE.md at release 0.7.0 into ThirdPartyComponents.txt; tests/171-third-party-notices.test.ts fails when such a file has no entry or drifts from its pin. The fix ships with the next release; the candidate must ship the same notice.",
+		owner: "_docs/04-security.md",
+		shown_by: [
+			{
+				kind: "rows",
+				set: "host-inherited",
+				where: {
+					license:
+						"third-party (rcaloras/bash-preexec); the file states no license",
+					path: "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
+				},
+				count: 1,
+			},
+			{
+				kind: "rows",
+				set: "bundle-paths",
+				where: {
+					path: "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
+					sha256:
+						"539ce1317850120403b85b3835c0bf92ee9b36b886101066c0ef643ac910db48",
+				},
+				count: 1,
+			},
+			{
+				kind: "command",
+				command:
+					"git grep -c -i preexec 44849a16b55adeb85fdf7ef3fd8802f7babf747f -- yen-terminal/customizations/notices yen-terminal/customizations/third-party-components.json scripts/lib/third-party-notices.sh LICENSE; echo exit=$?",
+				output: "exit=1",
+			},
+		],
+		subject: "app",
+		touches: ["UIF-d710c577d297", "BND-84df73ac7f1f"],
+	},
 ];
 
 export interface ProofContext {
