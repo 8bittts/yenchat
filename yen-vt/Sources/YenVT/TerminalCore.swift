@@ -57,7 +57,10 @@ final class TerminalCore: @unchecked Sendable {
     /// handing the terminal bytes keeps the terminal alive past its pane, and
     /// the callbacks read this object then, so the terminal owns it.
     private var callbackContext: AnyObject?
-    /// Writes a callback made to this terminal from inside a write.
+    /// True while ghostty_terminal_vt_write() runs; owned by `queue`.
+    private var writing = false
+    /// Writes refused because a callback made them from inside a write; a
+    /// callback must never write to its own terminal (guide-effects).
     private(set) var refusedNestedWrites = 0
 
     init(geometry: Geometry, scrollback: ScrollbackLimits, label: String) throws {
@@ -105,10 +108,18 @@ final class TerminalCore: @unchecked Sendable {
     // MARK: Output
 
     /// Feed program output to the parser. Effect callbacks run inside this
-    /// call, on this queue.
+    /// call, on this queue; a write a callback makes is refused and counted.
     func write(_ bytes: UnsafeRawBufferPointer) {
         guard let base = bytes.baseAddress, bytes.count > 0 else { return }
-        perform { ghostty_terminal_vt_write($0, base.assumingMemoryBound(to: UInt8.self), bytes.count) }
+        perform { t in
+            guard !writing else {
+                refusedNestedWrites += 1
+                return
+            }
+            writing = true
+            defer { writing = false }
+            ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
+        }
     }
 
     func write(_ bytes: [UInt8]) {
