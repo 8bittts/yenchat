@@ -35,3 +35,7 @@ b8ddb96a14682ce177c762c4d6ce4ceaf2d6510f:yen-terminal/.fastfetch-baseline:generi
 81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:996
 81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:1012
 81a9de6c5c2eb8150cf7e469dcb2b77303da5d22:rebuild/reference.json:generic-api-key:1028
+
+# Tracked host bundle snapshot: the digest of the Sparkle public update key value, recorded before digests carried a sha256: prefix
+3b91737708dc1943188b5661804f111cd8a538ab:rebuild/tracked/bundle-snapshot.json:generic-api-key:747
+3b91737708dc1943188b5661804f111cd8a538ab:rebuild/tracked/bundle-snapshot.json:generic-api-key:3437

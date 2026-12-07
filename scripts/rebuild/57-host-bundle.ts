@@ -196,11 +196,15 @@ function unsignedMaskedDigest(full: string, scratch: string): string {
 	}
 }
 
+/**
+ * One digest per top-level key. The `sha256:` prefix keeps a digest beside a
+ * key name such as SUPublicEDKey from reading as a credential to secret scans.
+ */
 function plistKeys(plist: Record<string, unknown>): Record<string, string> {
 	return Object.fromEntries(
 		Object.keys(plist)
 			.sort()
-			.map((k) => [k, sha256(canonicalJson(plist[k]))]),
+			.map((k) => [k, `sha256:${sha256(canonicalJson(plist[k]))}`]),
 	);
 }
 
