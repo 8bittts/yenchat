@@ -188,6 +188,10 @@ describe("the manifest against the repository's pins", () => {
 		expect(changed(() => undefined)).toEqual([]);
 	});
 
+	test("the manifest as the file holds it, with sorted keys, has no finding", () => {
+		expect(manifestFindings(JSON.parse(TEXT), pins())).toEqual([]);
+	});
+
 	test("a pinned input the manifest lacks", () => {
 		expect(
 			changed((m) => {
