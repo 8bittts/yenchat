@@ -1163,6 +1163,21 @@ describe("each condition of each fact", () => {
 				},
 			],
 			[
+				"another client than the recorded one",
+				"a.t1.client",
+				(r) => {
+					seen(r, "t1", "a").client.name = "zmx-ffffffffffffffff";
+				},
+			],
+			[
+				"no recorded client",
+				"a.t1.client",
+				(r) => {
+					seen(r, "g1", "a").zmx_copy = null;
+					seen(r, "t1", "a").client.name = null;
+				},
+			],
+			[
 				"pane session",
 				"a.t1.pane-id",
 				(r) => {
