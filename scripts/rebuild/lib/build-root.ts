@@ -85,9 +85,9 @@ export function declaredInputsFrom(
 	hostTools: HostTool[],
 ): DeclaredInputs {
 	const zmx = ref.vendors.zmx ?? {};
+	const vendoredDigest = new Map(vendored.map((v) => [v.path, v.sha256]));
 	for (const [path, expected] of pinnedVendorDigests(ref)) {
-		const found = vendored.find((v) => v.path === path);
-		if (found?.sha256 !== expected)
+		if (vendoredDigest.get(path) !== expected)
 			throw new Error(
 				`vendored ${path} does not carry its pinned digest from rebuild/reference.json`,
 			);
