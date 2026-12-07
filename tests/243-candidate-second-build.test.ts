@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import type { SnapEntry } from "../scripts/rebuild/57-host-bundle";
+import type { SnapEntry, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import { packBundle } from "../scripts/rebuild/86-candidate-root";
 import { laterReceiptFindings } from "../scripts/rebuild/88-candidate-maps";
 import {
@@ -28,8 +28,13 @@ import {
 	sameBuildFindings,
 	sealedFiles,
 	sealOf,
+	sealsOf,
 } from "../scripts/rebuild/lib/candidate-builds";
-import { evaluateParity } from "../scripts/rebuild/lib/candidate-parity-check";
+import { SNAPSHOT_FILE } from "../scripts/rebuild/lib/candidate-parity";
+import {
+	evaluateParity,
+	laterJudgment,
+} from "../scripts/rebuild/lib/candidate-parity-check";
 import {
 	candidateFindings,
 	type GuestRecord,
@@ -450,6 +455,56 @@ describe("a signature record is proven from its content and its executable", () 
 		]);
 	});
 
+	test("a differing file that it lists without a SHA-256", () => {
+		const hash = b64(manifestEntry(SECOND, CAR).sha256 as string);
+		expect(
+			judge(
+				content((t) =>
+					t.replace(
+						`<key>hash2</key>\n\t\t\t<data>\n\t\t\t${hash}`,
+						`<key>cdhash</key>\n\t\t\t<data>\n\t\t\t${hash}`,
+					),
+				),
+			),
+		).toEqual([`${SEAL}: it does not seal ${CAR}, which differs`]);
+	});
+
+	test("a sealed link with another target", () => {
+		const link = SECOND.receipt.bundle_manifest.find((e) => e.type === "link");
+		if (!link?.target) throw new Error("no link");
+		const rel = link.path.slice("Contents/".length);
+		const sealing = (target: string) =>
+			content((t) =>
+				t.replace(
+					"\t<key>files2</key>\n\t<dict>\n",
+					`\t<key>files2</key>\n\t<dict>\n\t\t<key>${rel}</key>\n\t\t<dict>\n\t\t\t<key>symlink</key>\n\t\t\t<string>${target}</string>\n\t\t</dict>\n`,
+				),
+			);
+		expect(judge(sealing(link.target))).toEqual([]);
+		expect(judge(sealing("elsewhere"))).toEqual([
+			`${SEAL}: it seals another ${rel} than the receipt names`,
+		]);
+	});
+
+	test("a differing file outside its bundle is not its to seal", () => {
+		expect(
+			judge((p) => {
+				for (const [b, digest] of [
+					[p.first, D(1)],
+					[p.again, D(2)],
+				] as const) {
+					const path = "Elsewhere/Assets.car";
+					b.receipt.bundle_manifest.push({
+						path,
+						type: "file",
+						sha256: digest,
+					});
+					b.bundle.entries.push({ path, type: "file", catalog_sha256: D(3) });
+				}
+			}),
+		).toEqual([]);
+	});
+
 	test("a record that differs although no file it seals does", () => {
 		expect(
 			judge((p) => {
@@ -536,6 +591,24 @@ describe("the seal facts come from the bundle's bytes", () => {
 	test("an executable that does not hold the digest, or holds it twice, says so", () => {
 		expect(sealOf(bundle("seal-0", "r", 0), SEAL, D(1)).slots).toBe(0);
 		expect(sealOf(bundle("seal-2", "r", 2), SEAL, D(1)).slots).toBe(2);
+	});
+
+	test("only the records that differ from the first build's are kept", () => {
+		const app = bundle("seal-some", "record b\n", 1);
+		const nested = join(app, "Contents/PlugIns/X.plugin/Contents");
+		mkdirSync(join(nested, "_CodeSignature"), { recursive: true });
+		writeFileSync(join(nested, "_CodeSignature/CodeResources"), "same");
+		const again = bundleManifest(app);
+		const first = again.map((e) =>
+			e.path === SEAL || e.path === EXE ? { ...e, sha256: D(1) } : e,
+		);
+		expect(Object.keys(sealsOf(app, first, again))).toEqual([SEAL]);
+	});
+
+	test("a bundle whose Info.plist names no executable is refused", () => {
+		const app = bundle("seal-noname", "r", 1);
+		rmSync(join(app, PLIST));
+		expect(() => sealOf(app, SEAL, D(1))).toThrow(/names no executable/);
 	});
 
 	test("a path that is no signature record, and a digest of another length, are refused", () => {
@@ -828,14 +901,15 @@ describe("an archive is installed only as one admitted build", () => {
 	});
 
 	test("an archive of one build with the manifest of another is refused", () => {
-		const crossed = {
-			...identity(b),
-			manifest_sha256: identity(a).manifest_sha256,
-		};
+		// Both digests of the archive are admitted, but not as one build.
+		const crossed = [
+			{ ...identity(a), manifest_sha256: identity(b).manifest_sha256 },
+			{ ...identity(b), manifest_sha256: identity(a).manifest_sha256 },
+		];
 		const scratch = join(temp, "s-crossed");
-		expect(() =>
-			builtFromTar(ROOT, b.tar, scratch, [identity(a), crossed], NOW),
-		).toThrow(/not the bundle the candidate receipt names/);
+		expect(() => builtFromTar(ROOT, b.tar, scratch, crossed, NOW)).toThrow(
+			/not the bundle the candidate receipt names/,
+		);
 		expect(readdirSync(scratch)).toEqual([]);
 	});
 });
@@ -919,9 +993,57 @@ describe("the later build's receipt must be evidence for the tree as the first's
 });
 
 describe("the offline check judges the second build", () => {
+	const current = hostInputs(ROOT);
+	const snapshot = JSON.parse(
+		readFileSync(join(ROOT, SNAPSHOT_FILE), "utf8"),
+	) as Snapshot;
+	const later = buildFiles("2");
+	const judgeTree = (root: string) =>
+		laterJudgment(root, FIRST, { current, snapshot });
+
 	test("the committed tree counts both builds", () => {
 		const result = evaluateParity(ROOT, ["fixtureuser"]);
 		expect(result.findings).toEqual([]);
 		expect(result.summary).toContain("builds=2");
+	});
+
+	test("a build that is not equal to the first has a finding and is not admitted", () => {
+		const root = tree(later.receipt, (r: { toolchain: { zig: string } }) => {
+			r.toolchain.zig = "0.16.0";
+		});
+		expect(judgeTree(root)).toEqual({
+			admitted: [],
+			findings: ["build 2: the receipts do not name one toolchain"],
+		});
+	});
+
+	test("a build that breaks a rule of the first build's own has a finding and is not admitted", () => {
+		const root = tree(
+			later.bundle,
+			(b: { facts: { signatures: Record<string, string> } }) => {
+				b.facts.signatures["."] = "other";
+			},
+		);
+		expect(judgeTree(root)).toEqual({
+			admitted: [],
+			findings: [
+				"build 2: the bundle: the candidate's signature is other, not ad hoc",
+			],
+		});
+	});
+
+	test("the finding reaches the result of the whole tree", () => {
+		const root = tree(later.receipt, (r: { toolchain: { zig: string } }) => {
+			r.toolchain.zig = "0.16.0";
+		});
+		for (const path of [SNAPSHOT_FILE, "rebuild/guest/probes"]) {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			cpSync(join(ROOT, path), join(root, path), { recursive: true });
+		}
+		const result = evaluateParity(root, ["fixtureuser"], current);
+		expect(result.findings).toEqual([
+			"build 2: the receipts do not name one toolchain",
+		]);
+		expect(result.summary).toContain("builds=1");
 	});
 });

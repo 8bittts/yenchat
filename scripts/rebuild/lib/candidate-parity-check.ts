@@ -168,7 +168,7 @@ export interface ParityResult {
 }
 
 /** Each later build under the first build's own rules and the equality rule; only a build with no finding is admitted. */
-function laterJudgment(
+export function laterJudgment(
 	root: string,
 	first: CandidateBuild,
 	judged: Pick<BundleInput, "current" | "snapshot">,
@@ -188,11 +188,14 @@ function laterJudgment(
 }
 
 /** Read the committed records, judge them, and build parity.json and the rows. */
-export function evaluateParity(root: string, forbid: string[]): ParityResult {
+export function evaluateParity(
+	root: string,
+	forbid: string[],
+	current: HostInputs = hostInputs(root),
+): ParityResult {
 	const first = readFirstBuild(root);
 	const { receipt, bundle } = first;
 	const snapshot = readJson<Snapshot>(root, SNAPSHOT_FILE);
-	const current = hostInputs(root);
 	const b = bundleJudgment({ receipt, current, bundle, snapshot });
 	const later = laterJudgment(root, first, { current, snapshot });
 	const builds = [identityOf(first), ...later.admitted];
