@@ -1143,6 +1143,21 @@ describe("a broken rule is a finding for its app, even when both apps share it",
 			);
 			expect(after((r) => edit(r, "release"), explain)).toEqual([]);
 		});
+	test("a cycle must end as the plan says, not as the record says it planned", () => {
+		expect(
+			after((r) => {
+				for (const a of APPS)
+					Object.assign(cycleAt(r, "cycle-02", a), {
+						end: "term",
+						ended_by: "term",
+					});
+			}),
+		).toEqual(
+			APPS.flatMap((a) =>
+				only(`${a} cycle:cycle-02 end: a broken rule no entry names (term)`),
+			),
+		);
+	});
 	test("with sessions on, the daemon that stays is no broken rule", () => {
 		expect(
 			after((r) => {
