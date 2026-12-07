@@ -245,7 +245,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
   Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
   Keep parser, cell state, scrollback and protocol encoding in libghostty.
-  `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs and one thread-sanitizer run in which every declared test passed ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
+  `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs with strict libdispatch and one thread-sanitizer run in which every declared test passed, and the negative control of each ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
   `rebuild/rows/vt-pane-wiring.jsonl` proves three of this checkbox's four sentences; the run in a shown window with a person typing is still open.
 - [ ] Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
   **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.

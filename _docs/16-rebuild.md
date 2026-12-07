@@ -1457,6 +1457,12 @@ Each entry into the handle checks a queue-specific key and throws when it runs a
 The PTY reader runs on its own queue and hands each chunk to the terminal queue synchronously, so it never reads ahead by more than one chunk.
 When parsing falls behind, the kernel buffer fills and the child blocks in its own `write`, which is the backpressure; nothing in the pane buffers output without a bound.
 Bytes to the PTY go to a writer queue that writes without blocking and keeps the order, because an effect callback must not block.
+The reader starts only after the pane has wired the reply path, so a question in the child's first bytes gets its answer.
+
+Teardown follows two lifetime rules.
+`dispatch_source_create(3)` allows a monitored descriptor to close only after its source's cancel handler has run, so `PTYProcess` closes the PTY when every dispatch source on it has finished cancelling, and every read, write and `ioctl` goes through one guarded holder that refuses a closed descriptor.
+A reader that is held back therefore delays the hangup, and the child is killed at the end of the grace period.
+The terminal reaches its effect context through a raw pointer, and a reader that is still handing it bytes keeps the terminal alive past its pane, so the terminal owns that context.
 
 The render state is a separate handle with its own lock.
 The renderer takes the terminal queue only for `ghostty_render_state_begin_update()`, as the rendering guide's two-phase update shows, and calls `ghostty_render_state_end_update()` and reads the rows outside it.
@@ -1490,9 +1496,11 @@ The drawing sits behind the `FrameDrawing` protocol, so a later slice can replac
 
 ### Proof without a window
 
-`93-vt-pane-run.ts` runs `swift test` three times on the clean scratch build and once under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result; a run fails unless every declared test passed, except the gated sanitizer control, which skips.
+`93-vt-pane-run.ts` runs `swift test` three times on the clean scratch build with `LIBDISPATCH_STRICT=1` and once under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result; a run fails unless every declared test passed, except the two gated controls, which skip.
+In strict mode libdispatch traps the test process when a descriptor closes under a live dispatch source, where it otherwise only logs.
+The runner then runs each gated control alone: closing a monitored descriptor must trap, and reading shared state from two threads must make the sanitizer report a race.
 Each test starts a real `/bin/zsh -f` on a real PTY with an explicit environment, a scratch `HOME` and `ZDOTDIR` and no history file, renders offscreen, and gives each clipboard effect an injected fake, so no test touches the pasteboard, a window or the operator's state.
-Negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered, keep the default scrollback limits and read shared state from two threads under the sanitizer.
+The other negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered and keep the default scrollback limits.
 `tests/217` plants a parser state machine, a cell grid, an unchecked result and a missing effect decision, and requires each scan to catch it.
 The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two Phase 4 pane checkboxes, and the real pane's state for each `PAN` row the throwaway pane did not make work.
 What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
@@ -1502,6 +1510,8 @@ What needs a window, a screen or a person stays `needs-window` or `needs-person`
 Each `VTP` requirement row is `proven`, `partial`, `not-done`, `needs-window` or `needs-person`.
 A `proven` row names at least one check, every Swift check it names passed in `rebuild/vt-pane/report.json`, and it has no gap; any other state names its gap and the run that would close it.
 A check is a Swift test in `yen-vt` or one of the offline checks in `tests/217` (`ts:` prefix).
+The run record holds the digest of the package sources it ran, and `95-vt-pane-ledger.ts` fails when that digest differs from the tracked sources, so a package change needs a new run of `93-vt-pane-run.ts` before any row counts as executed.
+It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
 `95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
 The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
 
