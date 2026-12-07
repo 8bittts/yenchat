@@ -79,17 +79,40 @@ workspace_identity_remote_authority_with_port() {
     printf "%s\n" "${IDE_WORKSPACE_AUTHORITY}"
 }
 
-workspace_identity_build_local_identity() {
-    local root="$1"
-    python3 - "${root}" <<'PY'
-from urllib.parse import quote
-import sys
+# Percent-encode a path as Python's urllib.parse.quote(path, safe="/") does:
+# keep ASCII letters, digits, "_.-~" and "/", and write every other byte as %XX.
+# Shell builtins only, because the first-prompt detect calls it: on a Mac
+# without the Command Line Tools, /usr/bin/python3 opens the install dialog.
+workspace_identity_quote_path() {
+    local LC_ALL=C
+    local input="$1"
+    local output=""
+    local char=""
+    local hex=""
+    local code=0
+    local index=0
+    for (( index = 0; index < ${#input}; index++ )); do
+        char="${input:index:1}"
+        case "${char}" in
+            [A-Za-z0-9_.~/-])
+                output+="${char}"
+                ;;
+            *)
+                printf -v code "%d" "'${char}"
+                printf -v hex "%%%02X" "$(( code & 255 ))"
+                output+="${hex}"
+                ;;
+        esac
+    done
+    printf "%s" "${output}"
+}
 
-root = sys.argv[1] or "/"
-if not root.startswith("/"):
-    root = "/" + root
-print(f"local://{quote(root, safe='/')}")
-PY
+workspace_identity_build_local_identity() {
+    local root="${1:-/}"
+    if [[ "${root}" != /* ]]; then
+        root="/${root}"
+    fi
+    printf "local://%s\n" "$(workspace_identity_quote_path "${root}")"
 }
 
 workspace_identity_build_remote_identity() {

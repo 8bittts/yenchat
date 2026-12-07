@@ -421,107 +421,103 @@ path_has_project_markers() {
     return 1
 }
 
+# Read YEN_IDE_DETECT_MAX_DIRS (mainly for tests): a positive integer, else 2000.
+ide_detect_max_dirs() {
+    local raw="${YEN_IDE_DETECT_MAX_DIRS:-2000}"
+    raw="${raw#"${raw%%[![:space:]]*}"}"
+    raw="${raw%"${raw##*[![:space:]]}"}"
+    raw="${raw#+}"
+    if [[ ! "${raw}" =~ ^[0-9]+$ ]] || (( 10#${raw} < 1 )); then
+        raw=2000
+    fi
+    printf "%s\n" "$((10#${raw}))"
+}
+
+# Print the one project root below start_dir, or fail when there is none or
+# more than one. This runs on the prompt path, so it uses shell builtins only:
+# on a Mac without the Command Line Tools, /usr/bin/python3 is a shim that
+# opens the install dialog.
+#
+# The scan goes at most 5 levels down, skips ignored and symlinked folders,
+# and stops at the first folder with a marker. It is bounded so that a cold
+# detect in a huge or markerless folder (such as $HOME) stays cheap: past the
+# folder budget the result is indeterminate, and the caller falls back to the
+# upward marker walk instead of guessing a possibly wrong root.
+# A .git folder is not a marker here, unlike in path_has_project_markers.
 find_unique_descendant_project_root() {
     local start_dir="$1"
     [[ -d "${start_dir}" ]] || return 1
+    local root=""
+    root=$(cd "${start_dir}" 2>/dev/null && pwd -P) || return 1
+    [[ -n "${root}" ]] || return 1
 
-    python3 - "${start_dir}" <<'PY'
-import os
-import pathlib
-import sys
+    local max_depth=5
+    local max_dirs=""
+    max_dirs=$(ide_detect_max_dirs)
 
-root = pathlib.Path(sys.argv[1]).resolve()
-max_depth = 5
-# Bound the descendant scan so a cold detect in a huge or markerless directory
-# (e.g. $HOME) cannot blow up into a multi-second os.walk on the prompt path.
-# Once the budget is spent we treat the result as indeterminate and let the
-# caller fall back to the cheap upward marker walk, rather than risk returning
-# a non-unique match. Override via YEN_IDE_DETECT_MAX_DIRS (mainly for tests).
-try:
-    max_dirs = int(os.environ.get("YEN_IDE_DETECT_MAX_DIRS", "2000"))
-except ValueError:
-    max_dirs = 2000
-if max_dirs < 1:
-    max_dirs = 2000
-ignored_names = {
-    ".git",
-    ".hg",
-    ".svn",
-    ".yarn",
-    ".next",
-    ".turbo",
-    ".venv",
-    ".tmp",
-    ".temp",
-    ".scratch",
-    "DerivedData",
-    "__pycache__",
-    "build",
-    "dist",
-    "ghostty",
-    "node_modules",
-    "scratch",
-    "temp",
-    "tmp",
-    "vendor",
-    "venv",
-    "zig-out",
-}
-ignored_prefixes = ("tmp-", "temp-", "scratch-")
-marker_files = {
-    "package.json",
-    "go.mod",
-    "Cargo.toml",
-    "pyproject.toml",
-    "requirements.txt",
-    "setup.py",
-    "Package.swift",
-    "build.zig",
-    ".devcontainer.json",
-    "Makefile",
-}
+    local restore_nullglob="" restore_dotglob=""
+    shopt -q nullglob || restore_nullglob="shopt -u nullglob"
+    shopt -q dotglob || restore_dotglob="shopt -u dotglob"
+    shopt -s nullglob dotglob
 
+    local -a level=("${root}")
+    local -a next_level=()
+    local -a children=()
+    local visited=0 depth=0 marked=0 found=0
+    local dir="" entry="" name="" match=""
+    while (( ${#level[@]} > 0 )); do
+        next_level=()
+        for dir in "${level[@]}"; do
+            visited=$((visited + 1))
+            if (( visited > max_dirs )); then
+                found=0
+                break 2
+            fi
+            (( depth > max_depth )) && continue
+            marked=0
+            children=()
+            # "${dir%/}" keeps a scan from / from listing //name.
+            for entry in "${dir%/}"/*; do
+                name="${entry##*/}"
+                case "${name}" in
+                    package.json|go.mod|Cargo.toml|pyproject.toml|requirements.txt|setup.py|Package.swift|build.zig|.devcontainer.json|Makefile)
+                        if [[ ! -d "${entry}" ]]; then
+                            marked=1
+                            continue
+                        fi
+                        ;;
+                    .devcontainer)
+                        [[ -d "${entry}" && -f "${entry}/devcontainer.json" ]] && marked=1
+                        ;;
+                    .git|.hg|.svn|.yarn|.next|.turbo|.venv|.tmp|.temp|.scratch|DerivedData|__pycache__|build|dist|ghostty|node_modules|scratch|temp|tmp|vendor|venv|zig-out|tmp-*|temp-*|scratch-*)
+                        continue
+                        ;;
+                esac
+                [[ -d "${entry}" && ! -L "${entry}" && -r "${entry}" && -x "${entry}" ]] || continue
+                children+=("${entry}")
+            done
+            if (( depth > 0 && marked == 1 )); then
+                if (( found == 1 )); then
+                    found=0
+                    break 2
+                fi
+                match="${dir}"
+                found=1
+                continue
+            fi
+            next_level+=(${children[@]+"${children[@]}"})
+        done
+        level=(${next_level[@]+"${next_level[@]}"})
+        depth=$((depth + 1))
+    done
+    ${restore_nullglob}
+    ${restore_dotglob}
 
-def ignored(name: str) -> bool:
-    return name in ignored_names or any(name.startswith(prefix) for prefix in ignored_prefixes)
-
-
-matches = []
-visited = 0
-for current_root, dirnames, filenames in os.walk(str(root)):
-    visited += 1
-    if visited > max_dirs:
-        # Budget exhausted: give up so find_project_root() falls through to
-        # the upward marker walk instead of guessing a possibly-wrong root.
-        raise SystemExit(1)
-    current = pathlib.Path(current_root).resolve()
-    try:
-        depth = len(current.relative_to(root).parts)
-    except Exception:
-        continue
-
-    dirnames[:] = [name for name in dirnames if not ignored(name)]
-    if depth == 0:
-        continue
-    if depth > max_depth:
-        dirnames[:] = []
-        continue
-
-    has_marker = ".git" in dirnames or any(name in marker_files for name in filenames)
-    if not has_marker and ".devcontainer" in dirnames:
-        has_marker = (current / ".devcontainer" / "devcontainer.json").is_file()
-
-    if has_marker:
-        matches.append(str(current))
-        dirnames[:] = []
-
-unique = list(dict.fromkeys(matches))
-if len(unique) == 1:
-    print(unique[0])
-    raise SystemExit(0)
-
-raise SystemExit(1)
-PY
+    if (( found == 1 )); then
+        printf "%s\n" "${match}"
+        return 0
+    fi
+    return 1
 }
 
 find_project_root() {
