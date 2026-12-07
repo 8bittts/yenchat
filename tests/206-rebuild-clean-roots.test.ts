@@ -56,6 +56,7 @@ import {
 	type BundleEntry,
 	compareManifests,
 } from "../scripts/rebuild/lib/build-compare";
+import { machoFacts } from "../scripts/rebuild/lib/build-maps";
 import { stringArrays } from "../scripts/rebuild/lib/build-msgpack";
 import {
 	attributeChanges,
@@ -573,6 +574,56 @@ describe("the build audit on synthetic roots", () => {
 		]);
 		// A built (not copied) binary may change its UUID: the main executable differs above.
 		expect(linkMapFindings(machos(), declared())).toEqual([]);
+	});
+
+	test("a copied binary must carry exactly the declared (arch, UUID) set", () => {
+		const X86 = {
+			arch: "x86_64",
+			uuid: "66666666-7777-8888-9999-000000000000",
+		};
+		const twoArch = declared();
+		(twoArch[1] as DeclaredMacho).uuids = [ARM, X86];
+		const missingArch = machos();
+		expect(reasonsOf(linkMapFindings(missingArch, twoArch))).toEqual([
+			"link-map-uuid",
+		]);
+		const none = machos();
+		(none[1] as MachoFacts).uuids = [];
+		expect(reasonsOf(linkMapFindings(none, declared()))).toEqual([
+			"link-map-uuid",
+		]);
+		const extra = machos();
+		(extra[1] as MachoFacts).uuids = [ARM, X86];
+		expect(reasonsOf(linkMapFindings(extra, declared()))).toEqual([
+			"link-map-uuid",
+		]);
+		const both = machos();
+		(both[1] as MachoFacts).uuids = [ARM, X86];
+		expect(linkMapFindings(both, twoArch)).toEqual([]);
+	});
+
+	test("reading Mach-O facts fails when a tool fails or a slice has no UUID", () => {
+		const dir = temp("macho");
+		writeFileSync(join(dir, "not-macho"), "plain text\n");
+		expect(() => machoFacts(dir, "not-macho")).toThrow(/lipo/);
+		writeFileSync(join(dir, "m.c"), "int main(void) { return 0; }\n");
+		const cc = (out: string, extra: string[]) =>
+			Bun.spawnSync(
+				[
+					"clang",
+					"-arch",
+					"arm64",
+					"-o",
+					join(dir, out),
+					join(dir, "m.c"),
+					...extra,
+				],
+				{ env: { PATH: "/usr/bin:/bin", NODE_ENV: "test" } },
+			).exitCode;
+		expect(cc("with-uuid", [])).toBe(0);
+		expect(machoFacts(dir, "with-uuid").uuids).toHaveLength(1);
+		expect(cc("no-uuid", ["-Wl,-no_uuid"])).toBe(0);
+		expect(() => machoFacts(dir, "no-uuid")).toThrow(/no UUID/);
 	});
 
 	test("an undeclared or a missing bundle path fails", () => {
