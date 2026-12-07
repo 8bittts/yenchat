@@ -1726,6 +1726,8 @@ bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch folder>
 `scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
 A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
 `--check` reads committed data only and runs offline.
+`58 --check` proves 13 of the 15 rows.
+`HEX-running-verify-copy` and `HEX-matrix-non-vt-rows` stay open: each needs a launched app, so the operator closes them on the operator's screen with the operator's agreement, or a guest run once a guest can show a window closes the verify copy row.
 
 | Requirement | Row | How `58 --check` decides it |
 |-------------|-----|-----------------------------|
@@ -1738,7 +1740,7 @@ A row is `proven` only when `58 --check` recomputes it from committed records wi
 | Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
 | Removing one `Info.plist` key fails the exit | `HEX-control-plist-key` | The recorded control, and the committed snapshot replayed without its key |
 | Admitted files against the matrix | `HEX-admission-count` | The `THA` rows joined with each source's `INV` label, and a walk of every synchronized group folder (`GROUPS` in `lib/tracked-host.ts`) |
-| Docs and gates | `HEX-align-docs-gates` | Open until the running rows close |
+| Docs and gates | `HEX-align-docs-gates` | The citing sentences, cited anchors and named paths of the three owner docs, with no claim that the tracked host ships ([Docs and gates](#docs-and-gates)); the gates are the run at the branch tip of the change |
 
 ### Recorded builds
 
@@ -1772,6 +1774,15 @@ Each scratch edit of a tracked file, and `54`'s rendered project, is restored wh
 The host compiles each overlay folder through a file-system synchronized group, and its exceptions exclude only files the plan names, so a file added under such a folder with no `host-admission` row would compile with no row.
 `58` walks every file under each synchronized group folder and fails on one that no plan entry names as its host path, and on a group folder that holds no file; the row records the count of files walked.
 A shipping fix that adds a YEN-owned file must therefore be admitted before the host builds.
+
+### Docs and gates
+
+`_docs/01-architecture.md`, `_docs/05-infrastructure.md` and `_docs/09-quality.md` describe the line that ships and cite this document where a reader needs a tracked host fact.
+`CITES` in `scripts/rebuild/lib/host-exit-docs.ts` names each citing sentence by a phrase it holds and the anchor it links.
+`58 --check` fails when one of those sentences is gone, when one of the three docs cites an anchor this document lacks, when a rebuild path, bare rebuild script name or relative link they name is not in the tree, and when a clause that names the tracked host says it ships, produces a public release or is authoritative without a negation.
+`tests/227-rebuild-host-docs.test.ts` breaks a copy of the committed docs once per rule and requires each break to fail.
+The public pages (`README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the `/#guide` manual and the privacy and terms pages) state nothing about the tracked host, and the row does not check them.
+The gates half of the row is the run of the `AGENTS.md` gates at the tip of the branch that aligned the docs; the row names that run and does not repeat it.
 
 ### Matrix rows and the VT backend
 

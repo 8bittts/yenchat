@@ -67,6 +67,11 @@ import {
 	vtRuleFindings,
 } from "./lib/host-exit";
 import {
+	ALIGN_DOCS,
+	OWNER_DOC as DOCS_OWNER,
+	docFindings,
+} from "./lib/host-exit-docs";
+import {
 	type CodeItem,
 	codeItems,
 	readBundle,
@@ -780,19 +785,44 @@ function admissionRow(root: string): HexRow {
 	);
 }
 
+/** The three owner docs and the rebuild owner doc, as text; a missing file is undefined. */
+export function readDocTexts(root: string): Record<string, string | undefined> {
+	const out: Record<string, string | undefined> = {};
+	for (const p of [...ALIGN_DOCS, DOCS_OWNER])
+		out[p] = existsSync(join(root, p))
+			? readFileSync(join(root, p), "utf8")
+			: undefined;
+	return out;
+}
+
+/**
+ * The docs half is the offline check of the three owner docs; the gates half
+ * is the gate run at the tip of the branch that changes them, which this row
+ * names and does not rerun.
+ */
 export function alignRow(
-	_texts?: Record<string, string | undefined>,
-	_exists?: (path: string) => boolean,
+	texts: Record<string, string | undefined>,
+	exists: (path: string) => boolean,
 ): HexRow {
+	const check = docFindings(texts, exists);
 	return hex(
 		"align-docs-gates",
 		"Align architecture, build instructions and affected public docs, then run the declared gates.",
 		{
-			findings: [],
-			evidence: "unverified",
-			open_run:
-				"Review _docs/01-architecture.md and _docs/05-infrastructure.md against the tracked host once the running rows close, then run the AGENTS.md gates.",
-			who: "The orchestrator, after review.",
+			findings: check.findings,
+			evidence: "source-inspected",
+			checks: [CHECK, "tests/227-rebuild-host-docs.test.ts"],
+			records: [...ALIGN_DOCS, DOCS_OWNER],
+			facts: {
+				docs: [...ALIGN_DOCS],
+				citing_sentences: check.cites,
+				rules:
+					"Each citing sentence is present and links its anchor; every 16-rebuild.md anchor the docs cite exists; every rebuild path and relative link they name exists; no clause about the tracked host says it ships.",
+				gates:
+					"The AGENTS.md gates ran at the branch tip of the change that aligned these docs; this row does not run them, and a later change needs its own gate run.",
+				public_docs:
+					"README.md, CONTRIBUTING.md, public/llms.txt, the /#guide manual and the privacy and terms pages are not checked by this row.",
+			},
 		},
 	);
 }
@@ -824,7 +854,7 @@ export function evaluate(
 		testControlRow(root, runs),
 		plistControlRow(root, runs),
 		admissionRow(root),
-		alignRow(),
+		alignRow(readDocTexts(root), (p) => existsSync(join(root, p))),
 	].sort((a, b) => a.id.localeCompare(b.id));
 	const by: Record<string, number> = {};
 	for (const r of rows) by[r.status] = (by[r.status] ?? 0) + 1;
@@ -1188,6 +1218,12 @@ function main(): void {
 		else menuEdit(work);
 		return;
 	}
+	const docs = docFindings(readDocTexts(REPO_ROOT), (p) =>
+		existsSync(join(REPO_ROOT, p)),
+	);
+	console.log(
+		`RAN|host-exit|docs cites=${docs.cites} owner_links=${docs.links} named_paths=${docs.paths} findings=${docs.findings.length}`,
+	);
 	const { rows, record } = evaluate(REPO_ROOT);
 	checkOrWrite(rows, record);
 }
