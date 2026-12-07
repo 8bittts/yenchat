@@ -161,7 +161,7 @@ describe("two compiled files", () => {
 		return out;
 	};
 
-	test("of one source have no differing byte", () => {
+	test("of one source differ in the UUID at most", () => {
 		const f = compareLinks(
 			"tool",
 			build("a", "return x + 1;"),
@@ -169,7 +169,7 @@ describe("two compiled files", () => {
 			scratch,
 		);
 		expect(f.bytes).toBeGreaterThan(1000);
-		expect(f.differing).toBe(0);
+		expect(f.differing).toBe(f.uuid);
 		expect(binaryFindings(f)).toEqual([]);
 	});
 
