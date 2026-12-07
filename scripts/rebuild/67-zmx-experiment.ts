@@ -51,8 +51,10 @@ import { releasePin } from "./lib/official-release";
 import {
 	type AccessProof,
 	accessProof,
+	depsName,
 	fetchRelease,
 	fetchZmxPackages,
+	sourceName,
 	stringsOf,
 	systemFolder,
 } from "./lib/zmx-build";
@@ -265,10 +267,15 @@ function experiment(work: string): Run {
 	const relPin = releasePin();
 	const zig = mustRun("/bin/sh", ["-c", "command -v zig"]).trim();
 	const zigVersion = mustRun(zig, ["version"]).trim();
-	const release = fetchRelease(work, relPin, "minisign");
+	const release = fetchRelease(work, relPin, "minisign", [
+		sourceName(relPin.version),
+		depsName(relPin.version),
+	]);
+	const source = release.paths[sourceName(relPin.version)] as string;
+	const deps = release.paths[depsName(relPin.version)] as string;
 	const { archive } = fetchZmxSource(work, zmxPin());
 	const env = buildEnv(work, zig);
-	const a = prepareTree(work, archive, release.source, relPin.version);
+	const a = prepareTree(work, archive, source, relPin.version);
 	const minimums = {
 		release: minimumZig(join(a.tree, "yen-engine/build.zig.zon")),
 		zmx: minimumZig(join(a.tree, "build.zig.zon")),
@@ -277,7 +284,7 @@ function experiment(work: string): Run {
 		throw new Error(
 			`zig on PATH is ${zigVersion}; the release needs ${minimums.release} and zmx ${minimums.zmx}`,
 		);
-	const system = systemFolder(work, release.deps, relPin.version);
+	const system = systemFolder(work, deps, relPin.version);
 	const packages = fetchZmxPackages(
 		readFileSync(join(a.tree, "build.zig.zon"), "utf8"),
 		system,
@@ -294,7 +301,7 @@ function experiment(work: string): Run {
 		failure: failureLine(first.stderr, a.root),
 	};
 	const built = buildPatched(a, system, env);
-	const b = prepareTree(work, archive, release.source, relPin.version);
+	const b = prepareTree(work, archive, source, relPin.version);
 	const second = buildPatched(b, system, {
 		...env,
 		ZIG_GLOBAL_CACHE_DIR: freshDir(work, "zig-global-cache"),

@@ -16,26 +16,29 @@ import {
 import { readZigManifests } from "./zig-cache";
 
 export interface VerifiedRelease {
-	source: string;
-	deps: string;
+	/** Path of each fetched file by name. */
+	paths: Record<string, string>;
 	sums_comment: string;
 	files: { name: string; sha256: string; trusted_comment: string }[];
 }
 
+export const sourceName = (v: string) => `libghostty-vt-${v}.tar.gz`;
+export const depsName = (v: string) => `libghostty-vt-${v}-deps.tar.gz`;
+export const docsName = (v: string) => `libghostty-vt-${v}-docs.zip`;
+
 /**
- * Download SHA256SUMS, the source tarball and the dependency tarball with
- * their signatures, and verify each against the pin and the pinned key.
+ * Download SHA256SUMS and the named release files with their signatures, and
+ * verify each against SHA256SUMS, the pin and the pinned key.
  */
 export function fetchRelease(
 	work: string,
 	pin: ReleasePin,
 	minisign: string,
+	names: string[],
 ): VerifiedRelease {
 	requireMinisign(minisign);
 	const dir = freshDir(work, "vt-release");
-	const source = `libghostty-vt-${pin.version}.tar.gz`;
-	const deps = `libghostty-vt-${pin.version}-deps.tar.gz`;
-	for (const name of ["SHA256SUMS", source, deps].flatMap((n) => [
+	for (const name of ["SHA256SUMS", ...names].flatMap((n) => [
 		n,
 		`${n}.minisig`,
 	]))
@@ -56,7 +59,7 @@ export function fetchRelease(
 		join(dir, "SHA256SUMS"),
 	);
 	const sums = parseSums(sumsBytes.toString("utf8"));
-	const files = [source, deps].map((name) => {
+	const files = names.map((name) => {
 		const digest = sha256(readFileSync(join(dir, name)));
 		const pinned = pin.artifacts.find((a) => a.name === name)?.sha256;
 		if (digest !== sums.get(name) || digest !== pinned)
@@ -74,8 +77,7 @@ export function fetchRelease(
 		};
 	});
 	return {
-		source: join(dir, source),
-		deps: join(dir, deps),
+		paths: Object.fromEntries(names.map((n) => [n, join(dir, n)])),
 		sums_comment: sumsComment,
 		files,
 	};

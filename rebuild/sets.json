@@ -1459,6 +1459,27 @@
 			"id_prefix": "LNK",
 			"kind": "record",
 			"name": "linked-engines"
+		},
+		{
+			"description": "One row per engine dependency zmx could use once the generated app tree is gone: the promise that covers it, the zmx call sites it changes, which YEN source edits still apply, the cost of a library update and an owner (scripts/rebuild/66-zmx-options.ts).",
+			"enums": {
+				"recommended": [
+					"no",
+					"yes"
+				]
+			},
+			"fields": [
+				"call_sites_changed",
+				"edits",
+				"owner_role",
+				"promise",
+				"recommended",
+				"update_cost"
+			],
+			"file": "rows/zmx-options.jsonl",
+			"id_prefix": "ZDP",
+			"kind": "record",
+			"name": "zmx-options"
 		}
 	]
 }

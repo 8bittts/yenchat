@@ -1,0 +1,529 @@
+{
+	"edit_status_meaning": {
+		"applies": "the recipe's edit applies unchanged",
+		"not-needed": "the option needs no such edit",
+		"replaced": "replaced by rebuild/zmx/release-module-name.patch (the release names the module ghostty-vt)",
+		"rewritten": "the same intent is written against the C API (link the library; GHOSTTY_FORMATTER_OPT_UNWRAP; the version string from ghostty_version)"
+	},
+	"edits": {
+		"anchors": 9,
+		"header_items": 7
+	},
+	"experiment": {
+		"exit_with_patch": 0,
+		"failure_without": "panic: unable to find module \"yen-vt\"",
+		"replay_equal": 7,
+		"replay_streams": 7
+	},
+	"needs": [
+		{
+			"c_api": [
+				"ghostty_terminal_new"
+			],
+			"in_headers": true,
+			"need": "terminal-create",
+			"note": "rows, cols and scrollback limit are creation options",
+			"sites": 1
+		},
+		{
+			"c_api": [
+				"GhosttyTerminal"
+			],
+			"in_headers": true,
+			"need": "terminal-type",
+			"note": "the opaque handle replaces the Zig struct in each signature",
+			"sites": 15
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_free"
+			],
+			"in_headers": true,
+			"need": "terminal-free",
+			"note": "",
+			"sites": 1
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_vt_write"
+			],
+			"in_headers": true,
+			"need": "vt-write",
+			"note": "the C API owns the stream; zmx writes bytes to the terminal",
+			"sites": 4
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_resize"
+			],
+			"in_headers": true,
+			"need": "resize",
+			"note": "",
+			"sites": 1
+		},
+		{
+			"c_api": [],
+			"in_headers": null,
+			"need": "resize-without-prompt-redraw",
+			"note": "zmx turns the shell-redraws-prompt flag off around a resize; the C API exposes no such flag",
+			"sites": 3
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_get",
+				"GHOSTTY_TERMINAL_DATA_MODE"
+			],
+			"in_headers": true,
+			"need": "mode-read",
+			"note": "",
+			"sites": 3
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_set",
+				"GHOSTTY_TERMINAL_OPT_MODE"
+			],
+			"in_headers": true,
+			"need": "mode-set",
+			"note": "",
+			"sites": 2
+		},
+		{
+			"c_api": [
+				"ghostty_render_state_update",
+				"GHOSTTY_RENDER_STATE_DATA_CURSOR_VISUAL_STYLE"
+			],
+			"in_headers": true,
+			"need": "cursor-style",
+			"note": "read through a render state, which the daemon does not keep today",
+			"sites": 1
+		},
+		{
+			"c_api": [],
+			"in_headers": null,
+			"need": "cursor-style-is-default",
+			"note": "no header names whether a program has set the cursor shape",
+			"sites": 1
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_grid_ref",
+				"GHOSTTY_POINT_TAG_SCREEN",
+				"GHOSTTY_POINT_TAG_ACTIVE",
+				"GHOSTTY_TERMINAL_DATA_SCROLLBACK_ROWS"
+			],
+			"in_headers": true,
+			"need": "page-positions",
+			"note": "the scrollback range becomes points in screen and active coordinates",
+			"sites": 2
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_get",
+				"GHOSTTY_TERMINAL_DATA_CURSOR_X",
+				"GHOSTTY_TERMINAL_DATA_CURSOR_Y"
+			],
+			"in_headers": true,
+			"need": "cursor-read",
+			"note": "",
+			"sites": 1
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_get",
+				"GHOSTTY_TERMINAL_DATA_PWD"
+			],
+			"in_headers": true,
+			"need": "pwd-read",
+			"note": "",
+			"sites": 2
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_get",
+				"GHOSTTY_TERMINAL_DATA_TITLE"
+			],
+			"in_headers": true,
+			"need": "title-read",
+			"note": "",
+			"sites": 1
+		},
+		{
+			"c_api": [
+				"ghostty_terminal_get",
+				"GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND",
+				"GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND_DEFAULT"
+			],
+			"in_headers": true,
+			"need": "color-overrides",
+			"note": "an override is a current color that differs from its default",
+			"sites": 3
+		},
+		{
+			"c_api": [
+				"ghostty_formatter_terminal_new",
+				"ghostty_formatter_format_alloc",
+				"GHOSTTY_FORMATTER_FORMAT_VT",
+				"GHOSTTY_FORMATTER_OPT_UNWRAP",
+				"GHOSTTY_FORMATTER_OPT_EXTRAS"
+			],
+			"in_headers": true,
+			"need": "snapshot-format",
+			"note": "",
+			"sites": 4
+		},
+		{
+			"c_api": [
+				"GHOSTTY_FORMATTER_OPT_SELECTION",
+				"ghostty_terminal_grid_ref"
+			],
+			"in_headers": true,
+			"need": "snapshot-range",
+			"note": "",
+			"sites": 3
+		},
+		{
+			"c_api": [],
+			"in_headers": null,
+			"need": "input-parser",
+			"note": "zmx runs the engine's escape parser over client input to find private CSI replies; the C API has OSC and SGR parsers but no general escape parser",
+			"sites": 2
+		}
+	],
+	"promises": {
+		"snapshot_format": {
+			"page": "guide-snapshots.html",
+			"quote": "Snapshot format version 1 is a work in progress and doesn't carry a binary-compatibility guarantee."
+		},
+		"stability": {
+			"mentions_zig": false,
+			"page": "stability.html",
+			"quotes": [
+				"The C ABI is stable.",
+				"A program built against one 1.x release keeps working with every later 1.x release."
+			]
+		}
+	},
+	"recommended": "release-zig-module",
+	"release": {
+		"files": [
+			{
+				"name": "libghostty-vt-1.0.2.tar.gz",
+				"sha256": "1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e"
+			},
+			{
+				"name": "libghostty-vt-1.0.2-docs.zip",
+				"sha256": "5bebdbcd21c5ffe512fcdcc1a0cab1dd7485ce74581d70d77f50c07da5091eeb"
+			}
+		],
+		"version": "1.0.2"
+	},
+	"set_digest": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",
+	"sites": [
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 239,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal.init",
+			"file": "src/loop.zig",
+			"line": 240,
+			"need": "terminal-create"
+		},
+		{
+			"expr": "term.deinit",
+			"file": "src/loop.zig",
+			"line": 260,
+			"need": "terminal-free"
+		},
+		{
+			"expr": "term.vtStream",
+			"file": "src/loop.zig",
+			"line": 261,
+			"need": "vt-write"
+		},
+		{
+			"expr": "vt_stream.deinit",
+			"file": "src/loop.zig",
+			"line": 262,
+			"need": "vt-write"
+		},
+		{
+			"expr": "term.modes.get",
+			"file": "src/loop.zig",
+			"line": 277,
+			"need": "mode-read"
+		},
+		{
+			"expr": "vt_stream.nextSlice",
+			"file": "src/loop.zig",
+			"line": 381,
+			"need": "vt-write"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 714,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.flags.shell_redraws_prompt",
+			"file": "src/loop.zig",
+			"line": 715,
+			"need": "resize-without-prompt-redraw"
+		},
+		{
+			"expr": "term.flags.shell_redraws_prompt",
+			"file": "src/loop.zig",
+			"line": 716,
+			"need": "resize-without-prompt-redraw"
+		},
+		{
+			"expr": "term.flags.shell_redraws_prompt",
+			"file": "src/loop.zig",
+			"line": 717,
+			"need": "resize-without-prompt-redraw"
+		},
+		{
+			"expr": "term.resize",
+			"file": "src/loop.zig",
+			"line": 718,
+			"need": "resize"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1027,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.screens.active.cursor",
+			"file": "src/loop.zig",
+			"line": 1056,
+			"need": "cursor-read"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1099,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1147,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1202,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1224,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1314,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.getPwd",
+			"file": "src/loop.zig",
+			"line": 1315,
+			"need": "pwd-read"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/loop.zig",
+			"line": 1320,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "vt_stream.nextSlice",
+			"file": "src/loop.zig",
+			"line": 1321,
+			"need": "vt-write"
+		},
+		{
+			"expr": "ghostty_vt.Parser.Action.CSI",
+			"file": "src/terminal.zig",
+			"line": 20,
+			"need": "input-parser"
+		},
+		{
+			"expr": "ghostty_vt.Parser.init",
+			"file": "src/terminal.zig",
+			"line": 34,
+			"need": "input-parser"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 92,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.getPwd",
+			"file": "src/terminal.zig",
+			"line": 93,
+			"need": "pwd-read"
+		},
+		{
+			"expr": "ghostty_vt.color.Dynamic",
+			"file": "src/terminal.zig",
+			"line": 102,
+			"need": "color-overrides"
+		},
+		{
+			"expr": "ghostty_vt.color.DynamicRGB",
+			"file": "src/terminal.zig",
+			"line": 103,
+			"need": "color-overrides"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 113,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.colors",
+			"file": "src/terminal.zig",
+			"line": 114,
+			"need": "color-overrides"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 121,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.cursor.is_default",
+			"file": "src/terminal.zig",
+			"line": 122,
+			"need": "cursor-style-is-default"
+		},
+		{
+			"expr": "term.modes.get",
+			"file": "src/terminal.zig",
+			"line": 123,
+			"need": "mode-read"
+		},
+		{
+			"expr": "term.screens.active.cursor.cursor_style",
+			"file": "src/terminal.zig",
+			"line": 124,
+			"need": "cursor-style"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 132,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "term.modes.get",
+			"file": "src/terminal.zig",
+			"line": 141,
+			"need": "mode-read"
+		},
+		{
+			"expr": "term.modes.set",
+			"file": "src/terminal.zig",
+			"line": 143,
+			"need": "mode-set"
+		},
+		{
+			"expr": "term.modes.set",
+			"file": "src/terminal.zig",
+			"line": 145,
+			"need": "mode-set"
+		},
+		{
+			"expr": "term.screens.active.pages",
+			"file": "src/terminal.zig",
+			"line": 150,
+			"need": "page-positions"
+		},
+		{
+			"expr": "ghostty_vt.formatter.TerminalFormatter.init",
+			"file": "src/terminal.zig",
+			"line": 173,
+			"need": "snapshot-format"
+		},
+		{
+			"expr": "ghostty_vt.Selection.init",
+			"file": "src/terminal.zig",
+			"line": 175,
+			"need": "snapshot-range"
+		},
+		{
+			"expr": "ghostty_vt.formatter.TerminalFormatter.init",
+			"file": "src/terminal.zig",
+			"line": 202,
+			"need": "snapshot-format"
+		},
+		{
+			"expr": "ghostty_vt.Selection.init",
+			"file": "src/terminal.zig",
+			"line": 215,
+			"need": "snapshot-range"
+		},
+		{
+			"expr": "term.getTitle",
+			"file": "src/terminal.zig",
+			"line": 245,
+			"need": "title-read"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 266,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.Terminal",
+			"file": "src/terminal.zig",
+			"line": 277,
+			"need": "terminal-type"
+		},
+		{
+			"expr": "ghostty_vt.formatter.Options",
+			"file": "src/terminal.zig",
+			"line": 284,
+			"need": "snapshot-format"
+		},
+		{
+			"expr": "ghostty_vt.formatter.TerminalFormatter.init",
+			"file": "src/terminal.zig",
+			"line": 289,
+			"need": "snapshot-format"
+		},
+		{
+			"expr": "term.screens.active.pages",
+			"file": "src/terminal.zig",
+			"line": 292,
+			"need": "page-positions"
+		},
+		{
+			"expr": "ghostty_vt.Selection.init",
+			"file": "src/terminal.zig",
+			"line": 300,
+			"need": "snapshot-range"
+		}
+	],
+	"upstream_pin": {
+		"hash": "ghostty-1.4.1-dev-5UdBC-9XmgVchRr0CfxYzSRUiww0EdU1WAR3WwtMsqql",
+		"url": "git+https://github.com/ghostty-org/ghostty#53e55147bbbb0157672dac0228aa7744e881f1fa"
+	},
+	"zmx_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"
+}
