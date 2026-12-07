@@ -281,6 +281,9 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
   Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
   Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
+  Evidence (executed): `scripts/rebuild/76-vt-replay.ts` replays 35 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 33 streams are equal, and both differences map to `VTC-b3210e27a30e` and `VTC-7e87c995ddfc` ([16-rebuild](16-rebuild.md#vt-core-replay)).
+  Evidence (executed): `tests/226-rebuild-vt-replay.test.ts` fails on one changed cell, a style-only change, a missing reply, an extra reply byte, a dropped scrollback line and a chunking that differs inside a core, each by stream, position and kind.
+  Evidence (executed): the key encoders agree on all 672 cells and the option-as-alt flip changes the legacy bytes; frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies stay open as `VRO` rows.
 - [ ] Verify which library each final executable links.
   The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
   Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.

@@ -1725,3 +1725,65 @@ bun scripts/rebuild/58-host-exit.ts --control plist-key --work <scratch> --key <
 bun scripts/rebuild/54-tracked-build.ts --work <scratch 2> --through all --config Debug --action build-for-testing --clean --drop-test <path>
 bun scripts/rebuild/58-host-exit.ts --control test-file --work <scratch 2> --file <path>
 ```
+
+## VT core replay
+
+`scripts/rebuild/76-vt-replay.ts` feeds the same synthetic byte streams to the reference terminal core and the released `libghostty-vt` 1.0.2 and compares what each holds afterwards.
+`--run --work <scratch>` builds and runs both cores in scratch and writes `rebuild/replay/run.json`; the default and `--check` modes read that record, compare again, and write or check the `vt-replay` (`VRP`) and `vt-replay-open` (`VRO`) rows.
+`tests/226-rebuild-vt-replay.test.ts` holds the negative controls and checks the committed record offline.
+
+### Reference side
+
+The reference core is the library target (`zig build -Demit-lib-vt=true -Doptimize=ReleaseFast`) of the generated mirror at the engine pin in `rebuild/reference.json`, the engine of YEN 1.313.
+The script builds it from an APFS clone of the mirror under `sandbox-exec`, with the network denied, writes allowed only in the build root and the per-user temporary and cache folders, an empty environment, and Zig 0.17.0; the packages come from the mirror's `zig-pkg`, so the build is offline.
+It then reads every input the Zig cache manifests name and judges each against `rebuild/rows/source-files.jsonl`: 593 of 906 inputs are files the app engine unit (`zig:compile:src/main_c.zig`) compiled, with the same SHA-256; the other 313 are build scripts, package manifests and packages the app engine does not compile, and none is under `src/terminal`.
+A clone file whose bytes differ from its row, or from the digest Zig recorded, fails the run.
+The library is built with `artifact=lib`, `c_abi=true` and `oniguruma=false`; the app engine uses `artifact=.yen`, which changes the default Kitty image storage limit (10 MB for the library, 320 MB for the app) and leaves the library without PNG decoding.
+The app answers queries through `src/termio/stream_handler.zig`, which the library target does not compile, so replay compares the library's stream handler on both sides; the driver gives both cores the 1.313 identity answers of `entry-identity` (DA1, DA2, XTVERSION, size and color scheme).
+
+### Driver
+
+`scripts/rebuild/lib/replay-driver.c` compiles with `-Werror` against each core.
+The mirror's headers, with the YEN branding reversed, equal the release headers except two version lines and two comment lines, and the run fails on any other line; a generated header maps each of the 216 `yen_*` functions of the reference archive to its `ghostty_*` name.
+The run requires the reference driver to define only `yen_*` functions and the candidate driver only `ghostty_*` functions (209 each).
+For each stream and chunking the driver prints the screen and scrollback cells (text, width, resolved style, cell background, hyperlink, protection, semantic content), row flags, cursor, 34 modes, colors and palette, title, working directory, Kitty keyboard flags, Kitty images and placements, every reply byte, and every host callback in order.
+
+### Streams and chunkings
+
+`lib/replay-streams.ts` holds 35 streams: 28 of its own and the seven streams of `69-zmx-replay.ts`.
+They cover the alternate screen, reflow on resize, cursor movement and save and restore, scroll regions, SGR colors (16, 256 and direct), wide and combining characters, emoji with variation selectors and ZWJ, tabs, erase and insert, OSC 8 links, the OSC title, bracketed paste and mouse modes, DA, XTVERSION, DSR and DECRQM queries, color queries, synchronized output, Kitty graphics and keyboard queries, charsets, malformed input, semantic prompts, RIS and in-band resize.
+`lib/replay-chunk.ts` writes each stream whole, byte by byte, in fixed pieces of 2, 3, 7 and 64 bytes, and in four seeded random splits of 1 to 13 bytes; across all streams the chunkings make 17,048 cuts, 6,007 inside an escape sequence and 420 inside a UTF-8 sequence.
+
+### Results
+
+Within each core every chunking of every stream gives the same state as the whole write, and all 700 driver processes exit 0.
+33 streams are equal across the cores; the two that differ have a cause in `lib/replay-causes.ts`, and the generator fails on a cause that matches no observed difference:
+
+| Stream | Difference | Cause |
+|--------|------------|-------|
+| `clear-at-prompt` | ED2 while a command runs: the candidate keeps the erased screen as scrollback | `VTC-b3210e27a30e` |
+| `kitty-storage-limit` | A chunked load past the limit: the reference answers ENOMEM, the candidate EINVAL | `VTC-7e87c995ddfc`, `VTC-dd63f6986ebf` |
+
+The matching control streams `clear-without-command` and `kitty-first-chunk-limit` are equal.
+`prompt-wide-wrap` is equal: the one `Screen.zig` hunk that marks a wrapped prompt row is in the test helper `testWriteString`, and the runtime path is the same in 1.0.2.
+`VTC-1cc29db489e0` (prompt click-to-move) and the other pin-only rows that need a mouse click or the app's handler have no library entry point, so replay does not reach them.
+
+### Library-level host comparisons
+
+Three `VRO` rows settle at library level what the library alone can:
+
+- `VRO-key-matrix-library` runs 28 key events under 24 encoder settings through each core's key encoder; all 672 cells are equal, and flipping option-as-alt changes the legacy bytes of every untranslated left Alt key.
+- `VRO-synchronized-output-library` requires both cores to report the mode 2026 hold on and off through the render-hold callback, in the same order.
+- `VRO-exit-status-library` requires every driver process to exit 0.
+
+The other `VRO` rows stay open because they need a running app: captured frames, the key matrix through layouts, dead keys and an IME, synchronized-output redraw, password-prompt detection, and the replies through the app's stream handler.
+
+### Negative controls
+
+`tests/226-rebuild-vt-replay.test.ts` changes one fixture state at a time and requires the comparison to name the stream, the position and the kind: one cell's text (`cell-text|row 1 col 0`), one cell's style only (`cell-style`), a missing reply (`reply-missing|reply byte 0`), one extra reply byte (`reply-extra`), one dropped scrollback line (`scrollback`, `row-count` and the shifted cells), and one chunking that differs inside a core (`candidate|cursor|random-2|cell-text|row 2 col 0`).
+It also flips option-as-alt in a synthetic key table, removes the cause table to make every difference unexplained, plants a stale cause, and changes a stream's digest.
+
+```bash
+PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/76-vt-replay.ts --run --work <empty scratch dir>
+bun scripts/rebuild/76-vt-replay.ts --check
+```
