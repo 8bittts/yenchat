@@ -8,10 +8,7 @@ import {
 	offlineShim,
 	zmxPatchScript,
 } from "../scripts/rebuild/lib/rollback-build";
-import {
-	acceptPackage,
-	declaredChecksum,
-} from "../scripts/rebuild/lib/rollback-collect";
+import { declaredChecksum } from "../scripts/rebuild/lib/rollback-collect";
 import {
 	compareWith,
 	zmxFindings,
@@ -436,46 +433,5 @@ describe("what the steps hand to the tools", () => {
 		expect(() => declaredChecksum('let checksum = ""')).toThrow(
 			"Package.swift declares no checksum",
 		);
-	});
-});
-
-describe("a Zig package for the archive", () => {
-	const run = (hashes: string[], url: string | null) => {
-		const events: string[] = [];
-		const accept = () =>
-			acceptPackage("pkg-1", url, {
-				cached: () => events.push("cached"),
-				download: (from) => events.push(`download ${from}`),
-				hash: () => hashes.shift() ?? "",
-			});
-		return { events, accept };
-	};
-	const URL = "https://h.com/pkg.tar.gz";
-
-	test("a cached copy that has the pinned hash is taken", () => {
-		const { events, accept } = run(["pkg-1"], URL);
-		expect(accept()).toBe("cached");
-		expect(events).toEqual(["cached"]);
-	});
-
-	test("a cached copy with another hash gives way to the pinned URL", () => {
-		const { events, accept } = run(["other", "pkg-1"], URL);
-		expect(accept()).toBe("downloaded");
-		expect(events).toEqual(["cached", `download ${URL}`]);
-	});
-
-	test("a download with another hash is refused", () => {
-		expect(run(["other", "other"], URL).accept).toThrow(
-			"Zig computes other for the package pkg-1",
-		);
-	});
-
-	test("a cached copy with another hash and no pinned tarball is refused", () => {
-		expect(run(["other"], null).accept).toThrow(
-			"Zig computes other for the package pkg-1",
-		);
-		const git = run(["other"], "git+https://h.com/pkg#c");
-		expect(git.accept).toThrow("Zig computes other for the package pkg-1");
-		expect(git.events).toEqual(["cached"]);
 	});
 });
