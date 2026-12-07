@@ -140,6 +140,7 @@ describe("the declared-inputs manifest", () => {
 			sha256(gitShow(ref.release.record_commit, ref.release.record_path)),
 			vendored,
 			sha256(key),
+			readJson<{ tools: HostTool[] }>(HOST_TOOLS_TRACE).tools,
 		);
 		expect(canonicalJson(derived)).toBe(
 			readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
@@ -160,7 +161,7 @@ describe("the declared-inputs manifest", () => {
 			sha256: path === "fd/fd" ? "0".repeat(64) : digest,
 		}));
 		expect(() =>
-			declaredInputsFrom(ref, "a".repeat(64), vendored, "b"),
+			declaredInputsFrom(ref, "a".repeat(64), vendored, "b", []),
 		).toThrow("vendored fd/fd does not carry its pinned digest");
 	});
 
@@ -1100,20 +1101,20 @@ describe("host tools", () => {
 		const brew = fakeBrew();
 		const dir = join(temp("trace"), "trace");
 		const log = join(dir, "..", "tools.log");
-		const candidates = traceCandidates(brew.bin, ["/usr/bin/true"]);
+		const candidates = traceCandidates(brew.bin, ["/usr/bin/uname"]);
 		expect(candidates.map((c) => c.name)).toEqual([
 			"declared-tool",
 			"undeclared-tool",
-			"true",
+			"uname",
 		]);
 		expect(writeTraceFolder(dir, log, candidates)).toBe(3);
 		expect(
 			run(`${dir}:/usr/bin:/bin`, "undeclared-tool").stdout.toString(),
 		).toBe("undeclared-tool ok\n");
 		run(`${dir}:/usr/bin:/bin`, "undeclared-tool");
-		run(`${dir}:/usr/bin:/bin`, "true");
+		run(`${dir}:/usr/bin:/bin`, "uname");
 		expect(tracedNames(readFileSync(log, "utf8"))).toEqual({
-			true: 1,
+			uname: 1,
 			"undeclared-tool": 2,
 		});
 	});

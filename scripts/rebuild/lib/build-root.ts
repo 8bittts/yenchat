@@ -8,6 +8,7 @@
 // The shapes follow the budget harness (`82-budget-build.ts`), which builds the
 // same commit with the same environment and the same xcodebuild shim.
 
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	lstatSync,
@@ -16,6 +17,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -46,6 +48,8 @@ export interface DeclaredInputs {
 	release_record: { commit: string; path: string; sha256: string };
 	toolchain: { zig: string; xcode_build: string; sdk_build: string };
 	files: DeclaredFile[];
+	/** Host tools the build runs from PATH, from the trace build (`HOST_TOOLS_TRACE`). */
+	host_tools: HostTool[];
 	/** Packages the build fetches over the network, by their pinned hash. */
 	fetched: { zig_packages: string; swift_packages: string };
 }
@@ -78,6 +82,7 @@ export function declaredInputsFrom(
 	releaseRecordSha256: string,
 	vendored: { path: string; sha256: string }[],
 	sparkleKeySha256: string,
+	hostTools: HostTool[],
 ): DeclaredInputs {
 	const zmx = ref.vendors.zmx ?? {};
 	for (const [path, expected] of pinnedVendorDigests(ref)) {
@@ -133,6 +138,7 @@ export function declaredInputsFrom(
 			sdk_build: ref.toolchain.sdk.build,
 		},
 		files: files.sort((a, b) => a.name.localeCompare(b.name)),
+		host_tools: [...hostTools].sort((a, b) => a.name.localeCompare(b.name)),
 		fetched: {
 			zig_packages:
 				"the engine's build.zig.zon at the engine pin, each package by its hash (rebuild/reference.json engine.dependencies)",
@@ -228,6 +234,8 @@ export interface RootLayout {
 	logs: string;
 	out: string;
 	zmx: string;
+	/** The folder that stands where Homebrew stood on PATH: declared tools, or trace wrappers. */
+	tools: string;
 }
 
 /** The file a builder writes into each root it creates; removal requires it. */
@@ -303,6 +311,7 @@ export function layoutOf(root: string): RootLayout {
 		logs: join(root, "logs"),
 		out: join(root, "out"),
 		zmx: join(root, "zmx"),
+		tools: join(root, "host-tools"),
 	};
 }
 
@@ -367,7 +376,7 @@ export function rootEnv(layout: RootLayout, zigDir: string): NodeJS.ProcessEnv {
 			layout.shim,
 			zigDir,
 			dirname(process.execPath),
-			"/opt/homebrew/bin",
+			layout.tools,
 			"/usr/bin",
 			"/bin",
 			"/usr/sbin",
@@ -688,4 +697,159 @@ export function recordableLocations(t: ToolLocations, root: string): Row {
 		xcode_user_cache_settings: pick(USER_CACHE_SETTINGS),
 		zig_global_cache: relabel(t.zig),
 	};
+}
+
+// ---------------------------------------------------------------- host tools
+
+/** Where Homebrew installs the tools a build could find on PATH. */
+export const HOMEBREW_BIN = "/opt/homebrew/bin";
+
+/**
+ * System tools outside Xcode that the trace build also logs. A build needs
+ * /usr/bin on PATH, so these stay reachable; a declared one is checked by digest.
+ */
+export const TRACED_SYSTEM_TOOLS = [
+	"/usr/bin/curl",
+	"/usr/bin/git",
+	"/usr/bin/make",
+	"/usr/bin/perl",
+	"/usr/bin/python3",
+	"/usr/bin/rsync",
+	"/usr/bin/ruby",
+] as const;
+
+/** The trace build's record: which host tools the build ran from PATH. */
+export const HOST_TOOLS_TRACE = `${BUILD_DIR}/host-tools-trace.json`;
+
+/** A host tool the build runs from PATH, as declared: its PATH name, the file it resolves to, its version line and digest. */
+export interface HostTool {
+	name: string;
+	path: string;
+	version: string;
+	sha256: string;
+}
+
+/** A tool on PATH the trace can wrap: its name and the file it resolves to. */
+export interface ToolCandidate {
+	name: string;
+	real: string;
+}
+
+function executableFile(path: string): boolean {
+	try {
+		const st = statSync(path);
+		return st.isFile() && (st.mode & 0o111) !== 0;
+	} catch {
+		return false;
+	}
+}
+
+/** Every executable in the Homebrew folder and each traced system tool that exists. */
+export function traceCandidates(
+	homebrew: string = HOMEBREW_BIN,
+	system: readonly string[] = TRACED_SYSTEM_TOOLS,
+): ToolCandidate[] {
+	const out: ToolCandidate[] = [];
+	if (existsSync(homebrew))
+		for (const name of readdirSync(homebrew).sort()) {
+			const path = join(homebrew, name);
+			if (executableFile(path)) out.push({ name, real: realpathSync(path) });
+		}
+	for (const path of system)
+		if (executableFile(path))
+			out.push({ name: path.slice(path.lastIndexOf("/") + 1), real: path });
+	return out;
+}
+
+function wrapper(real: string, log: string | null, name: string): string {
+	const line =
+		log === null
+			? ""
+			: `printf '%s\\n' ${JSON.stringify(name)} >> ${JSON.stringify(log)}\n`;
+	return `#!/bin/bash\n${line}exec ${JSON.stringify(real)} "$@"\n`;
+}
+
+/**
+ * The trace folder: one wrapper per candidate that appends its name to the
+ * log and runs the real file. It stands where Homebrew stood on PATH, so a
+ * system tool's wrapper also comes before /usr/bin. A call by absolute path
+ * bypasses it.
+ */
+export function writeTraceFolder(
+	dir: string,
+	log: string,
+	candidates: ToolCandidate[],
+): number {
+	mkdirSync(dir, { recursive: true });
+	for (const c of candidates)
+		writeFileSync(join(dir, c.name), wrapper(c.real, log, c.name), {
+			mode: 0o755,
+		});
+	return candidates.length;
+}
+
+/** Names the trace log holds, with call counts. */
+export function tracedNames(logText: string): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const name of logText.split("\n").filter(Boolean))
+		out[name] = (out[name] ?? 0) + 1;
+	return Object.fromEntries(
+		Object.entries(out).sort(([a], [b]) => a.localeCompare(b)),
+	);
+}
+
+/** Each declared tool whose file is missing or no longer carries its declared digest. */
+export function hostToolFindings(
+	declared: HostTool[],
+	digestOf: (path: string) => string | null,
+): string[] {
+	const out: string[] = [];
+	for (const t of declared) {
+		const found = digestOf(t.path);
+		if (found === null) out.push(`host tool ${t.name}: ${t.path} is missing`);
+		else if (found !== t.sha256)
+			out.push(
+				`host tool ${t.name}: ${t.path} no longer has its declared digest`,
+			);
+	}
+	return out;
+}
+
+/** The digest of a file, or null when it is not there. */
+export function fileDigest(path: string): string | null {
+	return existsSync(path) ? sha256(readFileSync(path)) : null;
+}
+
+/**
+ * The declared-tools folder: one wrapper per declared tool that runs the
+ * declared file, after every digest matches. Nothing else from Homebrew is
+ * on PATH. Wrappers, not symlinks, keep every symlink of the root inside it.
+ */
+export function writeToolsFolder(
+	dir: string,
+	declared: HostTool[],
+	digestOf: (path: string) => string | null = fileDigest,
+): void {
+	const findings = hostToolFindings(declared, digestOf);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+	mkdirSync(dir, { recursive: true });
+	for (const t of declared)
+		writeFileSync(join(dir, t.name), wrapper(t.path, null, t.name), {
+			mode: 0o755,
+		});
+}
+
+/** Names that resolve into the Homebrew prefix under a PATH: each one is an undeclared tool the build could run. */
+export function reachableFromHomebrew(
+	names: string[],
+	path: string,
+	prefix = "/opt/homebrew",
+): string[] {
+	const script = 'for n in "$@"; do command -v -- "$n" || true; done';
+	const r = spawnSync("/bin/bash", ["-c", script, "probe", ...names], {
+		encoding: "utf8",
+		env: { NODE_ENV: "production", PATH: path },
+	});
+	if (r.status !== 0) throw new Error(`the PATH probe exited ${r.status}`);
+	return r.stdout.split("\n").filter((l) => l.startsWith(`${prefix}/`));
 }

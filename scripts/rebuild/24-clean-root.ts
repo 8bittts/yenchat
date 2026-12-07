@@ -18,6 +18,10 @@
 //   bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name <a|b>
 //     Creates <work>/root-<name> with its marker and builds there. The inputs
 //     folder holds exactly engine.tar.gz and zmx.tar.gz.
+//   bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name <t> --trace-tools
+//     Builds with a folder of logging wrappers in place of Homebrew on PATH and
+//     writes rebuild/build/host-tools-trace.json: the host tools the build ran,
+//     each with its version line and digest. --manifest then declares them.
 //   bun scripts/rebuild/24-clean-root.ts --work <dir> --name <a|b> --remove
 //     Removes <work>/root-<name> only when it is a folder holding the marker.
 // Prints RAN|clean-root|name=<n> steps=<n> inputs=<n> isolation_failures=0 ..., or FAIL and exit 1.
@@ -46,6 +50,11 @@ import {
 	declaredInputsFrom,
 	digestTree,
 	ENV_NAMES,
+	fileDigest,
+	HOMEBREW_BIN,
+	HOST_TOOLS_TRACE,
+	type HostTool,
+	hostToolFindings,
 	inputFindings,
 	type LocationListing,
 	layoutOf,
@@ -54,6 +63,7 @@ import {
 	type ProvidedInput,
 	type ReferencePins,
 	type RootLayout,
+	reachableFromHomebrew,
 	recordableLocations,
 	recordableName,
 	removeRoot,
@@ -62,7 +72,11 @@ import {
 	rootLocationFindings,
 	type ToolLocations,
 	toolLocationFindings,
+	traceCandidates,
+	tracedNames,
 	watchedLocations,
+	writeToolsFolder,
+	writeTraceFolder,
 	zigGlobalCache,
 } from "./lib/build-root";
 import {
@@ -105,7 +119,21 @@ function canonicalCheckout(): string {
 	return dirname(realpathSync(resolve(REPO_ROOT, common)));
 }
 
-function manifestFromRepo(): DeclaredInputs {
+/** The host tools the committed trace record lists, or null when there is none. */
+function tracedTools(): HostTool[] | null {
+	const path = join(REPO_ROOT, HOST_TOOLS_TRACE);
+	if (!existsSync(path)) return null;
+	return (JSON.parse(readFileSync(path, "utf8")) as { tools: HostTool[] })
+		.tools;
+}
+
+/** The manifest from the repository; without a trace record it fails, unless the caller is the trace build. */
+function manifestFromRepo(allowNoTrace = false): DeclaredInputs {
+	const tools = tracedTools();
+	if (tools === null && !allowNoTrace)
+		throw new Error(
+			`${HOST_TOOLS_TRACE} is missing; build once with --trace-tools to declare the host tools`,
+		);
 	const ref = reference();
 	const record = gitShow(ref.release.record_commit, ref.release.record_path);
 	return declaredInputsFrom(
@@ -116,6 +144,7 @@ function manifestFromRepo(): DeclaredInputs {
 			sha256: f.sha256,
 		})),
 		sha256(sparkleKey()),
+		tools ?? [],
 	);
 }
 
@@ -423,6 +452,111 @@ function toolLocations(ctx: Ctx): ToolLocations {
 	return t;
 }
 
+// ---------------------------------------------------------------- host tools
+
+function traceLog(ctx: Ctx): string {
+	return join(ctx.layout.logs, "host-tools.log");
+}
+
+/** The first line a tool prints for --version, or a note when it prints none. */
+function versionLine(path: string): string {
+	const r = spawnSync(path, ["--version"], {
+		encoding: "utf8",
+		timeout: 10_000,
+		env: { NODE_ENV: "production", PATH: "/usr/bin:/bin" },
+	});
+	const line = `${r.stdout ?? ""}\n${r.stderr ?? ""}`
+		.split("\n")
+		.map((l) => l.trim())
+		.find((l) => l.length > 0);
+	return line ?? "(no --version output)";
+}
+
+/** Prove the trace wrappers log: one wrapper run in the root's temp folder must leave its name. */
+function traceSelfTest(ctx: Ctx): void {
+	const dir = join(ctx.layout.tmp, "trace-self-test");
+	const log = join(dir, "log");
+	writeTraceFolder(join(dir, "bin"), log, [
+		{ name: "probe", real: "/usr/bin/true" },
+	]);
+	spawnSync("/bin/bash", ["-c", "probe"], {
+		env: { NODE_ENV: "production", PATH: join(dir, "bin") },
+	});
+	if (!existsSync(log) || tracedNames(readFileSync(log, "utf8")).probe !== 1)
+		throw new Error("host-tools: the trace wrapper did not log its run");
+	rmSync(dir, { recursive: true, force: true });
+}
+
+/**
+ * The root's tools folder, which stands where Homebrew stood on PATH: in a
+ * trace build a logging wrapper for every Homebrew tool and listed system
+ * tool; otherwise a wrapper for each declared tool only, after its digest
+ * matches, and a probe that no other Homebrew tool resolves.
+ */
+function hostTools(ctx: Ctx, trace: boolean): void {
+	const dir = ctx.layout.tools;
+	if (trace) {
+		traceSelfTest(ctx);
+		const n = writeTraceFolder(dir, traceLog(ctx), traceCandidates());
+		ctx.steps.push({
+			step: "host-tools",
+			marker: `trace: ${n} logging wrappers for the Homebrew and listed system tools`,
+			product: null,
+			sha256: null,
+		});
+		return;
+	}
+	writeToolsFolder(dir, ctx.manifest.host_tools);
+	const declared = new Set(ctx.manifest.host_tools.map((t) => t.name));
+	const undeclared = traceCandidates(HOMEBREW_BIN, [])
+		.map((c) => c.name)
+		.filter((n) => !declared.has(n));
+	const reachable = reachableFromHomebrew(undeclared, String(ctx.env.PATH));
+	if (reachable.length > 0)
+		throw new Error(
+			`host-tools: ${reachable.length} undeclared Homebrew tools resolve on the root PATH`,
+		);
+	ctx.steps.push({
+		step: "host-tools",
+		marker: `${declared.size} declared host tools on PATH; ${undeclared.length} other Homebrew tools do not resolve`,
+		product: null,
+		sha256: null,
+	});
+}
+
+/** After the build: a declared tool that changed during it fails the run. */
+function recheckHostTools(ctx: Ctx): void {
+	const findings = hostToolFindings(ctx.manifest.host_tools, fileDigest);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+}
+
+/** The trace build's record: the tools the build ran, each declared by name, file, version line and digest. */
+function traceRecord(ctx: Ctx): Record<string, unknown> {
+	const log = traceLog(ctx);
+	const calls = tracedNames(existsSync(log) ? readFileSync(log, "utf8") : "");
+	const candidates = traceCandidates();
+	const tools = Object.keys(calls).map((name) => {
+		const c = candidates.find((x) => x.name === name);
+		if (!c)
+			throw new Error(`host-tools: traced ${name} is no longer on this Mac`);
+		return {
+			name,
+			path: c.real,
+			sha256: fileDigest(c.real) ?? "",
+			version: versionLine(c.real),
+		};
+	});
+	return {
+		calls,
+		evidence: "executed",
+		not_seen:
+			"A call by absolute path bypasses the wrappers, and Xcode runs its own tools from its folders; a system tool outside the listed ones is not logged.",
+		system_tools_listed: traceCandidates("/nonexistent").map((c) => c.real),
+		tools,
+		wrapped: candidates.length,
+	};
+}
+
 function generateMirror(ctx: Ctx): void {
 	const script = join(ctx.layout.root, "mirror-steps.sh");
 	writeFileSync(script, NEUTRALIZE);
@@ -661,6 +795,22 @@ function removeMode(): void {
 	);
 }
 
+/** The committed manifest, which must equal the one the repository derives; a trace build ignores the host tools it is about to declare. */
+function committedManifest(trace: boolean): DeclaredInputs {
+	const committed = JSON.parse(
+		readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
+	) as DeclaredInputs;
+	const strip = (m: DeclaredInputs) =>
+		canonicalJson(trace ? { ...m, host_tools: [] } : m);
+	if (strip(committed) !== strip(manifestFromRepo(trace)))
+		throw new Error(
+			`${DECLARED_INPUTS} is stale; run --manifest and review the change`,
+		);
+	if (!trace && !Array.isArray(committed.host_tools))
+		throw new Error(`${DECLARED_INPUTS} declares no host tools`);
+	return committed;
+}
+
 function main(): void {
 	if (process.argv.includes("--manifest")) {
 		manifestMode();
@@ -670,14 +820,9 @@ function main(): void {
 		removeMode();
 		return;
 	}
+	const trace = process.argv.includes("--trace-tools");
 	const { name, layout, inputs, canonical } = prepareRoot();
-	const committed = JSON.parse(
-		readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
-	) as DeclaredInputs;
-	if (canonicalJson(committed) !== canonicalJson(manifestFromRepo()))
-		throw new Error(
-			`${DECLARED_INPUTS} is stale; run --manifest and review the change`,
-		);
+	const committed = committedManifest(trace);
 	const env = rootEnv(layout, zigDir());
 	const toolchain = toolchainFacts(env);
 	checkToolchain(toolchain, committed);
@@ -699,6 +844,7 @@ function main(): void {
 		inputs,
 		steps: [],
 	};
+	hostTools(ctx, trace);
 	fetchSource(ctx);
 	placeInputs(ctx);
 	generateMirror(ctx);
@@ -706,6 +852,7 @@ function main(): void {
 	buildApp(ctx);
 	buildZmx(ctx);
 	collectOutputs(ctx);
+	if (!trace) recheckHostTools(ctx);
 	const after = listAll(watched);
 	const isolation = isolationRows(watched, before, after, {
 		ms: started,
@@ -738,6 +885,7 @@ function main(): void {
 			root_kb: rootKb,
 		},
 		env_names: [...ENV_NAMES],
+		host_tools: trace ? "trace" : committed.host_tools.map((t) => t.name),
 		tool_locations: recordableLocations(locations, layout.root),
 		evidence: "executed",
 		isolation,
@@ -755,9 +903,12 @@ function main(): void {
 		JSON.stringify({ ...record, root: layout.root }, null, 1),
 	);
 	if (failures.length > 0) throw new Error(failures.join("; "));
+	// A trace build declares the host tools; the root records come from builds that use them.
 	writeOrCheck(
 		REPO_ROOT,
-		[[rootRecordPath(name), canonicalJson(record)]],
+		trace
+			? [[HOST_TOOLS_TRACE, canonicalJson(traceRecord(ctx))]]
+			: [[rootRecordPath(name), canonicalJson(record)]],
 		false,
 	);
 	const unattributed = isolation.filter(
@@ -767,7 +918,7 @@ function main(): void {
 			r.files_naming_root === 0,
 	).length;
 	console.log(
-		`RAN|clean-root|name=${name} steps=${ctx.steps.length} inputs=${committed.files.length} isolation_failures=0 changed_without_root_path=${unattributed} per_user_cache_changed=${isolation.find((r) => r.location === UNREDIRECTABLE)?.changed ?? 0} root_kb=${rootKb} out=${rootRecordPath(name)}`,
+		`RAN|clean-root|name=${name} steps=${ctx.steps.length} inputs=${committed.files.length} isolation_failures=0 changed_without_root_path=${unattributed} per_user_cache_changed=${isolation.find((r) => r.location === UNREDIRECTABLE)?.changed ?? 0} root_kb=${rootKb} out=${trace ? HOST_TOOLS_TRACE : rootRecordPath(name)}`,
 	);
 }
 
