@@ -1,0 +1,26 @@
+{
+	"builds": [
+		{
+			"compiled": {
+				"DockTilePlugin": 11,
+				"YEN": 400
+			},
+			"compiled_in": [],
+			"configuration": "ReleaseLocal",
+			"marker": "** BUILD SUCCEEDED **",
+			"mode": "fresh",
+			"path": "macos/Sources/App/AppDelegate+Settings.swift"
+		},
+		{
+			"compiled": {
+				"DockTilePlugin": 11,
+				"YEN": 400
+			},
+			"compiled_in": [],
+			"configuration": "ReleaseLocal",
+			"marker": "** BUILD SUCCEEDED **",
+			"mode": "incremental",
+			"path": "macos/Sources/App/AppDelegate+Settings.swift"
+		}
+	]
+}

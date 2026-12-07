@@ -7,6 +7,12 @@
 // Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
 //          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean] [--record]
+//          [--drop <generated path>]
+//
+// --drop takes one overlay Swift source out of the plan for this run only,
+// as a scratch removal: the rendered project excludes it, the expected
+// compile lists omit it, and the committed project is restored afterwards.
+// It cannot be combined with --record.
 //
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
@@ -471,17 +477,80 @@ function recordFull(work: string, loaded: Loaded, r: Receipt): void {
 	console.log(`RAN|tracked-build|full ${key(entry)} bundles=${BUNDLES.length}`);
 }
 
+/** Fresh and incremental builds with one source dropped (`--drop`). */
+export const DROP_FILE = "rebuild/tracked/drop-builds.json";
+
+export interface DropBuild {
+	path: string;
+	mode: "fresh" | "incremental";
+	configuration: string;
+	marker: string | null;
+	/** Targets whose compiled list held the dropped file; must be empty. */
+	compiled_in: string[];
+	/** Files each target compiled. */
+	compiled: Record<string, number>;
+}
+
+/** Record a dropped-source build; only a build with no finding counts. */
+function recordDrop(
+	work: string,
+	loaded: Loaded,
+	path: string,
+	r: Receipt,
+): void {
+	if (r.findings.length > 0) return;
+	const lists = compiledSwift(work, r.configuration, {
+		...loaded,
+		plan: loaded.plan.map((f) => (f.path === path ? { ...f, order: 0 } : f)),
+	});
+	const entry: DropBuild = {
+		path,
+		mode: process.argv.includes("--clean") ? "fresh" : "incremental",
+		configuration: r.configuration,
+		marker: r.marker,
+		compiled_in: [...lists].filter(([, l]) => l.includes(path)).map(([t]) => t),
+		compiled: Object.fromEntries([...lists].map(([t, l]) => [t, l.length])),
+	};
+	const file = join(REPO_ROOT, DROP_FILE);
+	const prior = existsSync(file)
+		? (JSON.parse(readFileSync(file, "utf8")) as { builds: DropBuild[] }).builds
+		: [];
+	const builds = [...prior.filter((b) => b.mode !== entry.mode), entry].sort(
+		(a, b) => a.mode.localeCompare(b.mode),
+	);
+	writeChecked(DROP_FILE, canonicalJson({ builds }));
+	console.log(
+		`RAN|tracked-build|drop ${entry.mode} ${path} compiled_in=${entry.compiled_in.length}`,
+	);
+}
+
+/** The plan with one overlay Swift source moved past every admission order, so no build admits it. */
+export function withDropped(loaded: Loaded, path: string): Loaded {
+	const file = loaded.plan.find((f) => f.path === path);
+	if (file?.cls !== "overlay" || !path.endsWith(".swift"))
+		throw new Error(
+			`--drop: ${path} is not an overlay Swift source of the plan`,
+		);
+	return {
+		...loaded,
+		plan: loaded.plan.map((f) =>
+			f.path === path ? { ...f, order: Number.MAX_SAFE_INTEGER } : f,
+		),
+	};
+}
+
 function main(): void {
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
-	const loaded = loadPlan(REPO_ROOT);
+	const drop = argValue("--drop");
+	if (drop && process.argv.includes("--record"))
+		throw new Error("--drop is a scratch removal and cannot be recorded");
+	const loaded = drop
+		? withDropped(loadPlan(REPO_ROOT), drop)
+		: loadPlan(REPO_ROOT);
 	preflight(work, loaded);
-	const committed = renderProject(
-		loaded.model,
-		loaded.plan,
-		lastOrder(loaded.admission),
-	);
+	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
 	const receipts: Receipt[] = [];
 	try {
 		for (const through of throughList(loaded)) {
@@ -495,6 +564,7 @@ function main(): void {
 		const apps = unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
+	if (drop) for (const r of receipts) recordDrop(work, loaded, drop, r);
 	if (process.argv.includes("--record")) record(receipts);
 	if (process.argv.includes("--record"))
 		for (const r of receipts) recordFull(work, loaded, r);
