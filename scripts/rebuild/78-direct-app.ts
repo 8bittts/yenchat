@@ -45,14 +45,15 @@ import {
 	APP_PACKAGE,
 	BUILD_RECEIPT,
 	BUNDLE_NAME,
+	BUNDLE_TEMPLATE,
 	type BuildReceipt,
 	type BundleFile,
 	EXECUTABLE,
 	EXECUTABLE_PATH,
 	NEGATIVE_ARCHIVE,
 	NEGATIVE_HEADER_VERSION,
-	packageDigests,
 	type PathScan,
+	packageDigests,
 	patchHeaderVersion,
 	receiptFindings,
 	scanPaths,
@@ -168,14 +169,14 @@ function swiftBuild(root: string, log: string): string {
 	return exe;
 }
 
-/** The bundle: the executable, the Info.plist template, an ad hoc signature. */
-function assemble(exe: string, out: string): string {
+/** The bundle: the executable, the staged Info.plist template, an ad hoc signature. */
+function assemble(root: string, exe: string, out: string): string {
 	const app = join(out, BUNDLE_NAME);
 	mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
 	copyFileSync(exe, join(app, EXECUTABLE_PATH));
 	chmodSync(join(app, EXECUTABLE_PATH), 0o755);
 	copyFileSync(
-		join(REPO_ROOT, APP_PACKAGE, "bundle/Info.plist"),
+		join(root, APP_PACKAGE, BUNDLE_TEMPLATE),
 		join(app, "Contents/Info.plist"),
 	);
 	const env: NodeJS.ProcessEnv = {
@@ -344,8 +345,10 @@ function build(
 ): Omit<BuildReceipt, "unregister"> & Record<string, unknown> {
 	const verified = fetchVerified(work, inputs);
 	stage(join(work, "app"), verified.xcframework, inputs);
+	// The staged copies are the bytes the build compiles and bundles.
+	const sources = packageDigests(join(work, "app"));
 	const exe = swiftBuild(join(work, "app"), join(work, "app-build.log"));
-	const app = assemble(exe, join(work, "out"));
+	const app = assemble(join(work, "app"), exe, join(work, "out"));
 	const files = bundleFiles(app);
 	const checks = judgeBundle(app, files, work);
 	const negXcf = mismatchXcframework(work, verified.xcframework);
@@ -354,7 +357,11 @@ function build(
 		join(work, "mismatch"),
 		join(work, "mismatch-build.log"),
 	);
-	const negApp = assemble(negExe, join(work, "out-mismatch"));
+	const negApp = assemble(
+		join(work, "mismatch"),
+		negExe,
+		join(work, "out-mismatch"),
+	);
 	const negFiles = bundleFiles(negApp);
 	return {
 		app: {
@@ -380,6 +387,7 @@ function build(
 		checks,
 		evidence: "executed",
 		generator: "scripts/rebuild/78-direct-app.ts",
+		sources,
 		negative: {
 			archive: pack(negApp, join(keep, NEGATIVE_ARCHIVE)),
 			executable_sha256: negFiles.find((f) => f.path === EXECUTABLE_PATH)

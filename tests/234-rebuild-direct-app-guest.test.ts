@@ -81,6 +81,7 @@ function receipt(): BuildReceipt {
 			executable_sha256: MISMATCH_EXE_SHA,
 			header_version: NEGATIVE_HEADER_VERSION,
 		},
+		sources: { "yen-vt": "a".repeat(64), "yen-direct": "b".repeat(64) },
 		unregister: { remaining: 0, unregistered: 0 },
 	};
 }

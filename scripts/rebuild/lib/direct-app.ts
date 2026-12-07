@@ -282,14 +282,22 @@ function negativeBuildFindings(r: BuildReceipt, inputs: VtInputs): string[] {
 	return out;
 }
 
-/** Why a build receipt does not show a direct bundle of the pinned release, or []. */
+/** One finding per package whose receipt digest differs from the tree's. */
+function sourceFindings(r: BuildReceipt, tree: SourceDigests): string[] {
+	return SOURCE_PACKAGES.filter(
+		(pkg) => typeof tree[pkg] !== "string" || r.sources?.[pkg] !== tree[pkg],
+	).map(sourcesFinding);
+}
+
+/** Why a build receipt does not show a direct bundle of the pinned release, built from the tree's sources, or []. */
 export function receiptFindings(
 	r: BuildReceipt,
 	inputs: VtInputs,
-	_tree: SourceDigests,
+	tree: SourceDigests,
 ): string[] {
 	return [
 		...pinFindings(r, inputs),
+		...sourceFindings(r, tree),
 		...bundleFindings(r),
 		...engineFindings(r),
 		...fileFindings(r),

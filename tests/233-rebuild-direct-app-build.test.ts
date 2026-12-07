@@ -17,6 +17,7 @@ import {
 	machinePrivacyContext,
 	privacyFindings,
 } from "../scripts/lib/rebuild-data";
+import { sourcesDigest } from "../scripts/rebuild/95-vt-pane-ledger";
 import {
 	BUILD_RECEIPT,
 	BUNDLE_ID,
@@ -27,11 +28,10 @@ import {
 	packageDigests,
 	patchHeaderVersion,
 	receiptFindings,
-	sourcesFinding,
 	scanPaths,
+	sourcesFinding,
 	stabNames,
 } from "../scripts/rebuild/lib/direct-app";
-import { sourcesDigest } from "../scripts/rebuild/95-vt-pane-ledger";
 import { readInputs } from "../scripts/rebuild/lib/vt-pane-run";
 
 const ROOT = join(import.meta.dir, "..");

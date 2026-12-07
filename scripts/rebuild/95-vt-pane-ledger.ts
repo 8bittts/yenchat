@@ -220,10 +220,14 @@ export const ARCHIVE_PROBLEM =
 
 /** The run record was made with the library archive the package pins. */
 export function archiveFindings(
-	_report: RunReport | null,
-	_pinned: string,
+	report: RunReport | null,
+	pinned: string,
 ): Finding[] {
-	return [];
+	// The sources digest covers the Swift, C and header files only, so the pin needs its own rule.
+	const made = report?.artifact?.xcframework_sha256;
+	return /^[0-9a-f]{64}$/.test(pinned) && made === pinned
+		? []
+		: [{ where: REPORT_FILE, problem: ARCHIVE_PROBLEM }];
 }
 
 /** The run record is for the package sources as they are now. */
@@ -296,6 +300,7 @@ export function ledgerFindings(inputs: LedgerInputs): Finding[] {
 		),
 		...memoryFindings(inputs.report),
 		...freshnessFindings(inputs.report, inputs.sourcesDigest),
+		...archiveFindings(inputs.report, inputs.pinnedArchive),
 		...sanitizerFindings(inputs.report),
 		...strictFindings(inputs.report),
 		...identityFindings(inputs.identitySource, inputs.eid),
