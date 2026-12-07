@@ -502,6 +502,22 @@ describe("the guest comparison holds only for finished candidate probes with sho
 		]);
 	});
 
+	test("a sessions-on record whose tree names no zmx daemon, or a sessions-off record whose tree names one, fails", () => {
+		const off = records((r) => {
+			r.sessions = { probe: "off", value: "0" };
+		});
+		expect(judge(off)).toContain(
+			"rebuild/guest/probes/cp-app-home.json: sessions off, but the app's process tree names a zmx daemon",
+		);
+		const on = records((r) => {
+			r.sessions = { probe: "on", value: "1" };
+			(r.app as { tree: string }).tree = "login,zsh,zsh";
+		});
+		expect(judge(on)).toContain(
+			"rebuild/guest/probes/cp-app-home.json: sessions on, but the app's process tree names no zmx daemon",
+		);
+	});
+
 	test("a cause that explains no difference fails", () => {
 		expect(judge(records(), GUEST_CAUSES).join("\n")).toContain(
 			"developer-tools-check: explains no difference",
