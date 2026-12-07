@@ -54,6 +54,9 @@ const NOTICE_CHECK =
 const NOTICE_TEXT =
 	"Changes the text of a bundled license notice only; no code the shipped app runs, so no persisted state, config or session contract moves.";
 
+const IDE_DETECT_SAME_RESULT =
+	"Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.";
+
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
 	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
@@ -67,6 +70,14 @@ export const DECISIONS: Record<string, Decision> = {
 	"72ba4d29fae6e5f375601d315429c5ae6e136966": { upg: [], reason: NOTICE_TEXT },
 	b4a7ed17bdb6f9d548f6fb68c1fbcd4c177b82b3: { upg: [], reason: NOTICE_TEXT },
 	f33fbcc06918b6d61fd7bc69d27468579865b495: { upg: [], reason: GATE_ONLY },
+	d08a4bc1be51e4b291ee0c886859dde2bc50124c: {
+		upg: [],
+		reason: IDE_DETECT_SAME_RESULT,
+	},
+	"9f1e6536fa71f1cacb969b6db6af9225ca6e812a": {
+		upg: [],
+		reason: IDE_DETECT_SAME_RESULT,
+	},
 };
 
 export interface ProductCommit {

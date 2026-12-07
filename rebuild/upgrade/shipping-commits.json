@@ -113,9 +113,28 @@
 			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
 			"subject": "Check every bundled resource class in the release gate",
 			"upg": []
+		},
+		{
+			"commit": "d08a4bc1be51e4b291ee0c886859dde2bc50124c",
+			"paths": [
+				"yen-cli/lib/ide/common.sh",
+				"yen-cli/lib/ide/workspace-identity.sh"
+			],
+			"reason": "Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.",
+			"subject": "Keep python3 off the first-prompt detect path",
+			"upg": []
+		},
+		{
+			"commit": "9f1e6536fa71f1cacb969b6db6af9225ca6e812a",
+			"paths": [
+				"yen-cli/lib/ide/common.sh"
+			],
+			"reason": "Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.",
+			"subject": "List folders with find in the first-prompt project scan",
+			"upg": []
 		}
 	],
-	"count": 12,
+	"count": 14,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
