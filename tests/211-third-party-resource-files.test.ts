@@ -149,6 +149,24 @@ describe("finding third-party files in the engine's resource tree", () => {
 		).toEqual([]);
 	});
 
+	test("a line that names another author stays third-party when it also names the engine", () => {
+		for (const line of [
+			"# Copyright (c) 2020 Jane Doe; adapted for Ghostty",
+			"# Based on helper.sh by Jane Doe, changed for YEN",
+			"# Copyright (c) Mitchell Hashimoto, based on work by Jane Doe",
+		]) {
+			expect(foreignAttribution(`${line}\necho\n`)).toEqual([line]);
+		}
+		// The engine named as the author or the origin is not an attribution.
+		for (const line of [
+			"# Author: The Ghostty Authors",
+			"# Based on Ghostty's bash integration",
+			"# Copyright (c) 2023-2025 Mitchell Hashimoto",
+		]) {
+			expect(foreignAttribution(`${line}\necho\n`)).toEqual([]);
+		}
+	});
+
 	test("the scan reports each attributed file with its bundle path, digest and license statement", () =>
 		withTempDir((root) => {
 			fixtureEngine(root);
