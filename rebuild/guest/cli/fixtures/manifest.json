@@ -1,0 +1,254 @@
+{
+	"files": [
+		{
+			"fixture": "valid",
+			"name": "config.yen",
+			"sha256": "e67d0c3e647101a10ceeff880f6da218cacfe18dc4097488625285a02b40b229",
+			"size": 108
+		},
+		{
+			"fixture": "custom-theme",
+			"name": "config.yen",
+			"sha256": "79dde4e470db75c329c75ad460d109cbc090adf0a934dc486ae7d602a9795a27",
+			"size": 78
+		},
+		{
+			"fixture": "custom-theme",
+			"name": "custom-theme",
+			"sha256": "6f1a6dc73cf43708ecef1d8f1b81c92e861f8c0846bc416870e62f045bc35327",
+			"size": 287
+		},
+		{
+			"fixture": "missing-theme",
+			"name": "config.yen",
+			"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+			"size": 33
+		},
+		{
+			"fixture": "unknown-key",
+			"name": "config.yen",
+			"sha256": "1c7e2b0d16da8907ed89e3aef7ec0b8badac651544309b18434cfd90ae011afe",
+			"size": 31
+		},
+		{
+			"fixture": "wrong-type",
+			"name": "config.yen",
+			"sha256": "38e49592666f8bdc91e398d30d74a4e1a635945cd4fef1b58e9df2a98045b4ae",
+			"size": 16
+		},
+		{
+			"fixture": "nan-size",
+			"name": "config.yen",
+			"sha256": "4b0dffc253c24f2746970c8953fb3af12a7c0d05a4de568769f4169c40b162b5",
+			"size": 16
+		},
+		{
+			"fixture": "bad-action",
+			"name": "config.yen",
+			"sha256": "c4f77916e6aab036086168e1907b1d9e53b302044fdeb83f01238d33832bfd99",
+			"size": 31
+		},
+		{
+			"fixture": "bad-key-name",
+			"name": "config.yen",
+			"sha256": "f975cc1f9db168d21971272818e57b436dba1b94f1dcc7b13f090cb74de5fe5b",
+			"size": 34
+		},
+		{
+			"fixture": "no-equals",
+			"name": "config.yen",
+			"sha256": "4ec5c9c0cd4221291fe7372837936905ae7f29942563918f66c491723e246dd9",
+			"size": 33
+		},
+		{
+			"fixture": "invalid-utf8",
+			"name": "config.yen",
+			"sha256": "3dac573560369169c81acc62c5fe4907ac18643419ee80c0bb85d9143d2c2a04",
+			"size": 22
+		},
+		{
+			"fixture": "nul-byte",
+			"name": "config.yen",
+			"sha256": "ae09d6c928239918f1de4a8dd237d32cdb908943ee95a7035051de59f82bd07f",
+			"size": 36
+		},
+		{
+			"fixture": "long-line",
+			"name": "config.yen",
+			"sha256": "b1b0c85792807f9d161170c155dafc710cd92c43186f892d284aaf784f284b16",
+			"size": 1048591
+		},
+		{
+			"fixture": "cut-line",
+			"name": "config.yen",
+			"sha256": "cb21708cc3689d4ecfeaa7eb2e3782a38e8c9c7ab79110f8c01b39d648122b60",
+			"size": 33
+		},
+		{
+			"fixture": "empty",
+			"name": "config.yen",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"size": 0
+		},
+		{
+			"fixture": "leftover-temp",
+			"name": "config.yen",
+			"sha256": "e67d0c3e647101a10ceeff880f6da218cacfe18dc4097488625285a02b40b229",
+			"size": 108
+		},
+		{
+			"fixture": "leftover-temp",
+			"name": "config.yen.tmp",
+			"sha256": "d7ab6d2754cbc2c5c9f8a2a783962a8da9182fdbff0d5b38723bc3e94ec42411",
+			"size": 20
+		},
+		{
+			"fixture": "include-missing",
+			"name": "config.yen",
+			"sha256": "ee698f7732d1ff78f03279c0fdebc28f19a04f88091b9916cd61b52bd282b9b9",
+			"size": 85
+		},
+		{
+			"fixture": "unreadable",
+			"name": "config.yen",
+			"sha256": "e67d0c3e647101a10ceeff880f6da218cacfe18dc4097488625285a02b40b229",
+			"size": 108
+		},
+		{
+			"fixture": "older-keys",
+			"name": "config.yen",
+			"sha256": "4b63b7a6fcb62880fda0bba7696790b969d67fcacfec34ea126ace97050c89f4",
+			"size": 218
+		},
+		{
+			"fixture": "older-file-name",
+			"name": "config",
+			"sha256": "e67d0c3e647101a10ceeff880f6da218cacfe18dc4097488625285a02b40b229",
+			"size": 108
+		}
+	],
+	"fixtures": [
+		{
+			"id": "none",
+			"main": null,
+			"mode": "644",
+			"source": "no config file"
+		},
+		{
+			"id": "valid",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a bundled theme, a font, a size and two keybindings"
+		},
+		{
+			"id": "custom-theme",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a theme file named by absolute path"
+		},
+		{
+			"id": "missing-theme",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a theme the bundle lacks; the release notes say such a config opens with YEN"
+		},
+		{
+			"id": "unknown-key",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "an unknown key"
+		},
+		{
+			"id": "wrong-type",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a value of the wrong type"
+		},
+		{
+			"id": "nan-size",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "font-size = nan, which the release notes say no longer stops YEN at launch"
+		},
+		{
+			"id": "bad-action",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "an invalid keybinding action"
+		},
+		{
+			"id": "bad-key-name",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "an unknown key name in a binding"
+		},
+		{
+			"id": "no-equals",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a line with no ="
+		},
+		{
+			"id": "invalid-utf8",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "invalid UTF-8 in a value"
+		},
+		{
+			"id": "nul-byte",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a NUL byte in a value"
+		},
+		{
+			"id": "long-line",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a 1 MiB line"
+		},
+		{
+			"id": "cut-line",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a file cut in the middle of a line, as an interrupted write leaves it"
+		},
+		{
+			"id": "empty",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a zero-length file"
+		},
+		{
+			"id": "leftover-temp",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a valid config with a cut temporary copy beside it; the name of the app's own temporary file is not established"
+		},
+		{
+			"id": "include-missing",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a config-file include of a missing file"
+		},
+		{
+			"id": "unreadable",
+			"main": "config.yen",
+			"mode": "000",
+			"source": "a config file with mode 000"
+		},
+		{
+			"id": "older-keys",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "keys Config.zig's compatibility table renames or replaces, copy-on-select = true from the release notes, and tab-sidebar-enabled from ManagedConfigDocument"
+		},
+		{
+			"id": "older-file-name",
+			"main": "config",
+			"mode": "644",
+			"source": "the file name before 1.3.0 (`legacyDefaultAppSupportPath` in src/config/file_load.zig)"
+		}
+	],
+	"note": "Binary and generated files (invalid-utf8, nul-byte, long-line) are listed here only; lib/guest-cli.ts holds their bytes.",
+	"plan_sha256": "4290bef494e10f946781be380addda556aae6f28354252f178f71185cde7b9ac"
+}

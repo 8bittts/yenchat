@@ -237,6 +237,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/97-phase4-exit.ts [--check]`                                | Writes the Phase 4 exit outcome and `PFE` rows from the inputs' states; fails on proceed past an open row, a stale input or a missing record (`tests/239`) |
 | `rebuild/39-guest-survival.ts --run <sv-run> --ssh <t> --work <dir>` | Puts a live 1.313 session under the candidate and back in one guest clone; records daemon, shell, trap, counter and client facts (`tests/238`)             |
 | `rebuild/39-guest-survival.ts [--check]`                             | Writes the `SSV` rows from the survival records; `--check` fails on a foreign app, a missing fact, a lost session or a negative control that passed        |
+| `rebuild/98-guest-cli.ts --run --ssh <t> --work <dir> --tar <tar>`   | Runs one command list, 20 config fixtures and 21 launches for 1.313 and the candidate in one guest clone; writes `rebuild/guest/cli/cli-parity.json`       |
+| `rebuild/98-guest-cli.ts [--fixtures] [--check]`                     | Writes the fixture folder or the `GCL` rows; `--check` fails on a missing result, a difference with no named cause or an unstated crash (`tests/240`)      |
 
 ## Shared Library (`scripts/lib/`)
 

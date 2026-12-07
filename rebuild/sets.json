@@ -1895,6 +1895,40 @@
 			"id_prefix": "SSV",
 			"kind": "record",
 			"name": "session-survival"
+		},
+		{
+			"description": "One row per command, config fixture and launch of the config and CLI parity run in the guest and app, and per bundle file of the Phase 5 box (scripts/rebuild/98-guest-cli.ts).",
+			"enums": {
+				"agrees": [
+					"no",
+					"yes"
+				],
+				"app": [
+					"both",
+					"candidate",
+					"release"
+				],
+				"kind": [
+					"command",
+					"file",
+					"fixture",
+					"launch"
+				]
+			},
+			"fields": [
+				"agrees",
+				"app",
+				"cause",
+				"detail",
+				"kind",
+				"record",
+				"result",
+				"subject"
+			],
+			"file": "rows/guest-cli.jsonl",
+			"id_prefix": "GCL",
+			"kind": "record",
+			"name": "guest-cli"
 		}
 	]
 }
