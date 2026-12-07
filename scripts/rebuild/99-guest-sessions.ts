@@ -104,7 +104,12 @@ import {
 	stageReleaseScript,
 	survivalToolsScript,
 } from "./lib/guest-survival";
-import { expectedExe, type Pins, readPins } from "./lib/guest-survival-check";
+import {
+	expectedExe,
+	type Pins,
+	pinsOfBuild,
+	readPins,
+} from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
 type Built = ReturnType<typeof builtFromTar>;
@@ -510,7 +515,6 @@ function runCase(forbid: string[]): void {
 	requireSafe(target, clone);
 	const scratch = join(checkWorkDir(argValue("--work")), name);
 	mkdirSync(scratch, { recursive: true });
-	const pins = readPins(REPO_ROOT);
 	const needs = [plan.start, ...plan.relaunches.map((r) => r.to)].includes(
 		"candidate",
 	);
@@ -518,6 +522,10 @@ function runCase(forbid: string[]): void {
 	if (needs && !tar) throw new Error(`${name} needs --tar <candidate tar>`);
 	const built =
 		needs && tar ? builtFromTar(REPO_ROOT, tar, join(scratch, "built")) : null;
+	const pins = pinsOfBuild(
+		readPins(REPO_ROOT),
+		built?.record.candidate?.tar_sha256,
+	);
 	const cli = checkoutCli();
 	const params = parseParams(
 		(flag) =>
