@@ -332,11 +332,15 @@ describe("committed build-responsibility files carry no private data", () => {
 		"scripts/rebuild/lib/duty-gates.ts",
 		"scripts/rebuild/lib/duty-ledger.ts",
 		"scripts/rebuild/lib/duty-model.ts",
+		"scripts/rebuild/lib/duty-negative-rules.ts",
+		"scripts/rebuild/lib/duty-negative.ts",
 		"scripts/rebuild/lib/duty-pipelines.ts",
 		"scripts/rebuild/lib/duty-proof.ts",
 		"scripts/rebuild/lib/duty-scan.ts",
 		"scripts/rebuild/lib/duty-source.ts",
+		"scripts/rebuild/lib/duty-unit.ts",
 		"tests/213-rebuild-build-duties.test.ts",
+		"tests/222-rebuild-moving-gate-negatives.test.ts",
 	];
 	const context = machinePrivacyContext();
 	for (const file of files)

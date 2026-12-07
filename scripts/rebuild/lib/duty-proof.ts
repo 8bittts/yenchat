@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type GateUnit, safeText } from "./duty-unit";
 
 const OPERAND =
 	/(?:\[\[?|\btest)\s+(!\s+)?-([edfxsLrwh])\s+("[^"]*"|'[^']*'|[^\s\]]+)/g;
@@ -147,6 +148,261 @@ export function runProofs(cases: ProofCase[]): Map<string, Proof> {
 		const res = spawnSync("bash", [file], { encoding: "utf8" });
 		if (res.status !== 0) throw new Error(`proof script failed: ${res.stderr}`);
 		return proofAnswers(res.stdout, plans);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+// Units: the gate's own lines run against the same kind of scratch copy.
+// A unit is the predicate's logical line or the `if` block it opens, read
+// from the gate file (`duty-unit.ts`). Its conditions run as written; a
+// branch body runs as written when every command in it is safe, otherwise
+// a marker stands in for it. `fail` and `add_issue` are the failure sinks:
+// the harness counts calls instead of the file's own accumulator, and an
+// `exit` reports its code. A statement with no sink is judged by its status.
+
+export type UnitState = "absent" | "present";
+
+export interface UnitCase {
+	key: string;
+	unit: GateUnit;
+	states: UnitState[];
+}
+
+export interface UnitOutcome {
+	/** The branch taken (`0`, `1`, `else`, `none`), or null for a statement. */
+	branch: string | null;
+	/** True when the unit failed, null when the branch it took could not run. */
+	fails: boolean | null;
+}
+
+export type UnitRun = Partial<Record<UnitState, UnitOutcome>>;
+
+const COMPARE =
+	/\[\s+"?\$\{?([A-Za-z_]\w*)\}?"?\s+(-eq|-ne|-gt|-ge|-lt|-le|=|==|!=)\s+"?([^"\s\]]*)"?\s+\]/g;
+const EMPTY_TEST = /\[\s+(-n|-z)\s+"?\$\{?([A-Za-z_]\w*)\}?"?\s+\]/g;
+const SINK = /\b(?:fail|add_issue|exit)\b|\b[A-Z_]*FAILED=1\b/;
+const FLAG = /\b([A-Z_]*FAILED)=1\b/g;
+
+function compareValue(op: string, lit: string): string {
+	const n = Number(lit);
+	if (op === "-gt" || op === "-ne") return String(n + 1);
+	if (op === "-lt") return String(n - 1);
+	if (op === "!=") return `not-${lit}`;
+	return lit;
+}
+
+/** Values that make each non-path test in the conditions hold. */
+function defaults(conds: string): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const [, name, op, lit] of conds.matchAll(COMPARE))
+		out.set(name as string, compareValue(op as string, lit as string));
+	for (const [, op, name] of conds.matchAll(EMPTY_TEST))
+		out.set(name as string, op === "-n" ? "x" : "");
+	return out;
+}
+
+interface Fixture {
+	vars: Map<string, string>;
+	paths: Map<string, string>;
+}
+
+const VAR = /\$\{?([A-Za-z_]\w*)\}?/g;
+
+/**
+ * Name the variables of one operand and return the scratch path it tests,
+ * or null for an absolute or partly unresolved literal. The operand's first
+ * variable names a scratch folder; any other variable gets a fixed word.
+ */
+function operandPath(
+	operand: string,
+	vars: Map<string, string>,
+	base: string,
+): string | null {
+	const lead = /^\$\{?([A-Za-z_]\w*)\}?/.exec(operand);
+	for (const [, v] of operand.matchAll(VAR))
+		if (!vars.has(v as string)) vars.set(v as string, `v${v}`);
+	if (lead) {
+		vars.set(lead[1] as string, join(base, "p", lead[1] as string));
+		return operand.replace(VAR, (_, v: string) => vars.get(v) as string);
+	}
+	if (operand.startsWith("/") || operand.includes("$")) return null;
+	return join(base, "cwd", operand);
+}
+
+/** Variables and paths for one state. */
+function fixture(conds: string, base: string): Fixture {
+	const vars = defaults(conds);
+	const paths = new Map<string, string>();
+	for (const [, , op, raw] of conds.matchAll(OPERAND)) {
+		const path = operandPath(unquote(raw as string), vars, base);
+		if (path && paths.get(path) !== "d") paths.set(path, op as string);
+	}
+	return { vars, paths };
+}
+
+function makePath(path: string, op: string): void {
+	if (op === "d") {
+		mkdirSync(path, { recursive: true });
+		return;
+	}
+	mkdirSync(join(path, ".."), { recursive: true });
+	writeFileSync(path, "x\n");
+	chmodSync(path, 0o755);
+}
+
+function condText(unit: GateUnit): string {
+	return unit.kind === "if"
+		? unit.branches.map((b) => b.cond ?? "").join("\n")
+		: unit.text;
+}
+
+function branchText(unit: GateUnit): string {
+	const parts: string[] = [];
+	for (const [i, b] of unit.branches.entries()) {
+		const label = b.cond === null ? "else" : String(i);
+		const head =
+			b.cond === null ? "else" : `${i === 0 ? "if" : "elif"} ${b.cond}; then`;
+		const body = safeText(b.body) ? b.body.trim() || ":" : 'echo "@@UNSAFE"';
+		parts.push(head, `echo "@@BRANCH ${label}"`, body);
+	}
+	if (!unit.branches.some((b) => b.cond === null))
+		parts.push("else", 'echo "@@BRANCH none"');
+	parts.push("fi");
+	return parts.join("\n");
+}
+
+/** The unit as it runs, or null when a condition or the statement is unsafe. */
+function runText(unit: GateUnit): string | null {
+	if (unit.kind === "statement")
+		return safeText(unit.text)
+			? `for _pdg_i in 1; do\n${unit.text}\ndone\necho "@@STATUS $?"`
+			: null;
+	return unit.branches.every((b) => b.cond === null || safeText(b.cond))
+		? branchText(unit)
+		: null;
+}
+
+function caseScript(i: number, c: UnitCase, scratch: string): string[] {
+	const body = runText(c.unit);
+	if (body === null) return [];
+	const all = [condText(c.unit), ...c.unit.branches.map((b) => b.body)].join(
+		"\n",
+	);
+	const flags = [...new Set([...all.matchAll(FLAG)].map((m) => m[1]))];
+	return c.states.flatMap((state) => {
+		const base = join(scratch, String(i), state);
+		const fx = fixture(condText(c.unit), base);
+		mkdirSync(join(base, "cwd"), { recursive: true });
+		if (state === "present")
+			for (const [path, op] of fx.paths) makePath(path, op);
+		const assign = [...fx.vars].map(([k, v]) => `${k}=${q(v)}`);
+		return [
+			`echo "@@CASE ${i} ${state}"`,
+			"_pdg_unit() (",
+			`cd ${q(join(base, "cwd"))} || builtin exit 97`,
+			'fail() { echo "@@SINK"; }',
+			'add_issue() { echo "@@SINK"; }',
+			'exit() { echo "@@EXIT ${1:-0}"; builtin exit "${1:-0}"; }',
+			...flags.map((f) => `${f}=0`),
+			...assign,
+			body,
+			...flags.map((f) => `echo "@@FLAG \${${f}:-0}"`),
+			")",
+			"_pdg_unit 2>/dev/null",
+			'echo "@@RC $?"',
+		];
+	});
+}
+
+interface Seen {
+	branch: string | null;
+	sinks: number;
+	exit: number | null;
+	flag: boolean;
+	unsafe: boolean;
+	status: number | null;
+	rc: number | null;
+}
+
+function read(lines: string[]): Seen {
+	const s: Seen = {
+		branch: null,
+		sinks: 0,
+		exit: null,
+		flag: false,
+		unsafe: false,
+		status: null,
+		rc: null,
+	};
+	for (const line of lines) {
+		const [tag, value = ""] = line.split(" ");
+		if (tag === "@@BRANCH") s.branch = value;
+		else if (tag === "@@SINK") s.sinks += 1;
+		else if (tag === "@@EXIT") s.exit = Number(value);
+		else if (tag === "@@FLAG") s.flag ||= value === "1";
+		else if (tag === "@@UNSAFE") s.unsafe = true;
+		else if (tag === "@@STATUS") s.status = Number(value);
+		else if (tag === "@@RC") s.rc = Number(value);
+	}
+	return s;
+}
+
+function outcome(unit: GateUnit, s: Seen): UnitOutcome {
+	const branch = unit.kind === "if" ? s.branch : null;
+	if (s.unsafe) return { branch, fails: null };
+	if (s.sinks > 0 || (s.exit ?? 0) !== 0 || s.flag)
+		return { branch, fails: true };
+	if (unit.kind === "statement" && !SINK.test(unit.text))
+		return { branch, fails: (s.status ?? s.rc ?? 0) !== 0 };
+	return { branch, fails: false };
+}
+
+/** Group the script output by case and state. */
+function outcomes(stdout: string, cases: UnitCase[]): Map<string, UnitRun> {
+	const groups = new Map<string, string[]>();
+	let current: string | null = null;
+	for (const line of stdout.split("\n")) {
+		const m = /^@@CASE (\d+) (\w+)$/.exec(line);
+		if (m) {
+			current = `${m[1]} ${m[2]}`;
+			groups.set(current, []);
+		} else if (current) groups.get(current)?.push(line);
+	}
+	const out = new Map<string, UnitRun>();
+	for (const [i, c] of cases.entries()) {
+		const run: UnitRun = {};
+		for (const state of c.states) {
+			const lines = groups.get(`${i} ${state}`);
+			if (!lines) continue;
+			const s = read(lines);
+			if (s.rc === null)
+				throw new Error(`unit ${c.key} ${state} printed no status`);
+			run[state] = outcome(c.unit, s);
+		}
+		out.set(c.key, run);
+	}
+	return out;
+}
+
+/**
+ * Run every unit in one bash process, each state in its own subshell and
+ * scratch folder. A unit whose conditions are unsafe gets an empty run.
+ */
+export function runUnits(cases: UnitCase[]): Map<string, UnitRun> {
+	if (cases.length === 0) return new Map();
+	const scratch = mkdtempSync(join(tmpdir(), "pdg-unit-"));
+	try {
+		const script = cases.flatMap((c, i) => caseScript(i, c, scratch));
+		const file = join(scratch, "units.sh");
+		writeFileSync(file, `${script.join("\n")}\n`);
+		const res = spawnSync("bash", [file], {
+			encoding: "utf8",
+			env: { PATH: "/usr/bin:/bin", NODE_ENV: "production" },
+		});
+		if (res.status !== 0)
+			throw new Error(`unit script failed (${res.status}): ${res.stderr}`);
+		return outcomes(res.stdout, cases);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}

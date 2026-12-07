@@ -34,6 +34,8 @@ import {
 	targetOf,
 	testBlocks,
 } from "./lib/duty-gates";
+import { type Negative, negatives } from "./lib/duty-negative";
+import { NEGATIVE_RULES, type NegativeRule } from "./lib/duty-negative-rules";
 import { type Proof, runProofs } from "./lib/duty-proof";
 import {
 	OVERLAY_SOURCE,
@@ -165,10 +167,17 @@ function rowFinding(effect: string, input: PdgInput): string | null {
 		: "Passes when its input is absent and no other check fails in its place.";
 }
 
+function moves(input: PdgInput): boolean {
+	return !onMove(
+		targetOf(input.paths[0] ?? input.path, input.ref),
+		input.file,
+	).startsWith("Nothing");
+}
+
 function predicateRow(
 	input: PdgInput,
 	proof: Proof | undefined,
-	negative: string | null,
+	negative: Negative,
 ): Row {
 	const target = targetOf(input.paths[0] ?? input.path, input.ref);
 	const effect = effectOf(input.behavior);
@@ -186,9 +195,14 @@ function predicateRow(
 		id: `PDG-${input.key}`,
 		kind: "predicate",
 		line: input.line,
-		needs_negative_test: !move.startsWith("Nothing") && negative === null,
-		negative_test: negative,
-		negative_test_basis: negative === null ? null : "name-match",
+		needs_negative_test:
+			moves(input) &&
+			negative.negative_test === null &&
+			negative.no_test_reason === null,
+		negative_run: negative.negative_run,
+		negative_test: negative.negative_test,
+		negative_test_basis: negative.negative_test_basis,
+		no_test_reason: negative.no_test_reason,
 		on_move: move,
 		owner: OWNER,
 		path: input.paths[0] ?? input.path,
@@ -200,7 +214,58 @@ function predicateRow(
 	};
 }
 
-export function build(root: string): {
+const PASSES_OR_SKIPS = [
+	"passes",
+	"passes-guarded",
+	"skips",
+	"absence-required",
+	"not-a-gate",
+];
+
+function tally(rows: Row[], key: string): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const r of rows)
+		if (r[key] !== null) out[String(r[key])] = (out[String(r[key])] ?? 0) + 1;
+	return out;
+}
+
+function summarize(
+	rows: Row[],
+	gtpRows: number,
+	proven: number,
+): Record<string, unknown> {
+	const count = (f: (r: Row) => boolean): number => rows.filter(f).length;
+	return {
+		by_effect: tally(rows, "absent_effect"),
+		by_negative_basis: tally(rows, "negative_test_basis"),
+		by_target: tally(rows, "target"),
+		findings: count((r) => r.finding !== null),
+		gtp_rows: gtpRows,
+		gtp_rows_listed: count((r) => String(r.source).startsWith("GTP-")),
+		moving_gates: count(
+			(r) => r.kind === "predicate" && !String(r.on_move).startsWith("Nothing"),
+		),
+		needs_negative_test: count((r) => r.needs_negative_test === true),
+		proven,
+		proven_passes_or_skips: count(
+			(r) =>
+				r.proof !== null && PASSES_OR_SKIPS.includes(String(r.absent_effect)),
+		),
+		rows: rows.length,
+		unproven_passes_or_skips: count(
+			(r) =>
+				r.proof === null &&
+				r.kind === "predicate" &&
+				PASSES_OR_SKIPS.includes(String(r.absent_effect)),
+		),
+		with_negative_test: count((r) => r.negative_test !== null),
+	};
+}
+
+export function build(
+	root: string,
+	rules: NegativeRule[] = NEGATIVE_RULES,
+): {
 	rows: Row[];
 	fatal: string[];
 	summary: Record<string, unknown>;
@@ -246,12 +311,28 @@ export function build(root: string): {
 		testFiles.map((f) => [f, readFileSync(join(root, f), "utf8")]),
 	);
 	const blocks = [...texts].flatMap(([f, t]) => testBlocks(f, t));
+	const negs = negatives(
+		inputs.map((i) => ({
+			key: i.key,
+			file: i.file,
+			line: i.line,
+			predicate: i.predicate,
+			behavior: i.behavior,
+			guard: i.guard,
+			moving: moves(i),
+			nameMatch: negativeTest(
+				i.file,
+				i.paths[0] ?? i.path,
+				i.ref,
+				blocks,
+				texts,
+			),
+		})),
+		{ read, blocks, texts, rules },
+		fatal,
+	);
 	const rows = inputs.map((i) =>
-		predicateRow(
-			i,
-			proofs.get(i.key),
-			negativeTest(i.file, i.paths[0] ?? i.path, i.ref, blocks, texts),
-		),
+		predicateRow(i, proofs.get(i.key), negs.get(i.key) as Negative),
 	);
 	rows.push(
 		...readerRows(
@@ -259,52 +340,15 @@ export function build(root: string): {
 			new Set(inputs.filter((i) => i.source !== "authored").map((i) => i.file)),
 		),
 	);
+	for (const r of rows)
+		if (r.needs_negative_test === true)
+			fatal.push(
+				`${r.id}|negative|the gate moves with its input and has no negative test and no recorded reason`,
+			);
 	const ids = rows.map((r) => String(r.id));
 	for (const id of ids)
 		if (ids.indexOf(id) !== ids.lastIndexOf(id)) fatal.push(`${id}|duplicate`);
-	const count = (f: (r: Row) => boolean): number => rows.filter(f).length;
-	const byEffect: Record<string, number> = {};
-	for (const r of rows)
-		byEffect[String(r.absent_effect)] =
-			(byEffect[String(r.absent_effect)] ?? 0) + 1;
-	const byTarget: Record<string, number> = {};
-	for (const r of rows)
-		byTarget[String(r.target)] = (byTarget[String(r.target)] ?? 0) + 1;
-	const summary = {
-		by_effect: byEffect,
-		by_target: byTarget,
-		findings: count((r) => r.finding !== null),
-		gtp_rows: gtp.length,
-		gtp_rows_listed: count((r) => String(r.source).startsWith("GTP-")),
-		needs_negative_test: count((r) => r.needs_negative_test === true),
-		proven: proofs.size,
-		proven_passes_or_skips: count(
-			(r) =>
-				r.proof !== null &&
-				[
-					"passes",
-					"passes-guarded",
-					"skips",
-					"absence-required",
-					"not-a-gate",
-				].includes(String(r.absent_effect)),
-		),
-		rows: rows.length,
-		unproven_passes_or_skips: count(
-			(r) =>
-				r.proof === null &&
-				r.kind === "predicate" &&
-				[
-					"passes",
-					"passes-guarded",
-					"skips",
-					"absence-required",
-					"not-a-gate",
-				].includes(String(r.absent_effect)),
-		),
-		with_negative_test: count((r) => r.negative_test !== null),
-	};
-	return { rows, fatal, summary };
+	return { rows, fatal, summary: summarize(rows, gtp.length, proofs.size) };
 }
 
 function main(): void {
@@ -337,7 +381,11 @@ function main(): void {
 	}
 	for (const [p, t] of files) writeChecked(p, t);
 	console.log(
-		`RAN|path-gates|rows=${summary.rows} proven=${summary.proven} findings=${summary.findings} needs_negative_test=${summary.needs_negative_test}`,
+		`RAN|path-gates|rows=${summary.rows} proven=${summary.proven} findings=${summary.findings} moving=${summary.moving_gates} needs_negative_test=${summary.needs_negative_test} negative=${Object.entries(
+			summary.by_negative_basis as Record<string, number>,
+		)
+			.map(([k, v]) => `${k}:${v}`)
+			.join(",")}`,
 	);
 }
 
