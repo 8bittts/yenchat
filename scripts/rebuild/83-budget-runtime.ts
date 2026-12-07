@@ -25,7 +25,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import {
 	finishRun,
@@ -53,6 +53,11 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
+import {
+	fixtureEnvironment,
+	isolatedOpenEnv,
+	sharedMacTemplate,
+} from "./lib/isolated-launch";
 import {
 	diffSnapshots,
 	snapshotDigest,
@@ -127,6 +132,21 @@ function verifyPids(): number[] {
 	if (result.status !== 0)
 		throw new Error("pgrep could not list yenverify processes");
 	return result.stdout.trim().split("\n").map(Number);
+}
+
+/**
+ * The key sender addresses the copy by its path in this run's own work folder.
+ * Whatever process that path resolves to, it can only be the recorded pid when
+ * no other yenverify process runs; another session's copy fails the run.
+ */
+export function onlyCopyProblem(pid: number, running: number[]): string {
+	if (running.length === 1 && running[0] === pid) return "";
+	return `expected only the launched copy ${pid}, found yenverify pids ${running.join(", ") || "none"}`;
+}
+
+function onlyCopy(pid: number, when: string): void {
+	const problem = onlyCopyProblem(pid, verifyPids());
+	if (problem) throw new Error(`${when}: ${problem}`);
 }
 
 function preflight(): void {
@@ -269,15 +289,59 @@ function alive(pid: number): boolean {
 }
 
 /**
- * The verify copy's config file. Without YEN_CONFIG_PATH the engine and
- * Settings use the fixed folder `Application Support/com.yenchat.yen`, which
- * is the operator's own, whatever the bundle identifier: the copy would load
- * the operator's config, and Settings removes the whole-window background
- * runtime file beside it at launch. The reference release honors this variable
- * in AppDelegate and SettingsController.
+ * The verify copy's config: the file the shared-Mac isolation record names
+ * (YEN_CONFIG_PATH inside the fixture home), with no automatic update check.
+ * Without YEN_CONFIG_PATH the engine and Settings use the fixed folder
+ * `Application Support/com.yenchat.yen`, which is the operator's own whatever
+ * the bundle identifier.
  */
-function fixtureConfigPath(fixture: Fixture): string {
-	return join(fixture.home, "config.yen");
+export const RUNTIME_CONFIG = `# Synthetic budget-runtime config.
+window-save-state = never
+confirm-close-surface = false
+auto-update = off
+`;
+
+/** The fixture folder `makeFixture` creates every home in. */
+const FIXTURE_HOME = /^\/tmp\/yp1-[^/]+$/;
+
+/** Extra variables a launch may add: the workload's own, and fixture overrides inside the home. */
+const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_P1_RUN)$/;
+
+/**
+ * The `open --env` arguments of a launch, without launching. Every variable of
+ * the committed isolation list points inside the fixture home; it throws when
+ * the home is not a fixture folder, when an extra variable is not the
+ * workload's own or reaches outside, and when the config file is missing.
+ */
+export function runtimeOpenEnv(
+	template: Record<string, string>,
+	fixture: Fixture,
+	extras: Record<string, string>,
+): string[] {
+	if (!FIXTURE_HOME.test(fixture.home))
+		throw new Error(
+			`refusing to launch: ${fixture.home} is not a fixture home made by makeFixture`,
+		);
+	for (const name of Object.keys(extras))
+		if (!EXTRA_NAME.test(name) && !(name in template))
+			throw new Error(
+				`refusing to launch: ${name} is not a workload or isolation variable`,
+			);
+	const args = isolatedOpenEnv(template, fixture.home, extras);
+	const config = fixtureEnvironment(template, fixture.home).YEN_CONFIG_PATH;
+	if (!config || !/^auto-update = off$/m.test(readFileSync(config, "utf8")))
+		throw new Error(
+			"refusing to launch: the fixture config does not set auto-update = off",
+		);
+	return args;
+}
+
+/** Write the runtime config where the isolation record's YEN_CONFIG_PATH points. */
+function writeRuntimeConfig(template: Record<string, string>, home: string) {
+	const path = fixtureEnvironment(template, home).YEN_CONFIG_PATH;
+	if (!path) throw new Error("the isolation record names no YEN_CONFIG_PATH");
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, RUNTIME_CONFIG);
 }
 
 function launch(
@@ -287,6 +351,8 @@ function launch(
 	repeat: number,
 	runDir: string,
 ): void {
+	const template = sharedMacTemplate(REPO_ROOT);
+	writeRuntimeConfig(template, fixture.home);
 	mustRun("/usr/bin/env", [
 		"-i",
 		...CLEAN_ENV,
@@ -295,22 +361,13 @@ function launch(
 		"-n",
 		"-a",
 		ctx.app,
-		"--env",
-		`CFFIXED_USER_HOME=${fixture.home}`,
-		"--env",
-		`ZDOTDIR=${fixture.zdotdir}`,
-		"--env",
-		`YEN_CONFIG_PATH=${fixtureConfigPath(fixture)}`,
-		"--env",
-		`BUD_OUT=${fixture.out}`,
-		"--env",
-		`BUD_SCROLL_FILE=${join(fixture.home, "s.txt")}`,
-		"--env",
-		`BUD_SCROLL_REPEAT=${repeat}`,
-		"--env",
-		`BUD_KEYS=${KEYS}`,
-		"--env",
-		`YEN_P1_RUN=${token}`,
+		...runtimeOpenEnv(template, fixture, {
+			BUD_OUT: fixture.out,
+			BUD_SCROLL_FILE: join(fixture.home, "s.txt"),
+			BUD_SCROLL_REPEAT: String(repeat),
+			BUD_KEYS: String(KEYS),
+			YEN_P1_RUN: token,
+		}),
 		"--stdout",
 		join(runDir, "app-stdout.log"),
 		"--stderr",
@@ -412,9 +469,15 @@ function keyLatencies(
 	return { latencies, roundTrips };
 }
 
-function stopCopy(app: string, pid: number): string {
-	run("osascript", ["-e", `tell application "${app}" to quit`]);
-	if (waitFor(() => !alive(pid), 20000)) return "applescript-quit";
+/**
+ * Quit the copy this run started, addressed by its process identifier: another
+ * session may run a copy with the same bundle identifier, and an address by
+ * path or identifier could reach it (`_docs/05-infrastructure.md`).
+ */
+function stopCopy(pid: number): string {
+	if (!Number.isInteger(pid) || pid <= 1) throw new Error(`no recorded pid`);
+	run("osascript", ["-l", "JavaScript", "-e", `Application(${pid}).quit()`]);
+	if (waitFor(() => !alive(pid), 20000)) return "apple-event-quit-by-pid";
 	process.kill(pid, "SIGTERM");
 	if (waitFor(() => !alive(pid), 10000)) return "sigterm";
 	return "still-running";
@@ -469,12 +532,14 @@ async function observe(
 		throw new Error("the fixture shell never finished the print");
 	const launchScroll = sampler?.stop() ?? null;
 	const keysSampler = sample ? startSampler(runDir, "keys") : null;
+	onlyCopy(pid, "before the keys");
 	const sender = mustRun(ctx.probe, [
 		"keys",
 		ctx.app,
 		String(KEYS),
 		String(KEY_INTERVAL_MS),
 	]);
+	onlyCopy(pid, "after the keys");
 	if (!waitFor(() => existsSync(join(fixture.out, "done")), 30000))
 		throw new Error("the fixture shell never finished the keys");
 	const keys = keysSampler?.stop() ?? null;
@@ -539,8 +604,6 @@ async function oneRun(
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
-	// An empty config in the fixture: see fixtureConfigPath.
-	writeFileSync(fixtureConfigPath(fixture), "");
 	const repeat = reported && !ctx.opts.smoke ? 1 : PROBE_SCROLL_REPEAT;
 	let observed: Awaited<ReturnType<typeof observe>> | null = null;
 	let failure: unknown = null;
@@ -550,7 +613,7 @@ async function oneRun(
 		failure = error;
 	}
 	const pid = observed?.pid ?? launchedPid();
-	const stoppedBy = pid ? stopCopy(ctx.app, pid) : "not-launched";
+	const stoppedBy = pid ? stopCopy(pid) : "not-launched";
 	sleep(1000);
 	const restored = restoreDomain(ctx.backup, ctx.domainExisted);
 	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);

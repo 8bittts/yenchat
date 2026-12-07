@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -9,6 +9,11 @@ import {
 	sha256,
 	validateRowSetFile,
 } from "../scripts/lib/rebuild-data";
+import {
+	onlyCopyProblem,
+	RUNTIME_CONFIG,
+	runtimeOpenEnv,
+} from "../scripts/rebuild/83-budget-runtime";
 import {
 	DISK_FLOOR_EXIT,
 	DISK_WATCHDOG,
@@ -54,6 +59,14 @@ import {
 	type UserCacheRecord,
 	userCacheSummary,
 } from "../scripts/rebuild/lib/budget-user-cache";
+import {
+	type Fixture,
+	makeFixture,
+} from "../scripts/rebuild/lib/fixture-shell";
+import {
+	fixtureEnvironment,
+	sharedMacTemplate,
+} from "../scripts/rebuild/lib/isolated-launch";
 
 // Phase 1 of the rebuild plan (_docs/todos.md, "Build YEN directly on
 // libghostty") sets acceptance budgets before the engine changes: cold and warm
@@ -734,5 +747,121 @@ describe("rebuild acceptance budgets: negative controls", () => {
 			(row.host_load as Record<string, unknown>)
 				.other_work_cpu_percent_mean_range,
 		).toEqual([300, 300]);
+	});
+});
+
+describe("rebuild acceptance budgets: runtime launch isolation", () => {
+	const template = sharedMacTemplate(join(import.meta.dir, ".."));
+	const extras = {
+		BUD_OUT: "",
+		BUD_KEYS: "40",
+		YEN_P1_RUN: "token",
+	};
+
+	function withFixture(body: (fixture: Fixture) => void): void {
+		const fixture = makeFixture();
+		try {
+			const config = fixtureEnvironment(template, fixture.home)
+				.YEN_CONFIG_PATH as string;
+			writeFileSync(config, RUNTIME_CONFIG);
+			body(fixture);
+		} finally {
+			rmSync(fixture.home, { recursive: true, force: true });
+		}
+	}
+
+	function envOf(args: string[]): Record<string, string> {
+		const env: Record<string, string> = {};
+		for (let i = 0; i < args.length; i += 2) {
+			expect(args[i]).toBe("--env");
+			const pair = args[i + 1] as string;
+			const at = pair.indexOf("=");
+			env[pair.slice(0, at)] = pair.slice(at + 1);
+		}
+		return env;
+	}
+
+	test("the committed isolation list names the fourteen shared-Mac variables", () => {
+		expect(Object.keys(template).sort()).toEqual([
+			"CFFIXED_USER_HOME",
+			"HOME",
+			"XDG_CACHE_HOME",
+			"XDG_CONFIG_HOME",
+			"XDG_STATE_HOME",
+			"YEN_AGENTS_STATE_DIR",
+			"YEN_CLAUDE_BIN",
+			"YEN_CONFIG_PATH",
+			"YEN_IDE_LSP_SOCKET_DIR",
+			"YEN_IDE_STATE_DIR",
+			"YEN_SESSIONS_DIR",
+			"YEN_TOKEN_USAGE_REPORT",
+			"YEN_UPDATE_STATE_FILE",
+			"ZDOTDIR",
+		]);
+	});
+
+	test("a launch carries every listed variable inside the fixture home", () => {
+		withFixture((fixture) => {
+			const env = envOf(
+				runtimeOpenEnv(template, fixture, { ...extras, BUD_OUT: fixture.out }),
+			);
+			for (const name of Object.keys(template)) {
+				const value = env[name] as string;
+				expect(
+					value === fixture.home || value.startsWith(`${fixture.home}/`),
+				).toBe(true);
+			}
+			expect(env.ZDOTDIR).toBe(fixture.zdotdir);
+			expect(env.YEN_P1_RUN).toBe("token");
+		});
+	});
+
+	test("negative control: a home outside the fixture folder is refused", () => {
+		withFixture((fixture) => {
+			const outside = { ...fixture, home: "/Users/dev" };
+			expect(() => runtimeOpenEnv(template, outside, extras)).toThrow(
+				"is not a fixture home",
+			);
+		});
+	});
+
+	test("negative control: one variable overridden to a path outside is refused", () => {
+		withFixture((fixture) => {
+			expect(() =>
+				runtimeOpenEnv(template, fixture, {
+					...extras,
+					XDG_CACHE_HOME: "/Users/dev/Library/Caches",
+				}),
+			).toThrow("XDG_CACHE_HOME points outside the fixture home");
+		});
+	});
+
+	test("negative control: a missing config file is refused", () => {
+		withFixture((fixture) => {
+			rmSync(
+				fixtureEnvironment(template, fixture.home).YEN_CONFIG_PATH as string,
+			);
+			expect(() => runtimeOpenEnv(template, fixture, extras)).toThrow(
+				"YEN_CONFIG_PATH names no file",
+			);
+		});
+	});
+
+	test("negative control: a config without auto-update = off is refused", () => {
+		withFixture((fixture) => {
+			writeFileSync(
+				fixtureEnvironment(template, fixture.home).YEN_CONFIG_PATH as string,
+				"window-save-state = never\n",
+			);
+			expect(() => runtimeOpenEnv(template, fixture, extras)).toThrow(
+				"auto-update = off",
+			);
+		});
+	});
+
+	test("the key step refuses when another yenverify process runs", () => {
+		expect(onlyCopyProblem(4242, [4242])).toBe("");
+		expect(onlyCopyProblem(4242, [4242, 5151])).toContain("5151");
+		expect(onlyCopyProblem(4242, [])).toContain("none");
 	});
 });
