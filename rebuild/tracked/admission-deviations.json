@@ -1,1414 +1,1484 @@
 {
 	"deviations": [
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AboutController@macos/Sources/Features/About/AboutController.swift; AgentWorkingDirectoryReceiver@macos/Sources/Features/Terminal/AgentWorkingDirectory.swift; App,YENAppDelegate@macos/Sources/YEN/Ghostty.App.swift; AppMenuShortcutController,MenuItems@macos/Sources/App/AppMenuShortcutController.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; BellNotificationPolicy@macos/Sources/Helpers/NotificationPolicies.swift; Config@macos/Sources/YEN/Ghostty.Config.swift; ConfigurationErrorsController@macos/Sources/Features/Settings/ConfigurationErrorsController.swift; DesktopExtras@macos/Sources/Features/Settings/DesktopExtras.swift; DictationController@macos/Sources/Features/Dictation/DictationController.swift; GlobalEventTap@macos/Sources/Features/Global Keybinds/GlobalEventTap.swift; LayoutShortcutController@macos/Sources/Features/Settings/LayoutShortcutController.swift; MemoryFixesBenchmark@macos/Sources/App/MemoryFixesBenchmark.swift; PersistentSessionReaper@macos/Sources/Features/Sessions/PersistentSessionReaper.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; QuickTerminalController,quickTerminalDidChangeVisibility@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; QuickTerminalRestorableState@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; ServiceProvider@macos/Sources/Features/Services/ServiceProvider.swift; SetSecureInput,info,launchSource@macos/Sources/YEN/GhosttyPackage.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsHitchBenchmark@macos/Sources/App/SettingsHitchBenchmark.swift; SettingsMemoryBenchmark@macos/Sources/App/SettingsMemoryBenchmark.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; ThemeConfigRepair@macos/Sources/Features/Settings/ThemeConfigRepair.swift; UpdateController@macos/Sources/Features/Update/UpdateController.swift; WebPreviewCommandReceiver@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; WebPreviewController@macos/Sources/Features/WebPreview/WebPreviewController.swift; appIcon@macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift; isDark@macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift; shouldConsumeDisabledToggleHotkey@macos/Sources/Features/Scratchpad/ScratchpadMenuWiring.swift; yenKeyEvent@macos/Sources/YEN/NSEvent+Extension.swift",
 			"path": "macos/Sources/App/AppDelegate.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift",
 			"path": "macos/Sources/App/AppDelegate+Build.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; TerminalSurfaceCommandLauncher@macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
 			"path": "macos/Sources/App/AppDelegate+FileBrowser.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Delegate@macos/Sources/YEN/GhosttyDelegate.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/App/AppDelegate+Ghostty.swift",
 			"recorded_order": 55,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; DesktopExtras@macos/Sources/Features/Settings/DesktopExtras.swift; ManagedNotificationRecoveryPolicy,NotificationAuthorizationStatusPolicy,NotificationFallbackWindowPolicy@macos/Sources/Helpers/NotificationPolicies.swift; QuickTerminalController@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; userNotificationCategory@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/App/AppDelegate+NotificationSound.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate,isRunningUnderXCTest@macos/Sources/App/AppDelegate.swift; OnboardingController@macos/Sources/Features/Onboarding/OnboardingController.swift",
 			"path": "macos/Sources/App/AppDelegate+Onboarding.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; ScreenshotToastOutcome@macos/Sources/Features/Terminal/ScreenshotToast.swift",
 			"path": "macos/Sources/App/AppDelegate+Screenshot.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/App/AppDelegate+Settings.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; KeyModifiers,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; find@macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/App/AppMenuShortcutController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift",
 			"path": "macos/Sources/App/DirectionalSplitShortcut.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads launchSource@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/App/main.swift",
 			"recorded_order": 18,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MergeConflictChoiceRequest,MergeConflictFileSection,MergeConflictFileSnapshot@macos/Sources/Features/Review/MergeConflictWorkspace.swift",
 			"path": "macos/Sources/App/MemoryFixesBenchmark.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift",
 			"path": "macos/Sources/App/SettingsHitchBenchmark.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AboutController,_testHasWindow,_testResetState@macos/Sources/Features/About/AboutController.swift; CloseMemoryMode,SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift; OnboardingController,_testHasWindow,_testResetState@macos/Sources/Features/Onboarding/OnboardingController.swift; SettingsController,_testHasWindow,_testResetWindowState@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; WindowBorderColorMode@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/App/SettingsMemoryBenchmark.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AboutView@macos/Sources/Features/About/AboutView.swift",
 			"path": "macos/Sources/Features/About/AboutController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; SettingsCornerRadius@macos/Sources/Features/Settings/SettingsPanel.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/About/AboutView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 47,
-			"cause": "build at order 25: value of type '[YEN.MacOSIcon]' has no member 'indexWrapping' (declared in macos/Sources/Helpers/Extensions/Array+Extension.swift)",
+			"admitted_order": 65,
+			"cause": "build at order 56: value of type '[YEN.MacOSIcon]' has no member 'indexWrapping' (declared in macos/Sources/Helpers/Extensions/Array+Extension.swift)",
 			"path": "macos/Sources/Features/About/AboutViewModel.swift",
 			"recorded_order": 25,
 			"source": "build"
 		},
 		{
-			"admitted_order": 47,
+			"admitted_order": 65,
 			"cause": "reads AboutViewModel@macos/Sources/Features/About/AboutViewModel.swift",
 			"path": "macos/Sources/Features/About/CyclingIconView.swift",
 			"recorded_order": 33,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/CloseTerminalIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CommandEntity,CommandQuery@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; performAllowlistedControlAction@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/CommandPaletteIntent.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; CommandPaletteIntent@macos/Sources/Features/App Intents/CommandPaletteIntent.swift; KeybindIntent@macos/Sources/Features/App Intents/KeybindIntent.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; resolveAutomationCommandIdentity@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/Entities/CommandEntity.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; ID@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; QuickTerminalController@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; Surface@macos/Sources/YEN/Ghostty.Surface.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/FocusTerminalIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView,accessibilitySelectedText@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,Input,Key@macos/Sources/YEN/Ghostty.Input.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/InputIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; CommandEntity,rawValue@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; Config,MacShortcuts@macos/Sources/YEN/Ghostty.Config.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
 			"path": "macos/Sources/Features/App Intents/IntentPermission.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CommandEntity,CommandQuery@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; performAllowlistedControlAction@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/KeybindIntent.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; NewDirection,SplitTree,index@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/NewTerminalIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; TerminalEntity@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Sources/Features/App Intents/QuickTerminalIntent.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
+			"admitted_order": 65,
+			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; ScriptTab,stableID@macos/Sources/Features/AppleScript/ScriptTab.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift; ScriptWindow,stableID@macos/Sources/Features/AppleScript/ScriptWindow.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; dictionaryRepresentation@macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift; isAppleScriptActionAllowed,logAutomationAudit,resolveAutomationCommand@macos/Sources/Features/App Intents/IntentPermission.swift",
+			"path": "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"recorded_order": 61,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"admitted_order": 65,
+			"cause": "reads Action,Input,Key@macos/Sources/YEN/Ghostty.Input.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"admitted_order": 65,
+			"cause": "reads Input,Mods,MouseButton@macos/Sources/YEN/Ghostty.Input.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptMouseButtonCommand.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"admitted_order": 65,
+			"cause": "reads Input,Mods,MousePosEvent@macos/Sources/YEN/Ghostty.Input.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptMousePosCommand.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
+			"admitted_order": 65,
+			"cause": "reads Input,Momentum,MouseScrollEvent@macos/Sources/YEN/Ghostty.Input.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptMouseScrollCommand.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptSurfaceConfiguration.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift; ScriptWindow@macos/Sources/Features/AppleScript/ScriptWindow.swift",
+			"admitted_order": 65,
+			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift; ScriptWindow@macos/Sources/Features/AppleScript/ScriptWindow.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptTab.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads isAppleScriptEnabled,validateScript@macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"admitted_order": 65,
+			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; NewDirection,SplitTree,isEmpty@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; isAppleScriptEnabled,validateScript@macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptTerminal.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ScriptTab@macos/Sources/Features/AppleScript/ScriptTab.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift; isAppleScriptEnabled,validateScript@macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+			"admitted_order": 65,
+			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; ScriptTab@macos/Sources/Features/AppleScript/ScriptTab.swift; ScriptTerminal@macos/Sources/Features/AppleScript/ScriptTerminal.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; isAppleScriptEnabled,validateScript@macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
 			"path": "macos/Sources/Features/AppleScript/ScriptWindow.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Input,Mods@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/Features/AppleScript/YEN.Input.Mods+AppleScript.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ClipboardConfirmationRequest@macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift; ClipboardConfirmationView,ClipboardConfirmationViewDelegate@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
 			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ClipboardRequest@macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Element,Index@macos/Sources/Features/Splits/SplitTree.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Command Palette/CommandPalette.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ActionCatalogCustomCommandKey,ActionCatalogInvalidationKey,ActionCatalogJumpTargetKey@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; CommandOption,CommandPaletteView@macos/Sources/Features/Command Palette/CommandPalette.swift; Config@macos/Sources/YEN/Ghostty.Config.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift; RemoteHostsIntent,RemoteHostsPaletteActions,RemoteHostsPaletteEntry@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemoteHostsStore@macos/Sources/Features/Sessions/RemoteHostsStore.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalCommandPaletteJumpTargetsModel,TerminalCommandPaletteRepositoryWorkspaceModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteSearchModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift; WindowBorderColorMode,WindowBorderPalette,WindowBorderScope@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; actionCatalogInvalidationKey,commandOption,customCommandInvalidationKeys@macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift; moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; promptSplitPaneLabel@macos/Sources/Features/Splits/SplitPaneLabelState.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteActionSearchDescriptor,TerminalCommandPaletteContext,TerminalCommandPaletteResultSource@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteIndexedFile,TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; TerminalCommandPaletteTextDocument@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; TerminalCommandPaletteProjectContextResolver@macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift; TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchEngine,TerminalCommandPaletteSearchResult@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationClipboardRestorePolicy,Storage@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; IDEEditorNavigator,TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalSurfaceCommandLauncher@macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
 			"recorded_order": 48,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteIndexedFile,TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ContentScan,Fingerprint,SymbolScan@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; TerminalCommandPaletteContentResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift; TerminalCommandPaletteIndexedFile,TerminalCommandPaletteIndexedSymbol,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteSearchIndex@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteProjectContextResolver@macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift; TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchEngine,TerminalCommandPaletteSearchResult@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PeerState,RemoteHostsStore,Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemotePaneIdentity,RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; RemoteSession@macos/Sources/Features/Sessions/RemoteSessions.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TailscalePeer@macos/Sources/Features/Sessions/TailscalePeers.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; didEqualizeSplits,yenCloseSurface,yenFocusSplit@macos/Sources/YEN/GhosttyPackage.swift; loadJumpTargetSnapshots,normalizedWorkingDirectory,repositoryWorkspaceEligibility@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift; repositoryWorkflowTrustFilePath@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; yenTabSidebarStateDidChange@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
-			"cause": "reads ActionCatalogAvailabilityKey,ActionCatalogCustomCommandKey,ActionCatalogInvalidationKey@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; CommandOption@macos/Sources/Features/Command Palette/CommandPalette.swift; IDEEditorNavigator,TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; RemoteHostsPaletteEntry@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchResult@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; WindowBorderColorMode,WindowBorderPalette,WindowBorderScope@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; insertHistoryCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
+			"admitted_order": 65,
+			"cause": "build at order 56: cannot find 'buildWindowBorderActionSnapshots' in scope (declared in macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift)",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift",
 			"recorded_order": 48,
-			"source": "resolver"
+			"source": "build"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteContext@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Fingerprint,TerminalCommandPaletteSearchCache@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; TerminalCommandPaletteActionResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift; TerminalCommandPaletteDiagnosticsResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift; TerminalCommandPaletteFileResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift; TerminalCommandPaletteFileSearch@macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift; TerminalCommandPaletteHistoryResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; TerminalCommandPaletteProjectContextResolver@macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift; TerminalCommandPaletteSearchIndex@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift; TerminalCommandPaletteSymbolResults@macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteIndexedFile,TerminalCommandPaletteIndexedSymbol@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteIndexedFile,TerminalCommandPaletteIndexedSymbol,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteActionSearchDescriptor,TerminalCommandPaletteContext,TerminalCommandPaletteIndexedFile@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteProjectContextResolver@macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift; TerminalCommandPaletteSearchCache@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteIndexedSymbol,TerminalCommandPaletteResultSource,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; RepositoryWorkspaceTrustContext@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; TerminalCommandPaletteJumpTargetSnapshot@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift",
 			"recorded_order": 48,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
-			"cause": "reads CommandOption@macos/Sources/Features/Command Palette/CommandPalette.swift; IDEEditorLaunchPlan@macos/Sources/Features/Review/IDESemanticLocation.swift; Input,Key@macos/Sources/YEN/Ghostty.Input.swift; RemoteHostsPaletteEntry,RemoteHostsPaletteRows@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift; TerminalCommandPaletteActionSearchDescriptor@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteJumpTargetSnapshot@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalSurfaceCommandLauncher@macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; WindowBorderColorMode,WindowBorderPalette,WindowBorderScope@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
+			"admitted_order": 65,
+			"cause": "build at order 56: cannot find 'repositoryWorkspaceActionDescriptors' in scope (declared in macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift)",
 			"path": "macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
 			"recorded_order": 46,
-			"source": "resolver"
+			"source": "build"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; appIcon@macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
 			"path": "macos/Sources/Features/Custom App Icon/AppIcon.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads AppIcon@macos/Sources/Features/Custom App Icon/AppIcon.swift; appIcon@macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+			"path": "macos/Sources/Features/Custom App Icon/DockTilePlugin.swift",
+			"recorded_order": 59,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads AppIcon@macos/Sources/Features/Custom App Icon/AppIcon.swift",
 			"path": "macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
 			"recorded_order": 55,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationController,PrivacyDestination,StopCause@macos/Sources/Features/Dictation/DictationController.swift",
 			"path": "macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ClipboardRestorePlan,DictationController,PasteInsertionStrategy@macos/Sources/Features/Dictation/DictationController.swift; ClipboardRestorePlan@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift",
 			"path": "macos/Sources/Features/Dictation/DictationClipboardRestore.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationCaptureSessionCoordinator,StopSession@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationClipboardRestorePolicy,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationPermissionMenuPolicy@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; DictationTranslationPostProcessor,DictationTranslationResult,FallbackReason@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; Status@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Sources/Features/Dictation/DictationController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppIsActiveProvider,DictationController,FrontmostApplicationFocusFingerprintProvider@macos/Sources/Features/Dictation/DictationController.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; DictationClipboardRestorePolicy,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; DictationPasteExecutor@macos/Sources/Features/Dictation/DictationPasteExecutor.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; Path@macos/Sources/Features/Splits/SplitTree.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
 			"path": "macos/Sources/Features/Dictation/DictationOverlay.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationController,InsertionOutcome@macos/Sources/Features/Dictation/DictationController.swift; InsertionOutcome@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift",
 			"path": "macos/Sources/Features/Dictation/DictationPasteExecutor.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BackgroundRecoveryReporter,DictationController,PermissionAuthorizer@macos/Sources/Features/Dictation/DictationController.swift; DictationPermissionMenuPolicy,DictationPermissionSnapshot@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; deliverManagedLocalNotification@macos/Sources/App/AppDelegate+NotificationSound.swift",
 			"path": "macos/Sources/Features/Dictation/DictationPermissionController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationController,LocalServiceIssue,MenuState@macos/Sources/Features/Dictation/DictationController.swift",
 			"path": "macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationTranslationPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/Features/Dictation/DictationTranslationProcessing.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerCommandRunning,GitDrawerGitCommand,GitDrawerShellClient@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; Runner@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift",
 			"path": "macos/Sources/Features/GitDrawer/GitBranchResolver.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Key@macos/Sources/YEN/Ghostty.Input.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Entry,GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; Entry@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; Entry@macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift; Entry@macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift",
 			"path": "macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitBranchResolver,GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; GitDrawerSnapshot,GitDrawerSnapshotParser@macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift; IDEBlockingProcessRunner@macos/Sources/Features/Review/IDEBlockingProcessRunner.swift; Runner@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift",
 			"path": "macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; yenKeyEvent@macos/Sources/YEN/NSEvent+Extension.swift",
 			"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads WallpaperManager@macos/Sources/Features/MovingWallpaper/WallpaperManager.swift",
 			"path": "macos/Sources/Features/MovingWallpaper/WallpaperControls.swift",
 			"recorded_order": 45,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads hash@macos/Sources/Helpers/Extensions/NSApplication+Extension.swift",
 			"path": "macos/Sources/Features/MovingWallpaper/WallpaperManager.swift",
 			"recorded_order": 44,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationController,PrivacyDestination@macos/Sources/Features/Dictation/DictationController.swift; OnboardingPanel@macos/Sources/Features/Onboarding/OnboardingPanel.swift; PermissionRefreshing,refreshPermissions@macos/Sources/Helpers/PermissionRefreshing.swift",
 			"path": "macos/Sources/Features/Onboarding/OnboardingController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; OnboardingController@macos/Sources/Features/Onboarding/OnboardingController.swift",
 			"path": "macos/Sources/Features/Onboarding/OnboardingPanel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads App@macos/Sources/YEN/Ghostty.App.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; BackgroundBlur,Config@macos/Sources/YEN/Ghostty.Config.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; NewDirection,Node,SplitTree@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; QuickTerminalRestorableState@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; SlidingUtilityPanel@macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift; SurfaceConfiguration,moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalView@macos/Sources/Features/Terminal/TerminalView.swift; TerminalViewContainer@macos/Sources/Features/Terminal/TerminalViewContainer.swift; acquirePresentationOption,isFrontmost,releasePresentationOption@macos/Sources/Helpers/Extensions/NSApplication+Extension.swift; yenCloseWindow,yenConfigDidChange,yenNewTab@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads QuickTerminalController@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; RemotePanes,SavedIdentities@macos/Sources/Features/Sessions/RemotePanes.swift; SplitPaneLabelPersistence@macos/Sources/Features/Splits/SplitPaneLabelState.swift; SplitTree,isEmpty@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalRestorable@macos/Sources/Features/Terminal/TerminalRestorable.swift",
 			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Failure@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; Failure@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift",
 			"path": "macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads IDEBlockingProcessRunner@macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
 			"path": "macos/Sources/Features/Review/IDESemanticLocation.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads MergeConflictResolutionModel@macos/Sources/Features/Review/MergeConflictWorkspace.swift; MergeConflictResolutionView@macos/Sources/Features/Review/MergeConflictView.swift",
+			"path": "macos/Sources/Features/Review/MergeConflictController.swift",
+			"recorded_order": 60,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
+			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; MergeConflictFileSnapshot,MergeConflictHunk,MergeConflictResolutionChoice@macos/Sources/Features/Review/MergeConflictWorkspace.swift; SelectableDiffTextRenderingMode,SelectableDiffTextView@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+			"path": "macos/Sources/Features/Review/MergeConflictView.swift",
+			"recorded_order": 57,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads IDEBlockingProcessOutput,IDEBlockingProcessRunner@macos/Sources/Features/Review/IDEBlockingProcessRunner.swift; IDEEditorNavigator,IDESemanticLocation@macos/Sources/Features/Review/IDESemanticLocation.swift",
 			"path": "macos/Sources/Features/Review/MergeConflictWorkspace.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads PullRequestReviewModel@macos/Sources/Features/Review/PRReviewWorkspace.swift; PullRequestReviewView@macos/Sources/Features/Review/PRReviewView.swift",
+			"path": "macos/Sources/Features/Review/PRReviewController.swift",
+			"recorded_order": 64,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
+			"cause": "reads IDESemanticLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; Index@macos/Sources/Features/Splits/SplitTree.swift; PullRequestReviewDiffBlock,PullRequestReviewDiffHunk,PullRequestReviewDiffIndex@macos/Sources/Features/Review/PRReviewTypes.swift",
+			"path": "macos/Sources/Features/Review/PRReviewDiffParser.swift",
+			"recorded_order": 57,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
+			"cause": "reads IDESemanticLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; PullRequestReviewCommentSide,PullRequestReviewDecisionDraft,PullRequestReviewDecisionMode@macos/Sources/Features/Review/PRReviewTypes.swift",
+			"path": "macos/Sources/Features/Review/PRReviewDraftFormatter.swift",
+			"recorded_order": 57,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads PullRequestReviewEvidenceContext,PullRequestReviewVerifySecurityStep,PullRequestReviewVerifyStatusSnapshot@macos/Sources/Features/Review/PRReviewTypes.swift",
 			"path": "macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads IDEBlockingProcessRunner@macos/Sources/Features/Review/IDEBlockingProcessRunner.swift; PullRequestReviewCommandError,PullRequestReviewDecisionMode,PullRequestReviewEvidenceContext@macos/Sources/Features/Review/PRReviewTypes.swift; PullRequestReviewDiffParser@macos/Sources/Features/Review/PRReviewDiffParser.swift; PullRequestReviewDraftFormatter@macos/Sources/Features/Review/PRReviewDraftFormatter.swift; PullRequestReviewLocalEvidenceContextLoader@macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
+			"path": "macos/Sources/Features/Review/PRReviewShellClient.swift",
+			"recorded_order": 60,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads IDESemanticLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; PullRequestReviewLocalEvidenceContextLoader@macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
 			"path": "macos/Sources/Features/Review/PRReviewTypes.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; PullRequestReviewCommentSide,PullRequestReviewDecisionMode,PullRequestReviewFile@macos/Sources/Features/Review/PRReviewTypes.swift; PullRequestReviewModel@macos/Sources/Features/Review/PRReviewWorkspace.swift; SelectableDiffTextView@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+			"path": "macos/Sources/Features/Review/PRReviewView.swift",
+			"recorded_order": 63,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
+			"cause": "reads IDEEditorNavigator,IDESemanticLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; PullRequestReviewCommandError,PullRequestReviewCommentSide,PullRequestReviewDecisionDraft@macos/Sources/Features/Review/PRReviewTypes.swift; PullRequestReviewDraftFormatter,PullRequestReviewInlineDraftInput@macos/Sources/Features/Review/PRReviewDraftFormatter.swift; PullRequestReviewShellClient@macos/Sources/Features/Review/PRReviewShellClient.swift",
+			"path": "macos/Sources/Features/Review/PRReviewWorkspace.swift",
+			"recorded_order": 62,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadAnchoring.swift",
 			"recorded_order": 52,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ScratchpadView@macos/Sources/Features/Scratchpad/ScratchpadView.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadEventMonitor.swift",
 			"recorded_order": 52,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadMenuWiring.swift",
 			"recorded_order": 52,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadPersistence.swift",
 			"recorded_order": 52,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Scratchpad/ScratchpadView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift; backport@macos/Sources/Helpers/Backport.swift",
 			"path": "macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/Services/ServiceProvider.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; RemotePaneIdentity,RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Sessions/PaneSessionState.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Owner,PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; SplitTree,contains,index@macos/Sources/Features/Splits/SplitTree.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/Sessions/PersistentSessionReaper.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; PaneSessionRecords@macos/Sources/Features/Sessions/PaneSessionState.swift; RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"path": "macos/Sources/Features/Sessions/PersistentSessions.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemoteSessionList,RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift; TailscaleDiscovery,TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Sources/Features/Sessions/RemoteHostsStore.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; PaneSessionRecords@macos/Sources/Features/Sessions/PaneSessionState.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; RemoteSession,RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift; SplitTree,contains,encode@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TailscaleDiscovery,TailscalePeer@macos/Sources/Features/Sessions/TailscalePeers.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; yenPresentTerminal@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/Sessions/RemotePanes.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SessionsProcess@macos/Sources/Features/Sessions/SessionsProcess.swift",
 			"path": "macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift",
 			"path": "macos/Sources/Features/Sessions/SessionsProcess.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CodingKeys@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; CodingKeys@macos/Sources/Features/Sessions/RemotePanes.swift; CodingKeys@macos/Sources/Features/Splits/SplitTree.swift; CodingKeys@macos/Sources/Features/Terminal/TerminalRestorable.swift; Outcome,SessionsProcess@macos/Sources/Features/Sessions/SessionsProcess.swift; Outcome@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift; RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ConfigurationErrorsView,ConfigurationErrorsViewModel@macos/Sources/Features/Settings/ConfigurationErrorsView.swift",
 			"path": "macos/Sources/Features/Settings/ConfigurationErrorsController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; ViewModel@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; ViewModel@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
 			"path": "macos/Sources/Features/Settings/ConfigurationErrorsView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindConflict@macos/Sources/Features/Settings/KeybindRegistry.swift",
 			"path": "macos/Sources/Features/Settings/ConflictDetector.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsSpacing@macos/Sources/Features/Settings/SettingsPanel.swift; SettingsStudioLabel@macos/Sources/Features/Settings/SettingsStudioPanes.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TokenUsageMenu@macos/Sources/Features/TokenUsage/TokenUsageMenu.swift; WallpaperControls@macos/Sources/Features/MovingWallpaper/WallpaperControls.swift",
 			"path": "macos/Sources/Features/Settings/DesktopExtras.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeybindEntry,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift",
 			"path": "macos/Sources/Features/Settings/KeybindConfigMerger.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift",
 			"path": "macos/Sources/Features/Settings/KeybindRegistry.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Settings/KeyRecorderView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; commandPaletteIconName@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
 			"path": "macos/Sources/Features/Settings/LayoutShortcutController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Direction,Node,SplitTree@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Settings/LayoutTemplate.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Status@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Sources/Features/Settings/LoginItemService.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Settings/ManagedConfigSetting.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; WindowBorderPreferenceState,WindowBorderPreferences,WorkspacePreferenceState@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/Features/Settings/SettingsConfigurationReset.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate,isRunningUnderXCTest@macos/Sources/App/AppDelegate.swift; BackgroundImageScope,BackgroundImageScopePreferences,DictationTranslationLanguageCatalog@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; CachedShortcuts,ConflictDetector@macos/Sources/Features/Settings/ConflictDetector.swift; DesktopExtras@macos/Sources/Features/Settings/DesktopExtras.swift; DictationController,DictationPreviewPreferences,LocalServiceIssue@macos/Sources/Features/Dictation/DictationController.swift; DictationState,SettingsConfigurationReset,SettingsConfigurationRollbackState@macos/Sources/Features/Settings/SettingsConfigurationReset.swift; DictationTranslationAssetPreparationOutcome,DictationTranslationAssetPreparer,DictationTranslationPreparationRequest@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; Entry@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; Entry@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; Entry@macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift; Entry@macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift; KeyRecorderRecordResult,KeyRecorderRejection@macos/Sources/Features/Settings/KeyRecorderView.swift; KeyTrigger,KeybindEntry@macos/Sources/Features/Settings/KeybindRegistry.swift; KeybindConfigMerger@macos/Sources/Features/Settings/KeybindConfigMerger.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift; LoginItemService,SystemLoginItemService@macos/Sources/Features/Settings/LoginItemService.swift; ManagedConfigCodec,ManagedConfigSetting@macos/Sources/Features/Settings/ManagedConfigSetting.swift; NotificationAuthorizationStatusPolicy@macos/Sources/Helpers/NotificationPolicies.swift; PermissionRefreshing,refreshPermissions@macos/Sources/Helpers/PermissionRefreshing.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; SettingsKeybindHost,SettingsKeybindStore@macos/Sources/Features/Settings/SettingsKeybindStore.swift; SettingsLayoutApplier@macos/Sources/Features/Settings/SettingsLayoutApplier.swift; SettingsPane,SettingsPanel@macos/Sources/Features/Settings/SettingsPanel.swift; SettingsPresentationCoordinator@macos/Sources/Features/Settings/SettingsPresentationCoordinator.swift; SettingsThemeCatalog@macos/Sources/Features/Settings/SettingsThemeCatalog.swift; SettingsThemeCatalogHost,SettingsThemeCatalogStore,ThemeCatalogPaths@macos/Sources/Features/Settings/SettingsThemeCatalogStore.swift; SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift; SettingsWindowFactory@macos/Sources/Features/Settings/SettingsWindowFactory.swift; Status@macos/Sources/Features/Sessions/TailscalePeers.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; ThemeConfigRepair@macos/Sources/Features/Settings/ThemeConfigRepair.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; ThemePreviewCoordinator,ThemePreviewHost@macos/Sources/Features/Settings/ThemePreviewCoordinator.swift; TokenMenuDisplay@macos/Sources/Features/TokenUsage/TokenUsageMenu.swift; TokenPlanConnection@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift; WindowBorderGradientResolver@macos/Sources/Features/Settings/WindowBorderGradientResolver.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; configByApplyingKeyOverrides,extractThemeName,normalizedThemeName@macos/Sources/Features/Settings/SettingsThemeConfigText.swift; info@macos/Sources/YEN/GhosttyPackage.swift; openNotificationSystemSettings,requestNotificationAuthorizationIfNeeded@macos/Sources/App/AppDelegate+NotificationSound.swift; splitPaneLabel@macos/Sources/Features/Splits/SplitPaneLabelState.swift; yenSplitPaneLabelSettingsDidChange,yenTerminalPresentationSettingsDidChange@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift",
 			"path": "macos/Sources/Features/Settings/SettingsController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CachedShortcuts,ConflictDetector@macos/Sources/Features/Settings/ConflictDetector.swift; KeyRecorderRecordResult@macos/Sources/Features/Settings/KeyRecorderView.swift; KeyTrigger,KeybindEntry,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; SettingsStatusSeverity@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; info@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/Settings/SettingsKeybindStore.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift; Node,SplitTree,isSplit@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; SettingsStatusSeverity@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; info@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/Settings/SettingsLayoutApplier.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsAppearancePane,SettingsDictationPane,SettingsGeneralPane@macos/Sources/Features/Settings/SettingsStudioPanes.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsShortcutsPane@macos/Sources/Features/Settings/SettingsShortcutsPane.swift; SettingsStudioPreview,SettingsStudioPreviewOutline,SettingsStudioTheme@macos/Sources/Features/Settings/SettingsStudioPreview.swift; SettingsWindowFactory@macos/Sources/Features/Settings/SettingsWindowFactory.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Settings/SettingsPanel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationTranslationAvailability@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; StoredPreference,StoredPreferenceTable@macos/Sources/Features/Settings/StoredPreference.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift",
 			"path": "macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift",
 			"path": "macos/Sources/Features/Settings/SettingsPresentationCoordinator.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; KeyModifiers,KeybindCategory,KeybindEntry@macos/Sources/Features/Settings/KeybindRegistry.swift; KeyRecorderButton@macos/Sources/Features/Settings/KeyRecorderView.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsSpacing,SettingsTypography@macos/Sources/Features/Settings/SettingsPanel.swift; SettingsStudioForm,SettingsStudioLabel@macos/Sources/Features/Settings/SettingsStudioPanes.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Settings/SettingsShortcutsPane.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BackgroundImageScope,DictationTranslationLanguageOption,PaneStyle@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; DictationController,PrivacyDestination@macos/Sources/Features/Dictation/DictationController.swift; DictationTranslationPreparationRequest@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; LowPowerModeMonitor@macos/Sources/Features/Terminal/WindowBorderEffectsView.swift; MovingWallpaperPreference,TokenUsagePreference@macos/Sources/Features/Settings/DesktopExtras.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsSpacing,SettingsTypography@macos/Sources/Features/Settings/SettingsPanel.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; WindowBorderMotionLimit,WindowBorderRenderingPolicy@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift",
 			"path": "macos/Sources/Features/Settings/SettingsStudioPanes.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsCornerRadius,SettingsSpacing,SettingsTypography@macos/Sources/Features/Settings/SettingsPanel.swift; SplitPaneLabelSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; WindowBorderOverlay@macos/Sources/Features/Terminal/WindowBorderOverlay.swift; WindowBorderRenderingPolicy@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift; themeSelectionMatches@macos/Sources/Features/Settings/SettingsThemeConfigText.swift",
 			"path": "macos/Sources/Features/Settings/SettingsStudioPreview.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift",
 			"path": "macos/Sources/Features/Settings/SettingsThemeCatalog.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController,themeCatalogDidChangePresentation,themeCatalogSelectedTheme@macos/Sources/Features/Settings/SettingsController.swift; SettingsThemeCatalog,ThemeCatalogSnapshot@macos/Sources/Features/Settings/SettingsThemeCatalog.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; normalizedThemeLookupKey,normalizedThemeName@macos/Sources/Features/Settings/SettingsThemeConfigText.swift",
 			"path": "macos/Sources/Features/Settings/SettingsThemeCatalogStore.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Settings/SettingsThemeConfigText.swift",
 			"recorded_order": 53,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsWindowFactory@macos/Sources/Features/Settings/SettingsWindowFactory.swift",
 			"path": "macos/Sources/Features/Settings/SettingsWindowController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsPane,SettingsSpacing@macos/Sources/Features/Settings/SettingsPanel.swift",
 			"path": "macos/Sources/Features/Settings/SettingsWindowFactory.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Settings/StoredPreference.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Settings/ThemeConfigRepair.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsStudioPalette@macos/Sources/Features/Settings/SettingsStudioPreview.swift",
 			"path": "macos/Sources/Features/Settings/ThemeInfo.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController,themePreviewConfigPath,themePreviewIsCatalogLoading@macos/Sources/Features/Settings/SettingsController.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; configByApplyingTheme,configByRollingBackThemePreview,extractThemeName@macos/Sources/Features/Settings/SettingsThemeConfigText.swift",
 			"path": "macos/Sources/Features/Settings/ThemePreviewCoordinator.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; WindowBorderColorMode,WindowBorderGradient,WindowBorderPalette@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/Features/Settings/WindowBorderGradientResolver.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Phase,SlidingUtilityPanel@macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift",
 			"path": "macos/Sources/Features/SlidingPanel/EdgeRevealView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift",
 			"path": "macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift; remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift",
 			"path": "macos/Sources/Features/Splits/PaneActivity.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SplitPaneLabelSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; SplitPaneWorktreeLabelStore@macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift; SplitTree,isEmpty@macos/Sources/Features/Splits/SplitTree.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Splits/SplitPaneLabelState.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitBranchResolver@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; GitDrawerCommandRunning,GitDrawerGitCommand,GitDrawerShellClient@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; Runner@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarGitContextCachePolicy@macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift",
 			"path": "macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ID@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; indexWrapping@macos/Sources/Helpers/Extensions/Array+Extension.swift",
 			"path": "macos/Sources/Features/Splits/SplitTree.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BackportPointerStyle,backport@macos/Sources/Helpers/Backport.swift; SplitView,SplitViewDirection@macos/Sources/Features/Splits/SplitView.swift",
 			"path": "macos/Sources/Features/Splits/SplitView.Divider.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift",
 			"path": "macos/Sources/Features/Splits/SplitView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AgentWorkingDirectoryState,agentWorkingDirectoryState,effectiveWorkingDirectory@macos/Sources/Features/Terminal/AgentWorkingDirectory.swift; App@macos/Sources/YEN/Ghostty.App.swift; DraggingSurfaceKey,SurfaceDragSource@macos/Sources/YEN/Surface View/SurfaceDragSource.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; InspectableSurface@macos/Sources/YEN/Surface View/InspectorView.swift; Node,SplitTree,isEmpty@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; PaneActivity,PaneActivityIcon,PaneActivityReader@macos/Sources/Features/Splits/PaneActivity.swift; RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; SettingsSpacing@macos/Sources/Features/Settings/SettingsPanel.swift; SplitPaneLabelSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; SplitPaneLabelState,promptSplitPaneLabel,splitPaneLabelState@macos/Sources/Features/Splits/SplitPaneLabelState.swift; SplitPaneWorktreeLabelStore@macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift; SplitView,SplitViewDirection@macos/Sources/Features/Splits/SplitView.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; WindowBorderOverlay@macos/Sources/Features/Terminal/WindowBorderOverlay.swift; moveFocus,yenLastFocusedSurface,yenSurfaceView@macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"path": "macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarDataSource@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TabSidebarObservationSession@macos/Sources/Features/TabSidebar/TabSidebarObservationSession.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/TabSidebar/DockedTabSidebarModel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ServiceNotificationEnvelope,ServiceNotificationRouteMetadata@macos/Sources/Helpers/NotificationPolicies.swift; TabSidebarStatusSignal@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; yenTabSidebarBuildStatusDidChange@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; EdgeRevealPanelGeometry,EdgeRevealView@macos/Sources/Features/SlidingPanel/EdgeRevealView.swift; Entry,TabSidebarBuildStatusStore@macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift; Entry@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; Entry@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; Entry@macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift; RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; SlidingUtilityPanel@macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TabSessionState,isReconnectReport@macos/Sources/Features/Sessions/PaneSessionState.swift; TabSidebarDataSource,TabSidebarItem,TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TabSidebarGitContextCache,TabSidebarGitStatusSemantics@macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift; TabSidebarHostingViewFactory@macos/Sources/Features/TabSidebar/TabSidebarView.swift; TabSidebarObservationSession@macos/Sources/Features/TabSidebar/TabSidebarObservationSession.swift; TabSidebarPanel@macos/Sources/Features/TabSidebar/TabSidebarPanel.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; WorkspacePreferenceState@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; didEqualizeSplits,yenBellDidRing,yenCloseSurface@macos/Sources/YEN/GhosttyPackage.swift; effectiveWorkingDirectory@macos/Sources/Features/Terminal/AgentWorkingDirectory.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TabSessionState@macos/Sources/Features/Sessions/PaneSessionState.swift; TabSidebarHostsSection@macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitBranchResolver,GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; GitDrawerCommandRunning,GitDrawerGitCommand,GitDrawerShellClient@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; Runner@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; RemoteHostsPaletteEntry,RemoteHostsPaletteRows@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemoteHostsStore,Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemotePaneIdentity,RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; insertCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TabSidebarController,yenTabSidebarBuildStatusDidChange,yenTabSidebarGitContextDidChange@macos/Sources/Features/TabSidebar/TabSidebarController.swift; agentWorkingDirectoryState@macos/Sources/Features/Terminal/AgentWorkingDirectory.swift; didEqualizeSplits,yenBellDidRing,yenCloseSurface@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarObservationSession.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarPanel.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsSpacing@macos/Sources/Features/Settings/SettingsPanel.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarDataSource,TabSidebarItem,TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TabSidebarHostsSectionView@macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift; TerminalChromeAppearance@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/TabSidebar/TabSidebarView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Sources/Features/Terminal/AgentWorkingDirectory.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ClipboardConfirmationView,ClipboardConfirmationViewDelegate@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; App@macos/Sources/YEN/Ghostty.App.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; ClipboardConfirmationController@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationController.swift; ClipboardConfirmationRequest@macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift; Config,SplitPreserveZoom@macos/Sources/YEN/Ghostty.Config.swift; Direction,NewDirection,Node@macos/Sources/Features/Splits/SplitTree.swift; FullscreenDelegate,FullscreenMode,FullscreenStyle@macos/Sources/Helpers/Fullscreen.swift; ID,rawValue@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; MacOSTitlebarProxyIcon,SplitFocusDirection,SplitResizeDirection@macos/Sources/YEN/GhosttyPackage.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; SurfaceConfiguration,moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalSplitDropZone,TerminalSplitOperation@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; TerminalViewDelegate,TerminalViewModel@macos/Sources/Features/Terminal/TerminalView.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; find@macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift; yenSurfaceDragEndedNoTarget,yenSurfaceDragEndedNoTargetPointKey@macos/Sources/YEN/Surface View/SurfaceDragSource.swift",
 			"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift",
 			"path": "macos/Sources/Features/Terminal/BaseTerminalController+NativeFullscreenTransition.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MessageToast@macos/Sources/Features/Terminal/MessageToast.swift",
 			"path": "macos/Sources/Features/Terminal/ConfigReloadToast.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MessageToast@macos/Sources/Features/Terminal/MessageToast.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Terminal/HotkeyDisabledToast.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MessageToast@macos/Sources/Features/Terminal/MessageToast.swift",
 			"path": "macos/Sources/Features/Terminal/LayoutStatusToast.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Terminal/MessageToast.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MessageToast@macos/Sources/Features/Terminal/MessageToast.swift",
 			"path": "macos/Sources/Features/Terminal/ScreenshotToast.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; Snapshot,TerminalPresentationSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; Config@macos/Sources/YEN/Ghostty.Config.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; TitlebarTabsVenturaTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; yenConfigDidChange@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalChromeAppearance.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,MoveTab@macos/Sources/YEN/Ghostty.Action.swift; Action,keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; App@macos/Sources/YEN/Ghostty.App.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Config,MacOSTitlebarStyle@macos/Sources/YEN/Ghostty.Config.swift; MacOSWindowButtons,yenCloseOtherTabs,yenCloseTab@macos/Sources/YEN/GhosttyPackage.swift; Node,SplitTree,contains@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; PaneTabIconAccessory@macos/Sources/Features/Splits/PaneActivity.swift; SurfaceConfiguration,moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalRestorableState,TerminalWindowRestoration@macos/Sources/Features/Terminal/TerminalRestorable.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; TerminalView@macos/Sources/Features/Terminal/TerminalView.swift; TerminalViewContainer@macos/Sources/Features/Terminal/TerminalViewContainer.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalController+FullscreenNotifications.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BackgroundImageScope,PaneStyle,WindowBorderEffects@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalPresentationSettings.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; RemotePanes,SavedIdentities@macos/Sources/Features/Sessions/RemotePanes.swift; SplitPaneLabelPersistence@macos/Sources/Features/Splits/SplitPaneLabelState.swift; SplitTree,isEmpty@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalRestorable.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; SplitTree@macos/Sources/Features/Splits/SplitTree.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalRestorableState@macos/Sources/Features/Terminal/TerminalRestorable.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Input,Key,KeyEvent@macos/Sources/YEN/Ghostty.Input.swift; Surface@macos/Sources/YEN/Ghostty.Surface.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalTabColor.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads App@macos/Sources/YEN/Ghostty.App.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; BrowserSplitPane@macos/Sources/Features/WebPreview/BrowserSplitPane.swift; ConfigReloadToast@macos/Sources/Features/Terminal/ConfigReloadToast.swift; EdgeRevealPanelGeometry@macos/Sources/Features/SlidingPanel/EdgeRevealView.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; HotkeyDisabledToast@macos/Sources/Features/Terminal/HotkeyDisabledToast.swift; LayoutStatusSeverity,LayoutStatusToast@macos/Sources/Features/Terminal/LayoutStatusToast.swift; PaneOutline,TerminalSplitOperation,TerminalSplitTreeView@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; QuickTerminalController@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; ScreenshotToast,ScreenshotToastEvent,ScreenshotToastOutcome@macos/Sources/Features/Terminal/ScreenshotToast.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; Snapshot,SplitPaneLabelSettings,TerminalPresentationSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; SplitTree,contains,find@macos/Sources/Features/Splits/SplitTree.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView,accessibilityValue@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; UpdateTab,UpdateTitlebarStatus@macos/Sources/Features/Update/UpdateTitlebarStatus.swift; ViewModel@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; ViewModel@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; WholeWindowBackgroundLayer@macos/Sources/Features/Terminal/WholeWindowBackgroundView.swift; WindowBorderChromeMode,WindowBorderRenderingPolicy,WindowOutlinePlacement@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift; WindowBorderGradient@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; WindowBorderOverlay@macos/Sources/Features/Terminal/WindowBorderOverlay.swift; find@macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift; info,yenConfigDidChange@macos/Sources/YEN/GhosttyPackage.swift; yenSurfaceView@macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalBackgroundRuntimeConfigCache@macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift; TerminalView@macos/Sources/Features/Terminal/TerminalView.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BackportGlass@macos/Sources/Helpers/Backport.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Config@macos/Sources/YEN/Ghostty.Config.swift; DockedTabSidebarModel@macos/Sources/Features/TabSidebar/DockedTabSidebarModel.swift; FullscreenWorkspaceControls@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift; TabSidebarController,yenTabSidebarStateDidChange@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarHostingViewFactory@macos/Sources/Features/TabSidebar/TabSidebarView.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; UpdateTitlebarStatus@macos/Sources/Features/Update/UpdateTitlebarStatus.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalViewContainer.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Terminal/WholeWindowBackgroundView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads FullscreenBase,fullscreenDidExit@macos/Sources/Helpers/Fullscreen.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BackgroundBlur,Config,MacOSTitlebarStyle@macos/Sources/YEN/Ghostty.Config.swift; BaseTerminalController,updateColorSchemeForSurfaceTree@macos/Sources/Features/Terminal/BaseTerminalController.swift; Key@macos/Sources/YEN/Ghostty.Input.swift; MacOSWindowButtons@macos/Sources/YEN/GhosttyPackage.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TabColorMenuView,TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; TabTitleEditor,TabTitleEditorDelegate@macos/Sources/Helpers/TabTitleEditor.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; UpdatePill@macos/Sources/Features/Update/UpdatePill.swift; WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
 			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DerivedConfig@macos/Sources/App/AppDelegate.swift; DerivedConfig@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/BaseTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalViewContainer.swift; DerivedConfig@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TransparentTitlebarTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift; WorkspaceTabStrip@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift",
 			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DerivedConfig,TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; DerivedConfig,TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; DerivedConfig@macos/Sources/App/AppDelegate.swift; DerivedConfig@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/BaseTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalViewContainer.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; WorkspaceTabStrip@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift",
 			"path": "macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DerivedConfig,TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; DerivedConfig@macos/Sources/App/AppDelegate.swift; DerivedConfig@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/BaseTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalViewContainer.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/Features/Terminal/Window Styles/TransparentTitlebarTerminalWindow.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads WindowBorderAuraModel,WindowBorderRenderingPolicy,WindowBorderSparkModel@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift; WindowBorderAuraPulse,WindowBorderSparkSpeed@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/Features/Terminal/WindowBorderEffectsView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; LowPowerModeMonitor,WindowBorderAuraView,WindowBorderEffectGeometry@macos/Sources/Features/Terminal/WindowBorderEffectsView.swift; WindowBorderChromeMode,WindowBorderRenderingPolicy,WindowBorderStrokeModel@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift; WindowBorderEffects,WindowBorderGradient@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; WindowBorderGradientResolver@macos/Sources/Features/Settings/WindowBorderGradientResolver.swift",
 			"path": "macos/Sources/Features/Terminal/WindowBorderOverlay.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config,MacOSTitlebarStyle@macos/Sources/YEN/Ghostty.Config.swift; WindowBorderAuraPulse,WindowBorderEffects,WindowBorderPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PaneTabIconAccessory@macos/Sources/Features/Splits/PaneActivity.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; TitlebarTabsVenturaTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift",
 			"path": "macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SessionsProcess@macos/Sources/Features/Sessions/SessionsProcess.swift",
 			"path": "macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads isRunningUnderXCTest@macos/Sources/App/AppDelegate.swift",
 			"path": "macos/Sources/Features/TokenUsage/TokenPlanConnection.swift",
 			"recorded_order": 40,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate,isRunningUnderXCTest,terminate@macos/Sources/App/AppDelegate.swift; Runner,TokenClaudeUsage@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift; TokenPlanConnection@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift; TokenUsageOverview@macos/Sources/Features/TokenUsage/TokenUsageOverview.swift; deliverManagedLocalNotification@macos/Sources/App/AppDelegate+NotificationSound.swift",
 			"path": "macos/Sources/Features/TokenUsage/TokenUsageMenu.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; Path@macos/Sources/Features/Splits/SplitTree.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TokenMenuDisplay,TokenMenuSnapshot@macos/Sources/Features/TokenUsage/TokenUsageMenu.swift; TokenPlanConnection@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift",
 			"path": "macos/Sources/Features/TokenUsage/TokenUsageOverview.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Update/UpdateBadge.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; UpdateDriver@macos/Sources/Features/Update/UpdateDriver.swift; UpdatePopoverView@macos/Sources/Features/Update/UpdatePopoverView.swift; YENUpdateDriver,updater@macos/Sources/Features/Update/UpdateDelegate.swift",
 			"path": "macos/Sources/Features/Update/UpdateController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; HiddenTitlebarTerminalWindow@macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift; MessageToastAccessibility@macos/Sources/Features/Terminal/MessageToast.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; TitlebarTabsVenturaTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsVenturaTerminalWindow.swift; UpdateDriver@macos/Sources/Features/Update/UpdateDriver.swift",
 			"path": "macos/Sources/Features/Update/UpdateDelegate.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Features/Update/UpdateDriver.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Key@macos/Sources/YEN/Ghostty.Input.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; UpdateBadge@macos/Sources/Features/Update/UpdateBadge.swift; UpdatePopoverView@macos/Sources/Features/Update/UpdatePopoverView.swift",
 			"path": "macos/Sources/Features/Update/UpdatePill.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift",
 			"path": "macos/Sources/Features/Update/UpdatePopoverView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; UpdateBadge@macos/Sources/Features/Update/UpdateBadge.swift; UpdatePopoverView@macos/Sources/Features/Update/UpdatePopoverView.swift; WorkspaceTabStrip@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift",
 			"path": "macos/Sources/Features/Update/UpdateTitlebarStatus.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BrowserCommandSurface,BrowserSurfaceTarget,WebPreviewCommandAction@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; NativeBrowserPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; WebPreviewController@macos/Sources/Features/WebPreview/WebPreviewController.swift",
 			"path": "macos/Sources/Features/WebPreview/BrowserCommandService.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; WebPreviewChromeMetrics@macos/Sources/Features/WebPreview/WebPreviewToolbar.swift; WebPreviewView@macos/Sources/Features/WebPreview/WebPreviewView.swift",
 			"path": "macos/Sources/Features/WebPreview/BrowserSplitPane.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BrowserCommandService@macos/Sources/Features/WebPreview/BrowserCommandService.swift; NativeBrowserPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; WebPreviewPresentation@macos/Sources/Features/WebPreview/WebPreviewCommands.swift",
 			"path": "macos/Sources/Features/WebPreview/TerminalBrowserLinkRouter.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BrowserCommandService@macos/Sources/Features/WebPreview/BrowserCommandService.swift",
 			"path": "macos/Sources/Features/WebPreview/WebPreviewCommands.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads WebPreviewView@macos/Sources/Features/WebPreview/WebPreviewView.swift; WebPreviewWindowToolbar@macos/Sources/Features/WebPreview/WebPreviewToolbar.swift",
 			"path": "macos/Sources/Features/WebPreview/WebPreviewController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift",
 			"path": "macos/Sources/Features/WebPreview/WebPreviewToolbar.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; WebPreviewToolbar@macos/Sources/Features/WebPreview/WebPreviewToolbar.swift",
 			"path": "macos/Sources/Features/WebPreview/WebPreviewView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Index@macos/Sources/Features/Splits/SplitTree.swift",
 			"path": "macos/Sources/Helpers/Backport.swift",
 			"recorded_order": 46,
@@ -1422,546 +1492,567 @@
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Element@macos/Sources/Features/Splits/SplitTree.swift",
 			"path": "macos/Sources/Helpers/Extensions/Array+Extension.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift",
 			"path": "macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Element@macos/Sources/Features/Splits/SplitTree.swift",
 			"path": "macos/Sources/Helpers/Extensions/NSApplication+Extension.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
 			"path": "macos/Sources/Helpers/Fullscreen.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Helpers/MetalView.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; routeSchemaVersionUserInfoKey,routeServiceUserInfoKey,routeSurfaceIDUserInfoKey@macos/Sources/App/AppDelegate+NotificationSound.swift; userNotificationActionShow@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/Helpers/NotificationPolicies.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationController@macos/Sources/Features/Dictation/DictationController.swift",
 			"path": "macos/Sources/Helpers/PermissionRefreshing.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Key@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/Helpers/TabTitleEditor.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Helpers/URLHoverBanner.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads FullscreenMode@macos/Sources/Helpers/Fullscreen.swift",
 			"path": "macos/Sources/YEN/FullscreenMode+Extension.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Kind@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/YEN/Ghostty.Action.swift",
 			"recorded_order": 20,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ColorChange,KeyTable@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; AllocatedString,ClipboardContent,SetFloatWIndow@macos/Sources/YEN/GhosttyPackage.swift; AppDelegate,syncFloatOnTopMenu,terminate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; ClipboardConfirmationRequest,ClipboardRequest@macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift; Config,Scrollbar@macos/Sources/YEN/Ghostty.Config.swift; FocusDirection,SplitTree,contains@macos/Sources/Features/Splits/SplitTree.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; SearchState@macos/Sources/YEN/Surface View/OSSurfaceView.swift; SurfaceConfiguration,moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalBrowserLinkRouter@macos/Sources/Features/WebPreview/TerminalBrowserLinkRouter.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; deliverManagedSurfaceNotification@macos/Sources/App/AppDelegate+NotificationSound.swift; from@macos/Sources/YEN/FullscreenMode+Extension.swift; logger@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
 			"path": "macos/Sources/YEN/Ghostty.App.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AutoUpdateChannel,MacOSTitlebarProxyIcon,MacOSWindowButtons@macos/Sources/YEN/GhosttyPackage.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift; logger@macos/Sources/Features/App Intents/Entities/TerminalEntity.swift",
 			"path": "macos/Sources/YEN/Ghostty.Config.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Phase@macos/Sources/Features/SlidingPanel/SlidingUtilityPanel.swift",
 			"path": "macos/Sources/YEN/Ghostty.Input.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; Input,Key,keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/YEN/Ghostty.MenuShortcutManager.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AllocatedString@macos/Sources/YEN/GhosttyPackage.swift; BindingFlags,Input,KeyEvent@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/YEN/GhosttyDelegate.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads FocusDirection,SplitTree,spatial@macos/Sources/Features/Splits/SplitTree.swift",
 			"path": "macos/Sources/YEN/GhosttyPackage.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads yenMods@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Sources/YEN/NSEvent+Extension.swift",
 			"recorded_order": 20,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads App@macos/Sources/YEN/Ghostty.App.swift; Input,Key,yenMods@macos/Sources/YEN/Ghostty.Input.swift; SplitView@macos/Sources/Features/Splits/SplitView.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; SurfaceWrapper,moveFocus,yenSurfaceView@macos/Sources/YEN/Surface View/SurfaceView.swift; didControlInspector@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/YEN/Surface View/InspectorView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport,StartSearch@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; ID@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; Index@macos/Sources/Features/Splits/SplitTree.swift; find@macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift; yenDidChangeReadonly@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ID@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; asImage@macos/Sources/YEN/Surface View/SurfaceView+Image.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceDragSource.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; Config,DragHandle@macos/Sources/YEN/Ghostty.Config.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceDragSource@macos/Sources/YEN/Surface View/SurfaceDragSource.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; accessibilityValue@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceProgressBar.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,Scrollbar@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; HiddenTitlebarTerminalWindow@macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWindow.swift; Scrollbar@macos/Sources/YEN/Ghostty.Config.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; yenDidUpdateScrollbar@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceScrollView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,BindingFlags,Input@macos/Sources/YEN/Ghostty.Input.swift; Action,ColorChange,KeyTable@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; AppDelegate,DerivedConfig@macos/Sources/App/AppDelegate.swift; BackgroundBlur,Config,Scrollbar@macos/Sources/YEN/Ghostty.Config.swift; BaseTerminalController,DerivedConfig@macos/Sources/Features/Terminal/BaseTerminalController.swift; ClipboardConfirmationRequest@macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift; CodingKeys,RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; CodingKeys,TerminalRestoreError@macos/Sources/Features/Terminal/TerminalRestorable.swift; CodingKeys@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; CodingKeys@macos/Sources/Features/Splits/SplitTree.swift; DerivedConfig@macos/Sources/Features/QuickTerminal/QuickTerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalController.swift; DerivedConfig@macos/Sources/Features/Terminal/TerminalViewContainer.swift; DerivedConfig@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; OSSurfaceView,SearchState,navigateSearchToNext@macos/Sources/YEN/Surface View/OSSurfaceView.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; SplitFocusClickHitTesting@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; Surface@macos/Sources/YEN/Ghostty.Surface.swift; SurfaceConfiguration,moveFocus@macos/Sources/YEN/Surface View/SurfaceView.swift; didChangeKeyTable,didContinueKeySequence,didEndKeySequence@macos/Sources/YEN/GhosttyPackage.swift; directionalSplitSelector@macos/Sources/App/DirectionalSplitShortcut.swift; yenCharacters,yenKeyEvent@macos/Sources/YEN/NSEvent+Extension.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads App@macos/Sources/YEN/Ghostty.App.swift; BackportSelectionTextField,backport@macos/Sources/Helpers/Backport.swift; ChildExitedMessageBar,foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift; Config,ResizeOverlay,ResizeOverlayPosition@macos/Sources/YEN/Ghostty.Config.swift; Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Edge@macos/Sources/Features/SlidingPanel/EdgeRevealView.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; SearchState,navigateSearchToNext,navigateSearchToPrevious@macos/Sources/YEN/Surface View/OSSurfaceView.swift; SecureInputOverlay@macos/Sources/Features/Secure Input/SecureInputOverlay.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceGrabHandle@macos/Sources/YEN/Surface View/SurfaceGrabHandle.swift; SurfaceProgressBar@macos/Sources/YEN/Surface View/SurfaceProgressBar.swift; SurfaceScrollView@macos/Sources/YEN/Surface View/SurfaceScrollView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; URLHoverBanner@macos/Sources/Helpers/URLHoverBanner.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift; paneHeaderVisible@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; withCStrings@macos/Sources/Helpers/Extensions/Array+Extension.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Sources/YEN/Surface View/SurfaceView+Image.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads Delegate@macos/Sources/YEN/GhosttyDelegate.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift",
+			"recorded_order": 56,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; DictationController@macos/Sources/Features/Dictation/DictationController.swift",
 			"path": "macos/Tests/App/AppDelegateIconTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppMenuShortcutController,MenuItems,MenuShortcutKey@macos/Sources/App/AppMenuShortcutController.swift; Key@macos/Sources/YEN/Ghostty.Input.swift; Key@macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift; MenuShortcutKey@macos/Sources/YEN/Ghostty.MenuShortcutManager.swift; TemporaryConfig@macos/Tests/Helpers/TemporaryConfig.swift",
 			"path": "macos/Tests/App/AppMenuShortcutControllerTests.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DirectionalSplitDirection,DirectionalSplitShortcut@macos/Sources/App/DirectionalSplitShortcut.swift",
 			"path": "macos/Tests/App/DirectionalSplitShortcutTests.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CommandEntity,ID,rawValue@macos/Sources/Features/App Intents/Entities/CommandEntity.swift; IntentPermissionPromptPlan,IntentPermissionScope,requestIntentPermission@macos/Sources/Features/App Intents/IntentPermission.swift",
 			"path": "macos/Tests/App/IntentPermissionTests.swift",
 			"recorded_order": 51,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads AboutController,_testEnsureWindow,_testHasWindow@macos/Sources/Features/About/AboutController.swift; MergeConflictResolutionController,_testEnsureWindow,_testHasWindow@macos/Sources/Features/Review/MergeConflictController.swift; PullRequestReviewController,_testEnsureWindow,_testHasWindow@macos/Sources/Features/Review/PRReviewController.swift; WebPreviewController,_testEnsureWindow,_testFrameAutosaveName@macos/Sources/Features/WebPreview/WebPreviewController.swift",
+			"path": "macos/Tests/App/UtilityWindowLifecycleTests.swift",
+			"recorded_order": 64,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads BrowserCommandService,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/BrowserCommandService.swift; FocusableTestView,closeBrowserTestWindow,installBrowserTestWindow@macos/Tests/Browser/BrowserTestSupport.swift; WebPreviewCommandReceiver,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; WebPreviewController,_testResetState@macos/Sources/Features/WebPreview/WebPreviewController.swift",
 			"path": "macos/Tests/Browser/BrowserSplitWindowTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BrowserSurfaceTarget,WebPreviewCommandPayload,WebPreviewCommandReceiver@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; WebPreviewController,_testInstallWindow,_testResetState@macos/Sources/Features/WebPreview/WebPreviewController.swift",
 			"path": "macos/Tests/Browser/BrowserTestSupport.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BrowserCommandService,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/BrowserCommandService.swift; BrowserSurfaceTarget,WebPreviewCommandPayload,WebPreviewCommandReceiver@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; TerminalBrowserLinkRouter@macos/Sources/Features/WebPreview/TerminalBrowserLinkRouter.swift; WebPreviewController,_testHasWindow,_testResetState@macos/Sources/Features/WebPreview/WebPreviewController.swift; closeBrowserTestWindow,installBrowserTestWindow,reloadPayload@macos/Tests/Browser/BrowserTestSupport.swift",
 			"path": "macos/Tests/Browser/WebPreviewCommandTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Coordinator@macos/Sources/Features/Command Palette/CommandPalette.swift; Coordinator@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift; Coordinator@macos/Sources/Features/Scratchpad/ScratchpadView.swift",
 			"path": "macos/Tests/Browser/WebPreviewRepresentableTests.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CommandOption@macos/Sources/Features/Command Palette/CommandPalette.swift; sortedTerminalPaletteOptions@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
 			"path": "macos/Tests/CommandPaletteTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationPasteExecutor@macos/Sources/Features/Dictation/DictationPasteExecutor.swift",
 			"path": "macos/Tests/Dictation/DictationPasteEventTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 61,
-			"cause": "reads ArgumentError,ScriptKeyEventCommand,parse@macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift",
+			"admitted_order": 65,
+			"cause": "reads ArgumentError,ScriptKeyEventCommand,parse@macos/Sources/Features/AppleScript/ScriptKeyEventCommand.swift; Input,Key,KeyEvent@macos/Sources/YEN/Ghostty.Input.swift; Key@macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift",
 			"path": "macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift",
 			"recorded_order": 58,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config,MacOSTitlebarStyle,ResizeOverlay@macos/Sources/YEN/Ghostty.Config.swift; TemporaryConfig@macos/Tests/Helpers/TemporaryConfig.swift; keyboardShortcut@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Ghostty/ConfigTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Input,Key,KeyEvent@macos/Sources/YEN/Ghostty.Input.swift; Key@macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift",
 			"path": "macos/Tests/Ghostty/KeyEventSynthesizeTests.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; MenuShortcutManager@macos/Sources/YEN/Ghostty.MenuShortcutManager.swift; TemporaryConfig@macos/Tests/Helpers/TemporaryConfig.swift",
 			"path": "macos/Tests/Ghostty/MenuShortcutManagerTests.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MenuShortcutKey,MenuShortcutManager@macos/Sources/YEN/Ghostty.MenuShortcutManager.swift; MenuShortcutKey@macos/Sources/App/AppMenuShortcutController.swift",
 			"path": "macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift",
 			"recorded_order": 49,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; OSSurfaceView@macos/Sources/YEN/Surface View/OSSurfaceView.swift",
 			"path": "macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView,shouldSuppressComposingControlInput@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Ghostty/SurfaceViewAppKitTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerDiffAttributedString@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift; foregroundColor@macos/Sources/YEN/Surface View/ChildExitedMessageBar.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerDiffAttributedStringTests.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Coordinator,GitDrawerDiffTextView@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift; Coordinator@macos/Sources/Features/Command Palette/CommandPalette.swift; Coordinator@macos/Sources/Features/Scratchpad/ScratchpadView.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerDiffCopyOnSelectIntegrationTests.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerDiffFocusProbe@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerDiffFocusProbeTests.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerDiffTextView,SelectableDiffTextLineClassifier,SelectableDiffTextRenderingMode@macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift; WindowBorderGradientResolver@macos/Sources/Features/Settings/WindowBorderGradientResolver.swift; selectedRange@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerPresentationTests.swift",
 			"recorded_order": 50,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerChangeStage,GitDrawerFileChange,GitDrawerFileStatus@macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift; GitDrawerCommandOutput,GitDrawerCommandRunning,GitDrawerGitCommand@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; GitStatusPorcelainV2@macos/Sources/Features/GitDrawer/GitBranchResolver.swift; TabSidebarController,testingTrackedOnlyStatusArguments@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads MessageToastAccessibility@macos/Sources/Features/Terminal/MessageToast.swift",
 			"path": "macos/Tests/Helpers/DisabledFeatureToastTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AutoUpdateChannel@macos/Sources/YEN/GhosttyPackage.swift; Config@macos/Sources/YEN/Ghostty.Config.swift",
 			"path": "macos/Tests/Helpers/TemporaryConfig.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Error@macos/Tests/Helpers/TemporaryConfig.swift; IDEBlockingProcessOutput,IDEBlockingProcessRunner@macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
 			"path": "macos/Tests/Review/IDEBlockingProcessRunnerTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads IDEEditorCommandResult,IDEEditorNavigator,IDEEditorNavigatorEnvironment@macos/Sources/Features/Review/IDESemanticLocation.swift; MergeConflictChoiceRequest,MergeConflictCommandError,MergeConflictFileSnapshot@macos/Sources/Features/Review/MergeConflictWorkspace.swift; runGit@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Review/MergeConflictWorkspaceTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
+			"cause": "reads Error@macos/Tests/Helpers/TemporaryConfig.swift; IDEEditorCommandResult,IDEEditorNavigator,IDEEditorNavigatorEnvironment@macos/Sources/Features/Review/IDESemanticLocation.swift; PullRequestReviewCommandError,PullRequestReviewDiffHunk,PullRequestReviewEvidenceContext@macos/Sources/Features/Review/PRReviewTypes.swift; PullRequestReviewDiffParser@macos/Sources/Features/Review/PRReviewDiffParser.swift; PullRequestReviewModel@macos/Sources/Features/Review/PRReviewWorkspace.swift; PullRequestReviewShellClient@macos/Sources/Features/Review/PRReviewShellClient.swift",
+			"path": "macos/Tests/Review/PRReviewWorkspaceTests.swift",
+			"recorded_order": 62,
+			"source": "resolver"
+		},
+		{
+			"admitted_order": 65,
 			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; applicationWillTerminate,panelFrame@macos/Sources/Features/Scratchpad/ScratchpadAnchoring.swift; isToggleHotkey,shouldConsumeDisabledToggleHotkey,toggleAction@macos/Sources/Features/Scratchpad/ScratchpadMenuWiring.swift; loadPersistedText@macos/Sources/Features/Scratchpad/ScratchpadPersistence.swift; shouldCloseForClick,shouldCloseForMouseDown,shouldHandleCommandKey@macos/Sources/Features/Scratchpad/ScratchpadEventMonitor.swift; validateMenuItem@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Scratchpad/ScratchpadControllerTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Owner,PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; PersistentSessionReaper,Session@macos/Sources/Features/Sessions/PersistentSessionReaper.swift",
 			"path": "macos/Tests/Sessions/PersistentSessionReaperTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Owner,PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; mode,scratchDirectory@macos/Tests/Sessions/SessionDirectoryRepairTests.swift",
 			"path": "macos/Tests/Sessions/PersistentSessionsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; RemotePaneIdentity,RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift; yenCloseSurface@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Sessions/RemoteCloseConfirmationTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; RemotePaneIdentity,RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Sessions/RemoteContractFixtures.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PersistentSessionReaper,Session@macos/Sources/Features/Sessions/PersistentSessionReaper.swift; RemoteHostsPaletteRows@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemoteHostsStore,Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift; Resolver,TailscaleDiscovery,TailscalePeer@macos/Sources/Features/Sessions/TailscalePeers.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift",
 			"path": "macos/Tests/Sessions/RemoteDiscoveryContractTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemoteHostsStore,RemoteHostsTimer,Services@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemoteSessionList@macos/Sources/Features/Sessions/RemoteSessions.swift; TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Tests/Sessions/RemoteHostsStoreContractTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemoteHostsStore,RemoteHostsTimer,Scheduler@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemoteSession,RemoteSessionList@macos/Sources/Features/Sessions/RemoteSessions.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Tests/Sessions/RemoteHostsStoreTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; RemoteContractFixtures@macos/Tests/Sessions/RemoteContractFixtures.swift; RemotePaneIdentity,RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; SplitTree,contains,path@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalRestorableState@macos/Sources/Features/Terminal/TerminalRestorable.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; yenBellDidRing,yenPresentTerminal@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Sessions/RemotePanesContractTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate,terminate@macos/Sources/App/AppDelegate.swift; PaneActivity@macos/Sources/Features/Splits/PaneActivity.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; QuickTerminalRestorableState@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; RemotePaneIdentity,RemotePanes,SavedIdentities@macos/Sources/Features/Sessions/RemotePanes.swift; SplitPaneLabelRules@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalRestorable,TerminalRestorableState,encode@macos/Sources/Features/Terminal/TerminalRestorable.swift; loadJumpTargetSnapshots@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift",
 			"path": "macos/Tests/Sessions/RemotePanesTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemoteSession,RemoteSessionList,RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift; script@macos/Tests/Sessions/RemoteDiscoveryContractTests.swift",
 			"path": "macos/Tests/Sessions/RemoteSessionsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift",
 			"path": "macos/Tests/Sessions/SessionDirectoryRepairTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; PaneSessionState,TabSessionState,isReconnectReport@macos/Sources/Features/Sessions/PaneSessionState.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; RemotePaneIdentity,RemotePanes@macos/Sources/Features/Sessions/RemotePanes.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarItem@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TabSidebarRowAccessibilityDescriptor@macos/Sources/Features/TabSidebar/TabSidebarView.swift",
 			"path": "macos/Tests/Sessions/SessionStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads RemoteSessions@macos/Sources/Features/Sessions/RemoteSessions.swift; TailscaleDiscovery,TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Tests/Sessions/TailscaleDiscoveryTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads CommandOption,CommandPaletteView@macos/Sources/Features/Command Palette/CommandPalette.swift; doCommand,insertText@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Settings/CommandPaletteViewTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppShortcut,CachedShortcuts,ConflictDetector@macos/Sources/Features/Settings/ConflictDetector.swift; KeyModifiers,KeyTrigger,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; SettingsController,_testInvalidateConflictShortcutCache,_testLoadCurrentConflictShortcutCache@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/Settings/ConflictShortcutCacheTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AccessibilityPresentation,DictationAudioLevelView,DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; Action,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; AppIsActiveProvider,BackgroundRecoveryReporter,CapturedInsertionTargetDescriptor@macos/Sources/Features/Dictation/DictationController.swift; CapturedInsertionTargetDescriptor,ClipboardRestorePlan,DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationCaptureSessionCoordinator@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationPasteExecutor@macos/Sources/Features/Dictation/DictationPasteExecutor.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationTranslationAssetPreparer,DictationTranslationAvailability,DictationTranslationEngine@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; Error@macos/Tests/Helpers/TemporaryConfig.swift",
 			"path": "macos/Tests/Settings/DictationPermissionStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationPreviewPreferences@macos/Sources/Features/Dictation/DictationController.swift; DictationTranslationLanguageCatalog,DictationTranslationPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Tests/Settings/DictationTranslationPreferencesTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Tests/Settings/FixedShortcutCatalogTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; KeyRecorderButton,KeyRecorderNSView,KeyRecorderRejection@macos/Sources/Features/Settings/KeyRecorderView.swift",
 			"path": "macos/Tests/Settings/KeyRecorderBehaviorTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Error@macos/Tests/Helpers/TemporaryConfig.swift",
 			"path": "macos/Tests/Settings/NotificationSoundImportTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; RemoteContractFixtures@macos/Tests/Sessions/RemoteContractFixtures.swift; RemoteHostsIntent,RemoteHostsPaletteAction,RemoteHostsPaletteActions@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemoteHostsStore,RemoteHostsTimer,Services@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemotePaneIdentity,RemotePanes,remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; RemoteSession,RemoteSessionList@macos/Sources/Features/Sessions/RemoteSessions.swift; Row,TabSidebarHostsSection@macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; insertCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
 			"path": "macos/Tests/Settings/RemoteHostsPaletteContractTests.swift",
 			"recorded_order": 46,
@@ -1969,314 +2060,314 @@
 		},
 		{
 			"admitted_order": 65,
-			"cause": "reads hostsSearchDescriptors@macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift",
+			"cause": "reads ActionCatalogInvalidationKey@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; PeerState,RemoteHostsStore,Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemoteHostsIntent,RemoteHostsPaletteAction,RemoteHostsPaletteEntry@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift; RemoteSession@macos/Sources/Features/Sessions/RemoteSessions.swift; Snapshot@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift; TerminalCommandPaletteActionSearchDescriptor,TerminalCommandPaletteSearchEngine@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; actionCatalogInvalidationKey@macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift; hostsSearchDescriptors@macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift; insertCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
 			"path": "macos/Tests/Settings/RemoteHostsPaletteRowsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsInputs,TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; openSettingsDeepLink,settingsDeepLinkDefinitions,shouldShowScratchpadCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; windowBorderActionSnapshotsForTesting@macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift",
 			"path": "macos/Tests/Settings/SettingsCommandPaletteDeepLinkTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/Settings/SettingsConfigPathTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DictationTranslationLanguageOption@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; SettingsDictationPane,SettingsGeneralPane@macos/Sources/Features/Settings/SettingsStudioPanes.swift",
 			"path": "macos/Tests/Settings/SettingsDictationControlsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindConflict@macos/Sources/Features/Settings/KeybindRegistry.swift; KeyRecorderButton@macos/Sources/Features/Settings/KeyRecorderView.swift; SettingsController,_testHasShowRefreshTask,_testResetStatusState@macos/Sources/Features/Settings/SettingsController.swift; SettingsShortcutsCatalog@macos/Sources/Features/Settings/SettingsShortcutsPane.swift; SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift",
 			"path": "macos/Tests/Settings/SettingsKeyboardStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift",
 			"path": "macos/Tests/Settings/SettingsMenuShortcutTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Error@macos/Tests/Helpers/TemporaryConfig.swift; SettingsController,_testHasPendingNotificationPreview@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/Settings/SettingsNotificationSoundControlsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsAppearancePane,SettingsBorderScopeChoice,SettingsBorderWeight@macos/Sources/Features/Settings/SettingsStudioPanes.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift; SettingsStatusSeverity,WindowBorderAuraPulse,WindowBorderPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; SettingsStudioPalette,SettingsStudioTheme@macos/Sources/Features/Settings/SettingsStudioPreview.swift; SettingsWindowFactory@macos/Sources/Features/Settings/SettingsWindowFactory.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; info@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Settings/SettingsPaneTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads KeyModifiers,KeyTrigger,KeybindCategory@macos/Sources/Features/Settings/KeybindRegistry.swift; SettingsShortcutGroup,SettingsShortcutsCatalog@macos/Sources/Features/Settings/SettingsShortcutsPane.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Settings/SettingsShortcutsCatalogTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/Settings/SettingsSoundsStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController,_testClearThemeCatalogPaths,_testHasPendingThemeSelectionCommit@macos/Sources/Features/Settings/SettingsController.swift; SettingsThemeCatalog@macos/Sources/Features/Settings/SettingsThemeCatalog.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; themeSelectionMatches@macos/Sources/Features/Settings/SettingsThemeConfigText.swift",
 			"path": "macos/Tests/Settings/SettingsThemeCatalogTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController,_testClearThemeCatalogPaths,_testSetThemeCatalogPaths@macos/Sources/Features/Settings/SettingsController.swift",
 			"path": "macos/Tests/Settings/SettingsThemeStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AboutController,_testHasWindow,_testResetState@macos/Sources/Features/About/AboutController.swift; AppDelegate,isRunningUnderXCTest@macos/Sources/App/AppDelegate.swift; DictationController@macos/Sources/Features/Dictation/DictationController.swift; KeyModifiers,KeyTrigger,KeybindRegistry@macos/Sources/Features/Settings/KeybindRegistry.swift; OnboardingController,_testHasCompletedSetupKey,_testHasDismissedSetupKey@macos/Sources/Features/Onboarding/OnboardingController.swift; SettingsController,_testHasDeferredFontLoadTask,_testHasDeferredKeybindReloadTask@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane,SettingsSpacing@macos/Sources/Features/Settings/SettingsPanel.swift; SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift; SettingsWindowFactory@macos/Sources/Features/Settings/SettingsWindowFactory.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; info@macos/Sources/YEN/GhosttyPackage.swift; openSettingsDeepLink,settingsDeepLinkDefinitions@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; showOnboardingIfNeeded@macos/Sources/App/AppDelegate+Onboarding.swift",
 			"path": "macos/Tests/Settings/SettingsWindowLifecycleTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads NativeBrowserPreferences,PaneStyle,SplitPaneLabelsPreferences@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; SettingsController,_testResetWindowState,resetKeybindReloadStateForTesting@macos/Sources/Features/Settings/SettingsController.swift; SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift; SplitPaneLabelSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; TabSidebarPresentationMode@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift",
 			"path": "macos/Tests/Settings/SettingsWorkspaceStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PaneStyle,WindowBorderEffects,WindowBorderPalette@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Settings/StoredPreferenceTableTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Action,ProgressReport@macos/Sources/YEN/Ghostty.Action.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action@macos/Sources/YEN/Ghostty.Input.swift; AppDelegate@macos/Sources/App/AppDelegate.swift; DockedTabSidebarModel@macos/Sources/Features/TabSidebar/DockedTabSidebarModel.swift; GitDrawerCommandOutput,GitDrawerCommandRunning,GitDrawerGitCommand@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; ServiceNotificationRouteMetadata@macos/Sources/Helpers/NotificationPolicies.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; TabSidebarBuildStatusStore@macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift; TabSidebarController,testingInvalidateMetadataCache,testingMetadataCacheBuildCount@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarGitContextCache,TabSidebarGitSnapshot,TabSidebarGitSnapshotResolver@macos/Sources/Features/TabSidebar/TabSidebarGitContextCache.swift; TabSidebarItem,TabSidebarStatusSignal@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Tests/Settings/TabSidebarMetadataTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteRepositoryWorkspaceModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; normalizedWorkingDirectory@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift; shouldShowRepositoryWorkspaceActions,shouldSuppressSurfaceRefocusOnDismiss@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Settings/TerminalCommandPaletteAuditEdgeCaseTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; TerminalCommandPaletteJumpTargetsModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; loadJumpTargetSnapshots@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift; yenTabSidebarStateDidChange@macos/Sources/Features/TabSidebar/TabSidebarController.swift",
 			"path": "macos/Tests/Settings/TerminalCommandPaletteJumpTargetsModelTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; jumpDisplayTitle@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
 			"path": "macos/Tests/Settings/TerminalCommandPaletteJumpTitleTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads ActionCatalogCustomCommandKey,ActionCatalogInvalidationKey,ActionCatalogJumpTargetKey@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; TerminalCommandPaletteRepositoryWorkspaceModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift; TerminalCommandPaletteSearchEngine,TerminalCommandPaletteSearchResult@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; TerminalTabColor@macos/Sources/Features/Terminal/TerminalTabColor.swift; WindowBorderColorMode,WindowBorderPalette,WindowBorderScope@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; actionCatalogInvalidationKeyForTesting,displayedOptions,lineAwareEditorLaunchPlan@macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift; insertHistoryCommand@macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift; normalizedWorkingDirectory,repositoryWorkspaceTrustContext@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Settings/TerminalCommandPalettePresentationTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Output,TerminalCommandPaletteFileSearch@macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TerminalCommandPaletteActionSearchDescriptor,TerminalCommandPaletteContext,TerminalCommandPaletteIndexedFile@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift; TerminalCommandPaletteLocation@macos/Sources/Features/Review/IDESemanticLocation.swift; TerminalCommandPaletteProjectContextResolver@macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift; TerminalCommandPaletteSearchCache@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift; TerminalCommandPaletteSearchIndex@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift; TerminalCommandPaletteSearchModel@macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift; TerminalCommandPaletteView@macos/Sources/Features/Command Palette/TerminalCommandPalette.swift; ideQuickActionBlueprints@macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift; normalizedWorkingDirectory@macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Settings/TerminalCommandPaletteSearchTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; Error@macos/Tests/Helpers/TemporaryConfig.swift; Failure@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; Failure@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift; SettingsController,_testResetWindowState,resetKeybindReloadStateForTesting@macos/Sources/Features/Settings/SettingsController.swift; SettingsWindowController@macos/Sources/Features/Settings/SettingsWindowController.swift; Snapshot,SplitPaneLabelSettings,TerminalPresentationSettings@macos/Sources/Features/Terminal/TerminalPresentationSettings.swift; Snapshot@macos/Sources/Features/Sessions/RemoteHostsStore.swift; SplitPaneLabelsPreferences,WindowBorderEffects@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; TerminalBackgroundRuntimeConfigCache@macos/Sources/Features/Terminal/TerminalBackgroundRuntimeConfigCache.swift",
 			"path": "macos/Tests/Settings/TerminalPresentationSettingsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Environment,ThemeConfigRepair@macos/Sources/Features/Settings/ThemeConfigRepair.swift",
 			"path": "macos/Tests/Settings/ThemeConfigRepairTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsStudioTheme@macos/Sources/Features/Settings/SettingsStudioPreview.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift",
 			"path": "macos/Tests/Settings/ThemePreviewCacheTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Failure@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; Failure@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift; Outcome,TokenClaudeUsage@macos/Sources/Features/TokenUsage/TokenClaudeUsage.swift; Outcome@macos/Sources/Features/Sessions/SessionsProcess.swift; TokenUsageMenu@macos/Sources/Features/TokenUsage/TokenUsageMenu.swift",
 			"path": "macos/Tests/Settings/TokenClaudeLimitsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsNotificationsPane@macos/Sources/Features/Settings/SettingsStudioPanes.swift",
 			"path": "macos/Tests/Settings/TokenLimitAlertsTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DesktopExtras@macos/Sources/Features/Settings/DesktopExtras.swift; TokenBarTone@macos/Sources/Features/TokenUsage/TokenUsageOverview.swift; TokenMenuDisplay,TokenUsageMenu@macos/Sources/Features/TokenUsage/TokenUsageMenu.swift; TokenPlanClient,TokenPlanConnection@macos/Sources/Features/TokenUsage/TokenPlanConnection.swift",
 			"path": "macos/Tests/Settings/TokenPlanUsageTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TokenRhythmChart@macos/Sources/Features/TokenUsage/TokenUsageOverview.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Settings/TokenProjectUsageTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Settings/TokenUsageIndexTests.swift",
 			"recorded_order": 40,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SettingsController,_testClearThemeCatalogPaths,_testSetConfigPathOverride@macos/Sources/Features/Settings/SettingsController.swift; ThemeInfo@macos/Sources/Features/Settings/ThemeInfo.swift; WindowBorderColorMode,WindowBorderEffects,WindowBorderGradient@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift",
 			"path": "macos/Tests/Settings/WindowBorderPreferencesTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; LayoutShortcutController@macos/Sources/Features/Settings/LayoutShortcutController.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsLayoutApplier@macos/Sources/Features/Settings/SettingsLayoutApplier.swift; SplitTree,contains,index@macos/Sources/Features/Splits/SplitTree.swift; SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift; setSplitPaneLabel,splitPaneLabel@macos/Sources/Features/Splits/SplitPaneLabelState.swift",
 			"path": "macos/Tests/Splits/LayoutPresetTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SplitFocusClickHitTesting@macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
 			"path": "macos/Tests/Splits/SplitFocusClickHitTestingTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PaneActivity@macos/Sources/Features/Splits/PaneActivity.swift; SplitPaneLabelRules@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; normalizedSplitPaneLabel@macos/Sources/Features/Splits/SplitPaneLabelState.swift",
 			"path": "macos/Tests/Splits/SplitPaneLabelRulesTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads GitDrawerCommandOutput,GitDrawerCommandRunning,GitDrawerGitCommand@macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift; SplitPaneWorktreeContext,SplitPaneWorktreeLabelResolver,SplitPaneWorktreeLabelRules@macos/Sources/Features/Splits/SplitPaneWorktreeLabel.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Splits/SplitPaneWorktreeLabelTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Direction,NewDirection,Node@macos/Sources/Features/Splits/SplitTree.swift; Node@macos/Sources/Features/Sessions/TailscalePeers.swift; find@macos/Sources/YEN/Surface View/SurfaceView+Transferable.swift",
 			"path": "macos/Tests/Splits/SplitTreeTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalSplitDropZone@macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
 			"path": "macos/Tests/Splits/TerminalSplitDropZoneTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads DockedTabSidebarModel@macos/Sources/Features/TabSidebar/DockedTabSidebarModel.swift; RemoteHostsPaletteEntry,RemoteHostsPaletteRows@macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift; RemoteHostsStore,RemoteHostsTimer,Services@macos/Sources/Features/Sessions/RemoteHostsStore.swift; RemoteSessionList@macos/Sources/Features/Sessions/RemoteSessions.swift; Row,TabSidebarHostsSection@macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift; TabSidebarController@macos/Sources/Features/TabSidebar/TabSidebarController.swift; TabSidebarDataSource@macos/Sources/Features/TabSidebar/TabSidebarDataSource.swift; TailscalePeer,TailscaleStatus@macos/Sources/Features/Sessions/TailscalePeers.swift",
 			"path": "macos/Tests/TabSidebar/TabSidebarHostsSectionTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AgentWorkingDirectoryPayload,AgentWorkingDirectoryReceiver,AgentWorkingDirectoryReport@macos/Sources/Features/Terminal/AgentWorkingDirectory.swift; waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Terminal/AgentWorkingDirectoryTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; FullscreenMode@macos/Sources/Helpers/Fullscreen.swift; NativeFullscreenTransitionCoordinator,windowDidEnterFullScreen,windowDidFailToEnterFullScreen@macos/Sources/Features/Terminal/BaseTerminalController+NativeFullscreenTransition.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; handleToggleFullscreenNotification@macos/Sources/Features/Terminal/TerminalController+FullscreenNotifications.swift; yenToggleFullscreen@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Terminal/NativeFullscreenTransitionTests.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; ScreenshotCaptureConfiguration,ScreenshotClipboardWriter,ScreenshotOutputWriter@macos/Sources/App/AppDelegate+Screenshot.swift; ScreenshotToastEvent,ScreenshotToastOutcome@macos/Sources/Features/Terminal/ScreenshotToast.swift",
 			"path": "macos/Tests/Terminal/ScreenshotNotificationStatusTests.swift",
 			"recorded_order": 47,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BellNotificationPolicy,ManagedNotificationRecoveryPolicy,NotificationAuthorizationStatusPolicy@macos/Sources/Helpers/NotificationPolicies.swift; buildManagedNotificationUserInfo,buildManagedSurfaceNotificationUserInfo,buildServiceNotificationUserInfo@macos/Sources/App/AppDelegate+NotificationSound.swift",
 			"path": "macos/Tests/Terminal/ServiceNotificationPayloadTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; ServiceNotificationResponseRouter@macos/Sources/Helpers/NotificationPolicies.swift; routeServiceUserInfoKey,routeSurfaceIDUserInfoKey,serviceManagedSoundUserInfoKey@macos/Sources/App/AppDelegate+NotificationSound.swift; userNotificationActionShow@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Terminal/ServiceNotificationResponseRoutingTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceConfiguration@macos/Sources/YEN/Surface View/SurfaceView.swift",
 			"path": "macos/Tests/Terminal/SurfaceRouteEnvironmentTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads waitUntil@macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift",
 			"path": "macos/Tests/Terminal/TerminalBackgroundImageLoaderTests.swift",
 			"recorded_order": 13,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads Config@macos/Sources/YEN/Ghostty.Config.swift; PaneTabIconAccessory,PaneTabSplitCount@macos/Sources/Features/Splits/PaneActivity.swift; TabShortcutReveal,WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift; TemporaryConfig@macos/Tests/Helpers/TemporaryConfig.swift; TerminalChromeAppearance,WorkspaceTabStrip@macos/Sources/Features/Terminal/TerminalChromeAppearance.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; UpdateTitlebarStatus@macos/Sources/Features/Update/UpdateTitlebarStatus.swift; yenConfigDidChange@macos/Sources/YEN/GhosttyPackage.swift",
 			"path": "macos/Tests/Terminal/TerminalChromeAppearanceTests.swift",
 			"recorded_order": 46,
@@ -2290,63 +2381,63 @@
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Terminal/TerminalClipboardShortcutTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; QuickTerminalRestorableState@macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; TerminalRestorable,TerminalRestorableState,baseConfig@macos/Sources/Features/Terminal/TerminalRestorable.swift; setSplitPaneLabel@macos/Sources/Features/Splits/SplitPaneLabelState.swift",
 			"path": "macos/Tests/Terminal/TerminalRestorableVersionTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads TerminalSurfaceCommandLauncher@macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
 			"path": "macos/Tests/Terminal/TerminalSurfaceCommandLauncherTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads BackgroundBlur,Config@macos/Sources/YEN/Ghostty.Config.swift; TerminalViewContainer@macos/Sources/Features/Terminal/TerminalViewContainer.swift",
 			"path": "macos/Tests/Terminal/TerminalViewContainerTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads SurfaceBackground,WholeWindowBackgroundConfigChange@macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift",
 			"path": "macos/Tests/Terminal/WholeWindowBackgroundConfigChangeTests.swift",
 			"recorded_order": 54,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads WholeWindowBackgroundLayerTesting@macos/Sources/Features/Terminal/WholeWindowBackgroundView.swift",
 			"path": "macos/Tests/Terminal/WholeWindowBackgroundLayerTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads LowPowerModeMonitor,WindowBorderAuraLayerView,WindowBorderEffectGeometry@macos/Sources/Features/Terminal/WindowBorderEffectsView.swift; SettingsBorderWeight@macos/Sources/Features/Settings/SettingsStudioPanes.swift; WindowBorderAuraPulse,WindowBorderEffects,WindowBorderGradient@macos/Sources/Features/Settings/SettingsPreferenceTypes.swift; WindowBorderChromeMode,WindowBorderEffectPlan,WindowBorderMotionLimit@macos/Sources/Features/Terminal/WindowBorderRenderingPolicy.swift; WindowBorderGradientResolver@macos/Sources/Features/Settings/WindowBorderGradientResolver.swift; WindowBorderOverlay@macos/Sources/Features/Terminal/WindowBorderOverlay.swift; allCases@macos/Sources/YEN/Ghostty.Input.swift",
 			"path": "macos/Tests/Terminal/WindowBorderRenderingPolicyTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads PaneTabIconAccessory,PaneTabSplitCount@macos/Sources/Features/Splits/PaneActivity.swift; TerminalWindow@macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift; TitlebarTabsTahoeTerminalWindow@macos/Sources/Features/Terminal/Window Styles/TitlebarTabsTahoeTerminalWindow.swift; WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift",
 			"path": "macos/Tests/Terminal/WorkspaceTabPillTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
 		},
 		{
-			"admitted_order": 56,
+			"admitted_order": 65,
 			"cause": "reads UpdateController@macos/Sources/Features/Update/UpdateController.swift; UpdateDriver@macos/Sources/Features/Update/UpdateDriver.swift; updater@macos/Sources/Features/Update/UpdateDelegate.swift",
 			"path": "macos/Tests/Update/UpdateStateTests.swift",
 			"recorded_order": 46,
