@@ -2,7 +2,9 @@
 // Reference runs in the guest). `28-guest-run.ts --probe app-* --built <54
 // work folder>` installs the tracked host bundle that `54-tracked-build.ts`
 // built in place of the downloaded release, so a fix on `main` runs in the
-// guest before it ships.
+// guest before it ships. `--built <tar>` installs the bundle of the candidate
+// clean root's tar instead (`builtFromTar`), after its manifest matches the
+// committed candidate receipt.
 //
 // The bundle is only read on this Mac: its stamp, its Info.plist through
 // `plutil`, and its executable's bytes. It is packed once per scratch folder,
@@ -14,13 +16,18 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
+	mkdtempSync,
+	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../../lib/rebuild-data";
+import { unregisterUnder } from "./app-registration";
+import { bundleManifest, CANDIDATE_RECORD } from "./candidate-root-build";
 import { APP_PROBES } from "./guest-run";
-import { type HostInputs, workInputs } from "./host-inputs";
+import { type HostInputs, hostInputs, workInputs } from "./host-inputs";
 
 export const BUILT_CONFIGURATION = "ReleaseLocal";
 /** The app bundle a `54 --config ReleaseLocal --action build` leaves in its work folder. */
@@ -47,6 +54,10 @@ export interface BuiltRecord {
 	fix_literals: number;
 	host_inputs: HostInputs;
 	version: string;
+	/** For a bundle from a clean root's tar (`builtFromTar`): the tar, the receipt's manifest and the commit the root fetched. */
+	candidate?:
+		| { commit: string; manifest_sha256: string; tar_sha256: string }
+		| undefined;
 }
 
 export interface BuiltBundle {
@@ -85,6 +96,14 @@ export function builtBundle(
 	const app = join(work, BUILT_APP);
 	if (!lstatSync(app, { throwIfNoEntry: false })?.isDirectory())
 		throw new Error(`${app}: no built app in the work folder`);
+	return packApp(app, appFacts(app, inputs), scratch);
+}
+
+/** What the record names of a bundle; throws when its executable lacks the fix. */
+function appFacts(
+	app: string,
+	inputs: HostInputs,
+): Omit<BuiltRecord, "archive_sha256"> {
 	const plist = join(app, "Contents/Info.plist");
 	const executable = join(
 		app,
@@ -103,6 +122,18 @@ export function builtBundle(
 		throw new Error(
 			`${executable} holds ${base.fix_literals} of ${FIX_LITERALS.length} fix paths; it was not built from the fix`,
 		);
+	return base;
+}
+
+/**
+ * Pack `app` as a gzipped tar without extended attributes, once per
+ * `scratch` while the sidecar names the same facts.
+ */
+function packApp(
+	app: string,
+	base: Omit<BuiltRecord, "archive_sha256">,
+	scratch: string,
+): BuiltBundle {
 	mkdirSync(scratch, { recursive: true });
 	const tgz = join(scratch, "built-app.tgz");
 	const sidecar = join(scratch, "built-app.json");
@@ -137,6 +168,79 @@ export function builtBundle(
 	}
 	const archive = readFileSync(tgz);
 	return { archive, record: { ...base, archive_sha256: sha256(archive) } };
+}
+
+/** The fields of the candidate root's receipt (`rebuild/build/candidate/root.json`) a tar is checked against. */
+export interface TarReceipt {
+	commit: string;
+	host_inputs: HostInputs;
+	bundle: { manifest_sha256: string };
+}
+
+/**
+ * The bundle of a candidate clean root's tar (`86-candidate-root.ts --pack`),
+ * packed for the guest like a work folder's. The receipt must be built from
+ * this tree's host inputs, and the unpacked bundle's manifest
+ * (`candidate-root-build.ts` → `bundleManifest`) must be the one the
+ * receipt names; the tar may hold nothing beside `YEN.app`. The unpacked copy
+ * is unregistered from LaunchServices and removed once packed; no file in it
+ * is executed.
+ */
+export function builtFromTar(
+	root: string,
+	tar: string,
+	scratch: string,
+	receipt: TarReceipt = readReceipt(root),
+): BuiltBundle {
+	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
+		throw new Error(`${tar}: no such tar`);
+	const now = hostInputs(root);
+	if (
+		receipt.host_inputs.sha256 !== now.sha256 ||
+		receipt.host_inputs.files !== now.files
+	)
+		throw new Error(
+			"the candidate receipt was built from other host inputs than this tree holds",
+		);
+	mkdirSync(scratch, { recursive: true });
+	const unpack = mkdtempSync(join(scratch, "unpack-"));
+	try {
+		const r = spawnSync(
+			"/usr/bin/tar",
+			["--no-mac-metadata", "-xf", tar, "-C", unpack],
+			{ env: { NODE_ENV: "production", PATH: "/usr/bin:/bin" } },
+		);
+		if (r.status !== 0) throw new Error(`tar -xf exited ${r.status}`);
+		const stray = readdirSync(unpack).filter((n) => n !== "YEN.app");
+		if (stray.length > 0)
+			throw new Error(`the tar holds ${stray.join(", ")} beside YEN.app`);
+		const app = join(unpack, "YEN.app");
+		if (
+			sha256(canonicalJson(bundleManifest(app))) !==
+			receipt.bundle.manifest_sha256
+		)
+			throw new Error(
+				"the unpacked bundle is not the bundle the candidate receipt names",
+			);
+		const base = {
+			...appFacts(app, receipt.host_inputs),
+			candidate: {
+				commit: receipt.commit,
+				manifest_sha256: receipt.bundle.manifest_sha256,
+				tar_sha256: sha256(readFileSync(tar)),
+			},
+		};
+		return packApp(app, base, scratch);
+	} finally {
+		unregisterUnder(unpack);
+		rmSync(unpack, { recursive: true, force: true });
+	}
+}
+
+function readReceipt(root: string): TarReceipt {
+	return JSON.parse(
+		readFileSync(join(root, CANDIDATE_RECORD), "utf8"),
+	) as TarReceipt;
 }
 
 const SAFE = /^[A-Za-z0-9._-]+$/;
