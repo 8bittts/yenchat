@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import type { SnapEntry } from "../scripts/rebuild/57-host-bundle";
 import { packBundle } from "../scripts/rebuild/86-candidate-root";
+import { laterReceiptFindings } from "../scripts/rebuild/88-candidate-maps";
 import {
 	type AdmittedBuild,
 	admittedBuilds,
@@ -45,6 +46,10 @@ import {
 	recordFindings as survivalFindings,
 } from "../scripts/rebuild/lib/guest-survival-check";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
+import {
+	ENGINE_FILE,
+	type EngineDecl,
+} from "../scripts/rebuild/lib/tracked-host";
 
 // A second build of the candidate commit (`_docs/16-rebuild.md` → Clean-root
 // builds and maps → Candidate root → Second build): it is the candidate only
@@ -860,6 +865,56 @@ describe("the pack step says that the archive must be kept", () => {
 			/not the recorded bundle/,
 		);
 		expect(existsSync(join(temp, "keep-2"))).toBe(false);
+	});
+});
+
+describe("the later build's receipt must be evidence for the tree as the first's must", () => {
+	const decl = JSON.parse(
+		readFileSync(join(ROOT, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	const current = hostInputs(ROOT);
+	type Receipt = {
+		host_inputs: { files: number };
+		engine: { admission: { library: string } };
+		isolation_failures: string[];
+		steps: { step: string; marker: string }[];
+		unregistered: string;
+	};
+	const find = (edit?: (r: Receipt) => void) =>
+		laterReceiptFindings(
+			edit ? tree(buildFiles("2").receipt, edit as never) : ROOT,
+			current,
+			decl,
+		);
+
+	test("the committed receipt is", () => {
+		expect(find()).toEqual([]);
+	});
+
+	test("each fact that makes the first build's receipt no evidence fails here too", () => {
+		const cases: [(r: Receipt) => void, string][] = [
+			[
+				(r) => (r.host_inputs.files += 1),
+				"the root was built from other host inputs than this tree holds",
+			],
+			[
+				(r) => (r.engine.admission.library = "refused"),
+				"the engine was not admitted (refused)",
+			],
+			[(r) => r.isolation_failures.push("x"), "the root's isolation failed"],
+			[
+				(r) => (r.unregistered = "unregistered=1 remaining=1"),
+				"the LaunchServices cleanup left a record",
+			],
+			[
+				(r) => {
+					r.steps = r.steps.filter((s) => s.step !== "source");
+				},
+				"the root's source step checked out another commit",
+			],
+		];
+		for (const [edit, finding] of cases)
+			expect(find(edit)).toEqual([`build 2: ${finding}`]);
 	});
 });
 
