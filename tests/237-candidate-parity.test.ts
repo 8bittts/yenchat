@@ -12,18 +12,22 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import type { Snapshot } from "../scripts/rebuild/57-host-bundle";
+import type { SnapEntry, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
+	catalogOf,
+	debugMapOf,
 	PARITY_BUNDLE,
 	PARITY_CAUSES,
 	type ParityBundle,
 	type ParityReceipt,
+	parityDifferences,
 	SNAPSHOT_FILE,
 } from "../scripts/rebuild/lib/candidate-parity";
 import {
 	type BundleInput,
 	bundleJudgment,
+	evaluateParity,
 	readProbeRecords,
 } from "../scripts/rebuild/lib/candidate-parity-check";
 import {
@@ -151,12 +155,25 @@ describe("the built-app path takes the candidate bundle from a verified tar", ()
 
 	test("refuses a receipt built from other host inputs than the tree's", () => {
 		const { tar, app } = fakeTar("other-inputs");
-		const receipt = receiptFor(app, (r) => {
-			r.host_inputs = { files: 1, sha256: `sha256:${"0".repeat(64)}` };
-		});
-		expect(() =>
-			builtFromTar(ROOT, tar, join(temp, "other-inputs-scratch"), receipt, NOW),
-		).toThrow(/other host inputs/);
+		// Another digest alone, then another file count alone.
+		const edits: TarReceipt["host_inputs"][] = [
+			{ files: NOW.files, sha256: `sha256:${"0".repeat(64)}` },
+			{ files: NOW.files + 1, sha256: NOW.sha256 },
+		];
+		for (const inputs of edits) {
+			const receipt = receiptFor(app, (r) => {
+				r.host_inputs = inputs;
+			});
+			expect(() =>
+				builtFromTar(
+					ROOT,
+					tar,
+					join(temp, "other-inputs-scratch"),
+					receipt,
+					NOW,
+				),
+			).toThrow(/other host inputs/);
+		}
 	});
 
 	test("refuses a tar that holds anything beside YEN.app", () => {
@@ -242,6 +259,39 @@ describe("the reply probes take the candidate's tar", () => {
 		// A work folder's build names no candidate, so a reply probe refuses it.
 		const folder = run("app-replies-off", join(temp, "no-work"));
 		expect(folder.stderr).toContain("--built applies to an app probe only");
+	});
+
+	test("an app probe hands a tar to the tar path, which refuses a bundle root.json does not name", () => {
+		const { tar } = fakeTar("dispatch");
+		const work = join(temp, "dispatch-work");
+		mkdirSync(work, { recursive: true });
+		// The refusal comes before the first ssh call, so the host is never reached.
+		const result = spawnSync(
+			process.execPath,
+			[
+				join(ROOT, "scripts/rebuild/28-guest-run.ts"),
+				"--forbid",
+				"fixtureuser,fixturehost",
+				"--ssh",
+				"fixtureuser@fixturehost.invalid",
+				"--run-id",
+				"t-candidate-tar",
+				"--work",
+				work,
+				"--built",
+				tar,
+				"--probe",
+				"app-home",
+			],
+			{
+				encoding: "utf8",
+				env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+			},
+		);
+		expect(result.status).not.toBe(0);
+		expect(result.stderr).toContain(
+			"not the bundle the candidate receipt names",
+		);
 	});
 
 	test("a reply record that names the candidate it ran is not a reference record of 96", () => {
@@ -710,5 +760,590 @@ describe("every declared probe has one candidate record that holds its reference
 		expect(judge(noPaneShell)).toEqual([
 			"app-shell-on pane_shell against the release: the candidate record does not hold it",
 		]);
+	});
+});
+
+// -------------------------------------------- each rule, broken one at a time
+
+const ZERO = "0".repeat(64);
+
+function entryOf(list: SnapEntry[], path: string): SnapEntry {
+	const entry = list.find((e) => e.path === path);
+	if (!entry) throw new Error(`no entry ${path}`);
+	return entry;
+}
+
+describe("each bundle cause holds only by its own fact", () => {
+	const DIFFERENCES = parityDifferences(
+		readJson<ParityBundle>(PARITY_BUNDLE).entries,
+		readJson<Snapshot>(SNAPSHOT_FILE).host,
+	).differences;
+	const pathOf = (key: string): string => {
+		const d = DIFFERENCES.find((x) => x.key === key);
+		if (!d) throw new Error(`no difference ${key}`);
+		return d.path;
+	};
+	const SEALED = pathOf("rule:signature");
+	const SIGNED = pathOf("rule:macho-signature");
+	const EXECUTABLE = pathOf("rule:macho-structure");
+	const CATALOG = pathOf("rule:asset-catalog-time");
+	const INTENTS = pathOf("rule:app-intents-order");
+	const PLIST = "Contents/Info.plist";
+
+	/** The cause's verdict on its committed difference at `path`, after an edit to the records. */
+	function refute(
+		id: string,
+		path: string,
+		edit: (i: BundleInput) => void,
+	): string | null {
+		const cause = PARITY_CAUSES.find((c) => c.id === id);
+		const d = DIFFERENCES.find((x) => x.path === path && cause?.matches(x));
+		if (!cause || !d) throw new Error(`${id} explains nothing at ${path}`);
+		return cause.refuted(d, bundleInput(edit));
+	}
+
+	function keysOf(list: SnapEntry[]): Record<string, string> {
+		const keys = entryOf(list, PLIST).plist_keys;
+		if (!keys) throw new Error("no property list keys");
+		return keys;
+	}
+
+	test("every committed difference has one cause, and its fact holds", () => {
+		const input = bundleInput();
+		expect(DIFFERENCES.length).toBeGreaterThan(0);
+		for (const d of DIFFERENCES) {
+			const verdicts = PARITY_CAUSES.filter((c) => c.matches(d)).map((c) =>
+				c.refuted(d, input),
+			);
+			expect(verdicts).toEqual([null]);
+		}
+	});
+
+	test("a signature record that either bundle lacks refutes signature-record", () => {
+		expect(
+			refute("signature-record", SEALED, (i) => {
+				entryOf(i.bundle.entries, SEALED).type = "file";
+			}),
+		).toBe("a bundle lacks the signature record");
+		expect(
+			refute("signature-record", SEALED, (i) => {
+				entryOf(i.snapshot.host, SEALED).type = "file";
+			}),
+		).toBe("a bundle lacks the signature record");
+	});
+
+	test("another signature kind, an unread one, or other bytes without the signature refute ad-hoc-signature", () => {
+		expect(
+			refute("ad-hoc-signature", SIGNED, (i) => {
+				i.bundle.facts.signatures[SIGNED] = "Developer ID";
+			}),
+		).toBe("the candidate's signature is Developer ID");
+		expect(
+			refute("ad-hoc-signature", SIGNED, (i) => {
+				i.bundle.facts.signatures = {};
+			}),
+		).toBe("the candidate's signature is unread");
+		expect(
+			refute("ad-hoc-signature", SIGNED, (i) => {
+				entryOf(i.bundle.entries, SIGNED).unsigned_masked_sha256 = ZERO;
+			}),
+		).toBe("the digests without signatures differ");
+	});
+
+	test("an unread or empty debug map, one that names no root, or another structure refutes debug-map-root", () => {
+		const mapOf = (i: BundleInput) => {
+			const map = i.bundle.facts.debug_maps[EXECUTABLE];
+			if (!map) throw new Error("no debug map");
+			return map;
+		};
+		expect(
+			refute("debug-map-root", EXECUTABLE, (i) => {
+				i.bundle.facts.debug_maps = {};
+			}),
+		).toBe("the debug map was not read");
+		expect(
+			refute("debug-map-root", EXECUTABLE, (i) => {
+				mapOf(i).entries = 0;
+				mapOf(i).under_root = 0;
+			}),
+		).toBe("the debug map was not read");
+		expect(
+			refute("debug-map-root", EXECUTABLE, (i) => {
+				mapOf(i).root_mentions = 0;
+			}),
+		).toBe("the debug map does not name one root folder");
+		expect(
+			refute("debug-map-root", EXECUTABLE, (i) => {
+				entryOf(i.bundle.entries, EXECUTABLE).structure_sha256 = ZERO;
+			}),
+		).toBe("the structures differ");
+	});
+
+	test("a catalog with no Timestamp, another normalized catalog, or equal raw bytes refute catalog-build-time", () => {
+		expect(
+			refute("catalog-build-time", CATALOG, (i) => {
+				i.bundle.facts.catalogs = {};
+			}),
+		).toBe("the catalog carries no Timestamp");
+		expect(
+			refute("catalog-build-time", CATALOG, (i) => {
+				const facts = i.bundle.facts.catalogs[CATALOG];
+				if (facts) facts.timestamps = 0;
+			}),
+		).toBe("the catalog carries no Timestamp");
+		expect(
+			refute("catalog-build-time", CATALOG, (i) => {
+				entryOf(i.bundle.entries, CATALOG).catalog_sha256 = ZERO;
+			}),
+		).toBe("the catalogs differ without their Timestamp and export renditions");
+		expect(
+			refute("catalog-build-time", CATALOG, (i) => {
+				entryOf(i.snapshot.host, CATALOG).sha256 = entryOf(
+					i.bundle.entries,
+					CATALOG,
+				).sha256;
+			}),
+		).toBe("the raw bytes are equal");
+	});
+
+	test("action data that differs once sorted, or equal raw bytes, refute intents-order", () => {
+		expect(
+			refute("intents-order", INTENTS, (i) => {
+				entryOf(i.bundle.entries, INTENTS).order_free_sha256 = ZERO;
+			}),
+		).toBe("the files differ once keys and lists are sorted");
+		expect(
+			refute("intents-order", INTENTS, (i) => {
+				entryOf(i.snapshot.host, INTENTS).sha256 = entryOf(
+					i.bundle.entries,
+					INTENTS,
+				).sha256;
+			}),
+		).toBe("the raw bytes are equal");
+	});
+
+	test("a YENCommit that is not the receipt's, a key that is not its digest, or one commit in both refute build-commit", () => {
+		const other =
+			"the candidate's YENCommit is not the commit the root fetched";
+		expect(
+			refute("build-commit", PLIST, (i) => {
+				i.bundle.facts.info_commit = "abcdef1";
+			}),
+		).toBe(other);
+		// Six characters of the receipt's commit are too few to name it.
+		expect(
+			refute("build-commit", PLIST, (i) => {
+				i.bundle.facts.info_commit = i.receipt.commit.slice(0, 6);
+			}),
+		).toBe(other);
+		expect(
+			refute("build-commit", PLIST, (i) => {
+				keysOf(i.bundle.entries).YENCommit = `sha256:${ZERO}`;
+			}),
+		).toBe("the candidate's key is not its YENCommit");
+		expect(
+			refute("build-commit", PLIST, (i) => {
+				keysOf(i.snapshot.host).YENCommit = `sha256:${ZERO}`;
+			}),
+		).toBe("the snapshot's key is not the commit it was built at");
+		expect(
+			refute("build-commit", PLIST, (i) => {
+				i.snapshot.built_at.host = i.bundle.facts.info_commit;
+				keysOf(i.snapshot.host).YENCommit = String(
+					keysOf(i.bundle.entries).YENCommit,
+				);
+			}),
+		).toBe("both bundles name one commit");
+	});
+
+	test("two causes for one difference fail, and neither counts as used", () => {
+		const commit = PARITY_CAUSES.find((c) => c.id === "build-commit");
+		if (!commit) throw new Error("no build-commit cause");
+		const j = bundleJudgment(bundleInput(), [
+			...PARITY_CAUSES,
+			{ ...commit, id: "twin" },
+		]);
+		expect(j.findings).toEqual([
+			"plist:Contents/Info.plist#YENCommit Contents/Info.plist: two causes",
+			"build-commit: explains no difference",
+			"twin: explains no difference",
+		]);
+	});
+});
+
+describe("the candidate side is the receipt's bundle in every field", () => {
+	const ENTRIES = readJson<ParityBundle>(PARITY_BUNDLE).entries;
+	const first = (type: SnapEntry["type"]): string => {
+		const entry = ENTRIES.find((e) => e.type === type);
+		if (!entry) throw new Error(`no ${type} entry`);
+		return entry.path;
+	};
+	const FILE = first("file");
+	const LINK = first("link");
+	const findings = (edit: (i: BundleInput) => void): string[] =>
+		bundleJudgment(bundleInput(edit)).findings;
+
+	test("a manifest that is not the digest root.json names fails", () => {
+		// A Mach-O entry holds no raw digest in the parity record, so only the manifest's own digest reads this one.
+		expect(
+			findings((i) => {
+				const entry = i.receipt.bundle_manifest.find(
+					(m) => m.path === first("macho"),
+				);
+				if (entry) entry.sha256 = ZERO;
+			}),
+		).toEqual(["root.json's manifest is not the digest it names"]);
+	});
+
+	test("another commit, inputs digest or inputs file count than root.json's fails", () => {
+		expect(
+			findings((i) => {
+				i.bundle.commit = "f".repeat(40);
+			}),
+		).toEqual(["the parity record names another commit than root.json"]);
+		const inputs = "the parity record names other host inputs than root.json";
+		expect(
+			findings((i) => {
+				i.bundle.host_inputs = {
+					files: i.bundle.host_inputs.files,
+					sha256: `sha256:${ZERO}`,
+				};
+			}),
+		).toEqual([inputs]);
+		expect(
+			findings((i) => {
+				i.bundle.host_inputs = {
+					files: i.bundle.host_inputs.files + 1,
+					sha256: i.bundle.host_inputs.sha256,
+				};
+			}),
+		).toEqual([inputs]);
+	});
+
+	test("a missing path, a path the manifest lacks, or another link target fails", () => {
+		expect(
+			findings((i) => {
+				i.bundle.entries = i.bundle.entries.filter((e) => e.path !== FILE);
+			}),
+		).toContain(
+			`the parity record holds ${ENTRIES.length - 1} paths, root.json ${ENTRIES.length}`,
+		);
+		expect(
+			findings((i) => {
+				entryOf(i.bundle.entries, FILE).path = `${FILE}.other`;
+			}),
+		).toContain(`${FILE}.other: not in root.json's manifest`);
+		expect(
+			findings((i) => {
+				entryOf(i.bundle.entries, LINK).target = "elsewhere";
+			}),
+		).toContain(`${LINK}: another link target than root.json's`);
+	});
+
+	test("a tree with another file count, or a snapshot of other host inputs, fails", () => {
+		expect(
+			findings((i) => {
+				i.current = { files: i.current.files + 1, sha256: i.current.sha256 };
+			}),
+		).toEqual([
+			"root.json's candidate was built from other host inputs than this tree holds",
+		]);
+		expect(
+			findings((i) => {
+				i.snapshot.host_inputs = { files: 1, sha256: `sha256:${ZERO}` };
+			}),
+		).toEqual([
+			"the snapshot's host was built from other host inputs than the candidate",
+		]);
+	});
+});
+
+describe("the bundle facts are read as counts", () => {
+	test("a debug map's root is the folder above host/, and the file's mentions of it are counted", () => {
+		const nm = [
+			"0000000000000000 - 00 0001   OSO /w/root-a/host/build/a.o",
+			"0000000000000000 - 00 0001   OSO /w/root-a/host/build/sub/b.o",
+			"0000000000000000 - 00 0000    SO /w/root-a/host/",
+		].join("\n");
+		// The root occurs three times, the objects' own folder twice.
+		const bytes = Buffer.from(
+			"/w/root-a/host/build/a.o\0/w/root-a/host/build/sub/b.o\0/w/root-a/x\0",
+		);
+		expect(debugMapOf(nm, bytes)).toEqual({
+			entries: 2,
+			under_root: 2,
+			root_mentions: 3,
+		});
+		// Objects that share a folder, but none above a host/ folder, name no root.
+		expect(debugMapOf(" OSO /a/b/one.o\n OSO /a/b/two.o", bytes)).toEqual({
+			entries: 2,
+			under_root: 0,
+			root_mentions: 0,
+		});
+		expect(debugMapOf("", bytes)).toEqual({
+			entries: 0,
+			under_root: 0,
+			root_mentions: 0,
+		});
+	});
+
+	test("a catalog's Timestamp and icon-export renditions are counted apart from its entries", () => {
+		expect(
+			catalogOf([
+				{ Timestamp: 1 },
+				{
+					RenditionName:
+						"AppIcon_0A1B2C3D-0A1B-0A1B-0A1B-0A1B2C3D4E5F-123-0A1B2C3D4E5F6A7B.png",
+				},
+				{ RenditionName: "plain.png" },
+			]),
+		).toEqual({ entries: 3, timestamps: 1, export_renditions: 1 });
+	});
+});
+
+describe("the offline judgment reads the committed records whole", () => {
+	test("the committed records give no finding and the committed outputs", () => {
+		const result = evaluateParity(ROOT, ["fixtureuser", "fixturehost"]);
+		expect(result.findings).toEqual([]);
+		for (const [path, body] of result.outputs)
+			expect(readFileSync(join(ROOT, path), "utf8")).toBe(body);
+	});
+
+	test("a forbidden name in the parity record fails", () => {
+		// `actool` is a word of one cause's text, so only the parity record holds it.
+		expect(evaluateParity(ROOT, ["actool"]).findings).toEqual([
+			"rebuild/build/candidate/parity.json: forbidden name",
+		]);
+	});
+});
+
+describe("each guest cause and probe rule holds by its own fact", () => {
+	const all = readProbeRecords(ROOT);
+	const receipt = readJson<ParityReceipt>(CANDIDATE_RECORD);
+	const bundle = readJson<ParityBundle>(PARITY_BUNDLE);
+	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
+	type Rec = Record<string, unknown>;
+	const part = (r: Rec, key: string): Rec => r[key] as Rec;
+	const markers = (r: Rec, step: string): Rec => {
+		const found = (r.steps as { name: string; markers: Rec }[]).find(
+			(s) => s.name === step,
+		);
+		if (!found) throw new Error(`no step ${step}`);
+		return found.markers;
+	};
+
+	/** One probe's candidate record and its references, judged alone after an edit. */
+	function judge(
+		probe: string,
+		edit?: (s: { cand: Rec; release: Rec; built: Rec }) => void,
+		causes = gatekeeper,
+	): string[] {
+		const spec = GUEST_REFERENCES[probe];
+		const pick = (test: (g: GuestRecord) => boolean): GuestRecord => {
+			const found = all.find(test);
+			if (!found) throw new Error(`a record of ${probe} is missing`);
+			return clone(found);
+		};
+		const cand = pick(
+			(g) => g.name.startsWith("cp-") && g.record.probe === probe,
+		);
+		const release = pick((g) => g.name === spec?.release);
+		const built = spec?.built ? pick((g) => g.name === spec.built) : null;
+		edit?.({
+			cand: cand.record,
+			release: release.record,
+			built: built?.record ?? {},
+		});
+		const records = built ? [cand, release, built] : [cand, release];
+		for (const g of records) g.text = JSON.stringify(g.record);
+		return guestJudgment({
+			receipt,
+			bundle,
+			records,
+			forbid: ["fixtureuser", "fixturehost"],
+			causes,
+			references: spec ? { [probe]: spec } : {},
+		}).findings;
+	}
+
+	const REFUTED_GATEKEEPER =
+		"app-home gatekeeper against the release: cause gatekeeper-ad-hoc does not hold: the candidate is not an ad hoc bundle without quarantine that Gatekeeper rejects";
+	const REFUTED_TOOLS =
+		"cause developer-tools-check does not hold: the release showed no dialog here, or the candidate lacks the check";
+
+	test("each committed probe compares with no finding", () => {
+		for (const probe of Object.keys(GUEST_REFERENCES))
+			expect(
+				judge(
+					probe,
+					undefined,
+					probe === "app-repo-sidebar" ? GUEST_CAUSES : gatekeeper,
+				),
+			).toEqual([]);
+	});
+
+	test("a crash report or a process tree with no zmx daemon is a difference", () => {
+		// The record counts .yencrash and .ips reports together.
+		expect(
+			judge("app-home", ({ cand }) => {
+				part(cand, "app").crash_ips = 1;
+			}),
+		).toEqual([
+			"app-home crash_records against the built: a difference with no cause",
+		]);
+		// A process whose name only ends in zmx is not the daemon.
+		expect(
+			judge("app-home", ({ cand }) => {
+				const app = part(cand, "app");
+				app.tree = String(app.tree).replaceAll(",zmx", ",xzmx");
+			}),
+		).toEqual([
+			"app-home zmx_daemon against the built: a difference with no cause",
+		]);
+	});
+
+	test("the Gatekeeper cause explains only a rejected ad hoc candidate beside an accepted release", () => {
+		// An accepted candidate equals the release and differs from the built host, which the cause does not cover.
+		expect(
+			judge("app-home", ({ cand }) => {
+				part(cand, "app").gatekeeper = "accepted";
+			}),
+		).toEqual([
+			"app-home gatekeeper against the built: a difference with no cause",
+			"gatekeeper-ad-hoc: explains no difference",
+		]);
+		expect(
+			judge("app-home", ({ cand }) => {
+				part(cand, "app").gatekeeper = "unknown";
+			}),
+		).toContain(REFUTED_GATEKEEPER);
+		expect(
+			judge("app-home", ({ release }) => {
+				part(release, "app").gatekeeper = "unknown";
+			}),
+		).toEqual([
+			REFUTED_GATEKEEPER,
+			"gatekeeper-ad-hoc: explains no difference",
+		]);
+		expect(
+			judge("app-home", ({ cand }) => {
+				part(cand, "app").quarantine = 1;
+			}),
+		).toEqual([
+			REFUTED_GATEKEEPER,
+			"gatekeeper-ad-hoc: explains no difference",
+		]);
+	});
+
+	test("two causes for one guest difference fail", () => {
+		const twin = gatekeeper.map((c) => ({ ...c, id: "twin" }));
+		expect(judge("app-home", undefined, [...gatekeeper, ...twin])).toEqual([
+			"app-home gatekeeper against the release: two causes",
+			"gatekeeper-ad-hoc: explains no difference",
+			"twin: explains no difference",
+		]);
+	});
+
+	test("the developer-tools cause explains only the release's dialog beside a candidate with the check", () => {
+		const sidebar = (
+			edit: (s: { cand: Rec; release: Rec; built: Rec }) => void,
+		): string[] => judge("app-repo-sidebar", edit, GUEST_CAUSES);
+		// A dialog in the candidate is a difference from the built host, which the cause does not cover.
+		const shown = sidebar(({ cand }) => {
+			cand.installer_seen = true;
+		});
+		expect(shown).toContain(
+			"app-repo-sidebar dialog against the built: a difference with no cause",
+		);
+		expect(shown).toContain(
+			`app-repo-sidebar install_requests_from_app against the release: ${REFUTED_TOOLS}`,
+		);
+		expect(
+			sidebar(({ cand }) => {
+				part(cand, "built").fix_literals = 2;
+			}),
+		).toContain(
+			`app-repo-sidebar dialog against the release: ${REFUTED_TOOLS}`,
+		);
+		expect(
+			sidebar(({ release }) => {
+				release.installer_seen = false;
+			}),
+		).toContain(
+			`app-repo-sidebar install_requests_from_app against the release: ${REFUTED_TOOLS}`,
+		);
+		expect(
+			sidebar(({ release }) => {
+				part(release, "sidebar").probe = "default";
+			}),
+		).toContain(
+			`app-repo-sidebar dialog against the release: ${REFUTED_TOOLS}`,
+		);
+	});
+
+	test("a record that differs from the candidate in any bound field is not its probe", () => {
+		const edits: ((cand: Rec) => void)[] = [
+			(cand) => {
+				part(cand, "app").source = "release";
+			},
+			(cand) => {
+				part(part(cand, "built"), "candidate").manifest_sha256 = ZERO;
+			},
+			(cand) => {
+				part(part(cand, "built"), "candidate").commit = "f".repeat(40);
+			},
+			(cand) => {
+				part(part(cand, "built"), "host_inputs").sha256 = `sha256:${ZERO}`;
+			},
+			(cand) => {
+				part(cand, "app").sha256 = ZERO;
+			},
+			(cand) => {
+				markers(cand, "install").commit = "abcdef1";
+			},
+		];
+		for (const edit of edits)
+			expect(judge("app-home", ({ cand }) => edit(cand))).toEqual([
+				"rebuild/guest/probes/cp-app-home.json: not a probe of the candidate (digest)",
+			]);
+	});
+
+	test("a failed exit, a watch with no marker, or an app that died did not finish", () => {
+		const unfinished =
+			"rebuild/guest/probes/cp-app-home.json: the probe did not finish";
+		expect(
+			judge("app-home", ({ cand }) => {
+				cand.probe_exit = 1;
+			}),
+		).toEqual([unfinished]);
+		expect(
+			judge("app-home", ({ cand }) => {
+				markers(cand, "app-watch").marker = undefined;
+			}),
+		).toEqual([unfinished]);
+		expect(
+			judge("app-home", ({ cand }) => {
+				part(cand, "app").alive_at_end = "no";
+			}),
+		).toContain(unfinished);
+	});
+
+	test("another /usr/bin/git than the reference's is another guest system", () => {
+		expect(
+			judge("app-home", ({ cand }) => {
+				markers(cand, "system-tools").git_sha256 = ZERO;
+			}),
+		).toEqual([
+			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/gs-app-home.json",
+			"rebuild/guest/probes/cp-app-home.json: not the guest system of rebuild/guest/probes/sg-built-home.json",
+		]);
+	});
+
+	test("a candidate record of a probe with no declared reference fails", () => {
+		expect(
+			judge("app-home", ({ cand }) => {
+				cand.probe = "app-other";
+			}),
+		).toContain("app-other: no reference is declared");
 	});
 });
