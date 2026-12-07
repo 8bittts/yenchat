@@ -62,7 +62,8 @@ export interface SnapEntry {
 	/** Mach-O: the same, with each slice's __LINKEDIT vmsize zeroed (`linkeditMasked`). */
 	unsigned_masked_sha256?: string | undefined;
 	uuids?: string | undefined;
-	embeds_root?: boolean | undefined;
+	/** Thin Mach-O: digest of the parts a relink or another build folder leaves alone (`machoStructure`). */
+	structure_sha256?: string | undefined;
 	/** Asset catalog: digest of `assetutil --info` without its build-time line. */
 	catalog_sha256?: string | undefined;
 	/** App Intents metadata: digest with keys and array elements sorted. */
@@ -77,6 +78,8 @@ export interface GateRun {
 }
 
 export interface Snapshot {
+	/** The short commit each bundle's Info.plist names (`YENCommit`): the checkout it was built in. */
+	built_at: { host: string; reference: string };
 	host: SnapEntry[];
 	reference: SnapEntry[];
 	required_resources: { host: GateRun; removed_class: string; copy: GateRun };
@@ -91,6 +94,7 @@ export interface Recorded {
 export type Rule =
 	| "signature"
 	| "macho-signature"
+	| "macho-structure"
 	| "asset-catalog-time"
 	| "app-intents-order";
 
@@ -99,6 +103,8 @@ export const RULES: Record<Rule, string> = {
 		"A code signature's CodeResources differs with every signing; both bundles must hold it, and only its presence is compared.",
 	"macho-signature":
 		"A Mach-O file is compared by the digest of a copy with its signature removed (`codesign --remove-signature`) and each slice's __LINKEDIT vmsize zeroed, because the removal keeps the size the removed signature needed.",
+	"macho-structure":
+		"A thin Mach-O file whose bytes still differ is compared by structure: its section names, the strings of its literal sections (C strings, Objective-C class, method and type names, Swift reflection names), its exported and imported symbol names and its linked libraries. Code bytes, layout, the UUID and the debug map, which holds the paths of the checkout and the build folder, are not compared, because a second link of the same objects changes them.",
 	"asset-catalog-time":
 		"An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
 	"app-intents-order":
@@ -196,6 +202,97 @@ function unsignedMaskedDigest(full: string, scratch: string): string {
 	}
 }
 
+const MH_MAGIC_64 = 0xfeedfacf;
+/** The __TEXT sections that hold NUL-separated text the source wrote: literals and names. */
+export const LITERAL_SECTIONS = [
+	"__cstring",
+	"__objc_classname",
+	"__objc_methname",
+	"__objc_methtype",
+	"__swift5_reflstr",
+];
+
+function fixedName(buf: Buffer, at: number): string {
+	return buf
+		.subarray(at, at + 16)
+		.toString("latin1")
+		.replace(/\0.*$/s, "");
+}
+
+/**
+ * The section names of a thin 64-bit Mach-O file, and each literal section's
+ * strings, both sorted: the order of sections and of strings follows the
+ * link, the sets follow the source. Padding leaves empty strings; they are
+ * dropped. Null for any other file.
+ */
+export function machoLiterals(
+	data: Buffer,
+): { sections: string[]; literals: Record<string, string[]> } | null {
+	if (data.length < 32 || data.readUInt32LE(0) !== MH_MAGIC_64) return null;
+	const sections: string[] = [];
+	const literals: Record<string, string[]> = {};
+	let off = 32;
+	for (let i = 0; i < data.readUInt32LE(16); i++) {
+		const size = data.readUInt32LE(off + 4);
+		if (data.readUInt32LE(off) === LC_SEGMENT_64) {
+			const segment = fixedName(data, off + 8);
+			for (let s = 0; s < data.readUInt32LE(off + 64); s++) {
+				const at = off + 72 + s * 80;
+				const name = fixedName(data, at);
+				sections.push(`${segment},${name}`);
+				if (segment !== "__TEXT" || !LITERAL_SECTIONS.includes(name)) continue;
+				const start = data.readUInt32LE(at + 48);
+				const length = Number(data.readBigUInt64LE(at + 40));
+				literals[name] = data
+					.subarray(start, start + length)
+					.toString("latin1")
+					.split("\0")
+					.filter(Boolean)
+					.sort();
+			}
+		}
+		off += size;
+	}
+	return { sections: sections.sort(), literals };
+}
+
+function toolLines(tool: string, args: string[]): string[] {
+	const r = spawnSync(tool, args, {
+		encoding: "utf8",
+		maxBuffer: 256 * 1024 * 1024,
+	});
+	if (r.status !== 0)
+		throw new Error(`${tool} ${args.join(" ")} failed: ${r.stderr}`);
+	return r.stdout.split("\n").filter(Boolean);
+}
+
+/**
+ * The structure of a Mach-O file as the `macho-structure` rule compares it,
+ * or null for a universal file. `lines` runs a tool; a test replaces it.
+ */
+export function machoStructure(
+	full: string,
+	lines: (tool: string, args: string[]) => string[] = toolLines,
+): Record<string, unknown> | null {
+	const parsed = machoLiterals(readFileSync(full));
+	if (!parsed) return null;
+	return {
+		...parsed,
+		exported: lines("nm", ["-gjU", full]).sort(),
+		imported: lines("nm", ["-ju", full]).sort(),
+		// The first line names the file; each later line is one library.
+		libraries: lines("otool", ["-L", full])
+			.slice(1)
+			.map((l) => l.trim().replace(/ \(compatibility version.*$/, ""))
+			.sort(),
+	};
+}
+
+function structureDigest(full: string): string | undefined {
+	const structure = machoStructure(full);
+	return structure ? sha256(canonicalJson(structure)) : undefined;
+}
+
 /**
  * One digest per top-level key. The `sha256:` prefix keeps a digest beside a
  * key name such as SUPublicEDKey from reading as a credential to secret scans.
@@ -227,12 +324,11 @@ export function snapBundle(
 					scratch,
 				),
 				uuids: e.uuids,
-				embeds_root: e.embeds_root,
+				structure_sha256: structureDigest(join(bundle, e.path)),
 			};
 		const out: SnapEntry = {
 			...base,
 			sha256: e.type === "plist" ? undefined : e.sha256,
-			embeds_root: e.embeds_root,
 		};
 		if (e.plist) out.plist_keys = plistKeys(e.plist);
 		if (e.path.endsWith("/Assets.car"))
@@ -251,14 +347,21 @@ function plistDifference(h: SnapEntry, r: SnapEntry): string[] {
 		.map((k) => `plist:${h.path}#${k}`);
 }
 
+const same = (a: string | undefined, b: string | undefined): boolean =>
+	a !== undefined && a === b;
+
+function machoRule(h: SnapEntry, r: SnapEntry): Rule | null {
+	if (same(h.unsigned_masked_sha256, r.unsigned_masked_sha256))
+		return "macho-signature";
+	return same(h.structure_sha256, r.structure_sha256)
+		? "macho-structure"
+		: null;
+}
+
 /** The rule under which two recorded files of one path are equal, or null. */
 export function ruleFor(h: SnapEntry, r: SnapEntry): Rule | null {
 	if (h.type === "signature") return "signature";
-	if (h.type === "macho")
-		return h.unsigned_masked_sha256 !== undefined &&
-			h.unsigned_masked_sha256 === r.unsigned_masked_sha256
-			? "macho-signature"
-			: null;
+	if (h.type === "macho") return machoRule(h, r);
 	if (h.catalog_sha256 !== undefined && h.catalog_sha256 === r.catalog_sha256)
 		return "asset-catalog-time";
 	if (
@@ -484,6 +587,21 @@ function requiredResources(
 	}
 }
 
+/** The short commit a bundle's Info.plist names; the bundle driver writes it from the checkout it runs in. */
+function builtAt(app: string): string {
+	const [commit] = toolLines("plutil", [
+		"-extract",
+		"YENCommit",
+		"raw",
+		"-o",
+		"-",
+		join(app, "Contents/Info.plist"),
+	]);
+	if (!commit || !/^[0-9a-f]{7,40}$/.test(commit))
+		throw new Error(`${app}: Info.plist names no commit`);
+	return commit;
+}
+
 export function snapshot(root: string, work: string): Snapshot {
 	const ref = join(root, REFERENCE_BUNDLE);
 	if (
@@ -503,6 +621,7 @@ export function snapshot(root: string, work: string): Snapshot {
 	mkdirSync(scratch, { recursive: true });
 	try {
 		return {
+			built_at: { host: builtAt(app), reference: builtAt(ref) },
 			host: snapBundle(app, root, scratch),
 			reference: snapBundle(ref, root, scratch),
 			required_resources: requiredResources(app, root, scratch),
@@ -571,6 +690,7 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 	];
 	const rows = hbnRows(outcomes, bnd, recorded);
 	const record = {
+		built_at: snap.built_at,
 		by_result: counts(outcomes.map((o) => o.result)),
 		by_rule: counts(outcomes.flatMap((o) => (o.rule ? [o.rule] : []))),
 		differences: outcomes.flatMap((o) => o.keys).length,

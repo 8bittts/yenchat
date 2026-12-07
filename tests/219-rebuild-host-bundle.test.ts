@@ -31,7 +31,10 @@ import {
 	evaluate,
 	gateFindings,
 	hostMechanism,
+	LITERAL_SECTIONS,
 	linkeditMasked,
+	machoLiterals,
+	machoStructure,
 	type Outcome,
 	RECORD_FILE,
 	type Recorded,
@@ -72,6 +75,14 @@ describe("committed host bundle comparison", () => {
 		expect(snap.host.length).toBe(484);
 		expect(snap.reference.length).toBe(484);
 		expect(record.differences).toBe(recorded.length);
+	});
+
+	test("the snapshot names the commit each bundle was built at", () => {
+		// A bundled source that changes later is not in the snapshot until
+		// the host is built and recorded again; the commits say how old it is.
+		expect(snap.built_at.host).toMatch(/^[0-9a-f]{7,40}$/);
+		expect(snap.built_at.reference).toMatch(/^[0-9a-f]{7,40}$/);
+		expect(JSON.parse(read(RECORD_FILE)).built_at).toEqual(snap.built_at);
 	});
 
 	test("no recorded difference stands for a Mach-O file", () => {
@@ -231,6 +242,137 @@ describe("comparison rules", () => {
 		expect(outcome(m("1", undefined), m("2", undefined)).keys).toEqual([
 			"content:Contents/MacOS/x",
 		]);
+	});
+
+	/** A thin Mach-O file with one __TEXT segment that holds the given sections in order. */
+	const thin = (sections: [string, string][]): Buffer => {
+		const head = Buffer.alloc(32 + 72 + 80 * sections.length);
+		head.writeUInt32LE(0xfeedfacf, 0);
+		head.writeUInt32LE(1, 16);
+		head.writeUInt32LE(0x19, 32);
+		head.writeUInt32LE(72 + 80 * sections.length, 36);
+		head.write("__TEXT\0", 40, "latin1");
+		head.writeUInt32LE(sections.length, 96);
+		const bodies: Buffer[] = [];
+		let at = head.length;
+		sections.forEach(([name, text], i) => {
+			const body = Buffer.from(text, "latin1");
+			const entry = 104 + 80 * i;
+			head.write(`${name}\0`, entry, "latin1");
+			head.write("__TEXT\0", entry + 16, "latin1");
+			head.writeBigUInt64LE(BigInt(body.length), entry + 40);
+			head.writeUInt32LE(at, entry + 48);
+			bodies.push(body);
+			at += body.length;
+		});
+		return Buffer.concat([head, ...bodies]);
+	};
+
+	test("machoLiterals reads each literal section as a sorted set of strings", () => {
+		const a = thin([
+			["__text", "\x01\x02"],
+			["__cstring", "beta\0alpha\0\0\0"],
+			["__swift5_reflstr", "width\0height\0"],
+		]);
+		expect(machoLiterals(a)).toEqual({
+			sections: [
+				"__TEXT,__cstring",
+				"__TEXT,__swift5_reflstr",
+				"__TEXT,__text",
+			],
+			literals: {
+				__cstring: ["alpha", "beta"],
+				__swift5_reflstr: ["height", "width"],
+			},
+		});
+		// Another link order and other padding and code bytes: the same structure.
+		const relinked = thin([
+			["__swift5_reflstr", "height\0width\0\0"],
+			["__text", "\x03\x04\x05"],
+			["__cstring", "alpha\0beta\0"],
+		]);
+		expect(machoLiterals(relinked)).toEqual(machoLiterals(a));
+		// One changed string in any literal section is another structure.
+		for (const name of LITERAL_SECTIONS) {
+			const one = machoLiterals(thin([[name, "same\0"]]));
+			const other = machoLiterals(thin([[name, "changed\0"]]));
+			expect(one?.literals[name]).toEqual(["same"]);
+			expect(other).not.toEqual(one);
+		}
+		// A section that is not a literal section counts by name only.
+		expect(machoLiterals(thin([["__text", "a\0"]]))).toEqual(
+			machoLiterals(thin([["__text", "b\0"]])),
+		);
+		expect(machoLiterals(thin([["__text", "a\0"]]))).not.toEqual(
+			machoLiterals(thin([["__stubs", "a\0"]])),
+		);
+		// A universal file and a file that is not Mach-O have no structure.
+		const fat = Buffer.alloc(64);
+		fat.writeUInt32BE(0xcafebabe, 0);
+		expect(machoLiterals(fat)).toBeNull();
+		expect(machoLiterals(Buffer.from("#!/bin/sh\n"))).toBeNull();
+	});
+
+	test("machoStructure joins the literals with the symbol names and libraries", () => {
+		const path = join(scratch, "thin");
+		writeFileSync(path, thin([["__cstring", "alpha\0"]]));
+		const tool =
+			(over: Record<string, string[]> = {}) =>
+			(name: string, args: string[]): string[] => {
+				const key = `${name} ${args[0]}`;
+				expect(args[1]).toBe(path);
+				return (
+					over[key] ??
+					{
+						"nm -gjU": ["_b", "_a"],
+						"nm -ju": ["_z", "_y"],
+						"otool -L": [
+							`${path}:`,
+							"\t/usr/lib/libz.dylib (compatibility version 1.0.0, current version 1.2.12)",
+							"\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)",
+						],
+					}[key] ??
+					[]
+				);
+			};
+		const base = machoStructure(path, tool());
+		expect(base).toEqual({
+			sections: ["__TEXT,__cstring"],
+			literals: { __cstring: ["alpha"] },
+			exported: ["_a", "_b"],
+			imported: ["_y", "_z"],
+			libraries: ["/usr/lib/libSystem.B.dylib", "/usr/lib/libz.dylib"],
+		});
+		// A library's version is not compared; a changed name of any kind is.
+		expect(
+			machoStructure(
+				path,
+				tool({
+					"otool -L": [
+						`${path}:`,
+						"\t/usr/lib/libz.dylib (compatibility version 1.0.0, current version 9.9.9)",
+						"\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)",
+					],
+				}),
+			),
+		).toEqual(base);
+		for (const [key, lines] of [
+			["nm -gjU", ["_a", "_c"]],
+			["nm -ju", ["_y"]],
+			[
+				"otool -L",
+				[
+					`${path}:`,
+					"\t/usr/lib/libz.dylib (compatibility version 1.0.0, current version 1.2.12)",
+				],
+			],
+		] as [string, string[]][])
+			expect(machoStructure(path, tool({ [key]: lines }))).not.toEqual(base);
+		const fat = join(scratch, "fat");
+		const head = Buffer.alloc(64);
+		head.writeUInt32BE(0xcafebabe, 0);
+		writeFileSync(fat, head);
+		expect(machoStructure(fat, tool())).toBeNull();
 	});
 
 	test("linkeditMasked zeroes only the __LINKEDIT vmsize of each slice", () => {
