@@ -1,0 +1,57 @@
+# Resource paths YEN.app must hold, checked by verify_bundle_required_resources
+# (scripts/lib/bundle-required-resources.sh) in scripts/05-detect-failures.sh.
+#
+# Each line: <class> <kind> <bundle-relative path> [<minimum files>]
+#   file  the path is a regular file
+#   dir   the path is a folder holding at least <minimum files> regular files
+#
+# tests/218-bundle-resource-gate.test.ts requires an entry for every bundle
+# path of the matching build duties in the inventory, and each entry to name
+# an inventory path. When an engine update removes a nib or a share file, the
+# gate names this file: remove the line once the removal is intended. When it
+# adds one, add a line here.
+
+terminfo        file Contents/Resources/terminfo/78/xterm-yen
+terminfo        file Contents/Resources/terminfo/79/yen
+
+interface-nibs  file Contents/Resources/About.nib
+interface-nibs  file Contents/Resources/ClipboardConfirmation.nib
+interface-nibs  file Contents/Resources/ConfigurationErrors.nib
+interface-nibs  file Contents/Resources/MainMenu.nib
+interface-nibs  file Contents/Resources/QuickTerminal.nib
+interface-nibs  file Contents/Resources/Terminal.nib
+interface-nibs  file Contents/Resources/TerminalHiddenTitlebar.nib
+interface-nibs  file Contents/Resources/TerminalTabsTitlebarTahoe.nib
+interface-nibs  file Contents/Resources/TerminalTabsTitlebarVentura.nib
+interface-nibs  file Contents/Resources/TerminalTransparentTitlebar.nib
+
+engine-share    file Contents/Resources/bash-completion/completions/yen.bash
+engine-share    file Contents/Resources/zsh/site-functions/_yen
+engine-share    file Contents/Resources/fish/vendor_completions.d/yen.fish
+engine-share    file Contents/Resources/bat/syntaxes/yen.sublime-syntax
+engine-share    file Contents/Resources/vim/vimfiles/compiler/yen.vim
+engine-share    file Contents/Resources/vim/vimfiles/ftdetect/yen.vim
+engine-share    file Contents/Resources/vim/vimfiles/ftplugin/yen.vim
+engine-share    file Contents/Resources/vim/vimfiles/syntax/yen.vim
+engine-share    file Contents/Resources/nvim/site/compiler/yen.vim
+engine-share    file Contents/Resources/nvim/site/ftdetect/yen.vim
+engine-share    file Contents/Resources/nvim/site/ftplugin/yen.vim
+engine-share    file Contents/Resources/nvim/site/syntax/yen.vim
+engine-share    dir  Contents/Resources/man 1
+
+icons           file Contents/Resources/Assets.car
+icons           file Contents/Resources/YEN.icns
+icons           file Contents/Resources/YENMenuMark.svg
+
+info-plist      file Contents/Info.plist
+info-plist      file Contents/PkgInfo
+
+applescript     file Contents/Resources/YEN.sdef
+
+cli-resources   file Contents/Resources/bin/yen
+cli-resources   file Contents/Resources/yen/version.json
+cli-resources   dir  Contents/Resources/commands 20
+cli-resources   dir  Contents/Resources/lib 37
+cli-resources   dir  Contents/Resources/fixtures 11
+
+locales         dir  Contents/Resources/locale 34

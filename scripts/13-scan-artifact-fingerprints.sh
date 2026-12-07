@@ -383,10 +383,17 @@ scan_binary_tokens() {
 scan_locale_tokens() {
     local app_root="$1"
     local scope="$2"
-    local locale_root
+    local locale_root locale_count=0
     locale_root="$app_root/Contents/Resources/locale"
-    [ -d "$locale_root" ] || return 0
-    SCANNED_PAYLOADS=$((SCANNED_PAYLOADS + $(find "$locale_root" -type f -name '*.mo' 2>/dev/null | wc -l | tr -d ' ')))
+    # Both callers pass a YEN.app (the --app target and the DMG payload), and
+    # YEN.app ships its gettext catalogs here, so an absent folder or zero
+    # catalogs is a shrunken scan, not a clean one.
+    [ -d "$locale_root" ] && locale_count=$(find "$locale_root" -type f -name '*.mo' | wc -l | tr -d ' ')
+    if [ "$locale_count" -eq 0 ]; then
+        add_finding "locale:missing" "$scope:Contents/Resources/locale" "no .mo catalog to scan"
+        return 0
+    fi
+    SCANNED_PAYLOADS=$((SCANNED_PAYLOADS + locale_count))
     parallel_strings_scan "$app_root" "$scope" "locale" \
         < <(find "$locale_root" -type f -name "*.mo" -print0)
 }

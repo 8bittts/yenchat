@@ -50,6 +50,25 @@ function withTempDir(fn: (dir: string) => void) {
 	}
 }
 
+// Every YEN.app ships gettext catalogs, and the scan fails an app bundle
+// without one, so each fixture app carries one clean catalog.
+function addCleanLocaleCatalog(appPath: string) {
+	const dir = join(
+		appPath,
+		"Contents",
+		"Resources",
+		"locale",
+		"de",
+		"LC_MESSAGES",
+	);
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		join(dir, "com.yenchat.yen.mo"),
+		"Project-Id-Version: YEN",
+		"utf8",
+	);
+}
+
 function createAppFixture(root: string) {
 	const appPath = join(root, "YEN.app");
 	mkdirSync(join(appPath, "Contents", "MacOS"), { recursive: true });
@@ -87,6 +106,7 @@ function createAppFixture(root: string) {
 		].join("\n"),
 		"utf8",
 	);
+	addCleanLocaleCatalog(appPath);
 
 	return appPath;
 }
@@ -239,6 +259,7 @@ function createRenamedAppFixture(root: string) {
 		"binary without residue",
 		"utf8",
 	);
+	addCleanLocaleCatalog(appPath);
 
 	return appPath;
 }
@@ -406,6 +427,7 @@ describe("artifact fingerprint scanner", () => {
 			const appPath = join(dir, "YEN.app");
 			mkdirSync(join(appPath, "Contents", "MacOS"), { recursive: true });
 			writeFileSync(join(appPath, "Contents", "MacOS", "yen"), "ok", "utf8");
+			addCleanLocaleCatalog(appPath);
 
 			const res = runScanner(["--app", appPath, "--gate-mode", "enforce"]);
 			expect(res.status).toBe(0);

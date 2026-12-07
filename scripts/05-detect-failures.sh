@@ -17,6 +17,7 @@ source "$REPO_ROOT/scripts/lib/required-app-bins.sh"
 source "$REPO_ROOT/scripts/lib/signing-constants.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
+source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
@@ -731,6 +732,20 @@ else
         BUNDLE_ARCH_RECEIPT=$(printf '%s\n' "$BUNDLE_ARCH_OUT" | sed -n 's/^Verified arm64-only: \([0-9][0-9]*\) Mach-O files; \([0-9][0-9]*\) universal Sparkle files exempt\.$/macho_arm64_only=\1 macho_exempt=\2/p')
         [ -n "$BUNDLE_ARCH_RECEIPT" ] || fail "Bundle Mach-O architecture check passed but printed no counts"
     fi
+    # Every resource class the app needs at launch: terminfo, nibs, the
+    # engine's share files, icons, PkgInfo, YEN.sdef, CLI resources and
+    # locale catalogs (scripts/lib/bundle-required-resources.txt).
+    if ! REQUIRED_RESOURCES_OUT=$(verify_bundle_required_resources "$BUILT_APP" 2>&1); then
+        fail "Required bundle resource check failed"
+        while IFS= read -r required_line; do
+            case "$required_line" in
+                ERROR:*) fail "Required resource: ${required_line#ERROR: }" ;;
+            esac
+        done <<< "$REQUIRED_RESOURCES_OUT"
+    else
+        REQUIRED_RESOURCES_RECEIPT=$(printf '%s\n' "$REQUIRED_RESOURCES_OUT" | sed -n 's/^Verified required resources: \([0-9][0-9]*\) paths in [0-9][0-9]* classes\.$/required_resources=\1/p')
+        [ -n "$REQUIRED_RESOURCES_RECEIPT" ] || fail "Required bundle resource check passed but printed no count"
+    fi
     # Shell integration — all files at Resources/yen/shell-integration/
     SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/.zshenv"
     SHELL_BASH="$RESOURCES/yen/shell-integration/bash/yen.bash"
@@ -986,7 +1001,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================
