@@ -191,10 +191,10 @@ export function builtFromTar(
 	tar: string,
 	scratch: string,
 	receipt: TarReceipt = readReceipt(root),
+	now: HostInputs = hostInputs(root),
 ): BuiltBundle {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
 		throw new Error(`${tar}: no such tar`);
-	const now = hostInputs(root);
 	if (
 		receipt.host_inputs.sha256 !== now.sha256 ||
 		receipt.host_inputs.files !== now.files
