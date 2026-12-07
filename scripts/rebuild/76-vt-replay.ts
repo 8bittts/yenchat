@@ -10,6 +10,8 @@
 // engine compiled, compiles one driver against each core, feeds every stream
 // of lib/replay-streams.ts at every chunking of lib/replay-chunk.ts to each,
 // runs the key matrix of lib/replay-keys.ts, and writes rebuild/replay/run.json.
+// A driver process that crashes is recorded as that chunking's result
+// (lib/replay-run.ts), and the run goes on.
 //
 // Without --run it reads that record, compares the cores and the chunkings
 // again with lib/replay-compare.ts, maps each difference to its cause in
@@ -41,17 +43,16 @@ import {
 	renameHeader,
 	type SourceRow,
 } from "./lib/replay-build";
-import { CHUNKINGS, chunkOps, cutCounts, encodeOps } from "./lib/replay-chunk";
-import { normalizeState, type State, stateDigest } from "./lib/replay-compare";
+import { CHUNKINGS, cutCounts } from "./lib/replay-chunk";
 import { CONFIGS, EVENTS, encodeKeys, keyValues } from "./lib/replay-keys";
 import {
 	analyze,
-	type CoreRun,
 	OPEN_ROWS_FILE,
 	ROWS_FILE,
 	RUN_RECORD,
 	type RunRecord,
 } from "./lib/replay-record";
+import { replayCore } from "./lib/replay-run";
 import { STREAMS, streamDescriptor } from "./lib/replay-streams";
 
 const ZIG_VERSION = "0.17.0";
@@ -67,41 +68,6 @@ function sourceRows(): SourceRow[] {
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as SourceRow);
-}
-
-function replayCore(
-	driver: string,
-	dir: string,
-	label: string,
-): Record<string, CoreRun> {
-	const out: Record<string, CoreRun> = {};
-	for (const s of STREAMS) {
-		const runs: CoreRun = {
-			state: null,
-			digests: {},
-			exits: {},
-			differing: {},
-		};
-		const states: Record<string, State> = {};
-		for (const c of CHUNKINGS) {
-			const file = join(dir, `${label}-${s.name}-${c.name}.yrp`);
-			writeFileSync(file, encodeOps(s.cols, s.rows, chunkOps(s, c)));
-			const r = run(driver, ["screen", file]);
-			runs.exits[c.name] = r.status ?? -1;
-			if (r.status !== 0) {
-				runs.digests[c.name] = null;
-				continue;
-			}
-			const state = normalizeState(r.stdout);
-			runs.digests[c.name] = stateDigest(state);
-			states[c.name] = state;
-		}
-		runs.state = states.whole ?? null;
-		for (const [c, state] of Object.entries(states))
-			if (runs.digests[c] !== runs.digests.whole) runs.differing[c] = state;
-		out[s.name] = runs;
-	}
-	return out;
 }
 
 function keyTable(driver: string, file: string): string[][] {

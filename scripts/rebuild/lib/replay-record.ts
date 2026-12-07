@@ -26,9 +26,12 @@ export interface CoreRun {
 	/** The state after the whole-write chunking. */
 	state: State | null;
 	digests: Record<string, string | null>;
+	/** The exit status of each chunking's driver process, or 128 plus the signal number when a signal ended it. */
 	exits: Record<string, number>;
 	/** The state of each chunking whose digest differs from the whole write; empty when every chunking agrees. */
 	differing: Record<string, State>;
+	/** For each chunking whose driver did not exit 0: the signal or exit status, and the library's panic line (lib/replay-run.ts). */
+	crashes?: Record<string, string>;
 }
 
 export interface StreamRecord {
@@ -76,7 +79,14 @@ function chunkingDifferences(
 ): string[] {
 	const exit = r.exits[c];
 	if (exit === undefined) return [`${core}|${stream}|${c}|missing|run`];
-	if (exit !== 0) return [`${core}|${stream}|${c}|exit|${exit}`];
+	// A crash is a result: every chunking must end the way the whole write does.
+	if (exit !== r.exits.whole) return [`${core}|${stream}|${c}|exit|${exit}`];
+	if (exit !== 0) {
+		const crash = r.crashes?.[c] ?? "no crash recorded";
+		return crash === (r.crashes?.whole ?? "no crash recorded")
+			? []
+			: [`${core}|${stream}|${c}|crash|${crash}`];
+	}
 	if (!r.state) return [`${core}|${stream}|whole|missing|state`];
 	if (r.digests[c] === r.digests.whole) return [];
 	const state = r.differing[c];
@@ -295,6 +305,19 @@ export function vacuousFields(rec: RunRecord): string[] {
 	return out;
 }
 
+/** One line per crash message of a core: the message and how many chunkings ended with it. */
+export function crashSummary(core: string, r: CoreRun): string[] {
+	const counts = new Map<string, number>();
+	for (const crash of Object.values(r.crashes ?? {}))
+		counts.set(crash, (counts.get(crash) ?? 0) + 1);
+	return [...counts]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(
+			([crash, n]) =>
+				`${core}: ${crash} at ${n} of ${Object.keys(r.exits).length} chunkings`,
+		);
+}
+
 function streamRow(
 	s: StreamRecord,
 	rec: RunRecord,
@@ -318,6 +341,10 @@ function streamRow(
 		cuts_inside_utf8: cuts.reduce((n, c) => n + c.inside_utf8, 0),
 		reference_digest: (ref.digests.whole ?? "none").slice(0, 16),
 		candidate_digest: (cand.digests.whole ?? "none").slice(0, 16),
+		crashes: [
+			...crashSummary("reference", ref),
+			...crashSummary("candidate", cand),
+		],
 		within_core: within.length === 0 ? "equal" : within,
 		cross_core: diffs.length === 0 ? "equal" : "differs",
 		differences: diffs.map((d) => describe(s.name, "whole", d)),
@@ -418,6 +445,27 @@ export function syncRow(rec: RunRecord): Row {
 	};
 }
 
+interface DriverRun {
+	core: "reference" | "candidate";
+	stream: string;
+	c: string;
+	e: number;
+}
+
+/** Every driver process of both cores that did not exit 0, whole write first. */
+export function failedRuns(rec: RunRecord): DriverRun[] {
+	const runs = (["reference", "candidate"] as const).flatMap((core) =>
+		Object.entries(rec.cores[core]).flatMap(([stream, r]) =>
+			Object.entries(r.exits).map(([c, e]) => ({ core, stream, c, e })),
+		),
+	);
+	const failed = runs.filter((r) => r.e !== 0);
+	return [
+		...failed.filter((r) => r.c === "whole"),
+		...failed.filter((r) => r.c !== "whole"),
+	];
+}
+
 /** Every driver run of both cores exited 0. */
 export function exitRow(rec: RunRecord): Row {
 	const runs = (["reference", "candidate"] as const).flatMap((core) =>
@@ -425,7 +473,7 @@ export function exitRow(rec: RunRecord): Row {
 			Object.entries(r.exits).map(([c, e]) => ({ core, stream, c, e })),
 		),
 	);
-	const failed = runs.filter((r) => r.e !== 0);
+	const failed = failedRuns(rec);
 	return {
 		id: "VRO-exit-status-library",
 		owner: OWNER,
@@ -457,6 +505,8 @@ interface StreamResult {
 	diffs: number;
 	explained: number;
 	used: string[];
+	/** A cause explains this stream's exit-status difference between the cores. */
+	crashJudged: boolean;
 }
 
 function compareStream(
@@ -485,7 +535,28 @@ function compareStream(
 		diffs: diffs.length,
 		explained: matched.filter((m) => m.causes.length > 0).length,
 		used: matched.flatMap((m) => m.causes.map((c) => c.id)),
+		crashJudged: matched.some(
+			(m) => m.d.kind === "exit" && m.causes.length > 0,
+		),
 	};
+}
+
+/**
+ * A driver process that did not exit 0 is a judged result only when a cause
+ * explains its stream's exit-status difference between the cores; any other
+ * crash fails the generator. Chunkings that end otherwise than the whole
+ * write already fail within the core.
+ */
+function crashProblems(rec: RunRecord, results: StreamResult[]): string[] {
+	const judged = new Set(
+		results.filter((r) => r.crashJudged).map((r) => String(r.row.stream)),
+	);
+	return failedRuns(rec)
+		.filter((r) => !judged.has(r.stream))
+		.map(
+			(r) =>
+				`VRO-exit-status-library: ${r.core}|${r.stream}|${r.c}|${r.e} is not a crash a cause judges`,
+		);
 }
 
 /** A cause explains the number of differences its table entry says, and at least one. */
@@ -541,8 +612,10 @@ export function analyze(
 		results.reduce((n, r) => n + f(r), 0);
 	const keys = keyRow(rec);
 	const executed = [keys.row, syncRow(rec), exitRow(rec)];
-	for (const row of executed)
+	// A failed exit row is a result when every crash is judged; crashProblems names the others.
+	for (const row of executed.slice(0, 2))
 		if (row.status !== "pass") problems.push(`${row.id}: ${row.result}`);
+	problems.push(...crashProblems(rec, results));
 	const equal = results.filter((r) => r.diffs === 0).length;
 	return {
 		problems,
