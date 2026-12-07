@@ -2208,3 +2208,4 @@ bun scripts/rebuild/97-phase4-exit.ts --check
 ```
 
 After a generator this rule reads rewrites its records, run `97` without `--check`.
+A library pin update is one such case: the rerun list of the update rehearsal ends with `77`, and after it the zmx records (`66`, `67`, `69`) and `97` run again; until then `97 --check` names each input of the old pin.
