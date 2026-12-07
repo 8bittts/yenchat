@@ -67,7 +67,7 @@ const MARKER = ".yen-vt-pane-scratch";
 const RUNS = 3;
 const MINISIGN = process.env.MINISIGN ?? "minisign";
 
-interface Verified {
+export interface Verified {
 	xcframework: string;
 	trustedComment: string;
 	headerVersion: string;
@@ -83,7 +83,7 @@ function requireDisk(work: string): void {
 }
 
 /** Download SHA256SUMS and its signature, verify both, then the XCFramework. */
-function fetchVerified(work: string, inputs: VtInputs): Verified {
+export function fetchVerified(work: string, inputs: VtInputs): Verified {
 	requireMinisign(MINISIGN);
 	const sums = download(
 		`${inputs.release_dir}SHA256SUMS`,
@@ -128,7 +128,7 @@ function fetchVerified(work: string, inputs: VtInputs): Verified {
 }
 
 /** A build root inside the work folder, marked as ours. */
-function buildRoot(work: string, label: string): string {
+export function buildRoot(work: string, label: string): string {
 	const root = join(work, label);
 	mkdirSync(root);
 	writeFileSync(join(root, MARKER), "yen-vt pane scratch\n");
@@ -138,7 +138,7 @@ function buildRoot(work: string, label: string): string {
 }
 
 /** Remove a build root only when it is ours: inside work, not a link, marked. */
-function removeRoot(work: string, root: string): void {
+export function removeRoot(work: string, root: string): void {
 	const real = realpathSync(root);
 	if (relative(work, real).startsWith("..") || relative(work, real) === "") {
 		throw new Error(`${root} is not inside the work folder`);
@@ -149,7 +149,11 @@ function removeRoot(work: string, root: string): void {
 	rmSync(root, { recursive: true, force: true });
 }
 
-function stagePackage(root: string, xcframework: string, link: string): string {
+export function stagePackage(
+	root: string,
+	xcframework: string,
+	link: string,
+): string {
 	const pkg = join(root, "pkg");
 	const source = join(REPO_ROOT, PACKAGE_DIR);
 	cpSync(source, pkg, {
@@ -184,12 +188,12 @@ function buildEnv(
 	};
 }
 
-interface Step {
+export interface Step {
 	status: number | null;
 	log: string;
 }
 
-function swift(
+export function swift(
 	root: string,
 	pkg: string,
 	args: string[],
@@ -375,7 +379,7 @@ function sanitizerRuns(
 	};
 }
 
-function swiftVersion(): string {
+export function swiftVersion(): string {
 	const line = mustRun("swift", ["--version"], {
 		env: { NODE_ENV: "production", PATH: "/usr/bin:/bin" },
 	})

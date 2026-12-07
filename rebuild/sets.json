@@ -1665,6 +1665,31 @@
 			"id_prefix": "VRO",
 			"kind": "acceptance",
 			"name": "vt-replay-open"
+		},
+		{
+			"description": "One row per finding of the rehearsed libghostty-vt update from the release before the pin to the pin: the releases found, each archive's verification, the header diff, each staged package build and suite run, the replay across the two releases, the package files the update edits, the two known differences and what an update reruns (scripts/rebuild/77-vt-update-rehearsal.ts).",
+			"enums": {
+				"topic": [
+					"headers",
+					"known-difference",
+					"package",
+					"regenerate",
+					"releases",
+					"replay",
+					"suite",
+					"verification"
+				]
+			},
+			"fields": [
+				"facts",
+				"finding",
+				"source",
+				"topic"
+			],
+			"file": "rows/vt-update.jsonl",
+			"id_prefix": "VUR",
+			"kind": "record",
+			"name": "vt-update"
 		}
 	]
 }
