@@ -19,9 +19,11 @@ let package = Package(
             dependencies: ["GhosttyVt", "YenVTPTY"],
             path: "Sources/YenVT"
         ),
+        // shm_open is variadic, so the Kitty shared memory tests reach it in C.
+        .target(name: "YenVTTestSupport", path: "Tests/YenVTTestSupport"),
         .testTarget(
             name: "YenVTTests",
-            dependencies: ["YenVT", "GhosttyVt"],
+            dependencies: ["YenVT", "GhosttyVt", "YenVTTestSupport"],
             path: "Tests/YenVTTests"
         ),
         .binaryTarget(name: "GhosttyVt", path: "GhosttyVt.xcframework"),

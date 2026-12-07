@@ -5,6 +5,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
+import YenVTTestSupport
 @testable import YenVT
 
 private let esc = "\u{1b}"
@@ -72,5 +73,73 @@ struct ImageTests {
         defer { off.close() }
         off.writeOutput("\(esc)_Ga=T,t=f,f=32,s=8,v=8,i=9;\(path)\(esc)\\")
         #expect(try off.capture().images.isEmpty)
+    }
+
+    // The reference turns on every Kitty medium with its temporary folder
+    // (src/termio/Termio.zig, `.allWithTempDir(global.tmpDirPath())`); the
+    // pane does the same when the host gives a temporary folder. A t=t file
+    // must sit in that folder and carry "tty-graphics-protocol" in its name,
+    // and the terminal deletes it once loaded.
+    @Test func temporaryFileMediumFollowsConfiguration() throws {
+        let dir = Fixture.scratch.appendingPathComponent("kitty-temp").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func plant(_ name: String) throws -> URL {
+            let file = dir.appendingPathComponent("tty-graphics-protocol-\(name).rgba")
+            try Data(rgbaSquare(RGB(255, 0, 255), side: 8)).write(to: file)
+            return file
+        }
+        func load(_ pane: Pane, _ file: URL) {
+            let path = Data(file.path.utf8).base64EncodedString()
+            pane.writeOutput("\(esc)_Ga=T,t=t,f=32,s=8,v=8,i=10;\(path)\(esc)\\")
+        }
+        let onFile = try plant("on")
+        let on = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6, kittyTemp: dir.path)
+        defer { on.close() }
+        load(on, onFile)
+        let frame = try on.capture()
+        #expect(frame.images.count == 1)
+        #expect(try on.draw(frame).pixel(x: 2, y: 2) == RGB(255, 0, 255))
+        #expect(!FileManager.default.fileExists(atPath: onFile.path))
+        let offFile = try plant("off")
+        let off = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
+        defer { off.close() }
+        load(off, offFile)
+        #expect(try off.capture().images.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: offFile.path))
+    }
+
+    // t=s: the client names a POSIX shared memory object; the terminal maps
+    // it, reads the pixels and unlinks it. Off, the object is left alone.
+    @Test func sharedMemoryMediumFollowsConfiguration() throws {
+        let pixels = rgbaSquare(RGB(0, 255, 255), side: 8)
+        func plant(_ tag: String) throws -> String {
+            let name = "/yenvt-\(getpid())-\(tag)"
+            _ = yen_vt_test_shm_unlink(name)
+            let rc = pixels.withUnsafeBytes { yen_vt_test_shm_create(name, $0.baseAddress, $0.count) }
+            #expect(rc == 0, "shm_open failed: \(rc)")
+            #expect(yen_vt_test_shm_exists(name) == 1)
+            return name
+        }
+        func load(_ pane: Pane, _ name: String) {
+            let encoded = Data(name.utf8).base64EncodedString()
+            pane.writeOutput("\(esc)_Ga=T,t=s,f=32,s=8,v=8,i=11;\(encoded)\(esc)\\")
+        }
+        let onName = try plant("on")
+        defer { _ = yen_vt_test_shm_unlink(onName) }
+        let on = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6,
+                                  kittyTemp: Fixture.scratch.path)
+        defer { on.close() }
+        load(on, onName)
+        let frame = try on.capture()
+        #expect(frame.images.count == 1)
+        #expect(try on.draw(frame).pixel(x: 2, y: 2) == RGB(0, 255, 255))
+        #expect(yen_vt_test_shm_exists(onName) == 0)
+        let offName = try plant("off")
+        defer { _ = yen_vt_test_shm_unlink(offName) }
+        let off = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
+        defer { off.close() }
+        load(off, offName)
+        #expect(try off.capture().images.isEmpty)
+        #expect(yen_vt_test_shm_exists(offName) == 1)
     }
 }
