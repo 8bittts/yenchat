@@ -54,6 +54,10 @@ public struct PaneConfiguration: Sendable {
 struct PaneTestSwitches: Sendable {
     var registerRenderHold = true
     var reapplyOptionAsAlt = true
+    /// Records where render-state and search calls run.
+    var probe: ExecutorProbe?
+    var endUpdateOnTerminalQueue = false
+    var searchTickOnTerminalQueue = false
 }
 
 public final class Pane: @unchecked Sendable {
@@ -63,6 +67,7 @@ public final class Pane: @unchecked Sendable {
     let effects: EffectContext
     let renderer: RenderPipeline
     let input: InputEncoder
+    let switches: PaneTestSwitches
     private var process: PTYProcess!
     private let sink: EventSink
     private var imageCache: [UInt64: ImagePixels] = [:]
@@ -81,12 +86,14 @@ public final class Pane: @unchecked Sendable {
          drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
         try VTLibrary.bootstrap()
         configuration = c
+        switches = testSwitches
         self.sink = sink
         self.drawer = drawer ?? CoreGraphicsDrawer(font: c.font)
         let cell = c.font.cellSize()
         let geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: UInt32(cell.width), cellHeight: UInt32(cell.height))
         core = try TerminalCore(geometry: geometry, scrollback: c.scrollback, label: c.label)
-        renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink)
+        renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
+                                      endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
         input.reapplyOptionAsAlt = testSwitches.reapplyOptionAsAlt
         // The pty does not exist yet, so the write callback reaches it through
@@ -95,10 +102,10 @@ public final class Pane: @unchecked Sendable {
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
         effects.renderer = renderer
-        var switches = EffectSwitches()
-        switches.renderHold = testSwitches.registerRenderHold
+        var effectSwitches = EffectSwitches()
+        effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
-            try installEffects(t, context: effects, switches: switches)
+            try installEffects(t, context: effects, switches: effectSwitches)
             core.own(callbackContext: effects)
             try configureImages(t, tempDirectory: c.kittyTempDirectory)
         }
@@ -298,7 +305,8 @@ public final class Pane: @unchecked Sendable {
     // MARK: Search (events.search)
 
     public func search(_ needle: String) throws -> SearchResult {
-        try PaneSearch(core: core).find(needle)
+        try PaneSearch(core: core, probe: switches.probe, tickOnTerminalQueue: switches.searchTickOnTerminalQueue)
+            .find(needle)
     }
 
     // MARK: Rendering (events.render)

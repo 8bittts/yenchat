@@ -25,11 +25,18 @@ final class RenderPipeline: @unchecked Sendable {
     /// itself; the terminal has no clock (guide-rendering: Render holds).
     let holdTimeout: TimeInterval
     let sink: EventSink
+    /// Notes the executor of each render-state call; tests only.
+    let probe: ExecutorProbe?
+    /// True only in the negative control that ends the update on the queue.
+    let endUpdateOnTerminalQueue: Bool
 
-    init(core: TerminalCore, holdTimeout: TimeInterval, sink: EventSink) throws {
+    init(core: TerminalCore, holdTimeout: TimeInterval, sink: EventSink, probe: ExecutorProbe? = nil,
+         endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
         self.holdTimeout = holdTimeout
         self.sink = sink
+        self.probe = probe
+        self.endUpdateOnTerminalQueue = endUpdateOnTerminalQueue
         var s: GhosttyRenderState?
         var rows: GhosttyRenderStateRowIterator?
         var cells: GhosttyRenderStateRowCells?
@@ -94,7 +101,8 @@ final class RenderPipeline: @unchecked Sendable {
     }
 
     /// Update (unless held), copy the frame out, and clean. The order is the
-    /// guide's: update, draw, clean.
+    /// guide's: update, draw, clean. Only begin_update runs on the terminal
+    /// queue; end_update, the reads and clean run on the capturing thread.
     func capture(cellWidth: Int, cellHeight: Int) throws -> FrameModel {
         var wasHeld = false
         try core.perform { t in
@@ -102,18 +110,29 @@ final class RenderPipeline: @unchecked Sendable {
             renderLock.wait()
             wasHeld = held
             if !held {
-                let r = ghostty_render_state_begin_update(state, t)
+                let r = traced("begin_update") { return ghostty_render_state_begin_update(state, t) }
                 if r != GHOSTTY_SUCCESS {
                     renderLock.signal()
                     try vt(r, "ghostty_render_state_begin_update")
                 }
             }
+            if endUpdateOnTerminalQueue { try endUpdate() }
         }
         defer { renderLock.signal() }
-        try vt(ghostty_render_state_end_update(state), "ghostty_render_state_end_update")
+        if !endUpdateOnTerminalQueue { try endUpdate() }
         let frame = try readFrame(cellWidth: cellWidth, cellHeight: cellHeight, held: wasHeld)
-        try vt(ghostty_render_state_clean(state), "ghostty_render_state_clean")
+        try vt(traced("clean") { return ghostty_render_state_clean(state) }, "ghostty_render_state_clean")
         return frame
+    }
+
+    private func endUpdate() throws {
+        try vt(traced("end_update") { return ghostty_render_state_end_update(state) }, "ghostty_render_state_end_update")
+    }
+
+    /// Note where a render-state call runs, then make it.
+    private func traced(_ call: String, _ body: () -> GhosttyResult) -> GhosttyResult {
+        probe?.note(call, onTerminalQueue: core.isOnQueue)
+        return body()
     }
 
     // MARK: Reading the render state (renderLock held)

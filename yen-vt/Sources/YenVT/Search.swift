@@ -25,9 +25,15 @@ final class PaneSearch: @unchecked Sendable {
     private let queue = DispatchQueue(label: "yen-vt.search")
     // Owned by `queue`; feed and run also take the terminal queue inside it.
     private let handle: GhosttySearch
+    /// Notes the executor of each tick and feed; tests only.
+    private let probe: ExecutorProbe?
+    /// True only in the negative control that ticks on the terminal queue.
+    private let tickOnTerminalQueue: Bool
 
-    init(core: TerminalCore) throws {
+    init(core: TerminalCore, probe: ExecutorProbe? = nil, tickOnTerminalQueue: Bool = false) throws {
         self.core = core
+        self.probe = probe
+        self.tickOnTerminalQueue = tickOnTerminalQueue
         var s: GhosttySearch?
         try core.perform { t in try vt(ghostty_search_new(nil, &s, t), "ghostty_search_new") }
         guard let s else { throw VTError.host("ghostty_search_new returned no handle") }
@@ -53,13 +59,15 @@ final class PaneSearch: @unchecked Sendable {
             var ticks = 0
             var feeds = 0
             loop: while true {
-                var status = GHOSTTY_SEARCH_STATUS_RUNNING
-                try vt(ghostty_search_tick(handle, &status), "ghostty_search_tick")
+                let status = tickOnTerminalQueue ? try core.perform { _ in try tick() } : try tick()
                 ticks += 1
                 switch status {
                 case GHOSTTY_SEARCH_STATUS_COMPLETE: break loop
                 case GHOSTTY_SEARCH_STATUS_FEED_REQUIRED:
-                    try core.perform { _ in try vt(ghostty_search_feed(handle), "ghostty_search_feed") }
+                    try core.perform { _ in
+                        probe?.note("search_feed", onTerminalQueue: core.isOnQueue)
+                        try vt(ghostty_search_feed(handle), "ghostty_search_feed")
+                    }
                     feeds += 1
                 default: continue
                 }
@@ -78,6 +86,14 @@ final class PaneSearch: @unchecked Sendable {
             return SearchResult(needle: needle, total: total, selectedText: selected,
                                 viewportMatches: try viewportMatches(), ticks: ticks, feeds: feeds)
         }
+    }
+
+    /// One step of the search, which reads only the search's own state.
+    private func tick() throws -> GhosttySearchStatus {
+        var status = GHOSTTY_SEARCH_STATUS_RUNNING
+        probe?.note("search_tick", onTerminalQueue: core.isOnQueue)
+        try vt(ghostty_search_tick(handle, &status), "ghostty_search_tick")
+        return status
     }
 
     private func viewportMatches() throws -> [SearchMatch] {
