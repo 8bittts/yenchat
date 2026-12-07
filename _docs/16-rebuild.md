@@ -1414,6 +1414,33 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir>
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 ```
 
+### Unregister runs
+
+`59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).
+`59 --sample` reads `lsregister -dump` outside the script, with a parser of its own that also counts the `/tmp` spelling of a `/private/tmp` path.
+A sample is taken before the run, every 20 seconds during it, after it, and after its folder is removed.
+Each sample counts the records under the work folder, under the scratch folder that holds it and at `/Applications/YEN.app`, and keeps the tree's commit and the digests of the script, `lib/build-unregister.ts` and `lib/app-registration.ts`.
+The record keeps counts and receipt fields, and no path.
+The clean-root run printed `unregistered=2 remaining=0`, and the samples saw 2 records under its root during the build and none after it.
+The budget smoke run (`--runs 1 --smoke`) printed `unregistered=2 remaining=0`, with the same 2 records during the run and none after it.
+The offline rebuild builds a library and no app, so it printed `unregistered=0 remaining=0`, and no sample saw a record under its folder.
+The 2 records at the installed app's path did not change during any run.
+A clean-root run writes `rebuild/build/root-<name>.json` into the checkout, so the recorded run used the name `u`, which no committed record uses, and that file is not committed; the other two runs wrote nothing into the checkout.
+`59 --check` reads the record offline and fails on each of these (`tests/236-rebuild-unregister-runs.test.ts`):
+- one of the three scripts with no run;
+- a run that did not print `RAN`, did not exit 0 or did not print `remaining=0`;
+- `unregistered=0` from a script that builds `YEN.app`, as the script table in `lib/unregister-runs.ts` says, not the record;
+- a count that is not 0 under the work folder before the run, after it or after its removal, or under the scratch folder at the end;
+- a change at the installed app's path;
+- a script or library digest other than the tree's;
+- a private token, and rows that differ from the record.
+
+```bash
+bun scripts/rebuild/59-unregister-runs.ts --sample --script <24|27|82> --work <dir> --scratch <dir> --out <file>
+bun scripts/rebuild/59-unregister-runs.ts --record --script <24|27|82> --log <run log> --before <file> --after <file> --removed <file> --during <file>
+bun scripts/rebuild/59-unregister-runs.ts --check
+```
+
 ## zmx and linked engines
 
 zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.

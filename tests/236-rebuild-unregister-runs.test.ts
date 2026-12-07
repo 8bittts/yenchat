@@ -4,14 +4,26 @@
 // Offline: no build, no LaunchServices read.
 
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson } from "../scripts/lib/rebuild-data";
+import {
+	canonicalJson,
+	machinePrivacyContext,
+} from "../scripts/lib/rebuild-data";
+import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import {
 	countUnder,
 	fileDigest,
 	parseRunLog,
+	RECORD_PATH,
+	ROWS_PATH,
 	RULE,
 	type RunEntry,
 	recordFindings,
@@ -299,5 +311,21 @@ describe("the readers", () => {
 		expect(r.status).toBe("FAIL");
 		expect(r.exit).toBeNull();
 		expect(r.fields).toEqual({});
+	});
+});
+
+describe("the committed record", () => {
+	test("passes every rule against this tree", () => {
+		const record = readFileSync(join(REPO_ROOT, RECORD_PATH), "utf8");
+		const rows = readFileSync(join(REPO_ROOT, ROWS_PATH), "utf8");
+		expect(
+			recordFindings(REPO_ROOT, record, rows, machinePrivacyContext()),
+		).toEqual([]);
+		const runs = (JSON.parse(record) as UnregisterRecord).runs;
+		expect(runs.map((r) => [r.script, r.remaining])).toEqual([
+			["24", 0],
+			["27", 0],
+			["82", 0],
+		]);
 	});
 });
