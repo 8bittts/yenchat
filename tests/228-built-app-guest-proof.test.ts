@@ -85,11 +85,43 @@ describe("the committed guest records prove the fix", () => {
 	});
 });
 
+/** The step markers a record keeps: the guest system, and for an app probe the folders of the pane's prompts. */
+function steps(
+	folder: string | null,
+	build = "27A1",
+	git = "1".repeat(64),
+): NonNullable<ProbeRecord["steps"]> {
+	return [
+		{ name: "identify", markers: { build } },
+		...(folder
+			? [
+					{ name: "system-tools", markers: { git_sha256: git } },
+					{ name: "app-watch", markers: { prompt_folders: `${folder},` } },
+				]
+			: []),
+	];
+}
+
+function watchMarkers(r: ProbeRecord): Record<string, string> {
+	const step = r.steps?.find((s) => s.name === "app-watch");
+	if (!step) throw new Error(`${r.id} has no app-watch step`);
+	return step.markers;
+}
+
 // A proof that passes, built from the requirement, for the negative controls.
 function goodBuilt(id: string, probe: string): ProbeRecord {
+	const spec = APP_PROBES[probe];
+	if (!spec) throw new Error(`${probe} is not an app probe`);
 	return {
 		id,
 		probe,
+		pane_folder: spec.folder,
+		sidebar: {
+			mode: spec.sidebar === "persistent" ? "persistent" : "unset",
+			probe: spec.sidebar,
+		},
+		steps: steps(spec.folder),
+		watch_seconds: 90,
 		installer_seen: false,
 		install_requests_from_app: 0,
 		app: {
@@ -116,8 +148,13 @@ function goodBuilt(id: string, probe: string): ProbeRecord {
 
 function goodProof(): FixProof {
 	return {
-		control: { id: "c", probe: "control", installer_seen: false },
-		shim: { id: "s", probe: "git", installer_seen: true },
+		control: {
+			id: "c",
+			probe: "control",
+			installer_seen: false,
+			steps: steps(null),
+		},
+		shim: { id: "s", probe: "git", installer_seen: true, steps: steps(null) },
 		built: [
 			goodBuilt("b1", "app-home"),
 			goodBuilt("b2", "app-repo"),
@@ -126,7 +163,12 @@ function goodProof(): FixProof {
 		release: {
 			id: "r",
 			probe: "app-repo-sidebar",
+			pane_folder: "repo",
+			sidebar: { mode: "persistent", probe: "persistent" },
+			steps: steps("repo"),
+			watch_seconds: 90,
 			installer_seen: true,
+			installer_seen_seconds: 7.4,
 			install_requests_from_app: 6,
 			app: { sha256: "c".repeat(64), source: "release" },
 		},
@@ -244,6 +286,71 @@ describe("the fix proof rules, each with a negative control", () => {
 			},
 			/b1: not a built-app probe/,
 		],
+		[
+			"a built pane whose prompt was in another folder",
+			(p) => {
+				watchMarkers(p.built[2] as ProbeRecord).prompt_folders = "home,";
+			},
+			/b3: the pane's prompts were not all in the repo folder/,
+		],
+		[
+			"a built pane that names a folder its prompts never reached",
+			(p) => {
+				watchMarkers(p.built[1] as ProbeRecord).prompt_folders = "";
+			},
+			/b2: the pane's prompts were not all in the repo folder/,
+		],
+		[
+			"a docked-sidebar probe whose preference was never written",
+			(p) => {
+				const r = p.built[2] as ProbeRecord;
+				r.sidebar = { mode: "unset", probe: "persistent" };
+			},
+			/b3: the tab sidebar preference was not persistent/,
+		],
+		[
+			"a default-sidebar probe that ran with the sidebar docked",
+			(p) => {
+				const r = p.built[0] as ProbeRecord;
+				r.sidebar = { mode: "persistent", probe: "default" };
+			},
+			/b1: the tab sidebar preference was not unset/,
+		],
+		[
+			"a release probe whose sidebar preference was never written",
+			(p) => {
+				p.release.sidebar = { mode: "unset", probe: "persistent" };
+			},
+			/r: the tab sidebar preference was not persistent/,
+		],
+		[
+			"a built probe on another macOS build",
+			(p) => {
+				(p.built[1] as ProbeRecord).steps = steps("repo", "27B9");
+			},
+			/the records do not name one guest system/,
+		],
+		[
+			"a release probe whose git shim is another file",
+			(p) => {
+				p.release.steps = steps("repo", "27A1", "2".repeat(64));
+			},
+			/the records do not name one guest system/,
+		],
+		[
+			"a control that names no system",
+			(p) => {
+				p.control.steps = [];
+			},
+			/the records do not name one guest system/,
+		],
+		[
+			"a built watch that ended before the release showed the dialog",
+			(p) => {
+				(p.built[0] as ProbeRecord).watch_seconds = 7;
+			},
+			/b1: the watch ended before the release showed the dialog/,
+		],
 	];
 	for (const [name, breakIt, reason] of cases) {
 		test(`refuses ${name}`, () => {
@@ -360,6 +467,44 @@ describe("the built bundle is packed only from this tree's build of the fix", ()
 		expect(spawnSync("/bin/sh", ["-n"], { input: script }).status).toBe(0);
 		expect(script).toContain("com.apple.quarantine");
 		expect(() => installBuiltScript("/x", "/y", "nothex")).toThrow(/digest/);
+	});
+});
+
+describe("the built flag", () => {
+	function run(mode: string[]): { status: number | null; stderr: string } {
+		// No `--ssh` target: every mode stops on its arguments, before any host.
+		return spawnSync(
+			process.execPath,
+			[
+				join(ROOT, "scripts/rebuild/28-guest-run.ts"),
+				"--forbid",
+				"fixtureuser,fixturehost",
+				"--run-id",
+				"t-built-flag",
+				"--built",
+				join(temp, "no-work"),
+				...mode,
+			],
+			{
+				encoding: "utf8",
+				env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+			},
+		);
+	}
+
+	test("is refused in a mode that would install the release and ignore it", () => {
+		for (const mode of [["--probe", "control"], ["--recollect"], []]) {
+			const result = run(mode);
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).toContain("--built applies to an app probe only");
+		}
+	});
+
+	test("is accepted for an app probe", () => {
+		const result = run(["--probe", "app-repo-sidebar"]);
+		expect(result.status).not.toBe(0);
+		expect(result.stderr).not.toContain("--built applies");
+		expect(result.stderr).toContain("--ssh must be");
 	});
 });
 

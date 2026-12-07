@@ -200,7 +200,16 @@ export interface ProbeRecord {
 	id: string;
 	probe: string;
 	installer_seen: boolean;
+	/** Seconds after the launch at which the dialog was first seen. */
+	installer_seen_seconds?: number | null;
 	install_requests_from_app?: number;
+	/** The folder the probe names for the pane; the watch step's `prompt_folders` marker is what the guest saw. */
+	pane_folder?: string;
+	/** `probe` is what the probe names, `mode` what the guest read back before the launch. */
+	sidebar?: { mode?: string | null; probe?: string };
+	/** Each guest step with the key-value lines it printed. */
+	steps?: { name: string; markers: Record<string, string> }[];
+	watch_seconds?: number;
 	app?: {
 		alive_at_end?: string;
 		pane_shell?: string;
