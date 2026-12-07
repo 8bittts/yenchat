@@ -6,7 +6,7 @@
 		"xcframework": "ghostty-vt-1.0.2.xcframework.zip",
 		"xcframework_sha256": "15477209ce86ad1c944f217e925c84acf796ecc51aba7a935aaa1a7769890bd6"
 	},
-	"declared_tests": 99,
+	"declared_tests": 106,
 	"evidence": "executed",
 	"frames": [
 		"rebuild/vt-pane/frames/shell-echo.png",
@@ -75,7 +75,7 @@
 			"test": "negativeControlBypassingTheQueueRaces"
 		}
 	],
-	"package_sources_sha256": "bc7bc834750a30aba3006308a42bf2eb9b89b3863e9083d309c2b3f24de9e18c",
+	"package_sources_sha256": "ded551dc483f66cd503b39754aa29adedd3ef80c6064debfada748ffe525ca0c",
 	"passed_tests": [
 		"barCursorIsAThinLeftEdge",
 		"blinkingCursorFollowsTheBlinkPhase",
@@ -96,6 +96,7 @@
 		"colorsAndAttributesReachTheBitmap",
 		"concurrentUseFromManyThreads",
 		"curlyUnderlineMovesUpAndDown",
+		"cursorBlinkingIsSet",
 		"cursorComesFromTheRenderState",
 		"descriptorStaysOpenWhileTheReaderIsInItsHandler",
 		"dottedAndDashedUnderlinesHaveGaps",
@@ -112,13 +113,16 @@
 		"focusReportedOnlyInMode1004",
 		"forceClosingAFloodingPaneThenDroppingIt",
 		"frameSizeResizesTheGrid",
+		"graphemeClusteringIsSet",
 		"holdKeepsThePreviousFrame",
 		"holdTimesOut",
+		"hostSettingsTurnBothModesOff",
 		"interruptFromTheKeyboardReachesTheForegroundJob",
 		"keyDownReachesThePty",
 		"limitsAreSetExplicitly",
 		"linkedLibraryIsThePinnedRelease",
 		"markedTextStaysInTheViewUntilCommitted",
+		"modesSurviveAFullReset",
 		"mouseSgrPress",
 		"mouseUntrackedSendsNothing",
 		"negativeControlCallbackWritingToItsTerminalIsCaught",
@@ -132,6 +136,7 @@
 		"negativeControlSearchTickOnTheQueueIsCaught",
 		"negativeControlSkippedReapplyLosesOptionAsAlt",
 		"negativeControlUncachedDrawerShapesEveryRow",
+		"noThemeKeepsTheLibraryDefaults",
 		"nothingIsReadBeforeTheReaderStarts",
 		"offQueueCallIsRefused",
 		"optionAsAltOffSendsText",
@@ -162,6 +167,7 @@
 		"teardownReapsTheChild",
 		"temporaryFileMediumFollowsConfiguration",
 		"tertiaryDeviceAttributesDifferFromReference",
+		"themeColorsAnswer",
 		"typedLineRuns",
 		"unchangedImageIsNotCopiedAgain",
 		"unchangedRowsAreNotShapedAgain",
@@ -169,6 +175,7 @@
 		"underlineCursorIsAThinBottomEdge",
 		"unfocusedCursorIsAHollowBlock",
 		"unmarkTextDropsTheMarkedText",
+		"unnamedPaletteEntriesKeepTheDefault",
 		"unsafePasteNeedsConfirmation",
 		"viewportScrollsThroughHistory",
 		"wideAndCombiningCellsComeFromTheLibrary",
@@ -181,40 +188,40 @@
 			"failed": 0,
 			"label": "run-1",
 			"libdispatch_strict": true,
-			"passed": 97,
+			"passed": 104,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 99
+			"summary_total": 106
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-2",
 			"libdispatch_strict": true,
-			"passed": 97,
+			"passed": 104,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 99
+			"summary_total": 106
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "run-3",
 			"libdispatch_strict": true,
-			"passed": 97,
+			"passed": 104,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 99
+			"summary_total": 106
 		},
 		{
 			"exit": 0,
 			"failed": 0,
 			"label": "tsan",
 			"libdispatch_strict": false,
-			"passed": 97,
+			"passed": 104,
 			"sanitizer_reports": 0,
 			"skipped": 2,
-			"summary_total": 99
+			"summary_total": 106
 		}
 	],
 	"skipped_tests": [
