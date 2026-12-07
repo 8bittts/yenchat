@@ -229,6 +229,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/77-vt-update-rehearsal.ts [--run --work <dir>] [--check]`   | With `--from` and `--to`, verifies two releases, diffs headers, builds and tests `yen-vt` on each, and replays; `--check` reads the record (`tests/230`)   |
 | `rebuild/96-app-replies.ts --direct --work <dir>`                    | Runs the app-reply fragment in the `yen-vt` pane's login zsh on a real PTY in scratch, offscreen; writes `rebuild/vt-replies/direct.json` (`tests/235`)    |
 | `rebuild/96-app-replies.ts [--check]`                                | Compares the 1.313 replies (sessions off and on) with the direct pane's and writes the `AQR` rows; fails on a foreign record or an unexplained difference  |
+| `rebuild/78-direct-app.ts --work <dir> --keep <dir> [--check]`       | Builds the direct pane app on the verified release in scratch, and a version-mismatch control; judges engines, arch and paths; packs both bundles          |
+| `rebuild/79-direct-guest.ts --ssh <t> --keep <dir> [--check]`        | Runs both direct app bundles in one guest clone: the mismatch refusal and the self-test; writes the record and `VDA` rows; `--check` judges them           |
 
 ## Shared Library (`scripts/lib/`)
 

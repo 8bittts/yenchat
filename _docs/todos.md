@@ -263,6 +263,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Keep parser, cell state, scrollback and protocol encoding in libghostty.
   `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs with strict libdispatch and one thread-sanitizer run in which every declared test passed, and the negative control of each ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
   `rebuild/rows/vt-pane-wiring.jsonl` proves three of this checkbox's four sentences; the run in a shown window with a person typing is still open.
+  `rebuild/vt-direct/guest-run.json` shows the pane in a real window of the direct app in a guest clone, its self-test passing all ten steps; the window never became key there, and no person typed into it ([Direct pane app](16-rebuild.md#direct-pane-app)).
 - [ ] Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
   **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
   **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
@@ -317,6 +318,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
   Still open: the direct app build itself, the recipe's name check that rejects a release-module zmx, and an exercised library update.
   `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and all 370 replay states are equal ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
+  `rebuild/vt-direct/build.json` builds the direct app from `yen-vt` and the verified release with no checkout, overlay or generated tree; `68 --direct` finds one static release engine and no framework, and a build on a header naming 1.0.3 refuses to start in the guest with exit 3 ([Direct pane app](16-rebuild.md#direct-pane-app)).
 - [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.

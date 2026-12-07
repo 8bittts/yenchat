@@ -1772,6 +1772,33 @@ bun scripts/rebuild/54-tracked-build.ts --work <scratch folder> --through all --
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch folder>
 ```
 
+### Direct pane app
+
+`yen-direct/` is the smallest real AppKit app on the direct backend: one window whose content view is one `yen-vt` `PaneView`, running the user's login shell, and the public libghostty-vt release as its only engine.
+At start it compares `GHOSTTY_VT_VERSION` with `ghostty_version()` and, on a difference, prints one refusal line naming both versions and exits 3 before AppKit starts.
+Edit > Paste goes through `ghostty_terminal_paste()`, and text that needs confirmation asks in a sheet before anything is written.
+
+`78-direct-app.ts` verifies the pinned release as `93` does, stages `yen-vt` and `yen-direct` in scratch with no checkout, overlay or generated tree, and builds with `swift build -c release`.
+It assembles and ad hoc signs `YenDirect.app`, then judges it into `rebuild/vt-direct/build.json`: `68-linked-engines.ts --direct` with no problem, one file holding an engine, no framework, every Mach-O file arm64 only, and no path of the work folder, checkout or home folder outside the executable's debug map.
+A path is allowed only when its whole string is a debug-map entry (`N_OSO`, `N_SO`, `N_SOL` or a Swift module `N_AST`), and the receipt keeps a count per rule, never a path.
+The negative control is the same app built on a copy of the XCFramework whose `version.h` names 1.0.3; both bundles are packed as archives whose digests the receipt holds.
+
+`79-direct-guest.ts` clones the stopped baseline on the second Mac, installs both bundles, and runs the negative control directly and through `open`, then the app through `open` with `--self-test`.
+The self-test drives its own window in-process and writes a report of counts and booleans: window, resize with `stty size`, a typed command read back from the screen, a double-click selection, marked text, paste with its confirmation sheet from a private pasteboard, a layer bitmap, the guest's window list, the shell's exit and teardown.
+It uses no system pasteboard, no synthetic system event and no capture; the window list records owners and counts, never titles.
+The guest session keeps Setup Assistant in front, so the app shows its window but never becomes active: keys go to the window, the double click to the view and Edit > Paste through the view's responder chain, and each step records the route it took.
+`VDA-guest.active-routing` stays not observed until a run where the window is key, and `VDA-person.window-seen` needs a person who sees the window, types into it and pastes with the system pasteboard.
+The record and the `VDA` rows hold no guest user or host name; `79 --check` judges them offline against the receipt.
+
+To launch the kept bundle by hand, unpack the archive from `--keep` and open it:
+
+```bash
+bun scripts/rebuild/78-direct-app.ts --work <empty scratch folder> --keep <folder>
+tar -xzf <folder>/yen-direct-app.tgz -C <folder> && open <folder>/YenDirect.app
+bun scripts/rebuild/78-direct-app.ts --check
+bun scripts/rebuild/79-direct-guest.ts --check
+```
+
 ## Phase 3 exit check
 
 `scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
