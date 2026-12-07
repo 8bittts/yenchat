@@ -1,0 +1,696 @@
+// The guest side of the session-case runs (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest): one clone, several persistent panes,
+// each in a folder of its own, and the scripts that open, ask, break, watch
+// and sample them. Each function returns a script that runs inside the guest
+// through `limactl shell ... /bin/sh -s` and prints `key=value` markers.
+//
+// Every pane shell runs the fragment of `sessionsRcFragment`: an unexported
+// nonce, a counter the shell advances about once a second, a `SIGUSR1` trap
+// that answers with the nonce's SHA-256, and a `SIGUSR2` trap that runs one
+// command of a fixed list inside the shell. No key, mouse or clipboard event
+// is ever sent: the harness signals only shells whose PID it recorded.
+
+import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_EXECUTABLE, SV_CLI_WRAPPER_DIR, SV_DIR } from "./guest-survival";
+
+export const SE_DIR = `${RUN_DIR}/se`;
+/** The session directory the app uses, relative to the home (`PersistentSessions.socketDirectory`). */
+export const ZMX_STATE = ".local/state/yen/zmx";
+/** The longest a pane may take from its open request to its first prompt. */
+export const PANE_WAIT_SECONDS = 60;
+/** The longest one command may take inside a pane shell. */
+export const COMMAND_WAIT_SECONDS = 25;
+
+const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
+const FOLDER = /^\/[A-Za-z0-9._/-]+$/;
+const DOMAIN = "com.yenchat.yen";
+
+function need(ok: boolean, what: string): void {
+	if (!ok) throw new Error(`unsafe ${what}`);
+}
+
+const write = (path: string, text: string, tag: string) =>
+	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;
+
+/** The commands a pane shell runs on `SIGUSR2`; any other name is ignored. */
+export const PANE_COMMANDS = [
+	"info",
+	"write",
+	"wipe",
+	"screen",
+	"cd",
+	"script",
+	"exit",
+] as const;
+export type PaneCommand = (typeof PANE_COMMANDS)[number];
+
+/**
+ * The zsh fragment appended to the pane's `.zshrc`. Its precmd function runs
+ * once per shell and keeps the shell's files in `<dir>/p/<pid>/`: `set.txt`
+ * (`<nonce sha256> <pid> <ZMX_SESSION or none> <parameter type>`),
+ * `counter.txt`, `answers.txt`, `info.txt`, `env.txt` and, per command,
+ * `done.txt` with the command's sequence number.
+ */
+export function sessionsRcFragment(dir = SE_DIR): string {
+	need(FOLDER.test(dir), "folder");
+	return `_yen_se_info() {
+  local f="$_yen_se_dir/info.txt"
+  {
+    print -r -- "pwd=$(builtin pwd -P)"
+    print -r -- "session=\${ZMX_SESSION:-none}"
+    print -r -- "surface=\${YEN_SURFACE_ID:-none}"
+    print -r -- "marker=\${+YEN_PERSISTENT_SESSION}\${+YEN_PERSISTENT_SESSION_ZMX}"
+    print -r -- "mode=\${ZMX_DIR_MODE:-none}"
+    print -r -- "login=$([[ -o login ]] && print 1 || print 0)"
+    print -r -- "interactive=$([[ -o interactive ]] && print 1 || print 0)"
+    print -r -- "dash=$([[ $ZSH_ARGZERO == -* ]] && print 1 || print 0)"
+    print -r -- "tty=$TTY"
+    print -r -- "size=$(stty size < /dev/tty)"
+    print -r -- "at=$EPOCHREALTIME"
+  } > "$f.new" && command mv "$f.new" "$f"
+}
+_yen_se_start() {
+  precmd_functions=(\${precmd_functions:#_yen_se_start})
+  zmodload zsh/datetime zsh/system || return
+  typeset -g _yen_se_dir="${dir}/p/$sysparams[pid]"
+  command mkdir -p "$_yen_se_dir"
+  local raw d
+  raw=$(/usr/bin/od -An -N16 -tx1 /dev/urandom)
+  typeset -g _yen_se_nonce=\${raw//[^0-9a-f]/}
+  d=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256)
+  typeset -gi _yen_se_n=0
+  /usr/bin/perl "${dir}/env.pl" > "$_yen_se_dir/env.txt"
+  _yen_se_info
+  TRAPALRM() { (( ++_yen_se_n )); print -r -- "$_yen_se_n $EPOCHREALTIME" >> "$_yen_se_dir/counter.txt"; return 0; }
+  TRAPUSR1() { local h; h=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256); print -r -- "\${h%% *} $sysparams[pid] $EPOCHREALTIME" >> "$_yen_se_dir/answers.txt"; return 0; }
+  TRAPUSR2() {
+    setopt localoptions no_monitor
+    local seq name arg
+    read -r seq name arg < "$_yen_se_dir/cmd.txt" || return 0
+    zle && zle -I
+    case "$name" in
+      info) _yen_se_info ;;
+      write) command cat "${dir}/fixture.txt" > /dev/tty ;;
+      wipe) printf '\\033[H\\033[2J\\033[3J' > /dev/tty ;;
+      screen) /usr/bin/perl "${dir}/screen.pl" "$_yen_se_dir/screen.txt" ;;
+      cd) builtin cd -q "${dir}/work/$arg" && _yen_se_info ;;
+      script) /usr/bin/perl -e 'alarm 15; exec @ARGV' /usr/bin/osascript "${dir}/$arg.applescript" > "$_yen_se_dir/script.txt" 2> "$_yen_se_dir/script-err.txt" < /dev/null; print -r -- "$?" > "$_yen_se_dir/script-exit.txt" ;;
+      exit) print -r -- "$seq" > "$_yen_se_dir/done.txt"; exit 0 ;;
+    esac
+    print -r -- "$seq" > "$_yen_se_dir/done.txt"
+    return 0
+  }
+  TMOUT=1
+  print -r -- "\${d%% *} $sysparams[pid] \${ZMX_SESSION:-none} \${parameters[_yen_se_nonce]}" > "$_yen_se_dir/set.new" && command mv "$_yen_se_dir/set.new" "$_yen_se_dir/set.txt"
+}
+typeset -ga precmd_functions
+precmd_functions+=(_yen_se_start)
+`;
+}
+
+/**
+ * Print one `<name> <digest>` line per environment variable. The digest is
+ * of the value with the home, the user, the per-user temporary folder and
+ * every UUID replaced, so equal values of two clones compare and no private
+ * name is behind a digest. A variable of the SSH connection or of a socket
+ * path gets `-` in place of a digest.
+ */
+export const ENV_PL = String.raw`use strict; use warnings; use Digest::SHA qw(sha256_hex);
+my $home = $ENV{HOME} // ""; my $user = (getpwuid($<))[0]; my $tmp = $ENV{TMPDIR} // "";
+for my $n (sort keys %ENV) {
+  next unless $n =~ /^[A-Za-z_][A-Za-z0-9_]*$/;
+  my $v = $ENV{$n};
+  if ($n =~ /^SSH_/) { print "$n -\n"; next; }
+  $v =~ s/\Q$tmp\E/<tmp>/g if $tmp ne "";
+  $v =~ s/\Q$home\E/<home>/g if $home ne "";
+  $v =~ s/\b\Q$user\E\b/<user>/g;
+  $v =~ s/[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/<uuid>/g;
+  print "$n ", sha256_hex($v), "\n";
+}`;
+
+/**
+ * A full-screen program: it takes the tty out of canonical mode and echo,
+ * enters the alternate screen, draws, asks whether mode 1049 is set and asks
+ * XTVERSION, leaves the alternate screen, restores the tty and writes the
+ * replies as hex, or `none`.
+ */
+export const SCREEN_PL = String.raw`use strict; use warnings; use POSIX ();
+my ($out) = @ARGV;
+open(my $t, "+<", "/dev/tty") or die "no tty\n";
+my $fd = fileno($t);
+my $tio = POSIX::Termios->new; $tio->getattr($fd);
+my $l = $tio->getlflag;
+my ($min, $time) = ($tio->getcc(POSIX::VMIN()), $tio->getcc(POSIX::VTIME()));
+$tio->setlflag($l & ~(POSIX::ECHO() | POSIX::ICANON() | POSIX::ISIG() | POSIX::IEXTEN()));
+$tio->setcc(POSIX::VMIN(), 0); $tio->setcc(POSIX::VTIME(), 0);
+$tio->setattr($fd, POSIX::TCSANOW());
+sub ask {
+  my ($query, $wait) = @_; my $b = "";
+  syswrite($t, $query) if $query ne "";
+  while (length($b) < 512) {
+    my $r = ""; vec($r, $fd, 1) = 1;
+    last unless select($r, undef, undef, $wait) > 0;
+    last unless sysread($t, my $x, 256);
+    $b .= $x; $wait = 0.3;
+  }
+  return $b eq "" ? "none" : unpack("H*", $b);
+}
+ask("", 0.2);
+syswrite($t, "\e[?1049h\e[2J\e[HYEN session case\r\n" . ("~\r\n" x 10));
+my $alt = ask("\e[?1049\$p", 2);
+my $version = ask("\e[>q", 2);
+syswrite($t, "\e[?1049l");
+$tio->setlflag($l); $tio->setcc(POSIX::VMIN(), $min); $tio->setcc(POSIX::VTIME(), $time);
+$tio->setattr($fd, POSIX::TCSANOW());
+open(my $f, ">", "$out.new") or die; print $f "alt=$alt\nxtversion=$version\n"; close $f;
+rename("$out.new", $out);`;
+
+/**
+ * Watch the process table and print one line per change:
+ * `<seconds after the first launch> <label> daemon=<0|1> client=<n>` for each
+ * recorded session, where a client is a zmx other than the daemon that
+ * attaches the session under the app, and `<t> app <0|1>`. In `kill` mode it
+ * ends the recorded app with SIGKILL as soon as `at` sessions have a client
+ * and at least one has none, and prints `killed <t> <with a client> <of>`.
+ * Arguments: sessions file, app pid, first-launch epoch, seconds, pause,
+ * mode (`watch`, `all` to stop once every live session has a client, `kill`)
+ * and `at`.
+ */
+export const WATCH_PL = String.raw`use strict; use warnings; use Time::HiRes qw(time sleep); $| = 1;
+my ($list, $app, $t0, $seconds, $pause, $mode, $at) = @ARGV;
+my (@s, %last); my $lastapp = "";
+open(my $f, "<", $list) or die "no sessions\n";
+while (<$f>) { my ($label, $uuid, $shell, $daemon) = split; push @s, [$label, $uuid, $daemon]; }
+die "no sessions\n" unless @s;
+my $end = time + $seconds;
+while (time < $end) {
+  my (%pp, %a);
+  open(my $p, "-|", "/bin/ps", "-axww", "-o", "pid=,ppid=,args=") or die "no ps\n";
+  while (<$p>) { next unless /^\s*(\d+)\s+(\d+)\s+(.*)$/; $pp{$1} = $2; $a{$1} = $3; }
+  close $p;
+  my $t = sprintf("%.2f", time - $t0);
+  my $alive = exists $pp{$app} ? 1 : 0;
+  if ($lastapp ne $alive) { print "$t app $alive\n"; $lastapp = $alive; }
+  my ($with, $live) = (0, 0);
+  for my $s (@s) {
+    my ($label, $uuid, $daemon) = @$s; my $n = 0;
+    for my $pid (keys %a) {
+      next if $pid == $daemon;
+      next unless $a{$pid} =~ m{^\S*zmx(-[0-9a-f]{16})?\s(.*\s)?attach\s+\Q$uuid\E(\s|$)};
+      my $q = $pid; my $under = 0;
+      for (1 .. 12) { last unless defined $q && $q > 1; if ($q == $app) { $under = 1; last; } $q = $pp{$q}; }
+      $n++ if $under;
+    }
+    my $d = exists $pp{$daemon} ? 1 : 0;
+    $live += $d; $with++ if $d && $n;
+    my $now = "daemon=$d client=$n";
+    if (($last{$label} // "") ne $now) { print "$t $label $now\n"; $last{$label} = $now; }
+  }
+  if ($mode eq "kill" && $alive && $with >= $at && $with < $live) {
+    kill "KILL", $app; printf "killed %.2f %d %d\n", time - $t0, $with, $live; last;
+  }
+  last if $mode eq "all" && $live > 0 && $with == $live;
+  last if $mode ne "watch" && !$alive;
+  sleep $pause;
+}
+printf "end %.2f\n", time - $t0;`;
+
+/** The folders each pane opens in, the programs, the fixture text and the placeholder `set.txt` the shared end script reads. */
+export function sessionToolsScript(labels: string[], fixture: string): string {
+	for (const l of labels) need(LABEL.test(l), "label");
+	need(/^[\x20-\x7e\n]+$/.test(fixture), "fixture");
+	return `set -e
+mkdir -p "${SE_DIR}/p" "${SV_DIR}"
+${labels.map((l) => `mkdir -p "${SE_DIR}/work/${l}"`).join("\n")}
+${write(`${SE_DIR}/env.pl`, ENV_PL, "YEN_PL")}
+${write(`${SE_DIR}/screen.pl`, SCREEN_PL, "YEN_PL")}
+${write(`${SE_DIR}/watch.pl`, WATCH_PL, "YEN_PL")}
+${write(`${SE_DIR}/fixture.txt`, fixture, "YEN_FIXTURE")}
+echo "none 0 none none" > "${SV_DIR}/set.txt"
+echo "fixture_sha256=$(shasum -a 256 "${SE_DIR}/fixture.txt" | cut -d' ' -f1)"
+echo "marker=se-tools"
+`;
+}
+
+const PREF_KEYS = {
+	interval: "com.yenchat.yen.persistentSessionReaperIntervalSeconds",
+	grace: "com.yenchat.yen.persistentSessionOrphanGraceSeconds",
+} as const;
+
+/**
+ * Prepare the home: the CLI wrapper that keeps the first-prompt detect on the
+ * checkout's CLI, the config lines, the reaper's preference keys and the
+ * fragment in `.zshrc`.
+ */
+export function sessionHomeScript(
+	config: string[],
+	prefs: { interval?: number | undefined; grace?: number | undefined },
+): string {
+	for (const line of config)
+		need(/^[a-z-]+ = [A-Za-z0-9:/._-]+$/.test(line), "config line");
+	const set = (["interval", "grace"] as const).map((k) => {
+		const v = prefs[k];
+		if (v === undefined) return `echo "pref_${k}=unset"`;
+		need(Number.isInteger(v) && v > 0 && v < 100_000, "preference");
+		return `defaults write ${DOMAIN} ${PREF_KEYS[k]} -float ${v}
+echo "pref_${k}=$(defaults read ${DOMAIN} ${PREF_KEYS[k]})"`;
+	});
+	return `set -e
+test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
+mkdir -p "${SV_CLI_WRAPPER_DIR}"
+cat > "${SV_CLI_WRAPPER_DIR}/yen" <<'YEN_WRAP'
+#!/bin/sh
+exec "${RUN_DIR}/cli/yen-cli/bin/yen" "$@"
+YEN_WRAP
+chmod 755 "${SV_CLI_WRAPPER_DIR}/yen"
+C="$HOME/Library/Application Support/${DOMAIN}"
+mkdir -p "$C"
+${config.map((l) => `printf '%s\\n' '${l}' >> "$C/config.yen"`).join("\n")}
+echo "config_lines=${config.length}"
+${set.join("\n")}
+cat >> "$HOME/.zshrc" <<'YEN_RC'
+export YEN_BIN_DIR="${SV_CLI_WRAPPER_DIR}"
+${sessionsRcFragment()}YEN_RC
+echo "marker=se-home"
+`;
+}
+
+/**
+ * Launch the installed app by path, with a folder to open or none, and with
+ * environment variables through `open --env`. No YEN process may run before.
+ */
+export function launchSessionsScript(
+	index: number,
+	folder: string | null,
+	env: Record<string, string> = {},
+): string {
+	need(Number.isInteger(index) && index >= 1 && index <= 9, "launch index");
+	if (folder !== null) need(LABEL.test(folder), "folder");
+	const flags = Object.entries(env).map(([k, v]) => {
+		need(/^[A-Z_]+$/.test(k) && /^[A-Za-z0-9._-]+$/.test(v), "variable");
+		return `--env ${k}=${v}`;
+	});
+	const what = folder === null ? "" : ` "${SE_DIR}/work/${folder}"`;
+	return `set -e
+if pgrep -x yen > /dev/null; then echo "app_before=yes"; exit 1; fi
+test -f "${SV_DIR}/t0.txt" || date +%s > "${SV_DIR}/t0.txt"
+open ${flags.join(" ")} -a "${APP_PATH}"${what}
+pid=""
+i=0
+while [ -z "$pid" ] && [ $i -lt 600 ]; do pid=$(pgrep -x yen | head -1 || true); [ -n "$pid" ] || sleep 0.05; i=$((i+1)); done
+test -n "$pid"
+test "$(ps -o comm= -p "$pid")" = "${APP_EXECUTABLE}"
+echo "$pid" > "${SV_DIR}/app-pid.txt"
+echo "app_pid=$pid"
+echo "launched_t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $(cat "${SV_DIR}/t0.txt")")"
+echo "marker=se-launch-${index}"
+`;
+}
+
+/** Find the shell whose first folder is `work/<label>` and that finished the fragment. */
+const FIND_SHELL = `find_shell() {
+  for d in "${SE_DIR}"/p/*; do
+    [ -f "$d/set.txt" ] && [ -f "$d/counter.txt" ] || continue
+    if grep -qx "pwd=${SE_DIR}/work/$1" "$d/info.txt" && kill -0 "\${d##*/}" 2> /dev/null; then echo "\${d##*/}"; return; fi
+  done
+}`;
+
+/**
+ * Open a pane in `work/<label>` through LaunchServices unless the launch did,
+ * wait for its shell's first prompt and two counts, and add the session to
+ * `sessions.txt` (`<label> <uuid> <shell pid> <daemon pid>`).
+ */
+export function openPaneScript(label: string, request: boolean): string {
+	need(LABEL.test(label), "label");
+	return `set -e
+${FIND_SHELL}
+${request ? `open -a "${APP_PATH}" "${SE_DIR}/work/${label}"` : ":"}
+pid=""
+i=0
+while [ -z "$pid" ] && [ $i -lt ${PANE_WAIT_SECONDS * 4} ]; do pid=$(find_shell ${label}); [ -n "$pid" ] || sleep 0.25; i=$((i+1)); done
+echo "pane_found=$([ -n "$pid" ] && echo yes || echo no)"
+if [ -n "$pid" ]; then
+  while [ "$(wc -l < "${SE_DIR}/p/$pid/counter.txt")" -lt 2 ]; do sleep 0.25; done
+  read digest spid session ntype < "${SE_DIR}/p/$pid/set.txt"
+  daemon=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  echo "set_digest=$digest"
+  echo "set_pid=$spid"
+  echo "set_session=$session"
+  echo "nonce_type=$ntype"
+  echo "daemon_pid=$daemon"
+  echo "${label} $session $pid $daemon" >> "${SE_DIR}/sessions.txt"
+fi
+echo "marker=se-open-${label}"
+`;
+}
+
+/** Read the recorded line of one session into `uuid`, `shell` and `daemon`. */
+const lineOf = (label: string) =>
+	`uuid=$(awk '$1=="${label}"{print $2}' "${SE_DIR}/sessions.txt"); shell=$(awk '$1=="${label}"{print $3}' "${SE_DIR}/sessions.txt"); daemon=$(awk '$1=="${label}"{print $4}' "${SE_DIR}/sessions.txt")
+test -n "$uuid" && test -n "$shell" && test -n "$daemon"`;
+
+/** A check that the recorded shell still is a zsh that ran the fragment. */
+const IS_SHELL = `is_shell() { case "$(ps -o comm= -p "$1" 2> /dev/null)" in -*zsh|*/zsh|zsh) test -f "${SE_DIR}/p/$1/set.txt" ;; *) return 1 ;; esac; }`;
+
+/**
+ * Run one command of the fixed list inside the recorded shell of a session
+ * through `SIGUSR2`, and wait until the shell wrote the command's number.
+ */
+export function askScript(
+	label: string,
+	command: PaneCommand,
+	tag: string,
+	arg = "",
+): string {
+	need(LABEL.test(label), "label");
+	need(PANE_COMMANDS.includes(command), "command");
+	need(LABEL.test(tag), "tag");
+	need(arg === "" || LABEL.test(arg), "argument");
+	const file = { info: "info", cd: "info", screen: "screen" } as Record<
+		string,
+		string
+	>;
+	const print = file[command]
+		? `sed 's/^/out_/' "$D/${file[command]}.txt"`
+		: command === "script"
+			? `echo "script_exit=$(cat "$D/script-exit.txt")"
+    awk '{ printf "line_%d=%s\\n", NR, $0 }' "$D/script.txt"`
+			: ":";
+	return `set -e
+${IS_SHELL}
+${lineOf(label)}
+D="${SE_DIR}/p/$shell"
+if is_shell "$shell"; then
+  seq=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')
+  /bin/rm -f "$D/screen.txt"
+  echo "$seq ${command} ${arg}" > "$D/cmd.txt"
+  kill -USR2 "$shell"
+  i=0
+  while [ "$(cat "$D/done.txt" 2> /dev/null || true)" != "$seq" ] && [ $i -lt ${COMMAND_WAIT_SECONDS * 10} ]; do sleep 0.1; i=$((i+1)); done
+  if [ "$(cat "$D/done.txt" 2> /dev/null || true)" = "$seq" ]; then
+    echo "asked=yes"
+    ${print}
+  else echo "asked=timeout"; fi
+else echo "asked=no-shell"; fi
+echo "marker=se-ask-${tag}"
+`;
+}
+
+/**
+ * Sample every recorded session from one process table: the facts of
+ * `facts.pl` (39), the trap's answer, the counter's last line, and the state
+ * of the socket and of the records beside it. Each marker starts with the
+ * session's label.
+ */
+export function sampleSessionsScript(tag: string, ask = true): string {
+	need(LABEL.test(tag), "tag");
+	return `set -e
+${IS_SHELL}
+t0=$(cat "${SV_DIR}/t0.txt")
+app=$(cat "${SV_DIR}/app-pid.txt")
+Z="$HOME/${ZMX_STATE}"
+ps -axww -o pid=,ppid=,lstart=,args= > "${SE_DIR}/ps-${tag}.txt"
+echo "sample_t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $t0")"
+echo "app_pid=$app"
+perl "${SV_DIR}/facts.pl" "${SE_DIR}/ps-${tag}.txt" "$app" 0 0 none "$t0" | grep '^app_start='
+if [ "$(ps -o comm= -p "$app" 2> /dev/null || true)" = "${APP_EXECUTABLE}" ]; then
+  echo "app_alive=yes"
+  echo "app_exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
+else echo "app_alive=no"; echo "app_exe_sha256=none"; fi
+state() {
+  if [ -L "$1" ]; then echo link
+  elif [ -S "$1" ]; then echo socket
+  elif [ ! -e "$1" ]; then echo absent
+  elif [ ! -r "$1" ]; then echo unreadable
+  else echo file; fi
+}
+while read -r label uuid shell daemon; do
+  perl "${SV_DIR}/facts.pl" "${SE_DIR}/ps-${tag}.txt" "$app" "$shell" "$daemon" "$uuid" "$t0" | grep -v -e '^END$' -e '^app_' | sed "s/^/$label./"
+  echo "$label.socket=$(state "$Z/$uuid")"
+  echo "$label.rec_zmx=$(state "$Z/$uuid.zmx")"
+  echo "$label.rec_owner=$(state "$Z/$uuid.owner")"
+  echo "$label.rec_tty=$(state "$Z/$uuid.tty")"
+  echo "$label.zmx_copy=$(basename "$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
+  echo "$label.owner_id=$(sed -n 1p "$Z/$uuid.owner" 2> /dev/null | grep -x '${DOMAIN}' || echo none)"
+  echo "$label.owner_path=$(sed -n 2p "$Z/$uuid.owner" 2> /dev/null | grep -x '${APP_PATH}' || echo none)"
+  echo "$label.owner_pid=$(sed -n 3p "$Z/$uuid.owner" 2> /dev/null | grep -Ex '[0-9]+' || echo none)"
+  echo "$label.tty_path=$(cat "$Z/$uuid.tty" 2> /dev/null | grep -Ex '/dev/tty[a-z0-9]+' || echo none)"
+  A="${SE_DIR}/p/$shell/answers.txt"
+  if ${ask ? 'is_shell "$shell"' : "false"}; then
+    n0=$( [ -f "$A" ] && wc -l < "$A" || echo 0 )
+    kill -USR1 "$shell"
+    i=0
+    while [ "$( [ -f "$A" ] && wc -l < "$A" || echo 0 )" -le "$n0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+    if [ "$(wc -l < "$A")" -gt "$n0" ]; then
+      tail -1 "$A" | awk -v l="$label" -v t0="$t0" '{ printf "%s.trap_answered=yes\\n%s.trap_digest=%s\\n%s.trap_pid=%s\\n%s.trap_t=%.2f\\n", l, l, $1, l, $2, l, $3 - t0 }'
+    else echo "$label.trap_answered=no"; fi
+  else echo "$label.trap_answered=no"; fi
+  tail -1 "${SE_DIR}/p/$shell/counter.txt" | awk -v l="$label" -v t0="$t0" '{ printf "%s.counter_last=%d|%.2f\\n", l, $1, $2 - t0 }'
+  echo "$label.now_t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $t0")"
+done < "${SE_DIR}/sessions.txt"
+echo "dir_mode=$(stat -f %Lp "$Z" 2> /dev/null || echo none)"
+echo "logs_mode=$(stat -f %Lp "$Z/logs" 2> /dev/null || echo none)"
+echo "bin_mode=$(stat -f %Lp "$Z/bin" 2> /dev/null || echo none)"
+echo "sockets=$(find "$Z" -maxdepth 1 -type s 2> /dev/null | wc -l | tr -d ' ')"
+echo "crash_ips=$(find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -iname 'yen*.ips' 2> /dev/null | wc -l | tr -d ' ')"
+echo "crash_yencrash=$(find "$HOME/.local/state/yen/crash" -name '*.yencrash' 2> /dev/null | wc -l | tr -d ' ')"
+echo "marker=se-sample-${tag}"
+`;
+}
+
+/** The faults a session's state gets while no app runs. */
+export const FAULTS = [
+	"missing-record",
+	"unreadable-record",
+	"malformed-record",
+	"stale-socket",
+	"other-owner",
+	"aged-records",
+] as const;
+export type Fault = (typeof FAULTS)[number];
+
+const FAULT_SH: Record<Fault, string> = {
+	"missing-record": `/bin/rm "$Z/$uuid.zmx"
+echo "fault_state=$([ -e "$Z/$uuid.zmx" ] && echo present || echo absent)"`,
+	"unreadable-record": `chmod 000 "$Z/$uuid.zmx"
+echo "fault_state=$([ -r "$Z/$uuid.zmx" ] && echo readable || echo unreadable)"`,
+	"malformed-record": `printf 'not a client path\\n' > "$Z/$uuid.zmx"
+echo "fault_state=$(head -1 "$Z/$uuid.zmx" | grep -q '^/' && echo path || echo malformed)"`,
+	"stale-socket": `case "$(basename "$(ps -o comm= -p "$daemon")")" in zmx|zmx-????????????????) ;; *) exit 1 ;; esac
+test "$(ps -o ppid= -p "$shell" | tr -d ' ')" = "$daemon"
+kill -KILL "$daemon"
+i=0
+while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+echo "fault_state=$(kill -0 "$daemon" 2> /dev/null && echo alive || { [ -S "$Z/$uuid" ] && echo stale || echo no-socket; })"`,
+	"other-owner": `printf '%s\\n%s\\n%s\\n' ${DOMAIN} "${SE_DIR}/Other.app" 1 > "$Z/$uuid.owner"
+echo "fault_state=other"`,
+	"aged-records": `for s in zmx owner tty; do [ -e "$Z/$uuid.$s" ] && touch -t "$(date -v-30M +%Y%m%d%H%M)" "$Z/$uuid.$s"; done
+echo "fault_state=aged"`,
+};
+
+/** Put one fault into the state of one recorded session of this clone. */
+export function faultScript(label: string, fault: Fault): string {
+	need(LABEL.test(label), "label");
+	need(FAULTS.includes(fault), "fault");
+	return `set -e
+${lineOf(label)}
+Z="$HOME/${ZMX_STATE}"
+${FAULT_SH[fault]}
+echo "marker=se-fault-${label}"
+`;
+}
+
+export type WatchMode = "watch" | "all" | "kill";
+
+/** Run `watch.pl` against the recorded app and sessions; the lines come back as `w_<n>` markers. */
+export function watchScript(
+	tag: string,
+	seconds: number,
+	mode: WatchMode,
+	at = 1,
+): string {
+	need(LABEL.test(tag), "tag");
+	need(
+		Number.isInteger(seconds) && seconds > 0 && seconds <= 900,
+		"watch length",
+	);
+	need(Number.isInteger(at) && at >= 1 && at <= 20, "client count");
+	return `set -e
+app=$(cat "${SV_DIR}/app-pid.txt")
+${mode === "kill" ? `test "$(ps -o comm= -p "$app")" = "${APP_EXECUTABLE}"` : ":"}
+perl "${SE_DIR}/watch.pl" "${SE_DIR}/sessions.txt" "$app" "$(cat "${SV_DIR}/t0.txt")" ${seconds} ${mode === "kill" ? "0.02" : "0.5"} ${mode} ${at} > "${SE_DIR}/watch-${tag}.txt"
+awk '{ printf "w_%d=%s\\n", NR, $0 } END { printf "w_count=%d\\n", NR }' "${SE_DIR}/watch-${tag}.txt"
+echo "marker=se-watch-${tag}"
+`;
+}
+
+/** Write each session's daemon-held text to `history-<tag>-<label>.txt` with the session's own zmx copy, or the current copy where no record names one. */
+export function historyScript(label: string, tag: string): string {
+	need(LABEL.test(label), "label");
+	need(LABEL.test(tag), "tag");
+	return `set -e
+${lineOf(label)}
+Z="$HOME/${ZMX_STATE}"
+B=$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)
+echo "history_client=$(basename "$B" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
+F="${SE_DIR}/history-${tag}-${label}.txt"
+if [ -x "$B" ] && [ -S "$Z/$uuid" ] && kill -0 "$daemon" 2> /dev/null; then
+  env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$B" history "$uuid" 2> /dev/null < /dev/null | cat > "$F" || true
+else : > "$F"; fi
+echo "history_bytes=$(stat -f %z "$F")"
+echo "marker=se-history-${tag}-${label}"
+`;
+}
+
+/** The session-case folder and the app's unified-log lines, as a gzipped tar on standard output, for local scratch only. */
+export function collectSessionsScript(): string {
+	return `set -e
+log show --style syslog --info --start "$(date -r "$(cat "${SV_DIR}/t0.txt")" "+%Y-%m-%d %H:%M:%S")" --predicate 'process == "yen" OR subsystem BEGINSWITH "com.yenchat"' > "${SE_DIR}/app-log.txt" 2> /dev/null || true
+cp "${SV_DIR}/t0.txt" "${SE_DIR}/t0.txt"
+cp -R "$HOME/${ZMX_STATE}/logs" "${SE_DIR}/zmx-logs" 2> /dev/null || true
+tar -czf - -C "${RUN_DIR}" se
+`;
+}
+
+// ---- the AppleScript of a pane ----
+
+const UUID_RE = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/;
+
+const tell = (body: string) => `with timeout of 12 seconds
+tell application "${APP_PATH}"
+${body}
+end tell
+end timeout`;
+
+/** One line per window: `tab <pane id> ... tab <pane id> ...`. */
+const LAYOUT = tell(`set out to ""
+repeat with w in windows
+repeat with t in tabs of w
+set out to out & "tab "
+repeat with s in terminals of t
+set out to out & (id of s) & " "
+end repeat
+end repeat
+set out to out & linefeed
+end repeat
+return out`);
+
+/** The program of the explicit-command pane: it says who it is and stays. */
+const EPHEMERAL_SH = `echo "$$ \${ZMX_SESSION:-none} \${YEN_SURFACE_ID:-none}" > "${SE_DIR}/ephemeral.txt"
+while :; do sleep 1; done`;
+
+/** Write the AppleScript that lists the app's panes and the explicit command's program. */
+export function scriptFilesScript(): string {
+	return `set -e
+${write(`${SE_DIR}/layout.applescript`, LAYOUT, "YEN_AS")}
+${write(`${SE_DIR}/ephemeral.sh`, EPHEMERAL_SH, "YEN_SH")}
+echo "marker=se-scripts"
+`;
+}
+
+/** Write the AppleScript that splits one pane, named by its UUID, into a pane in `work/<label>`. */
+export function splitFileScript(
+	label: string,
+	from: string,
+	direction: "right" | "down",
+): string {
+	need(LABEL.test(label), "label");
+	need(UUID_RE.test(from), "pane id");
+	need(direction === "right" || direction === "down", "direction");
+	const body = `split terminal id "${from}" direction ${direction} with configuration {initial working directory:"${SE_DIR}/work/${label}"}
+return "split"`;
+	return `set -e
+${write(`${SE_DIR}/split-${label}.applescript`, tell(body), "YEN_AS")}
+echo "marker=se-split-${label}"
+`;
+}
+
+/** Print whether a process has the app or a zmx among its ancestors. */
+const ANCESTORS_PL = String.raw`my ($pid, $app) = @ARGV; my (%pp, %c);
+open(my $p, "-|", "/bin/ps", "-axo", "pid=,ppid=,comm=") or die;
+while (<$p>) { next unless /^\s*(\d+)\s+(\d+)\s+(.*)$/; $pp{$1} = $2; $c{$1} = $3; }
+my ($under, $zmx) = ("no", "no"); my $q = $pp{$pid};
+for (1 .. 12) { last unless defined $q && $q > 1; $under = "yes" if $q == $app; $zmx = "yes" if $c{$q} =~ m{(^|/)zmx(-[0-9a-f]{16})?$}; $q = $pp{$q}; }
+print "eph_under_app=$under\neph_under_zmx=$zmx\n";`;
+
+/**
+ * The explicit-command window. `open` writes the AppleScript that opens it;
+ * the control opens the same window with a folder and no command. `live`
+ * finds its process and reads its session, its socket and its ancestors;
+ * `gone` reads whether that process outlived the app.
+ */
+export function ephemeralScript(
+	stage: "open" | "live" | "gone",
+	control: boolean,
+): string {
+	if (stage === "open") {
+		const config = control
+			? `{initial working directory:"${SE_DIR}/work/e"}`
+			: `{command:"/bin/sh ${SE_DIR}/ephemeral.sh"}`;
+		return `set -e
+${write(`${SE_DIR}/ephemeral.applescript`, tell(`«event GhstNWin» given «class GNwS»:${config}\nreturn "window"`), "YEN_AS")}
+echo "marker=se-ephemeral-open"
+`;
+	}
+	if (stage === "gone")
+		return `set -e
+read -r pid start < "${SE_DIR}/ephemeral-pid.txt"
+echo "eph_alive=$([ "$(ps -o lstart= -p "$pid" 2> /dev/null | tr -d ' ')" = "$start" ] && echo yes || echo no)"
+echo "marker=se-ephemeral-gone"
+`;
+	return `set -e
+${FIND_SHELL}
+F="${SE_DIR}/ephemeral.txt"
+i=0
+while [ ! -s "$F" ] && [ $i -lt 60 ]; do
+  s=$(find_shell e)
+  [ -z "$s" ] || echo "$s $(sed -n 's/^session=//p' "${SE_DIR}/p/$s/info.txt") $(sed -n 's/^surface=//p' "${SE_DIR}/p/$s/info.txt")" > "$F"
+  [ -s "$F" ] || sleep 0.25
+  i=$((i+1))
+done
+if [ -s "$F" ]; then
+  read -r pid session surface < "$F"
+  echo "$pid $(ps -o lstart= -p "$pid" | tr -d ' ')" > "${SE_DIR}/ephemeral-pid.txt"
+  echo "eph_found=yes"
+  echo "eph_session=$session"
+  echo "eph_surface=$surface"
+  echo "eph_socket=$([ -S "$HOME/${ZMX_STATE}/$surface" ] && echo socket || echo absent)"
+  perl -e '${ANCESTORS_PL}' "$pid" "$(cat "${SV_DIR}/app-pid.txt")"
+else echo "eph_found=no"; echo "0 none" > "${SE_DIR}/ephemeral-pid.txt"; fi
+echo "marker=se-ephemeral-live"
+`;
+}
+
+/** Count what the privacy daemon logged for Apple events since the first launch: requests, and prompts shown to a person. */
+export function appleEventsScript(): string {
+	return `set -e
+L="${SE_DIR}/tccd.txt"
+log show --style compact --info --start "$(date -r "$(cat "${SV_DIR}/t0.txt")" "+%Y-%m-%d %H:%M:%S")" --predicate 'process == "tccd"' > "$L" 2> /dev/null
+echo "ae_requests=$(grep -c kTCCServiceAppleEvents "$L" || true)"
+echo "ae_prompts=$(grep kTCCServiceAppleEvents "$L" | grep -c PROMPTING || true)"
+echo "marker=se-apple-events"
+`;
+}
+
+/** Copy every client record of the clone's sessions before a fault touches one. */
+export function backupRecordsScript(): string {
+	return `set -e
+mkdir -p "${SE_DIR}/backup"
+cp "$HOME/${ZMX_STATE}"/*.zmx "${SE_DIR}/backup/"
+echo "backup_files=$(ls "${SE_DIR}/backup" | wc -l | tr -d ' ')"
+echo "marker=se-backup"
+`;
+}
+
+/** Put one session's client record back as the app wrote it. */
+export function repairScript(label: string): string {
+	need(LABEL.test(label), "label");
+	return `set -e
+${lineOf(label)}
+R="$HOME/${ZMX_STATE}/$uuid.zmx"
+[ ! -e "$R" ] || chmod 600 "$R"
+cp "${SE_DIR}/backup/$uuid.zmx" "$R"
+cmp "${SE_DIR}/backup/$uuid.zmx" "$R"
+echo "marker=se-repair-${label}"
+`;
+}

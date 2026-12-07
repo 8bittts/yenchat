@@ -1,0 +1,248 @@
+// The host side of the session-case scripts: step markers and collected files
+// become the observations a record keeps. A path, a user name or any screen
+// text outside the fixture never passes: each value is a number, a digest, a
+// UUID, a fixed word or a grammar match.
+
+import { SE_DIR } from "./guest-sessions";
+import type {
+	CounterLine,
+	Ephemeral,
+	Info,
+	Look,
+	PaneRecord,
+	SessionLook,
+} from "./guest-sessions-judge";
+import type { ProcessFact } from "./guest-survival";
+
+type Markers = Map<string, string>;
+
+const UUID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+const num = (v: string | undefined): number | null =>
+	v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
+const uuid = (v: string | undefined): string | null =>
+	v !== undefined && UUID.test(v) ? v : null;
+const digest = (v: string | undefined): string | null =>
+	v !== undefined && HEX64.test(v) ? v : null;
+const word = (v: string | undefined): string =>
+	v !== undefined && /^[A-Za-z0-9._-]{1,40}$/.test(v) ? v : "none";
+const named = (v: string | undefined): string | null =>
+	word(v) === "none" ? null : word(v);
+
+/** One opened pane; throws when its shell never reached a prompt. */
+export function paneRecord(label: string, kv: Markers): PaneRecord {
+	const set = digest(kv.get("set_digest"));
+	const pid = num(kv.get("set_pid"));
+	const daemon = num(kv.get("daemon_pid"));
+	if (kv.get("pane_found") !== "yes" || !set || !pid || !daemon)
+		throw new Error(`the pane ${label} reached no prompt`);
+	return {
+		label,
+		digest: set,
+		pid,
+		session: uuid(kv.get("set_session")),
+		daemon_pid: daemon,
+		nonce_type: word(kv.get("nonce_type")),
+	};
+}
+
+function proc(at: (k: string) => string | undefined, key: string): ProcessFact {
+	return {
+		pid: num(at(`${key}_pid`)),
+		alive: at(`${key}_alive`) === "yes",
+		start: num(at(`${key}_start`)),
+		name: named(at(`${key}_name`)),
+	};
+}
+
+function sessionLook(kv: Markers, pane: PaneRecord): SessionLook {
+	const at = (k: string) => kv.get(`${pane.label}.${k}`);
+	for (const k of ["shell_alive", "daemon_alive", "client_count", "socket"])
+		if (at(k) === undefined) throw new Error(`no ${pane.label}.${k} marker`);
+	const [n, t] = (at("counter_last") ?? "").split("|");
+	const tty = at("tty_path");
+	return {
+		shell: {
+			...proc(at, "shell"),
+			pid: pane.pid,
+			ppid: num(at("shell_ppid")),
+		},
+		daemon: proc(at, "daemon"),
+		client: {
+			count: Number(at("client_count")),
+			under_app: Number(at("clients_under_app")),
+			name: named(at("client_name")),
+		},
+		socket: word(at("socket")),
+		records: {
+			zmx: word(at("rec_zmx")),
+			owner: word(at("rec_owner")),
+			tty: word(at("rec_tty")),
+		},
+		zmx_copy: named(at("zmx_copy")),
+		owner: {
+			id: named(at("owner_id")) !== null,
+			path: (at("owner_path") ?? "none") !== "none",
+			pid: num(at("owner_pid")),
+		},
+		tty_path: tty && /^\/dev\/tty[a-z0-9]+$/.test(tty) ? tty : null,
+		trap: {
+			answered: at("trap_answered") === "yes",
+			digest: digest(at("trap_digest")),
+			pid: num(at("trap_pid")),
+			t: num(at("trap_t")),
+		},
+		counter: { n: num(n), t: num(t) },
+		t: Number(at("now_t")),
+	};
+}
+
+/** One sample step: the app, the folders and each recorded session. */
+export function lookOf(kv: Markers, panes: PaneRecord[]): Look {
+	const t = num(kv.get("sample_t"));
+	if (t === null) throw new Error("the sample printed no time");
+	return {
+		t,
+		app: {
+			pid: num(kv.get("app_pid")),
+			alive: kv.get("app_alive") === "yes",
+			start: num(kv.get("app_start")),
+			exe_sha256: digest(kv.get("app_exe_sha256")),
+		},
+		modes: {
+			dir: word(kv.get("dir_mode")),
+			logs: word(kv.get("logs_mode")),
+			bin: word(kv.get("bin_mode")),
+		},
+		sockets: Number(kv.get("sockets")),
+		crashes: {
+			ips: Number(kv.get("crash_ips")),
+			yencrash: Number(kv.get("crash_yencrash")),
+		},
+		sessions: Object.fromEntries(
+			panes.map((p) => [p.label, sessionLook(kv, p)]),
+		),
+	};
+}
+
+/** What the shell said of itself, or null when it did not answer. */
+export function answerInfo(kv: Markers): Info | null {
+	if (kv.get("asked") !== "yes") return null;
+	const at = (k: string) => kv.get(`out_${k}`) ?? "";
+	const [rows, cols] = at("size").split(" ").map(Number);
+	const pwd = at("pwd");
+	const tty = at("tty");
+	const folder = pwd.startsWith(`${SE_DIR}/work/`)
+		? pwd.slice(SE_DIR.length + 1)
+		: "other";
+	return {
+		folder: /^work\/[a-z0-9-]+$/.test(folder) ? folder : "other",
+		session: uuid(at("session")),
+		surface: uuid(at("surface")),
+		marker: word(at("marker")),
+		login: at("login") === "1",
+		interactive: at("interactive") === "1",
+		dash: at("dash") === "1",
+		tty: /^\/dev\/tty[a-z0-9]+$/.test(tty) ? tty : "none",
+		cols: cols ?? 0,
+		rows: rows ?? 0,
+	};
+}
+
+/** The replies' grammars over hex: `ESC [ ? 1049 ; <0-4> $ y`, and `ESC P > | <printable text> ESC \\`. */
+const REPLY = {
+	alt: /^1b5b3f313034393b3[0-4]2479$/,
+	xtversion: /^1b503e7c(?:[2-6][0-9a-f]|7[0-9a-e]){1,64}1b5c$/,
+};
+
+/** A reply as hex when it matches the query's grammar, else `none` or `unmatched`. */
+function replyOf(hex: string | undefined, grammar: RegExp): string {
+	if (hex === undefined || hex === "none") return "none";
+	return grammar.test(hex) ? hex : "unmatched";
+}
+
+/** The full-screen program's two replies, or null when the shell did not answer. */
+export function answerScreen(
+	kv: Markers,
+): { alt: string; xtversion: string } | null {
+	if (kv.get("asked") !== "yes") return null;
+	return {
+		alt: replyOf(kv.get("out_alt"), REPLY.alt),
+		xtversion: replyOf(kv.get("out_xtversion"), REPLY.xtversion),
+	};
+}
+
+/** The app's windows, tabs and panes, without the panes of `ignore`. */
+export function layoutOf(kv: Markers, ignore: string[] = []): string[][][] {
+	const out: string[][][] = [];
+	for (let i = 1; kv.has(`line_${i}`); i++) {
+		const tabs = (kv.get(`line_${i}`) ?? "")
+			.split("tab")
+			.map((t) => t.split(/\s+/).filter((id) => UUID.test(id)))
+			.map((t) => t.filter((id) => !ignore.includes(id)))
+			.filter((t) => t.length > 0);
+		if (tabs.length > 0) out.push(tabs);
+	}
+	return out;
+}
+
+const EVENT =
+	/^(?:[\d.]+ app [01]|[\d.]+ [a-z][a-z0-9-]* daemon=[01] client=\d+|killed [\d.]+ \d+ \d+|end [\d.]+)$/;
+
+/** The lines of one watch, in order; throws on a line the watch cannot print or on a watch that did not end. */
+export function eventsOf(kv: Markers): string[] {
+	const count = Number(kv.get("w_count"));
+	const out = Array.from(
+		{ length: count },
+		(_, i) => kv.get(`w_${i + 1}`) ?? "",
+	);
+	const bad = out.find((l) => !EVENT.test(l));
+	if (bad !== undefined) throw new Error("the watch printed an unknown line");
+	if (!out.at(-1)?.startsWith("end ")) throw new Error("the watch did not end");
+	return out;
+}
+
+/** The counter file as its first line and the centiseconds between lines. */
+export function counterLine(text: string, t0: number): CounterLine {
+	const lines = text
+		.split("\n")
+		.map((l) => l.match(/^(\d+) (\d+(?:\.\d+)?)$/))
+		.filter((m) => m !== null)
+		.map((m) => [Number(m[1]), Math.round((Number(m[2]) - t0) * 100)] as const);
+	const first = lines[0];
+	if (!first) return { n: 0, t: 0, ticks: "", breaks: 1 };
+	const steps = lines.slice(1).map(([n, t], i) => {
+		const [pn, pt] = lines[i] as readonly [number, number];
+		return { next: n === pn + 1, d: t - pt };
+	});
+	return {
+		n: first[0],
+		t: first[1] / 100,
+		ticks: steps.map((s) => s.d).join(" "),
+		breaks: steps.filter((s) => !s.next).length,
+	};
+}
+
+/** Each variable name with the digest of its normalized value, or `-`. */
+export function environmentOf(text: string): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const line of text.split("\n")) {
+		const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*) ([0-9a-f]{64}|-)$/);
+		if (m) out[m[1] as string] = m[2] as string;
+	}
+	return out;
+}
+
+/** The explicit-command pane while the app ran and after it ended. */
+export function ephemeralOf(live: Markers, gone: Markers): Ephemeral {
+	return {
+		found: live.get("eph_found") === "yes",
+		session: uuid(live.get("eph_session")),
+		surface: uuid(live.get("eph_surface")),
+		socket: word(live.get("eph_socket")),
+		under_app: live.get("eph_under_app") === "yes",
+		under_zmx: live.get("eph_under_zmx") === "yes",
+		alive_after_app: gone.get("eph_alive") !== "no",
+	};
+}
