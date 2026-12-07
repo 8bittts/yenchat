@@ -16,6 +16,8 @@
 //     [--baseline yen-ref-base] [--app reference | --app url:<https url> --sha256 <hex> --version <v>
 //      | --app file:<local dmg> --sha256 <hex> --version <v>] [--wait 60] [--control 45]
 //     [--config "key = value"]...
+//   bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe <name> --run-id <id> --work <scratch dir>
+//     --forbid <user>,<host> [--trace]
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -45,10 +47,9 @@ import {
 	validInstanceName,
 } from "./lib/guest-remote";
 import {
-	CLI_EXTRACTED_PROBES,
-	CLI_OVERLAY_PROBES,
+	CLI_PROBES,
 	captureScript,
-	cliOverlayScript,
+	cliExtractScript,
 	collectScript,
 	controlWaitScript,
 	fixtureScript,
@@ -619,7 +620,8 @@ function probe(forbid: string[]): void {
 	requireSafe(target, baseline);
 	requireSafe(target, clone);
 	const work = checkWorkDir(argValue("--work"));
-	const cli = CLI_OVERLAY_PROBES.has(name) ? checkoutCli() : null;
+	const cli = CLI_PROBES.has(name) ? checkoutCli() : null;
+	const trace = process.argv.includes("--trace");
 	const hostBefore = preflight(target, baseline, clone);
 	const { result, boot, after, steps } = executeIn(
 		target,
@@ -638,11 +640,7 @@ function probe(forbid: string[]): void {
 					target,
 					clone,
 					"cli",
-					cliOverlayScript(
-						cli.record.archive_sha256,
-						cli.record.files,
-						!CLI_EXTRACTED_PROBES.has(name),
-					),
+					cliExtractScript(cli.record.archive_sha256, cli.record.files),
 				);
 			}
 			const probed = step(
@@ -650,7 +648,7 @@ function probe(forbid: string[]): void {
 				target,
 				clone,
 				"probe",
-				probeScript(name, 20, cli !== null),
+				probeScript(name, 20, trace),
 			);
 			return {
 				user: id.get("user") ?? "",
@@ -666,6 +664,14 @@ function probe(forbid: string[]): void {
 		throw new Error(
 			`the probe command ran past ${PROBE_COMMAND_LIMIT_SECONDS} s; last traced steps: ${result.probed.get("probe_trace_tail") ?? "none"}`,
 		);
+	if (
+		cli &&
+		(result.probed.get("probe_exit") !== "0" ||
+			result.probed.get("probe_identity") !== "1")
+	)
+		throw new Error(
+			`the checkout's detect did not finish with a workspace identity: exit ${result.probed.get("probe_exit")}, identity lines ${result.probed.get("probe_identity")}`,
+		);
 	const seen = result.probed.get("installer_seen");
 	if (seen !== "yes" && seen !== "no")
 		throw new Error("the probe printed no installer result");
@@ -677,9 +683,7 @@ function probe(forbid: string[]): void {
 		},
 		boot,
 		cleanup: after,
-		...(cli
-			? { cli: { ...cli.record, over_bundle: !CLI_EXTRACTED_PROBES.has(name) } }
-			: {}),
+		...(cli ? { cli: cli.record } : {}),
 		command: PROBES[name],
 		evidence: "executed",
 		generator: "scripts/rebuild/28-guest-run.ts --probe",
@@ -692,7 +696,10 @@ function probe(forbid: string[]): void {
 				: null,
 		probe: name,
 		probe_exit: Number(result.probed.get("probe_exit")),
+		probe_exports: Number(result.probed.get("probe_exports")),
+		probe_identity: Number(result.probed.get("probe_identity")),
 		steps,
+		traced: trace,
 		watch_seconds: 20,
 	});
 	const findings = privateTokenFindings(record, {

@@ -264,7 +264,9 @@ echo "marker=launch"
 `;
 }
 
-const FIRST_PROMPT_DETECT = `"${APP_PATH}/Contents/Resources/bin/yen" ide detect --cached --format env`;
+const FIRST_PROMPT_DETECT = "ide detect --cached --format env";
+const INSTALLED_CLI = `"${APP_PATH}/Contents/Resources/bin/yen"`;
+const CHECKOUT_CLI = `"${RUN_DIR}/cli/yen-cli/bin/yen"`;
 const IN_HOME = `cd "$HOME"`;
 const IN_PROJECT = `mkdir -p "$HOME/probe-project" && : > "$HOME/probe-project/package.json" && cd "$HOME/probe-project"`;
 
@@ -273,42 +275,36 @@ const IN_PROJECT = `mkdir -p "$HOME/probe-project" && : > "$HOME/probe-project/p
  * running: a control, the bundled CLI as the shell integration calls it at
  * the first prompt (in the home folder, which has no project marker, and in
  * a folder with one), and the system python3 shim alone. The `-fixed` probes
- * run the same command after `cliOverlayScript` put the checkout's CLI over
- * the installed bundle's copy; `-fixed-extracted` runs the checkout's CLI
- * from the extracted archive and leaves the bundle untouched.
+ * run the same command with the checkout's CLI, which `cliExtractScript`
+ * unpacks beside the installed app; the installed bundle stays untouched,
+ * because a script in a modified bundle never started in the guest.
  */
 export const PROBES: Record<string, string> = {
 	control: "/usr/bin/true",
-	"ide-detect": `${IN_HOME} && ${FIRST_PROMPT_DETECT}`,
-	"ide-detect-project": `${IN_PROJECT} && ${FIRST_PROMPT_DETECT}`,
-	"ide-detect-fixed": `${IN_HOME} && ${FIRST_PROMPT_DETECT}`,
-	"ide-detect-fixed-project": `${IN_PROJECT} && ${FIRST_PROMPT_DETECT}`,
-	"ide-detect-fixed-extracted": `${IN_HOME} && "${RUN_DIR}/cli/yen-cli/bin/yen" ide detect --cached --format env`,
+	"ide-detect": `${IN_HOME} && ${INSTALLED_CLI} ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-project": `${IN_PROJECT} && ${INSTALLED_CLI} ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-fixed": `${IN_HOME} && ${CHECKOUT_CLI} ${FIRST_PROMPT_DETECT}`,
+	"ide-detect-fixed-project": `${IN_PROJECT} && ${CHECKOUT_CLI} ${FIRST_PROMPT_DETECT}`,
 	python3: "/usr/bin/python3 -c 0",
 };
 
 /** The probes that run the checkout's CLI instead of the installed one. */
-export const CLI_OVERLAY_PROBES = new Set([
+export const CLI_PROBES = new Set([
 	"ide-detect-fixed",
 	"ide-detect-fixed-project",
-	"ide-detect-fixed-extracted",
 ]);
-
-/** The overlay probes that leave the installed bundle untouched and run the extracted archive. */
-export const CLI_EXTRACTED_PROBES = new Set(["ide-detect-fixed-extracted"]);
 
 /** The longest a probe command may run before the probe fails. */
 export const PROBE_COMMAND_LIMIT_SECONDS = 120;
 
 /**
- * Put the pushed CLI archive (`cli.tgz`, the checkout's `yen-cli/bin/yen`,
- * `lib` and `commands`) over the installed bundle's copy, after checking the
- * archive's digest, and prove the bundle now holds the checkout's files.
+ * Unpack the pushed CLI archive (`cli.tgz`: the checkout's `yen-cli/bin/yen`,
+ * `lib` and `commands`) after checking its digest, prove every unpacked file
+ * by digest, and prove the installed bundle still verifies.
  */
-export function cliOverlayScript(
+export function cliExtractScript(
 	archiveSha256: string,
 	fileSha256: Record<string, string>,
-	overBundle = true,
 ): string {
 	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
 		throw new Error("bad CLI archive digest");
@@ -326,20 +322,13 @@ test "$(shasum -a 256 "${RUN_DIR}/cli.tgz" | cut -d' ' -f1)" = "${archiveSha256}
 echo "cli_archive=verified"
 mkdir "${RUN_DIR}/cli"
 tar -xzf "${RUN_DIR}/cli.tgz" -C "${RUN_DIR}/cli"
-${
-	overBundle
-		? `R="${APP_PATH}/Contents/Resources"
+R="${RUN_DIR}/cli/yen-cli"
 test -x "$R/bin/yen"
-test -f "$R/lib/ide/common.sh"
-ditto "${RUN_DIR}/cli/yen-cli/lib" "$R/lib"
-ditto "${RUN_DIR}/cli/yen-cli/commands" "$R/commands"
-cp "${RUN_DIR}/cli/yen-cli/bin/yen" "$R/bin/yen"`
-		: `R="${RUN_DIR}/cli/yen-cli"`
-}
 ${checks.join("\n")}
-echo "cli_over_bundle=${overBundle ? "yes" : "no"}"
 echo "cli_files_checked=${entries.length}"
-echo "cli_archive_files=$(find "${RUN_DIR}/cli/yen-cli" -type f | wc -l | tr -d ' ')"
+echo "cli_archive_files=$(find "$R" -type f | wc -l | tr -d ' ')"
+codesign --verify --deep --strict "${APP_PATH}"
+echo "installed_codesign=verified"
 echo "marker=cli"
 `;
 }
@@ -347,8 +336,9 @@ echo "marker=cli"
 /**
  * Run one probe command in the guest user's home, stopped by SIGALRM after
  * PROBE_COMMAND_LIMIT_SECONDS, and watch for the developer-tools install dialog
- * for `watchSeconds`; prints whether it appeared. With `trace`, bash traces
- * the command and the probe prints the function and line of the last steps.
+ * for `watchSeconds`; prints whether it appeared. With `trace`, every bash
+ * script the command starts traces itself through BASH_ENV, and the probe
+ * prints the function and line of the last traced steps.
  */
 export function probeScript(
 	probe: string,
@@ -367,8 +357,18 @@ if pgrep -f "$installer" > /dev/null; then echo "installer_before=yes"; exit 1; 
 echo "installer_before=no"
 t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
 set +e
-perl -e '${trace ? '$ENV{SHELLOPTS}="xtrace"; $ENV{PS4}=q{+${FUNCNAME[0]:-main}:${LINENO}: }; ' : ""}alarm shift; exec "/bin/sh", "-c", shift' ${PROBE_COMMAND_LIMIT_SECONDS} '${command}' > /dev/null 2> "${RUN_DIR}/probe-stderr.txt"
+${
+	trace
+		? `cat > "${RUN_DIR}/trace-env.sh" <<'TRACE'
+PS4='+\${FUNCNAME[0]:-main}:\${LINENO}: '
+set -x
+TRACE
+`
+		: ""
+}perl -e '${trace ? `$ENV{BASH_ENV}="${RUN_DIR}/trace-env.sh"; ` : ""}alarm shift; exec "/bin/sh", "-c", shift' ${PROBE_COMMAND_LIMIT_SECONDS} '${command}' > "${RUN_DIR}/probe-stdout.txt" 2> "${RUN_DIR}/probe-stderr.txt"
 echo "probe_exit=$?"
+echo "probe_exports=$(grep -c '^export YEN_PROJECT_' "${RUN_DIR}/probe-stdout.txt" || true)"
+echo "probe_identity=$(grep -c "^export YEN_PROJECT_WORKSPACE_IDENTITY='local://" "${RUN_DIR}/probe-stdout.txt" || true)"
 echo "probe_stderr_lines=$(wc -l < "${RUN_DIR}/probe-stderr.txt" | tr -d ' ')"
 echo "probe_trace_tail=$(grep -o '^+*[A-Za-z0-9_]*:[0-9]*' "${RUN_DIR}/probe-stderr.txt" | tail -8 | tr '\n' ';')"
 set -e
