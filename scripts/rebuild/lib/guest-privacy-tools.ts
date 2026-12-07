@@ -7,28 +7,30 @@
 /**
  * Follow one process and every process it starts, by PID, parent PID and
  * start time, and sample their sockets with one `lsof` call per interval.
- * A process joins the tree when its parent is in the tree, and stays in it
- * after its parent ends. A sample counts only when `lsof` listed an open file
+ * A process joins the tree when its parent is in the tree, or when its
+ * executable lies in one of the app's own folders (a session daemon detaches
+ * from its parent between two polls), and stays in it after its parent ends. A sample counts only when `lsof` listed an open file
  * of the root process; a process whose files `lsof` never listed is printed
  * as not sampled. A listener is a TCP socket in LISTEN or a UDP socket with a
  * local port and no remote end.
  * Arguments: root pid, seconds, sample interval, output prefix, file of
- * `<class> <address>` lines. `<prefix>.tree` gets `pid<TAB>start<TAB>name`.
+ * `<class> <address>` lines, then the app's own folders. `<prefix>.tree` gets `pid<TAB>start<TAB>name`.
  */
 export const TRACK_PL = String.raw`use strict; use warnings; use Time::HiRes qw(time sleep);
 $ENV{LC_ALL} = "C";
-my ($root, $seconds, $every, $prefix, $classes) = @ARGV;
+my ($root, $seconds, $every, $prefix, $classes, @own) = @ARGV;
 my %class;
 if (open(my $c, "<", $classes)) { while (<$c>) { $class{$2} = $1 if /^(\S+)\s+(\S+)$/; } }
 my (%live, @all);
 sub base { my $c = shift; $c =~ s{^.*/}{}; $c =~ s/^-//; return $c; }
+sub own { my $c = shift; return scalar grep { index($c, $_) == 0 } @own; }
 sub owner { my $u = shift; return $u == $< ? "self" : $u == 0 ? "root" : "other"; }
 sub poll {
   open(my $p, "-|", "/bin/ps", "-axww", "-o", "pid=,ppid=,uid=,lstart=,comm=") or die "ps\n";
   my %now;
   while (<$p>) {
     next unless /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+?)\s*$/;
-    $now{$1} = { pid => $1, ppid => $2, uid => $3, start => $4, name => base($5) };
+    $now{$1} = { pid => $1, ppid => $2, uid => $3, start => $4, name => base($5), own => own($5) };
   }
   close $p;
   for my $pid (keys %live) {
@@ -39,7 +41,7 @@ sub poll {
   while ($more) {
     $more = 0;
     for my $pid (keys %now) {
-      next if $live{$pid} || $pid == $$ || !($live{$now{$pid}{ppid}});
+      next if $live{$pid} || $pid == $$ || !($live{$now{$pid}{ppid}} || $now{$pid}{own});
       $live{$pid} = { %{$now{$pid}}, sampled => 0 }; push @all, $live{$pid}; $more = 1;
     }
   }
@@ -62,7 +64,7 @@ sub file {
     my ($h, $port) = $n =~ /^(.*):([^:]+)$/ or return;
     $listen{"$who|$proto|" . scope($h)} = 1 if ($proto eq "TCP" && $st eq "LISTEN") || ($proto eq "UDP" && $port ne "*");
   } elsif ($t eq "unix" && $n =~ m{^/}) {
-    $n =~ s/^\Q$ENV{HOME}\E/HOME/; $n =~ s{ type=.*$}{}; $unix{"$who|$n"} = 1;
+    $n =~ s/^\Q$ENV{HOME}\E/HOME/; $n =~ s{^(/private)?\Q$ENV{DARWIN}\E}{DARWIN} if $ENV{DARWIN}; $n =~ s{ type=.*$}{}; $unix{"$who|$n"} = 1;
   }
 }
 sub sample {
@@ -135,7 +137,8 @@ print "left_count=$i\n";`;
  * and group class, whether another local user (a member of `staff`) may read
  * or write it through every folder above it, and whether an access list
  * allows anything. The paths are those with yen, zmx or sentry in them and
- * the parents the app creates. Argument: marker file.
+ * the parents the app creates. The user's document folders and the parts of
+ * Library the app has no folder in are not opened. Argument: marker file.
  */
 export const FILES_PL = String.raw`use strict; use warnings; use File::Find; use File::Basename;
 my $marker = shift @ARGV; my $home = $ENV{HOME};
@@ -165,7 +168,10 @@ for my $r ([$home, "HOME"], [$ENV{YEN_TMP_ROOT} // "/private/tmp", "TMP"], [$dar
   find({ no_chdir => 1, wanted => sub {
     my @s = lstat($_) or return; my $rel = substr($_, length($dir));
     return if $rel eq "" || $rel =~ m{/com\.apple\.metal};
-    return unless $rel =~ /yen|zmx|sentry/i || $rel =~ m{^/\.(local|local/state|cache)$};
+    if ($name eq "HOME" && ($rel =~ m{^/(Desktop|Documents|Downloads|Movies|Music|Pictures|Public|\.Trash)$}
+      || $rel =~ m{^/Library/(?!(Application Support|Caches|HTTPStorages|Logs|Preferences|Saved Application State|WebKit)(/|$))}
+      || $rel =~ m{^/Library/(Application Support|Caches)/(?!.*(yen|sentry))}i)) { $File::Find::prune = 1; return; }
+    return unless $rel =~ /yen|zmx|sentry/i || $rel =~ m{^/\.(local|local/state|cache|config)$};
     show($_, $name . $rel) if $s[9] >= $since || $s[10] >= $since;
   } }, $dir);
 }

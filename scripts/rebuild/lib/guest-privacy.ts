@@ -173,6 +173,12 @@ precmd_functions+=(_yen_pv_start)
 `;
 }
 
+/** Add the current addresses of the two known hosts to the sampler's classes; they stay in the clone. */
+const RESOLVE = `{ dscacheutil -q host -a name ${UPDATE_HOST} | sed -n 's/^ip.*_address: /update-host /p'; dscacheutil -q host -a name ${PROBE_HOST} | sed -n 's/^ip.*_address: /apple /p'; } >> "${PV_DIR}/classes.txt"`;
+
+/** The folders only this app's processes run from. */
+const OWN = `"${APP_PATH}/" "$HOME/.local/state/yen/"`;
+
 /** Install the programs, the checkout's CLI wrapper and the pane fragment, and resolve the update host for the sampler's classes. */
 export function toolsScript(): string {
 	return `set -e
@@ -191,8 +197,8 @@ chmod 755 "${PV_DIR}/clibin/yen"
 printf '%s\\n' 'export YEN_BIN_DIR="${PV_DIR}/clibin"' >> "$HOME/.zshrc"
 cat >> "$HOME/.zshrc" <<'YEN_RC'
 ${privacyRcFragment()}YEN_RC
-for h in ${UPDATE_HOST}; do dscacheutil -q host -a name "$h" | sed -n 's/^ip.*_address: /update-host /p;s/^ip_address: /update-host /p'; done | sort -u > "${PV_DIR}/classes.txt"
-dscacheutil -q host -a name ${PROBE_HOST} | sed -n 's/^ip.*_address: /apple /p;s/^ip_address: /apple /p' | sort -u >> "${PV_DIR}/classes.txt"
+: > "${PV_DIR}/classes.txt"
+${RESOLVE}
 echo "update_addresses=$(grep -c '^update-host ' "${PV_DIR}/classes.txt" || true)"
 echo "apple_addresses=$(grep -c '^apple ' "${PV_DIR}/classes.txt" || true)"
 for f in track left files control load; do perl -c "${PV_DIR}/$f.pl" 2> /dev/null; done
@@ -230,7 +236,7 @@ type LaunchKind = keyof typeof LAUNCH_PREFS;
 const kindOf = (id: string): LaunchKind =>
 	CYCLE_IDS.includes(id) ? "cycle" : (id as LaunchId);
 
-/** Remove the state of earlier launches in this clone and write the launch's preferences. */
+/** Remove the state of earlier launches in this clone and write the launch's preferences. The cycles take one reset, before the first, so what each one leaves adds up. */
 export function resetScript(app: App, id: string): string {
 	needApp(app);
 	const prefs = LAUNCH_PREFS[kindOf(id)];
@@ -258,8 +264,14 @@ const CRASHES = `crashes() { find "$HOME/.local/state/yen/crash" -type f 2> /dev
 ips() { find "$HOME/Library/Logs/DiagnosticReports" -type f 2> /dev/null | wc -l | tr -d ' '; }
 installers() { pgrep -f 'Install Command Line Developer Tools' | wc -l | tr -d ' '; }`;
 
+/** A file another user can read, made beside the snapshot: one that misses it proves nothing. */
+const FILE_CONTROL = "/private/tmp/yen-pv-control";
+export const FILE_CONTROL_PATH = "TMP/yen-pv-control";
+
 /** While the app still runs: the file snapshot, then the detect step of the recorded pane shell. */
-const SNAPSHOT = `perl "${PV_DIR}/files.pl" "$O.marker"
+const SNAPSHOT = `test ! -e "${FILE_CONTROL}"; (umask 022; : > "${FILE_CONTROL}")
+perl "${PV_DIR}/files.pl" "$O.marker"
+/bin/rm "${FILE_CONTROL}"
 spid=$(awk -v l="$label" '$1 == l { print $2; exit }' "${PV_DIR}/prompts.txt")
 if [ -n "$spid" ] && ps -o comm= -p "$spid" | grep -q zsh; then
   : > "${PV_DIR}/detect.txt"
@@ -295,6 +307,8 @@ O="${PV_DIR}/out/${app}-${id}"; label="${app}-${id}"
 echo "$label" > "${PV_DIR}/label"
 ${cycle ? `: > "${PV_DIR}/load"` : `test ! -e "${PV_DIR}/load" || /bin/rm "${PV_DIR}/load"`}
 : > "$O.marker"; sleep 1
+${id === "offline" ? "" : RESOLVE}
+echo "own_before=$(ps -axww -o comm= | grep -c -e "^${APP_PATH}/" -e "^$HOME/.local/state/yen/" || true)"
 c0=$(crashes); i0=$(ips); d0=$(installers)
 echo "exe_sha256=$(shasum -a 256 "${APP_EXE}" | cut -d' ' -f1)"
 t0=$(${NOW})
@@ -305,7 +319,7 @@ if [ -z "$pid" ]; then echo "pid_found=no"; else
 echo "pid_found=yes"
 echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
 echo "from_installed=$( [ "$(ps -o comm= -p "$pid")" = "${APP_EXE}" ] && echo yes || echo no)"
-perl "${PV_DIR}/track.pl" "$pid" ${seconds} ${SAMPLE_EVERY_SECONDS} "$O" "${PV_DIR}/classes.txt"
+perl "${PV_DIR}/track.pl" "$pid" ${seconds} ${SAMPLE_EVERY_SECONDS} "$O" "${PV_DIR}/classes.txt" ${OWN}
 watched=$(${NOW})
 echo "rss_kib=$(ps -o rss= -p "$pid" | tr -d ' ' || true)"
 awk -v l="$label" -v t="$t0" '$1 == l && !n++ { printf "prompt_seconds=%.1f\\n", $3 - t } END { print "prompts=" n + 0 }' "${PV_DIR}/prompts.txt" 2> /dev/null || echo "prompts=0"
@@ -502,6 +516,8 @@ export interface Watch {
 }
 
 export interface Launch extends Watch {
+	/** The app's processes that already ran before the launch. */
+	own_before: number;
 	pid_found: boolean;
 	exe_sha256: string;
 	from_installed: boolean;
@@ -643,6 +659,7 @@ export function launchOf(kv: KV): Launch {
 	const prompt = kv.get("prompt_seconds");
 	return {
 		...(found ? watchOf(kv) : NO_WATCH),
+		own_before: integer(kv, "own_before"),
 		pid_found: found,
 		exe_sha256: kv.get("exe_sha256") ?? "",
 		from_installed: kv.get("from_installed") === "yes",
@@ -696,6 +713,18 @@ export function filesOf(kv: KV): FileFact[] {
 	return [...by.values()].sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
+/** The snapshot without the run's own control file, and that file. */
+export function snapshotOf(kv: KV): {
+	files: FileFact[];
+	control: FileFact | null;
+} {
+	const all = filesOf(kv);
+	return {
+		files: all.filter((f) => f.path !== FILE_CONTROL_PATH),
+		control: all.find((f) => f.path === FILE_CONTROL_PATH) ?? null,
+	};
+}
+
 function weakest(a: FileFact, b: FileFact): FileFact {
 	const mode = (parseInt(a.mode, 8) | parseInt(b.mode, 8)).toString(8);
 	return {
@@ -711,12 +740,12 @@ function weakest(a: FileFact, b: FileFact): FileFact {
 
 export function detectOf(kv: KV): DetectFacts | null {
 	if (kv.get("detect_done") !== "yes") return null;
-	const text = (k: string) => generalPath(kv.get(`detect_${k}`) ?? "");
+	const text = (k: string) => kv.get(`detect_${k}`) ?? "";
 	return {
-		first_name: text("first_name"),
+		first_name: generalPath(text("first_name")),
 		first_folder: text("first_folder"),
 		first_mode: text("first_mode"),
-		second_name: text("second_name"),
+		second_name: generalPath(text("second_name")),
 		second_mode: text("second_mode"),
 	};
 }

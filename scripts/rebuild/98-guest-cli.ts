@@ -229,7 +229,7 @@ interface Plan {
 	launches: string[];
 }
 
-function stageBoth(
+export function stageBoth(
 	steps: Step[],
 	ctx: Context,
 	built: ReturnType<typeof builtFromTar>,

@@ -1929,6 +1929,39 @@
 			"id_prefix": "GCL",
 			"kind": "record",
 			"name": "guest-cli"
+		},
+		{
+			"description": "One row per watched launch, restart-cycle set, file set and SSH host-key case of the privacy and reliability runs in the guest, and app (scripts/rebuild/12-guest-privacy.ts).",
+			"enums": {
+				"agrees": [
+					"no",
+					"yes"
+				],
+				"app": [
+					"candidate",
+					"release"
+				],
+				"kind": [
+					"cycles",
+					"files",
+					"launch",
+					"ssh"
+				]
+			},
+			"fields": [
+				"agrees",
+				"app",
+				"cause",
+				"detail",
+				"kind",
+				"record",
+				"result",
+				"subject"
+			],
+			"file": "rows/guest-privacy.jsonl",
+			"id_prefix": "GPV",
+			"kind": "record",
+			"name": "guest-privacy"
 		}
 	]
 }
