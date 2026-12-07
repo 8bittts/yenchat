@@ -1,6 +1,7 @@
 // Probes for the runtime budgets (scripts/rebuild/83-budget-runtime.ts).
 // It reads window bounds and process facts only, never titles or pixels, and
-// sends Apple Events only to the app at the given path. It posts no key or
+// sends only the AppleScript text 83-budget-runtime.ts builds and lints for
+// the recorded copy (`_docs/16-rebuild.md` → Run guards). It posts no key or
 // mouse event to the desktop.
 //
 // window <app path> <timeout ms>
@@ -8,9 +9,10 @@
 //   least 200 by 100 points belongs to a process whose executable lies inside
 //   the app path. Prints: pid=<n> window_us=<t> start_us=<t> w=<n> h=<n>
 //   (wall-clock microseconds; start_us is the kernel's process start time).
-// keys <app path> <count> <interval ms>
-//   Sends `send key "a"` to terminal 1 of window 1 with one compiled
-//   NSAppleScript, count times. Prints one line per key:
+// keys <script text> <count> <interval ms>
+//   Compiles the script text once (83 passes `tell application "<copy>" to if
+//   it is running then send key "a" to terminal 1 of window 1`, which passed
+//   the run-guard lint) and runs it count times. Prints one line per key:
 //   <index> <send_us> <reply_us> <ok|error>
 import AppKit
 import CoreGraphics
@@ -63,9 +65,7 @@ func waitWindow(app: String, timeoutMs: Int) -> Int32 {
     return 1
 }
 
-func sendKeys(app: String, count: Int, intervalMs: Int) -> Int32 {
-    let escaped = app.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-    let source = "tell application \"\(escaped)\" to send key \"a\" to terminal 1 of window 1"
+func sendKeys(source: String, count: Int, intervalMs: Int) -> Int32 {
     guard let script = NSAppleScript(source: source) else { print("compile-failed"); return 1 }
     var error: NSDictionary?
     guard script.compileAndReturnError(&error) else { print("compile-failed \(error ?? [:])"); return 1 }
@@ -87,8 +87,8 @@ switch args.count > 1 ? args[1] : "" {
 case "window" where args.count == 4:
     exit(waitWindow(app: args[2], timeoutMs: Int(args[3]) ?? 30000))
 case "keys" where args.count == 5:
-    exit(sendKeys(app: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
+    exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
 default:
-    FileHandle.standardError.write("usage: budget-probe window <app> <timeout ms> | keys <app> <count> <interval ms>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: budget-probe window <app> <timeout ms> | keys <script text> <count> <interval ms>\n".data(using: .utf8)!)
     exit(2)
 }

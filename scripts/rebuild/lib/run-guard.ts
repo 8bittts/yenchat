@@ -6,13 +6,22 @@
 // report without a passing `afterRun`.
 
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
+import { fixtureEnvironment, sharedMacTemplate } from "./isolated-launch";
 import {
 	type LeftoverReport,
 	leftovers,
 	type StartedPid,
 } from "./run-guard-leftover";
 import {
+	configWithRequiredKeys,
 	type PlanRequirements,
 	planProblems,
 	planRequirements,
@@ -80,6 +89,47 @@ export interface BeforeOptions {
 	classDirs?: Record<CanaryClass, string> | undefined;
 	/** Seconds the operator roots must stay unchanged before the run starts. */
 	quietSeconds?: number | undefined;
+}
+
+/**
+ * The plan of a shared-Mac run of one app copy on one fixture home, with every
+ * redirect of the isolation record. It adds each config key the record
+ * requires, such as `auto-update = off`, to the fixture config, which it
+ * creates when absent.
+ */
+export function singleBackendPlan(
+	root: string,
+	name: string,
+	bundle: string,
+	fixtureHome: string,
+	operatorHome: string,
+): RunPlan {
+	const env = fixtureEnvironment(sharedMacTemplate(root), fixtureHome);
+	const config = env.YEN_CONFIG_PATH;
+	const sessions = env.YEN_SESSIONS_DIR;
+	if (!config || !sessions)
+		throw new Error("the shared-Mac list names no config or session folder");
+	mkdirSync(dirname(config), { recursive: true });
+	const text = existsSync(config) ? readFileSync(config, "utf8") : "";
+	const keys = planRequirements(root, "shared_mac").configKeys;
+	writeFileSync(config, configWithRequiredKeys(text, keys));
+	return {
+		host: "shared_mac",
+		operator_home: operatorHome,
+		backends: [
+			{
+				name,
+				bundle,
+				fixture_home: fixtureHome,
+				config,
+				session_dir: sessions,
+				ptys: [],
+				session_sockets: [],
+				provider_logs: [],
+				env,
+			},
+		],
+	};
 }
 
 /** The control copy's path: a sibling of the fixture home, never inside it. */

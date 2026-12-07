@@ -63,6 +63,27 @@ import {
 	snapshotDigest,
 	snapshotOperatorState,
 } from "./lib/operator-state";
+import {
+	type AfterReport,
+	afterReceipt,
+	beforeReceipt,
+	beforeRun,
+	type GuardSession,
+	afterRun as guardAfterRun,
+	recordStarted,
+	singleBackendPlan,
+} from "./lib/run-guard";
+import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
+import {
+	appCommandScript,
+	jxaQuitScript,
+	type ScriptTarget,
+} from "./lib/run-guard-script";
+import {
+	guardTarget,
+	recordTarget,
+	type TargetIdentity,
+} from "./lib/run-guard-target";
 
 const SCRIPT = "scripts/rebuild/83-budget-runtime.ts";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
@@ -122,6 +143,16 @@ interface Ctx {
 	probe: string;
 	backup: string;
 	domainExisted: boolean;
+}
+
+/** The verify copy is never the release identity, so a shared Mac is assumed. */
+const TARGET_OPTIONS = { sharedMac: true };
+
+/** One run's guard session and the copy it started, once recorded. */
+interface RunState {
+	session: GuardSession;
+	pid: number;
+	target: TargetIdentity | null;
 }
 
 // ---------------------------------------------------------------- verify copy
@@ -305,7 +336,7 @@ auto-update = off
 const FIXTURE_HOME = /^\/tmp\/yp1-[^/]+$/;
 
 /** Extra variables a launch may add: the workload's own, and fixture overrides inside the home. */
-const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_P1_RUN)$/;
+const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_P1_RUN|YEN_RUN_GUARD_TOKEN)$/;
 
 /**
  * The `open --env` arguments of a launch, without launching. Every variable of
@@ -344,7 +375,9 @@ function writeRuntimeConfig(template: Record<string, string>, home: string) {
 	writeFileSync(path, RUNTIME_CONFIG);
 }
 
+/** Launch the copy; needs the session `beforeRun` returned. */
 function launch(
+	session: GuardSession,
 	ctx: Ctx,
 	fixture: Fixture,
 	token: string,
@@ -352,7 +385,6 @@ function launch(
 	runDir: string,
 ): void {
 	const template = sharedMacTemplate(REPO_ROOT);
-	writeRuntimeConfig(template, fixture.home);
 	mustRun("/usr/bin/env", [
 		"-i",
 		...CLEAN_ENV,
@@ -367,6 +399,7 @@ function launch(
 			BUD_SCROLL_REPEAT: String(repeat),
 			BUD_KEYS: String(KEYS),
 			YEN_P1_RUN: token,
+			[TOKEN_VARIABLE]: session.token,
 		}),
 		"--stdout",
 		join(runDir, "app-stdout.log"),
@@ -469,15 +502,49 @@ function keyLatencies(
 	return { latencies, roundTrips };
 }
 
+function scriptTarget(target: TargetIdentity): ScriptTarget {
+	return { pid: target.pid, bundle: target.bundle };
+}
+
+/**
+ * The key sender's AppleScript: the copy's path, guarded by `if it is
+ * running then`, through the run-guard lint (`_docs/16-rebuild.md` → Run
+ * guards).
+ */
+export function keyScript(target: ScriptTarget): string {
+	return appCommandScript(target, 'send key "a" to terminal 1 of window 1');
+}
+
+/** The target guard's refusal, or null when the pid is still the recorded copy. */
+function refusal(state: RunState, app: string): string | null {
+	if (!state.target) return "no recorded target";
+	try {
+		guardTarget(state.target, app, TARGET_OPTIONS);
+		return null;
+	} catch (error) {
+		return (error as Error).message;
+	}
+}
+
 /**
  * Quit the copy this run started, addressed by its process identifier: another
  * session may run a copy with the same bundle identifier, and an address by
- * path or identifier could reach it (`_docs/05-infrastructure.md`).
+ * path or identifier could reach it (`_docs/05-infrastructure.md`). The quit
+ * and the signal each pass the target guard first.
  */
-function stopCopy(pid: number): string {
-	if (!Number.isInteger(pid) || pid <= 1) throw new Error(`no recorded pid`);
-	run("osascript", ["-l", "JavaScript", "-e", `Application(${pid}).quit()`]);
+function stopCopy(state: RunState, app: string): string {
+	const pid = state.pid;
+	const first = refusal(state, app);
+	if (first || !state.target) return `refused: ${first}`;
+	run("osascript", [
+		"-l",
+		"JavaScript",
+		"-e",
+		jxaQuitScript(scriptTarget(state.target)),
+	]);
 	if (waitFor(() => !alive(pid), 20000)) return "apple-event-quit-by-pid";
+	const second = refusal(state, app);
+	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
 	if (waitFor(() => !alive(pid), 10000)) return "sigterm";
 	return "still-running";
@@ -508,6 +575,7 @@ interface Observed {
 
 async function observe(
 	ctx: Ctx,
+	state: RunState,
 	fixture: Fixture,
 	runDir: string,
 	repeat: number,
@@ -520,8 +588,11 @@ async function observe(
 		? startSampler(runDir, "launch-scroll")
 		: null;
 	const openMs = nowMs();
-	launch(ctx, fixture, token, repeat, runDir);
+	launch(state.session, ctx, fixture, token, repeat, runDir);
 	const pid = pidForToken(token);
+	state.pid = pid;
+	recordStarted(state.session, pid);
+	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
 	await settle(probe.child, 30000);
 	const win = windowFields(probe.output());
 	if (Number(win.pid) !== pid)
@@ -533,9 +604,12 @@ async function observe(
 	const launchScroll = sampler?.stop() ?? null;
 	const keysSampler = sample ? startSampler(runDir, "keys") : null;
 	onlyCopy(pid, "before the keys");
+	const refused = refusal(state, ctx.app);
+	if (refused || !state.target)
+		throw new Error(`target guard before the keys: ${refused}`);
 	const sender = mustRun(ctx.probe, [
 		"keys",
-		ctx.app,
+		keyScript(scriptTarget(state.target)),
 		String(KEYS),
 		String(KEY_INTERVAL_MS),
 	]);
@@ -605,38 +679,85 @@ async function oneRun(
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
 	const repeat = reported && !ctx.opts.smoke ? 1 : PROBE_SCROLL_REPEAT;
+	writeRuntimeConfig(sharedMacTemplate(REPO_ROOT), fixture.home);
+	const session = beforeRun(
+		REPO_ROOT,
+		singleBackendPlan(REPO_ROOT, "reference", ctx.app, fixture.home, homedir()),
+		{ harnessPid: process.pid },
+	);
+	console.log(beforeReceipt(session));
+	const state: RunState = { session, pid: 0, target: null };
 	let observed: Awaited<ReturnType<typeof observe>> | null = null;
 	let failure: unknown = null;
 	try {
-		observed = await observe(ctx, fixture, runDir, repeat, sample);
+		observed = await observe(ctx, state, fixture, runDir, repeat, sample);
 	} catch (error) {
 		failure = error;
 	}
-	const pid = observed?.pid ?? launchedPid();
-	const stoppedBy = pid ? stopCopy(pid) : "not-launched";
+	if (!state.target) adoptLaunched(state, ctx.app);
+	const stoppedBy = state.pid ? stopCopy(state, ctx.app) : "not-launched";
 	sleep(1000);
 	const restored = restoreDomain(ctx.backup, ctx.domainExisted);
 	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
+	const guard = guardAfterRun(session);
 	rmSync(fixture.home, { recursive: true, force: true });
 	if (failure || !observed)
 		throw failure ?? new Error("the run observed nothing");
 	if (!restored)
 		throw new Error("the copy's preference domain was not restored");
 	const after = afterRun(before, observed.tree, stoppedBy);
+	const problems = [...after.problems, ...guardProblems(guard)];
 	r.values = observed.values;
 	// An inconclusive run keeps its values for the record but is not counted.
-	r.errors = after.problems.length + (after.testWritten ? 1 : 0);
+	r.errors = problems.length + (after.testWritten ? 1 : 0);
 	finishRun(
 		r,
 		`RAN|budget-runtime-run|index=${i} reported=${reported} scroll_repeat=${repeat} ${observed.receipt} stopped_by=${stoppedBy} ${after.receipt}`,
 	);
-	if (after.problems.length > 0)
-		throw new Error(`run ${i}: ${after.problems.join("; ")}`);
+	if (problems.length > 0) throw new Error(`run ${i}: ${problems.join("; ")}`);
+	console.log(afterReceipt(guard));
 	return {
 		run: r,
 		summaries: observed.summaries,
 		inconclusive: after.testWritten,
 	};
+}
+
+/**
+ * Record a copy that started but failed before observe recorded it. The
+ * preflight refused to start while any yenverify ran, so the only one now is
+ * this run's; the target guard still checks it is inside the copy.
+ */
+function adoptLaunched(state: RunState, app: string): void {
+	const pid = state.pid || (verifyPids()[0] ?? 0);
+	if (!pid) return;
+	state.pid = pid;
+	try {
+		if (!state.session.started.some((s) => s.pid === pid))
+			recordStarted(state.session, pid);
+		state.target = recordTarget(pid, app, TARGET_OPTIONS);
+	} catch {
+		// stopCopy then refuses with "no recorded target" and names it.
+	}
+}
+
+const OPERATOR_CHANGE = "operator root changed: $HOME/";
+
+/**
+ * The run guard's problems, each marked as the guard's. An operator path the
+ * IDE tests write is left to the inconclusive rule of `afterRun` below, which
+ * sees the same change.
+ */
+export function guardProblems(guard: AfterReport): string[] {
+	return guard.problems
+		.filter(
+			(p) =>
+				!(
+					p.startsWith(OPERATOR_CHANGE) &&
+					onlyTestWrittenPaths([p.slice(OPERATOR_CHANGE.length)])
+				),
+		)
+		.map((p) => `run guard: ${p}`);
 }
 
 /**
@@ -667,15 +788,6 @@ function afterRun(
 		testWritten,
 		receipt: `operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}${paths}`,
 	};
-}
-
-/**
- * The pid of a copy that started but failed before observe returned. The
- * preflight refused to start while any yenverify ran, so the only one now is
- * this run's.
- */
-function launchedPid(): number {
-	return verifyPids()[0] ?? 0;
 }
 
 function limiters(

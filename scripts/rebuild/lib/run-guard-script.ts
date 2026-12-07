@@ -281,7 +281,17 @@ export function systemEventsScript(
 	);
 }
 
-const APP_COMMANDS = ["activate", "new window", "quit"] as const;
+/**
+ * The app-level commands the harness sends to the guarded bundle. The last
+ * one is the key sender of `83-budget-runtime.ts`, through YEN's scripting
+ * dictionary, not System Events.
+ */
+const APP_COMMANDS = [
+	"activate",
+	"new window",
+	"quit",
+	'send key "a" to terminal 1 of window 1',
+] as const;
 export type AppCommand = (typeof APP_COMMANDS)[number];
 
 /** An app-level command to the guarded bundle by its exact path. */

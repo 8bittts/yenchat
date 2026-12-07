@@ -45,11 +45,7 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
-import {
-	fixtureEnvironment,
-	isolatedOpenEnv,
-	sharedMacTemplate,
-} from "./lib/isolated-launch";
+import { isolatedOpenEnv, sharedMacTemplate } from "./lib/isolated-launch";
 import {
 	diffSnapshots,
 	type Snapshot,
@@ -64,13 +60,10 @@ import {
 	beforeRun,
 	type GuardSession,
 	recordStarted,
+	singleBackendPlan,
 } from "./lib/run-guard";
 import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
-import {
-	configWithRequiredKeys,
-	planRequirements,
-	type RunPlan,
-} from "./lib/run-guard-plan";
+import type { RunPlan } from "./lib/run-guard-plan";
 import {
 	appCommandScript,
 	jxaQuitScript,
@@ -242,37 +235,17 @@ function restoreDomain(backup: string, existed: boolean): boolean {
 
 /**
  * The run plan of a capture: one backend, the verify copy, on the fixture
- * home with every shared-Mac redirect. The fixture config gets each key the
- * isolation record requires, such as `auto-update = off`.
+ * home with every shared-Mac redirect and the config keys the isolation
+ * record requires.
  */
 function capturePlan(app: string, fixture: Fixture): RunPlan {
-	const env = fixtureEnvironment(sharedMacTemplate(REPO_ROOT), fixture.home);
-	const config = env.YEN_CONFIG_PATH;
-	const sessions = env.YEN_SESSIONS_DIR;
-	if (!config || !sessions)
-		throw new Error("the shared-Mac list names no config or session folder");
-	const keys = planRequirements(REPO_ROOT, "shared_mac").configKeys;
-	writeFileSync(
-		config,
-		configWithRequiredKeys(readFileSync(config, "utf8"), keys),
+	return singleBackendPlan(
+		REPO_ROOT,
+		"reference",
+		app,
+		fixture.home,
+		homedir(),
 	);
-	return {
-		host: "shared_mac",
-		operator_home: homedir(),
-		backends: [
-			{
-				name: "reference",
-				bundle: app,
-				fixture_home: fixture.home,
-				config,
-				session_dir: sessions,
-				ptys: [],
-				session_sockets: [],
-				provider_logs: [],
-				env,
-			},
-		],
-	};
 }
 
 /** Launch the copy; needs the session `beforeRun` returned. */

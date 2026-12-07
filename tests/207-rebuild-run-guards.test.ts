@@ -32,6 +32,7 @@ import {
 	TEST_FILE,
 	testNames,
 } from "../scripts/rebuild/16-run-guard-rows";
+import { guardProblems, keyScript } from "../scripts/rebuild/83-budget-runtime";
 import {
 	fixtureEnvironment,
 	sharedMacTemplate,
@@ -965,6 +966,82 @@ describe("one entry point runs every guard", () => {
 		expect(source.slice(stop, kill)).toContain(
 			"const second = refusal(state);",
 		);
+	});
+});
+
+describe("83-budget-runtime.ts runs through the guards", () => {
+	test("83-budget-runtime.ts cannot launch, key, quit or record without the guards", () => {
+		const source = readFileSync(
+			join(root, "scripts/rebuild/83-budget-runtime.ts"),
+			"utf8",
+		);
+		const oneRun = source.slice(source.indexOf("async function oneRun"));
+		const runOrder = [
+			"beforeRun(",
+			"observe(ctx, state, fixture, runDir, repeat, sample)",
+			"stopCopy(state, ctx.app)",
+			"guardAfterRun(session)",
+			"guardProblems(guard)",
+			"throw new Error(`run ${i}: ${problems.join",
+		];
+		const at = runOrder.map((needle) => oneRun.indexOf(needle));
+		expect(at.every((p) => p >= 0)).toBe(true);
+		expect([...at].sort((a, b) => a - b)).toEqual(at);
+		const observe = source.slice(
+			source.indexOf("async function observe"),
+			source.indexOf("/** The probe's"),
+		);
+		const keyOrder = [
+			"launch(state.session, ctx, fixture, token, repeat, runDir)",
+			"recordStarted(state.session, pid)",
+			"recordTarget(pid, ctx.app, TARGET_OPTIONS)",
+			"const refused = refusal(state, ctx.app);",
+			"keyScript(scriptTarget(state.target))",
+		];
+		const keyAt = keyOrder.map((needle) => observe.indexOf(needle));
+		expect(keyAt.every((p) => p >= 0)).toBe(true);
+		expect([...keyAt].sort((a, b) => a - b)).toEqual(keyAt);
+		const main = source.slice(source.indexOf("async function main"));
+		expect(main.indexOf("allRuns(ctx, probe)")).toBeLessThan(
+			main.indexOf("writeRunFile("),
+		);
+		const stop = source.slice(source.indexOf("function stopCopy"));
+		expect(stop.indexOf("const second = refusal(state, app);")).toBeLessThan(
+			stop.indexOf('process.kill(pid, "SIGTERM")'),
+		);
+		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
+		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
+		expect(source).toContain('onlyCopy(pid, "before the keys")');
+	});
+
+	test("the key sender's script is the guarded path tell, and a run guard problem fails the run", () => {
+		const target = { pid: 4242, bundle: "/Users/dev/work/YENVerify.app" };
+		const script = keyScript(target);
+		expect(script).toBe(
+			'tell application "/Users/dev/work/YENVerify.app" to if it is running then send key "a" to terminal 1 of window 1',
+		);
+		expect(lintScript(script, target)).toEqual([]);
+		expect(() =>
+			keyScript({ ...target, bundle: '/Users/dev/a"b.app' }),
+		).toThrow("a bundle path with a quote cannot be addressed");
+		const report = (problems: string[]) =>
+			({ passed: problems.length === 0, problems }) as unknown as Parameters<
+				typeof guardProblems
+			>[0];
+		expect(
+			guardProblems(report(["operator root changed: $HOME/.config/yen/ide"])),
+		).toEqual([]);
+		expect(
+			guardProblems(
+				report([
+					"operator root changed: $HOME/.config/yen/config.yen",
+					"canary (fixed-paths) changed: /x/canary",
+				]),
+			),
+		).toEqual([
+			"run guard: operator root changed: $HOME/.config/yen/config.yen",
+			"run guard: canary (fixed-paths) changed: /x/canary",
+		]);
 	});
 });
 

@@ -470,4 +470,21 @@ export const RULES: GuardRule[] = [
 		test: "04-capture-runtime.ts cannot launch without before or report without after",
 		iso_rule: null,
 	},
+	{
+		key: "entry.budget-routed",
+		guard: "entry",
+		rule: "83-budget-runtime.ts takes a guard session before each launch, records the copy, passes the target guard before its keys, quit and signal, and fails a run the after guard fails before the run file is written.",
+		mistake: "A budget run that keys, quits or records without a guard.",
+		test: "83-budget-runtime.ts cannot launch, key, quit or record without the guards",
+		iso_rule: null,
+	},
+	{
+		key: "entry.budget-key-script",
+		guard: "entry",
+		rule: "83-budget-runtime.ts sends keys only through a path tell that passed the lint, and every run guard problem except an IDE-test operator path fails the run.",
+		mistake:
+			"A key sender that builds its own script text, or a guard problem dropped by the budget run.",
+		test: "the key sender's script is the guarded path tell, and a run guard problem fails the run",
+		iso_rule: "ISO-rule.target-bundle-pid",
+	},
 ];
