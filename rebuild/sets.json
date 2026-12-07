@@ -1848,6 +1848,53 @@
 			"id_prefix": "PFE",
 			"kind": "record",
 			"name": "phase4-exit"
+		},
+		{
+			"description": "One row per transition and fact of the session-survival runs in the guest: app, daemon, shell, trap, counter and client before and after an in-place replacement (scripts/rebuild/39-guest-survival.ts).",
+			"enums": {
+				"expect": [
+					"fail",
+					"pass"
+				],
+				"fact": [
+					"app-after",
+					"app-before",
+					"app-gone",
+					"client",
+					"counter",
+					"daemon",
+					"shell",
+					"trap"
+				],
+				"from": [
+					"candidate",
+					"release"
+				],
+				"result": [
+					"fails",
+					"holds"
+				],
+				"to": [
+					"candidate",
+					"release"
+				]
+			},
+			"fields": [
+				"after",
+				"before",
+				"end",
+				"expect",
+				"fact",
+				"from",
+				"record",
+				"result",
+				"to",
+				"transition"
+			],
+			"file": "rows/session-survival.jsonl",
+			"id_prefix": "SSV",
+			"kind": "record",
+			"name": "session-survival"
 		}
 	]
 }
