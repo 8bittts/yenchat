@@ -1929,6 +1929,43 @@
 			"id_prefix": "GCL",
 			"kind": "record",
 			"name": "guest-cli"
+		},
+		{
+			"description": "One row per property of the Phase 6 release-candidate box, per change the gates must refuse or do not see, and per release check that is not run (scripts/rebuild/08-candidate-gates.ts).",
+			"enums": {
+				"kind": [
+					"control",
+					"gap",
+					"property",
+					"skipped"
+				],
+				"reads_candidate": [
+					"no",
+					"yes"
+				],
+				"result": [
+					"fail",
+					"needs-signed-build",
+					"not-judged",
+					"not-run",
+					"pass",
+					"passed-unseen",
+					"refused"
+				]
+			},
+			"fields": [
+				"controls",
+				"detail",
+				"gaps",
+				"gates",
+				"kind",
+				"reads_candidate",
+				"result"
+			],
+			"file": "rows/candidate-gates.jsonl",
+			"id_prefix": "CGT",
+			"kind": "record",
+			"name": "candidate-gates"
 		}
 	]
 }

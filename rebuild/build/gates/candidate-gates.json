@@ -1,0 +1,794 @@
+{
+	"archive": {
+		"manifest_sha256": "0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
+		"sha256": "d54fe25808c571ef682e15bb571f64a3460272d3889ed59cdce8abfbca9eb63e"
+	},
+	"controls": [
+		{
+			"failed": {
+				"bundled-notices": [
+					"license notice not bundled: Contents/Resources/Notices/fd.txt"
+				]
+			},
+			"id": "missing-notice",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundled-notices": [
+					"bundled license notice differs from its source: Contents/Resources/Notices/ThirdPartyComponents.txt"
+				]
+			},
+			"id": "notice-other-pin",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundled-notices": [
+					"bundled license notice differs from its source: Contents/Resources/Notices/TerminalEngine.txt"
+				]
+			},
+			"id": "engine-attribution",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendor-audit": [
+					"Bundled app missing binary: fd"
+				]
+			},
+			"id": "missing-tool",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendor-audit": [
+					"Bundled binary differs from its baseline pin: fd"
+				]
+			},
+			"id": "changed-tool",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bin-inventory": [
+					"Unexpected Mach-O binary not in REQUIRED_APP_BINS: extra-tool"
+				],
+				"vendor-audit": [
+					"Undeclared Mach-O file in the bundle: Contents/Resources/bin/extra-tool"
+				]
+			},
+			"id": "undeclared-tool",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendor-audit": [
+					"Undeclared Mach-O file in the bundle: Contents/Resources/lib/extra-tool"
+				]
+			},
+			"id": "undeclared-macho",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundle-arch": [
+					"Mach-O file is not arm64-only: Contents/Resources/bin/fd (archs: x86_64 arm64)"
+				],
+				"vendor-audit": [
+					"Bundled app binary is not arm64-only: fd"
+				]
+			},
+			"id": "undeclared-architecture",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"required-resources": [
+					"[terminfo] missing file: Contents/Resources/terminfo/78/xterm-yen",
+					"1 of 37 required resource entries failed; the list is <repo>/scripts/lib/bundle-required-resources.txt"
+				]
+			},
+			"id": "missing-resource",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"binary:ghostty|app:Contents/Resources/bin/yen|# Ghostty"
+				]
+			},
+			"id": "name-in-cli",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"path:ghostty|app:Contents/Resources/ghostty.txt|Contents/Resources/ghostty.txt"
+				]
+			},
+			"id": "name-in-path",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"binary:com_mitchellh_ghostty|app:Contents/Resources/bin/yen-vidthumb|com.mitchellh.ghostty",
+					"binary:ghostty|app:Contents/Resources/bin/yen-vidthumb|com.mitchellh.ghostty"
+				]
+			},
+			"id": "name-in-binary",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"binary:zig_global_cache|app:Contents/Resources/bin/yen-vidthumb|/src/.zig-global-cache/p/x"
+				]
+			},
+			"id": "path-in-binary",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"binary:ghostty|app:Contents/Resources/bin/ya|<long sample>"
+				]
+			},
+			"id": "unapproved-identifier",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"macos-floor": [
+					"<app>/Contents/Info.plist requires 28.0, expected 27.0"
+				]
+			},
+			"id": "raised-plist-floor",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"macos-floor": [
+					"<app>/Contents/Resources/bin/yen-vidthumb (arm64) targets 'MACOS 28.0', expected MACOS 27.0"
+				]
+			},
+			"id": "raised-binary-floor",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundle-identifiers": [
+					"Bundle ID incorrect: com.example.other (expected com.yenchat.yen)"
+				]
+			},
+			"id": "other-app-identifier",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundle-identifiers": [
+					"Nested bundle ID incorrect: com.example.other (expected com.yenchat.yen-dock-tile) in Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist"
+				]
+			},
+			"id": "other-nested-identifier",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundled-cli": [
+					"CLI not bundled"
+				],
+				"required-resources": [
+					"[cli-resources] missing file: Contents/Resources/bin/yen",
+					"1 of 37 required resource entries failed; the list is <repo>/scripts/lib/bundle-required-resources.txt"
+				]
+			},
+			"id": "missing-cli",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundle-credentials": [
+					"Credential-shaped value in the app: Contents/Info.plist"
+				],
+				"plist-urls": [
+					"credential-pattern|<app>/Contents/Info.plist|<line with the value>"
+				]
+			},
+			"id": "credential-in-plist",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"bundle-credentials": [
+					"Credential-shaped value in the app: Contents/Resources/lib/common.sh"
+				]
+			},
+			"id": "credential-in-text",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"source-notices": [
+					"license notice missing for a vendored component: yen-terminal/customizations/notices/fd.txt"
+				]
+			},
+			"id": "source-missing-notice",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"notice-pins": [
+					"notice section at another pin: sparkle"
+				]
+			},
+			"id": "source-notice-other-pin",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendored-inputs": [
+					"declared input vendor/fd/fd was not provided"
+				]
+			},
+			"id": "input-missing",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendored-inputs": [
+					"input vendor/fd/fd has another digest"
+				]
+			},
+			"id": "input-bad-hash",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendored-inputs": [
+					"undeclared input vendor/fd/extra-tool"
+				]
+			},
+			"id": "input-undeclared",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"engine-artifact": [
+					"engine: missing file macos-arm64/Headers/yen.h"
+				]
+			},
+			"id": "engine-missing",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"engine-artifact": [
+					"engine: digest differs for macos-arm64/libyen-internal.a"
+				]
+			},
+			"id": "engine-bad-hash",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"engine-artifact": [
+					"engine: undeclared file macos-arm64/extra.a"
+				]
+			},
+			"id": "engine-undeclared",
+			"ran": [
+				"engine-artifact",
+				"notice-pins",
+				"source-notices",
+				"vendored-inputs"
+			],
+			"restored": true
+		},
+		{
+			"failed": {},
+			"id": "name-in-text",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {},
+			"id": "name-in-symbols",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {},
+			"id": "home-path-in-binary",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {},
+			"id": "changed-sparkle",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		}
+	],
+	"evidence": "executed",
+	"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6",
+	"launch_services": {
+		"remaining": 0,
+		"unregistered": 0
+	},
+	"sandbox": {
+		"exec_refused": true,
+		"script_refused": true,
+		"write_refused": true
+	},
+	"sources": {
+		"rebuild/build/declared-inputs.json": "sha256:fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
+		"scripts/05-detect-failures.sh": "sha256:250a417ace7787a6815d35562d5a66532aad0e7d2e18ba811d75300ae363722f",
+		"scripts/12-verify-vendor-audit.sh": "sha256:4d948b6b7c4c0efd2f93935ff0f950a8306f77afbb7d46e3118786e355cfda54",
+		"scripts/13-scan-artifact-fingerprints.sh": "sha256:6c9f31eeec14bee4b1634455625584d730b0dc022802b19e3e917d7df779a9f9",
+		"scripts/lib/artifact-url-domain-allowlist.txt": "sha256:56cbf5c62dd7bb9ea12dad445bb29f2cb731ca63d817fc5ebb1aee4048c32712",
+		"scripts/lib/bundle-arch-policy.sh": "sha256:798d15834950c1becdffd7695bdb9449c6a5e8fe265581ba7090feb94773e78b",
+		"scripts/lib/bundle-required-resources.sh": "sha256:9e40f0a8ca26c461a5ca6c87c88acc0d6782d63351828615366b7d85f50694e9",
+		"scripts/lib/bundle-required-resources.txt": "sha256:76357dc80bb849711cac6e8a72f997fb0400b24143c67a2f8a8827ea47d073c4",
+		"scripts/lib/fingerprint-allowlist.txt": "sha256:ca0b57b19d48bf82d505c40316ff7ad8a653e34aa50b6b7358d55316d26096b9",
+		"scripts/lib/gate-receipt.sh": "sha256:ccee571078527660018227521c120daedb753302cecca775885d88756875c792",
+		"scripts/lib/required-app-bins.sh": "sha256:20a40a8c59c939a9ce88d0b4f2db59766608763fb67192a89ef67a75e193a32c",
+		"scripts/lib/signature-utils.sh": "sha256:5ec0e01549db81245b2be15a224811ac3cece4673c3d5d8ccb3d23edf9d137f5",
+		"scripts/lib/third-party-components.ts": "sha256:1b5183acd86fd72b55f38839c5aae351e939dd7eff2f342ede71e72ad5c51f46",
+		"scripts/lib/third-party-notices.sh": "sha256:f1999dab78edac7eccfe8f823c18f88e4265c2287179e905acd813593ee1f1a0",
+		"scripts/lib/units/12-verify-vendor-audit.units": "sha256:3de87f291cd61981bd76638a80f16b92b325d159114dbdf573336c14d5a4fb71",
+		"scripts/lib/units/13-scan-artifact-fingerprints.units": "sha256:6939200791fd54eeb5eb0580429e23c2b757c5ddb4d8bd1532e36ad935465147",
+		"scripts/lib/upstream.sh": "sha256:cb44e87171d5d06c99db462994c76ec665f091dbe23d3a479932d7d732ac8e69",
+		"scripts/lib/vendor-manifest.sh": "sha256:72187a0acc4e200c4d40637e9b38c5afaf5314596f436377535cf32b78f34988",
+		"scripts/lib/verify-macos-floor.sh": "sha256:dd7d1770caf93c0533eb92176bcc43fe369d216d8ef03c1a6ff4fff93b39b8b8",
+		"scripts/lib/version-utils.sh": "sha256:52e11b4199fb8463016b0017084e3cf13b400e2a3f173c789746e11715d31597",
+		"scripts/rebuild/lib/build-root.ts": "sha256:e431c0f2b16ca6532560cf09d2fe3dffb2e68905c0c068dc8e8e95d6136a867c",
+		"scripts/rebuild/lib/candidate-gates-controls.ts": "sha256:323337f7b31079d6bbdcf8031213a7e939148c441839797a5b997f4ab4d60583",
+		"scripts/rebuild/lib/candidate-gates-run.ts": "sha256:ded1c837144e456e23b93becb62bc605ad2ddfc2c59a13e58bafe189df999e5c",
+		"scripts/rebuild/lib/tracked-host.ts": "sha256:37e227dbe477dfb5061f7acce83fe3f3b06039876b3af7e1e77cd78e973a1872",
+		"tests/171-third-party-notices.test.ts": "sha256:ba70d3313cece67e3dab5926ddab1dce6839f2b9f2645d7a3b5fbaf5bba1f445",
+		"yen-app/engine.json": "sha256:e8e022e59ebe0bb6f5628e51046cc31ad7914a5ae46bcf576f9385a72fbafbd5",
+		"yen-cli/lib/macos-version.sh": "sha256:494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
+		"yen-terminal/.btop-baseline": "sha256:53d466265b0d5dd23d12606b79ea46349f535e95855359db3e747e97eff5fd70",
+		"yen-terminal/.fastfetch-baseline": "sha256:8df1fa8bf8f9e3b679ccf388488152c03846caf22552f15d8b72fa780f82bfc3",
+		"yen-terminal/.fd-baseline": "sha256:a1bbc078db7dca55965b6ca13e5b8556cb648ee0b8fd34f1d239a5bcbe90d490",
+		"yen-terminal/.ghostty-baseline": "sha256:fda34e2b96a2507306a6b94af45714252780f08fe01792df4b029aba5969ce96",
+		"yen-terminal/.lazygit-baseline": "sha256:2e8951c7b03e8ad8fd75508763dd6de17e0a5af47a3573cb0c03d6465629792e",
+		"yen-terminal/.ripgrep-baseline": "sha256:085f16e42a50a2a669baa5c07709a80c7284cb74bb631378c95dcdc27ae470e7",
+		"yen-terminal/.yazi-baseline": "sha256:eeb71e61b76d2464f4536deb7a51422ec948b187e8dc8889ab00eba2d9b07709",
+		"yen-terminal/.zmx-baseline": "sha256:5924e00322e89b9ffdaf1f3309f399bdf06d25ae643460ef513a0f22bf73b14e",
+		"yen-terminal/customizations/third-party-components.json": "sha256:3930c4d09f1d57e08deb868c991b250ce383f714795e2be8178cded0a9c3f5d8"
+	},
+	"unchanged": {
+		"bin-inventory": {
+			"issues": [],
+			"passed": true
+		},
+		"bundle-arch": {
+			"issues": [],
+			"passed": true
+		},
+		"bundle-credentials": {
+			"issues": [],
+			"passed": true
+		},
+		"bundle-identifiers": {
+			"issues": [],
+			"passed": true
+		},
+		"bundled-cli": {
+			"issues": [],
+			"passed": true
+		},
+		"bundled-notices": {
+			"issues": [],
+			"passed": true
+		},
+		"engine-artifact": {
+			"issues": [],
+			"passed": true
+		},
+		"fingerprints": {
+			"issues": [],
+			"passed": true
+		},
+		"macos-floor": {
+			"issues": [],
+			"passed": true
+		},
+		"notice-pins": {
+			"issues": [],
+			"passed": true
+		},
+		"plist-urls": {
+			"issues": [],
+			"passed": true
+		},
+		"required-resources": {
+			"issues": [],
+			"passed": true
+		},
+		"signature": {
+			"issues": [
+				"No timestamp on signature"
+			],
+			"passed": false
+		},
+		"source-notices": {
+			"issues": [],
+			"passed": true
+		},
+		"vendor-audit": {
+			"issues": [],
+			"passed": true
+		},
+		"vendored-inputs": {
+			"issues": [],
+			"passed": true
+		}
+	}
+}
