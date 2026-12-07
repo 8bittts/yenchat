@@ -31,9 +31,17 @@ describe("the committed records", () => {
 	test("have no finding, and every comparison covers the release's 484 paths", () => {
 		const { findings, comparisons } = judge();
 		expect(findings).toEqual([]);
-		expect(Object.values(comparisons).map((c) => c.paths)).toEqual([
-			484, 484, 484,
+		expect(Object.values(comparisons).map((c) => c.paths)).toEqual([484, 484]);
+	});
+
+	test("explain every differing byte of the app, the plug-in and zmx", () => {
+		const { links } = judge();
+		expect(links.map((l) => l.path)).toEqual([
+			"Contents/MacOS/yen",
+			"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+			"zmx",
 		]);
+		expect(links.map((l) => l.unexplained)).toEqual([0, 0, 0]);
 	});
 
 	test("hold no name, path or address of this Mac", () => {

@@ -1,4 +1,4 @@
-// The archive, snapshot and control modes of `07-rollback-archive.ts`.
+// The archive, comparison and control modes of `07-rollback-archive.ts`.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -14,11 +14,10 @@ import {
 import { basename, join } from "node:path";
 import { canonicalJson } from "../../lib/rebuild-data";
 import { zigDir } from "../24-clean-root";
-import { type SnapEntry, snapBundle } from "../57-host-bundle";
+import { compareBundles, snapBundle } from "../57-host-bundle";
 import { unregisterUnder } from "./app-registration";
 import { rootIn } from "./build-root";
 import { fileSha } from "./build-steps";
-import { pathCounts } from "./candidate-root-build";
 import { writeOrCheck } from "./exit-data";
 import { argValue, gitShow, mustRun, REPO_ROOT } from "./host";
 import {
@@ -31,8 +30,10 @@ import { collect, manifestOf } from "./rollback-collect";
 import {
 	BUNDLE_RECORD,
 	type BundleRecord,
-	type ZmxFacts,
+	NOT_PROVEN,
+	ZMX_LINK,
 } from "./rollback-compare";
+import { compareLinks } from "./rollback-executables";
 import { archivePins, referenceFacts, SPARKLE } from "./rollback-pins";
 import {
 	CONTROLS_RECORD,
@@ -88,44 +89,14 @@ export function verifyMode(): void {
 	console.log(`RAN|rollback-verify|release=${pins.release.version} findings=0`);
 }
 
-// ---------------------------------------------------------------- snapshots
+// ---------------------------------------------------------------- comparison
 
-interface WorkSnapshot {
-	app_sha256: string;
-	bundle: SnapEntry[];
-	zmx: ZmxFacts | null;
-}
-
-const NAMES = ["offline", "networked", "release"] as const;
-const snapshotPath = (work: string, name: string) =>
-	join(work, `snapshot-${name}.json`);
-
-function rootSnapshot(root: string): WorkSnapshot {
-	const app = join(root, "out/YEN.app");
-	const zmx = join(root, "out/zmx");
-	const scratch = mkdtempSync(join(root, "tmp/snapshot-"));
-	return {
-		app_sha256: fileSha(join(app, "Contents/MacOS/yen")),
-		bundle: snapBundle(app, root, scratch),
-		zmx: {
-			sha256: fileSha(zmx),
-			embeds_root: (pathCounts(zmx, { root }).root ?? 0) > 0,
-		},
-	};
-}
-
-/** The app of the archived DMG, mounted read-only and out of sight, then copied and detached. */
-function releaseSnapshot(archive: string, work: string): WorkSnapshot {
-	const dir = mkdtempSync(join(work, "release-"));
+/** Copy the app out of the archived DMG, mounted read-only and out of sight. */
+function releasedApp(archive: string, dir: string): string {
 	const mount = join(dir, "mount");
 	const app = join(dir, "YEN.app");
 	mkdirSync(mount);
-	mkdirSync(join(dir, "scratch"));
-	const dmg = join(
-		archive,
-		PATHS.release,
-		basename(referenceFacts().release.url),
-	);
+	const dmg = basename(referenceFacts().release.url);
 	mustRun("/usr/bin/hdiutil", [
 		"attach",
 		"-readonly",
@@ -133,7 +104,7 @@ function releaseSnapshot(archive: string, work: string): WorkSnapshot {
 		"-noautoopen",
 		"-mountpoint",
 		mount,
-		dmg,
+		join(archive, PATHS.release, dmg),
 	]);
 	try {
 		mustRun("/bin/cp", ["-Rp", join(mount, "YEN.app"), app]);
@@ -141,52 +112,61 @@ function releaseSnapshot(archive: string, work: string): WorkSnapshot {
 		unregisterUnder(mount);
 		mustRun("/usr/bin/hdiutil", ["detach", mount]);
 	}
-	const snapshot = {
-		app_sha256: fileSha(join(app, "Contents/MacOS/yen")),
-		bundle: snapBundle(app, dir, join(dir, "scratch")),
-		zmx: null,
-	};
-	unregisterUnder(dir);
-	rmSync(dir, { recursive: true, force: true });
-	return snapshot;
+	return app;
 }
 
-export function snapshotMode(): void {
-	const name = needArg("--snapshot");
-	if (!NAMES.some((n) => n === name))
-		throw new Error(`--snapshot takes one of ${NAMES.join(", ")}`);
-	const work = realpathSync(needArg("--work"));
-	const snapshot =
-		name === "release"
-			? releaseSnapshot(requireArchive(needArg("--archive")), work)
-			: rootSnapshot(rootIn(work, needArg("--name")));
-	writeFileSync(snapshotPath(work, name), JSON.stringify(snapshot));
-	console.log(
-		`RAN|rollback-snapshot|name=${name} paths=${snapshot.bundle.length} zmx=${snapshot.zmx ? 1 : 0}`,
-	);
+/** The record of the offline output against the release; reads both and runs no file of either. */
+function bundleRecord(
+	out: string,
+	archive: string,
+	dir: string,
+	scratch: string,
+): BundleRecord {
+	const app = join(out, "YEN.app");
+	const zmx = join(out, "zmx");
+	const pinned = join(archive, PATHS.vendor, "zmx/zmx");
+	const released = releasedApp(archive, dir);
+	const offline = snapBundle(app, out, scratch);
+	const release = snapBundle(released, dir, scratch);
+	const byStructure = compareBundles(offline, release)
+		.filter((o) => o.rule === "macho-structure")
+		.map((o) => o.path);
+	const { release_record: record } = archivePins().declared;
+	return {
+		evidence: "executed",
+		app_sha256: fileSha(join(app, "Contents/MacOS/yen")),
+		offline,
+		release_record: gitShow(record.commit, record.path),
+		release,
+		zmx: { offline_sha256: fileSha(zmx), pinned_sha256: fileSha(pinned) },
+		links: [
+			...byStructure.map((path) =>
+				compareLinks(path, join(app, path), join(released, path), scratch),
+			),
+			compareLinks(ZMX_LINK, zmx, pinned, scratch),
+		],
+		not_proven: [...NOT_PROVEN],
+	};
 }
 
 export function compareMode(): void {
-	const work = realpathSync(needArg("--work"));
-	const read = (name: string) =>
-		JSON.parse(readFileSync(snapshotPath(work, name), "utf8")) as WorkSnapshot;
-	const offline = read("offline");
-	const networked = read("networked");
-	if (!offline.zmx || !networked.zmx)
-		throw new Error("a root's snapshot holds no zmx");
-	const { release_record: record } = archivePins().declared;
-	const bundles: BundleRecord = {
-		evidence: "executed",
-		app_sha256: offline.app_sha256,
-		offline: offline.bundle,
-		release_record: gitShow(record.commit, record.path),
-		networked: networked.bundle,
-		release: read("release").bundle,
-		zmx: { offline: offline.zmx, networked: networked.zmx },
-	};
+	const out = realpathSync(needArg("--out"));
+	const archive = requireArchive(needArg("--archive"));
+	const dir = mkdtempSync(
+		join(realpathSync(needArg("--scratch")), "rollback-compare-"),
+	);
+	const scratch = join(dir, "scratch");
+	mkdirSync(scratch);
+	let bundles: BundleRecord;
+	try {
+		bundles = bundleRecord(out, archive, dir, scratch);
+	} finally {
+		unregisterUnder(dir);
+		rmSync(dir, { recursive: true, force: true });
+	}
 	writeOrCheck(REPO_ROOT, [[BUNDLE_RECORD, canonicalJson(bundles)]], false);
 	console.log(
-		`RAN|rollback-compare|paths=${bundles.offline.length} out=${BUNDLE_RECORD}`,
+		`RAN|rollback-compare|paths=${bundles.offline.length} links=${bundles.links.length} unexplained_bytes=${bundles.links.reduce((n, l) => n + l.unexplained, 0)} out=${BUNDLE_RECORD}`,
 	);
 }
 

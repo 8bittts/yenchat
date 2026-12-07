@@ -23,11 +23,14 @@ import {
 } from "./rollback-archive";
 import type { CacheFacts } from "./rollback-build";
 import {
+	type AuditedMacho,
 	BUNDLE_RECORD,
 	type BundleRecord,
 	type Comparison,
 	compareWith,
-	zmxFindings,
+	compareWithRoot,
+	linkFindings,
+	NOT_PROVEN,
 } from "./rollback-compare";
 import {
 	archivePins,
@@ -244,15 +247,33 @@ export function bundleBindingFindings(
 	const out: string[] = [];
 	if (bundles.app_sha256 !== digestOf(steps, "app-build"))
 		out.push("the recorded offline bundle is not the offline build's");
-	if (bundles.zmx.offline.sha256 !== digestOf(steps, "zmx-build"))
+	if (bundles.zmx.offline_sha256 !== digestOf(steps, "zmx-build"))
 		out.push("the recorded offline zmx is not the offline build's");
+	return out;
+}
+
+/** The facts outside the path lists: the roots' path count, the pinned zmx and what stays unproven. */
+export function recordedFactFindings(
+	bundles: BundleRecord,
+	tree: { paths: number; zmx: string | undefined },
+): string[] {
+	const out: string[] = [];
+	if (bundles.offline.length !== tree.paths)
+		out.push(
+			`the offline bundle has ${bundles.offline.length} paths, the recorded roots ${tree.paths}`,
+		);
+	if (bundles.zmx.pinned_sha256 !== tree.zmx)
+		out.push("zmx was not compared with the pinned vendored file");
+	if (bundles.not_proven.join("\n") !== NOT_PROVEN.join("\n"))
+		out.push("the record does not say what stays unproven");
 	return out;
 }
 
 export interface Judged {
 	findings: string[];
 	manifest: ArchiveManifest;
-	comparisons: Record<"checkout" | "networked" | "release", Comparison>;
+	comparisons: Record<"checkout" | "release", Comparison>;
+	links: BundleRecord["links"];
 }
 
 /** Judge every committed record of the rollback archive. */
@@ -263,17 +284,20 @@ export function judge(root: string = REPO_ROOT): Judged {
 	const { manifest, text } = committedManifest(root);
 	const record = read<RootRecord>(ROOT_RECORD);
 	const bundles = read<BundleRecord>(BUNDLE_RECORD);
-	const known = knownDifferences(read(`${BUILD_DIR}/root-compare.json`));
+	const roots = read<{ differing: { path: string }[]; paths: number }>(
+		`${BUILD_DIR}/root-compare.json`,
+	);
+	const known = knownDifferences(roots);
 	const against = (other: BundleRecord["offline"]) =>
 		compareWith(bundles.offline, other, known, bundles.release_record);
 	const comparisons = {
 		checkout: against(read<Snapshot>(SNAPSHOT_FILE).reference),
-		networked: against(bundles.networked),
 		release: against(bundles.release),
 	};
 	return {
 		manifest,
 		comparisons,
+		links: bundles.links,
 		findings: [
 			...manifestFindings(manifest, pins),
 			...rootFindings(record, {
@@ -285,7 +309,25 @@ export function judge(root: string = REPO_ROOT): Judged {
 			...Object.entries(comparisons).flatMap(([name, c]) =>
 				c.findings.map((f) => `${name}: ${f}`),
 			),
-			...zmxFindings(bundles.zmx),
+			...["a", "b"].flatMap((name) => {
+				const audit = read<{ link_map: AuditedMacho[] }>(
+					`${BUILD_DIR}/audit-${name}.json`,
+				);
+				return compareWithRoot(
+					bundles.offline,
+					audit.link_map,
+					known,
+				).findings.map((f) => `root ${name}: ${f}`);
+			}),
+			...recordedFactFindings(bundles, {
+				paths: roots.paths,
+				zmx: pins.declared.files.find((f) => f.name === "vendor/zmx/zmx")
+					?.sha256,
+			}),
+			...linkFindings(
+				bundles.links,
+				comparisons.release.by_rule["macho-structure"] ?? [],
+			),
 			...controlFindings(
 				read<{ controls: Control[] }>(CONTROLS_RECORD).controls,
 			),
@@ -294,7 +336,7 @@ export function judge(root: string = REPO_ROOT): Judged {
 }
 
 export function checkMode(): void {
-	const { findings, manifest, comparisons } = judge();
+	const { findings, manifest, comparisons, links } = judge();
 	if (findings.length > 0) {
 		for (const f of findings) console.error(`FINDING|${f}`);
 		throw new Error(`findings=${findings.length}; first: ${findings[0]}`);
@@ -303,6 +345,6 @@ export function checkMode(): void {
 		.map(([name, c]) => `${name}_equal=${c.equal}/${c.paths}`)
 		.join(" ");
 	console.log(
-		`RAN|rollback-check|files=${manifest.files.length} named=${manifest.named.length} ${counts} controls=${Object.keys(CONTROL_REASONS).length} findings=0`,
+		`RAN|rollback-check|files=${manifest.files.length} named=${manifest.named.length} ${counts} links=${links.length} unexplained_bytes=${links.reduce((n, l) => n + l.unexplained, 0)} not_proven=${NOT_PROVEN.length} controls=${Object.keys(CONTROL_REASONS).length} findings=0`,
 	);
 }

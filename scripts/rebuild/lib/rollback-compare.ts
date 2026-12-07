@@ -8,24 +8,16 @@
 import { sha256 } from "../../lib/rebuild-data";
 import { compareBundles, type Rule, type SnapEntry } from "../57-host-bundle";
 import { ROLLBACK_DIR } from "./rollback-archive";
+import { type BinaryFacts, binaryFindings } from "./rollback-executables";
 
 export const BUNDLE_RECORD = `${ROLLBACK_DIR}/bundles.json`;
 
-/** The bundles the offline one is compared with. */
-export const OTHERS = {
-	checkout:
-		"the reference bundle of rebuild/tracked/bundle-snapshot.json, built in a checkout",
-	networked:
-		"a root 24-clean-root.ts built with the network at the same root path, with the same Zig folder",
-	release: "the app of the published, signed DMG the archive holds",
-} as const;
-
-export type OtherName = keyof typeof OTHERS;
-
-export interface ZmxFacts {
-	sha256: string;
-	embeds_root: boolean;
-}
+/** What no record shows, because only a second build at the same root path could. */
+export const NOT_PROVEN = [
+	"The recorded roots a and b keep no digest per file, so the offline bundle is compared with them by path count and by the UUIDs of their Mach-O files only; its bytes are compared with the checkout build and the release.",
+	"The UUIDs of the app and the Dock tile plug-in differ from those of both roots and of the release; that they follow the root's path alone is not proven.",
+	"zmx holds the name of one Zig cache folder, which differs in each root; that the name follows the root's path alone is not proven, and the zmx files of roots a and b are not kept.",
+] as const;
 
 export interface BundleRecord {
 	evidence: "executed";
@@ -34,9 +26,12 @@ export interface BundleRecord {
 	offline: SnapEntry[];
 	/** The release record the offline bundle holds, as text: it is public, and `compareWith` needs its bytes. */
 	release_record: string;
-	networked: SnapEntry[];
+	/** The app of the published, signed DMG the archive holds. */
 	release: SnapEntry[];
-	zmx: { offline: ZmxFacts; networked: ZmxFacts };
+	zmx: { offline_sha256: string; pinned_sha256: string };
+	/** The executables whose bytes differ, against the release and, for zmx, the pinned vendored file. */
+	links: BinaryFacts[];
+	not_proven: string[];
 }
 
 export interface Comparison {
@@ -118,14 +113,55 @@ export function compareWith(
 	return out;
 }
 
-/** zmx must be byte-equal at the same path; across roots it follows the path of its build. */
-export function zmxFindings(zmx: BundleRecord["zmx"]): string[] {
-	const digest = /^[0-9a-f]{64}$/;
-	if (!digest.test(zmx.offline.sha256) || !digest.test(zmx.networked.sha256))
-		return ["zmx: a digest is missing"];
-	return zmx.offline.sha256 === zmx.networked.sha256
-		? []
-		: [
-				"zmx: the offline build differs from the networked one at the same path",
-			];
+/** The name of zmx in the list of compared links. */
+export const ZMX_LINK = "zmx";
+
+/** Every executable that passes by structure alone, and zmx, must also be explained byte by byte. */
+export function linkFindings(
+	links: BinaryFacts[],
+	byStructure: string[],
+): string[] {
+	const compared = new Set(links.map((l) => l.path));
+	return [
+		...[...byStructure, ZMX_LINK]
+			.filter((path) => !compared.has(path))
+			.map((path) => `${path}: its differing bytes were not compared`),
+		...links.flatMap(binaryFindings),
+	];
+}
+
+/** The Mach-O facts an audit keeps of a recorded root. */
+export interface AuditedMacho {
+	path: string;
+	uuids: { arch: string; uuid: string }[];
+}
+
+/** The Mach-O files whose UUID is not the recorded root's, and why the comparison fails. */
+export function compareWithRoot(
+	offline: SnapEntry[],
+	machos: AuditedMacho[],
+	known: ReadonlySet<string>,
+): { differing: string[]; findings: string[] } {
+	const mine = new Map(
+		offline.filter((e) => e.type === "macho").map((e) => [e.path, e.uuids]),
+	);
+	const findings: string[] = [];
+	const differing: string[] = [];
+	if (machos.length === 0 || machos.length !== mine.size)
+		findings.push(
+			`the root has ${machos.length} Mach-O files, the offline bundle ${mine.size}`,
+		);
+	for (const m of machos) {
+		const uuids = m.uuids
+			.map((u) => `${u.arch}:${u.uuid}`)
+			.sort()
+			.join(",");
+		if (mine.get(m.path) === uuids) continue;
+		differing.push(m.path);
+		if (!known.has(m.path))
+			findings.push(
+				`${m.path} has another UUID, and the two networked roots do not differ there`,
+			);
+	}
+	return { differing, findings };
 }

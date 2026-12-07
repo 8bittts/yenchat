@@ -11,10 +11,9 @@
 //   bun scripts/rebuild/07-rollback-archive.ts --build --archive <dir> --work <dir> --name <letter>
 //     Verifies the archive, then builds <work>/root-<letter> under sandbox-exec
 //     and writes rebuild/build/rollback/offline-root.json.
-//   bun scripts/rebuild/07-rollback-archive.ts --snapshot <offline|networked|release> --work <dir> (--name <letter> | --archive <dir>)
-//     Records one bundle in the work folder, before its root is removed.
-//   bun scripts/rebuild/07-rollback-archive.ts --compare --work <dir>
-//     Joins the three recorded bundles into rebuild/build/rollback/bundles.json.
+//   bun scripts/rebuild/07-rollback-archive.ts --compare --out <root>/out --archive <dir> --scratch <dir>
+//     Compares the offline app with the released one and zmx with the pinned
+//     one, and writes rebuild/build/rollback/bundles.json. Runs no file of them.
 //   bun scripts/rebuild/07-rollback-archive.ts --controls --archive <dir> --work <dir>
 //     Runs --build on three changed copies of the archive; each must fail
 //     before a root exists, for its own reason.
@@ -27,7 +26,6 @@ import {
 	collectMode,
 	compareMode,
 	controlsMode,
-	snapshotMode,
 	verifyMode,
 } from "./lib/rollback-modes";
 import { checkMode } from "./lib/rollback-record";
@@ -41,7 +39,6 @@ const MODES: Record<string, () => void> = {
 	"--controls": controlsMode,
 	"--inside": insideMode,
 	"--remove": removeMode,
-	"--snapshot": snapshotMode,
 	"--verify": verifyMode,
 };
 

@@ -12,15 +12,19 @@ import {
 import { declaredChecksum } from "../scripts/rebuild/lib/rollback-collect";
 import {
 	compareWith,
+	compareWithRoot,
+	linkFindings,
+	NOT_PROVEN,
 	RELEASE_RECORD_PATH,
-	zmxFindings,
 } from "../scripts/rebuild/lib/rollback-compare";
+import type { BinaryFacts } from "../scripts/rebuild/lib/rollback-executables";
 import {
 	bundleBindingFindings,
 	CONTROL_REASONS,
 	type Control,
 	controlFindings,
 	knownDifferences,
+	recordedFactFindings,
 	STEP_MARKERS,
 	stepFindings,
 } from "../scripts/rebuild/lib/rollback-record";
@@ -240,18 +244,15 @@ describe("the steps of the record", () => {
 	});
 
 	test("a bundle of another build", () => {
-		const zmx = {
-			offline: { sha256: B, embeds_root: false },
-			networked: { sha256: B, embeds_root: false },
-		};
 		const bundles = {
 			evidence: "executed" as const,
 			app_sha256: A,
 			offline: [],
 			release_record: "",
-			networked: [],
 			release: [],
-			zmx,
+			zmx: { offline_sha256: B, pinned_sha256: B },
+			links: [],
+			not_proven: [],
 		};
 		expect(bundleBindingFindings(bundles, steps())).toEqual([]);
 		expect(
@@ -259,10 +260,7 @@ describe("the steps of the record", () => {
 		).toEqual(["the recorded offline bundle is not the offline build's"]);
 		expect(
 			bundleBindingFindings(
-				{
-					...bundles,
-					zmx: { ...zmx, offline: { sha256: A, embeds_root: false } },
-				},
+				{ ...bundles, zmx: { offline_sha256: A, pinned_sha256: B } },
 				steps(),
 			),
 		).toEqual(["the recorded offline zmx is not the offline build's"]);
@@ -429,14 +427,93 @@ describe("the bundles", () => {
 		);
 	});
 
-	test("zmx must be byte-equal at the same path", () => {
-		const facts = (sha256: string) => ({ sha256, embeds_root: false });
-		expect(zmxFindings({ offline: facts(A), networked: facts(A) })).toEqual([]);
-		expect(zmxFindings({ offline: facts(A), networked: facts(B) })).toEqual([
-			"zmx: the offline build differs from the networked one at the same path",
+	const link = (path: string): BinaryFacts => ({
+		path,
+		bytes: 100,
+		equal_size: true,
+		differing: 16,
+		uuid: 16,
+		zig_cache_name: 0,
+		length_constants: { bytes: 0, deltas: [] },
+		import_slots: { bytes: 0, symbols: [] },
+		unexplained: 0,
+		fixups_equal: true,
+		debug_map: null,
+	});
+
+	test("code that passes by structure needs its bytes explained, and so does zmx", () => {
+		expect(linkFindings([link("app"), link("zmx")], ["app"])).toEqual([]);
+		expect(linkFindings([link("zmx")], ["app"])).toEqual([
+			"app: its differing bytes were not compared",
 		]);
-		expect(zmxFindings({ offline: facts(""), networked: facts("") })).toEqual([
-			"zmx: a digest is missing",
+		expect(linkFindings([link("app")], ["app"])).toEqual([
+			"zmx: its differing bytes were not compared",
+		]);
+	});
+
+	test("an unexplained byte of one link fails the whole comparison", () => {
+		const bad = { ...link("zmx"), differing: 17, unexplained: 1 };
+		expect(linkFindings([bad], [])).toEqual([
+			"zmx: 1 differing bytes have no proven cause",
+		]);
+	});
+
+	describe("against a recorded root", () => {
+		const macho = (uuid: string) => [
+			{ path: "Contents/MacOS/tool", uuids: [{ arch: "arm64", uuid }] },
+		];
+		const mine: SnapEntry[] = [{ ...tool(A), uuids: "arm64:U1" }, text(A)];
+		const here = new Set(["Contents/MacOS/tool"]);
+
+		test("the same UUIDs", () => {
+			expect(compareWithRoot(mine, macho("U1"), none)).toEqual({
+				differing: [],
+				findings: [],
+			});
+		});
+
+		test("another UUID where the recorded roots differ too", () => {
+			expect(compareWithRoot(mine, macho("U2"), here)).toEqual({
+				differing: ["Contents/MacOS/tool"],
+				findings: [],
+			});
+		});
+
+		test("another UUID where the recorded roots are equal", () => {
+			expect(compareWithRoot(mine, macho("U2"), none).findings).toEqual([
+				"Contents/MacOS/tool has another UUID, and the two networked roots do not differ there",
+			]);
+		});
+
+		test("another number of Mach-O files, or none", () => {
+			expect(compareWithRoot(mine, [], none).findings).toEqual([
+				"the root has 0 Mach-O files, the offline bundle 1",
+			]);
+			expect(compareWithRoot([], [], none).findings).toHaveLength(1);
+		});
+	});
+
+	test("the path count, the pinned zmx and the unproven list must be the tree's", () => {
+		const bundles = {
+			evidence: "executed" as const,
+			app_sha256: A,
+			offline: [text(A)],
+			release_record: "",
+			release: [],
+			zmx: { offline_sha256: A, pinned_sha256: B },
+			links: [],
+			not_proven: [...NOT_PROVEN] as string[],
+		};
+		const tree = { paths: 1, zmx: B };
+		expect(recordedFactFindings(bundles, tree)).toEqual([]);
+		expect(recordedFactFindings(bundles, { ...tree, paths: 2 })).toEqual([
+			"the offline bundle has 1 paths, the recorded roots 2",
+		]);
+		expect(recordedFactFindings(bundles, { ...tree, zmx: A })).toEqual([
+			"zmx was not compared with the pinned vendored file",
+		]);
+		expect(recordedFactFindings({ ...bundles, not_proven: [] }, tree)).toEqual([
+			"the record does not say what stays unproven",
 		]);
 	});
 });

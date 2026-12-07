@@ -204,7 +204,7 @@ interface InnerRecord {
 const handoverPath = (work: string) => join(work, "handover.json");
 const innerPath = (root: string) => join(root, "inner.json");
 
-/** Where the archived Zig is unpacked: beside the root, so a networked root at the same path can use the same folder. */
+/** Where the archived Zig is unpacked: beside the root. */
 function zigFolder(work: string, version: string): string {
 	return join(work, "toolchain", `zig-${version}`);
 }
