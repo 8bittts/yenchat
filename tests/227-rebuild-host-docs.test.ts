@@ -12,9 +12,11 @@ import { join } from "node:path";
 import { alignRow, verdict } from "../scripts/rebuild/58-host-exit";
 import {
 	ALIGN_DOCS,
+	ambiguousAnchor,
 	CITES,
 	docFindings,
 	headingAnchors,
+	headingCounts,
 	namedPaths,
 	OWNER_DOC,
 	shipClaims,
@@ -163,6 +165,15 @@ describe("a cited anchor that names more than one heading fails", () => {
 				),
 			),
 		).toBe(true);
+	});
+
+	test("a heading that ends in a number is ambiguous only beside a repeat it collides with", () => {
+		const alone = headingCounts("# Step 2\n# Step\n");
+		expect(ambiguousAnchor(alone, "step-2")).toBe(false);
+		expect(ambiguousAnchor(alone, "step")).toBe(false);
+		const collides = headingCounts("# Run\n# Run\n# Run\n# Run 1\n");
+		expect(ambiguousAnchor(collides, "run-1")).toBe(true);
+		expect(ambiguousAnchor(collides, "run")).toBe(true);
 	});
 
 	test("a numbered anchor of a repeated heading is ambiguous too", () => {

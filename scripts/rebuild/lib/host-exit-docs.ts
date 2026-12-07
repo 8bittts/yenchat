@@ -129,7 +129,7 @@ export function ambiguousAnchor(
 ): boolean {
 	if ((counts.get(anchor) ?? 0) > 1) return true;
 	const numbered = /^(.*)-(\d+)$/.exec(anchor);
-	if (!numbered || counts.has(anchor)) return false;
+	if (!numbered) return false;
 	return Number(numbered[2]) < (counts.get(numbered[1] ?? "") ?? 0);
 }
 
