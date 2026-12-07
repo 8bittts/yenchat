@@ -12,6 +12,11 @@ import {
 	WINDOWS_JS,
 } from "./guest-collect";
 import { shellMarkersScript, shellRcFragment } from "./guest-shell";
+import {
+	frontAppScript,
+	grantProbeScript,
+	windowFactsScript,
+} from "./guest-ui";
 
 export const RUN_DIR = "/Users/Shared/yen-run";
 export const APP_PATH = "/Applications/YEN.app";
@@ -657,7 +662,7 @@ log_start=$(date '+%Y-%m-%d %H:%M:%S')
 t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time')
 ( end=$(( $(date +%s) + ${watchSeconds} + 5 )); while [ "$(date +%s)" -lt "$end" ]; do echo "@ $(perl -MTime::HiRes=time -e 'printf "%.2f", time')"; ps -axww -o pid=,ppid=,comm=; sleep 0.1; done > "${R}/app-poll.txt" 2>&1 ) &
 poller=$!
-open -a "${APP_PATH}" 2> "${R}/open-stderr.txt" || echo "open_failed=yes"
+${frontAppScript("before")}open -a "${APP_PATH}" 2> "${R}/open-stderr.txt" || echo "open_failed=yes"
 echo "open_stderr_lines=$(wc -l < "${R}/open-stderr.txt" | tr -d ' ')"
 pid=""
 i=0
@@ -679,7 +684,7 @@ ${write(`${R}/tree.pl`, TREE_PL, "YEN_PL")}
 perl "${R}/tree.pl" "${R}/app-tree.txt" "\${pid:-0}" | grep -v '^END$'
 osascript -l JavaScript "${R}/windows.js" > "${R}/app-windows.txt" 2>/dev/null || true
 echo "app_windows=$(grep -c "pid.:\${pid:-0},.layer.:0," "${R}/app-windows.txt" || true)"
-if [ "$alive" = yes ]; then
+${windowFactsScript(R)}${frontAppScript("after")}if [ "$alive" = yes ]; then
 kill -TERM "$pid"
 i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
 if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid"; echo "ended_by=kill"; else echo "ended_by=term"; fi
@@ -698,6 +703,6 @@ ${shellMarkersScript(R)}echo "cli_calls=$(if [ -f "${R}/cli-calls.txt" ]; then w
 log show --style syslog --info --debug --start "$log_start" --predicate 'process == "xcode-select" OR process == "xcrun" OR process == "git" OR process == "Install Command Line Developer Tools" OR eventMessage CONTAINS[c] "CommandLineTools" OR eventMessage CONTAINS[c] "xcode-select" OR eventMessage CONTAINS[c] "/usr/bin/git" OR eventMessage CONTAINS[c] "installondemand"' > "${R}/app-log.txt" 2>/dev/null || true
 echo "log_lines=$(grep -c . "${R}/app-log.txt" || true)"
 perl "${R}/xcselect.pl" "${R}/app-log.txt" "$t0" "$pid" | grep -v '^END$'
-echo "marker=app-watch"
+${grantProbeScript(R)}echo "marker=app-watch"
 `;
 }

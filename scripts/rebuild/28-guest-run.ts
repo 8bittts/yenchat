@@ -83,6 +83,7 @@ import {
 	toolsScript,
 } from "./lib/guest-run";
 import { shellFactsOf } from "./lib/guest-shell";
+import { uiFactsOf } from "./lib/guest-ui";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { buildFixture, type HomeVariant } from "./lib/upgrade-fixture";
 
@@ -997,6 +998,7 @@ function appProbe(forbid: string[], name: string, runId: string): void {
 		probe_exit: 0,
 		prompts: Number(w.get("prompts")),
 		...(shell ?? {}),
+		ui: uiFactsOf(w),
 		shim_count: Number(result.tools.get("shim_count")),
 		shim_sightings: triggersOf(w),
 		sidebar: {
