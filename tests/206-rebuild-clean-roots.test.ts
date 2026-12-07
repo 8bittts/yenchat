@@ -47,14 +47,15 @@ import {
 	foreignHeaderFindings,
 	linkMapFindings,
 	type MachoFacts,
+	pathArgs,
 	reasonsOf,
 	resourceFindings,
 	searchPathFindings,
-	searchPaths,
 	staleProductFindings,
 	staleSourceFindings,
 	symlinkFindings,
 	walkRoot,
+	zigInputFindings,
 } from "../scripts/rebuild/lib/build-audit";
 import {
 	type BundleEntry,
@@ -432,6 +433,24 @@ function goodRoot(): { root: string; other: string; home: string } {
 	return { root, other, home };
 }
 
+/** Append arguments to the synthetic root's compile command. */
+function addArgs(root: string, extra: string[]): void {
+	const m = join(root, DESC, "manifest.json");
+	const data = JSON.parse(readFileSync(m, "utf8"));
+	data.commands.compile.args.push(...extra);
+	writeFileSync(m, JSON.stringify(data));
+}
+
+/** A MessagePack array of short strings, the shape of a dependency-scan file's command line. */
+function msgpackStrings(items: string[]): Buffer {
+	const parts = [Buffer.from([0x90 + items.length])];
+	for (const s of items) {
+		const b = Buffer.from(s, "utf8");
+		parts.push(Buffer.from([0xd9, b.length]), b);
+	}
+	return Buffer.concat(parts);
+}
+
 function audit(r: { root: string; other: string; home: string }) {
 	const { files, links } = walkRoot(r.root);
 	const forbidden = [
@@ -440,12 +459,17 @@ function audit(r: { root: string; other: string; home: string }) {
 	];
 	const allowed = [join(r.home, "toolchain")];
 	const description = buildDescriptions(r.root, files)[0] ?? "";
+	const scope = {
+		read: ["/Applications/Xcode.app", ...allowed],
+		userCache: join(r.home, "user-cache"),
+	};
 	return [
 		...absolutePathFindings(r.root, files, [BUNDLE], forbidden, allowed)
 			.findings,
 		...symlinkFindings(r.root, links),
 		...foreignHeaderFindings(r.root, files, ENGINE),
-		...searchPathFindings(r.root, description, ["/Applications/Xcode.app"]),
+		...searchPathFindings(r.root, description, files, scope),
+		...zigInputFindings(r.root, files, scope.read),
 		...staleProductFindings(r.root, description),
 		...staleSourceFindings(compiledSwiftSources(r.root, files), [
 			`${ENGINE}/macos/Sources/App.swift`,
@@ -526,6 +550,110 @@ describe("the build audit on synthetic roots", () => {
 		expect(reasons).toContain("search-path");
 		// The other root's path in the build description fails on its own too.
 		expect(reasons).toEqual(["absolute-path", "search-path"]);
+	});
+
+	test("each class of path argument outside the root fails as search-path", () => {
+		const outside = "/opt/homebrew";
+		const cases: [string, string[]][] = [
+			["a separate include folder", ["-isystem", `${outside}/include`]],
+			["a joined include folder", [`-I${outside}/include`]],
+			["a system root", ["-isysroot", outside]],
+			["a module file", [`-fmodule-file=Foo=${outside}/Foo.pcm`]],
+			["a forced include", ["-include", `${outside}/include/x.h`]],
+			[
+				"a file-system overlay",
+				["-Xcc", "-ivfsoverlay", "-Xcc", `${outside}/o.yaml`],
+			],
+			["a module cache", [`-fmodules-cache-path=${outside}/cache`]],
+			["a positional input", ["-c", `${outside}/x.c`]],
+		];
+		for (const [label, extra] of cases) {
+			const r = goodRoot();
+			addArgs(r.root, extra);
+			expect({ label, reasons: reasonsOf(audit(r)) }).toEqual({
+				label,
+				reasons: ["search-path"],
+			});
+		}
+	});
+
+	test("a per-user cache path passes only for the declared cache flags", () => {
+		const ok = goodRoot();
+		const cache = join(ok.home, "user-cache");
+		addArgs(ok.root, [
+			"-Xcc",
+			"-ivfsstatcache",
+			"-Xcc",
+			`${cache}/sdk.sdkstatcache`,
+		]);
+		addArgs(ok.root, [`-fbuild-session-file=${cache}/session`]);
+		expect(audit(ok)).toEqual([]);
+		for (const extra of [
+			["-o", `${cache}/out.o`],
+			[`-fmodules-cache-path=${cache}/ModuleCache`],
+		]) {
+			const r = goodRoot();
+			addArgs(r.root, extra);
+			expect(reasonsOf(audit(r))).toEqual(["search-path"]);
+		}
+	});
+
+	test("a relative search path resolves against the task's working folder or fails", () => {
+		const inside = goodRoot();
+		addArgs(inside.root, [
+			"-working-directory",
+			join(inside.root, ENGINE),
+			"-Iinclude",
+		]);
+		expect(audit(inside)).toEqual([]);
+		const escapes = goodRoot();
+		addArgs(escapes.root, [
+			"-working-directory",
+			join(escapes.root, ENGINE),
+			"-I../../../outside",
+		]);
+		expect(reasonsOf(audit(escapes))).toEqual(["search-path"]);
+		const unresolved = goodRoot();
+		addArgs(unresolved.root, ["-Iinclude"]);
+		expect(reasonsOf(audit(unresolved))).toEqual(["unresolved-relative-path"]);
+	});
+
+	test("a flag the audit has not classified that names an absolute path fails", () => {
+		const r = goodRoot();
+		addArgs(r.root, ["-fprofile-instr-use", join(r.root, "profile.data")]);
+		expect(reasonsOf(audit(r))).toEqual(["unclassified-path-flag"]);
+	});
+
+	test("command lines in dependency-scan and response files are read too", () => {
+		const scan = goodRoot();
+		writeFileSync(
+			join(
+				scan.root,
+				`${ENGINE}/macos/build/YEN.build/Objects-normal/arm64/A.o.scan`,
+			),
+			msgpackStrings(["/usr/bin/clang", "-isystem", "/opt/homebrew/include"]),
+		);
+		expect(reasonsOf(audit(scan))).toEqual(["search-path"]);
+		const resp = goodRoot();
+		writeFileSync(
+			join(
+				resp.root,
+				`${ENGINE}/macos/build/YEN.build/Objects-normal/arm64/common-args.resp`,
+			),
+			"-target arm64-apple-macos -I/opt/homebrew/include\n",
+		);
+		expect(reasonsOf(audit(resp))).toEqual(["search-path"]);
+	});
+
+	test("a Zig manifest input outside the root, the Zig folder and the SDK fails as zig-input", () => {
+		const r = goodRoot();
+		writeFileSync(
+			join(r.root, `${ENGINE}/.zig-cache/h/4567`),
+			`\u0001\u0002${join(r.root, ENGINE, "src/main.zig")}\u0000/Applications/Xcode.app/Contents/Developer/SDKs/x.h\u0000/opt/homebrew/include/zlib.h\u0000`,
+		);
+		const f = audit(r);
+		expect(reasonsOf(f)).toEqual(["zig-input"]);
+		expect(f[0]?.detail).toContain("/opt/homebrew/include/zlib.h");
 	});
 
 	test("an output older than its input fails as stale-product", () => {
@@ -690,14 +818,35 @@ describe("the build audit on synthetic roots", () => {
 		);
 	});
 
-	test("search-path parsing reads joined and separate flag forms", () => {
+	test("path arguments are read in joined, separate, named and wrapped forms", () => {
 		expect(
-			searchPaths(["-I", "/a", "-F/b", "-L/c", "-isystem", "/d", "-x"]),
+			pathArgs([
+				"clang",
+				"-I",
+				"/a",
+				"-F/b",
+				"-Lrel",
+				"-isystem",
+				"/d",
+				"-fmodule-file=M=/e",
+				"-Xcc",
+				"-ivfsoverlay",
+				"-Xcc",
+				"/f",
+				"-c",
+				"/g.c",
+				"-target",
+				"arm64-apple-macos",
+				"-x",
+			]),
 		).toEqual([
-			{ flag: "-I", path: "/a" },
-			{ flag: "-F", path: "/b" },
-			{ flag: "-L", path: "/c" },
-			{ flag: "-isystem", path: "/d" },
+			{ flag: "-I", value: "/a" },
+			{ flag: "-F", value: "/b" },
+			{ flag: "-L", value: "rel" },
+			{ flag: "-isystem", value: "/d" },
+			{ flag: "-fmodule-file=", value: "/e" },
+			{ flag: "-ivfsoverlay", value: "/f" },
+			{ flag: "-c", value: "/g.c" },
 		]);
 	});
 
