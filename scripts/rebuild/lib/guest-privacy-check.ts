@@ -29,6 +29,7 @@ import {
 	CYCLE_IDS,
 	CYCLE_SECONDS,
 	type Cycle,
+	cycleEnd,
 	type DetectFacts,
 	FILE_CONTROL_PATH,
 	type FileFact,
@@ -334,8 +335,8 @@ export function breaksOf(
 			...LAUNCHES.flatMap((id) =>
 				launchBreaks(`launch:${id}`, record.launches[id][app], "term"),
 			),
-			...cyclesOf(record, app).flatMap(([name, c]) => [
-				...launchBreaks(name, c, c.end),
+			...cyclesOf(record, app).flatMap(([name, c], i) => [
+				...launchBreaks(name, c, cycleEnd(i + 1)),
 				...loadBreaks(name, c),
 			]),
 			...record.files[app].flatMap(fileBreaks),
