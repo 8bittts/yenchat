@@ -577,6 +577,38 @@ bun scripts/rebuild/72-baseline-defects.ts --check
 bun scripts/rebuild/73-manual-prerequisites.ts --check
 ```
 
+### Phase 1 exit decision
+
+Two generators compare the throwaway pane with the acceptance budgets and record the plan's stop rule as data; `tests/214-rebuild-phase1-decision.test.ts` regenerates both byte for byte and holds their negative controls.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `rebuild/rows/pane-budget-comparison.jsonl` (`PXD`) | One row per pane measurement in `rebuild/pane.json` and per `BUD` row: whether the two measure the same workload in the same unit by the same method, the pane value, the reference value, the stop threshold and the verdict | `scripts/rebuild/74-pane-budget-comparison.ts` |
+| `rebuild/exit/decision/comparison.json` | The counts by verdict, the input digests and the command the operator runs | `74` |
+| `rebuild/exit/decision/decision.json` | The rule, every row it reads, the pane time box, the adapter tradeoff as context, and the outcome with the rows that stop or hold it | `scripts/rebuild/75-phase1-decision.ts` |
+
+Comparability is a reviewed judgment in `scripts/rebuild/lib/exit-decision.ts`; a pane measurement or budget row without one fails the generator.
+A pane number taken by another method than the budget's is `not-comparable`, and the generator never converts it.
+`within` and `fails` compare the pane value with the stop threshold and need a measured reference row and 5 pane runs; a comparable pair without them is `inconclusive` and names the missing fact.
+A pending reference row is `pending-operator` and names the command that measures it.
+
+The outcome is `stop` when a comparable threshold fails and `continue` when at least one pair decides and none fails.
+It is `undecided` while a row is `pending-operator` or `inconclusive`, while a pane capability that does not work has no `CAP` row that names it, or when no pair is comparable; `undecided_by` lists each such row.
+The generator refuses a record that says `continue` while a comparable threshold fails, or `stop` or `continue` while a row it needs is pending.
+The adapter tradeoff counts code size, not a budget, so the rule reads it as context only.
+The record states evidence; the operator makes the release decision at the Phase 4 exit.
+
+No pane measurement uses a budget's method, so no pair is comparable.
+The pane times `swift build` of its own package, not the engine and app built from source, prints 59,088 bytes headless, not 32 MiB through a window, and reports a peak resident set, not `phys_footprint`.
+`PAN-effect-program-status` and `PAN-effect-render-hold` do not work, and no `CAP` row names them.
+
+```bash
+bun scripts/rebuild/74-pane-budget-comparison.ts --check
+bun scripts/rebuild/75-phase1-decision.ts --check
+```
+
+After `89-budget-record.ts` rewrites the budget set, run `74` and then `75` without `--check`.
+
 ## Official distribution and generated-tree predicates
 
 `10-official-artifact.ts` verifies the pinned `libghostty-vt` release that the direct build will use, and writes `rebuild/artifact/official-distribution.json` and the `OFD` rows.

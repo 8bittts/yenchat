@@ -199,6 +199,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/91-pane-run.ts --work <dir>`                                | Builds the throwaway pane on the pinned XCFramework, runs its headless script and copies the report, frames and provisional measurements into `evidence/`  |
 | `rebuild/92-pane-capabilities.ts`                                    | Writes the `PAN` capability set; fails on an unknown `ESR-` ID or an `executed` proof the committed report lacks (`tests/199`)                             |
 | `rebuild/validate.ts`                                                | Validates every row set and file under `rebuild/` (`tests/190`)                                                                                            |
+| `rebuild/74-pane-budget-comparison.ts [--check]`                     | Writes the `PXD` rows: each pane measurement and budget row with comparability, values, threshold and verdict; fails on an unjudged row (`tests/214`)      |
+| `rebuild/75-phase1-decision.ts [--check]`                            | Writes the Phase 1 stop decision from the `PXD` verdicts and pane capabilities; fails on continue past a failing or pending row (`tests/214`)              |
 
 ## Shared Library (`scripts/lib/`)
 
