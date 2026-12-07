@@ -4,7 +4,7 @@
 // difference. The expected values come from `_docs/01-architecture.md` →
 // Persistent sessions, or from what 1.313 does, never from the candidate.
 
-import { sha256 } from "../../lib/rebuild-data";
+import { canonicalLine, sha256 } from "../../lib/rebuild-data";
 import type { Fault } from "./guest-sessions";
 import type { AppKind, EndMethod } from "./guest-survival";
 
@@ -221,6 +221,10 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-limit-upgrade": limit("release", "candidate"),
 	"se-limit-control": limit("release", "release", true),
 };
+
+/** The digest of a plan with the fixture text, so a record of another plan fails. */
+export const planDigest = (plan: SessionPlan): string =>
+	sha256(canonicalLine({ plan, fixture: FIXTURE_TEXT }));
 
 /** The runs whose results must agree, 1.313 first. */
 export const PAIRS: [string, string][] = [

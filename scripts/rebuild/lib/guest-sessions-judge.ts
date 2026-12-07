@@ -45,6 +45,8 @@ export interface Look {
 		start: number | null;
 		exe_sha256: string | null;
 	};
+	/** The executable at the app's path, whether or not it runs. */
+	installed_sha256: string | null;
 	modes: { dir: string; logs: string; bin: string };
 	sockets: number;
 	crashes: { ips: number; yencrash: number };
@@ -79,6 +81,28 @@ export interface CounterLine {
 	breaks: number;
 }
 
+/** Which bundle was installed and which recorded app ran when a result was taken. */
+export interface InPlace {
+	installed_sha256: string | null;
+	running_pid: number | null;
+}
+
+/** One command the harness gave a pane shell or ran against its session. */
+export interface CommandResult extends InPlace {
+	stage: string;
+	label: string;
+	command: string;
+	/** `yes`, `timeout`, `no-shell` or `no-session`. */
+	asked: string;
+	exit: number | null;
+}
+
+export interface Watch extends InPlace {
+	mode: WatchMode;
+	seconds: number;
+	events: string[];
+}
+
 export interface PaneRecord {
 	label: string;
 	digest: string;
@@ -103,6 +127,8 @@ export interface SessionCaseRecord {
 	id: string;
 	evidence: string;
 	finished: boolean;
+	/** The digest of the plan the run followed (`planDigest`). */
+	plan_sha256: string;
 	cleanup: { deleted?: boolean };
 	apps: {
 		release: { dmg_sha256: string; version: string; executable_sha256: string };
@@ -125,7 +151,8 @@ export interface SessionCaseRecord {
 	answers: Record<string, Record<string, Answer>>;
 	/** Windows, each a list of tabs, each a list of pane UUIDs. */
 	layouts: Record<string, string[][][]>;
-	watches: Record<string, { mode: WatchMode; events: string[] }>;
+	watches: Record<string, Watch>;
+	commands: CommandResult[];
 	counters: Record<string, CounterLine>;
 	environment: Record<string, Record<string, string>>;
 	ephemeral: Ephemeral | null;

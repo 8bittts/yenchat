@@ -5,9 +5,11 @@
 
 import { SE_DIR } from "./guest-sessions";
 import type {
+	CommandResult,
 	CounterLine,
 	Ephemeral,
 	Info,
+	InPlace,
 	Look,
 	PaneRecord,
 	SessionLook,
@@ -29,6 +31,27 @@ const word = (v: string | undefined): string =>
 	v !== undefined && /^[A-Za-z0-9._-]{1,40}$/.test(v) ? v : "none";
 const named = (v: string | undefined): string | null =>
 	word(v) === "none" ? null : word(v);
+
+/** The bundle and app a step ran beside. */
+export const inPlace = (kv: Markers): InPlace => ({
+	installed_sha256: digest(kv.get("installed_sha256")),
+	running_pid: num(kv.get("running_pid")),
+});
+
+/** How one command went: whether it was asked, its exit status, and the bundle in place. */
+export const commandResult = (
+	kv: Markers,
+	stage: string,
+	label: string,
+	command: string,
+): CommandResult => ({
+	...inPlace(kv),
+	stage,
+	label,
+	command,
+	asked: word(kv.get("asked")),
+	exit: num(kv.get("exit")),
+});
 
 /** One opened pane; throws when its shell never reached a prompt. */
 export function paneRecord(label: string, kv: Markers): PaneRecord {
@@ -110,6 +133,7 @@ export function lookOf(kv: Markers, panes: PaneRecord[]): Look {
 			start: num(kv.get("app_start")),
 			exe_sha256: digest(kv.get("app_exe_sha256")),
 		},
+		installed_sha256: digest(kv.get("installed_sha256")),
 		modes: {
 			dir: word(kv.get("dir_mode")),
 			logs: word(kv.get("logs_mode")),
@@ -188,7 +212,7 @@ export function layoutOf(kv: Markers, ignore: string[] = []): string[][][] {
 }
 
 const EVENT =
-	/^(?:[\d.]+ app [01]|[\d.]+ [a-z][a-z0-9-]* daemon=[01] client=\d+|killed [\d.]+ \d+ \d+|end [\d.]+)$/;
+	/^(?:[\d.]+ app [01]|[\d.]+ [a-z][a-z0-9-]* daemon=[01] client=\d+|killed [\d.]+ \d+ \d+|(?:begin|end) [\d.]+)$/;
 
 /** The lines of one watch, in order; throws on a line the watch cannot print or on a watch that did not end. */
 export function eventsOf(kv: Markers): string[] {
@@ -199,7 +223,8 @@ export function eventsOf(kv: Markers): string[] {
 	);
 	const bad = out.find((l) => !EVENT.test(l));
 	if (bad !== undefined) throw new Error("the watch printed an unknown line");
-	if (!out.at(-1)?.startsWith("end ")) throw new Error("the watch did not end");
+	if (!out[0]?.startsWith("begin ") || !out.at(-1)?.startsWith("end "))
+		throw new Error("the watch did not begin and end");
 	return out;
 }
 

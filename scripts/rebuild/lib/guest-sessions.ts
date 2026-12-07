@@ -32,6 +32,11 @@ function need(ok: boolean, what: string): void {
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;
 
+/** Print which bundle is installed and which recorded app runs, so each result names the app it came from. */
+const IN_PLACE = `now=$(cat "${SV_DIR}/app-pid.txt")
+echo "installed_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
+echo "running_pid=$([ "$(ps -o comm= -p "$now" 2> /dev/null || true)" = "${APP_EXECUTABLE}" ] && echo "$now" || echo none)"`;
+
 /** The commands a pane shell runs on `SIGUSR2`; any other name is ignored. */
 export const PANE_COMMANDS = [
 	"info",
@@ -49,7 +54,7 @@ export type PaneCommand = (typeof PANE_COMMANDS)[number];
  * once per shell and keeps the shell's files in `<dir>/p/<pid>/`: `set.txt`
  * (`<nonce sha256> <pid> <ZMX_SESSION or none> <parameter type>`),
  * `counter.txt`, `answers.txt`, `info.txt`, `env.txt` and, per command,
- * `done.txt` with the command's sequence number.
+ * `done.txt` with the command's sequence number and exit status.
  */
 export function sessionsRcFragment(dir = SE_DIR): string {
 	need(FOLDER.test(dir), "folder");
@@ -85,19 +90,20 @@ _yen_se_start() {
   TRAPUSR1() { local h; h=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256); print -r -- "\${h%% *} $sysparams[pid] $EPOCHREALTIME" >> "$_yen_se_dir/answers.txt"; return 0; }
   TRAPUSR2() {
     setopt localoptions no_monitor
-    local seq name arg
+    local seq name arg rc=0
     read -r seq name arg < "$_yen_se_dir/cmd.txt" || return 0
     zle && zle -I
     case "$name" in
-      info) _yen_se_info ;;
-      write) command cat "${dir}/fixture.txt" > /dev/tty ;;
-      wipe) printf '\\033[H\\033[2J\\033[3J' > /dev/tty ;;
-      screen) /usr/bin/perl "${dir}/screen.pl" "$_yen_se_dir/screen.txt" ;;
-      cd) builtin cd -q "${dir}/work/$arg" && _yen_se_info ;;
-      script) /usr/bin/perl -e 'alarm 15; exec @ARGV' /usr/bin/osascript "${dir}/$arg.applescript" > "$_yen_se_dir/script.txt" 2> "$_yen_se_dir/script-err.txt" < /dev/null; print -r -- "$?" > "$_yen_se_dir/script-exit.txt" ;;
-      exit) print -r -- "$seq" > "$_yen_se_dir/done.txt"; exit 0 ;;
+      info) _yen_se_info; rc=$? ;;
+      write) command cat "${dir}/fixture.txt" > /dev/tty; rc=$? ;;
+      wipe) printf '\\033[H\\033[2J\\033[3J' > /dev/tty; rc=$? ;;
+      screen) /usr/bin/perl "${dir}/screen.pl" "$_yen_se_dir/screen.txt"; rc=$? ;;
+      cd) builtin cd -q "${dir}/work/$arg" && _yen_se_info; rc=$? ;;
+      script) /usr/bin/perl -e 'alarm 15; exec @ARGV' /usr/bin/osascript "${dir}/$arg.applescript" > "$_yen_se_dir/script.txt" 2> "$_yen_se_dir/script-err.txt" < /dev/null; rc=$? ;;
+      exit) print -r -- "$seq 0" > "$_yen_se_dir/done.txt"; exit 0 ;;
+      *) rc=127 ;;
     esac
-    print -r -- "$seq" > "$_yen_se_dir/done.txt"
+    print -r -- "$seq $rc" > "$_yen_se_dir/done.txt"
     return 0
   }
   TMOUT=1
@@ -169,7 +175,8 @@ rename("$out.new", $out);`;
  * Watch the process table and print one line per change:
  * `<seconds after the first launch> <label> daemon=<0|1> client=<n>` for each
  * recorded session, where a client is a zmx other than the daemon that
- * attaches the session under the app, and `<t> app <0|1>`. In `kill` mode it
+ * attaches the session under the app, and `<t> app <0|1>`, between a
+ * `begin <t>` and an `end <t>` line. In `kill` mode it
  * ends the recorded app with SIGKILL as soon as `at` sessions have a client
  * and at least one has none, and prints `killed <t> <with a client> <of>`.
  * Arguments: sessions file, app pid, first-launch epoch, seconds, pause,
@@ -183,6 +190,7 @@ open(my $f, "<", $list) or die "no sessions\n";
 while (<$f>) { my ($label, $uuid, $shell, $daemon) = split; push @s, [$label, $uuid, $daemon]; }
 die "no sessions\n" unless @s;
 my $end = time + $seconds;
+printf "begin %.2f\n", time - $t0;
 while (time < $end) {
   my (%pp, %a);
   open(my $p, "-|", "/bin/ps", "-axww", "-o", "pid=,ppid=,args=") or die "no ps\n";
@@ -373,12 +381,12 @@ export function askScript(
 	const print = file[command]
 		? `sed 's/^/out_/' "$D/${file[command]}.txt"`
 		: command === "script"
-			? `echo "script_exit=$(cat "$D/script-exit.txt")"
-    awk '{ printf "line_%d=%s\\n", NR, $0 }' "$D/script.txt"`
+			? `awk '{ printf "line_%d=%s\\n", NR, $0 }' "$D/script.txt"`
 			: ":";
 	return `set -e
 ${IS_SHELL}
 ${lineOf(label)}
+${IN_PLACE}
 D="${SE_DIR}/p/$shell"
 if is_shell "$shell"; then
   seq=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')
@@ -386,9 +394,11 @@ if is_shell "$shell"; then
   echo "$seq ${command} ${arg}" > "$D/cmd.txt"
   kill -USR2 "$shell"
   i=0
-  while [ "$(cat "$D/done.txt" 2> /dev/null || true)" != "$seq" ] && [ $i -lt ${COMMAND_WAIT_SECONDS * 10} ]; do sleep 0.1; i=$((i+1)); done
-  if [ "$(cat "$D/done.txt" 2> /dev/null || true)" = "$seq" ]; then
+  done_seq() { cut -d' ' -f1 "$D/done.txt" 2> /dev/null || true; }
+  while [ "$(done_seq)" != "$seq" ] && [ $i -lt ${COMMAND_WAIT_SECONDS * 10} ]; do sleep 0.1; i=$((i+1)); done
+  if [ "$(done_seq)" = "$seq" ]; then
     echo "asked=yes"
+    echo "exit=$(cut -d' ' -f2 "$D/done.txt")"
     ${print}
   else echo "asked=timeout"; fi
 else echo "asked=no-shell"; fi
@@ -412,6 +422,7 @@ Z="$HOME/${ZMX_STATE}"
 ps -axww -o pid=,ppid=,lstart=,args= > "${SE_DIR}/ps-${tag}.txt"
 echo "sample_t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $t0")"
 echo "app_pid=$app"
+${IN_PLACE}
 perl "${SV_DIR}/facts.pl" "${SE_DIR}/ps-${tag}.txt" "$app" 0 0 none "$t0" | grep '^app_start='
 if [ "$(ps -o comm= -p "$app" 2> /dev/null || true)" = "${APP_EXECUTABLE}" ]; then
   echo "app_alive=yes"
@@ -516,6 +527,7 @@ export function watchScript(
 	);
 	need(Number.isInteger(at) && at >= 1 && at <= 20, "client count");
 	return `set -e
+${IN_PLACE}
 app=$(cat "${SV_DIR}/app-pid.txt")
 ${mode === "kill" ? `test "$(ps -o comm= -p "$app")" = "${APP_EXECUTABLE}"` : ":"}
 perl "${SE_DIR}/watch.pl" "${SE_DIR}/sessions.txt" "$app" "$(cat "${SV_DIR}/t0.txt")" ${seconds} ${mode === "kill" ? "0.02" : "0.5"} ${mode} ${at} > "${SE_DIR}/watch-${tag}.txt"
@@ -530,13 +542,16 @@ export function historyScript(label: string, tag: string): string {
 	need(LABEL.test(tag), "tag");
 	return `set -e
 ${lineOf(label)}
+${IN_PLACE}
 Z="$HOME/${ZMX_STATE}"
 B=$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)
 echo "history_client=$(basename "$B" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
 F="${SE_DIR}/history-${tag}-${label}.txt"
 if [ -x "$B" ] && [ -S "$Z/$uuid" ] && kill -0 "$daemon" 2> /dev/null; then
-  env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$B" history "$uuid" 2> /dev/null < /dev/null | cat > "$F" || true
-else : > "$F"; fi
+  { rc=0; env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV or exit 127' "$B" history "$uuid" 2> /dev/null < /dev/null || rc=$?; echo "$rc" > "$F.exit"; } | cat > "$F"
+  echo "asked=yes"
+  echo "exit=$(cat "$F.exit")"
+else : > "$F"; echo "asked=no-session"; fi
 echo "history_bytes=$(stat -f %z "$F")"
 echo "marker=se-history-${tag}-${label}"
 `;

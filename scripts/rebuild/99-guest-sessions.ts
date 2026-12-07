@@ -68,10 +68,12 @@ import {
 import {
 	answerInfo,
 	answerScreen,
+	commandResult,
 	counterLine,
 	environmentOf,
 	ephemeralOf,
 	eventsOf,
+	inPlace,
 	layoutOf,
 	lookOf,
 	paneRecord,
@@ -82,6 +84,7 @@ import {
 	INHERITED,
 	type Pane,
 	PLANTED_SESSION,
+	planDigest,
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	SESSIONS_KIND,
@@ -109,6 +112,7 @@ type Observed = Pick<
 	| "answers"
 	| "layouts"
 	| "watches"
+	| "commands"
 	| "counters"
 	| "environment"
 	| "ephemeral"
@@ -137,6 +141,7 @@ class CaseRun {
 		answers: {},
 		layouts: {},
 		watches: {},
+		commands: [],
 		counters: {},
 		environment: {},
 		ephemeral: null,
@@ -181,7 +186,9 @@ class CaseRun {
 
 	ask(label: string, command: PaneCommand, stage: string, arg = "") {
 		const tag = `${stage}-${label}`.slice(0, 21);
-		return this.g(`se-ask-${tag}`, askScript(label, command, tag, arg));
+		const kv = this.g(`se-ask-${tag}`, askScript(label, command, tag, arg));
+		this.seen.commands.push(commandResult(kv, stage, label, command));
+		return kv;
 	}
 
 	open(p: Pane): void {
@@ -194,7 +201,7 @@ class CaseRun {
 				splitFileScript(p.label, from.session, p.direction ?? "right"),
 			);
 			const kv = this.ask(p.from, "script", "split", `split-${p.label}`);
-			if (kv.get("script_exit") !== "0")
+			if (kv.get("exit") !== "0")
 				throw new Error(`the split for ${p.label} was refused`);
 		}
 		const kv = this.g(
@@ -228,13 +235,17 @@ class CaseRun {
 
 	history(stage: string, label: string): void {
 		this.answer(stage, label);
-		this.g(`se-history-${stage}-${label}`, historyScript(label, stage));
+		const kv = this.g(
+			`se-history-${stage}-${label}`,
+			historyScript(label, stage),
+		);
+		this.seen.commands.push(commandResult(kv, stage, label, "history"));
 		this.histories.push([stage, label]);
 	}
 
 	layout(stage: string, label: string, ignore: string[] = []): void {
 		const kv = this.ask(label, "script", stage, "layout");
-		if (kv.get("script_exit") !== "0")
+		if (kv.get("exit") !== "0")
 			throw new Error(`the layout request of ${stage} was refused`);
 		this.seen.layouts[stage] = layoutOf(kv, ignore);
 	}
@@ -262,7 +273,12 @@ class CaseRun {
 			watchScript(stage, seconds, mode, at),
 			seconds + 120,
 		);
-		this.seen.watches[stage] = { mode, events: eventsOf(kv) };
+		this.seen.watches[stage] = {
+			...inPlace(kv),
+			mode,
+			seconds,
+			events: eventsOf(kv),
+		};
 	}
 
 	fault(label: string, fault: SessionPlan["faults"][number]["fault"]): void {
@@ -595,6 +611,7 @@ function buildRecord(
 		generator: "scripts/rebuild/99-guest-sessions.ts --run",
 		id: name,
 		kind: SESSIONS_KIND,
+		plan_sha256: planDigest(plan),
 	} as unknown as SessionCaseRecord;
 	record.facts = judge(record, plan);
 	return canonicalJson(record);
