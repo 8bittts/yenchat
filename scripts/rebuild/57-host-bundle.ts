@@ -364,10 +364,7 @@ export function ruleFor(h: SnapEntry, r: SnapEntry): Rule | null {
 	if (h.type === "macho") return machoRule(h, r);
 	if (h.catalog_sha256 !== undefined && h.catalog_sha256 === r.catalog_sha256)
 		return "asset-catalog-time";
-	if (
-		h.order_free_sha256 !== undefined &&
-		h.order_free_sha256 === r.order_free_sha256
-	)
+	if (isAppIntents(h.path) && same(h.order_free_sha256, r.order_free_sha256))
 		return "app-intents-order";
 	return null;
 }
