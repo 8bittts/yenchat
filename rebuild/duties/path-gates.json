@@ -3,11 +3,16 @@
 		"absence-required": 37,
 		"fails": 132,
 		"not-a-gate": 25,
-		"passes": 2,
-		"passes-guarded": 193,
+		"passes-guarded": 195,
 		"records": 4,
 		"skips": 1,
 		"unverified": 37
+	},
+	"by_negative_basis": {
+		"cited": 3,
+		"executed": 110,
+		"name-match": 54,
+		"reason": 5
 	},
 	"by_target": {
 		"engine": 116,
@@ -17,14 +22,15 @@
 		"vendor": 28
 	},
 	"evidence": "executed",
-	"findings": 2,
+	"findings": 0,
 	"gtp_rows": 385,
 	"gtp_rows_listed": 378,
-	"needs_negative_test": 118,
+	"moving_gates": 130,
+	"needs_negative_test": 0,
 	"proven": 236,
 	"proven_passes_or_skips": 165,
 	"rows": 431,
-	"set_sha256": "6908a496854e227dde15fe195dc5746b36f502642057d88a2d51be95daf512f9",
+	"set_sha256": "5cd65ebf2b26065f87628c1cf1043dc576a04beb772c31b58097b8284b674e42",
 	"unproven_passes_or_skips": 93,
-	"with_negative_test": 54
+	"with_negative_test": 167
 }
