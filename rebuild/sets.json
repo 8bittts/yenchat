@@ -1064,6 +1064,30 @@
 			"id_prefix": "UIF",
 			"kind": "record",
 			"name": "host-inherited"
+		},
+		{
+			"description": "One row per upstream surface item at the engine pin, extracted from upstream source: config keys with type and default, keybind actions, action tags, CLI actions and the exported functions of the app library and of libghostty-vt (scripts/rebuild/36-upstream-surface.ts).",
+			"enums": {
+				"kind": [
+					"action-tag",
+					"app-function",
+					"cli-action",
+					"config-key",
+					"keybind-action",
+					"vt-function"
+				]
+			},
+			"fields": [
+				"kind",
+				"name",
+				"revision",
+				"source",
+				"value"
+			],
+			"file": "rows/host-surface.jsonl",
+			"id_prefix": "USF",
+			"kind": "record",
+			"name": "host-surface"
 		}
 	]
 }

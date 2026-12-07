@@ -1,0 +1,379 @@
+{
+	"comparisons": {
+		"action-tag vs engine-used action-tag": {
+			"both": 71,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"app-function vs engine-used function": {
+			"both": 92,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"cli-action vs baseline-ghostty cli": {
+			"both": 19,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"cli-action vs engine-used cli-action": {
+			"both": 19,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"config-key vs baseline-ghostty config": {
+			"both": 212,
+			"only_other": [],
+			"only_upstream_source": [
+				"link",
+				"quick-terminal-size"
+			]
+		},
+		"config-key vs engine-used config-key": {
+			"both": 61,
+			"only_other": [],
+			"only_upstream_source": [
+				"adjust-box-thickness",
+				"adjust-cell-height",
+				"adjust-cell-width",
+				"adjust-cursor-height",
+				"adjust-cursor-thickness",
+				"adjust-font-baseline",
+				"adjust-icon-height",
+				"adjust-overline-position",
+				"adjust-overline-thickness",
+				"adjust-strikethrough-position",
+				"adjust-strikethrough-thickness",
+				"adjust-underline-position",
+				"adjust-underline-thickness",
+				"alpha-blending",
+				"app-notifications",
+				"async-backend",
+				"background",
+				"background-image",
+				"background-image-fit",
+				"background-image-position",
+				"background-image-repeat",
+				"background-opacity-cells",
+				"bold-color",
+				"class",
+				"click-repeat-interval",
+				"clipboard-codepoint-map",
+				"clipboard-paste-bracketed-safe",
+				"clipboard-paste-protection",
+				"clipboard-read",
+				"clipboard-trim-trailing-spaces",
+				"clipboard-write",
+				"clipboard-write-limit-bytes",
+				"command",
+				"config-default-files",
+				"config-file",
+				"confirm-close-surface",
+				"copy-on-select",
+				"cursor-click-to-move",
+				"cursor-color",
+				"cursor-opacity",
+				"cursor-style",
+				"cursor-style-blink",
+				"cursor-text",
+				"custom-shader",
+				"custom-shader-animation",
+				"desktop-notifications",
+				"enquiry-response",
+				"env",
+				"faint-opacity",
+				"font-codepoint-map",
+				"font-family",
+				"font-family-bold",
+				"font-family-bold-italic",
+				"font-family-italic",
+				"font-feature",
+				"font-shaping-break",
+				"font-size",
+				"font-style",
+				"font-style-bold",
+				"font-style-bold-italic",
+				"font-style-italic",
+				"font-synthetic-style",
+				"font-thicken",
+				"font-thicken-strength",
+				"font-variation",
+				"font-variation-bold",
+				"font-variation-bold-italic",
+				"font-variation-italic",
+				"foreground",
+				"freetype-load-flags",
+				"grapheme-width-method",
+				"gtk-custom-css",
+				"gtk-horizontal-tab-scroll",
+				"gtk-opengl-debug",
+				"gtk-quick-terminal-layer",
+				"gtk-quick-terminal-namespace",
+				"gtk-single-instance",
+				"gtk-tabs-inverted",
+				"gtk-tabs-location",
+				"gtk-titlebar",
+				"gtk-titlebar-hide-when-maximized",
+				"gtk-titlebar-style",
+				"gtk-toolbar-style",
+				"gtk-wide-tabs",
+				"image-storage-limit",
+				"initial-command",
+				"input",
+				"key-remap",
+				"keybind",
+				"language",
+				"link",
+				"link-osc8",
+				"link-previews",
+				"link-url",
+				"linux-cgroup",
+				"linux-cgroup-hard-fail",
+				"linux-cgroup-memory-limit",
+				"linux-cgroup-processes-limit",
+				"macos-option-as-alt",
+				"middle-click-action",
+				"minimum-contrast",
+				"mouse-hide-while-typing",
+				"mouse-reporting",
+				"mouse-scroll-multiplier",
+				"mouse-shift-capture",
+				"osc-color-report-format",
+				"palette",
+				"palette-generate",
+				"palette-harmonious",
+				"quick-terminal-keyboard-interactivity",
+				"quit-after-last-window-closed-delay",
+				"right-click-action",
+				"scroll-to-bottom",
+				"scrollback-compression",
+				"scrollback-limit-bytes",
+				"scrollback-limit-lines",
+				"search-background",
+				"search-foreground",
+				"search-selected-background",
+				"search-selected-foreground",
+				"selection-background",
+				"selection-clear-on-copy",
+				"selection-clear-on-typing",
+				"selection-foreground",
+				"selection-word-chars",
+				"shell-integration",
+				"shell-integration-features",
+				"split-inherit-working-directory",
+				"tab-inherit-working-directory",
+				"term",
+				"theme",
+				"title-report",
+				"vt-kam-allowed",
+				"vt-window-resize-allowed",
+				"vt-xt-checksum-extension",
+				"vt-xt-checksum-report",
+				"wait-after-command",
+				"window-colorspace",
+				"window-height",
+				"window-inherit-font-size",
+				"window-inherit-working-directory",
+				"window-padding-balance",
+				"window-padding-color",
+				"window-padding-x",
+				"window-padding-y",
+				"window-show-tab-bar",
+				"window-subtitle",
+				"window-titlebar-background",
+				"window-titlebar-foreground",
+				"window-vsync",
+				"window-width",
+				"working-directory",
+				"x11-instance-name"
+			]
+		},
+		"keybind-action vs baseline-ghostty keybind-action": {
+			"both": 89,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"keybind-action vs engine-used engine binding-action": {
+			"both": 89,
+			"only_other": [],
+			"only_upstream_source": []
+		},
+		"vt-function vs vt-release function": {
+			"both": 214,
+			"only_other": [],
+			"only_upstream_source": []
+		}
+	},
+	"counts": {
+		"action-tag": 71,
+		"app-function": 92,
+		"cli-action": 19,
+		"config-key": 214,
+		"keybind-action": 89,
+		"vt-function": 214
+	},
+	"evidence": "source-inspected",
+	"revision": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"set_sha256": "354f96a82eb65743fb4522780642a20b4926e98b44e372ab5d3ef09cb82fa1e6",
+	"sources": {
+		"include/ghostty.h": {
+			"blob": "439195c75d9a6e6cf030fd859994e31359b1aa71",
+			"sha256": "6540cbd145f3a489b44252d0aefdb612f3a59e45b3978af2488c63ce21cac1f2"
+		},
+		"include/ghostty/vt.h": {
+			"blob": "f83662bdf092a3e8b843f96f74871041dcb227b5",
+			"sha256": "46d95f98dcd73a883fdd7846a627ab1bbed405507a7867b6028728c6290d910b"
+		},
+		"include/ghostty/vt/allocator.h": {
+			"blob": "e7959d5d09eb00baec96bade02ba27665836508f",
+			"sha256": "af1a215712f4fe4a8144837142b307c584e231bf639a5e1f92b13f47814e74a3"
+		},
+		"include/ghostty/vt/build_info.h": {
+			"blob": "0eb2db6090ebe21659422d7f9f6ffc235c5e496e",
+			"sha256": "440539a7e05c53e4749bff00ce6d2a4ae3aa8e736db21bab783e99a176c857ac"
+		},
+		"include/ghostty/vt/color.h": {
+			"blob": "dc9605f02572d62823dc07457c819f59fc2d4ebe",
+			"sha256": "3afe15f5e2b68b37c460e548470a60be2c510d4ef995f855d57ceaebb7aa8b53"
+		},
+		"include/ghostty/vt/color_scheme.h": {
+			"blob": "d8a8d7e64b1098bfc62f175eb04fe4f0224f9963",
+			"sha256": "9f4688a63f7fdbfaa379314b030c1c6b8c1c8e72570b18a3cd7865c7875e5527"
+		},
+		"include/ghostty/vt/device.h": {
+			"blob": "096809f1cc3eca74a72f945d69df3883d19d5b52",
+			"sha256": "5c3e2bd5ae2b54470b6b9c2acc23ac5483c495a1d47906ffc3cb1301a798faa5"
+		},
+		"include/ghostty/vt/focus.h": {
+			"blob": "8883c52f140142acdb50989df0ac745732fda7ae",
+			"sha256": "10a964de585b4267f706b4e1dc33a8097094f739cc9a08961ccda4735f01d9d9"
+		},
+		"include/ghostty/vt/formatter.h": {
+			"blob": "ba4a0480e39a4566e76ab47598b157de3343b448",
+			"sha256": "6d78c553fbdaaba7958c4c393de9c262a06ac251a63891f67fadc579e33d6085"
+		},
+		"include/ghostty/vt/grid_ref.h": {
+			"blob": "5bbe41b3c6569072f88ba6fa857f6fd04038a992",
+			"sha256": "3618e00e9d1637481b0662f327b5363783d6fcc0f1fbd16fc6e0a32247198d31"
+		},
+		"include/ghostty/vt/grid_ref_tracked.h": {
+			"blob": "950177b4d83eb5ea6cf1f8273704b2f58f4e6a97",
+			"sha256": "57cdc4f349de150a944d4dd7b6f17bf604b15d8368563102f577253098482e5a"
+		},
+		"include/ghostty/vt/io.h": {
+			"blob": "c9eb0fa6492664bb8ed1fc22a10d7cd85ce1ce35",
+			"sha256": "276b27886d563ca3f3006eabefd6d2d6b21d3a791f4e5bff3242ac95c9e03dd4"
+		},
+		"include/ghostty/vt/key.h": {
+			"blob": "12ac84e8eb70ccf40759676ea396731d6e4c039a",
+			"sha256": "abd51ebd2eea8ea053f68dfa26759ded280466da6970189d94855a3fd4c343a0"
+		},
+		"include/ghostty/vt/key/encoder.h": {
+			"blob": "4d0587399994d105f12ae8e5544364cd96fccd07",
+			"sha256": "7b0c621e6647c80cd91c11072391e019eef2ad927faa5f8fb1e280f2ff330495"
+		},
+		"include/ghostty/vt/key/event.h": {
+			"blob": "a9dfb7ab08e3ba08f14f3297c6ba93e3f2780a73",
+			"sha256": "4a615f9864ae11bafa06cce7493aa6537804750ed4a6fda8b3f962ea348a8bc9"
+		},
+		"include/ghostty/vt/kitty_graphics.h": {
+			"blob": "6c287ff62c1dc0aa0dd23d6259833ebe14c9d689",
+			"sha256": "6e2fd91d7b390f65a8aece3ed8104d53e28a07a91f1e254e05f9c1a535da0ae0"
+		},
+		"include/ghostty/vt/modes.h": {
+			"blob": "a075a9347a91ecc294b04291effddac34f22c9ca",
+			"sha256": "6b6d7bc3cca252b893bb5e82f5d4b8cc42756a9566f083a45f946f0dd6376f0c"
+		},
+		"include/ghostty/vt/mouse.h": {
+			"blob": "3aec0a9fb4888100b167e8cf88a0515e93f30573",
+			"sha256": "7b9cd231878d3959de9b7d2762b3531c1dcf858dd5ffe95125283ab96342ef3c"
+		},
+		"include/ghostty/vt/mouse/encoder.h": {
+			"blob": "b14cd0eb9f7f6e1a5be2a94610182d6b6b8b48f4",
+			"sha256": "a13880ad9d53912324bfd41c2a46ca3ca6a4914ccc892321d8f233818fe4c0fe"
+		},
+		"include/ghostty/vt/mouse/event.h": {
+			"blob": "6fd68acd594e07dd1394d5b0580fd124b531c668",
+			"sha256": "8b2006dc2f82701db2998966733b87167f3664dbf8c44b1559722e7e03979216"
+		},
+		"include/ghostty/vt/osc.h": {
+			"blob": "4d7371aa1144c1d109c44031797ddd04e0d7f46d",
+			"sha256": "b5aa3d38426f013b0c0c9935aa4d456956d89461043925d181a2770951b50f84"
+		},
+		"include/ghostty/vt/paste.h": {
+			"blob": "f34a31cb3af451cbba76ed6d0dcc554427294a6c",
+			"sha256": "844127fef490443117b3bebc18bb0405f703c4379fa6c9f029d310807ae74db5"
+		},
+		"include/ghostty/vt/point.h": {
+			"blob": "50b20e8266b5fd0d012c3f6b2ce18f36ac4e50fe",
+			"sha256": "c7e0803840253812a889424997225d47f4fa33c405804f151f38662daca9f332"
+		},
+		"include/ghostty/vt/render.h": {
+			"blob": "6982e6a3f41f66b3b46016117f22f56e6a055bfa",
+			"sha256": "6a8776ab477083230041c41078d6c26e2050c209d14921557b8f96f6ec4c1bed"
+		},
+		"include/ghostty/vt/screen.h": {
+			"blob": "6dffd74444b392e9cb2bbc6156e346abfa1db94e",
+			"sha256": "5b1c2f644d5648f5039112a532314be17c4db40b4de5e1af0c4b66d511a07261"
+		},
+		"include/ghostty/vt/search.h": {
+			"blob": "5fdf5a1c36dc6263ae42ba5db8f58fc410718e38",
+			"sha256": "c6f77f31e2b3b6a5fef0fef0bd0026a8b69fb7dc438ea6e45930295634ec97d8"
+		},
+		"include/ghostty/vt/selection.h": {
+			"blob": "2867df77e329fc0af3c5d88e161f14b291e17ca3",
+			"sha256": "d8e8b718350a0d2f044dc9bb61479ea669627052c779d64a6cd52e1ed17126e8"
+		},
+		"include/ghostty/vt/sgr.h": {
+			"blob": "33c0ac0d2c37371c702790bca0088ca3f1dbf161",
+			"sha256": "9c7f489a07360ec466a9888b487a1bd3527779427a96e0434ab40e42f607662e"
+		},
+		"include/ghostty/vt/size_report.h": {
+			"blob": "a7bfeac0eae08df12662d2c86529e21d4ac69045",
+			"sha256": "2f2670b38a35c46ec90533716afc8d7da8cf530583ca3d3126b20aba53409117"
+		},
+		"include/ghostty/vt/snapshot.h": {
+			"blob": "917ce54b5a24128c3650d45f69f171e87ce12e8e",
+			"sha256": "06458be017740d0a3637f090b07097179bdf97fc4b12f7fe5e21690712f97790"
+		},
+		"include/ghostty/vt/style.h": {
+			"blob": "42fdf567efa5572c7cad89e06cc95667d0c2fe45",
+			"sha256": "6d7ddf28df06bfa2c8a60689928d02ebb0639b6161df9249cf224a0215a1f5c6"
+		},
+		"include/ghostty/vt/sys.h": {
+			"blob": "24f43c3ac5187e46baab14288331be949a719efc",
+			"sha256": "075dfb3f05c5a96bec1e37beada45ee5c73d08ee52f88228dceb7798ede6114c"
+		},
+		"include/ghostty/vt/terminal.h": {
+			"blob": "bb887c01bc9f76febce9d4d1650cfc544f700949",
+			"sha256": "13dbd0b137a5503d9c842a67b4850e4a1d64d88ba28d77e1f31dc1e62679eae7"
+		},
+		"include/ghostty/vt/types.h": {
+			"blob": "567e0878d767961038afc802ae92e2f09cfa9a87",
+			"sha256": "0839958c8d4c967d6d8a0f89b963e4623b89e9c2206dae8ed0bbd9b3bc1c5415"
+		},
+		"include/ghostty/vt/unicode.h": {
+			"blob": "4b9e55d2b7661a1914d400c4989ee6c973a604f4",
+			"sha256": "2bbffab612cc2deedd67d49dfce1661670aed3a8627bcf671b5cf38e33db850a"
+		},
+		"include/ghostty/vt/version.h": {
+			"blob": "1944061a28a81d8174b8a1097e16f48dc54f6aeb",
+			"sha256": "524166baff27bd96083b5325318369e1a1b8b4692a58e66e1483783227028774"
+		},
+		"include/ghostty/vt/wasm.h": {
+			"blob": "d1bf2c4e93fb4e3c1f529606f1593ef16007fb3b",
+			"sha256": "af256558795c9675dbec5b76af924c2b2e78c5aacede2fc0affdfedad1980096"
+		},
+		"src/cli/ghostty.zig": {
+			"blob": "2352797de531537b0be9fc19d26f3784d668c65c",
+			"sha256": "d3a2ae992694b138742bec0cd2749a7c7d71d328ca7123536b40bfb07861d163"
+		},
+		"src/config/Config.zig": {
+			"blob": "549a6c2a0efa1acc06158e62e2022d8d68a87143",
+			"sha256": "438b7b1bd0e03497facfec61083ce7301d1d02589fd64dab3fdaef8c5861f179"
+		},
+		"src/input/Binding.zig": {
+			"blob": "264b56b296fe3993add69cfbab1207f66e8ccc45",
+			"sha256": "494e4f80307b07e03b7ba2e5e224223efe24811be34f3d27acbf105dd7795228"
+		}
+	}
+}
