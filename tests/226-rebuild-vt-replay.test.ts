@@ -17,9 +17,14 @@ import { join } from "node:path";
 import {
 	machinePrivacyContext,
 	privacyFindings,
+	type Row,
 } from "../scripts/lib/rebuild-data";
 import { currentBindings } from "../scripts/rebuild/lib/replay-bindings";
-import { CAUSES } from "../scripts/rebuild/lib/replay-causes";
+import {
+	CAUSES,
+	type Cause,
+	causeSourceProblems,
+} from "../scripts/rebuild/lib/replay-causes";
 import {
 	CHUNKINGS,
 	chunkOps,
@@ -310,6 +315,66 @@ describe("committed record", () => {
 			for (const id of cited) expect(upstream.has(id)).toBe(true);
 			for (const name of c.streams) expect(streams.has(name)).toBe(true);
 		}
+	});
+
+	describe("the upstream rows the causes name", () => {
+		const upstream = readFileSync(
+			join(ROOT, "rebuild/rows/upstream-vt.jsonl"),
+			"utf8",
+		)
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as Row);
+		const id = "VTC-9f5ca91112c9";
+		const withRow = (change: Row) =>
+			upstream.map((r) => (r.id === id ? { ...r, ...change } : r));
+
+		test("the committed causes and rows agree", () => {
+			expect(causeSourceProblems(CAUSES, upstream)).toEqual([]);
+		});
+
+		test("a row that is missing, passes or does not apply contradicts its cause", () => {
+			expect(
+				causeSourceProblems(
+					CAUSES,
+					upstream.filter((r) => r.id !== "VTC-b3210e27a30e"),
+				),
+			).toEqual([
+				"cause clear-while-command-runs names VTC-b3210e27a30e, which the upstream-vt set does not hold",
+			]);
+			for (const status of ["pass", "not-applicable"])
+				expect(
+					causeSourceProblems(
+						CAUSES,
+						upstream.map((r) =>
+							r.id === "VTC-b3210e27a30e" ? { ...r, status } : r,
+						),
+					),
+				).toEqual([
+					`cause clear-while-command-runs shows a difference, and VTC-b3210e27a30e says ${status}`,
+				]);
+		});
+
+		test("the row of a crash is a fail that cites the stream on both sides", () => {
+			const problem = [
+				`cause reflow-moved-row-capacity is a crash, and ${id} is not a fail that cites stream reflow-grapheme-pages on both sides`,
+			];
+			for (const change of [
+				{ status: "pending" },
+				{ candidate_evidence: null },
+				{ reference_evidence: null },
+			])
+				expect(causeSourceProblems(CAUSES, withRow(change))).toEqual(problem);
+		});
+
+		test("a crash whose cause names another row is refused", () => {
+			const moved = CAUSES.map((c) =>
+				c.crash ? { ...c, source: "VTC-c83edf15b4db" } : c,
+			);
+			expect(causeSourceProblems(moved, upstream)).toEqual([
+				"cause reflow-moved-row-capacity is a crash, and VTC-c83edf15b4db is not a fail that cites stream reflow-grapheme-pages on both sides",
+			]);
+		});
 	});
 
 	test("a changed stream makes the record stale", () => {
@@ -1006,7 +1071,62 @@ describe("a core that crashes on a stream", () => {
 		differences: 1,
 		source: "VTC-9f5ca91112c9",
 		explanation: "planted",
+		crash: {
+			core: "candidate" as const,
+			exit: 133,
+			message: "SIGTRAP: panic: planted failure",
+		},
 	};
+	const everywhere = <T>(value: T): Record<string, T> =>
+		Object.fromEntries(CHUNKINGS.map((c) => [c.name, value]));
+	const refused = (rec: RunRecord, cause: Cause) => {
+		const found = analyze(
+			rec,
+			[...CAUSES, cause],
+			currentBindings(ROOT),
+		).problems;
+		expect(found).toContain("no cause for tabs|whole|exit|driver");
+		expect(found).toContain(
+			"cause planted-crash matches no observed difference",
+		);
+	};
+
+	test("a cause explains only the crash it names: another message, exit status or no message is refused", () => {
+		const message = crashed("tabs");
+		(message.cores.candidate.tabs as CoreRun).crashes = everywhere(
+			"SIGTRAP: panic: another failure",
+		);
+		refused(message, planted);
+		const exit = crashed("tabs");
+		(exit.cores.candidate.tabs as CoreRun).exits = everywhere(139);
+		refused(exit, planted);
+		const silent = crashed("tabs");
+		(silent.cores.candidate.tabs as CoreRun).crashes = {};
+		refused(silent, planted);
+	});
+
+	test("a cause of a candidate crash does not explain a reference crash", () => {
+		const rec = crashed("tabs");
+		const run = rec.cores.candidate.tabs as CoreRun;
+		rec.cores.candidate.tabs = rec.cores.reference.tabs as CoreRun;
+		rec.cores.reference.tabs = run;
+		refused(rec, planted);
+	});
+
+	test("a cause that names its crash does not explain one where the other core fails too", () => {
+		const rec = crashed("tabs");
+		const ref = rec.cores.reference.tabs as CoreRun;
+		ref.exits = everywhere(1);
+		ref.digests = everywhere(null);
+		ref.crashes = everywhere("exit 1");
+		ref.state = null;
+		refused(rec, planted);
+	});
+
+	test("a cause that names no crash explains no exit difference", () => {
+		const { crash: _, ...bare } = planted;
+		refused(crashed("tabs"), bare);
+	});
 
 	test("the run records the signal and the panic line of each chunking and goes on to the next stream", async () => {
 		const { replayCore } = await import("../scripts/rebuild/lib/replay-run");

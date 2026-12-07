@@ -59,6 +59,11 @@ import {
 	type ZmxFacts,
 } from "../scripts/rebuild/lib/phase4-exit-rows";
 import {
+	type CoreRun,
+	RUN_RECORD,
+	type RunRecord,
+} from "../scripts/rebuild/lib/replay-record";
+import {
 	type Rehearsal,
 	ROWS_FILE as VUR_ROWS,
 } from "../scripts/rebuild/lib/vt-update-record";
@@ -690,6 +695,35 @@ describe("the rule's place in the plan", () => {
 	});
 });
 
+describe("a library comparison that fails", () => {
+	test("waits for the operator and says what the release must do", () => {
+		const row = allExitRows(readExitInputs(root)).find(
+			(r) => r.input === "VRO-exit-status-library",
+		);
+		expect([row?.state, row?.who]).toEqual(["not-met", "operator"]);
+		expect(row?.needs).toContain("a release that completes");
+		expect(row?.needs).toContain("VTC-9f5ca91112c9");
+	});
+
+	test("a replay cause whose upstream row passes is a finding", () => {
+		const rows = committed(VTC_ROWS)
+			.trimEnd()
+			.split("\n")
+			.map((l) => {
+				const r = JSON.parse(l);
+				return JSON.stringify(
+					r.id === "VTC-9f5ca91112c9" ? { ...r, status: "pass" } : r,
+				);
+			});
+		const fix = fixture({ [VTC_ROWS]: `${rows.join("\n")}\n` });
+		expect(
+			exitFindings(fix, exitOutput(fix), false).map((f) => f.problem),
+		).toContain(
+			"cause reflow-moved-row-capacity shows a difference, and VTC-9f5ca91112c9 says pass",
+		);
+	});
+});
+
 describe("the maintenance judgments", () => {
 	const real = readExitInputs(root);
 	const rehearsal = real.rehearsal as RehearsalFacts;
@@ -705,12 +739,46 @@ describe("the maintenance judgments", () => {
 		zmx: { ...zmx, ...change },
 	});
 
-	test("the committed update edits and zmx records are met, and the rehearsal's replay difference fails the update", () => {
-		for (const slug of ["update-edits", "zmx-dependency"])
+	test("the committed update, its edits and the zmx records are met", () => {
+		for (const slug of ["library-update", "update-edits", "zmx-dependency"])
 			expect([slug, rowOf(real, slug)?.state]).toEqual([slug, "met"]);
-		// 1.0.1 answers kitty-drag-source's OSC 72 and 1.0.2 does not.
+	});
+
+	test("a replay difference that ends at the reference's result does not fail the update", () => {
+		// 1.0.1 answers kitty-drag-source's OSC 72; 1.0.2 and the reference do not.
 		expect(real.rehearsal?.replay_differences).toBeGreaterThan(0);
-		expect(rowOf(real, "library-update")?.state).toBe("not-met");
+		expect(real.rehearsal?.replay_off_reference).toBe(0);
+	});
+
+	test("a difference counts against the update when the new release's run is not the reference's", () => {
+		const off = (change: (rec: RunRecord) => void) => {
+			const rec = JSON.parse(committed(RUN_RECORD)) as RunRecord;
+			change(rec);
+			const fix = fixture({ [RUN_RECORD]: JSON.stringify(rec) });
+			return readExitInputs(fix).rehearsal?.replay_off_reference;
+		};
+		const drag = (rec: RunRecord) =>
+			rec.cores.reference["kitty-drag-source"] as CoreRun;
+		expect(
+			off((rec) => {
+				drag(rec).digests.byte = "0".repeat(64);
+			}),
+		).toBe(1);
+		expect(
+			off((rec) => {
+				drag(rec).exits.byte = 1;
+			}),
+		).toBe(1);
+		const all = real.rehearsal?.replay_differences;
+		expect(
+			off((rec) => {
+				rec.cores.reference = {};
+			}),
+		).toBe(all);
+		expect(
+			readExitInputs(fixture({ [RUN_RECORD]: null })).rehearsal
+				?.replay_off_reference,
+		).toBe(all);
 	});
 
 	test("a rehearsal that fails its own rules, ran no suite or lists no file is pending", () => {
@@ -725,10 +793,10 @@ describe("the maintenance judgments", () => {
 		).toBe("pending");
 	});
 
-	test("a failed suite, a replay or key difference, or a removed header symbol fails the update", () => {
+	test("a failed suite, a replay difference off the reference, a key difference or a removed header symbol fails the update", () => {
 		const changes: Partial<RehearsalFacts>[] = [
 			{ suites_failed: 1 },
-			{ replay_differences: 1 },
+			{ replay_off_reference: 1 },
 			{ key_differences: 1 },
 			{ header_removed: 1 },
 		];
