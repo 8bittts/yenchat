@@ -1286,6 +1286,36 @@
 			"id_prefix": "PXD",
 			"kind": "record",
 			"name": "pane-budget-comparison"
+		},
+		{
+			"description": "One row per build responsibility of the reference pipeline: the step that produces it, its inputs, the bundle paths it writes (every bundle-paths row with a producer belongs to exactly one row), the checks that guard it and what the tracked host must provide (scripts/rebuild/46-build-duties.ts).",
+			"enums": {
+				"proposal": [
+					"keep",
+					"repoint",
+					"replace"
+				]
+			},
+			"fields": [
+				"area",
+				"bundle_path_count",
+				"bundle_paths",
+				"checks",
+				"depends_on_tracked_host",
+				"findings",
+				"in_generated_tree",
+				"inputs",
+				"no_paths_reason",
+				"producers",
+				"proposal",
+				"proposal_reason",
+				"responsibility",
+				"steps"
+			],
+			"file": "rows/build-duties.jsonl",
+			"id_prefix": "BRS",
+			"kind": "record",
+			"name": "build-duties"
 		}
 	]
 }

@@ -1,0 +1,68 @@
+{
+	"bundle_paths": 484,
+	"by_producer": {
+		"bundle-phase:scripts/lib/bundle-resource-phases/01-themes.sh": {
+			"bundle": 19,
+			"claimed": 19
+		},
+		"bundle-phase:scripts/lib/bundle-resource-phases/02-cli-resources.sh": {
+			"bundle": 97,
+			"claimed": 97
+		},
+		"bundle-phase:scripts/lib/bundle-resource-phases/03-binaries.sh": {
+			"bundle": 13,
+			"claimed": 13
+		},
+		"bundle-phase:scripts/lib/bundle-resource-phases/04-yazi.sh": {
+			"bundle": 37,
+			"claimed": 37
+		},
+		"bundle-phase:scripts/lib/bundle-resource-phases/05-shell-integration.sh": {
+			"bundle": 10,
+			"claimed": 10
+		},
+		"bundle-phase:scripts/lib/bundle-resource-phases/06-locales.sh": {
+			"bundle": 34,
+			"claimed": 34
+		},
+		"sign:scripts/lib/finalize-build-phases/03-sign.sh": {
+			"bundle": 9,
+			"claimed": 9
+		},
+		"xcode:YEN:CodeSign": {
+			"bundle": 2,
+			"claimed": 2
+		},
+		"xcode:YEN:CompileXIB": {
+			"bundle": 10,
+			"claimed": 10
+		},
+		"xcode:YEN:Copy": {
+			"bundle": 119,
+			"claimed": 119
+		},
+		"xcode:YEN:CpResource": {
+			"bundle": 126,
+			"claimed": 126
+		},
+		"xcode:YEN:LinkAssetCatalog": {
+			"bundle": 1,
+			"claimed": 1
+		},
+		"xcode:YEN:ProcessInfoPlistFile": {
+			"bundle": 1,
+			"claimed": 1
+		},
+		"xcode:bundle-structure": {
+			"bundle": 6,
+			"claimed": 6
+		}
+	},
+	"claimed_once": 484,
+	"evidence": "source-inspected",
+	"rows": 31,
+	"rows_with_findings": 11,
+	"rows_without_check": 4,
+	"rows_without_paths": 12,
+	"set_sha256": "4ecb1e5d5c59cd7820ac6154e2c90f2491573a7424ce6317e17af66d31a3a038"
+}
