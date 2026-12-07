@@ -73,9 +73,9 @@ const goodWatched = () =>
 		["shell_id_TERM_PROGRAM", "yen"],
 		["shell_id_TERM_PROGRAM_VERSION", "1.313"],
 		["shell_id_TERMINFO", "<bundle>"],
-		["shell_login", "1"],
-		["shell_interactive", "1"],
-		["shell_yen_precmd", "1"],
+		["shell_id_login", "1"],
+		["shell_id_interactive", "1"],
+		["shell_id_yen_precmd", "0"],
 	]);
 
 const home = (value: string) =>
@@ -200,6 +200,11 @@ describe("shell probes", () => {
 			TERM_PROGRAM: "yen",
 			TERM_PROGRAM_VERSION: "1.313",
 		});
+		expect([
+			facts.shell.login,
+			facts.shell.interactive,
+			facts.shell.yen_precmd_loaded,
+		]).toEqual([true, true, false]);
 		expect(Object.keys(facts.shell.identity).sort()).toEqual(
 			[...SHELL_CONSTANTS, ...SHELL_PATHS].sort(),
 		);
@@ -215,6 +220,8 @@ describe("shell probes", () => {
 			["shell_id_TERM", "/Users/x/terminfo", /TERM/],
 			["shell_id_TERMINFO", "/Applications/YEN.app/x", /TERMINFO/],
 			["shell_id_TERMINFO", "", /TERMINFO/],
+			["shell_id_login", "", /login flag/],
+			["shell_id_interactive", "yes", /interactive flag/],
 		];
 		for (const [key, value, reason] of broken) {
 			const kv = goodWatched().set(key, value);
