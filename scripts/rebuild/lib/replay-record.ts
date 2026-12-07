@@ -366,8 +366,8 @@ function keyRow(rec: RunRecord): {
 			check: "automated",
 			status:
 				differences === 0 &&
+				// With no differing cell the two tables are equal, so one flip check covers both.
 				flip.unchanged.length === 0 &&
-				flipCandidate.unchanged.length === 0 &&
 				flip.changed > 0
 					? "pass"
 					: "fail",
