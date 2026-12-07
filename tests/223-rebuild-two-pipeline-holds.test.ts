@@ -139,6 +139,14 @@ describe("patched files: the patch lock", () => {
 		]);
 	});
 
+	test("a pipeline file that leaves the repository fails", () => {
+		const rf = patchRepo();
+		rf.files.delete("scripts/lib/patches/focus.new");
+		expect(patchedFindings(rf)[0]).toContain(
+			"1 patch pipeline input(s) changed since the copies were locked (scripts/lib/patches/focus.new)",
+		);
+	});
+
 	test("a lock whose text is not what --lock writes fails", () => {
 		const rf = patchRepo();
 		const lock = readFileSync(join(rf.root, PATCH_LOCK), "utf8");
