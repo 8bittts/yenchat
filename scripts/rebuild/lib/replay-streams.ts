@@ -36,6 +36,40 @@ const numbered = (n: number, width = 0) =>
 /** A 1x1 RGB image as base64: three bytes, four characters. */
 const PIXEL = "AAAA";
 
+/** One kitty drag-and-drop command (OSC 72): metadata, an optional payload, a terminator. */
+const dnd = (meta: string, payload?: string, end = ST) =>
+	`${OSC}72;${meta}${payload === undefined ? "" : `;${payload}`}${end}`;
+
+const REFLOW_COLS = 200;
+
+/**
+ * The shape of upstream's test "PageList resize reflow moves a joined row
+ * that outgrew its source page", written as bytes at 200 columns. Blank
+ * lines first, so that the first page's last row is the grapheme row below;
+ * the count depends on how many 200-column rows a standard page holds, the
+ * same in both cores. Then rows of cells that each open a new OSC 8 link
+ * until the page's link set cannot grow. Then a full row of 80 cells of one
+ * letter and 16 combining marks and 5 ZWJ family emoji (grapheme clustering
+ * on), which wraps onto the next page's first row: the same clusters, then
+ * a cell with a new link. Widening to 400 columns joins the two rows.
+ */
+function reflowAcrossPages(): string {
+	const blankLines = 217;
+	const links = 4000;
+	let s = `${CSI}?2027h${"\r\n".repeat(blankLines)}`;
+	for (let n = 0; n < links; ) {
+		let row = "";
+		for (let x = 0; x < REFLOW_COLS && n < links; x++, n++)
+			row += `${OSC}8;;u${ST}A`;
+		s += `${row}${OSC}8;;${ST}\r\n`;
+	}
+	const clusters =
+		`a${"\u0301".repeat(16)}`.repeat(80) +
+		"\u{1F468}\u200D\u{1F469}\u200D\u{1F467}".repeat(5);
+	s += `${clusters}${"c".repeat(REFLOW_COLS - 80 - 2 * 5)}`;
+	return `${s}${clusters}${OSC}8;;v${ST}b${OSC}8;;${ST}`;
+}
+
 const OWN: ReplayStream[] = [
 	{
 		name: "alternate-screen",
@@ -418,6 +452,33 @@ const OWN: ReplayStream[] = [
 			{ resize: [12, 4] },
 			w(`${CSI}?1049l${CSI}?2048l`),
 			{ resize: [20, 6] },
+		],
+	},
+	{
+		name: "reflow-grapheme-pages",
+		covers: [
+			"reflow on resize",
+			"wide and combining characters",
+			"emoji with variation selectors and ZWJ",
+			"OSC 8 links",
+			"VTC-9f5ca91112c9: widening joins a grapheme-heavy row of one page with its continuation on the next, and the next cell's new link does not fit, so reflow moves the joined row to a new page; released 1.0.2 sizes that page from the source page and panics (unexpected copy row failure), and the pin keeps every cluster and the link of the cell after them, the assertion of the upstream test",
+		],
+		cols: REFLOW_COLS,
+		rows: 10,
+		ops: [w(reflowAcrossPages()), { resize: [2 * REFLOW_COLS, 10] }],
+	},
+	{
+		name: "kitty-drag-source",
+		covers: [
+			"VTC-c83edf15b4db: an OSC 72 offer before and after enabling drags, pre-sent unpadded data, a drag start and two queries; neither core's C API installs a drop or drag effect, so both stream handlers return before the drag-source code and the stream cannot show the change",
+		],
+		cols: 20,
+		rows: 6,
+		ops: [
+			w(`before ${dnd("t=o:o=1", "text/plain")}${dnd("t=o:x=1")}`),
+			w(dnd("t=o:o=3", "text/plain text/uri-list")),
+			w(`${dnd("t=p:x=0", "aGk")}${dnd("t=P:x=-1")}`),
+			w(`${dnd("t=q")}${dnd("t=q:i=31", undefined, BEL)} after`),
 		],
 	},
 	// The comparison reads the state a stream leaves. These two leave set what

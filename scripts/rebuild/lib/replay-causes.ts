@@ -47,6 +47,15 @@ export const CAUSES: Cause[] = [
 		explanation:
 			"The reference checks every chunk of a chunked Kitty load against the storage limit and answers ENOMEM; released 1.0.2 checks only the finished load and answers EINVAL. A single-chunk load over the limit (the same stream) and a chunked load whose first chunk passes the limit (kitty-first-chunk-limit) get ENOMEM from both.",
 	},
+	{
+		id: "reflow-moved-row-capacity",
+		streams: ["reflow-grapheme-pages"],
+		kinds: ["exit"],
+		differences: 1,
+		source: "VTC-9f5ca91112c9",
+		explanation:
+			"Widening joins a row of grapheme clusters at the end of one page with its continuation on the next, and the next cell's new link does not fit the destination page, so reflow moves the joined row to a new page. Released 1.0.2 sizes that page from the current source page, the row does not fit, and the library panics (unexpected copy row failure) at every chunking; the reference sizes it from the page the row left and keeps every cluster and the cell's link.",
+	},
 ];
 
 const open = (

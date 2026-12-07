@@ -680,15 +680,24 @@ describe("record rules", () => {
 			r.cores.reference = r.cores.candidate;
 		});
 		expect(found.length).toBeGreaterThan(0);
+		// The candidate's crash, now on both sides, is no longer a difference a cause judges.
 		for (const p of found)
-			expect(p).toMatch(/^cause .* matches no observed difference$/);
+			expect(p).toMatch(
+				/^cause .* matches no observed difference$|^VRO-exit-status-library: .* is not a crash a cause judges$/,
+			);
 	});
 
-	test("a difference with no cause fails", () => {
+	test("a difference with no cause fails, and so does each crash it leaves unjudged", () => {
 		const bare = analyze(record(), []);
 		expect(bare.summary.unexplained).toBeGreaterThan(0);
-		expect(bare.problems.length).toBe(bare.summary.unexplained);
-		for (const p of bare.problems) expect(p).toMatch(/^no cause for /);
+		const noCause = bare.problems.filter((p) => p.startsWith("no cause for "));
+		expect(noCause.length).toBe(bare.summary.unexplained);
+		const crashes = bare.problems.filter((p) => !p.startsWith("no cause for "));
+		expect(crashes.length).toBe(CHUNKINGS.length);
+		for (const p of crashes)
+			expect(p).toMatch(
+				/^VRO-exit-status-library: candidate\|reflow-grapheme-pages\|[a-z0-9-]+\|133 is not a crash a cause judges$/,
+			);
 	});
 
 	test("one more difference in a stream that has a cause fails on the count", () => {
@@ -1096,5 +1105,35 @@ describe("a core that crashes on a stream", () => {
 		expect(found).toContain(
 			"within one core: candidate|tabs|fixed-7|crash|SIGABRT: panic: another failure",
 		);
+	});
+});
+
+describe("the two upstream fixtures in the committed record", () => {
+	test("reflow-grapheme-pages: the release panics where reflow moves the joined row, and the reference keeps every cluster and the link", () => {
+		const rec = record();
+		const cand = rec.cores.candidate["reflow-grapheme-pages"] as CoreRun;
+		const ref = rec.cores.reference["reflow-grapheme-pages"] as CoreRun;
+		// moveLastRowToNewPage's own panic message, at every chunking.
+		expect(Object.values(cand.crashes ?? {})).toEqual(
+			CHUNKINGS.map(() => "SIGTRAP: panic: unexpected copy row failure"),
+		);
+		expect(Object.values(ref.exits)).toEqual(CHUNKINGS.map(() => 0));
+		const cells = (ref.state?.rows ?? []).flatMap((r) => r.c);
+		const count = (text: string) => cells.filter((c) => c[1] === text).length;
+		expect(ref.state?.size).toEqual([400, 10]);
+		expect(count(`a${"́".repeat(16)}`)).toBe(160);
+		expect(count("\u{1F468}‍\u{1F469}‍\u{1F467}")).toBe(10);
+		// The assertion of upstream's test: the cell after the joined clusters keeps its link.
+		expect(cells.filter((c) => c[1] === "b").map((c) => c[4])).toEqual(["v"]);
+	});
+
+	test("kitty-drag-source: neither core replies or changes the screen beyond its text", () => {
+		const rec = record();
+		for (const core of ["reference", "candidate"] as const) {
+			const s = rec.cores[core]["kitty-drag-source"]?.state;
+			expect(s?.replies).toBe("");
+			expect(s?.events).toEqual([]);
+			expect(s?.rows[0]?.c.map((c) => c[1]).join("")).toBe("before  after");
+		}
 	});
 });
