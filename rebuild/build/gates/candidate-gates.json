@@ -708,7 +708,7 @@
 		"scripts/lib/version-utils.sh": "sha256:52e11b4199fb8463016b0017084e3cf13b400e2a3f173c789746e11715d31597",
 		"scripts/rebuild/lib/build-root.ts": "sha256:e431c0f2b16ca6532560cf09d2fe3dffb2e68905c0c068dc8e8e95d6136a867c",
 		"scripts/rebuild/lib/candidate-gates-controls.ts": "sha256:323337f7b31079d6bbdcf8031213a7e939148c441839797a5b997f4ab4d60583",
-		"scripts/rebuild/lib/candidate-gates-run.ts": "sha256:ded1c837144e456e23b93becb62bc605ad2ddfc2c59a13e58bafe189df999e5c",
+		"scripts/rebuild/lib/candidate-gates-run.ts": "sha256:94f285ce9fa0fb296614fb39d33df703c0085b57db5aa054c7f2056272a80695",
 		"scripts/rebuild/lib/tracked-host.ts": "sha256:37e227dbe477dfb5061f7acce83fe3f3b06039876b3af7e1e77cd78e973a1872",
 		"tests/171-third-party-notices.test.ts": "sha256:ba70d3313cece67e3dab5926ddab1dce6839f2b9f2645d7a3b5fbaf5bba1f445",
 		"yen-app/engine.json": "sha256:e8e022e59ebe0bb6f5628e51046cc31ad7914a5ae46bcf576f9385a72fbafbd5",

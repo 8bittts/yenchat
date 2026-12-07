@@ -11,7 +11,7 @@
 // one of them that meets a Mach-O file executes none.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
 	DECLARED_INPUTS,
@@ -197,7 +197,7 @@ export function verdict(
 	if (status === null) issues.push("the gate stopped before its end");
 	else if (status !== "0" && issues.length === 0)
 		issues.push(`the gate returned ${status} and gave no reason`);
-	return { passed: status === "0" && issues.length === 0, issues };
+	return { passed: issues.length === 0, issues };
 }
 
 function bash(
@@ -325,7 +325,7 @@ function vendoredInputs(ctx: GateContext): GateRun {
 	) as DeclaredInputs;
 	const files = manifest.files.filter((f) => f.role === "vendored");
 	const dir = join(ctx.inputs, "yen-terminal/customizations/vendor");
-	const provided = (existsSync(dir) ? digestTree(dir) : []).map((f) => ({
+	const provided = digestTree(dir).map((f) => ({
 		name: `vendor/${f.name}`,
 		sha256: f.sha256,
 	}));
