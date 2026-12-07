@@ -464,12 +464,11 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   Run with the real `HOME`, the suite left trust lists, evidence files and logs in `~/.config/yen/ide`, which the rebuild's operator-state check reads.
   `tests/01-preload.ts` now gives every test run a scratch state directory, and `tests/201-test-home-isolation.test.ts` fails when a command the suite runs writes under `HOME`. [Test rules](../tests/00-tests-readme.md#philosophy) · [Quality](09-quality.md)
 
-- [ ] Unregister the app products of the clean-root and budget builds.
+- [x] Unregister the app products of the clean-root and budget builds.
   Xcode records each built `YEN.app` in the LaunchServices database, and the record outlives the scratch folder, so an open by bundle identifier can reach a scratch copy.
   `54-tracked-build.ts` removes the records under its work folder and fails when one stays, and `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` do the same through `lib/build-unregister.ts` after a successful build, a failed build and a thrown error, printing `unregistered=<n> remaining=0`.
   `tests/220-rebuild-app-registration.test.ts` proves each script's build seam with a fake cleanup, fails when a `main` builds outside its seam or deletes a build folder before its records, and a dummy bundle registered with `lsregister -f` left the database through the same function.
-  Still open: the first real run of each script must show `remaining=0`. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine) · [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
-  One real run of each printed `remaining=0` (24 and 82 `unregistered=2`, 27 `unregistered=0`), and dumps read outside the scripts saw no record left under any work folder, which `59-unregister-runs.ts --check` and `tests/236-rebuild-unregister-runs.test.ts` hold. [Unregister runs](16-rebuild.md#unregister-runs)
+  One real run of each printed `remaining=0` (24 and 82 `unregistered=2`, 27 `unregistered=0`), and dumps read outside the scripts hold no record left under any work folder and the same count of bundle paths in the database before and after each run, which `59-unregister-runs.ts --check` and `tests/236-rebuild-unregister-runs.test.ts` hold. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine) · [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps) · [Unregister runs](16-rebuild.md#unregister-runs)
 
 ### Shell integration
 

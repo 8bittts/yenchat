@@ -1419,21 +1419,27 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).
 `59 --sample` reads `lsregister -dump` outside the script, with a parser of its own that also counts the `/tmp` spelling of a `/private/tmp` path.
 A sample is taken before the run, every 20 seconds during it, after it, and after its folder is removed.
-Each sample counts the records under the work folder, under the scratch folder that holds it and at `/Applications/YEN.app`, and keeps the tree's commit and the digests of the script, `lib/build-unregister.ts` and `lib/app-registration.ts`.
+Each sample counts the records under the work folder, under the scratch folder that holds it and at `/Applications/YEN.app`, counts the bundle paths of the whole database, and keeps the digests of the script, `lib/build-unregister.ts` and `lib/app-registration.ts`.
+`59 --record` refuses a sample of another script, work folder or scratch folder, and a sample that read no dump.
 The record keeps counts and receipt fields, and no path.
-The clean-root run printed `unregistered=2 remaining=0`, and the samples saw 2 records under its root during the build and none after it.
-The budget smoke run (`--runs 1 --smoke`) printed `unregistered=2 remaining=0`, with the same 2 records during the run and none after it.
-The offline rebuild builds a library and no app, so it printed `unregistered=0 remaining=0`, and no sample saw a record under its folder.
-The 2 records at the installed app's path did not change during any run.
-A clean-root run writes `rebuild/build/root-<name>.json` into the checkout, so the recorded run used the name `u`, which no committed record uses, and that file is not committed; the other two runs wrote nothing into the checkout.
+The clean-root run's receipt holds `unregistered=2 remaining=0`, and its samples hold 2 records under its root during the build and none after it.
+The budget smoke run (`--runs 1 --smoke`) holds `unregistered=2 remaining=0`, with the same 2 records during the run and none after it.
+The offline rebuild builds a library and no app, so its receipt holds `unregistered=0 remaining=0`, and no sample holds a record under its folder.
+The 2 records at the installed app's path and the database's count of bundle paths are the same before and after each run, so no run leaves a record outside its folder.
+The database holds a path under `/private/tmp` or `/private/var` in that spelling only, which is the spelling `lib/app-registration.ts` matches.
+A clean-root run writes `rebuild/build/root-<name>.json` into the checkout, so the recorded run uses the name `u`, which no committed record uses, and that file is not committed; the other two runs write nothing into the checkout.
 `59 --check` reads the record offline and fails on each of these (`tests/236-rebuild-unregister-runs.test.ts`):
 - one of the three scripts with no run;
 - a run that did not print `RAN`, did not exit 0 or did not print `remaining=0`;
 - `unregistered=0` from a script that builds `YEN.app`, as the script table in `lib/unregister-runs.ts` says, not the record;
 - a count that is not 0 under the work folder before the run, after it or after its removal, or under the scratch folder at the end;
-- a change at the installed app's path;
+- a change at the installed app's path, or in the database's count of bundle paths;
 - a script or library digest other than the tree's;
 - a private token, and rows that differ from the record.
+
+A change to one of the three scripts fails the check for that script, and a change to either library fails it for all three, until the run is made and recorded again.
+Another app installed or removed during a run changes the database's count too, so such a run is made again.
+The record does not cover a run that is killed before its unregister step, and no run opens the app by its bundle identifier.
 
 ```bash
 bun scripts/rebuild/59-unregister-runs.ts --sample --script <24|27|82> --work <dir> --scratch <dir> --out <file>
