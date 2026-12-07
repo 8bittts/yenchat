@@ -105,13 +105,13 @@ const APP = "yen-terminal/ghostty/zig-out/YEN.app";
 export const EXTRA_SITES: ExtraSite[] = [
 	{
 		file: "scripts/13-scan-artifact-fingerprints.sh",
-		match: '[ -d "$locale_root" ] || return 0',
+		match: 'if [ ! -d "$locale_root" ]; then',
 		path: `${APP}/Contents/Resources/locale`,
 		behavior: "guarded",
 		guard:
-			'scripts/lib/bundle-resource-phases/06-locales.sh: if [ "$LOCALE_CATALOG_COUNT" -eq 0 ]; then',
+			'scripts/13-scan-artifact-fingerprints.sh: if [ "$REMAINING_FINDINGS" -gt 0 ] && [ "$GATE_MODE" = "enforce" ]; then',
 		reason:
-			"The fingerprint scan skips the catalogs without a word when the folder is absent; only the bundle phase that rebrands them fails on an empty set.",
+			"Records a locale:missing finding when the folder is absent; the scan exits 2 in enforce mode on any finding the allowlist leaves.",
 	},
 	{
 		file: "scripts/13-scan-artifact-fingerprints.sh",

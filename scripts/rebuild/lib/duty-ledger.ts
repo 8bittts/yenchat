@@ -6,7 +6,7 @@
 // set by producer and path; the generator fails on a path no entry claims and
 // on a path two entries claim.
 
-import type { DutyDef } from "./duty-model";
+import type { DutyCheck, DutyDef } from "./duty-model";
 
 const DETECT = "scripts/05-detect-failures.sh";
 const SIGN = "scripts/lib/finalize-build-phases/03-sign.sh";
@@ -18,6 +18,11 @@ const YAZI = "scripts/lib/bundle-resource-phases/04-yazi.sh";
 const SHELL = "scripts/lib/bundle-resource-phases/05-shell-integration.sh";
 const LOCALES = "scripts/lib/bundle-resource-phases/06-locales.sh";
 const FLOOR = "scripts/lib/verify-macos-floor.sh";
+const REQUIRED = "scripts/lib/bundle-required-resources.txt";
+/** A line of the required resource list that 05-detect-failures.sh checks. */
+function required(anchor: string, what: string): DutyCheck {
+	return { file: REQUIRED, anchor, absent: "fails", what };
+}
 const ZIG_BUILD = {
 	file: BUILD,
 	anchor: "zig build -Doptimize=ReleaseFast -Dstrip=true",
@@ -327,15 +332,16 @@ export const DUTIES: DutyDef[] = [
 				absent: "fails",
 				what: "The AppleScript verifier runs only when a tripwire path changed since its last stamp.",
 			},
+			required(
+				"applescript     file Contents/Resources/YEN.sdef",
+				"The release gate fails when the bundle has no YEN.sdef.",
+			),
 		],
 		in_generated_tree: true,
 		proposal: "repoint",
 		proposal_reason:
 			"The tracked target copies the tracked YEN.sdef directly; the branding gate's comparison of two copies becomes unnecessary.",
 		depends_on_tracked_host: true,
-		findings: [
-			"No gate reads Contents/Resources/YEN.sdef in the built bundle; the branding gate compares the overlay with the generated copy only.",
-		],
 	},
 	{
 		key: "interface-nibs",
@@ -348,7 +354,12 @@ export const DUTIES: DutyDef[] = [
 		claims: [
 			{ producer: "xcode:YEN:CompileXIB", under: ["Contents/Resources"] },
 		],
-		checks: [],
+		checks: [
+			required(
+				"interface-nibs  file Contents/Resources/MainMenu.nib",
+				"The release gate fails when any of the 10 nibs the list names is missing.",
+			),
+		],
 		in_generated_tree: true,
 		proposal: "replace",
 		proposal_reason: TRACKED_PROJECT,
@@ -404,17 +415,22 @@ export const DUTIES: DutyDef[] = [
 				anchor:
 					'cp -f "$YEN_TERMINAL_DIR/ghostty/macos/Yen.icns" "$APP_PATH/Contents/Resources/YEN.icns"',
 				absent: "fails",
-				what: "The copy runs under set -e, so a missing icon file stops the bundle step; nothing checks Assets.car or the menu mark.",
+				what: "The copy runs under set -e, so a missing icon file stops the bundle step.",
 			},
+			required(
+				"icons           file Contents/Resources/Assets.car",
+				"The release gate fails when the bundle has no Assets.car.",
+			),
+			required(
+				"icons           file Contents/Resources/YENMenuMark.svg",
+				"The release gate fails when the bundle has no menu mark.",
+			),
 		],
 		in_generated_tree: true,
 		proposal: "repoint",
 		proposal_reason:
 			"The tracked target reads the tracked icon sources and its own asset catalog; the copy into the generated tree drops out.",
 		depends_on_tracked_host: true,
-		findings: [
-			"No gate reads Contents/Resources/Assets.car or Contents/Resources/YENMenuMark.svg in the built bundle.",
-		],
 	},
 	{
 		key: "info-plist-version",
@@ -470,13 +486,16 @@ export const DUTIES: DutyDef[] = [
 				absent: "fails",
 				what: "Exits 1 when Info.plist is missing or its floor is wrong.",
 			},
+			required(
+				"info-plist      file Contents/PkgInfo",
+				"The release gate fails when the bundle has no PkgInfo.",
+			),
 		],
 		in_generated_tree: true,
 		proposal: "replace",
 		proposal_reason:
 			"The tracked project holds one Info.plist and reads the version from version.json at build time, so the sed edits and the post-build PlistBuddy writes drop out.",
 		depends_on_tracked_host: true,
-		findings: ["No gate reads Contents/PkgInfo."],
 	},
 	{
 		key: "entitlements",
@@ -572,8 +591,19 @@ export const DUTIES: DutyDef[] = [
 		inputs: [{ class: "generated", path: `${MIRROR}/src/renderer/shaders` }],
 		claims: [],
 		no_paths_reason:
-			"The engine build compiles the shaders into the library, so no bundle path holds them.",
-		checks: [],
+			"The engine build compiles the shaders into a metallib that the library embeds, so no bundle path holds them and no path gate applies.",
+		checks: [
+			{
+				file: BUILD,
+				anchor:
+					'echo "  ERROR: zig build failed (attempt $attempt/$max_attempts',
+				absent: "fails",
+				what: "A shader that does not compile fails zig build, and the build phase stops on its exit code.",
+			},
+		],
+		findings: [
+			"The build proves the shaders compile, not that the renderer loads them; only a launched app shows that.",
+		],
 		in_generated_tree: true,
 		proposal: "keep",
 		proposal_reason:
@@ -844,7 +874,12 @@ export const DUTIES: DutyDef[] = [
 				under: ["Contents/Resources/terminfo"],
 			},
 		],
-		checks: [],
+		checks: [
+			required(
+				"terminfo        file Contents/Resources/terminfo/78/xterm-yen",
+				"The release gate fails when either compiled terminfo entry is missing.",
+			),
+		],
 		in_generated_tree: true,
 		proposal: "repoint",
 		proposal_reason:
@@ -884,10 +919,14 @@ export const DUTIES: DutyDef[] = [
 			},
 			{
 				file: "scripts/13-scan-artifact-fingerprints.sh",
-				anchor: '[ -d "$locale_root" ] || return 0',
-				absent: "passes",
-				what: "The fingerprint scan skips the catalogs without a word when the folder is absent.",
+				anchor: 'if [ ! -d "$locale_root" ]; then',
+				absent: "fails",
+				what: "The fingerprint scan records a locale:missing finding for an app bundle with no locale folder or no catalog, and exits 2 in enforce mode.",
 			},
+			required(
+				"locales         dir  Contents/Resources/locale 34",
+				"The release gate fails when the locale folder holds fewer than 34 files.",
+			),
 		],
 		in_generated_tree: true,
 		proposal: "repoint",
@@ -969,7 +1008,16 @@ export const DUTIES: DutyDef[] = [
 				],
 			},
 		],
-		checks: [],
+		checks: [
+			required(
+				"engine-share    file Contents/Resources/vim/vimfiles/syntax/yen.vim",
+				"The release gate fails when any completion or editor syntax file the list names is missing.",
+			),
+			required(
+				"engine-share    dir  Contents/Resources/man 1",
+				"The release gate fails when the man folder is missing or empty.",
+			),
+		],
 		in_generated_tree: true,
 		proposal: "repoint",
 		proposal_reason:
@@ -1044,15 +1092,16 @@ export const DUTIES: DutyDef[] = [
 				absent: "fails",
 				what: "The fingerprint scan covers the CLI.",
 			},
+			required(
+				"cli-resources   dir  Contents/Resources/fixtures 11",
+				"The release gate fails when the fixtures folder holds fewer than 11 files.",
+			),
 		],
 		in_generated_tree: false,
 		proposal: "keep",
 		proposal_reason:
 			"Its inputs are tracked outside the generated tree; only the app path it writes into changes.",
 		depends_on_tracked_host: true,
-		findings: [
-			"No gate reads Contents/Resources/fixtures in the built bundle.",
-		],
 	},
 	{
 		key: "bundled-tools",

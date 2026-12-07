@@ -61,8 +61,8 @@
 	"claimed_once": 484,
 	"evidence": "source-inspected",
 	"rows": 31,
-	"rows_with_findings": 11,
-	"rows_without_check": 4,
+	"rows_with_findings": 3,
+	"rows_without_check": 0,
 	"rows_without_paths": 12,
-	"set_sha256": "4ecb1e5d5c59cd7820ac6154e2c90f2491573a7424ce6317e17af66d31a3a038"
+	"set_sha256": "416b01a82d8c8e4fba863f0cd36e7ad33918592c825b8db81011c89650a77aa6"
 }
