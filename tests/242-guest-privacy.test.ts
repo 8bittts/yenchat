@@ -797,6 +797,31 @@ describe("a planned result that is missing is named", () => {
 		);
 });
 
+describe("a record is judged by the admitted build it names", () => {
+	const FIELDS = [
+		"tar_sha256",
+		"manifest_sha256",
+		"executable_sha256",
+	] as const;
+	/** Write the second admitted build's digests for the first's. */
+	const swap =
+		(fields: readonly (typeof FIELDS)[number][]): Edit =>
+		(r) => {
+			const [first, second] = pins.builds;
+			if (!first || !second) throw new Error("two admitted builds expected");
+			let text = JSON.stringify(r);
+			for (const f of fields) text = text.replaceAll(first[f], second[f]);
+			return Object.assign(r, JSON.parse(text));
+		};
+	test("a run of the second admitted build stands", () => {
+		expect(after(swap(FIELDS))).toEqual([]);
+	});
+	for (const f of FIELDS)
+		test(`the second build's ${f} in a run of the first`, () => {
+			expect(after(swap([f])).join("\n")).toContain("not the pinned candidate");
+		});
+});
+
 describe("each result came while its own pinned bundle was in place", () => {
 	const replace = (r: PrivacyRecord, app: App) =>
 		r.steps.find((s) => s.name === `sv-replace-${app}`)?.markers ?? {};
