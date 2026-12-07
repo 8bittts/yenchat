@@ -345,6 +345,22 @@ describe("the fix proof rules, each with a negative control", () => {
 			/the records do not name one guest system/,
 		],
 		[
+			"records that name no system at all",
+			(p) => {
+				for (const r of [p.control, p.shim, ...p.built, p.release])
+					r.steps = (r.steps ?? []).filter((s) => s.name === "app-watch");
+			},
+			/the records do not name one guest system/,
+		],
+		[
+			"a built record whose executable held two of the three fix paths",
+			(p) => {
+				const built = (p.built[1] as ProbeRecord).built;
+				if (built) built.fix_literals = FIX_LITERALS.length - 1;
+			},
+			/b2: the built executable lacks the fix/,
+		],
+		[
 			"a built watch that ended before the release showed the dialog",
 			(p) => {
 				(p.built[0] as ProbeRecord).watch_seconds = 7;
