@@ -709,7 +709,7 @@ describe("77 --check rules on a fixture record, each field", () => {
 			}
 		}, /^s1\|byte: a driver run that did not exit 0 records no crash$/);
 		failsWith((r) => {
-			delete r.sides.to.replay.exits.s1?.byte;
+			r.sides.to.replay.exits.s1 = { whole: 0 };
 		}, /^s1\|byte: a driver run is missing$/);
 	});
 
@@ -727,10 +727,9 @@ describe("77 --check rules on a fixture record, each field", () => {
 		expect(String(replay?.finding)).toContain(
 			"2 runs crash the same way in both releases (s1: SIGTRAP: panic: x)",
 		);
-		expect((replay?.facts as Record<string, unknown>).crashes_in_both).toEqual([
-			"s1|byte|SIGTRAP: panic: x",
-			"s1|whole|SIGTRAP: panic: x",
-		]);
+		expect(
+			(replay?.facts as Record<string, unknown> | undefined)?.crashes_in_both,
+		).toEqual(["s1|byte|SIGTRAP: panic: x", "s1|whole|SIGTRAP: panic: x"]);
 	});
 
 	test("a listed difference whose stored states recount to it passes after the record is written canonically", () => {
