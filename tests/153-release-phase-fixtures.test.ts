@@ -199,8 +199,10 @@ describe("release build phases", () => {
 		);
 		const elapsedMs = performance.now() - started;
 		expect(result.status, result.stderr).toBe(0);
-		expect(result.stdout).toContain("Building... 0m 00s");
-		expect(result.stdout).toMatch(/Build complete \(0m 0[12]s\)/);
+		// The loop reads the clock in whole seconds, twice. A second that ends
+		// between the two reads adds one to each figure, so each allows one more.
+		expect(result.stdout).toMatch(/Building\.\.\. 0m 0[01]s/);
+		expect(result.stdout).toMatch(/Build complete \(0m 0[1-3]s\)/);
 		expect(elapsedMs).toBeLessThan(5_000);
 	}, 45_000);
 	test("orchestrator prints one timing line that names every phase", () =>
