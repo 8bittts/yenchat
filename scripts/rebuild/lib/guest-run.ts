@@ -287,6 +287,9 @@ export const PROBES: Record<string, string> = {
 	"ide-detect-fixed-project": `${IN_PROJECT} && ${CHECKOUT_CLI} ${FIRST_PROMPT_DETECT}`,
 	python3: "/usr/bin/python3 -c 0",
 	git: "/usr/bin/git --version",
+	/** The file tests of `DeveloperToolAvailability.gitIsInstalled`; exit 1 means no real git. */
+	"git-file-test":
+		"/bin/test -L /var/db/xcode_select_link || /bin/test -x /Library/Developer/CommandLineTools/usr/bin/git || /bin/test -x /Applications/Xcode.app/Contents/Developer/usr/bin/git",
 };
 
 /** The probes that run the checkout's CLI instead of the installed one. */

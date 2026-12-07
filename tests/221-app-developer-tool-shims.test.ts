@@ -57,6 +57,28 @@ describe("app probe harness", () => {
 		expect(SHIM_NAMES).toContain("git");
 	});
 
+	test("the file-test probe runs the same tests as the app's availability check", () => {
+		const swift = readFileSync(
+			"yen-terminal/overlays/macos/Sources/Features/GitDrawer/DeveloperToolAvailability.swift",
+			"utf8",
+		);
+		const link = swift.match(/selectLinkPath = "([^"]+)"/)?.[1];
+		const fallbacks = [
+			...(
+				swift.match(/fallbackDeveloperDirectories = \[([^\]]+)\]/)?.[1] ?? ""
+			).matchAll(/"([^"]+)"/g),
+		].map((m) => m[1]);
+		expect(link).toBe("/var/db/xcode_select_link");
+		expect(fallbacks.length).toBe(2);
+		const command = PROBES["git-file-test"] ?? "";
+		expect(command).toContain(`/bin/test -L ${link}`);
+		for (const dir of fallbacks)
+			expect(command).toContain(`/bin/test -x ${dir}/usr/bin/git`);
+		// It never names a shim: only /bin/test runs.
+		for (const part of command.split("||"))
+			expect(part.trim().startsWith("/bin/test ")).toBe(true);
+	});
+
 	test("the trigger parser names a git shim the app started, with its ancestors", () => {
 		const poll = [
 			"@ 100.00",
