@@ -1276,6 +1276,8 @@ describe("release gate completeness", () => {
 				rmSync(dir, { recursive: true, force: true });
 			}
 		},
+		// Two compiles and a shell check per case take about 2 s alone and pass 5 s beside seven busy workers.
+		30_000,
 	);
 
 	test("the release gate runs the bundle architecture check and fails on it", () => {
