@@ -209,8 +209,9 @@ function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
 	const { library, findings } = r.engine.admission;
 	if (!["equal", "structure"].includes(library) || findings.length > 0)
 		out.push(`the engine was not admitted (${library})`);
+	const recorded = new Map(r.engine.files.map((x) => [x.path, x]));
 	for (const f of decl.files) {
-		const built = r.engine.files.find((x) => x.path === f.path);
+		const built = recorded.get(f.path);
 		// A library admitted by structure differs by definition; the admission covers it.
 		const compared = f.path !== ENGINE_LIBRARY || library === "equal";
 		if (!built) out.push(`the recorded engine lacks ${f.path}`);
@@ -228,8 +229,9 @@ function controlFindings(c: CandidateControls): string[] {
 		out.push("the audit failed before the controls");
 	if (c.after_reasons.length > 0)
 		out.push("the audit failed after the controls were undone");
+	const runs = new Map(c.controls.map((x) => [x.name, x]));
 	for (const [name, reason] of Object.entries(REQUIRED_CONTROLS)) {
-		const run = c.controls.find((x) => x.name === name);
+		const run = runs.get(name);
 		if (!run) out.push(`control ${name} did not run`);
 		else if (run.expected !== reason || run.reasons.join(",") !== reason)
 			out.push(`control ${name} did not fail for exactly ${reason}`);
