@@ -31,6 +31,12 @@ import {
 	shellMarkersScript,
 	shellRcFragment,
 } from "../scripts/rebuild/lib/guest-shell";
+import {
+	frontAppScript,
+	grantProbeScript,
+	uiFactsOf,
+	windowFactsScript,
+} from "../scripts/rebuild/lib/guest-ui";
 
 // The shell probes of the guest harness (`_docs/16-rebuild.md` → Reference
 // runs in the guest): the pane shell of the release records the names of its
@@ -417,5 +423,84 @@ describe("shell backing", () => {
 		expect(() => captureShell(root)).toThrow(/no shell names/);
 		writeFileSync(capture, JSON.stringify({ shell: CAPTURE }));
 		expect(captureShell(root)).toEqual(CAPTURE);
+	});
+});
+
+// The read-only UI samples of the app watch: what the guest shows without a
+// person or a privacy grant.
+describe("UI samples", () => {
+	const good = () =>
+		new Map([
+			["front_before", "com.apple.finder"],
+			["front_after", "none"],
+			["ax_prompt_windows", "1"],
+			["app_window_titles", "0"],
+			["screencapture_exit", "1"],
+			["screencapture_file", "no"],
+			["tcc_user_exit", "1"],
+			["tcc_system_exit", "1"],
+		]);
+
+	test("the watch samples the front app around the launch and probes the grants after the app ends", () => {
+		const watch = appWatchScript();
+		const at = (text: string) => watch.indexOf(text);
+		expect(at(frontAppScript("before"))).toBeGreaterThan(0);
+		expect(at(frontAppScript("before"))).toBeLessThan(at('open -a "'));
+		expect(at(frontAppScript("after"))).toBeLessThan(at('kill -TERM "$pid"'));
+		expect(at(grantProbeScript(RUN_DIR))).toBeGreaterThan(
+			at('kill -TERM "$pid"'),
+		);
+		for (const script of [
+			frontAppScript("before"),
+			windowFactsScript(RUN_DIR),
+			grantProbeScript(RUN_DIR),
+		])
+			expect(spawnSync("/bin/sh", ["-n"], { input: script }).status).toBe(0);
+		expect(grantProbeScript(RUN_DIR)).not.toMatch(
+			/tccutil|INSERT|UPDATE|DELETE|defaults write/i,
+		);
+	});
+
+	test("the window facts count the prompt and the app's titled windows only", () => {
+		const dir = mkdtempSync(join(temp, "win-"));
+		writeFileSync(
+			join(dir, "app-windows.txt"),
+			[
+				'{"owner":"universalAccessAuthWarn","pid":9,"layer":0,"name":"","width":1,"height":1}',
+				'{"owner":"YEN","pid":42,"layer":0,"name":"","width":1,"height":1}',
+				'{"owner":"YEN","pid":42,"layer":0,"name":"~","width":1,"height":1}',
+				'{"owner":"Finder","pid":7,"layer":0,"name":"Desktop","width":1,"height":1}',
+			].join("\n"),
+		);
+		const run = spawnSync(
+			"/bin/sh",
+			["-c", `pid=42\n${windowFactsScript(dir)}`],
+			{
+				encoding: "utf8",
+			},
+		);
+		const kv = keyValues(run.stdout);
+		expect(kv.get("ax_prompt_windows")).toBe("1");
+		expect(kv.get("app_window_titles")).toBe("1");
+	});
+
+	test("UI facts are read from a complete watch, and a missing or malformed sample is refused", () => {
+		expect(uiFactsOf(good())).toEqual({
+			front_before: "com.apple.finder",
+			front_after: "none",
+			ax_prompt_windows: 1,
+			app_window_titles: 0,
+			screencapture: { exit: 1, file: false },
+			privacy_db_read: { user_exit: 1, system_exit: 1 },
+		});
+		const broken: [string, string, RegExp][] = [
+			["front_before", "", /front_before/],
+			["front_after", "/Users/x/App.app", /front_after/],
+			["ax_prompt_windows", "", /ax_prompt_windows/],
+			["screencapture_exit", "x", /screencapture_exit/],
+			["tcc_system_exit", "", /tcc_system_exit/],
+		];
+		for (const [key, value, reason] of broken)
+			expect(() => uiFactsOf(good().set(key, value))).toThrow(reason);
 	});
 });
