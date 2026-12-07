@@ -142,6 +142,8 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   The two bundles match in 266 of 270 files without signatures: the app and Dock tile executables embed their own root path in debug symbol entries, `Assets.car` holds its build time, and the App Intents metadata differs only in list order.
   The two zmx builds differ too, although neither holds its root's path (`CRB-difference.zmx`).
   `libghostty-vt` 1.0.2 rebuilds from the two signed tarballs with the network denied, with the official headers and public symbols, so `OFD-deps.offline-rebuild` passes; its bytes differ from the official slice and between rebuilds. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
+  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library differs from the declared one only in embedded paths and debug sections, and is admitted by its 278 members and 71,773 symbol lines.
+  Its audit finds no checkout, home or reference-root path, symlink out of the root, outside search path or Zig input, undeclared link, Mach-O file or resource, stale output, or source the admission plan does not admit; four negative controls each fail for their stated reasons. [Candidate root](16-rebuild.md#candidate-root)
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
   Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
   The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
@@ -188,6 +190,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   The provisional mark stays: the front app needs an `open -g` run after a person clears Setup Assistant, and window contents and the Accessibility answer need a Screen Recording grant or host pixels and a person, because the guest's window list gives no titles, `screencapture` fails and both privacy databases refuse a read.
   `_docs/05-infrastructure.md` and `_docs/04-security.md` cite the Phase 2 facts their readers need: the fail-closed signature check of the official artifact, the guest as the place an app under test launches, the guest password rule, and what a shared Mac does not isolate.
   No public contract changes: `public/llms.txt`, the manual, the privacy and terms pages and `README.md` state nothing about the rebuild, its guest or its isolation.
+  The tracked host rebuilds in a clean root from declared inputs (`rebuild/build/candidate/root.json`), and its `CLM` maps match the reference `DLM` maps except the two executables' UUIDs, which follow each root's path, and the zmx packages the candidate does not fetch; the bundle has the 484 paths of the checkout-built host bundle (`rebuild/tracked/bundle-snapshot.json`), its 32 files that differ by digest are signed Mach-O files, signature records, `Info.plist` files, `Assets.car` and the App Intents metadata, and no comparison without signatures has been run. [Candidate root](16-rebuild.md#candidate-root)
 
 #### Phase 3 — Give the native app one source tree
 

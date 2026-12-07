@@ -1365,6 +1365,51 @@ bun scripts/rebuild/26-root-compare.ts --rows --check
 bun scripts/rebuild/27-offline-rebuild.ts --root <empty dir> --release <dir> --check
 ```
 
+### Candidate root
+
+`86-candidate-root.ts` builds the candidate in a clean root: the engine from the declared inputs, then the tracked host (`yen-app/`, ReleaseLocal) with `54-tracked-build.ts`, both from one shallow fetch of the app commit.
+A clean candidate root holds the fetched commit, the declared inputs with the roles `engine-archive` and `vendored`, and what the build writes, and nothing else.
+It has the reference root's own home, temp folder, caches, `xcodebuild` shim, declared host tools and before-and-after listing of the operator's folders (`24-clean-root.ts`).
+The mirror comes from the engine archive through the same overlay and version-sync steps, and the engine builds with the `zig build` line of `04-build.sh` plus `-Demit-macos-app=false`, under `set -eo pipefail` as `build-release.sh` runs it.
+The built engine artifact must equal `yen-app/engine.json` by size and SHA-256 in every file except `macos-arm64/libyen-internal.a`.
+That library embeds the absolute paths of the tree and the Zig installation it was built in, so a library built in another root cannot have the declared digest.
+`54 --admit-rebuilt-engine` admits it when its archive members and its `nm -A -P` lines equal those of the declared library in `rebuild/build/candidate/engine-structure.json` (`lib/candidate-root.ts`); without the flag, 54 refuses any other digest.
+The lines are compared without values and sizes, and without the numbers of anonymous local labels (`l___anon_<n>`), which Zig assigns per build.
+The candidate's library has the declared 278 members and 71,773 symbol lines; it differs in 89 members' `__DWARF,__debug_line` and 268 members' `__DWARF,__debug_str` sizes, and names its Zig cache 1,756 times where the declared library names its own 707 times.
+The receipt also records the other differences from a release build: no release record or Sparkle key, the vendored zmx in place of a zmx build, and a start margin of 3 GiB above the 10 GiB floor (`54 --disk-margin-gib`).
+`rebuild/build/candidate/root.json` holds the commit, the declared-inputs digest, the toolchain and host tool versions, each step's marker and free disk, the engine files and their admission, the host inputs digest 54 stamped, the bundle's file manifest, and `unregistered=<n> remaining=0`.
+Xcode writes a root under `/private/tmp` into its file lists as `/tmp/...`, so 54 compares compiled sources through the `/private` spelling.
+
+`87-candidate-audit.ts` runs 25's checks on the candidate root with the worktree, the canonical checkout, the reference roots and the home folder as forbidden paths, and adds three checks.
+- A header copy under `Build/Products/<config>/include` must be a byte copy of the engine's `include/` file.
+- Every source the Swift compiler read must be one the admission plan admits to the YEN or Dock tile target, or a file Xcode derives inside the root; a source from outside the root is a finding.
+- The app executable's debug map is recorded: its object-file entries and how many name the root.
+The tracked host's Swift driver names `-clang-scanner-module-cache-path` and `-sdk-module-cache-path`, which the reference build does not; both are outputs and must be in the root.
+The candidate root has no finding over 4,585 path arguments, 52,892 Zig inputs, 18 Mach-O files, 484 bundle paths and 403 compiled sources (`rebuild/build/candidate/audit.json`).
+The app executable has 533 debug map entries, all in the candidate root, and names the root 1,067 times, as each reference root's executable names its own; the audit allows a root's own path, and whether a signed release keeps these entries is not checked.
+`--controls` changes the built root one way at a time and requires the whole audit to fail for exactly the stated reasons, then to pass again once the change is undone (`rebuild/build/candidate/controls.json`).
+- The `libghostty-vt` header in place of the engine header in the products, with the engine header's time, fails as `foreign-header`.
+- A file the release lacks in the bundle fails as `undeclared-resource`.
+- A symlink to the worktree's mirror under the products fails as `symlink-leaves-root`.
+- An incremental host build with `HEADER_SEARCH_PATHS` naming a reference root fails as `absolute-path` and `search-path`: Xcode writes the path into the new build description and `build.db`, and passes it to the tasks as `-I`.
+The last control restores an APFS clone of the whole DerivedData folder, because `build.db` and the tasks keep the setting, and writes its log outside the root.
+
+`88-candidate-maps.ts` writes a `CLM` row for each candidate map entry and each reference `DLM` row with no candidate entry, with the differing fields and their cause (`rebuild/rows/candidate-link-map.jsonl`, `rebuild/build/candidate/map-compare.json`).
+The vendored binaries, the Sparkle pin, the engine archive and every Mach-O file's architectures, linked libraries and run paths are equal.
+Two of the 44 differences are the UUIDs of the app and Dock tile executables, which follow their content and so each root's path; the other 42 are the zmx Zig packages, which the candidate does not fetch.
+The bundle has the same 484 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`; the 32 files that differ by digest are signed Mach-O files, signature records, `Info.plist` files, `Assets.car` and the App Intents metadata, and they are not compared without signatures.
+`88 --check` fails when a record is no evidence for this tree: another commit or other host inputs, an engine not admitted, a LaunchServices record left, an isolation failure, an audit finding, a control that did not fail for exactly its reasons, or a difference without a cause.
+
+```bash
+bun scripts/rebuild/86-candidate-root.ts --engine-structure --check
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha>
+bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root>
+bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --controls --vt-header <vt.h>
+bun scripts/rebuild/88-candidate-maps.ts --check
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir>
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
+```
+
 ## zmx and linked engines
 
 zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.
