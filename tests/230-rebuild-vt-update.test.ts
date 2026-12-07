@@ -748,6 +748,54 @@ describe("77 --check rules on a fixture record, each field", () => {
 		expect(rehearsalProblems(written, PIN)).toEqual([]);
 	});
 
+	test("two crashes are the same result only with the same exit status and message", () => {
+		const unlisted = ["whole", "byte"].map(
+			(c) => `s1|${c}: the versions differ and the record lists no difference`,
+		);
+		for (const [exit, crash] of [
+			[134, "SIGTRAP: panic: x"],
+			[133, "SIGTRAP: panic: y"],
+		] as const) {
+			const r = fixture();
+			for (const side of [r.sides.from, r.sides.to]) {
+				const to = side === r.sides.to;
+				const e = to ? exit : 133;
+				const c = to ? crash : "SIGTRAP: panic: x";
+				side.replay.exits.s1 = { whole: e, byte: e };
+				side.replay.digests.s1 = { whole: null, byte: null };
+				side.replay.crashes = { s1: { whole: c, byte: c } };
+			}
+			expect(rehearsalProblems(r, PIN)).toEqual(unlisted);
+			const row = rehearsalRows(r).find((x) => x.id === "VUR-replay");
+			expect(
+				(row?.facts as Record<string, unknown> | undefined)?.crashes_in_both,
+			).toEqual([]);
+		}
+	});
+
+	test("a run that exits 0 with no state fails", () => {
+		failsWith((r) => {
+			for (const side of [r.sides.from, r.sides.to])
+				side.replay.digests.s1 = { whole: "d1", byte: null };
+		}, /^s1\|byte: a driver run that exited 0 has no state$/);
+	});
+
+	test("a listed difference of another kind or place than the states give fails", () => {
+		for (const change of [{ kind: "title" }, { where: "elsewhere" }]) {
+			const r = fixture();
+			const to = state();
+			(to.rows[1]?.c[0] as unknown[])[1] = "x";
+			r.sides.to.replay.digests.s1 = { whole: "d2", byte: "d2" };
+			r.replay.differences = ["whole", "byte"].flatMap((c) =>
+				versionDifferences("s1", c, state(), to),
+			);
+			r.replay.differing_states = { s1: { from: state(), to } };
+			expect(rehearsalProblems(r, PIN)).toEqual([]);
+			Object.assign(r.replay.differences[0] ?? {}, change);
+			expect(rehearsalProblems(r, PIN).length).toBe(1);
+		}
+	});
+
 	test("a crash in one version only is an exit difference the record must list", () => {
 		const r = fixture();
 		r.sides.to.replay.exits.s1 = { whole: 133, byte: 133 };

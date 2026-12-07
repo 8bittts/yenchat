@@ -705,6 +705,17 @@ describe("a library comparison that fails", () => {
 		expect(row?.needs).toContain("VTC-9f5ca91112c9");
 	});
 
+	test("an open library row and a failed host row wait for an agent", () => {
+		const real = readExitInputs(root);
+		const who = (id: string, status: string) =>
+			allExitRows({
+				...real,
+				vro: real.vro.map((r) => (r.id === id ? { ...r, status } : r)),
+			}).find((r) => r.input === id)?.who;
+		expect(who("VRO-exit-status-library", "pending")).toBe("agent");
+		expect(who("VRO-captured-frames", "fail")).toBe("agent");
+	});
+
 	test("a replay cause whose upstream row passes is a finding", () => {
 		const rows = committed(VTC_ROWS)
 			.trimEnd()

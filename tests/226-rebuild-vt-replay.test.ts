@@ -1169,6 +1169,22 @@ describe("a core that crashes on a stream", () => {
 		}
 	});
 
+	test("a driver that times out or exits with a status says so", async () => {
+		const { driverOutcome } = await import("../scripts/rebuild/lib/replay-run");
+		expect(
+			driverOutcome({
+				status: null,
+				signal: "SIGTERM",
+				stderr: "",
+				timedOut: true,
+			}),
+		).toEqual({ exit: 143, crash: "timed out after 600 s" });
+		expect(driverOutcome({ status: 3, signal: null, stderr: "" })).toEqual({
+			exit: 3,
+			crash: "exit 3",
+		});
+	});
+
 	test("a crash at every chunking that a cause names is a judged result, and the exit row fails", () => {
 		const rec = crashed("tabs");
 		const result = analyze(rec, [...CAUSES, planted], currentBindings(ROOT));
