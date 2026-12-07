@@ -1,0 +1,677 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
+import {
+	readProbes,
+	readShellProbes,
+} from "../scripts/rebuild/lib/guest-backing";
+import {
+	counterSeries,
+	FACTS_PL,
+	type Sample,
+	sampleOf,
+	stateOf,
+	survivalRcFragment,
+	trapOf,
+} from "../scripts/rebuild/lib/guest-survival";
+import {
+	COUNTER_GAP_SECONDS,
+	countFindings,
+	failedFacts,
+	readPins,
+	readSurvivalRecords,
+	recordFindings,
+	SURVIVAL_KIND,
+	SURVIVAL_RUNS,
+	type SurvivalFile,
+	type TransitionRecord,
+} from "../scripts/rebuild/lib/guest-survival-check";
+
+// Session survival in the guest (`_docs/16-rebuild.md` → Session survival in
+// the guest): the records of `39-guest-survival.ts --run` and the rules
+// `--check` judges them by. Each rule is proved by a fixture that breaks the
+// one fact it guards.
+
+const ROOT = join(import.meta.dir, "..");
+const pins = readPins(ROOT);
+const temp = mkdtempSync(join(tmpdir(), "yen-238-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+const DIGEST = "ab".repeat(32);
+const SET = {
+	digest: DIGEST,
+	pid: 700,
+	session: "present",
+	nonce_type: "scalar",
+} as const;
+const ZMX = "zmx-0123456789abcdef";
+
+type Kind = "release" | "candidate";
+const exe = (k: Kind) =>
+	k === "release"
+		? pins.release.executable_sha256
+		: pins.candidate.executable_sha256;
+
+/** A sample of a live session under an app with pid `app` running `kind`. */
+function sample(
+	label: string,
+	t: number,
+	app: number,
+	kind: Kind,
+	n: number,
+): Sample {
+	return {
+		label,
+		t,
+		app: {
+			pid: app,
+			alive: true,
+			start: Math.floor(t) - 10,
+			name: "yen",
+			exe_sha256: exe(kind),
+		},
+		shell: { pid: 700, alive: true, start: 5, name: "zsh", ppid: 600 },
+		daemon: { pid: 600, alive: true, start: 4, name: ZMX },
+		client: {
+			count: 1,
+			pid: app + 50,
+			name: ZMX,
+			under_app: true,
+			under_app_count: 1,
+			same_build: true,
+		},
+		counter: { lines: n, last_n: n, last_t: t - 0.1 },
+		other_shells: 0,
+	};
+}
+
+/** The sample after the app ended: no app, no client, the session still live. */
+function gone(s: Sample, t: number, n: number): Sample {
+	return {
+		...s,
+		label: `gone-${s.label}`,
+		t,
+		app: { ...s.app, alive: false, start: null, name: null, exe_sha256: null },
+		client: {
+			count: 0,
+			pid: null,
+			name: null,
+			under_app: false,
+			under_app_count: 0,
+			same_build: false,
+		},
+		counter: { lines: n, last_n: n, last_t: t - 0.1 },
+	};
+}
+
+/** Consecutive counter lines, one a second, ending 0.1 s before each sample. */
+function series(fromN: number, toN: number, fromT: number): [number, number][] {
+	return Array.from({ length: toN - fromN + 1 }, (_, i) => [
+		fromN + i,
+		Math.round((fromT + i) * 100) / 100,
+	]);
+}
+
+const trap = (t: number) => ({
+	answered: true,
+	digest: DIGEST,
+	pid: 700,
+	t,
+	reason: null,
+});
+
+function passing(
+	id: string,
+	from: Kind,
+	to: Kind,
+	t0: number,
+	app: number,
+): TransitionRecord {
+	const n0 = Math.round(t0);
+	const before = sample("b", t0, app, from, n0);
+	const after = sample("a", t0 + 60, app + 300, to, n0 + 60);
+	return {
+		id,
+		from,
+		to,
+		end: { method: "quit", ended_by: "quit", quit_request: "sent" },
+		daemon_end: null,
+		replaced: from !== to,
+		client_wait: { found: true, seconds: 31 },
+		before: { sample: before, trap: trap(t0) },
+		gone: { sample: gone(before, t0 + 10, n0 + 10) },
+		after: { sample: after, trap: trap(t0 + 60) },
+		counter: series(n0, n0 + 60, t0 - 0.1),
+		expect: "pass",
+		result: "pass",
+		failed: [],
+	};
+}
+
+type Rec = Record<string, unknown> & { transitions: TransitionRecord[] };
+
+/** A finished `sv-upgrade` record whose two transitions survive. */
+function upgradeRecord(): Rec {
+	const up = passing("upgrade", "release", "candidate", 20, 500);
+	const back = passing("rollback", "candidate", "release", 80, 800);
+	back.before = up.after;
+	return {
+		kind: SURVIVAL_KIND,
+		id: "sv-upgrade",
+		probe: "sv-upgrade",
+		finished: true,
+		cleanup: { deleted: true },
+		apps: {
+			release: { ...pins.release },
+			candidate: { ...pins.candidate, archive_sha256: "c".repeat(64) },
+		},
+		set: { ...SET },
+		counter_gap_seconds: COUNTER_GAP_SECONDS,
+		state: [0, 1, 2, 3].map((i) => ({
+			label: `s${i}`,
+			prefs_export: null,
+			pref_keys: [],
+			files: [],
+		})),
+		transitions: [up, back],
+	};
+}
+
+/** A finished `sv-killed` record: the daemon ended before the relaunch, so the session is gone. */
+function killedRecord(): Rec {
+	const t = passing("killed", "release", "candidate", 20, 500);
+	t.end = { method: "kill", ended_by: "kill", quit_request: null };
+	t.daemon_end = { daemon_gone: true, shell_gone: true };
+	const dead = { alive: false, start: null, name: null };
+	const a = t.after.sample;
+	t.after = {
+		sample: {
+			...a,
+			daemon: { ...a.daemon, ...dead },
+			shell: { ...a.shell, ...dead, ppid: null },
+			counter: { lines: 20, last_n: 20, last_t: 19.9 },
+		},
+		trap: {
+			answered: false,
+			digest: null,
+			pid: null,
+			t: null,
+			reason: "not-the-recorded-shell",
+		},
+	};
+	t.gone.sample = {
+		...t.gone.sample,
+		counter: { lines: 20, last_n: 20, last_t: 19.9 },
+	};
+	t.counter = [[20, 19.9]];
+	t.expect = "fail";
+	t.result = "fail";
+	t.failed = ["daemon", "shell", "trap", "counter"];
+	return {
+		...upgradeRecord(),
+		id: "sv-killed",
+		probe: "sv-killed",
+		state: [0, 1, 2].map((i) => ({
+			label: `s${i}`,
+			prefs_export: null,
+			pref_keys: [],
+			files: [],
+		})),
+		transitions: [t],
+	};
+}
+
+const FORBID = ["guestowner", "guesthost"];
+const findings = (r: Rec) =>
+	recordFindings(
+		"rebuild/guest/probes/x.json",
+		JSON.stringify(r),
+		pins,
+		FORBID,
+	);
+
+/** Change one transition's facts without touching what the record claims. */
+function edit(r: Rec, i: number, change: (t: TransitionRecord) => void): Rec {
+	const copy = JSON.parse(JSON.stringify(r)) as Rec;
+	change(copy.transitions[i] as TransitionRecord);
+	return copy;
+}
+
+describe("a finished run whose session survives, and a negative control that fails by its own rule, stand", () => {
+	test("the upgrade and rollback record has no finding", () => {
+		expect(findings(upgradeRecord())).toEqual([]);
+	});
+	test("the negative control fails by the daemon, the shell, the trap and the counter", () => {
+		const r = killedRecord();
+		expect(
+			failedFacts(r.transitions[0] as TransitionRecord, SET, pins),
+		).toEqual(["daemon", "shell", "trap", "counter"]);
+		expect(findings(r)).toEqual([]);
+	});
+});
+
+describe("a record of another app than the pins is refused", () => {
+	test("another release", () => {
+		const r = upgradeRecord();
+		(
+			r.apps as { release: { executable_sha256: string } }
+		).release.executable_sha256 = "e".repeat(64);
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: not the pinned release",
+		);
+	});
+	test("another candidate", () => {
+		const r = upgradeRecord();
+		(
+			r.apps as { candidate: { manifest_sha256: string } }
+		).candidate.manifest_sha256 = "e".repeat(64);
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: not the pinned candidate",
+		);
+	});
+	test("the app after the transition runs another executable", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.after.sample.app.exe_sha256 = pins.release.executable_sha256;
+		});
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: upgrade: fails app-after",
+		);
+	});
+});
+
+describe("a proof that lacks a fact is refused", () => {
+	test("no trap answer after the relaunch", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			(t.after as { trap?: unknown }).trap = undefined;
+		});
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: upgrade: the proof lacks after trap answer",
+		);
+	});
+	test("no sample while no app ran", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			(t as { gone?: unknown }).gone = undefined;
+		});
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: upgrade: the proof lacks gone sample",
+		);
+	});
+	test("no counter lines", () => {
+		const r = edit(upgradeRecord(), 0, (t) => {
+			t.counter = [];
+		});
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: upgrade: the proof lacks counter lines",
+		);
+	});
+});
+
+describe("a pass needs the same daemon and shell, by PID and start", () => {
+	const claim = (fact: string) =>
+		`rebuild/guest/probes/x.json: upgrade: the record says pass (none), the facts say fail (${fact})`;
+	test("another daemon PID", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.daemon.pid = 601;
+			}),
+		);
+		expect(f).toContain(claim("daemon"));
+	});
+	test("the same daemon PID with another start", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.daemon.start = 50;
+			}),
+		);
+		expect(f).toContain(claim("daemon"));
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails daemon");
+	});
+	test("another shell PID", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.shell.pid = 701;
+			}),
+		);
+		expect(f).toContain(claim("shell"));
+	});
+	test("the same shell PID with another start", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.shell.start = 51;
+			}),
+		);
+		expect(f).toContain(claim("shell"));
+	});
+});
+
+describe("the counter may not restart or pause past the bound", () => {
+	test("a restart", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				const at = t.counter[30] as [number, number];
+				t.counter = [
+					...t.counter.slice(0, 30),
+					...series(1, 31, at[1]).map(
+						([, s], i) => [i + 1, s] as [number, number],
+					),
+				];
+				t.after.sample.counter.last_n = 31;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails counter");
+	});
+	test(`a pause longer than ${COUNTER_GAP_SECONDS} s`, () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.counter = t.counter.map(([n, s], i) => [
+					n,
+					i >= 30 ? s + COUNTER_GAP_SECONDS + 1 : s,
+				]);
+				t.after.sample.t += COUNTER_GAP_SECONDS + 1;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails counter");
+	});
+	test("a counter that stopped before the after sample", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.t += COUNTER_GAP_SECONDS + 1;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails counter");
+	});
+});
+
+describe("the trap must answer with the same digest from the same PID", () => {
+	test("another PID", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				if (t.after.trap) t.after.trap.pid = 701;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails trap");
+	});
+	test("another digest", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				if (t.after.trap) t.after.trap.digest = "cd".repeat(32);
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails trap");
+	});
+	test("a nonce that the shell exported", () => {
+		const r = upgradeRecord();
+		(r.set as { nonce_type: string }).nonce_type = "scalar-export";
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: the nonce is scalar-export, not an unexported scalar",
+		);
+	});
+});
+
+describe("the relaunched app must hold a client that was absent while no app ran", () => {
+	test("a client while no app ran", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.gone.sample.client.count = 1;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails client");
+	});
+	test("no client under the relaunched app", () => {
+		const f = findings(
+			edit(upgradeRecord(), 0, (t) => {
+				t.after.sample.client.under_app = false;
+			}),
+		);
+		expect(f).toContain("rebuild/guest/probes/x.json: upgrade: fails client");
+	});
+});
+
+describe("the negative control must fail, and by its own rule", () => {
+	test("a negative control that passed", () => {
+		const r = killedRecord();
+		const t = r.transitions[0] as TransitionRecord;
+		r.transitions[0] = {
+			...passing("killed", "release", "candidate", 20, 500),
+			expect: "fail",
+			end: t.end,
+		};
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: killed: the negative control passed",
+		);
+	});
+	test("a negative control whose daemon survived", () => {
+		const r = edit(killedRecord(), 0, (t) => {
+			t.after.sample.daemon = { ...t.before.sample.daemon };
+		});
+		(r.transitions[0] as TransitionRecord).failed = [
+			"shell",
+			"trap",
+			"counter",
+		];
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: killed: the negative control does not fail by daemon",
+		);
+	});
+});
+
+describe("a run that did not finish, left its clone or holds a private token is refused", () => {
+	test("not finished", () => {
+		const r = upgradeRecord();
+		r.finished = false;
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: the run did not finish or left its clone",
+		);
+	});
+	test("the clone was not deleted", () => {
+		const r = upgradeRecord();
+		r.cleanup = { deleted: false };
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: the run did not finish or left its clone",
+		);
+	});
+	test("a forbidden name", () => {
+		const r = upgradeRecord();
+		(r.state as { files: unknown[] }[])[0]?.files.push({
+			path: "guesthost/x",
+			size: 1,
+			sha256: "f".repeat(64),
+		});
+		expect(findings(r)).toContain(
+			"rebuild/guest/probes/x.json: forbidden name",
+		);
+	});
+	test("a transition list that is not the plan's", () => {
+		const r = upgradeRecord();
+		r.transitions = r.transitions.slice(0, 1);
+		expect(findings(r).join("\n")).toContain("are not the plan's");
+	});
+});
+
+describe("every declared run has one committed record", () => {
+	const file = (id: string): SurvivalFile => ({
+		path: `p/${id}.json`,
+		text: "",
+		record: { id },
+	});
+	test("a missing and a doubled run", () => {
+		const ids = Object.keys(SURVIVAL_RUNS);
+		const files = [...ids.slice(1).map(file), file(ids[1] as string)];
+		expect(countFindings(files)).toEqual([
+			`${ids[0]}: 0 committed records, not 1`,
+			`${ids[1]}: 2 committed records, not 1`,
+		]);
+	});
+});
+
+describe("the other readers of the probes folder skip a survival record by its kind", () => {
+	const root = join(temp, "readers");
+	const dir = join(root, "rebuild/guest/probes");
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		join(dir, "pr-control.json"),
+		JSON.stringify({ probe: "control", installer_seen: false, probe_exit: 0 }),
+	);
+	writeFileSync(
+		join(dir, "sh-on.json"),
+		JSON.stringify({
+			id: "sh-on",
+			probe: "app-shell-on",
+			app: { source: "release" },
+			installer_seen: false,
+			probe_exit: 0,
+		}),
+	);
+	writeFileSync(
+		join(dir, "ar-on.json"),
+		JSON.stringify({
+			id: "ar-on",
+			probe: "app-replies-on",
+			installer_seen: false,
+			probe_exit: 0,
+		}),
+	);
+	writeFileSync(
+		join(dir, "sv-same.json"),
+		JSON.stringify({ ...upgradeRecord(), id: "sv-same", probe: "sv-same" }),
+	);
+	writeFileSync(
+		join(dir, "sv-shell.json"),
+		JSON.stringify({
+			kind: SURVIVAL_KIND,
+			id: "sv-shell",
+			probe: "app-shell-on",
+			app: { source: "release" },
+		}),
+	);
+
+	test("29's probe list", () => {
+		expect(readProbes(root).map((p) => p.path)).toEqual([
+			"rebuild/guest/probes/ar-on.json",
+			"rebuild/guest/probes/pr-control.json",
+			"rebuild/guest/probes/sh-on.json",
+		]);
+	});
+	test("29's shell probes, even for a survival record that names a shell probe", () => {
+		expect(readShellProbes(root).map((p) => p.id)).toEqual(["sh-on"]);
+	});
+	test("96's reference records, which match by the probe name", () => {
+		expect(readRecords(root).on?.path).toBe("rebuild/guest/probes/ar-on.json");
+	});
+	test("39 reads only records of its kind", () => {
+		expect(
+			readSurvivalRecords(root)
+				.map((f) => f.path)
+				.sort(),
+		).toEqual([
+			"rebuild/guest/probes/sv-same.json",
+			"rebuild/guest/probes/sv-shell.json",
+		]);
+	});
+});
+
+describe("the guest side prints what the proof needs and never the nonce", () => {
+	test("the fragment writes the nonce only through SHA-256", () => {
+		const text = survivalRcFragment("/Users/Shared/yen-run/sv");
+		const uses = text.split("\n").filter((l) => l.includes("$_yen_sv_nonce"));
+		expect(uses.length).toBe(2);
+		for (const line of uses)
+			expect(line).toContain('"$_yen_sv_nonce" | /usr/bin/shasum -a 256');
+		expect(text).toContain("typeset -g _yen_sv_nonce=");
+		expect(text).not.toContain("export _yen_sv_nonce");
+		expect(text).toContain("TMOUT=1");
+	});
+
+	test("the facts reader finds the daemon, the shell and only the session's clients", () => {
+		const table = join(temp, "ps.txt");
+		const at = "Mon Dec  7 10:00:00 2026";
+		const later = "Mon Dec  7 10:00:30 2026";
+		writeFileSync(
+			table,
+			[
+				`  100     1 ${at} /Applications/YEN.app/Contents/MacOS/yen`,
+				`  110   100 ${at} /usr/bin/login -flp dev /bin/bash --noprofile --norc -c exec -l '/Users/dev/.local/state/yen/zmx/bin/${ZMX}' attach S1 /bin/bash`,
+				`  120   110 ${at} -/Users/dev/.local/state/yen/zmx/bin/${ZMX} attach S1 /bin/bash`,
+				`  600     1 ${at} /Users/dev/.local/state/yen/zmx/bin/${ZMX} attach S1 /bin/bash`,
+				`  700   600 ${later} -zsh`,
+				`  800   110 ${at} -/Users/dev/.local/state/yen/zmx/bin/${ZMX} attach S2 /bin/bash`,
+				"",
+			].join("\n"),
+		);
+		const t0 = Date.UTC(2026, 11, 7, 10, 0, 0) / 1000;
+		const r = spawnSync(
+			"perl",
+			["-e", FACTS_PL, table, "100", "700", "0", "S1", String(t0)],
+			{
+				env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", TZ: "UTC" },
+			},
+		);
+		const kv = new Map(
+			r.stdout
+				.toString()
+				.split("\n")
+				.filter((l) => l.includes("="))
+				.map(
+					(l) =>
+						[l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)] as [
+							string,
+							string,
+						],
+				),
+		);
+		kv.set("sample_t", "40");
+		kv.set("counter_lines", "3");
+		kv.set("counter_last", "3|39.90");
+		kv.set("other_shells", "0");
+		kv.set("app_exe_sha256", "none");
+		const s = sampleOf(kv, "x", 700);
+		expect(s.daemon).toEqual({ pid: 600, alive: true, start: 0, name: ZMX });
+		expect(s.shell).toEqual({
+			pid: 700,
+			alive: true,
+			start: 30,
+			name: "zsh",
+			ppid: 600,
+		});
+		expect(s.client).toEqual({
+			count: 1,
+			pid: 120,
+			name: ZMX,
+			under_app: true,
+			under_app_count: 1,
+			same_build: true,
+		});
+		expect(s.app.alive).toBe(true);
+	});
+
+	test("the parsers refuse what the proof cannot use", () => {
+		expect(() => sampleOf(new Map(), "x", 1)).toThrow("no sample_t marker");
+		expect(() => trapOf(new Map())).toThrow("no answer marker");
+		expect(() =>
+			stateOf(
+				new Map([
+					["pref_count", "1"],
+					["file_count", "0"],
+					["pref_1", "short|k"],
+				]),
+				"s",
+			),
+		).toThrow("pref 1 malformed");
+		expect(counterSeries("1 100.5\nnoise\n2 101.5\n", 100)).toEqual([
+			[1, 0.5],
+			[2, 1.5],
+		]);
+	});
+});
+
+describe("the committed records", () => {
+	const files = readSurvivalRecords(ROOT);
+	test("every declared run has one record and each stands under the rules", () => {
+		expect(countFindings(files)).toEqual([]);
+		for (const f of files)
+			expect(recordFindings(f.path, f.text, pins, [])).toEqual([]);
+	});
+});
