@@ -1159,9 +1159,14 @@ The pane's zsh starts in the home folder or in a folder that holds a `.git` dire
 Its `.zshrc` points `YEN_BIN_DIR` at a recording wrapper around the committed CLI, so the first-prompt detect cannot open the dialog and the installed bundle stays untouched; the probe fails unless the pane's prompt ran in the expected folder and called that CLI.
 An app probe polls the process table every 0.1 seconds and reads each `libxcselect` install request from the unified log, recording the requester and whether its parent is the app.
 `--built <work folder>` makes an app probe install the ReleaseLocal bundle of a `54-tracked-build.ts` work folder in place of the release (`scripts/rebuild/lib/guest-built.ts`).
+Every other mode installs the release, so the script refuses the flag there.
 The harness refuses a folder whose stamp is not this tree's host inputs or whose executable lacks the three developer-tools paths of `DeveloperToolAvailability`, packs the bundle without extended attributes once per scratch folder, and sends it only through the SSH target into the clone.
 The record's `built` block names the bundle's `YENCommit`, its host-input digest and the archive digest, and the install step records Gatekeeper, `codesign`, the ad hoc signature and any quarantine attribute.
 A built app's watch records a failed start, a dead app, the app's process tree, its windows and the crash records instead of failing the step; `tests/228-built-app-guest-proof.test.ts` judges the records.
+The judge (`fixProofFindings`) accepts a fix proof only when each built probe lived to the end with a pane shell, a prompt in the probe's folder and the sidebar preference the probe names, and showed no dialog and no install request.
+It also requires a `/usr/bin/true` control with no dialog, a git shim control with the dialog, and the release's docked-sidebar probe with the dialog and install requests from the app.
+Every record must name one macOS build and the app probes one `/usr/bin/git`, and each built watch must outlast the time the release took to show the dialog.
+No step of an app probe tests whether the developer tools are installed in its clone: that they are absent rests on the two controls and the release probe, which run in clones of the same baseline.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id ref-fresh-on --fixture fresh --sessions on --work <scratch> --forbid <ssh-user>,<host>
