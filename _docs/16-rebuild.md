@@ -1148,6 +1148,11 @@ A fixture run needs `command = /bin/zsh` and `auto-update = off`, which the harn
 The installed bundle stays untouched, because a CLI copied over the bundle's copy never started within the probe's limit.
 Before a fixed probe, a `system-tools` step records, without running them, every `/usr/bin` file with the digest of `/usr/bin/git`, which is the shim, and the digest of `/usr/bin/find`; the probe fails when `find` is missing or is the shim.
 A probe command ends after 120 seconds, and `--trace` makes each bash script it starts trace itself.
+`--probe git` runs the `/usr/bin/git` shim alone, and `--probe git-file-test` runs only the `/bin/test` file tests of the app's `DeveloperToolAvailability` check.
+`--probe app-home`, `app-repo`, `app-home-sidebar` and `app-repo-sidebar` launch the installed app with one pane and watch for 90 seconds (`tests/221-app-developer-tool-shims.test.ts`).
+The pane's zsh starts in the home folder or in a folder that holds a `.git` directory, and the `-sidebar` probes write the docked tab sidebar (`tabSidebarPresentationMode = persistent`) to the app's preference domain before launch.
+Its `.zshrc` points `YEN_BIN_DIR` at a recording wrapper around the committed CLI, so the first-prompt detect cannot open the dialog and the installed bundle stays untouched; the probe fails unless the pane's prompt ran in the expected folder and called that CLI.
+An app probe polls the process table every 0.1 seconds and reads each `libxcselect` install request from the unified log, recording the requester and whether its parent is the app.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id ref-fresh-on --fixture fresh --sessions on --work <scratch> --forbid <ssh-user>,<host>
@@ -1168,6 +1173,10 @@ What the runs show:
 - 1.313 opens the Install Command Line Developer Tools dialog in every run with the shell integration, within about 7 seconds: the integration runs the bundled `yen ide detect` at the first prompt, which runs the `python3` shim for the workspace identity in every folder and for the descendant scan in a folder with no project marker ([BDF-app.first-prompt-developer-tools-dialog](#phase-1-exit-records)).
   The current CLI does not: its detect opened no dialog in the home folder or in a folder with a marker (`rebuild/guest/probes/fix-ide-detect-fixed.json`, `fix-ide-detect-fixed-proj.json`), while 1.313's opened it in both (`fix-ide-detect-unfixed.json`, `fix-ide-detect-project.json`).
   The `/usr/bin/strings` requester in the evaluation log did not recur.
+- 1.313 with the committed CLI and the default transient tab sidebar opens no dialog and logs no install request in 90 seconds, with the pane in the home folder or in a `.git` folder (`rebuild/guest/probes/gs-app-home.json`, `gs-app-repo.json`): the hidden panel runs no git.
+  With the docked tab sidebar it opens the dialog within about 6 seconds in either folder, and the log names six install requests from `git` whose parent is the app, one per sidebar refresh of 15 seconds (`gs-app-home-sidebar.json`, `gs-app-repo-sidebar.json`) ([BDF-app.sidebar-git-developer-tools-dialog](#phase-1-exit-records)).
+  The `/usr/bin/git` shim alone opens it in 0.1 seconds (`gs-git.json`), and `/usr/bin/true` never (`gs-control.json`).
+  The file tests of `DeveloperToolAvailability`, which main runs before the app starts git, answer no git in the guest and open no dialog (`gs-git-file-test.json`).
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
 - The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
 

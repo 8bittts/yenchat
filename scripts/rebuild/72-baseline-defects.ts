@@ -837,6 +837,98 @@ export const DEFECTS: Row[] = [
 			"ECA-ide-detect",
 		],
 	},
+	{
+		action: "fix",
+		defect:
+			"On a Mac without the Command Line Tools, the docked tab sidebar opens the system dialog that offers to install them: for each tab's working folder it runs a git status through GitDrawerShellClient, which starts /usr/bin/git, the shim that asks for the tools, every 15 seconds and without the user asking. The client's only guard, FileManager.isExecutableFile, is true for the shim. Worktree naming in the split labels runs the same client.",
+		evidence: "executed",
+		id: "BDF-app.sidebar-git-developer-tools-dialog",
+		links: ["BDF-app.first-prompt-developer-tools-dialog"],
+		notes:
+			"Guest probes of 1.313 with one pane, the first-prompt detect run by the committed CLI and a 90 s watch: with the default transient sidebar no dialog and no install request, in the home folder or in a folder with a .git directory; with the docked sidebar the dialog within about 6 s in either folder, and the unified log names six libxcselect install requests from git whose parent is the app. The git shim alone opened the dialog in 0.1 s and /usr/bin/true never; the fix's file tests alone answered no git (exit 1) and opened none. Fixed on main after 1.313: GitDrawerShellClient.run first asks DeveloperToolAvailability.gitIsInstalled, which tests files only (the target of /var/db/xcode_select_link, else the Command Line Tools, else Xcode) on every call, and tests/221-app-developer-tool-shims.test.ts fails when an automatic /usr/bin shim start skips it. The fixed app has not run in the guest yet; the fix ships with the next release, and the candidate must not open the dialog either.",
+		owner: "_docs/16-rebuild.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/GitDrawer/GitDrawerSnapshotService.swift`,
+				line: 70,
+				text: 'gitExecutableURL = URL(fileURLWithPath: "/usr/bin/git")',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/GitDrawer/GitDrawerSnapshotService.swift`,
+				line: 82,
+				text: "guard FileManager.default.isExecutableFile(atPath: Self.gitExecutableURL.path)",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/TabSidebar/TabSidebarGitContextCache.swift`,
+				line: 64,
+				text: "refreshInterval: TimeInterval = 15",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/TabSidebar/TabSidebarController.swift`,
+				line: 598,
+				text: "gitContextCache.snapshot(forTrustedDirectory: metadata.trustedWorkingDirectory)",
+			},
+			...["gs-app-home-sidebar", "gs-app-repo-sidebar"].flatMap(
+				(id): Proof[] => [
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["installer_seen"],
+						equals: true,
+					},
+					{
+						kind: "field",
+						path: `${PROBES}/${id}.json`,
+						keys: ["install_requests_from_app"],
+						equals: 6,
+					},
+				],
+			),
+			...["gs-app-home", "gs-app-repo", "gs-control", "gs-git-file-test"].map(
+				(id): Proof => ({
+					kind: "field",
+					path: `${PROBES}/${id}.json`,
+					keys: ["installer_seen"],
+					equals: false,
+				}),
+			),
+			{
+				kind: "field",
+				path: `${PROBES}/gs-git-file-test.json`,
+				keys: ["probe_exit"],
+				equals: 1,
+			},
+			{
+				kind: "field",
+				path: `${PROBES}/gs-git.json`,
+				keys: ["installer_seen"],
+				equals: true,
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/GitDrawer/GitDrawerSnapshotService.swift`,
+				line: 86,
+				text: "guard developerToolsInstalled(),",
+			},
+		],
+		subject: "app",
+		touches: [
+			"GST-developer-tools-dialog-source",
+			"EWS-tab-sidebar-metadata",
+			"EWS-tab-sidebar-modes",
+			"EWS-worktree-naming",
+			"EPR-defaults.com.yenchat.yen.tabSidebarPresentationMode",
+		],
+	},
 ];
 
 export interface ProofContext {
