@@ -1134,6 +1134,35 @@
 			"id_prefix": "RGD",
 			"kind": "record",
 			"name": "run-guards"
+		},
+		{
+			"description": "One row per terminal adapter operation, grouping every used engine item (ESU) under the Phase 3 areas with callers, threads, ownership, ordering and the released symbols or host capability that replace it, and one row per unused engine item with the reason it is out (scripts/rebuild/42-adapter-operations.ts).",
+			"enums": {
+				"area": [
+					"callbacks",
+					"configuration",
+					"events",
+					"input",
+					"lifecycle",
+					"none",
+					"process-state",
+					"rendering",
+					"surface-creation"
+				],
+				"row_kind": [
+					"excluded",
+					"operation"
+				]
+			},
+			"fields": [
+				"area",
+				"items",
+				"row_kind"
+			],
+			"file": "rows/adapter-operations.jsonl",
+			"id_prefix": "ADP",
+			"kind": "record",
+			"name": "adapter-operations"
 		}
 	]
 }

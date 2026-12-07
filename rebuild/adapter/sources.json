@@ -1,0 +1,2490 @@
+{
+	"cites": {
+		"actionTargets": {
+			"line": 575,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "case YEN_TARGET_APP, YEN_TARGET_SURFACE:"
+		},
+		"appFreeOnReplace": {
+			"line": 37,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "yen_app_free(old)"
+		},
+		"appNewAfterConfig": {
+			"line": 83,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "guard let app = yen_app_new(&runtime_cfg, cConfig) else {"
+		},
+		"appRuntimeConfig": {
+			"line": 58,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "var runtime_cfg = yen_runtime_config_s("
+		},
+		"appTick": {
+			"line": 121,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "yen_app_tick(app)"
+		},
+		"appUserdataUnretained": {
+			"line": 59,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "userdata: Unmanaged.passUnretained(self).toOpaque(),"
+		},
+		"cliDoesNotReturn": {
+			"line": 138,
+			"path": "src/main_c.zig",
+			"text": "/// false. If there is an action then this doesn't return."
+		},
+		"closeSurfaceNotification": {
+			"line": 293,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "NotificationCenter.default.post(name: Notification.yenCloseSurface, object: surface, userInfo: ["
+		},
+		"configFinalize": {
+			"line": 89,
+			"path": "macos/Sources/YEN/Ghostty.Config.swift",
+			"text": "yen_config_finalize(cfg)"
+		},
+		"configFreeOnDeinit": {
+			"line": 54,
+			"path": "macos/Sources/YEN/Ghostty.Config.swift",
+			"text": "yen_config_free(config)"
+		},
+		"configGetExport": {
+			"line": 93,
+			"path": "src/config/CApi.zig",
+			"text": "export fn yen_config_get("
+		},
+		"configNew": {
+			"line": 63,
+			"path": "macos/Sources/YEN/Ghostty.Config.swift",
+			"text": "guard let cfg = yen_config_new() else {"
+		},
+		"embedAction": {
+			"line": 318,
+			"path": "src/apprt/embedded.zig",
+			"text": "return self.opts.action("
+		},
+		"embedAddSurface": {
+			"line": 519,
+			"path": "src/apprt/embedded.zig",
+			"text": "try app.core_app.addSurface(self);"
+		},
+		"embedClipboardStateContract": {
+			"line": 57,
+			"path": "src/apprt/embedded.zig",
+			"text": "/// complete_clipboard_request or deny_clipboard_request must"
+		},
+		"embedCloseSurface": {
+			"line": 679,
+			"path": "src/apprt/embedded.zig",
+			"text": "const func = self.app.opts.close_surface orelse {"
+		},
+		"embedDeleteSurface": {
+			"line": 642,
+			"path": "src/apprt/embedded.zig",
+			"text": "self.app.core_app.deleteSurface(self);"
+		},
+		"embedFreeText": {
+			"line": 1979,
+			"path": "src/apprt/embedded.zig",
+			"text": "export fn yen_surface_free_text(_: *Surface, ptr: *Text) void {"
+		},
+		"embedKey": {
+			"line": 2073,
+			"path": "src/apprt/embedded.zig",
+			"text": "export fn yen_surface_key("
+		},
+		"embedOcclusion": {
+			"line": 2047,
+			"path": "src/apprt/embedded.zig",
+			"text": "export fn yen_surface_set_occlusion(surface: *Surface, visible: bool) void {"
+		},
+		"embedReadClipboard": {
+			"line": 789,
+			"path": "src/apprt/embedded.zig",
+			"text": "const result = self.app.opts.read_clipboard("
+		},
+		"embedSetSize": {
+			"line": 1996,
+			"path": "src/apprt/embedded.zig",
+			"text": "export fn yen_surface_set_size(surface: *Surface, w: u32, h: u32) void {"
+		},
+		"embedTtyNameOwned": {
+			"line": 2019,
+			"path": "src/apprt/embedded.zig",
+			"text": "/// freed by the caller via yen_string_free."
+		},
+		"embedWriteClipboard": {
+			"line": 981,
+			"path": "src/apprt/embedded.zig",
+			"text": "self.app.opts.write_clipboard("
+		},
+		"engineClipboardReadMessage": {
+			"line": 1101,
+			"path": "src/Surface.zig",
+			"text": ".clipboard_read => |clipboard| {"
+		},
+		"engineDeinitOrder": {
+			"line": 850,
+			"path": "src/Surface.zig",
+			"text": "// The renderer must be deinitialized before the renderer thread:"
+		},
+		"engineFocusQueued": {
+			"line": 3579,
+			"path": "src/Surface.zig",
+			"text": "self.queueIo(.{ .focused = focused }, .unlocked);"
+		},
+		"engineIoJoin": {
+			"line": 844,
+			"path": "src/Surface.zig",
+			"text": "self.io_thr.join();"
+		},
+		"engineIoThread": {
+			"line": 767,
+			"path": "src/Surface.zig",
+			"text": "self.io_thr.setName(global.io(), \"io\") catch {};"
+		},
+		"engineMailboxThreads": {
+			"line": 549,
+			"path": "src/App.zig",
+			"text": "/// Mailbox is the way that other threads send the app thread messages."
+		},
+		"engineMailboxWakes": {
+			"line": 562,
+			"path": "src/App.zig",
+			"text": "self.rt_app.wakeup();"
+		},
+		"engineRendererJoin": {
+			"line": 837,
+			"path": "src/Surface.zig",
+			"text": "self.renderer_thr.join();"
+		},
+		"engineRendererThread": {
+			"line": 759,
+			"path": "src/Surface.zig",
+			"text": "self.renderer_thr.setName(global.io(), \"renderer\") catch {};"
+		},
+		"engineResizeQueued": {
+			"line": 2648,
+			"path": "src/Surface.zig",
+			"text": "fn resize(self: *Surface, size: rendererpkg.ScreenSize) !void {"
+		},
+		"engineSearchJoin": {
+			"line": 222,
+			"path": "src/Surface.zig",
+			"text": "self.thread.join();"
+		},
+		"engineStopSearchFirst": {
+			"line": 831,
+			"path": "src/Surface.zig",
+			"text": "if (self.search) |*s| s.deinit();"
+		},
+		"engineSurfaceMailbox": {
+			"line": 209,
+			"path": "src/apprt/surface.zig",
+			"text": "// Surface message sending is actually implemented on the app"
+		},
+		"engineSurfaceMayBeGone": {
+			"line": 513,
+			"path": "src/App.zig",
+			"text": "// The surface may have closed before we handled the message."
+		},
+		"engineTickDrains": {
+			"line": 172,
+			"path": "src/App.zig",
+			"text": "try self.drainMailbox();"
+		},
+		"engineUpdateConfigMain": {
+			"line": 176,
+			"path": "src/App.zig",
+			"text": "/// called from the main thread. The caller owns the config memory. The"
+		},
+		"globalTapMainRunLoop": {
+			"line": 114,
+			"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+			"text": "CFRunLoopGetMain(),"
+		},
+		"inspectorRender": {
+			"line": 95,
+			"path": "macos/Sources/YEN/Ghostty.Inspector.swift",
+			"text": "yen_inspector_metal_render("
+		},
+		"mainCliAction": {
+			"line": 57,
+			"path": "macos/Sources/App/main.swift",
+			"text": "yen_cli_try_action()"
+		},
+		"mainInit": {
+			"line": 33,
+			"path": "macos/Sources/App/main.swift",
+			"text": "if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {"
+		},
+		"surfaceFreeDeferred": {
+			"line": 42,
+			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
+			"text": "Task.detached { @MainActor in"
+		},
+		"surfaceFreeOnMain": {
+			"line": 29,
+			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
+			"text": "guard !Thread.isMainThread else {"
+		},
+		"surfaceMainActor": {
+			"line": 13,
+			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
+			"text": "final class Surface {"
+		},
+		"surfaceUserdataUnretained": {
+			"line": 562,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "return Unmanaged<SurfaceView>.fromOpaque(userdata!).takeUnretainedValue()"
+		},
+		"viewDeinitClipboard": {
+			"line": 414,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "// Resolve clipboard callback state while surfaceModel is still"
+		},
+		"viewDeinitSessions": {
+			"line": 412,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "PersistentSessions.paneDidClose(self.id)"
+		},
+		"viewIsNSView": {
+			"line": 6,
+			"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift",
+			"text": "class OSSurfaceView: NSView, ObservableObject {"
+		},
+		"viewSetFocus": {
+			"line": 463,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "yen_surface_set_focus(surface, focused)"
+		},
+		"viewSetSize": {
+			"line": 502,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "yen_surface_set_size(surface, width, height)"
+		},
+		"viewSizeMaybeOffMain": {
+			"line": 507,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "// DispatchQueue required since this may be called by SwiftUI off"
+		},
+		"viewSurfaceNew": {
+			"line": 391,
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"text": "yen_surface_new(app, &surface_cfg_c)"
+		},
+		"wakeupAnyThread": {
+			"line": 529,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "// Wakeup can be called from any thread so we schedule the app tick"
+		},
+		"wakeupToMain": {
+			"line": 533,
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"text": "DispatchQueue.main.async { state.appTick() }"
+		}
+	},
+	"engine_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"evidence": "source-inspected",
+	"files": [
+		{
+			"owner": "patched",
+			"path": "macos/Sources/App/AppDelegate.swift",
+			"sha256": "2242396339a4a4809a04403cf0f21ac308a4696460189b1135f7645de58b5255"
+		},
+		{
+			"owner": "yen",
+			"path": "macos/Sources/App/AppMenuShortcutController.swift",
+			"sha256": "3ba48b19330d081ab43a31006021bc7d56370ff93af0644a5500437782e21d58"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/App/main.swift",
+			"sha256": "6bfe32f85fddd97ab12f2893bfbab636d0dac541846e3bce4cb15e97226da6bf"
+		},
+		{
+			"owner": "inherited",
+			"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+			"sha256": "41b6d49c0df9e4ec3f7ba875fc55153f1c542be99f871cf10ae92ffa67b96af9"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+			"sha256": "1bff2348dd7d4910205b474e66298e16b7117c3d2217de42b3928fa44063a57a"
+		},
+		{
+			"owner": "yen",
+			"path": "macos/Sources/Features/Settings/KeybindConfigMerger.swift",
+			"sha256": "9f647fcbbfd67e87737cb4eb1ed1e972967f31e69d76a31a2a8c008ec84bcb7e"
+		},
+		{
+			"owner": "yen",
+			"path": "macos/Sources/Features/Settings/KeybindRegistry.swift",
+			"sha256": "965ed4ed1334b873431fd07e1258815a5689099ad7a229ee8dc59062730b643f"
+		},
+		{
+			"owner": "yen",
+			"path": "macos/Sources/Features/Settings/SettingsLayoutApplier.swift",
+			"sha256": "bf45f021fe19fce4a6f768f9a86a0415f72633329975f20022d1c56a77ef9b80"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+			"sha256": "c86e706ee4e78815290654f0db63d2fcd5ca740c2bcacaf2c3798a37d0f2d94e"
+		},
+		{
+			"owner": "yen",
+			"path": "macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift",
+			"sha256": "9e396b0c771f53f5b7b5f802e41d24eaf7032add0911b4212587fff470d4ef29"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+			"sha256": "66c4921ad132167d17b13c887b8696d26d42ae4527fb6c9d0216857bfc53744c"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"sha256": "99883d900b2e95496bfd78a2853db428e9536fc29bfabbaca869e9aab9c22d0e"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Ghostty.Config.swift",
+			"sha256": "829c4b9db18b48254c5600b2b278900b8c8a13b67ca7f7b73b88c192bca6ddca"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Ghostty.Inspector.swift",
+			"sha256": "86e1d6720fc6cfd85d04ac07c7c92d86b9314d324128a2ffd1c42a28af55ace7"
+		},
+		{
+			"owner": "inherited",
+			"path": "macos/Sources/YEN/Ghostty.Surface.swift",
+			"sha256": "3fd69e2d0ce59a3896cd7607af28911af7b883620fd0d80587bbf6bac1f4ae14"
+		},
+		{
+			"owner": "inherited",
+			"path": "macos/Sources/YEN/GhosttyPackage.swift",
+			"sha256": "400ea565e6d6eb9036b0a918393a42b184c6366829d400e2c4568aceac969180"
+		},
+		{
+			"owner": "inherited",
+			"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift",
+			"sha256": "09f3239b3a20ef5a18506e95476e209073ca2c3c5154368ea88973805231f57d"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Surface View/SurfaceScrollView.swift",
+			"sha256": "09323f3a363788746279c7b07d1d63c742a59328e6bca01b88bb8e4e1d7feeae"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView.swift",
+			"sha256": "1ff37e62318aaa4ece523ee2971d1076fd6e4e8e0756e8227a0efeadafe2c914"
+		},
+		{
+			"owner": "patched",
+			"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"sha256": "b931af8b1e2e1a509eabf57ba97285258632467f95af605530785992b4e574c3"
+		}
+	],
+	"guides": {
+		"conventions": {
+			"headings": [
+				"Results",
+				"Handles",
+				"Threads",
+				"Output Buffers"
+			],
+			"sha256": "e5ad0d513b74073253e37f42e17bf1dc47e980ac6b73b948c422fa1ec17ce8b5"
+		},
+		"features": {
+			"headings": [
+				"Checking for a Feature",
+				"Functions Without a Result"
+			],
+			"sha256": "55e56223d648bb63350ab57944dd76672fdaa2a3ebd9501531d225431c8d194a"
+		},
+		"guide-effects": {
+			"headings": [
+				"Registering an effect",
+				"The rules for callbacks",
+				"The effects",
+				"Common callbacks",
+				"Replying to the program",
+				"The bell",
+				"Title changes",
+				"Clipboard writes",
+				"Clipboard reads",
+				"Sequences we don't implement",
+				"Putting it together"
+			],
+			"sha256": "fb0ba0bb95dbc75f01fc674041548231c021c3fd23878ab5d1f9bbe2f677b63e"
+		},
+		"guide-images": {
+			"headings": [
+				"Setting up",
+				"Decoding PNGs",
+				"Drawing images",
+				"Images partly outside the captured rows",
+				"Knowing what changed",
+				"Placements at a cell",
+				"Placeholders",
+				"Relative placements",
+				"Animation",
+				"Inspecting the storage",
+				"Lifetime",
+				"Putting it together"
+			],
+			"sha256": "17b1a46bbc6d9b6be1e7bb8def309e7df8c91c9bd59ccfcf415b425713abedf8"
+		},
+		"guide-input": {
+			"headings": [
+				"Following the terminal's modes",
+				"Keys",
+				"Mouse",
+				"Focus",
+				"Paste",
+				"What gets written",
+				"Unsafe pastes",
+				"Without a terminal"
+			],
+			"sha256": "a6e543033f29072d87c41b2cbc76b4245b26812ead430e5058877f1c3a898635"
+		},
+		"guide-rendering": {
+			"headings": [
+				"Drawing a frame",
+				"Two-phase updates",
+				"Dirty tracking",
+				"Render holds",
+				"Overscan",
+				"Row identity"
+			],
+			"sha256": "292c4eb196d834424c1b835396692d50011d07e3727f555858a1a6ebf372ecc8"
+		},
+		"guide-scrollback": {
+			"headings": [
+				"Limits",
+				"Scrolling the viewport",
+				"The scrollbar",
+				"Resizing",
+				"Memory use",
+				"Compression"
+			],
+			"sha256": "7b0de22c8f15730adff3b526874839f8e51ad8f6ae8afccaa8486eab90d45a0c"
+		},
+		"guide-selection": {
+			"headings": [
+				"What a selection is",
+				"The terminal's selection",
+				"Making a selection",
+				"Double-click and drag",
+				"Working with a selection",
+				"Mouse gestures",
+				"Dragging past the edge",
+				"Rules for gestures",
+				"Copying it out"
+			],
+			"sha256": "4ef8850ea03ab0b42199fe020610ef0e90d1e4845fb84eef71a93dfaef7aef82"
+		},
+		"guide-snapshots": {
+			"headings": [
+				"Encoding",
+				"Restoring in one call",
+				"Options",
+				"Errors",
+				"Restoring in pieces",
+				"Between calls",
+				"Images",
+				"The format"
+			],
+			"sha256": "dd0ccbcf57ba26a564f4b38ac86a8af0e0fff5636d8115dc4c267a89a10161fd"
+		},
+		"installing": {
+			"headings": [
+				"Release Files",
+				"Swift and Apple Platforms",
+				"WebAssembly",
+				"Windows",
+				"CMake",
+				"Zig",
+				"Nix",
+				"Build from Source",
+				"pkg-config",
+				"Static Linking",
+				"Build Options"
+			],
+			"sha256": "62beb99b091eaaaaa2f796a3e3a95226b6faa4085e84d80ccc9dc3884e090cad"
+		}
+	},
+	"method": "Sites repeat the counting rules of scripts/rebuild/lib/engine-used.ts per file and must sum to each ESU row; each cite is the one mirror line containing its text; headings are the h1 to h3 text of each fetched guide page.",
+	"sites": {
+		"ESU-action-tag.GHOSTTY-ACTION-CELL-SIZE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-CHECK-FOR-UPDATES": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-CLOSE-ALL-WINDOWS": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-CLOSE-TAB": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-CLOSE-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-COLOR-CHANGE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-COMMAND-FINISHED": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-CONFIG-CHANGE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-COPY-TITLE-TO-CLIPBOARD": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-DESKTOP-NOTIFICATION": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-END-SEARCH": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-EQUALIZE-SPLITS": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-EXPORT-TERMINAL-IO": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-FLOAT-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-GOTO-SPLIT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-GOTO-TAB": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-GOTO-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-INITIAL-SIZE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-INSPECTOR": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-KEY-SEQUENCE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-KEY-TABLE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-MOUSE-OVER-LINK": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-MOUSE-SHAPE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-MOUSE-VISIBILITY": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-MOVE-TAB": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-MOVE-TAB-TO-NEW-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-NEW-SPLIT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-NEW-TAB": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-NEW-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-OPEN-CONFIG": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-OPEN-URL": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-PRESENT-TERMINAL": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-PROGRESS-REPORT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-PROMPT-TITLE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-PWD": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-QUIT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-READONLY": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-REDO": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RELOAD-CONFIG": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RENDER-INSPECTOR": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RENDERER-HEALTH": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RESET-WINDOW-SIZE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RESIZE-SPLIT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RESIZE-WINDOW": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-RING-BELL": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SCROLLBAR": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SEARCH-SELECTED": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SEARCH-TOTAL": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SECURE-INPUT": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SELECTION-CHANGED": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SET-TAB-TITLE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SET-TITLE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SET-WINDOW-THEME": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-SHOW-CHILD-EXITED": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-START-SEARCH": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-BACKGROUND-OPACITY": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-COMMAND-PALETTE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-FULLSCREEN": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-MAXIMIZE": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-QUICK-TERMINAL": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-SPLIT-ZOOM": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-TOGGLE-VISIBILITY": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-action-tag.GHOSTTY-ACTION-UNDO": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.check-for-updates": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.clear-screen": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.close-all-windows": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.close-surface": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.close-tab": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.close-window": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.copy-to-clipboard": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.decrease-font-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.end-search": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.equalize-splits": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.esc": [
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.goto-split": [
+			{
+				"count": 6,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 6,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.goto-tab": [
+			{
+				"count": 8,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.increase-font-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.inspector": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.jump-to-prompt": [
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.jump-to-prompt-alt": [
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.last-tab": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.layout": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.navigate-search": [
+			{
+				"count": 2,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView.swift"
+			}
+		],
+		"ESU-binding-action.new-split": [
+			{
+				"count": 4,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.new-tab": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.new-window": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.next-tab": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.open-config": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.paste-from-clipboard": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.paste-from-selection": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.previous-tab": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.prompt-surface-title": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.prompt-tab-title": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.quit": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.redo": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.reload-config": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.reset": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.reset-font-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.reset-window-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.resize-split": [
+			{
+				"count": 4,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 4,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.scroll-page-down": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.scroll-page-up": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.scroll-to-bottom": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.scroll-to-row": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceScrollView.swift"
+			}
+		],
+		"ESU-binding-action.scroll-to-selection": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.scroll-to-top": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.search": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.search-selection": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.select-all": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.start-search": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.text": [
+			{
+				"count": 4,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.toggle-command-palette": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.toggle-fullscreen": [
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.toggle-quick-terminal": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.toggle-readonly": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-binding-action.toggle-secure-input": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.toggle-split-zoom": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-binding-action.toggle-visibility": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.toggle-window-float-on-top": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			}
+		],
+		"ESU-binding-action.unbind": [
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindConfigMerger.swift"
+			}
+		],
+		"ESU-binding-action.undo": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppMenuShortcutController.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.write-screen-file": [
+			{
+				"count": 3,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-dictation-push-to-talk": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-open-file-browser": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-show-settings": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-take-screenshot": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-toggle-scratchpad": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-binding-action.yen-toggle-tab-sidebar": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/KeybindRegistry.swift"
+			}
+		],
+		"ESU-callback.action-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-callback.close-surface-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-callback.confirm-read-clipboard-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-callback.read-clipboard-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-callback.wakeup-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-callback.write-clipboard-cb": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-cli-action.crash-report": [],
+		"ESU-cli-action.edit-config": [],
+		"ESU-cli-action.explain-config": [],
+		"ESU-cli-action.help": [],
+		"ESU-cli-action.list-actions": [],
+		"ESU-cli-action.list-colors": [],
+		"ESU-cli-action.list-fonts": [],
+		"ESU-cli-action.list-keybinds": [],
+		"ESU-cli-action.list-themes": [],
+		"ESU-cli-action.new-tab": [],
+		"ESU-cli-action.new-window": [],
+		"ESU-cli-action.show-config": [],
+		"ESU-cli-action.show-face": [],
+		"ESU-cli-action.ssh": [],
+		"ESU-cli-action.ssh-cache": [],
+		"ESU-cli-action.toggle-quick-terminal": [],
+		"ESU-cli-action.validate-config": [],
+		"ESU-cli-action.version": [],
+		"ESU-config-key.abnormal-command-exit-runtime": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.auto-update": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.auto-update-channel": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.background-blur": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.background-image-opacity": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift"
+			}
+		],
+		"ESU-config-key.background-opacity": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.bell-audio-path": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.bell-audio-volume": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.bell-features": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.command-palette-entry": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.drag-handle": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.focus-follows-mouse": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.fullscreen": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.initial-window": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-applescript": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-auto-secure-input": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-custom-icon": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-dock-drop-behavior": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-hidden": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-icon": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-icon-frame": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-icon-ghost-color": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-icon-screen-color": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-non-native-fullscreen": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-secure-input-indication": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-shortcuts": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-titlebar-proxy-icon": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-titlebar-style": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-window-buttons": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.macos-window-shadow": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.maximize": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.notify-on-command-finish": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.notify-on-command-finish-action": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.notify-on-command-finish-after": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.progress-style": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-animation-duration": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-autohide": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-position": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-screen": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quick-terminal-space-behavior": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.quit-after-last-window-closed": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.resize-overlay": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.resize-overlay-duration": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.resize-overlay-position": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.scrollbar": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.split-divider-color": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.split-preserve-zoom": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.title": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.undo-timeout": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.unfocused-split-fill": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.unfocused-split-opacity": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-close-tab-focus": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-decoration": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-new-tab-position": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-position-x": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-position-y": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-save-state": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-step-resize": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-theme": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-config-key.window-title-font-family": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-app-free": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-has-global-keybinds": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppDelegate.swift"
+			}
+		],
+		"ESU-function.ghostty-app-key": [
+			{
+				"count": 2,
+				"path": "macos/Sources/App/AppDelegate.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Global Keybinds/GlobalEventTap.swift"
+			}
+		],
+		"ESU-function.ghostty-app-keyboard-changed": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-needs-confirm-quit": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-new": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-set-color-scheme": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppDelegate.swift"
+			}
+		],
+		"ESU-function.ghostty-app-set-focus": [
+			{
+				"count": 3,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-tick": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-update-config": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-app-userdata": [
+			{
+				"count": 4,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-cli-try-action": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/main.swift"
+			}
+		],
+		"ESU-function.ghostty-config-clone": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-diagnostics-count": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-finalize": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-free": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-get": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift"
+			},
+			{
+				"count": 62,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-get-diagnostic": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-key-is-binding": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/AppDelegate.swift"
+			}
+		],
+		"ESU-function.ghostty-config-load-cli-args": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-load-default-files": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-load-file": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-load-recursive-files": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-new": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-config-open-path": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-config-trigger": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Config.swift"
+			}
+		],
+		"ESU-function.ghostty-info": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/GhosttyPackage.swift"
+			}
+		],
+		"ESU-function.ghostty-init": [
+			{
+				"count": 1,
+				"path": "macos/Sources/App/main.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-free": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-key": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-metal-init": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-metal-render": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-mouse-button": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-mouse-pos": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-mouse-scroll": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-set-content-scale": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-set-focus": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-set-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-inspector-text": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Inspector.swift"
+			}
+		],
+		"ESU-function.ghostty-set-window-background-blur": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/QuickTerminal/QuickTerminalController.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift"
+			}
+		],
+		"ESU-function.ghostty-string-free": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/GhosttyPackage.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-app": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-binding-action": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift"
+			},
+			{
+				"count": 7,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/OSSurfaceView.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView.swift"
+			},
+			{
+				"count": 15,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-complete-clipboard-request": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-config-new": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-deny-clipboard-request": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-foreground-pid": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-free": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-free-text": [
+			{
+				"count": 8,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-has-selection": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-ime-point": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-inherited-config": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Settings/SettingsLayoutApplier.swift"
+			},
+			{
+				"count": 3,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-inspector": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-key": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			},
+			{
+				"count": 3,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-key-is-binding": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-key-translation-mods": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-mouse-button": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			},
+			{
+				"count": 6,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-mouse-captured": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-mouse-pos": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-mouse-pressure": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-mouse-scroll": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-needs-confirm-quit": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-new": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-paste-text": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-preedit": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-process-exited": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-quicklook-font": [
+			{
+				"count": 3,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-quicklook-word": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-read-selection": [
+			{
+				"count": 5,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-read-text": [
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-request-close": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-color-scheme": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-content-scale": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-display-id": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-focus": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-occlusion": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-set-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-size": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-split": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			},
+			{
+				"count": 4,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-split-equalize": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-split-focus": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-split-resize": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-text": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			},
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-tty-name": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.Surface.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-update-config": [
+			{
+				"count": 1,
+				"path": "macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift"
+			},
+			{
+				"count": 2,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		],
+		"ESU-function.ghostty-surface-userdata": [
+			{
+				"count": 1,
+				"path": "macos/Sources/YEN/Ghostty.App.swift"
+			}
+		]
+	},
+	"swift_lines": {
+		"inherited": 11683,
+		"patched": 19712,
+		"yen": 48144
+	}
+}

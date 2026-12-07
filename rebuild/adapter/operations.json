@@ -1,0 +1,64 @@
+{
+	"areas": {
+		"callbacks": {
+			"items": 7,
+			"operations": 4
+		},
+		"configuration": {
+			"items": 77,
+			"operations": 4
+		},
+		"events": {
+			"items": 63,
+			"operations": 11
+		},
+		"input": {
+			"items": 89,
+			"operations": 17
+		},
+		"lifecycle": {
+			"items": 30,
+			"operations": 6
+		},
+		"process-state": {
+			"items": 4,
+			"operations": 1
+		},
+		"rendering": {
+			"items": 19,
+			"operations": 5
+		},
+		"surface-creation": {
+			"items": 10,
+			"operations": 3
+		}
+	},
+	"evidence": "source-inspected",
+	"excluded": {
+		"action-tag": 8,
+		"binding-action": 32,
+		"cli-action": 1,
+		"function": 6
+	},
+	"excluded_user_reachable": 32,
+	"inherited_only": [
+		"ADP-surface.free"
+	],
+	"operations": 51,
+	"outside_wrappers": [
+		"macos/Sources/App/AppDelegate.swift",
+		"macos/Sources/App/main.swift",
+		"macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
+		"macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
+		"macos/Sources/Features/Settings/SettingsLayoutApplier.swift",
+		"macos/Sources/Features/Terminal/BaseTerminalController.swift",
+		"macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift",
+		"macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift"
+	],
+	"rows_sha256": "0721a95ecd2cc699baf17f53b0011ab8adec1f933f40aa491c02bf8b65b67c3d",
+	"sources_sha256": "89dff84436a7e2ce8c35bb5a861b3ad1db9311d4c5db3b3ec712078a60d617b5",
+	"thread_unverified": [
+		"ADP-render.geometry"
+	],
+	"used_items": 299
+}
