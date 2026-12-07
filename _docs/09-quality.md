@@ -59,8 +59,6 @@ That number comes only from Swift Testing's `Test run with <n> tests` line, so X
 `--fast` runs only the suites named in `scripts/native/01-macos-smoke.sh`'s `-only-testing` list, so a new suite compiles there but never runs until its type name joins that list; compare `executed=<n>` before and after adding tests.
 Swift Testing single-case filters need the display name with trailing parentheses, such as `-only-testing:'YENTests/TabSidebarBehaviorTests/toggleHotkeyMatchesCommandShiftB()'`, and target suite type names, not file names.
 The one or two `Executed 0 tests` lines `test-without-building` prints before Swift Testing output are a preamble, not the result.
-The native lanes build and run the reference project in the generated tree ([Native test record](16-rebuild.md#native-test-record)).
-The tracked host builds its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`, and running them starts the Debug test host, which opens windows, so a native run of the host needs a dedicated session on the operator's screen ([Matrix rows and the VT backend](16-rebuild.md#matrix-rows-and-the-vt-backend)).
 `--fast` links the prebuilt `YENKit.xcframework` and never rebuilds the engine, so a patch that changes a `Config.zig` default fails its Swift test until the engine is rebuilt (`--local` or `/update-yen`); compare the framework's modification time with the patch commit before treating that failure as a regression.
 
 **Verify UI in the app you think you are running.** Finding a string in the binary with `strings` proves nothing.
@@ -138,6 +136,9 @@ Build warnings outside `appintentsmetadataprocessor` extraction, the `YENKit` um
 The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`UpdatePill.swift`, `InspectorView.swift`, `SurfaceView.swift`), which only the patch pipeline may change.
 `tests/127-overlay-recurrence-gates.test.ts` fails when an overlay view uses the one-parameter `onChange` closure, which runs with the view's values from before the change.
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
+
+The native lanes build and run the reference project in the generated tree ([Native test record](16-rebuild.md#native-test-record)).
+The tracked host builds its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`, and running them starts the Debug test host, which opens windows, so a native run of the host needs a dedicated session on the operator's screen ([Matrix rows and the VT backend](16-rebuild.md#matrix-rows-and-the-vt-backend)).
 
 ## zmx Daemon Shutdown
 
