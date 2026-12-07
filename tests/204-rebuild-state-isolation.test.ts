@@ -475,3 +475,70 @@ describe("the runtime capture launches only with every redirect inside its fixtu
 		expect(source).not.toContain('"--env",');
 	});
 });
+
+describe("each harness rule takes the evidence of the run guards that prove it", () => {
+	const RULE_IDS = [
+		"ISO-rule.clean-launch-environment",
+		"ISO-rule.control-fixture",
+		"ISO-rule.no-real-provider-logs",
+		"ISO-rule.operator-state-hash",
+		"ISO-rule.processes-sockets",
+		"ISO-rule.single-pty-writer",
+		"ISO-rule.target-bundle-pid",
+	];
+
+	test("every harness rule cites its RGD rows, is executed, and says what remains", () => {
+		const rows = isolate(data, PROFILES).rows.filter(
+			(r) => r.row_kind === "rule",
+		);
+		expect(rows.map((r) => String(r.id)).sort()).toEqual(RULE_IDS);
+		for (const row of rows) {
+			const cited = data.guards
+				.filter((g) => g.iso_rule === row.id)
+				.map((g) => String(g.id));
+			expect(cited.length).toBeGreaterThan(0);
+			for (const id of cited) expect(String(row.notes)).toContain(id);
+			expect(row.evidence).toBe("executed");
+			expect(String(row.notes)).toMatch(
+				/Partial: .+|The run guards prove all of it\./,
+			);
+		}
+		const notes = (id: string) => String(rows.find((r) => r.id === id)?.notes);
+		expect(notes("ISO-rule.no-real-provider-logs")).toContain(
+			"a read of a provider log cannot be seen",
+		);
+		expect(notes("ISO-rule.clean-launch-environment")).toContain(
+			"only inside a real 04-capture-runtime.ts run",
+		);
+		expect(notes("ISO-rule.processes-sockets")).toContain(
+			"The run guards prove all of it.",
+		);
+	});
+
+	test("a harness rule that no run guard proves, or one proven by an unexecuted guard, fails", () => {
+		const without = {
+			...data,
+			guards: data.guards.filter(
+				(g) => g.iso_rule !== "ISO-rule.control-fixture",
+			),
+		};
+		expect(problems(without)).toContain(
+			"ISO-rule.control-fixture: no run-guard row proves this rule",
+		);
+		const unexecuted = {
+			...data,
+			guards: data.guards.map((g) =>
+				g.id === "RGD-write.control-fixture"
+					? { ...g, evidence: "unverified" }
+					: g,
+			),
+		};
+		expect(problems(unexecuted)).toContain(
+			"ISO-rule.control-fixture: RGD-write.control-fixture is unverified, not executed",
+		);
+		const rule = isolate(unexecuted, PROFILES).rows.find(
+			(r) => r.id === "ISO-rule.control-fixture",
+		);
+		expect(rule?.evidence).toBe("unverified");
+	});
+});
