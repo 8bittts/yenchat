@@ -1637,6 +1637,71 @@ bun scripts/rebuild/99-guest-sessions.ts
 bun scripts/rebuild/99-guest-sessions.ts --check
 ```
 
+#### Privacy and reliability in the guest
+
+`12-guest-privacy.ts --run` installs 1.313 and then the candidate in one clone of the guest baseline, takes each through the same launches, restarts and host-key cases, and writes `rebuild/guest/privacy/privacy.json`.
+`--run --reverse` does the same with the candidate first and writes `privacy-reverse.json`.
+The plan is data in `lib/guest-privacy.ts`, and `LEFT_OPEN` there names each clause of the Phase 5 box that a run cannot exercise and why.
+
+No run is committed yet, so this section describes the plan and the rules and gives no result for either app.
+`12 --check` fails until both records exist.
+
+What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
+
+| When | Remote end | Where |
+|------|------------|-------|
+| By default | The update feed on `yen.chat`, after Sparkle's permission question or with `auto-update` set | `UpdateDelegate.feedURLString`, `AppDelegate.applicationDidFinishLaunching` |
+| Token menu | `api2.cursor.sh` with the user's key; Claude's own program for its plan limits | `TokenPlanConnection.swift`, `TokenClaudeUsage.candidatePaths` |
+| Moving wallpaper | `yen.chat/videos/` for the demo, the pinned downloader from GitHub, then the video's site | `DemoWallpapers.swift`, `YTDLPInstaller.swift`, `YouTubeDownloader.swift` |
+| Browser preview | The page the user opens | `WebPreviewRepresentable.swift` |
+| Remote sessions | The user's other Macs through `/usr/bin/ssh`, and the local Tailscale program | `yen-cli/lib/sessions-remote.sh`, `TailscalePeers.swift` |
+| Dictation | Apple's asset and recognition services | `SpeechAnalyzerRecognizer.swift`, `DictationRecognizer.swift` |
+| `yen update` | `version.json` and its signature on `yen.chat` | `yen-cli/commands/core/update` |
+
+The engine's crash reporter writes reports to disk and has no network transport (`yen-terminal/ghostty/src/crash/sentry.zig`, `Transport`).
+No tracked Swift file creates a listener; the `ide` helpers listen only on Unix sockets (`yen-cli/lib/ide/lsp.sh`, `debug-session-helper.py`).
+
+A watched launch lives 60 s.
+Every 0.2 s a tracker in the guest follows the recorded app PID, every process whose parent it already follows, and every process that runs from the app's bundle or session folder.
+About once a second it reads their sockets with `lsof` and records each listener, each Unix socket path and the class of each remote end: Apple, the update host, loopback, a private address or other.
+No address, port or host name leaves the guest.
+Before each app, the same tracker must find a TCP listener, a bound UDP socket in a child process, a Unix socket and one connection to Apple that the run opens itself.
+
+- The default launch starts with no preferences and the sessions launch with persistent sessions on.
+- The offline launch runs detached in the guest after the default route is gone; the same request for Apple's connectivity page must work before, fail at both ends of the launch and work after.
+- The file snapshot, taken while the sessions launch runs, records type, mode and owner class of each entry the app made, and whether another local user can open it through every folder above it; a readable file the run puts in `/private/tmp` must show as readable.
+- The 20 restarts per app keep sessions off and fill the pane with output for 8 s; the recorded PID then gets `SIGTERM` or `SIGKILL` in turn, and the processes of its recorded tree that still run 5 s later are left behind.
+- The host-key cases run the installed app's `yen sessions list --host` and `attach --host` against an `sshd` that the guest's user starts on loopback, with a trusted, an unknown and a changed key in `known_hosts`.
+
+A broken rule is a listener, a remote end that is not Apple's, loopback or the update host, a crash record, a missing prompt, an end by another method, a process left behind, a stalled load, a file another user can open, or a host key taken, asked about or written.
+It stands only when `KNOWN_BREAKS` names it, and never when the candidate breaks a rule that 1.313 keeps.
+A fact where the two apps differ stands only when `PRIVACY_CAUSES` names its cause.
+
+`12 --check` also fails on each of these (`tests/242-guest-privacy.test.ts`):
+- another release or candidate than the pins, another plan or order, an unfinished run, a missing result, a private token and stale rows;
+- a result that came while its app's pinned bundle was not in place, or with a process of the app already running;
+- a control the tracker or the snapshot did not find, too few samples, and a process of the user with no sample;
+- a launch that lived less than the declared time, a load that did not run, and a command that did not start or never reached the server;
+- a break or difference the record does not state with the values of its facts, and a table entry that names nothing.
+
+The zsh and bash integrations ask `mktemp` for `yen-ide-detect-<pid>-<n>.XXXXXX.env`, and macOS fills only a trailing run of X, so the name is literal.
+When that name is taken, `mktemp` fails and the fallback creates `yen-ide-detect-<pid>-<n>.env` with the umask's mode; `tests/242` runs both shells' own function and gets 0600 for the first file and 0644 for the second.
+With `TMPDIR` set the folder is the user's own; without it the prefix is in the shared `/tmp`, where another user can take the name first.
+
+The sampler sees what is open at its samples, so a connection shorter than about a second can be missed.
+`login` runs as root, and the guest's user cannot read its sockets.
+Memory is recorded as a fact and supports no claim about leaks or speed.
+The candidate is ad hoc signed, Setup Assistant stays in front, no person sees a window and no screen content is read.
+The pane's `.zshrc` points `YEN_BIN_DIR` at the checkout's CLI, as in the parity runs; the host-key cases use the bundled CLI.
+Sleep, wake, window resize, lost input, the clipboard and the opt-in features at run time are not covered.
+
+```bash
+bun scripts/rebuild/12-guest-privacy.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/12-guest-privacy.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/12-guest-privacy.ts
+bun scripts/rebuild/12-guest-privacy.ts --check
+```
+
 ### Unregister runs
 
 `59-unregister-runs.ts` records one real run each of `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` with their unregister step, each in its own empty work folder (`rebuild/build/unregister-runs.json`, the `LSR` rows).

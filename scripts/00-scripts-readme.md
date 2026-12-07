@@ -241,6 +241,8 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/98-guest-cli.ts [--fixtures] [--check]`                     | Writes the fixture folder or the `GCL` rows; `--check` fails on a missing result, a difference with no named cause or an unstated crash (`tests/240`)      |
 | `rebuild/99-guest-sessions.ts --run <se-run> --ssh <t> --work <dir>` | Runs one plan of session contracts, faults, interrupted recovery or the adoption limit in a guest clone and records what it saw (`tests/241`)              |
 | `rebuild/99-guest-sessions.ts [--check]`                             | Writes the `SCF` rows from the session-case records; `--check` fails on a missing run, an unnamed failure or difference, or a control that held            |
+| `rebuild/12-guest-privacy.ts --run --ssh <t> --work <dir>`           | Watches sockets, files, an offline launch, 20 restarts and host-key refusal of 1.313 and the candidate in one guest clone; writes `rebuild/guest/privacy/` |
+| `rebuild/12-guest-privacy.ts [--check]`                              | Writes the `GPV` rows; `--check` fails on a missing control, a short launch, an unnamed broken rule or a difference with no cause (`tests/242`)            |
 
 ## Shared Library (`scripts/lib/`)
 
