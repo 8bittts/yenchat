@@ -4475,7 +4475,8 @@ echo "REACHED_END"`,
 				);
 			}
 		});
-	});
+		// One Python process per declared patch takes 2 to 4 s alone.
+	}, 30_000);
 
 	test("[3a/5] pre-overlay diff only runs on a freshly downloaded tree", () => {
 		const source = readFileSync(ghosttyVendorPath, "utf8");

@@ -229,8 +229,9 @@ export const CONTROL_REASONS: Record<string, RegExp> = {
 
 export function controlFindings(controls: Control[]): string[] {
 	const out: string[] = [];
+	const ran = new Map(controls.map((c) => [c.name, c]));
 	for (const [name, reason] of Object.entries(CONTROL_REASONS)) {
-		const c = controls.find((x) => x.name === name);
+		const c = ran.get(name);
 		if (!c) out.push(`control ${name} did not run`);
 		else if (c.exit === 0 || c.exit === null)
 			out.push(`control ${name} did not fail`);

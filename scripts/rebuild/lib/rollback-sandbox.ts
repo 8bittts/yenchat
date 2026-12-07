@@ -83,8 +83,9 @@ export function fetchReason(text: string): string {
 /** Why the fetch controls do not prove the denial; none means they do. */
 export function fetchFindings(controls: FetchControl[]): string[] {
 	const out: string[] = [];
+	const ran = new Map<string, FetchControl>(controls.map((c) => [c.name, c]));
 	for (const name of FETCHES) {
-		const c = controls.find((x) => x.name === name);
+		const c = ran.get(name);
 		if (!c) {
 			out.push(`${name}: the control did not run`);
 			continue;
