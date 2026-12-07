@@ -11,6 +11,8 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,9 +20,11 @@ import { dirname, join } from "node:path";
 import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
 import {
 	applyDeviations,
+	bundleModelFindings,
 	checkFindings,
 	DEVIATIONS_FILE,
 	loadPlan,
+	resourcePhaseFindings,
 } from "../scripts/rebuild/53-tracked-host";
 import {
 	type FullBuild,
@@ -42,14 +46,18 @@ import {
 import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
+	ASSET_SYMBOLS,
 	agreementFindings,
 	derivationPath,
 	engineFindings,
+	expectedSwift,
 	type HostFile,
 	INHERITED_DIR,
+	linkTarget,
 	REF_TREE,
 } from "../scripts/rebuild/lib/tracked-host";
 import { memberOrder } from "../scripts/rebuild/lib/tracked-order";
+import { treePath } from "../scripts/rebuild/lib/tracked-products";
 
 const root = join(import.meta.dir, "..");
 const loaded = loadPlan(root);
@@ -98,7 +106,11 @@ describe("committed tracked host", () => {
 		expect(readdirSync(join(root, "rebuild/tracked")).sort()).toEqual([
 			"admission-builds.json",
 			"admission-deviations.json",
+			"bundle-differences.json",
+			"bundle-snapshot.json",
+			"drop-builds.json",
 			"host-build.json",
+			"host-bundle.json",
 			"ledger.json",
 			"project-model.json",
 			"reference-build.json",
@@ -156,15 +168,26 @@ describe("committed tracked host", () => {
 		expect(findings).toEqual([]);
 		expect(canonicalJsonl(rows)).toBe(read(ROWS_FILE));
 		expect(canonicalJson(record)).toBe(read(LEDGER_FILE));
-		// The same data without its exceptions, and with one more, must fail.
-		const bare = ledger(root, []).findings;
-		expect(bare.length).toBe(
-			(record.comparison as { differences: number }).differences,
+		// The asset catalogs are admitted, so no exception remains; a host
+		// build without the catalog's generated source must fail again.
+		expect((record.comparison as { differences: number }).differences).toBe(0);
+		expect(ledger(root, []).findings).toEqual([]);
+		const ref = JSON.parse(read(REFERENCE_FILE)) as Reference;
+		const host = structuredClone(
+			(
+				JSON.parse(read(HOST_BUILD_FILE)) as { builds: FullBuild[] }
+			).builds.find((b) => b.configuration === "ReleaseLocal") as FullBuild,
 		);
-		expect(bare.length).toBeGreaterThan(0);
-		expect(bare.every((f) => f.startsWith("unexplained difference "))).toBe(
-			true,
+		host.compiled.DockTilePlugin = (host.compiled.DockTilePlugin ?? []).filter(
+			(p) => p !== ASSET_SYMBOLS,
 		);
+		const keys = comparisonKeys(host, ref);
+		expect(keys).toEqual([
+			`swift-only-reference:DockTilePlugin:${ASSET_SYMBOLS}`,
+		]);
+		expect(exceptionFindings(keys, [])).toEqual([
+			`unexplained difference swift-only-reference:DockTilePlugin:${ASSET_SYMBOLS}`,
+		]);
 		expect(
 			ledger(root, [{ key: "name:none", cause: "matches nothing" }]).findings,
 		).toContain("stale exception name:none");
@@ -527,5 +550,134 @@ describe("member-level order", () => {
 			`is recorded at order ${f.order}`,
 		);
 		expect(apply([move, move])).toThrow("is listed twice");
+	});
+});
+
+describe("bundle admission controls", () => {
+	const linked = loaded.plan.find(
+		(f) => f.cls === "overlay" && f.link && !f.regular,
+	) as HostFile;
+	const regular = loaded.plan.find(
+		(f) => f.cls === "step-copy" && f.regular,
+	) as HostFile;
+	const stepNoLink = loaded.plan.find(
+		(f) => f.cls === "step-copy" && !f.link,
+	) as HostFile;
+
+	/** A fixture root with the composed entry and its authority. */
+	function composed(name: string, f: HostFile, form: "link" | "copy"): string {
+		const dir = fixture(name, [f]);
+		const at = join(dir, f.link as string);
+		mkdirSync(dirname(at), { recursive: true });
+		if (form === "link")
+			symlinkSync(linkTarget(f.link as string, f.host as string), at);
+		else writeFileSync(at, readFileSync(join(root, f.host as string)));
+		return dir;
+	}
+	const agree = (dir: string, f: HostFile) =>
+		agreementFindings({ root: dir, plan: [f], retired: [], tree: null });
+
+	test("the plan admits the bundle files with one authority each", () => {
+		expect(loaded.plan.filter((f) => f.cls === "step-copy").length).toBe(7);
+		expect(linked && regular && stepNoLink).toBeTruthy();
+		expect(loaded.plan.filter((f) => f.link).length).toBe(8);
+	});
+
+	test("a composed link that is a copy, names another file or is missing fails", () => {
+		expect(agree(composed("link-ok", linked, "link"), linked)).toEqual([]);
+		expect(agree(composed("link-copy", linked, "copy"), linked)).toEqual([
+			`${linked.path}: ${linked.link} is a copy, not a link to ${linked.host}`,
+		]);
+		const dir = composed("link-other", linked, "link");
+		const at = join(dir, linked.link as string);
+		unlinkSync(at);
+		symlinkSync("elsewhere.json", at);
+		expect(agree(dir, linked)[0]).toContain(
+			`${linked.link} names elsewhere.json`,
+		);
+		unlinkSync(at);
+		expect(agree(dir, linked)).toEqual([
+			`${linked.path}: composed entry missing at ${linked.link}`,
+		]);
+	});
+
+	test("an icon entry that is a link or differs from its authority fails", () => {
+		expect(agree(composed("icon-ok", regular, "copy"), regular)).toEqual([]);
+		expect(agree(composed("icon-link", regular, "link"), regular)).toEqual([
+			`${regular.path}: ${regular.link} is a link, not a copy of ${regular.host}`,
+		]);
+		const dir = composed("icon-byte", regular, "copy");
+		writeFileSync(join(dir, regular.link as string), "{}\n");
+		expect(agree(dir, regular)).toEqual([
+			`${regular.path}: ${regular.link} differs from ${regular.host}`,
+		]);
+	});
+
+	test("a step copy whose tracked source is missing fails", () => {
+		expect(agree(fixture("step-ok", [stepNoLink]), stepNoLink)).toEqual([]);
+		expect(agree(join(scratch, "step-none"), stepNoLink)).toEqual([
+			`${stepNoLink.path}: tracked source missing at ${stepNoLink.host}`,
+		]);
+	});
+
+	test("a Resources phase that differs from the reference's fails", () => {
+		const host = read("yen-app/YEN.xcodeproj/project.pbxproj");
+		expect(resourcePhaseFindings(loaded.model, host)).toEqual([]);
+		const model = structuredClone(loaded.model);
+		model.bundle.resources = model.bundle.resources.filter(
+			(r) => r.name !== "terminfo",
+		);
+		expect(resourcePhaseFindings(model, host)).toEqual([
+			"rebuild/tracked/project-model.json: the YEN Resources phase differs from the reference (12 host, 13 reference entries)",
+		]);
+	});
+
+	test("a resource or view entry outside its authority fails", () => {
+		expect(bundleModelFindings(root, loaded)).toEqual([]);
+		const model = structuredClone(loaded.model);
+		const script = model.bundle.scripts[0] as (typeof model.bundle.scripts)[0];
+		script.view.push(
+			{ at: "x", from: "../outside" },
+			{
+				at: "yen-terminal/ghostty/macos/YEN.sdef",
+				from: "public/stable/version.json",
+			},
+			{ at: "y", from: "yen-terminal/ghostty/macos/Sources" },
+			{ at: "x", from: "no/such/file" },
+		);
+		script.edits.push("$(SRCROOT)/Info.plist");
+		(model.bundle.resources[0] as { path: string }).path =
+			"../yen-terminal/ghostty/zig-out/share/none";
+		const out = bundleModelFindings(root, { ...loaded, model });
+		const M = "rebuild/tracked/project-model.json";
+		expect(out).toEqual([
+			`${M}: resource bash-completion: yen-terminal/ghostty/zig-out/share/none is not in yen-app/engine-share.json`,
+			`${M}: Bundle YEN resources view x: leaves the repository`,
+			`${M}: Bundle YEN resources view x: ../outside is missing`,
+			`${M}: Bundle YEN resources view yen-terminal/ghostty/macos/YEN.sdef: names public/stable/version.json, not the file the reference step copies there`,
+			`${M}: Bundle YEN resources view y: yen-terminal/ghostty/macos/Sources reads the generated tree outside the engine artifact`,
+			`${M}: Bundle YEN resources view x: listed twice`,
+			`${M}: Bundle YEN resources view x: no/such/file is missing`,
+			`${M}: Bundle YEN resources edits $(SRCROOT)/Info.plist, which is not a product of the target`,
+		]);
+	});
+
+	test("a target with an admitted asset catalog expects the generated asset symbols", () => {
+		const all = expectedSwift(loaded.plan, 67);
+		expect(all.get("YEN")).toContain(ASSET_SYMBOLS);
+		expect(all.get("DockTilePlugin")).toContain(ASSET_SYMBOLS);
+		const catalog = Math.min(
+			...loaded.plan
+				.filter((f) => f.path.startsWith("macos/Assets.xcassets/"))
+				.map((f) => f.order),
+		);
+		expect(expectedSwift(loaded.plan, catalog - 1).get("YEN")).not.toContain(
+			ASSET_SYMBOLS,
+		);
+		expect(
+			treePath(
+				"/w/dd/Build/Intermediates.noindex/x/DerivedSources/GeneratedAssetSymbols.swift",
+			),
+		).toBe(ASSET_SYMBOLS);
 	});
 });

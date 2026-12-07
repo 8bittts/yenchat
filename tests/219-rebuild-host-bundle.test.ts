@@ -1,0 +1,480 @@
+// The tracked host's bundle (`_docs/16-rebuild.md` → Tracked host → Bundle):
+// the committed comparison of the host and reference bundles is what
+// 57-host-bundle.ts gives, every BND path has one host mechanism or a recorded
+// difference, and each comparison rule and the bundle phase script fail on
+// the mistake they exist to catch. Offline: no build, no network, and no
+// bundle is read; the script control runs a stand-in driver.
+
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
+import { loadPlan } from "../scripts/rebuild/53-tracked-host";
+import { DROP_FILE, withDropped } from "../scripts/rebuild/54-tracked-build";
+import {
+	type BndRow,
+	bndFindings,
+	catalogNormalized,
+	compareBundles,
+	DIFFERENCES_FILE,
+	differenceFindings,
+	evaluate,
+	gateFindings,
+	hostMechanism,
+	linkeditMasked,
+	type Outcome,
+	RECORD_FILE,
+	type Recorded,
+	ROWS_FILE,
+	SNAPSHOT_FILE,
+	type SnapEntry,
+	type Snapshot,
+} from "../scripts/rebuild/57-host-bundle";
+
+const root = join(import.meta.dir, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+const scratch = mkdtempSync(join(tmpdir(), "yen-219-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const recorded = (
+	JSON.parse(read(DIFFERENCES_FILE)) as { differences: Recorded[] }
+).differences;
+const snap = JSON.parse(read(SNAPSHOT_FILE)) as Snapshot;
+const bnd = read("rebuild/rows/bundle-paths.jsonl")
+	.split("\n")
+	.filter(Boolean)
+	.map((l) => JSON.parse(l) as BndRow);
+
+describe("committed host bundle comparison", () => {
+	test("the rows and record are what 57 gives, with no finding", () => {
+		const { rows, record, findings } = evaluate(root);
+		expect(findings).toEqual([]);
+		expect(canonicalJsonl(rows)).toBe(read(ROWS_FILE));
+		expect(canonicalJson(record)).toBe(read(RECORD_FILE));
+		expect(snap.host.length).toBe(484);
+		expect(snap.reference.length).toBe(484);
+		expect(record.differences).toBe(recorded.length);
+	});
+
+	test("every BND path has exactly one host mechanism or a recorded difference", () => {
+		const outcomes = new Map(
+			compareBundles(snap.host, snap.reference).map((o) => [o.path, o]),
+		);
+		const keys = new Set(recorded.map((r) => r.key));
+		expect(bnd.length).toBe(484);
+		for (const r of bnd) {
+			expect(`${r.path} ${hostMechanism(r.producer) !== null}`).toBe(
+				`${r.path} true`,
+			);
+			const o = outcomes.get(r.path) as Outcome;
+			for (const k of o.keys) expect(keys.has(k)).toBe(true);
+		}
+		expect(outcomes.size).toBe(bnd.length);
+	});
+
+	test("the release list of required resources passes on the host bundle and fails on a copy without one class", () => {
+		const s = snap.required_resources;
+		expect(s.host.status).toBe(0);
+		expect(s.host.lines).toEqual([
+			"Verified required resources: 37 paths in 8 classes.",
+		]);
+		expect(s.copy.status).toBe(1);
+		expect(
+			s.copy.lines.every(
+				(l) => !l.includes("[") || l.includes(`[${s.removed_class}]`),
+			),
+		).toBe(true);
+		expect(gateFindings(s)).toEqual([]);
+	});
+
+	test("fresh and incremental host builds both dropped the removed source", () => {
+		const builds = (
+			JSON.parse(read(DROP_FILE)) as {
+				builds: {
+					mode: string;
+					compiled_in: string[];
+					marker: string;
+					compiled: Record<string, number>;
+				}[];
+			}
+		).builds;
+		expect(builds.map((b) => b.mode)).toEqual(["fresh", "incremental"]);
+		for (const b of builds) {
+			expect(b.compiled_in).toEqual([]);
+			expect(b.marker).toBe("** BUILD SUCCEEDED **");
+			expect(b.compiled.YEN).toBe(400);
+		}
+		const loaded = loadPlan(root);
+		const path = "macos/Sources/App/AppDelegate+Settings.swift";
+		expect(
+			withDropped(loaded, path).plan.find((f) => f.path === path)?.order,
+		).toBe(Number.MAX_SAFE_INTEGER);
+		const inherited = loaded.plan.find((f) => f.cls === "inherited")
+			?.path as string;
+		expect(() => withDropped(loaded, inherited)).toThrow(
+			"is not an overlay Swift source",
+		);
+	});
+});
+
+describe("recorded differences", () => {
+	test("a difference with no record, an empty cause, or a stale record fails", () => {
+		const [first, ...rest] = recorded as [Recorded, ...Recorded[]];
+		expect(evaluate(root, rest).findings).toEqual([
+			`unrecorded difference ${first.key}`,
+		]);
+		expect(
+			evaluate(root, [{ ...first, cause: " " }, ...rest]).findings,
+		).toEqual([`recorded difference ${first.key} has no cause`]);
+		expect(
+			evaluate(root, [
+				...recorded,
+				{ key: "content:none", cause: "matches nothing" },
+			]).findings,
+		).toEqual(["stale recorded difference content:none"]);
+	});
+});
+
+const file = (path: string, extra: Partial<SnapEntry>): SnapEntry => ({
+	path,
+	type: "file",
+	sha256: "a",
+	...extra,
+});
+const outcome = (h: SnapEntry, r: SnapEntry) =>
+	compareBundles([h], [r])[0] as Outcome;
+
+describe("comparison rules", () => {
+	test("presence: a path in one bundle only is a difference", () => {
+		const a = file("Contents/a", {});
+		expect(compareBundles([a], []).flatMap((o) => o.keys)).toEqual([
+			"only-host:Contents/a",
+		]);
+		expect(compareBundles([], [a]).flatMap((o) => o.keys)).toEqual([
+			"only-reference:Contents/a",
+		]);
+		expect(outcome(a, { ...a, type: "dir" }).keys).toEqual(["type:Contents/a"]);
+	});
+
+	test("signature: only the presence of CodeResources counts", () => {
+		const s: SnapEntry = {
+			path: "Contents/_CodeSignature/CodeResources",
+			type: "signature",
+		};
+		expect(outcome(s, s)).toMatchObject({ result: "rule", rule: "signature" });
+		expect(compareBundles([s], []).flatMap((o) => o.keys)).toEqual([
+			"only-host:Contents/_CodeSignature/CodeResources",
+		]);
+	});
+
+	test("macho-signature: equal once the signature is removed and __LINKEDIT vmsize is masked", () => {
+		const m = (masked: string): SnapEntry => ({
+			path: "Contents/MacOS/x",
+			type: "macho",
+			unsigned_sha256: masked,
+			unsigned_masked_sha256: masked,
+		});
+		expect(outcome(m("1"), { ...m("1"), unsigned_sha256: "2" })).toMatchObject({
+			result: "rule",
+			rule: "macho-signature",
+		});
+		expect(outcome(m("1"), m("2")).keys).toEqual(["content:Contents/MacOS/x"]);
+	});
+
+	test("linkeditMasked zeroes only the __LINKEDIT vmsize of each slice", () => {
+		const slice = (linkedit: number, text: number): Buffer => {
+			const b = Buffer.alloc(32 + 72 * 2);
+			b.writeUInt32LE(0xfeedfacf, 0);
+			b.writeUInt32LE(2, 16);
+			const seg = (at: number, name: string, vmsize: number) => {
+				b.writeUInt32LE(0x19, at);
+				b.writeUInt32LE(72, at + 4);
+				b.write(`${name}\0`, at + 8, "latin1");
+				b.writeBigUInt64LE(BigInt(vmsize), at + 32);
+			};
+			seg(32, "__TEXT", text);
+			seg(104, "__LINKEDIT", linkedit);
+			return b;
+		};
+		const fat = (s: Buffer): Buffer => {
+			const head = Buffer.alloc(64);
+			head.writeUInt32BE(0xcafebabe, 0);
+			head.writeUInt32BE(1, 4);
+			head.writeUInt32BE(64, 16);
+			return Buffer.concat([head, s]);
+		};
+		expect(linkeditMasked(slice(0x40000, 1))).toEqual(
+			linkeditMasked(slice(0x44000, 1)),
+		);
+		expect(linkeditMasked(slice(0x40000, 1))).not.toEqual(
+			linkeditMasked(slice(0x40000, 2)),
+		);
+		expect(linkeditMasked(fat(slice(0x40000, 1)))).toEqual(
+			linkeditMasked(fat(slice(0x44000, 1))),
+		);
+		expect(slice(0x40000, 1)).not.toEqual(slice(0x44000, 1));
+	});
+
+	test("asset-catalog-time: the build time and icon-export renditions do not count, other content does", () => {
+		const info = (
+			time: number,
+			name: string,
+			digest: string,
+			other: string,
+		) => [
+			{ Timestamp: time, AssetStorageVersion: "x" },
+			{ RenditionName: name, SHA1Digest: digest, PixelWidth: 16 },
+			{ RenditionName: "Accent.png", SHA1Digest: other },
+		];
+		const exportA =
+			"YEN16x16_NSAppearanceNameSystem_E47E49B0-7878-417A-9E38-F1A5C1A61344-60978-000008647E313C16.png";
+		const exportB =
+			"YEN16x16_NSAppearanceNameSystem_30DEC0B8-52CB-459A-993A-D0D886A689E4-84375-00000772103D12A3.png";
+		const norm = (x: unknown[]) => canonicalJson(catalogNormalized(x));
+		expect(norm(info(1, exportA, "a", "k"))).toBe(
+			norm(info(2, exportB, "b", "k")),
+		);
+		expect(norm(info(1, exportA, "a", "k"))).not.toBe(
+			norm(info(1, exportA, "a", "j")),
+		);
+		expect(norm(info(1, "Plain.png", "a", "k"))).not.toBe(
+			norm(info(1, "Plain.png", "b", "k")),
+		);
+		const car = (c: string) =>
+			file("Contents/Resources/Assets.car", { sha256: c, catalog_sha256: "n" });
+		expect(outcome(car("1"), car("2"))).toMatchObject({
+			rule: "asset-catalog-time",
+		});
+		expect(outcome(car("1"), { ...car("2"), catalog_sha256: "m" }).result).toBe(
+			"difference",
+		);
+	});
+
+	test("app-intents-order: equal JSON up to order only for App Intents metadata", () => {
+		const p = "Contents/Resources/Metadata.appintents/extract.actionsdata";
+		expect(
+			outcome(
+				file(p, { order_free_sha256: "o" }),
+				file(p, { sha256: "b", order_free_sha256: "o" }),
+			),
+		).toMatchObject({ rule: "app-intents-order" });
+		expect(
+			outcome(
+				file(p, { order_free_sha256: "o" }),
+				file(p, { sha256: "b", order_free_sha256: "p" }),
+			).result,
+		).toBe("difference");
+		expect(
+			outcome(
+				file("Contents/x.json", {}),
+				file("Contents/x.json", { sha256: "b" }),
+			).keys,
+		).toEqual(["content:Contents/x.json"]);
+	});
+
+	test("a property list differs per top-level key", () => {
+		const pl = (v: string): SnapEntry => ({
+			path: "Contents/Info.plist",
+			type: "plist",
+			plist_keys: { A: "1", B: v },
+		});
+		expect(outcome(pl("2"), pl("2")).result).toBe("equal");
+		expect(outcome(pl("2"), pl("3")).keys).toEqual([
+			"plist:Contents/Info.plist#B",
+		]);
+	});
+
+	test("differenceFindings reports each kind of mistake", () => {
+		const o: Outcome[] = [
+			{ path: "p", result: "difference", rule: null, keys: ["content:p"] },
+		];
+		expect(differenceFindings(o, [{ key: "content:p", cause: "why" }])).toEqual(
+			[],
+		);
+		expect(differenceFindings(o, [])).toEqual([
+			"unrecorded difference content:p",
+		]);
+	});
+});
+
+describe("BND join", () => {
+	const row = (over: Partial<BndRow>): BndRow => ({
+		id: "BND-1",
+		path: "Contents/a",
+		producer: "xcode:YEN:CpResource",
+		type: "file",
+		sha256: "a",
+		...over,
+	});
+	const a = file("Contents/a", {});
+	const eq: Outcome[] = [
+		{ path: "Contents/a", result: "equal", rule: null, keys: [] },
+	];
+
+	test("a matching row passes and each mismatch fails", () => {
+		expect(bndFindings([row({})], [a], eq)).toEqual([]);
+		expect(bndFindings([row({ producer: "make:other" })], [a], eq)).toEqual([
+			"BND-1: producer make:other has no host mechanism",
+		]);
+		expect(bndFindings([row({ type: "dir" })], [a], eq)).toEqual([
+			"BND-1: Contents/a is file, BND says dir",
+		]);
+		expect(bndFindings([row({ sha256: "b" })], [a], eq)).toEqual([
+			"BND-1: Contents/a differs from its BND digest",
+		]);
+		expect(bndFindings([row({})], [], eq)).toEqual([
+			"BND-1: Contents/a missing from the host bundle",
+		]);
+		expect(bndFindings([], [a], eq)).toEqual([
+			"Contents/a: in a bundle but in no BND row",
+		]);
+	});
+
+	test("every committed producer maps to one mechanism and an unknown one to none", () => {
+		for (const p of new Set(bnd.map((r) => r.producer)))
+			expect(hostMechanism(p)).not.toBeNull();
+		expect(hostMechanism("bundle-phase:elsewhere/x.sh")).toBeNull();
+	});
+});
+
+describe("required-resource gate receipts", () => {
+	const ok = snap.required_resources;
+	test("a host failure, a passing copy, or a copy failing on another class fails", () => {
+		expect(
+			gateFindings({ ...ok, host: { status: 1, lines: ["ERROR: x"] } })[0],
+		).toContain("the host bundle did not pass");
+		expect(gateFindings({ ...ok, copy: ok.host })).toEqual([
+			`required resources: the copy without ${ok.removed_class} did not fail on it`,
+		]);
+		expect(
+			gateFindings({
+				...ok,
+				copy: { status: 1, lines: ["ERROR: [icons] missing file: x"] },
+			}),
+		).toEqual([
+			`required resources: the copy without ${ok.removed_class} did not fail on it`,
+		]);
+	});
+});
+
+describe("bundle phase script", () => {
+	const script = join(root, "scripts/rebuild/lib/tracked-bundle.sh");
+
+	/** A stand-in repository whose driver records what it saw. */
+	function repo(name: string): string {
+		const dir = join(scratch, name);
+		for (const d of [
+			"yen-app",
+			"scripts/rebuild/lib",
+			"yen-terminal/customizations",
+			"data",
+			"products/YEN.app",
+		])
+			mkdirSync(join(dir, d), { recursive: true });
+		copyFileSync(script, join(dir, "scripts/rebuild/lib/tracked-bundle.sh"));
+		writeFileSync(join(dir, "data/a.txt"), "a\n");
+		writeFileSync(
+			join(dir, "yen-terminal/customizations/bundle-yen-resources.sh"),
+			'set -e\nprintf "%s|%s|%s\\n" "${SRCROOT:-cleared}" "$(cat "$(dirname "$0")/../../data/a.txt")" "$PATH" > "$1/driver-ran"\n',
+		);
+		return dir;
+	}
+
+	function run(
+		dir: string,
+		args: string[],
+		inputs: string[],
+		path = "/usr/bin:/bin",
+	) {
+		const env: NodeJS.ProcessEnv = {
+			NODE_ENV: "test",
+			PATH: path,
+			SRCROOT: join(dir, "yen-app"),
+			DERIVED_FILE_DIR: join(dir, "derived"),
+			TARGET_BUILD_DIR: join(dir, "products"),
+			WRAPPER_NAME: "YEN.app",
+			DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer",
+			SCRIPT_INPUT_FILE_COUNT: String(inputs.length),
+		};
+		inputs.forEach((p, i) => {
+			env[`SCRIPT_INPUT_FILE_${i}`] = p.startsWith("$T/")
+				? join(dir, "products", p.slice(3))
+				: join(dir, p);
+		});
+		return spawnSync(
+			"/bin/bash",
+			[join(dir, "scripts/rebuild/lib/tracked-bundle.sh"), ...args],
+			{
+				encoding: "utf8",
+				env,
+			},
+		);
+	}
+	const declared = [
+		"scripts/rebuild/lib/tracked-bundle.sh",
+		"yen-terminal/customizations",
+		"data/a.txt",
+		"$T/YEN.app/Contents/Info.plist",
+	];
+	const view = [
+		"yen-terminal/customizations=yen-terminal/customizations",
+		"data/a.txt=data/a.txt",
+	];
+
+	test("the driver runs through the view with a cleared environment and leaves a receipt", () => {
+		const dir = repo("ok");
+		const xcode = "/Applications/Xcode.app/Contents/Developer/usr/bin";
+		const r = run(dir, view, declared, `${xcode}:/usr/bin:/bin`);
+		expect(r.stderr).toBe("");
+		expect(r.status).toBe(0);
+		expect(r.stdout).toContain(
+			"RAN|tracked-bundle|view=3 inputs=3 app=YEN.app",
+		);
+		expect(readFileSync(join(dir, "products/YEN.app/driver-ran"), "utf8")).toBe(
+			"cleared|a|/usr/bin:/bin\n",
+		);
+		expect(existsSync(join(dir, "derived/tracked-bundle.receipt"))).toBe(true);
+	});
+
+	test("an undeclared entry, an unviewed input, a nested entry or a PATH without /usr/bin fails", () => {
+		let n = 0;
+		const fails = (
+			args: string[],
+			inputs: string[],
+			text: string,
+			path?: string,
+		) => {
+			n += 1;
+			const r = run(repo(`fail-${n}`), args, inputs, path);
+			expect(r.status).toBe(1);
+			expect(r.stderr).toContain(text);
+		};
+		fails(
+			view,
+			declared.filter((p) => p !== "data/a.txt"),
+			"view entry data/a.txt is not a declared input",
+		);
+		fails(
+			view.slice(0, 1),
+			declared,
+			"declared input data/a.txt is not in the view",
+		);
+		fails(
+			[...view, "yen-terminal/customizations/x=data/a.txt"],
+			declared,
+			"view entry yen-terminal/customizations/x lies under another entry's link",
+		);
+		fails(view, declared, "the phase PATH holds no /usr/bin", "/bin");
+		fails(["../x=data/a.txt"], declared, "view entry leaves the repository");
+	});
+});

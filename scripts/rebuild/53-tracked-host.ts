@@ -442,6 +442,11 @@ function viewFindings(root: string, model: ProjectModel): string[] {
 			ats.add(v.at);
 			out.push(...viewEntryFindings(root, label, v, sources));
 		}
+		for (const e of s.edits)
+			if (!e.startsWith("$(TARGET_BUILD_DIR)/"))
+				out.push(
+					`${MODEL_FILE}: ${s.name} edits ${e}, which is not a product of the target`,
+				);
 	}
 	return out;
 }

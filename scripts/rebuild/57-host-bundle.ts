@@ -356,7 +356,7 @@ export function hostMechanism(producer: string): string | null {
 	return null;
 }
 
-interface BndRow {
+export interface BndRow {
 	id: string;
 	path: string;
 	producer: string;

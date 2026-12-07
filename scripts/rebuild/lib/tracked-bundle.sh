@@ -35,6 +35,27 @@ view="$DERIVED_FILE_DIR/bundle-view"
 receipt="$DERIVED_FILE_DIR/tracked-bundle.receipt"
 [ -d "$app" ] || fail "the built app is missing at $app"
 
+# The driver runs with a cleared environment. Its PATH is the phase's PATH
+# without Xcode's own tool folders (those inside the Xcode app and its mounted
+# Metal toolchain), so swiftc and clang resolve to the /usr/bin shims that
+# pick the SDK, as in the reference build; the declared host tools that 54
+# puts first stay. NODE_OPTIONS keeps the view's link path as the main
+# script's path, which theme-contrast.js compares with process.argv[1].
+[ -n "${DEVELOPER_DIR:-}" ] || fail "DEVELOPER_DIR is not set"
+xcode_app="${DEVELOPER_DIR%/Contents/Developer}"
+tool_path=""
+IFS=: read -r -a path_parts <<< "$PATH"
+for part in "${path_parts[@]}"; do
+    case "$part" in
+        "$xcode_app"/*|/var/run/com.apple.security.cryptexd/*|"") ;;
+        *) tool_path="${tool_path:+$tool_path:}$part" ;;
+    esac
+done
+case ":$tool_path:" in
+    *:/usr/bin:*) ;;
+    *) fail "the phase PATH holds no /usr/bin" ;;
+esac
+
 # The declared inputs, as repository paths; the script itself is one. The
 # phase also declares the products it edits, so Xcode orders it after the
 # tasks that write them; those are not view entries.
@@ -93,27 +114,7 @@ for p in "${declared[@]}"; do
     [ "$found" = 1 ] || fail "declared input $p is not in the view"
 done
 
-# The cleared environment: the PATH Xcode gives the phase without Xcode's own
-# tool folders (those inside the Xcode app and its mounted Metal toolchain), so swiftc and clang resolve to the
-# /usr/bin shims that pick the SDK, as in the reference build (the PATH still
-# holds the declared host tools that 54 puts first); a home and a temporary
-# folder inside the build folder; and the developer folder of this build. NODE_OPTIONS keeps the view's link
-# path as the main script's path, which theme-contrast.js compares with
-# process.argv[1] before it runs.
-[ -n "${DEVELOPER_DIR:-}" ] || fail "DEVELOPER_DIR is not set"
-xcode_app="${DEVELOPER_DIR%/Contents/Developer}"
-tool_path=""
-IFS=: read -r -a path_parts <<< "$PATH"
-for part in "${path_parts[@]}"; do
-    case "$part" in
-        "$xcode_app"/*|/var/run/com.apple.security.cryptexd/*|"") ;;
-        *) tool_path="${tool_path:+$tool_path:}$part" ;;
-    esac
-done
-case ":$tool_path:" in
-    *:/usr/bin:*) ;;
-    *) fail "the phase PATH holds no /usr/bin" ;;
-esac
+# The driver's home and temporary folder lie inside this phase's folder.
 home="$DERIVED_FILE_DIR/bundle-home"
 tmp="$DERIVED_FILE_DIR/bundle-tmp"
 mkdir -p "$home" "$tmp"
