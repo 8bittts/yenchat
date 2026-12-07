@@ -37,7 +37,7 @@ The site has no database and Vercel functions run in `pdx1`.
 
 **Engine to customizations.**
 `apply-overlays.sh` brands upstream text, copies overlays, and applies the patch plan, so the result survives a vendor bump.
-Each patch fails closed when its anchor drifts, except the undo-timeout default: its marker matches 36 other lines, so the patch passes without applying (`BDF-release.vacuous-patch-marker`).
+Each patch fails closed when its anchor drifts, except the undo-timeout default: its marker is a line the unpatched file already holds, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
 `build-release.sh` assembles `ghostty/zig-out/YEN.app` and bundles the CLI, helpers and vendored binaries.
 
 ### Persistent sessions

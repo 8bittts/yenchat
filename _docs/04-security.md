@@ -78,7 +78,7 @@ Per-bump assessments live in the vendor commit messages, not here.
 Exact block replacements use `scripts/lib/patch-file.py` with payloads in `scripts/lib/patches/`.
 Structural patches use named helpers in `scripts/lib/`, never inline heredocs.
 `scripts/42-lint-overlay-recurrence-gates.sh` fails if an inline `python3 - <<` heredoc returns to `apply-overlays.sh`; its allowlist stays empty.
-Every anchor fails closed on drift except the undo-timeout default's, whose marker matches 36 other lines, so that patch passes without applying (`BDF-release.vacuous-patch-marker`); retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
+Every anchor fails closed on drift except the undo-timeout default's, whose marker is a line the unpatched file already holds, so that patch never applies (`BDF-release.vacuous-patch-marker`); retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
 
 | Patch | Anchor | Risk | Retire or watch condition |
 |-------|--------|------|---------------------------|

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	machinePrivacyContext,
@@ -308,7 +308,7 @@ describe("privacy", () => {
 
 // The owner-doc sentences the Phase 1 exit audit corrected stay pinned to the
 // rebuild row or source that proves them, so they cannot drift again.
-describe("owner docs agree with the rows that measure them", () => {
+describe("owner docs agree with the tracked sources they describe", () => {
 	const rowsOf = (file: string): Row[] =>
 		committed(file)
 			.split("\n")
@@ -317,25 +317,48 @@ describe("owner docs agree with the rows that measure them", () => {
 	// Number words up to the current count; a longer list fails below until
 	// its word is added, so the check never passes on a missing word.
 	const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven"];
+	const indent = (line: string) => line.length - line.trimStart().length;
 
-	test("the vacuous patch marker count matches its defect row", () => {
+	test("the patch sentences name the vacuous marker while the patch plan holds it", () => {
+		// The marker is a line the unpatched target already holds in other
+		// getters, so the already-applied check passes without the patch
+		// (BDF-release.vacuous-patch-marker). The docs name the exception while
+		// the plan keeps that marker, and drop it when the plan changes.
+		const VACUOUS =
+			"guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {";
+		const plan = JSON.parse(
+			committed("scripts/lib/overlay-patch-plan.json"),
+		) as Record<string, { arguments?: string[] }>;
+		const args = plan["undo-timeout-default-preservation"]?.arguments ?? [];
+		const at = args.indexOf("--marker");
+		const vacuous = at >= 0 && args[at + 1] === VACUOUS;
 		const row = rowsOf("rebuild/rows/baseline-defects.jsonl").find(
 			(r) => r.id === "BDF-release.vacuous-patch-marker",
 		);
-		const count = /matches (\d+) other lines/.exec(String(row?.defect))?.[1];
-		expect(count).toBeDefined();
+		expect(row, "the defect row of the reference").toBeDefined();
 		for (const doc of ["_docs/01-architecture.md", "_docs/04-security.md"]) {
-			const text = committed(doc);
-			expect(text, doc).toContain(`marker matches ${count} other lines`);
-			expect(text, doc).toContain("`BDF-release.vacuous-patch-marker`");
+			const names = committed(doc).includes(
+				"`BDF-release.vacuous-patch-marker`",
+			);
+			expect(names, `${doc} names the exception`).toBe(vacuous);
 		}
 	});
 
-	test("the Quick Terminal menu matches the captured main menu", () => {
-		const item = rowsOf("rebuild/rows/baseline-yen.jsonl").find((r) =>
-			/^YNB-menu\.[A-Za-z]+-Quick-Terminal\./.test(String(r.id)),
+	test("the Quick Terminal menu matches the main menu source", () => {
+		const lines = committed(
+			"yen-terminal/overlays/macos/Sources/App/MainMenu.xib",
+		).split("\n");
+		const item = lines.findIndex((l) =>
+			l.includes('<menuItem title="Quick Terminal'),
 		);
-		const menu = String(item?.name).split(" > ")[0] ?? "";
+		expect(item).toBeGreaterThan(0);
+		// The enclosing menu is the nearest earlier submenu with a smaller indent.
+		let menu = "";
+		for (let i = item - 1; i >= 0 && menu === ""; i -= 1) {
+			const open = /<menu key="submenu" title="([^"]+)"/.exec(lines[i] ?? "");
+			if (open && indent(lines[i] ?? "") < indent(lines[item] ?? ""))
+				menu = open[1] ?? "";
+		}
 		expect(menu.length).toBeGreaterThan(0);
 		expect(committed("_docs/13-desktop-features.md")).toContain(
 			`**Quick Terminal** (\`Ctrl + Backtick\`, global, shown in the ${menu} menu).`,
@@ -343,21 +366,39 @@ describe("owner docs agree with the rows that measure them", () => {
 	});
 
 	test("the native helpers row names every folder a helper compiles from", () => {
-		const folders = new Set(
-			rowsOf("rebuild/rows/source-files.jsonl")
-				.filter((r) => r.root === "repo")
-				.filter((r) =>
-					(r.mechanisms as string[]).some((m) => m.startsWith("helper:")),
-				)
-				.map((r) => String(r.path).split("/")[0])
-				.filter((folder) => folder !== "yen-terminal"),
-		);
-		expect(folders.size).toBeGreaterThan(0);
+		// Each helper's build.sh runs the shared build script, which also
+		// compiles one shared source from its own folder.
+		const helpers = readdirSync(root).filter((name) => {
+			const build = join(root, name, "build.sh");
+			return (
+				name.startsWith("yen-") &&
+				existsSync(build) &&
+				readFileSync(build, "utf8").includes("scripts/lib/build-thumb.sh")
+			);
+		});
+		const shared = /SHARED_SRC="\.\.\/([^/"]+)\//.exec(
+			committed("scripts/lib/build-thumb.sh"),
+		)?.[1];
+		expect(helpers.length).toBeGreaterThan(0);
+		expect(shared, "the shared source folder").toBeDefined();
 		const line = committed("_docs/01-architecture.md")
 			.split("\n")
 			.find((l) => l.startsWith("| Native helpers |"));
-		for (const folder of folders)
+		for (const folder of [...helpers, String(shared)])
 			expect(line, folder).toContain(`\`${folder}/\``);
+	});
+
+	test("the disabled UI test count matches the rename step", () => {
+		const cases = (
+			committed("scripts/lib/overlay-phases/02-renames.sh").match(
+				/^\s+"Ghostty[A-Za-z]+\.swift:test[A-Za-z]+"/gm,
+			) ?? []
+		).length;
+		expect(cases).toBeGreaterThan(0);
+		expect(WORDS[cases], `a number word for ${cases}`).toBeDefined();
+		expect(committed("_docs/09-quality.md")).toContain(
+			`renames ${WORDS[cases]} harness-measuring cases`,
+		);
 	});
 
 	test("the finalize phase count matches the phase list", () => {
