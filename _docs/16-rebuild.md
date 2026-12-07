@@ -1626,7 +1626,7 @@ A row is `proven` only when `58 --check` recomputes it from committed records wi
 | Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles and a cause in `rebuild/tracked/signature-causes.json` for each difference |
 | Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
 | Removing one `Info.plist` key fails the exit | `HEX-control-plist-key` | The recorded control, and the committed snapshot replayed without its key |
-| Admitted files against the matrix | `HEX-admission-count` | The `THA` rows joined with each source's `INV` label |
+| Admitted files against the matrix | `HEX-admission-count` | The `THA` rows joined with each source's `INV` label, and a walk of every synchronized group folder (`GROUPS` in `lib/tracked-host.ts`) |
 | Docs and gates | `HEX-align-docs-gates` | Open until the running rows close |
 
 ### Signatures
@@ -1643,6 +1643,12 @@ An entitlement cause names one key, so an entitlement that differs with no cause
 `58 --control plist-key --key <key>` removes one key from the host's `Info.plist` authority (`yen-app/inherited/macos/YEN-Info.plist`) for one incremental ReleaseLocal build through `54`, restores the file on success and on failure, and must fail naming the key, because the bundle's keys no longer match the reference's under the recorded differences.
 `58 --menu-edit` changes one title in `yen-terminal/overlays/macos/Sources/App/MainMenu.xib` for one incremental ReleaseLocal build through `54` and restores it.
 `tests/225-rebuild-host-exit.test.ts` replays both controls on the committed records, so weakening either check fails the suite.
+
+### Unplanned files
+
+The host compiles each overlay folder through a file-system synchronized group, and its exceptions exclude only files the plan names, so a file added under such a folder with no `host-admission` row would compile with no row.
+`58` walks every file under each synchronized group folder and fails on one that no plan entry names as its host path, and on a group folder that holds no file; the row records the count of files walked.
+A shipping fix that adds a YEN-owned file must therefore be admitted before the host builds.
 
 ### Matrix rows and the VT backend
 

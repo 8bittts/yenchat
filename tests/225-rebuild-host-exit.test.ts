@@ -25,6 +25,7 @@ import type { Recorded, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import {
 	bundlePart,
 	evaluate,
+	filesUnder,
 	PLIST_AUTHORITY,
 	RECORD_FILE,
 	ROWS_FILE,
@@ -40,6 +41,7 @@ import {
 	type MatrixRow,
 	plistFindings,
 	testListFindings,
+	unplannedFiles,
 	vtReason,
 	vtRuleFindings,
 } from "../scripts/rebuild/lib/host-exit";
@@ -498,4 +500,36 @@ test("every 57 finding lands in one bundle row", () => {
 	expect(bundlePart("required resources: the host bundle did not pass")).toBe(
 		"diff-resource-paths",
 	);
+});
+
+describe("files under a synchronized group with no plan entry", () => {
+	test("the committed host walks its group folders and finds none", () => {
+		const row = evaluate(root).rows.find((r) => r.id === "HEX-admission-count");
+		expect(Number(row?.facts.synchronized_files_walked)).toBeGreaterThan(500);
+		expect(row?.findings).toEqual([]);
+	});
+
+	test("one unplanned Swift file fails, naming it; an empty group fails", () => {
+		const dir = mkdtempSync(join(tmpdir(), "host-exit-groups-"));
+		temps.push(dir);
+		mkdirSync(join(dir, "g/App"), { recursive: true });
+		writeFileSync(join(dir, "g/App/Planned.swift"), "");
+		writeFileSync(join(dir, "g/App/Added.swift"), "");
+		writeFileSync(join(dir, "g/.DS_Store"), "");
+		const groups = [{ key: "overlay-sources", folder: "g" }];
+		const planned = new Set(["g/App/Planned.swift"]);
+		const out = unplannedFiles(groups, planned, (f) => filesUnder(dir, f));
+		expect(out.walked).toBe(2);
+		expect(out.findings).toEqual([
+			"g/App/Added.swift: under the synchronized group overlay-sources with no host-admission row; a shipping fix that adds a YEN-owned file must be admitted before the host builds",
+		]);
+		expect(
+			unplannedFiles([{ key: "x", folder: "missing" }], planned, (f) =>
+				filesUnder(dir, f),
+			),
+		).toEqual({
+			walked: 0,
+			findings: ["missing: the synchronized group x holds no file"],
+		});
+	});
 });

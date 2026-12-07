@@ -21,8 +21,14 @@
 // launches or executes anything inside a bundle.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { join, relative } from "node:path";
 import {
 	canonicalJson,
 	canonicalJsonl,
@@ -56,6 +62,7 @@ import {
 	plistFindings,
 	TEST_TARGETS,
 	testListFindings,
+	unplannedFiles,
 	vtRuleFindings,
 } from "./lib/host-exit";
 import {
@@ -72,6 +79,7 @@ import {
 	type EngineDecl,
 	engineFindings,
 	expectedSwift,
+	GROUPS,
 	REF_TREE,
 } from "./lib/tracked-host";
 
@@ -577,6 +585,23 @@ function plistControlRow(root: string, runs: Runs): HexRow {
 	);
 }
 
+/** Each file under a folder, relative to the repository root. */
+export function filesUnder(root: string, folder: string): string[] {
+	const full = join(root, folder);
+	if (!existsSync(full)) return [];
+	return readdirSync(full, { recursive: true, withFileTypes: true })
+		.filter((d) => !d.isDirectory())
+		.map((d) => relative(root, join(d.parentPath, d.name)))
+		.sort();
+}
+
+function unplannedCheck(root: string): { walked: number; findings: string[] } {
+	const planned = new Set(
+		loadPlan(root).plan.flatMap((f) => (f.host ? [f.host] : [])),
+	);
+	return unplannedFiles(GROUPS, planned, (folder) => filesUnder(root, folder));
+}
+
 function admissionRow(root: string): HexRow {
 	const host = readJsonl<{ path: string; class: string; host: string | null }>(
 		root,
@@ -588,11 +613,12 @@ function admissionRow(root: string): HexRow {
 		group: f.group,
 	}));
 	const c = admissionCount(host, matrix);
+	const walk = unplannedCheck(root);
 	return hex(
 		"admission-count",
-		"Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.",
+		"Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file; every file under a synchronized group folder has a plan entry.",
 		{
-			findings: c.findings,
+			findings: [...c.findings, ...walk.findings],
 			evidence: "source-inspected",
 			checks: [CHECK],
 			records: [
@@ -602,6 +628,7 @@ function admissionRow(root: string): HexRow {
 			],
 			facts: {
 				host_files: c.host_files,
+				synchronized_files_walked: walk.walked,
 				by_label: c.by_label,
 				keep_rows: c.keep_rows,
 				retire_rows: c.retire_rows,

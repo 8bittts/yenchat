@@ -293,3 +293,46 @@ export function matrixSummary(sets: Map<string, MatrixRow[]>): MatrixSummary {
 	}
 	return out;
 }
+
+// ---------------------------------------------------------------------------
+// Files under a synchronized group with no plan entry
+
+/** A synchronized group folder of the host project (`GROUPS` in `lib/tracked-host.ts`). */
+export interface GroupFolder {
+	key: string;
+	folder: string;
+}
+
+/** Finder's folder metadata, which Xcode does not build. */
+const IGNORED = new Set([".DS_Store"]);
+
+/**
+ * Every file under each synchronized group folder that no plan entry names
+ * as its host path. The host compiles such a file with no admission row, and
+ * only a 54 build would notice, so it fails here, offline. `list` returns
+ * each file under a folder as a path relative to the repository root.
+ */
+export function unplannedFiles(
+	groups: GroupFolder[],
+	planned: Set<string>,
+	list: (folder: string) => string[],
+): { walked: number; findings: string[] } {
+	let walked = 0;
+	const findings: string[] = [];
+	for (const g of groups) {
+		const files = list(g.folder).filter(
+			(p) => !IGNORED.has(p.split("/").pop() as string),
+		);
+		if (files.length === 0)
+			findings.push(
+				`${g.folder}: the synchronized group ${g.key} holds no file`,
+			);
+		walked += files.length;
+		for (const p of files)
+			if (!planned.has(p))
+				findings.push(
+					`${p}: under the synchronized group ${g.key} with no host-admission row; a shipping fix that adds a YEN-owned file must be admitted before the host builds`,
+				);
+	}
+	return { walked, findings };
+}
