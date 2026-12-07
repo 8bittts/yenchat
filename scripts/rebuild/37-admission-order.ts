@@ -59,7 +59,7 @@ export function inUniverse(row: Row): boolean {
 	);
 }
 
-function readText(root: string, row: Row): string | null {
+export function readText(root: string, row: Row): string | null {
 	if (row.kind !== "swift" && row.kind !== "xib") return null;
 	const full = join(root, MIRROR, String(row.path));
 	// A symlink is a second path to a file the inventory already lists.

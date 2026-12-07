@@ -21,6 +21,7 @@ import {
 import { inventoryLabels } from "../scripts/rebuild/34-inherited-manifest";
 import {
 	admission,
+	readText,
 	universeFiles,
 } from "../scripts/rebuild/37-admission-order";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
@@ -992,6 +993,33 @@ describe("admission order (37)", () => {
 				),
 			),
 		).toBe(canonicalJsonl(set));
+	});
+
+	test("a generated-tree file a later shipping change moved on is read at the reference commit", () => {
+		// The generated tree follows the overlays, so a shipping fix after the
+		// reference changes its copy; the order is computed from the bytes the
+		// reference compiled, which the overlay file at the app commit holds.
+		const path =
+			"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift";
+		const row = rows("rows/source-files.jsonl").find((r) => r.path === path);
+		if (!row) throw new Error("the source inventory lost the file");
+		const dir = mkdtempSync(join(tmpdir(), "yen-209-moved-"));
+		try {
+			const file = join(dir, "yen-terminal/ghostty", path);
+			mkdirSync(dirname(file), { recursive: true });
+			writeFileSync(file, "// a later shipping change\n");
+			const read = readText(dir, row);
+			expect(sha256(read ?? "")).toBe(String(row.sha256));
+			// The digest decides: a row with another digest still fails.
+			expect(() =>
+				readText(dir, { ...row, sha256: sha256("other bytes") }),
+			).toThrow(/differs from the source inventory/);
+			// A file absent from the tree is not replaced.
+			rmSync(file);
+			expect(readText(dir, row)).toBeNull();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("a dependency orders a file before its user, a cycle shares a step and a test rides with its code", () => {
