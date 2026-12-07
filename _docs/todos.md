@@ -245,6 +245,8 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
   Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
   Keep parser, cell state, scrollback and protocol encoding in libghostty.
+  `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs and one thread-sanitizer run in which every declared test passed ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
+  `rebuild/rows/vt-pane-wiring.jsonl` proves three of this checkbox's four sentences; the run in a shown window with a person typing is still open.
 - [ ] Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
   **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
   **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
@@ -262,6 +264,7 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.
   Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.
   Tick search off the terminal lock and take the lock only to feed it. [Conventions](https://lib.ghostty.org/vt/conventions.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Rendering](https://lib.ghostty.org/vt/guide-rendering.html) · [Input](https://lib.ghostty.org/vt/guide-input.html) · [Selection](https://lib.ghostty.org/vt/guide-selection.html) · [Scrollback](https://lib.ghostty.org/vt/guide-scrollback.html) · [Images](https://lib.ghostty.org/vt/guide-images.html)
+  `rebuild/rows/vt-pane-wiring.jsonl` proves nine of the seventeen wiring sentences and names the gap and the proving run of the other eight, and `rebuild/rows/vt-effect-decisions.jsonl` decides all 19 effects ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
 - [ ] Compare the same workloads on both backends.
   Cover alternate screen, reflow, cursor and selection, search, links, colors, graphics, font fallback, ligatures, wide and combining characters, emoji, display scale and theme changes.
   Exercise real shell and full-screen TUI input, mouse capture, bracketed paste, keyboard layouts, dead keys, IME marked text and VoiceOver.

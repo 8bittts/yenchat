@@ -91,3 +91,6 @@ tsconfig.tsbuildinfo
 # skill-only commit as not deploy-relevant instead of spending a production build on it. The
 # operator's global configuration backups live in the 8leeai repo under `_global/`, not here.
 /.agents/
+
+# The direct VT pane Swift package (`_docs/16-rebuild.md` → Direct VT pane). The web build reads none of it.
+/yen-vt/

@@ -1429,7 +1429,7 @@ The package targets arm64 macOS at the app's deployment target, builds in Swift 
 
 ### Artifact
 
-`yen-vt/vt-inputs.json` declares the library version, the XCFramework archive name and SHA-256, the `SHA256SUMS` digest and the minisign key; `tests/217-rebuild-vt-pane.test.ts` requires each value to equal `rebuild/reference.json` and `scripts/rebuild/lib/official-release.ts`.
+`yen-vt/vt-inputs.json` declares the library version, the XCFramework archive name and SHA-256, the `SHA256SUMS` digest and the minisign key; `tests/217-rebuild-vt-pane.test.ts` requires each value to equal the `libghostty_vt` pin in `rebuild/reference.json`.
 `scripts/rebuild/93-vt-pane-run.ts` downloads `SHA256SUMS`, its signature and the archive into a scratch folder, verifies the signature with the pinned key, the archive against the pinned digest and the `SHA256SUMS` line, unzips it with no links allowed, and compares the header version with the pin.
 It then copies the package into scratch, links the framework there as `GhosttyVt.xcframework`, and builds; a missing, unsigned or different artifact fails before `swift build` starts.
 No binary or header enters the repository, and `yen-vt/.gitignore` ignores the link and `.build`.
@@ -1484,17 +1484,26 @@ The reference does not answer DA3 (`ESC [ = c`); the release always answers it o
 
 The drawer rasterizes the frame model with CoreGraphics and CoreText into a bitmap, one `CTLine` per cell, at the backing scale it is given.
 CoreText's cascade list supplies fallback glyphs, a wide cell spans two columns, a grapheme cluster with combining marks draws as one line, and bold and italic use font traits.
-Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, the configured fallback order and font features, and the underline styles beyond a single line; emoji draw from the system emoji font fitted to the cell.
+Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, the configured fallback order and font features, and underline and strikethrough, which it does not draw; emoji draw from the system emoji font fitted to the cell.
 Kitty images draw from the render state's placement list, with the decoded pixels cached by image ID and image generation.
-The drawing sits behind the internal `FrameDrawer` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
+The drawing sits behind the `FrameDrawing` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
 
 ### Proof without a window
 
-`93-vt-pane-run.ts` runs `swift test` on the clean scratch build and again under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result.
+`93-vt-pane-run.ts` runs `swift test` three times on the clean scratch build and once under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result; a run fails unless every declared test passed, except the gated sanitizer control, which skips.
 Each test starts a real `/bin/zsh -f` on a real PTY with an explicit environment, a scratch `HOME` and `ZDOTDIR` and no history file, renders offscreen, and gives each clipboard effect an injected fake, so no test touches the pasteboard, a window or the operator's state.
-Negative controls change a cell, drop a reply, flip the option-as-alt setting, remove the render-hold callback, call the handle from another thread and feed an unchecked result.
+Negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered, keep the default scrollback limits and read shared state from two threads under the sanitizer.
+`tests/217` plants a parser state machine, a cell grid, an unchecked result and a missing effect decision, and requires each scan to catch it.
 The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two Phase 4 pane checkboxes, and the real pane's state for each `PAN` row the throwaway pane did not make work.
 What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
+
+### Wiring ledger
+
+Each `VTP` requirement row is `proven`, `partial`, `not-done`, `needs-window` or `needs-person`.
+A `proven` row names at least one check, every Swift check it names passed in `rebuild/vt-pane/report.json`, and it has no gap; any other state names its gap and the run that would close it.
+A check is a Swift test in `yen-vt` or one of the offline checks in `tests/217` (`ts:` prefix).
+`95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
+The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
 
 ### Adopting the package
 
