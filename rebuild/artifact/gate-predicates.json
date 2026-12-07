@@ -2,15 +2,15 @@
 	"by_behavior": {
 		"absence-required": 37,
 		"fails": 104,
-		"fails-unless-opt-out": 24,
+		"fails-unless-opt-out": 23,
 		"guarded": 183,
 		"not-a-gate": 25,
-		"not-tree": 9,
+		"not-tree": 7,
 		"records": 4,
 		"skips-recorded": 1
 	},
 	"files": 72,
 	"rules": 152,
-	"set_digest": "0f66299b49693d2bfd8735ef9d6755d1bb64eaf393ba9401b2a4b820e398056e",
-	"sites": 387
+	"set_digest": "d4dce6982f75242d2dcc93f27568d08028884fc0e227281ccd8d8ee6fdb03d79",
+	"sites": 384
 }
