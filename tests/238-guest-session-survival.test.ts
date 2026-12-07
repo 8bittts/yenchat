@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { restoredOf } from "../scripts/rebuild/39-guest-survival";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
 	readProbes,
@@ -673,5 +674,19 @@ describe("the committed records", () => {
 		expect(countFindings(files)).toEqual([]);
 		for (const f of files)
 			expect(recordFindings(f.path, f.text, pins, [])).toEqual([]);
+	});
+});
+
+describe("each launch's restore decision comes from AppKit's own log line", () => {
+	test("the line of each pid, and no other process", () => {
+		const log = [
+			"t localhost yen[11]: (AppKit) [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldS",
+			"t localhost yen[22]: (AppKit) [com.apple.AppKit:StateRestoration] -[NSApplication _reopen...] shouldRestoreState=1 hasPersistentStateToRestore=1 shouldS",
+			"t localhost other[33]: hasPersistentStateToRestore=1",
+		].join("\n");
+		expect([...restoredOf(log)]).toEqual([
+			[11, false],
+			[22, true],
+		]);
 	});
 });

@@ -132,6 +132,8 @@ interface Raw {
 	states: StateSnapshot[];
 	ran: AppKind[];
 	counterText: string;
+	/** Each app pid's AppKit restore decision from the unified log (`hasPersistentStateToRestore`). */
+	restored: Map<number, boolean>;
 	t0: number;
 }
 
@@ -384,12 +386,36 @@ function guestPart(
 			states,
 			ran,
 			counterText: fromTar(tgz, "counter.txt"),
+			restored: restoredOf(fromTar(tgz, "app-log.txt")),
 			t0: Number(fromTar(tgz, "t0.txt").trim()),
 		};
 	} catch (error) {
 		collectTo(ctx.target, ctx.clone, join(scratch, "failed-sv.tgz"));
 		throw error;
 	}
+}
+
+/** Each app pid's AppKit restore decision; the log lines stay in scratch. */
+export function restoredOf(log: string): Map<number, boolean> {
+	const out = new Map<number, boolean>();
+	for (const m of log.matchAll(
+		/yen\[(\d+)\]: .*hasPersistentStateToRestore=([01])/g,
+	))
+		out.set(Number(m[1]), m[2] === "1");
+	return out;
+}
+
+/** Each launch: the app it ran, its pid and whether AppKit had saved state to restore. */
+function launchesOf(raw: Raw) {
+	const pids = [
+		raw.transitions[0]?.before.sample.app.pid ?? null,
+		...raw.transitions.map((t) => t.after.sample.app.pid),
+	];
+	return pids.map((pid, i) => ({
+		app: raw.ran[i] ?? null,
+		pid,
+		restored_state: pid === null ? null : (raw.restored.get(pid) ?? null),
+	}));
 }
 
 /** Each consecutive pair of snapshots, the app that ran between them, and what changed. */
@@ -495,6 +521,7 @@ function buildRecord(
 		idle_wait_seconds: meta.waited,
 		kind: SURVIVAL_KIND,
 		probe: name,
+		launches: launchesOf(raw),
 		ran: raw.ran,
 		set: raw.set,
 		state: raw.states,
