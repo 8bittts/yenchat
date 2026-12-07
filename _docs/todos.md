@@ -210,6 +210,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Evidence for the transfer: `46-build-duties.ts` claims all 484 bundle paths in 31 responsibility rows exactly once, and four rows have no check (engine share resources, interface nibs, shaders, terminfo) ([16-rebuild.md](16-rebuild.md#build-responsibilities)).
   `47-path-gates.ts` lists 381 path-dependent predicates and 34 reader files, runs 236 predicates with their path present and removed, and marks 118 moving rows with no candidate negative test.
   `48-two-pipelines.ts` records that the reference pipeline ships until cutover; the YEN-owned source and patched-file classes have no check yet that fails when the two pipelines read different copies.
+  The bundle inventory names `02-cli-resources.sh` as the producer of two files under `Metadata.appintents` that Xcode's metadata extraction writes; `BRS-app-intents-metadata` records the misattribution until `06-bundle-inventory.ts` is corrected.
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
   Demonstrate both changes in a running verify copy without applying app overlays or rebuilding the engine.
   Run every matrix row that does not depend on the VT backend against both builds on the same engine.
@@ -404,6 +405,9 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The `undo-timeout-default-preservation` marker is a line the unpatched `Ghostty.Config.swift` already holds 36 times, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
   The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
   The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
+- [ ] Check every bundled resource class in a release gate.
+  No gate or test reads the terminfo entries, the compiled nibs, the engine's completions, editor syntax files and man folder, `Assets.car` or `PkgInfo` in the built bundle (`BRS-terminfo`, `BRS-interface-nibs`, `BRS-engine-share-resources`, `BRS-icons-asset-catalogs`, `BRS-info-plist-version`).
+  The fingerprint scan returns success when the bundle has no `locale` folder (`scan_locale_tokens` in `scripts/13-scan-artifact-fingerprints.sh`), so a missing folder shrinks the scan without a failure. [Build responsibilities](16-rebuild.md#build-responsibilities)
 
 ### Test isolation
 
