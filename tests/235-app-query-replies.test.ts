@@ -20,6 +20,7 @@ import {
 	fragmentDigest,
 	LEFT_OUT,
 	outcomeOf,
+	outcomeProblems,
 	QUERIES,
 	type Query,
 	queriesDigest,
@@ -216,6 +217,60 @@ describe("the reader and the grammar", () => {
 		expect(() => outcomeOf(q("da1"), "1b5")).toThrow("not hex");
 	});
 
+	test("bytes before a reply are not skipped", () => {
+		expect(outcomeOf(q("dsr-status"), hex(`X${E}[0n`))).toEqual({
+			class: "unmatched",
+			bytes: 5,
+		});
+		expect(outcomeOf(q("da1"), hex(`${E}[?62;22cX${E}[?62;22c`))).toEqual({
+			class: "unmatched",
+			bytes: 19,
+		});
+	});
+
+	test("a record's outcome is one reply per entry, or a class and a count and nothing else", () => {
+		const da1 = q("da1");
+		const one = hex(`${E}[?62;22c`);
+		expect(outcomeProblems(da1, { replies: [one, one] })).toEqual([]);
+		expect(outcomeProblems(da1, { class: "unmatched", bytes: 9 })).toEqual([]);
+		expect(outcomeProblems(da1, { replies: [`${one}${one}`] })).toEqual([
+			"da1: a reply does not match its grammar",
+		]);
+		expect(outcomeProblems(da1, { replies: ["1b5"] })).toEqual([
+			"da1: a reply is not hex",
+		]);
+		expect(outcomeProblems(da1, { replies: [7] })).toEqual([
+			"da1: a reply is not hex",
+		]);
+		expect(outcomeProblems(da1, { replies: [one], raw: "x" })).toEqual([
+			"da1: no reply list",
+		]);
+		const bad = ['da1: a class outcome is not "unmatched" with a byte count'];
+		expect(outcomeProblems(da1, { class: "unmatched", bytes: 0 })).toEqual(bad);
+		expect(outcomeProblems(da1, { class: "title", bytes: 9 })).toEqual(bad);
+		expect(
+			outcomeProblems(da1, { class: "unmatched", bytes: 9, raw: one }),
+		).toEqual(bad);
+		expect(outcomeProblems(da1, null)).toEqual(["da1: no outcome"]);
+	});
+
+	test("the fragment refuses an unsafe folder, a wait out of range and a query name that is not a plain word", () => {
+		expect(() => repliesRcFragment("/tmp/a b")).toThrow("unsafe folder");
+		expect(() => repliesRcFragment('/tmp/a";x')).toThrow("unsafe folder");
+		expect(() => repliesRcFragment("/d", { first: 0, quiet: 0.1 })).toThrow(
+			"bad reader wait",
+		);
+		expect(() => repliesRcFragment("/d", { first: 1, quiet: 11 })).toThrow(
+			"bad reader wait",
+		);
+		QUERIES.push({ name: "Bad Name", asks: "", bytes: "x", grammar: /x/y });
+		try {
+			expect(() => repliesRcFragment("/d")).toThrow("bad query name");
+		} finally {
+			QUERIES.pop();
+		}
+	});
+
 	test("the reply file needs one line of the right shape per query", () => {
 		const full = QUERIES.map((x) => `${x.name} none`).join("\n");
 		expect(Object.keys(readReplyLines(full)).length).toBe(QUERIES.length);
@@ -336,6 +391,22 @@ describe("the reply probes in the guest", () => {
 		expect(() => repliesFactsOf(watched, home, spec, null)).toThrow(
 			"not copied",
 		);
+		expect(() =>
+			repliesFactsOf(
+				watched,
+				new Map([...home, ["sessions_type", "string"]]),
+				spec,
+				text,
+			),
+		).toThrow("sessions preference");
+		expect(() =>
+			repliesFactsOf(
+				new Map([...watched, ["replies_started", "no"]]),
+				home,
+				spec,
+				text,
+			),
+		).toThrow("never ran");
 	});
 });
 
@@ -487,6 +558,138 @@ describe("96 --check rules", () => {
 			r.direct.package_sources_sha256 = "0".repeat(64);
 		});
 		expect(problemsOf(root).join("\n")).toContain("other package sources");
+	});
+
+	test("a record made with another query list or another fragment fails", () => {
+		const list = fixtureRoot((r) => {
+			(r.off.replies as Record<string, unknown>).queries_sha256 = "0".repeat(
+				64,
+			);
+		});
+		expect(problemsOf(list)).toEqual([
+			"rebuild/guest/probes/x-off.json: made with another query list",
+		]);
+		const fragment = fixtureRoot((r) => {
+			(r.direct.replies as Record<string, unknown>).fragment_sha256 =
+				"0".repeat(64);
+		});
+		expect(problemsOf(fragment)).toEqual([
+			`${DIRECT_RECORD}: made with another fragment`,
+		]);
+	});
+
+	test("a name outside the query list fails", () => {
+		const root = fixtureRoot((r) => {
+			const rep = r.on.replies as { outcomes: Record<string, unknown> };
+			rep.outcomes["title-report"] = { replies: [] };
+		});
+		expect(problemsOf(root)).toEqual([
+			"rebuild/guest/probes/x-on.json: title-report is not in the query list",
+		]);
+	});
+
+	test("a reference record of a built app, of another digest or of the other sessions preference fails", () => {
+		const built = fixtureRoot((r) => {
+			r.off.app = { ...(r.off.app as object), source: "built" };
+		});
+		expect(problemsOf(built)).toEqual([
+			`rebuild/guest/probes/x-off.json: not the pinned release ${PIN.version}`,
+		]);
+		const digest = fixtureRoot((r) => {
+			r.off.app = { ...(r.off.app as object), sha256: "0".repeat(64) };
+		});
+		expect(problemsOf(digest)).toEqual([
+			`rebuild/guest/probes/x-off.json: not the pinned release ${PIN.version}`,
+		]);
+		const sessions = fixtureRoot((r) => {
+			r.on.sessions = { probe: "on", value: "0" };
+		});
+		expect(problemsOf(sessions)).toEqual([
+			"rebuild/guest/probes/x-on.json: sessions 0 is not on",
+		]);
+	});
+
+	test("the sessions-on record is held to the grammar too", () => {
+		const root = fixtureRoot((r) => {
+			const rep = r.on.replies as { outcomes: Record<string, unknown> };
+			rep.outcomes.da2 = { replies: [hex(`${E}[>1;10;0cX`)] };
+		});
+		expect(problemsOf(root)).toEqual([
+			"rebuild/guest/probes/x-on.json: da2: a reply does not match its grammar",
+			"da2: the on-off difference has no cause",
+		]);
+	});
+
+	test("a direct record made with another probe test fails", () => {
+		const root = fixtureRoot((r) => {
+			r.direct.probe_test_sha256 = "0".repeat(64);
+		});
+		expect(problemsOf(root)).toEqual([
+			`${DIRECT_RECORD}: made with another probe test`,
+		]);
+	});
+
+	test("two records of one probe, or no direct record, fail", () => {
+		const two = fixtureRoot();
+		cpSync(
+			join(two, "rebuild/guest/probes/x-off.json"),
+			join(two, "rebuild/guest/probes/y-off.json"),
+		);
+		expect(problemsOf(two)).toContain(
+			"2 committed app-replies-off records, not 1",
+		);
+		const none = fixtureRoot();
+		rmSync(join(none, DIRECT_RECORD));
+		expect(problemsOf(none)).toContain(`${DIRECT_RECORD} is missing`);
+	});
+
+	test("a difference between sessions on and off needs its own cause", () => {
+		const root = fixtureRoot((r) => {
+			r.on.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
+		});
+		expect(problemsOf(root)).toEqual([
+			"xtversion: the on-off difference has no cause",
+		]);
+		const direct: ReplyCause = {
+			id: "fixture-direct",
+			pair: "direct-off",
+			queries: ["xtversion"],
+			kind: "release-version",
+			explanation: "fixture",
+		};
+		expect(problemsOf(root, [direct])).toEqual([
+			"xtversion: the on-off difference has no cause",
+			"fixture-direct: explains no difference",
+		]);
+	});
+
+	test("two causes for one difference, an undeclared kind, a finding with no fix and a cause that names more queries than differ fail", () => {
+		const root = fixtureRoot((r) => {
+			r.direct.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
+		});
+		const cause = (over: Partial<ReplyCause>): ReplyCause => ({
+			id: "fixture-a",
+			pair: "direct-off",
+			queries: ["xtversion"],
+			kind: "release-version",
+			explanation: "fixture",
+			...over,
+		});
+		expect(problemsOf(root, [cause({}), cause({ id: "fixture-b" })])).toEqual([
+			"xtversion: the direct-off difference has two causes",
+			"fixture-b: explains no difference",
+		]);
+		expect(
+			problemsOf(root, [cause({ kind: "guess" as ReplyCause["kind"] })]),
+		).toEqual(["fixture-a: kind guess is not declared"]);
+		expect(problemsOf(root, [cause({ kind: "finding" })])).toEqual([
+			"fixture-a: a finding names no change that would close it",
+		]);
+		expect(
+			problemsOf(root, [cause({ queries: ["xtversion", "da1"] })]),
+		).toEqual([
+			"fixture-a: explains 1 differences, not one per query it names",
+		]);
 	});
 
 	test("a private token in a record fails", () => {
