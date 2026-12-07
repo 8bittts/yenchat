@@ -50,7 +50,9 @@ import {
 	ROWS_FILE,
 	rehearsalProblems,
 	rehearsalRows,
+	runOutcome,
 	type Side,
+	sameOutcome,
 	type VersionDifference,
 	versionDifferences,
 } from "./lib/vt-update-record";
@@ -253,11 +255,27 @@ function sideRecord(
 	};
 }
 
-function stateDifferences(from: Map<string, State>, to: Map<string, State>) {
+function stateDifferences(
+	from: Map<string, State>,
+	to: Map<string, State>,
+	sides: { from: Side; to: Side },
+) {
 	const differences: VersionDifference[] = [];
 	const differing: Record<string, { from: State; to: State }> = {};
 	for (const s of STREAMS)
 		for (const c of CHUNKINGS) {
+			const oa = runOutcome(sides.from, s.name, c.name);
+			const ob = runOutcome(sides.to, s.name, c.name);
+			// A run that crashes in one release only, or with another message, differs by exit status.
+			if (oa.exit !== ob.exit || oa.crash !== ob.crash) {
+				differences.push({
+					stream: s.name,
+					chunking: c.name,
+					kind: "exit",
+					where: "driver",
+				});
+				continue;
+			}
 			const a = from.get(`${s.name}|${c.name}`);
 			const b = to.get(`${s.name}|${c.name}`);
 			if (!a || !b) continue;
@@ -286,7 +304,7 @@ function compareReplay(
 	to: Map<string, State>,
 	sides: { from: Side; to: Side },
 ) {
-	return { ...stateDifferences(from, to), ...keyDifferences(sides) };
+	return { ...stateDifferences(from, to, sides), ...keyDifferences(sides) };
 }
 
 /** The pinned side's digests against 76's committed candidate run, when that run used this driver and this release. */
@@ -309,7 +327,10 @@ function committedMatch(side: Side) {
 	for (const [stream, run] of Object.entries(rec.cores.candidate))
 		for (const [c, digest] of Object.entries(run.digests)) {
 			compared++;
-			if (side.replay.digests[stream]?.[c] !== digest)
+			if (
+				side.replay.digests[stream]?.[c] !== digest ||
+				side.replay.exits[stream]?.[c] !== run.exits[c]
+			)
 				unequal.push(`${stream}|${c}`);
 		}
 	return { compared, equal: compared - unequal.length, unequal };
@@ -326,19 +347,24 @@ function knownDifferences(
 	return CAUSES.flatMap((cause) =>
 		(cause.source.match(/VTC-[0-9a-f]+/g) ?? []).flatMap((id) =>
 			cause.streams.map((stream) => {
-				const a = sides.from.replay.digests[stream]?.whole;
-				const b = sides.to.replay.digests[stream]?.whole;
-				const pinned = sides[pinnedSide].replay.digests[stream]?.whole;
+				// A run's result is its state digest and its exit status, so a crash compares too.
+				const result = (side: Side) =>
+					`${side.replay.digests[stream]?.whole}|${side.replay.exits[stream]?.whole}`;
+				const committed = (core: "reference" | "candidate") =>
+					`${rec.cores[core][stream]?.digests.whole}|${rec.cores[core][stream]?.exits.whole}`;
 				return {
 					id,
 					stream,
-					versions_equal: a === b,
+					versions_equal: sameOutcome(
+						runOutcome(sides.from, stream, "whole"),
+						runOutcome(sides.to, stream, "whole"),
+					),
 					pinned_matches_committed:
-						pinned === rec.cores.candidate[stream]?.digests.whole,
-					// Only a release newer than 76's candidate can close a difference: its state must equal the reference.
+						result(sides[pinnedSide]) === committed("candidate"),
+					// Only a release newer than 76's candidate can close a difference: its result must equal the reference.
 					closed_by_pair:
 						pinnedSide === "from" &&
-						b === rec.cores.reference[stream]?.digests.whole,
+						result(sides.to) === committed("reference"),
 				};
 			}),
 		),

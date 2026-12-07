@@ -59,6 +59,7 @@ export interface Side {
 		build_info: Record<string, unknown>;
 		digests: Record<string, Record<string, string | null>>;
 		exits: Record<string, Record<string, number>>;
+		crashes?: Record<string, Record<string, string>>;
 		keys: string[][];
 	};
 }
@@ -257,22 +258,66 @@ function digestProblems(rec: Rehearsal): string[] {
 	);
 	for (const stream of rec.replay.streams)
 		for (const c of rec.replay.chunkings) {
-			const a = rec.sides.from.replay.digests[stream]?.[c];
-			const b = rec.sides.to.replay.digests[stream]?.[c];
-			const ea = rec.sides.from.replay.exits[stream]?.[c];
-			const eb = rec.sides.to.replay.exits[stream]?.[c];
-			if (ea !== 0 || eb !== 0 || !a || !b)
-				problems.push(`${stream}|${c}: a driver run did not exit 0`);
-			else if (a !== b && !listed.has(`${stream}|${c}`))
+			const a = runOutcome(rec.sides.from, stream, c);
+			const b = runOutcome(rec.sides.to, stream, c);
+			const broken = [a, b].map(outcomeProblem).find((p) => p !== null);
+			const at = `${stream}|${c}`;
+			if (broken) problems.push(`${at}: ${broken}`);
+			else if (!sameOutcome(a, b) && !listed.has(at))
 				problems.push(
-					`${stream}|${c}: the versions differ and the record lists no difference`,
+					`${at}: the versions differ and the record lists no difference`,
 				);
-			else if (a === b && listed.has(`${stream}|${c}`))
+			else if (sameOutcome(a, b) && listed.has(at))
 				problems.push(
-					`${stream}|${c}: a difference is listed where the versions are equal`,
+					`${at}: a difference is listed where the versions are equal`,
 				);
 		}
 	return problems;
+}
+
+interface RunOutcome {
+	exit: number | undefined;
+	crash: string | null;
+	digest: string | null;
+}
+
+/** One release's run of one stream at one chunking: exit, crash and state digest. */
+export function runOutcome(
+	side: Side,
+	stream: string,
+	chunking: string,
+): RunOutcome {
+	return {
+		exit: side.replay.exits[stream]?.[chunking],
+		crash: side.replay.crashes?.[stream]?.[chunking] ?? null,
+		digest: side.replay.digests[stream]?.[chunking] ?? null,
+	};
+}
+
+/** A run is a result when it printed a state and exited 0, or did not exit 0 and records its crash. */
+function outcomeProblem(o: RunOutcome): string | null {
+	if (o.exit === undefined) return "a driver run is missing";
+	if (o.exit === 0)
+		return o.digest ? null : "a driver run that exited 0 has no state";
+	return o.crash ? null : "a driver run that did not exit 0 records no crash";
+}
+
+/** Two runs end the same way: the same state, or the same exit and crash. */
+export function sameOutcome(a: RunOutcome, b: RunOutcome): boolean {
+	return a.exit === b.exit && a.crash === b.crash && a.digest === b.digest;
+}
+
+/** Each run that crashes the same way in both releases, as stream|chunking|crash. */
+export function crashesInBoth(rec: Rehearsal): string[] {
+	const out: string[] = [];
+	for (const stream of rec.replay.streams)
+		for (const c of rec.replay.chunkings) {
+			const a = runOutcome(rec.sides.from, stream, c);
+			const b = runOutcome(rec.sides.to, stream, c);
+			if (a.crash !== null && sameOutcome(a, b))
+				out.push(`${stream}|${c}|${a.crash}`);
+		}
+	return out.sort();
 }
 
 /** The whole-write differences recounted from the stored states. */
@@ -283,7 +328,10 @@ function recountProblems(rec: Rehearsal): string[] {
 		const got = rec.replay.differences.filter(
 			(d) => d.stream === stream && d.chunking === "whole",
 		);
-		if (JSON.stringify(recount) !== JSON.stringify(got))
+		// The committed record sorts keys, so compare each difference by its fields.
+		const key = (d: VersionDifference) =>
+			`${d.stream}|${d.chunking}|${d.kind}|${d.where}`;
+		if (recount.map(key).join("\n") !== got.map(key).join("\n"))
 			problems.push(
 				`${stream}|whole: the listed differences are not the recount`,
 			);
@@ -405,14 +453,24 @@ function replayRow(rec: Rehearsal): Row {
 	const streams = [...new Set(r.differences.map((d) => d.stream))].sort();
 	const kinds = [...new Set(r.differences.map((d) => d.kind))].sort();
 	const m = r.pinned_matches_committed_candidate;
+	const crashes = crashesInBoth(rec);
+	const crashed = [
+		...new Set(
+			crashes.map((x) => {
+				const [stream, , ...crash] = x.split("|");
+				return `${stream}: ${crash.join("|")}`;
+			}),
+		),
+	];
 	return row(
 		"replay",
 		"replay",
-		`${r.streams.length} streams at ${r.chunkings.length} chunkings through each release: ${streams.length === 0 ? "every state is equal across the versions" : `${streams.length} streams differ (${streams.join(", ")})`}; the key matrix differs in ${r.key_differences.length} of ${r.key_cells} cells; the pinned side equals 76's committed candidate in ${m.equal} of ${m.compared} runs.`,
+		`${r.streams.length} streams at ${r.chunkings.length} chunkings through each release: ${streams.length === 0 ? "every run ends the same way across the versions" : `${streams.length} streams differ (${streams.join(", ")})`}${crashes.length > 0 ? `; ${crashes.length} runs crash the same way in both releases (${crashed.join("; ")})` : ""}; the key matrix differs in ${r.key_differences.length} of ${r.key_cells} cells; the pinned side equals 76's committed candidate in ${m.equal} of ${m.compared} runs.`,
 		{
 			differing_streams: streams,
 			difference_kinds: kinds,
 			differences: r.differences.length,
+			crashes_in_both: crashes,
 			key_differences: r.key_differences.length,
 			pinned_matches_committed: `${m.equal}/${m.compared}`,
 		},
@@ -465,7 +523,7 @@ export function rehearsalRows(rec: Rehearsal): Row[] {
 			row(
 				`known-${k.id}`,
 				"known-difference",
-				`${k.id} (stream ${k.stream}) is ${k.closed_by_pair ? "closed" : "not closed"} by the pair: the stream's state is ${k.versions_equal ? "equal" : "different"} across the two releases, and the pinned side ${k.pinned_matches_committed ? "equals" : "differs from"} 76's committed candidate.`,
+				`${k.id} (stream ${k.stream}) is ${k.closed_by_pair ? "closed" : "not closed"} by the pair: the stream ends ${k.versions_equal ? "the same way" : "differently"} in the two releases, and the pinned side ${k.pinned_matches_committed ? "equals" : "differs from"} 76's committed candidate.`,
 				{ ...k },
 			),
 		),

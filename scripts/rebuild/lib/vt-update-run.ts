@@ -28,6 +28,7 @@ import { compileDriver } from "./replay-build";
 import { CHUNKINGS, chunkOps, encodeOps } from "./replay-chunk";
 import { normalizeState, type State, stateDigest } from "./replay-compare";
 import { CONFIGS, EVENTS, encodeKeys, keyValues } from "./replay-keys";
+import { runDriver } from "./replay-run";
 import { STREAMS } from "./replay-streams";
 import {
 	PACKAGE_DIR,
@@ -250,7 +251,10 @@ export function runAttempt(
 export interface ReplaySide {
 	build_info: Record<string, unknown>;
 	digests: Record<string, Record<string, string | null>>;
+	/** The exit status, or 128 plus the signal number when a signal ended the driver (lib/replay-run.ts). */
 	exits: Record<string, Record<string, number>>;
+	/** For each run that did not exit 0: its signal or exit status and the library's panic line. */
+	crashes?: Record<string, Record<string, string>>;
 	keys: string[][];
 }
 
@@ -284,10 +288,13 @@ export function replayRelease(
 		for (const c of CHUNKINGS) {
 			const file = join(dir, `${s.name}-${c.name}.yrp`);
 			writeFileSync(file, encodeOps(s.cols, s.rows, chunkOps(s, c)));
-			const r = run(driver.binary, ["screen", file], { cwd: dir });
-			(side.exits[s.name] as Record<string, number>)[c.name] = r.status ?? -1;
-			if (r.status !== 0) {
+			// A crash is that run's result; the rehearsal goes on (lib/replay-run.ts).
+			const r = runDriver(driver.binary, file);
+			(side.exits[s.name] as Record<string, number>)[c.name] = r.exit;
+			if (r.crash !== null) {
 				(side.digests[s.name] as Record<string, string | null>)[c.name] = null;
+				side.crashes ??= {};
+				side.crashes[s.name] = { ...side.crashes[s.name], [c.name]: r.crash };
 				continue;
 			}
 			const state = normalizeState(r.stdout);

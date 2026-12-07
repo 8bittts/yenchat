@@ -19,6 +19,7 @@
 		"colorsAndAttributesReachTheBitmap",
 		"concurrentUseFromManyThreads",
 		"curlyUnderlineMovesUpAndDown",
+		"cursorBlinkingIsSet",
 		"cursorComesFromTheRenderState",
 		"descriptorStaysOpenWhileTheReaderIsInItsHandler",
 		"dottedAndDashedUnderlinesHaveGaps",
@@ -35,13 +36,16 @@
 		"focusReportedOnlyInMode1004",
 		"forceClosingAFloodingPaneThenDroppingIt",
 		"frameSizeResizesTheGrid",
+		"graphemeClusteringIsSet",
 		"holdKeepsThePreviousFrame",
 		"holdTimesOut",
+		"hostSettingsTurnBothModesOff",
 		"interruptFromTheKeyboardReachesTheForegroundJob",
 		"keyDownReachesThePty",
 		"limitsAreSetExplicitly",
 		"linkedLibraryIsThePinnedRelease",
 		"markedTextStaysInTheViewUntilCommitted",
+		"modesSurviveAFullReset",
 		"mouseSgrPress",
 		"mouseUntrackedSendsNothing",
 		"negativeControlBypassingTheQueueRaces",
@@ -57,6 +61,7 @@
 		"negativeControlSearchTickOnTheQueueIsCaught",
 		"negativeControlSkippedReapplyLosesOptionAsAlt",
 		"negativeControlUncachedDrawerShapesEveryRow",
+		"noThemeKeepsTheLibraryDefaults",
 		"nothingIsReadBeforeTheReaderStarts",
 		"offQueueCallIsRefused",
 		"optionAsAltOffSendsText",
@@ -87,6 +92,7 @@
 		"teardownReapsTheChild",
 		"temporaryFileMediumFollowsConfiguration",
 		"tertiaryDeviceAttributesDifferFromReference",
+		"themeColorsAnswer",
 		"typedLineRuns",
 		"unchangedImageIsNotCopiedAgain",
 		"unchangedRowsAreNotShapedAgain",
@@ -94,6 +100,7 @@
 		"underlineCursorIsAThinBottomEdge",
 		"unfocusedCursorIsAHollowBlock",
 		"unmarkTextDropsTheMarkedText",
+		"unnamedPaletteEntriesKeepTheDefault",
 		"unsafePasteNeedsConfirmation",
 		"viewportScrollsThroughHistory",
 		"wideAndCombiningCellsComeFromTheLibrary",
@@ -138,6 +145,13 @@
 			"id": "VTC-dd63f6986ebf",
 			"pinned_matches_committed": true,
 			"stream": "kitty-storage-limit",
+			"versions_equal": true
+		},
+		{
+			"closed_by_pair": false,
+			"id": "VTC-9f5ca91112c9",
+			"pinned_matches_committed": true,
+			"stream": "reflow-grapheme-pages",
 			"versions_equal": true
 		}
 	],
@@ -191,14 +205,580 @@
 			"random-3",
 			"random-4"
 		],
-		"differences": [],
-		"differing_states": {},
+		"differences": [
+			{
+				"chunking": "whole",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "byte",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "fixed-2",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "fixed-3",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "fixed-7",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "fixed-64",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "random-1",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "random-2",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "random-3",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			},
+			{
+				"chunking": "random-4",
+				"kind": "reply-missing",
+				"stream": "kitty-drag-source",
+				"where": "reply byte 0"
+			}
+		],
+		"differing_states": {
+			"kitty-drag-source": {
+				"from": {
+					"colors": [
+						"r-4",
+						"r-4",
+						"r-4"
+					],
+					"cursor": [
+						13,
+						0,
+						0,
+						1
+					],
+					"events": [],
+					"ground": 1,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 0,
+					"modes": {
+						"4": 0,
+						"20": 0,
+						"?1": 0,
+						"?1000": 0,
+						"?1002": 0,
+						"?1003": 0,
+						"?1004": 0,
+						"?1005": 0,
+						"?1006": 0,
+						"?1007": 1,
+						"?1015": 0,
+						"?1016": 0,
+						"?1035": 1,
+						"?1036": 1,
+						"?1039": 0,
+						"?1047": 0,
+						"?1048": 0,
+						"?1049": 0,
+						"?12": 0,
+						"?2004": 0,
+						"?2026": 0,
+						"?2027": 0,
+						"?2031": 0,
+						"?2048": 0,
+						"?25": 1,
+						"?3": 0,
+						"?45": 0,
+						"?47": 0,
+						"?5": 0,
+						"?6": 0,
+						"?66": 0,
+						"?69": 0,
+						"?7": 1,
+						"?9": 0
+					},
+					"mouse_tracking": 0,
+					"palette": {},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": null,
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "1b5d37323b743d453a6d3d303b455045524d3a64726167206f7574206973206e6f7420737570706f727465642062792074686973207465726d696e616c1b5c1b5d37323b743d453a6d3d303b455045524d3a64726167206f7574206973206e6f7420737570706f727465642062792074686973207465726d696e616c1b5c1b5d37323b743d453a6d3d303b455045524d3a64726167206f7574206973206e6f7420737570706f727465642062792074686973207465726d696e616c1b5c1b5d37323b743d453a6d3d303b455045524d3a64726167206f7574206973206e6f7420737570706f727465642062792074686973207465726d696e616c1b5c1b5d37323b743d711b5c1b5d37323b743d713a693d333107",
+					"rows": [
+						{
+							"c": [
+								[
+									0,
+									"b",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"o",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									5,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									6,
+									" ",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									7,
+									" ",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									8,
+									"a",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									9,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									10,
+									"t",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									11,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									12,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 0,
+					"scrollback": 0,
+					"size": [
+						20,
+						6
+					],
+					"title": ""
+				},
+				"to": {
+					"colors": [
+						"r-4",
+						"r-4",
+						"r-4"
+					],
+					"cursor": [
+						13,
+						0,
+						0,
+						1
+					],
+					"events": [],
+					"ground": 1,
+					"kitty": {
+						"images": [],
+						"placements": []
+					},
+					"kitty_keyboard": 0,
+					"modes": {
+						"4": 0,
+						"20": 0,
+						"?1": 0,
+						"?1000": 0,
+						"?1002": 0,
+						"?1003": 0,
+						"?1004": 0,
+						"?1005": 0,
+						"?1006": 0,
+						"?1007": 1,
+						"?1015": 0,
+						"?1016": 0,
+						"?1035": 1,
+						"?1036": 1,
+						"?1039": 0,
+						"?1047": 0,
+						"?1048": 0,
+						"?1049": 0,
+						"?12": 0,
+						"?2004": 0,
+						"?2026": 0,
+						"?2027": 0,
+						"?2031": 0,
+						"?2048": 0,
+						"?25": 1,
+						"?3": 0,
+						"?45": 0,
+						"?47": 0,
+						"?5": 0,
+						"?6": 0,
+						"?66": 0,
+						"?69": 0,
+						"?7": 1,
+						"?9": 0
+					},
+					"mouse_tracking": 0,
+					"palette": {},
+					"palette_default_sha256": "7ab99c26ef84631a0a9182ec69243e1cc7e8b1f1c480c12ba761b70c490459aa",
+					"pen": null,
+					"processing_error": 0,
+					"pwd": "",
+					"replies": "",
+					"rows": [
+						{
+							"c": [
+								[
+									0,
+									"b",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									1,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									2,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									3,
+									"o",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									4,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									5,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									6,
+									" ",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									7,
+									" ",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									8,
+									"a",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									9,
+									"f",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									10,
+									"t",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									11,
+									"e",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								],
+								[
+									12,
+									"r",
+									0,
+									null,
+									null,
+									0,
+									0,
+									null
+								]
+							],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						},
+						{
+							"c": [],
+							"f": [
+								0,
+								0,
+								0
+							]
+						}
+					],
+					"screen": 0,
+					"scrollback": 0,
+					"size": [
+						20,
+						6
+					],
+					"title": ""
+				}
+			}
+		},
 		"driver_sha256": "b9b8dcfe21337e35b1fb85a8ae07af26be6181f10b949d502ab3c5cf1ef86740",
 		"key_cells": 672,
 		"key_differences": [],
 		"pinned_matches_committed_candidate": {
-			"compared": 370,
-			"equal": 370,
+			"compared": 390,
+			"equal": 390,
 			"unequal": []
 		},
 		"streams": [
@@ -230,6 +810,8 @@
 			"semantic-prompt",
 			"reset",
 			"in-band-resize",
+			"reflow-grapheme-pages",
+			"kitty-drag-source",
 			"final-state",
 			"modes-left-set",
 			"zmx-plain",
@@ -267,12 +849,13 @@
 						"yen-vt/Sources/YenVT/KeyMap.swift": "sha256:163521ec6faade445c8dcbf4fc4a9891a2c1c89911fe2921a2659ece868e4d16",
 						"yen-vt/Sources/YenVT/Library.swift": "sha256:570454cfc0a0d9dc8fccc4ce3fc562cf2fa343e460a9a4a0aef4dec114941adb",
 						"yen-vt/Sources/YenVT/PTYProcess.swift": "sha256:d167a13a3502397e708618c194e42b4d1210b8edd56f2d7458826822fab1610d",
-						"yen-vt/Sources/YenVT/Pane.swift": "sha256:2ed1efc3addca300610a395aa2bf30d05e62c42026e6a9e1087623165f6fd73c",
+						"yen-vt/Sources/YenVT/Pane.swift": "sha256:758c2cb519cdcff89001ce5d334ea2beb2527e923d872f66cd1bf1768363d0fe",
 						"yen-vt/Sources/YenVT/PaneView.swift": "sha256:7bd9ee4525914a014918e9ee78c61aba613c7fa3b681c4ce34c24f03d00dc217",
 						"yen-vt/Sources/YenVT/RenderPipeline.swift": "sha256:3c3857dfc816cf65a12f716534313b27878ff2bc12ee407ace5444594daca1b8",
 						"yen-vt/Sources/YenVT/Result.swift": "sha256:67883a53b11bc2b50fc43ffc6f71ea3034101b81273d93fcdf44f6aaed8363aa",
 						"yen-vt/Sources/YenVT/Search.swift": "sha256:53ec3c20146c356e413322dc6fda63106238e69b621203084cf7339fee5b77e2",
 						"yen-vt/Sources/YenVT/TerminalCore.swift": "sha256:c97a5e69e279a4b479b759bbbcfabbf9c937d10dd715f529f7b8588b227364b7",
+						"yen-vt/Sources/YenVT/Theme.swift": "sha256:deac9c634ca1763736b1f9769afe96439c8a407ad888de4e3baae6e7b215d588",
 						"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h": "sha256:5f276dee0546466e311e6b17c80bd22a4a46e6108ee5c0e5e0321f51325491ba",
 						"yen-vt/Sources/YenVTPTY/yen_vt_pty.c": "sha256:69771012996c896cf8fd7b788f7f07ee723e88194b0432e4dc2c152c207c0018",
 						"yen-vt/Tests/YenVTTestSupport/include/yen_vt_test_support.h": "sha256:4f95bbf05765b5e84f894e4b2f1da2c2550bc80dc640d2c2ef714d70ae02eac1",
@@ -289,7 +872,8 @@
 						"yen-vt/Tests/YenVTTests/RenderTests.swift": "sha256:00289d90338c0a86192aab0f7588936c3a8ded39edcf3e10260b1dffb925bb5f",
 						"yen-vt/Tests/YenVTTests/ReplyTests.swift": "sha256:cb7858252c5df1a0a7ff129dfb38a07dee80f039709dc4349f6be81959df5005",
 						"yen-vt/Tests/YenVTTests/ScrollSearchTests.swift": "sha256:29097722528ef0c6109a587703cdd1e1312c72cf8d5979d390296f7806a22b02",
-						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:d69c791343cd849f7ff0eafcc99630cf55d1c078ce3b6064e183aaa149f5b121",
+						"yen-vt/Tests/YenVTTests/StartupTests.swift": "sha256:c794d151e3cd7461fc2c9005ecdd65742ec519b15bd602a5189b50dcbbaf6a0c",
+						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:44233cd134478ae38932371040fd94aaf17c7d763ebe56d4e328005981ef92d1",
 						"yen-vt/Tests/YenVTTests/TeardownTests.swift": "sha256:19f7c56c5fe3028b3736e45fccf46171ff11287eb0b2016f64174a7112afec9e",
 						"yen-vt/Tests/YenVTTests/ThreadingTests.swift": "sha256:d102142030a057640ae351bf7a5cd834ae05f76c7a39dec90262dfca0d0fa72d",
 						"yen-vt/Tests/YenVTTests/ViewTests.swift": "sha256:43f708b16f65aea43cea7faf6e021e4ab7fe944fef7d7027814b7c8aa19b9b3d",
@@ -395,6 +979,11 @@
 						{
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "cursorBlinkingIsSet"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "cursorComesFromTheRenderState"
 						},
 						{
@@ -470,12 +1059,22 @@
 						{
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "graphemeClusteringIsSet"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "holdKeepsThePreviousFrame"
 						},
 						{
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "holdTimesOut"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "hostSettingsTurnBothModesOff"
 						},
 						{
 							"cause": "second-pin",
@@ -501,6 +1100,11 @@
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "markedTextStaysInTheViewUntilCommitted"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "modesSurviveAFullReset"
 						},
 						{
 							"cause": "second-pin",
@@ -566,6 +1170,11 @@
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "negativeControlUncachedDrawerShapesEveryRow"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "noThemeKeepsTheLibraryDefaults"
 						},
 						{
 							"cause": "second-pin",
@@ -715,6 +1324,11 @@
 						{
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "themeColorsAnswer"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "typedLineRuns"
 						},
 						{
@@ -746,6 +1360,11 @@
 							"cause": "second-pin",
 							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
 							"test": "unmarkTextDropsTheMarkedText"
+						},
+						{
+							"cause": "second-pin",
+							"reason": "VTLibrary.pinnedVersion in yen-vt/Sources/YenVT/Library.swift still names the old release, so checkCompatibility() throws before a pane starts",
+							"test": "unnamedPaletteEntriesKeepTheDefault"
 						},
 						{
 							"cause": "second-pin",
@@ -795,6 +1414,7 @@
 							"colorsAndAttributesReachTheBitmap": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"concurrentUseFromManyThreads": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"curlyUnderlineMovesUpAndDown": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"cursorBlinkingIsSet": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"cursorComesFromTheRenderState": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"dottedAndDashedUnderlinesHaveGaps": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"doubleClickSelectsWord": "Caught error: headers are 1.0.1, the package pins 1.0.2",
@@ -810,13 +1430,16 @@
 							"focusReportedOnlyInMode1004": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"forceClosingAFloodingPaneThenDroppingIt": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"frameSizeResizesTheGrid": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"graphemeClusteringIsSet": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"holdKeepsThePreviousFrame": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"holdTimesOut": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"hostSettingsTurnBothModesOff": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"interruptFromTheKeyboardReachesTheForegroundJob": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"keyDownReachesThePty": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"limitsAreSetExplicitly": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"linkedLibraryIsThePinnedRelease": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"markedTextStaysInTheViewUntilCommitted": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"modesSurviveAFullReset": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"mouseSgrPress": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"mouseUntrackedSendsNothing": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"negativeControlCallbackWritingToItsTerminalIsCaught": "Caught error: headers are 1.0.1, the package pins 1.0.2",
@@ -830,6 +1453,7 @@
 							"negativeControlSearchTickOnTheQueueIsCaught": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"negativeControlSkippedReapplyLosesOptionAsAlt": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"negativeControlUncachedDrawerShapesEveryRow": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"noThemeKeepsTheLibraryDefaults": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"offQueueCallIsRefused": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"optionAsAltOffSendsText": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"optionAsAltSendsEscapePrefix": "Caught error: headers are 1.0.1, the package pins 1.0.2",
@@ -859,6 +1483,7 @@
 							"teardownReapsTheChild": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"temporaryFileMediumFollowsConfiguration": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"tertiaryDeviceAttributesDifferFromReference": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"themeColorsAnswer": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"typedLineRuns": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"unchangedImageIsNotCopiedAgain": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"unchangedRowsAreNotShapedAgain": "Caught error: headers are 1.0.1, the package pins 1.0.2",
@@ -866,6 +1491,7 @@
 							"underlineCursorIsAThinBottomEdge": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"unfocusedCursorIsAHollowBlock": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"unmarkTextDropsTheMarkedText": "Caught error: headers are 1.0.1, the package pins 1.0.2",
+							"unnamedPaletteEntriesKeepTheDefault": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"unsafePasteNeedsConfirmation": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"viewportScrollsThroughHistory": "Caught error: headers are 1.0.1, the package pins 1.0.2",
 							"wideAndCombiningCellsComeFromTheLibrary": "Caught error: headers are 1.0.1, the package pins 1.0.2",
@@ -892,6 +1518,7 @@
 							"colorsAndAttributesReachTheBitmap": "failed",
 							"concurrentUseFromManyThreads": "failed",
 							"curlyUnderlineMovesUpAndDown": "failed",
+							"cursorBlinkingIsSet": "failed",
 							"cursorComesFromTheRenderState": "failed",
 							"descriptorStaysOpenWhileTheReaderIsInItsHandler": "passed",
 							"dottedAndDashedUnderlinesHaveGaps": "failed",
@@ -908,13 +1535,16 @@
 							"focusReportedOnlyInMode1004": "failed",
 							"forceClosingAFloodingPaneThenDroppingIt": "failed",
 							"frameSizeResizesTheGrid": "failed",
+							"graphemeClusteringIsSet": "failed",
 							"holdKeepsThePreviousFrame": "failed",
 							"holdTimesOut": "failed",
+							"hostSettingsTurnBothModesOff": "failed",
 							"interruptFromTheKeyboardReachesTheForegroundJob": "failed",
 							"keyDownReachesThePty": "failed",
 							"limitsAreSetExplicitly": "failed",
 							"linkedLibraryIsThePinnedRelease": "failed",
 							"markedTextStaysInTheViewUntilCommitted": "failed",
+							"modesSurviveAFullReset": "failed",
 							"mouseSgrPress": "failed",
 							"mouseUntrackedSendsNothing": "failed",
 							"negativeControlBypassingTheQueueRaces": "skipped",
@@ -930,6 +1560,7 @@
 							"negativeControlSearchTickOnTheQueueIsCaught": "failed",
 							"negativeControlSkippedReapplyLosesOptionAsAlt": "failed",
 							"negativeControlUncachedDrawerShapesEveryRow": "failed",
+							"noThemeKeepsTheLibraryDefaults": "failed",
 							"nothingIsReadBeforeTheReaderStarts": "passed",
 							"offQueueCallIsRefused": "failed",
 							"optionAsAltOffSendsText": "failed",
@@ -960,6 +1591,7 @@
 							"teardownReapsTheChild": "failed",
 							"temporaryFileMediumFollowsConfiguration": "failed",
 							"tertiaryDeviceAttributesDifferFromReference": "failed",
+							"themeColorsAnswer": "failed",
 							"typedLineRuns": "failed",
 							"unchangedImageIsNotCopiedAgain": "failed",
 							"unchangedRowsAreNotShapedAgain": "failed",
@@ -967,6 +1599,7 @@
 							"underlineCursorIsAThinBottomEdge": "failed",
 							"unfocusedCursorIsAHollowBlock": "failed",
 							"unmarkTextDropsTheMarkedText": "failed",
+							"unnamedPaletteEntriesKeepTheDefault": "failed",
 							"unsafePasteNeedsConfirmation": "failed",
 							"viewportScrollsThroughHistory": "failed",
 							"wideAndCombiningCellsComeFromTheLibrary": "failed",
@@ -974,7 +1607,7 @@
 							"xtversion": "failed"
 						},
 						"summary_passed": false,
-						"summary_total": 99
+						"summary_total": 106
 					}
 				},
 				{
@@ -1007,12 +1640,13 @@
 						"yen-vt/Sources/YenVT/KeyMap.swift": "sha256:163521ec6faade445c8dcbf4fc4a9891a2c1c89911fe2921a2659ece868e4d16",
 						"yen-vt/Sources/YenVT/Library.swift": "sha256:4b820229154da2f4cb33849806516432f4aa76303e0de306fc0e42e645701e48",
 						"yen-vt/Sources/YenVT/PTYProcess.swift": "sha256:d167a13a3502397e708618c194e42b4d1210b8edd56f2d7458826822fab1610d",
-						"yen-vt/Sources/YenVT/Pane.swift": "sha256:2ed1efc3addca300610a395aa2bf30d05e62c42026e6a9e1087623165f6fd73c",
+						"yen-vt/Sources/YenVT/Pane.swift": "sha256:758c2cb519cdcff89001ce5d334ea2beb2527e923d872f66cd1bf1768363d0fe",
 						"yen-vt/Sources/YenVT/PaneView.swift": "sha256:7bd9ee4525914a014918e9ee78c61aba613c7fa3b681c4ce34c24f03d00dc217",
 						"yen-vt/Sources/YenVT/RenderPipeline.swift": "sha256:3c3857dfc816cf65a12f716534313b27878ff2bc12ee407ace5444594daca1b8",
 						"yen-vt/Sources/YenVT/Result.swift": "sha256:67883a53b11bc2b50fc43ffc6f71ea3034101b81273d93fcdf44f6aaed8363aa",
 						"yen-vt/Sources/YenVT/Search.swift": "sha256:53ec3c20146c356e413322dc6fda63106238e69b621203084cf7339fee5b77e2",
 						"yen-vt/Sources/YenVT/TerminalCore.swift": "sha256:c97a5e69e279a4b479b759bbbcfabbf9c937d10dd715f529f7b8588b227364b7",
+						"yen-vt/Sources/YenVT/Theme.swift": "sha256:deac9c634ca1763736b1f9769afe96439c8a407ad888de4e3baae6e7b215d588",
 						"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h": "sha256:5f276dee0546466e311e6b17c80bd22a4a46e6108ee5c0e5e0321f51325491ba",
 						"yen-vt/Sources/YenVTPTY/yen_vt_pty.c": "sha256:69771012996c896cf8fd7b788f7f07ee723e88194b0432e4dc2c152c207c0018",
 						"yen-vt/Tests/YenVTTestSupport/include/yen_vt_test_support.h": "sha256:4f95bbf05765b5e84f894e4b2f1da2c2550bc80dc640d2c2ef714d70ae02eac1",
@@ -1029,7 +1663,8 @@
 						"yen-vt/Tests/YenVTTests/RenderTests.swift": "sha256:00289d90338c0a86192aab0f7588936c3a8ded39edcf3e10260b1dffb925bb5f",
 						"yen-vt/Tests/YenVTTests/ReplyTests.swift": "sha256:cb7858252c5df1a0a7ff129dfb38a07dee80f039709dc4349f6be81959df5005",
 						"yen-vt/Tests/YenVTTests/ScrollSearchTests.swift": "sha256:29097722528ef0c6109a587703cdd1e1312c72cf8d5979d390296f7806a22b02",
-						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:d69c791343cd849f7ff0eafcc99630cf55d1c078ce3b6064e183aaa149f5b121",
+						"yen-vt/Tests/YenVTTests/StartupTests.swift": "sha256:c794d151e3cd7461fc2c9005ecdd65742ec519b15bd602a5189b50dcbbaf6a0c",
+						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:44233cd134478ae38932371040fd94aaf17c7d763ebe56d4e328005981ef92d1",
 						"yen-vt/Tests/YenVTTests/TeardownTests.swift": "sha256:19f7c56c5fe3028b3736e45fccf46171ff11287eb0b2016f64174a7112afec9e",
 						"yen-vt/Tests/YenVTTests/ThreadingTests.swift": "sha256:d102142030a057640ae351bf7a5cd834ae05f76c7a39dec90262dfca0d0fa72d",
 						"yen-vt/Tests/YenVTTests/ViewTests.swift": "sha256:43f708b16f65aea43cea7faf6e021e4ab7fe944fef7d7027814b7c8aa19b9b3d",
@@ -1060,6 +1695,7 @@
 							"colorsAndAttributesReachTheBitmap": "passed",
 							"concurrentUseFromManyThreads": "passed",
 							"curlyUnderlineMovesUpAndDown": "passed",
+							"cursorBlinkingIsSet": "passed",
 							"cursorComesFromTheRenderState": "passed",
 							"descriptorStaysOpenWhileTheReaderIsInItsHandler": "passed",
 							"dottedAndDashedUnderlinesHaveGaps": "passed",
@@ -1076,13 +1712,16 @@
 							"focusReportedOnlyInMode1004": "passed",
 							"forceClosingAFloodingPaneThenDroppingIt": "passed",
 							"frameSizeResizesTheGrid": "passed",
+							"graphemeClusteringIsSet": "passed",
 							"holdKeepsThePreviousFrame": "passed",
 							"holdTimesOut": "passed",
+							"hostSettingsTurnBothModesOff": "passed",
 							"interruptFromTheKeyboardReachesTheForegroundJob": "passed",
 							"keyDownReachesThePty": "passed",
 							"limitsAreSetExplicitly": "passed",
 							"linkedLibraryIsThePinnedRelease": "passed",
 							"markedTextStaysInTheViewUntilCommitted": "passed",
+							"modesSurviveAFullReset": "passed",
 							"mouseSgrPress": "passed",
 							"mouseUntrackedSendsNothing": "passed",
 							"negativeControlBypassingTheQueueRaces": "skipped",
@@ -1098,6 +1737,7 @@
 							"negativeControlSearchTickOnTheQueueIsCaught": "passed",
 							"negativeControlSkippedReapplyLosesOptionAsAlt": "passed",
 							"negativeControlUncachedDrawerShapesEveryRow": "passed",
+							"noThemeKeepsTheLibraryDefaults": "passed",
 							"nothingIsReadBeforeTheReaderStarts": "passed",
 							"offQueueCallIsRefused": "passed",
 							"optionAsAltOffSendsText": "passed",
@@ -1128,6 +1768,7 @@
 							"teardownReapsTheChild": "passed",
 							"temporaryFileMediumFollowsConfiguration": "passed",
 							"tertiaryDeviceAttributesDifferFromReference": "passed",
+							"themeColorsAnswer": "passed",
 							"typedLineRuns": "passed",
 							"unchangedImageIsNotCopiedAgain": "passed",
 							"unchangedRowsAreNotShapedAgain": "passed",
@@ -1135,6 +1776,7 @@
 							"underlineCursorIsAThinBottomEdge": "passed",
 							"unfocusedCursorIsAHollowBlock": "passed",
 							"unmarkTextDropsTheMarkedText": "passed",
+							"unnamedPaletteEntriesKeepTheDefault": "passed",
 							"unsafePasteNeedsConfirmation": "passed",
 							"viewportScrollsThroughHistory": "passed",
 							"wideAndCombiningCellsComeFromTheLibrary": "passed",
@@ -1142,7 +1784,7 @@
 							"xtversion": "passed"
 						},
 						"summary_passed": true,
-						"summary_total": 99
+						"summary_total": 106
 					}
 				}
 			],
@@ -2670,6 +3312,20 @@
 					"tmux_control_mode": 0,
 					"version": "1.0.1"
 				},
+				"crashes": {
+					"reflow-grapheme-pages": {
+						"byte": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-2": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-3": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-64": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-7": "SIGTRAP: panic: unexpected copy row failure",
+						"random-1": "SIGTRAP: panic: unexpected copy row failure",
+						"random-2": "SIGTRAP: panic: unexpected copy row failure",
+						"random-3": "SIGTRAP: panic: unexpected copy row failure",
+						"random-4": "SIGTRAP: panic: unexpected copy row failure",
+						"whole": "SIGTRAP: panic: unexpected copy row failure"
+					}
+				},
 				"digests": {
 					"alternate-screen": {
 						"byte": "5dd8f30e9f03fe78b8fa6316abc47e8b6cd82ff11f813a517e09bb27fcdc6019",
@@ -2802,6 +3458,18 @@
 						"random-3": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b",
 						"random-4": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b",
 						"whole": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b"
+					},
+					"kitty-drag-source": {
+						"byte": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"fixed-2": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"fixed-3": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"fixed-64": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"fixed-7": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"random-1": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"random-2": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"random-3": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"random-4": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70",
+						"whole": "7f3e0b6f2f9f76537e147bd30c92e2b88a8dc518a906b5da1f653313b0ba1d70"
 					},
 					"kitty-first-chunk-limit": {
 						"byte": "3a620087d20dfa40b0e672644070e0010d9bd6f7d2e5ebb14b45b40ab776ac99",
@@ -2946,6 +3614,18 @@
 						"random-3": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71",
 						"random-4": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71",
 						"whole": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71"
+					},
+					"reflow-grapheme-pages": {
+						"byte": null,
+						"fixed-2": null,
+						"fixed-3": null,
+						"fixed-64": null,
+						"fixed-7": null,
+						"random-1": null,
+						"random-2": null,
+						"random-3": null,
+						"random-4": null,
+						"whole": null
 					},
 					"reset": {
 						"byte": "8d99fafcee5d36918f14533c6972153b59e2f6678ef68371d0188763ce41315b",
@@ -3249,6 +3929,18 @@
 						"random-4": 0,
 						"whole": 0
 					},
+					"kitty-drag-source": {
+						"byte": 0,
+						"fixed-2": 0,
+						"fixed-3": 0,
+						"fixed-64": 0,
+						"fixed-7": 0,
+						"random-1": 0,
+						"random-2": 0,
+						"random-3": 0,
+						"random-4": 0,
+						"whole": 0
+					},
 					"kitty-first-chunk-limit": {
 						"byte": 0,
 						"fixed-2": 0,
@@ -3392,6 +4084,18 @@
 						"random-3": 0,
 						"random-4": 0,
 						"whole": 0
+					},
+					"reflow-grapheme-pages": {
+						"byte": 133,
+						"fixed-2": 133,
+						"fixed-3": 133,
+						"fixed-64": 133,
+						"fixed-7": 133,
+						"random-1": 133,
+						"random-2": 133,
+						"random-3": 133,
+						"random-4": 133,
+						"whole": 133
 					},
 					"reset": {
 						"byte": 0,
@@ -4322,12 +5026,13 @@
 						"yen-vt/Sources/YenVT/KeyMap.swift": "sha256:163521ec6faade445c8dcbf4fc4a9891a2c1c89911fe2921a2659ece868e4d16",
 						"yen-vt/Sources/YenVT/Library.swift": "sha256:570454cfc0a0d9dc8fccc4ce3fc562cf2fa343e460a9a4a0aef4dec114941adb",
 						"yen-vt/Sources/YenVT/PTYProcess.swift": "sha256:d167a13a3502397e708618c194e42b4d1210b8edd56f2d7458826822fab1610d",
-						"yen-vt/Sources/YenVT/Pane.swift": "sha256:2ed1efc3addca300610a395aa2bf30d05e62c42026e6a9e1087623165f6fd73c",
+						"yen-vt/Sources/YenVT/Pane.swift": "sha256:758c2cb519cdcff89001ce5d334ea2beb2527e923d872f66cd1bf1768363d0fe",
 						"yen-vt/Sources/YenVT/PaneView.swift": "sha256:7bd9ee4525914a014918e9ee78c61aba613c7fa3b681c4ce34c24f03d00dc217",
 						"yen-vt/Sources/YenVT/RenderPipeline.swift": "sha256:3c3857dfc816cf65a12f716534313b27878ff2bc12ee407ace5444594daca1b8",
 						"yen-vt/Sources/YenVT/Result.swift": "sha256:67883a53b11bc2b50fc43ffc6f71ea3034101b81273d93fcdf44f6aaed8363aa",
 						"yen-vt/Sources/YenVT/Search.swift": "sha256:53ec3c20146c356e413322dc6fda63106238e69b621203084cf7339fee5b77e2",
 						"yen-vt/Sources/YenVT/TerminalCore.swift": "sha256:c97a5e69e279a4b479b759bbbcfabbf9c937d10dd715f529f7b8588b227364b7",
+						"yen-vt/Sources/YenVT/Theme.swift": "sha256:deac9c634ca1763736b1f9769afe96439c8a407ad888de4e3baae6e7b215d588",
 						"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h": "sha256:5f276dee0546466e311e6b17c80bd22a4a46e6108ee5c0e5e0321f51325491ba",
 						"yen-vt/Sources/YenVTPTY/yen_vt_pty.c": "sha256:69771012996c896cf8fd7b788f7f07ee723e88194b0432e4dc2c152c207c0018",
 						"yen-vt/Tests/YenVTTestSupport/include/yen_vt_test_support.h": "sha256:4f95bbf05765b5e84f894e4b2f1da2c2550bc80dc640d2c2ef714d70ae02eac1",
@@ -4344,7 +5049,8 @@
 						"yen-vt/Tests/YenVTTests/RenderTests.swift": "sha256:00289d90338c0a86192aab0f7588936c3a8ded39edcf3e10260b1dffb925bb5f",
 						"yen-vt/Tests/YenVTTests/ReplyTests.swift": "sha256:cb7858252c5df1a0a7ff129dfb38a07dee80f039709dc4349f6be81959df5005",
 						"yen-vt/Tests/YenVTTests/ScrollSearchTests.swift": "sha256:29097722528ef0c6109a587703cdd1e1312c72cf8d5979d390296f7806a22b02",
-						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:d69c791343cd849f7ff0eafcc99630cf55d1c078ce3b6064e183aaa149f5b121",
+						"yen-vt/Tests/YenVTTests/StartupTests.swift": "sha256:c794d151e3cd7461fc2c9005ecdd65742ec519b15bd602a5189b50dcbbaf6a0c",
+						"yen-vt/Tests/YenVTTests/Support.swift": "sha256:44233cd134478ae38932371040fd94aaf17c7d763ebe56d4e328005981ef92d1",
 						"yen-vt/Tests/YenVTTests/TeardownTests.swift": "sha256:19f7c56c5fe3028b3736e45fccf46171ff11287eb0b2016f64174a7112afec9e",
 						"yen-vt/Tests/YenVTTests/ThreadingTests.swift": "sha256:d102142030a057640ae351bf7a5cd834ae05f76c7a39dec90262dfca0d0fa72d",
 						"yen-vt/Tests/YenVTTests/ViewTests.swift": "sha256:43f708b16f65aea43cea7faf6e021e4ab7fe944fef7d7027814b7c8aa19b9b3d",
@@ -4375,6 +5081,7 @@
 							"colorsAndAttributesReachTheBitmap": "passed",
 							"concurrentUseFromManyThreads": "passed",
 							"curlyUnderlineMovesUpAndDown": "passed",
+							"cursorBlinkingIsSet": "passed",
 							"cursorComesFromTheRenderState": "passed",
 							"descriptorStaysOpenWhileTheReaderIsInItsHandler": "passed",
 							"dottedAndDashedUnderlinesHaveGaps": "passed",
@@ -4391,13 +5098,16 @@
 							"focusReportedOnlyInMode1004": "passed",
 							"forceClosingAFloodingPaneThenDroppingIt": "passed",
 							"frameSizeResizesTheGrid": "passed",
+							"graphemeClusteringIsSet": "passed",
 							"holdKeepsThePreviousFrame": "passed",
 							"holdTimesOut": "passed",
+							"hostSettingsTurnBothModesOff": "passed",
 							"interruptFromTheKeyboardReachesTheForegroundJob": "passed",
 							"keyDownReachesThePty": "passed",
 							"limitsAreSetExplicitly": "passed",
 							"linkedLibraryIsThePinnedRelease": "passed",
 							"markedTextStaysInTheViewUntilCommitted": "passed",
+							"modesSurviveAFullReset": "passed",
 							"mouseSgrPress": "passed",
 							"mouseUntrackedSendsNothing": "passed",
 							"negativeControlBypassingTheQueueRaces": "skipped",
@@ -4413,6 +5123,7 @@
 							"negativeControlSearchTickOnTheQueueIsCaught": "passed",
 							"negativeControlSkippedReapplyLosesOptionAsAlt": "passed",
 							"negativeControlUncachedDrawerShapesEveryRow": "passed",
+							"noThemeKeepsTheLibraryDefaults": "passed",
 							"nothingIsReadBeforeTheReaderStarts": "passed",
 							"offQueueCallIsRefused": "passed",
 							"optionAsAltOffSendsText": "passed",
@@ -4443,6 +5154,7 @@
 							"teardownReapsTheChild": "passed",
 							"temporaryFileMediumFollowsConfiguration": "passed",
 							"tertiaryDeviceAttributesDifferFromReference": "passed",
+							"themeColorsAnswer": "passed",
 							"typedLineRuns": "passed",
 							"unchangedImageIsNotCopiedAgain": "passed",
 							"unchangedRowsAreNotShapedAgain": "passed",
@@ -4450,6 +5162,7 @@
 							"underlineCursorIsAThinBottomEdge": "passed",
 							"unfocusedCursorIsAHollowBlock": "passed",
 							"unmarkTextDropsTheMarkedText": "passed",
+							"unnamedPaletteEntriesKeepTheDefault": "passed",
 							"unsafePasteNeedsConfirmation": "passed",
 							"viewportScrollsThroughHistory": "passed",
 							"wideAndCombiningCellsComeFromTheLibrary": "passed",
@@ -4457,7 +5170,7 @@
 							"xtversion": "passed"
 						},
 						"summary_passed": true,
-						"summary_total": 99
+						"summary_total": 106
 					}
 				}
 			],
@@ -5985,6 +6698,20 @@
 					"tmux_control_mode": 0,
 					"version": "1.0.2"
 				},
+				"crashes": {
+					"reflow-grapheme-pages": {
+						"byte": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-2": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-3": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-64": "SIGTRAP: panic: unexpected copy row failure",
+						"fixed-7": "SIGTRAP: panic: unexpected copy row failure",
+						"random-1": "SIGTRAP: panic: unexpected copy row failure",
+						"random-2": "SIGTRAP: panic: unexpected copy row failure",
+						"random-3": "SIGTRAP: panic: unexpected copy row failure",
+						"random-4": "SIGTRAP: panic: unexpected copy row failure",
+						"whole": "SIGTRAP: panic: unexpected copy row failure"
+					}
+				},
 				"digests": {
 					"alternate-screen": {
 						"byte": "5dd8f30e9f03fe78b8fa6316abc47e8b6cd82ff11f813a517e09bb27fcdc6019",
@@ -6117,6 +6844,18 @@
 						"random-3": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b",
 						"random-4": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b",
 						"whole": "e918f98abf96989148c0e92b685fb3f39dd6818586af1f245cc41d9f5b39c56b"
+					},
+					"kitty-drag-source": {
+						"byte": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"fixed-2": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"fixed-3": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"fixed-64": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"fixed-7": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"random-1": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"random-2": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"random-3": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"random-4": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a",
+						"whole": "cd2eae250f4f82bf39cde650186b7c9252fe6bfe30f3f6e895e6c5fcc212a25a"
 					},
 					"kitty-first-chunk-limit": {
 						"byte": "3a620087d20dfa40b0e672644070e0010d9bd6f7d2e5ebb14b45b40ab776ac99",
@@ -6261,6 +7000,18 @@
 						"random-3": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71",
 						"random-4": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71",
 						"whole": "7160d018b8d3c4386a6fcb90f7e36b8c972d6923d4dcab11d34a94a034e84b71"
+					},
+					"reflow-grapheme-pages": {
+						"byte": null,
+						"fixed-2": null,
+						"fixed-3": null,
+						"fixed-64": null,
+						"fixed-7": null,
+						"random-1": null,
+						"random-2": null,
+						"random-3": null,
+						"random-4": null,
+						"whole": null
 					},
 					"reset": {
 						"byte": "8d99fafcee5d36918f14533c6972153b59e2f6678ef68371d0188763ce41315b",
@@ -6564,6 +7315,18 @@
 						"random-4": 0,
 						"whole": 0
 					},
+					"kitty-drag-source": {
+						"byte": 0,
+						"fixed-2": 0,
+						"fixed-3": 0,
+						"fixed-64": 0,
+						"fixed-7": 0,
+						"random-1": 0,
+						"random-2": 0,
+						"random-3": 0,
+						"random-4": 0,
+						"whole": 0
+					},
 					"kitty-first-chunk-limit": {
 						"byte": 0,
 						"fixed-2": 0,
@@ -6707,6 +7470,18 @@
 						"random-3": 0,
 						"random-4": 0,
 						"whole": 0
+					},
+					"reflow-grapheme-pages": {
+						"byte": 133,
+						"fixed-2": 133,
+						"fixed-3": 133,
+						"fixed-64": 133,
+						"fixed-7": 133,
+						"random-1": 133,
+						"random-2": 133,
+						"random-3": 133,
+						"random-4": 133,
+						"whole": 133
 					},
 					"reset": {
 						"byte": 0,
@@ -7634,12 +8409,13 @@
 		"yen-vt/Sources/YenVT/KeyMap.swift": "sha256:163521ec6faade445c8dcbf4fc4a9891a2c1c89911fe2921a2659ece868e4d16",
 		"yen-vt/Sources/YenVT/Library.swift": "sha256:570454cfc0a0d9dc8fccc4ce3fc562cf2fa343e460a9a4a0aef4dec114941adb",
 		"yen-vt/Sources/YenVT/PTYProcess.swift": "sha256:d167a13a3502397e708618c194e42b4d1210b8edd56f2d7458826822fab1610d",
-		"yen-vt/Sources/YenVT/Pane.swift": "sha256:2ed1efc3addca300610a395aa2bf30d05e62c42026e6a9e1087623165f6fd73c",
+		"yen-vt/Sources/YenVT/Pane.swift": "sha256:758c2cb519cdcff89001ce5d334ea2beb2527e923d872f66cd1bf1768363d0fe",
 		"yen-vt/Sources/YenVT/PaneView.swift": "sha256:7bd9ee4525914a014918e9ee78c61aba613c7fa3b681c4ce34c24f03d00dc217",
 		"yen-vt/Sources/YenVT/RenderPipeline.swift": "sha256:3c3857dfc816cf65a12f716534313b27878ff2bc12ee407ace5444594daca1b8",
 		"yen-vt/Sources/YenVT/Result.swift": "sha256:67883a53b11bc2b50fc43ffc6f71ea3034101b81273d93fcdf44f6aaed8363aa",
 		"yen-vt/Sources/YenVT/Search.swift": "sha256:53ec3c20146c356e413322dc6fda63106238e69b621203084cf7339fee5b77e2",
 		"yen-vt/Sources/YenVT/TerminalCore.swift": "sha256:c97a5e69e279a4b479b759bbbcfabbf9c937d10dd715f529f7b8588b227364b7",
+		"yen-vt/Sources/YenVT/Theme.swift": "sha256:deac9c634ca1763736b1f9769afe96439c8a407ad888de4e3baae6e7b215d588",
 		"yen-vt/Sources/YenVTPTY/include/yen_vt_pty.h": "sha256:5f276dee0546466e311e6b17c80bd22a4a46e6108ee5c0e5e0321f51325491ba",
 		"yen-vt/Sources/YenVTPTY/yen_vt_pty.c": "sha256:69771012996c896cf8fd7b788f7f07ee723e88194b0432e4dc2c152c207c0018",
 		"yen-vt/Tests/YenVTTestSupport/include/yen_vt_test_support.h": "sha256:4f95bbf05765b5e84f894e4b2f1da2c2550bc80dc640d2c2ef714d70ae02eac1",
@@ -7656,7 +8432,8 @@
 		"yen-vt/Tests/YenVTTests/RenderTests.swift": "sha256:00289d90338c0a86192aab0f7588936c3a8ded39edcf3e10260b1dffb925bb5f",
 		"yen-vt/Tests/YenVTTests/ReplyTests.swift": "sha256:cb7858252c5df1a0a7ff129dfb38a07dee80f039709dc4349f6be81959df5005",
 		"yen-vt/Tests/YenVTTests/ScrollSearchTests.swift": "sha256:29097722528ef0c6109a587703cdd1e1312c72cf8d5979d390296f7806a22b02",
-		"yen-vt/Tests/YenVTTests/Support.swift": "sha256:d69c791343cd849f7ff0eafcc99630cf55d1c078ce3b6064e183aaa149f5b121",
+		"yen-vt/Tests/YenVTTests/StartupTests.swift": "sha256:c794d151e3cd7461fc2c9005ecdd65742ec519b15bd602a5189b50dcbbaf6a0c",
+		"yen-vt/Tests/YenVTTests/Support.swift": "sha256:44233cd134478ae38932371040fd94aaf17c7d763ebe56d4e328005981ef92d1",
 		"yen-vt/Tests/YenVTTests/TeardownTests.swift": "sha256:19f7c56c5fe3028b3736e45fccf46171ff11287eb0b2016f64174a7112afec9e",
 		"yen-vt/Tests/YenVTTests/ThreadingTests.swift": "sha256:d102142030a057640ae351bf7a5cd834ae05f76c7a39dec90262dfca0d0fa72d",
 		"yen-vt/Tests/YenVTTests/ViewTests.swift": "sha256:43f708b16f65aea43cea7faf6e021e4ab7fe944fef7d7027814b7c8aa19b9b3d",
