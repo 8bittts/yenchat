@@ -434,7 +434,7 @@ describe("UI samples", () => {
 		new Map([
 			["front_before", "com.apple.finder"],
 			["front_after", "none"],
-			["front_ws_before", "com.apple.finder"],
+			["front_ws_before", "com.apple.loginwindow"],
 			["front_ws_after", "com.yenchat.yen"],
 			["front_apps_before", "6"],
 			["ax_prompt_windows", "1"],
@@ -519,7 +519,7 @@ describe("UI samples", () => {
 		expect(uiFactsOf(good())).toEqual({
 			front_before: "com.apple.finder",
 			front_after: "none",
-			front_ws_before: "com.apple.finder",
+			front_ws_before: "com.apple.loginwindow",
 			front_ws_after: "com.yenchat.yen",
 			front_apps_before: 6,
 			ax_prompt_windows: 1,
