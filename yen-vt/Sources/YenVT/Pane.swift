@@ -84,7 +84,7 @@ public final class Pane: @unchecked Sendable {
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
         input.reapplyOptionAsAlt = testSwitches.reapplyOptionAsAlt
         // The pty does not exist yet, so the write callback reaches it through
-        // a box filled in below, before any byte is parsed.
+        // a box filled in below, before the reader starts.
         let writer = PTYWriterBox()
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
@@ -93,6 +93,7 @@ public final class Pane: @unchecked Sendable {
         switches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
             try installEffects(t, context: effects, switches: switches)
+            core.own(callbackContext: effects)
             try configureImages(t, tempDirectory: c.kittyTempDirectory)
         }
         let core = core
@@ -110,6 +111,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        process.startReading()
     }
 
     deinit {

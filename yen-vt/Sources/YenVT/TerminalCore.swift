@@ -53,6 +53,10 @@ final class TerminalCore: @unchecked Sendable {
     // Owned by `queue`.
     private let handle: GhosttyTerminal
     private(set) var geometry: Geometry
+    /// What the terminal's USERDATA points at. A pty reader that is still
+    /// handing the terminal bytes keeps the terminal alive past its pane, and
+    /// the callbacks read this object then, so the terminal owns it.
+    private var callbackContext: AnyObject?
 
     init(geometry: Geometry, scrollback: ScrollbackLimits, label: String) throws {
         queue = DispatchQueue(label: "yen-vt.terminal.\(label)")
@@ -76,6 +80,11 @@ final class TerminalCore: @unchecked Sendable {
     }
 
     var isOnQueue: Bool { DispatchQueue.getSpecific(key: key) != nil }
+
+    /// Keep `context` alive until the terminal is freed.
+    func own(callbackContext context: AnyObject) {
+        perform { _ in callbackContext = context }
+    }
 
     /// Run `body` on the terminal queue, synchronously. Re-entrant: on the
     /// queue already, it runs inline.

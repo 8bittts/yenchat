@@ -31,14 +31,49 @@ public struct LaunchSpec: Sendable, Equatable {
     }
 }
 
+/// The pty master descriptor. Every use goes through `use`, and `close` runs
+/// once, so nothing touches the number after it is closed, when the kernel
+/// may already have given it to another pane.
+private final class Descriptor: @unchecked Sendable {
+    let number: Int32
+    private let lock = NSLock()
+    private var open = true
+
+    init(_ number: Int32) {
+        self.number = number
+    }
+
+    /// Run `body` on the descriptor while it is open; nil once it is closed.
+    func use<R>(_ body: (Int32) -> R) -> R? {
+        lock.lock()
+        defer { lock.unlock() }
+        return open ? body(number) : nil
+    }
+
+    func close() {
+        lock.lock()
+        let wasOpen = open
+        open = false
+        lock.unlock()
+        if wasOpen { Darwin.close(number) }
+    }
+}
+
 final class PTYProcess: @unchecked Sendable {
     /// The largest chunk the reader hands to the parser before it waits.
     static let chunkSize = 64 * 1024
 
     let pid: pid_t
-    private let master: Int32
+    private let descriptor: Descriptor
     private let readQueue: DispatchQueue
     private let writeQueue: DispatchQueue
+    /// Entered for each dispatch source on the descriptor and left in that
+    /// source's cancel handler. The descriptor closes only when the group is
+    /// empty: closed earlier, a handler that is still running could use a
+    /// number the kernel has given to another pane (dispatch_source_create(3)).
+    private let sources = DispatchGroup()
+    private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
+    private let onEnd: @Sendable () -> Void
     private var readSource: DispatchSourceRead?
     private var exitSource: DispatchSourceProcess?
     // Owned by writeQueue.
@@ -50,9 +85,10 @@ final class PTYProcess: @unchecked Sendable {
     private var closed = false
     private var bytesRead = 0
 
-    /// Start the child. `onOutput` runs on the read queue and must consume the
-    /// bytes before it returns; the reader reads nothing more until it does,
-    /// which is the backpressure. `onExit` runs once with the wait status.
+    /// Start the child. Nothing is read until `startReading()`. `onOutput`
+    /// runs on the read queue and must consume the bytes before it returns;
+    /// the reader reads nothing more until it does, which is the
+    /// backpressure. `onExit` runs once with the wait status.
     init(spec: LaunchSpec, geometry: Geometry, label: String,
          onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
          onEnd: @escaping @Sendable () -> Void,
@@ -74,16 +110,27 @@ final class PTYProcess: @unchecked Sendable {
         guard child > 0 else { throw VTError.host("forkpty failed: errno \(-child)") }
         guard fd >= 0 else { throw VTError.host("forkpty returned no master descriptor") }
         pid = child
-        master = fd
+        descriptor = Descriptor(fd)
+        self.onOutput = onOutput
+        self.onEnd = onEnd
         startExitWatch(onExit)
-        startReader(onOutput, onEnd)
     }
 
     deinit {
-        readSource?.cancel()
         exitSource?.cancel()
-        writeSource?.cancel()
+        // A pane always terminates first; this covers a process dropped
+        // without it. Nothing else can reach the sources by now.
+        guard !closed else { return }
+        readSource?.cancel()
+        if let source = writeSource {
+            source.cancel()
+            if writeSuspended { source.resume() }
+        }
+        closeWhenSourcesFinish()
     }
+
+    /// Whether the pty descriptor is still open.
+    var descriptorIsOpen: Bool { descriptor.use { _ in true } ?? false }
 
     var totalBytesRead: Int {
         lock.lock()
@@ -99,24 +146,35 @@ final class PTYProcess: @unchecked Sendable {
 
     // MARK: Reading
 
-    private func startReader(_ onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
-                             _ onEnd: @escaping @Sendable () -> Void) {
-        let source = DispatchSource.makeReadSource(fileDescriptor: master, queue: readQueue)
+    /// Begin handing output to `onOutput`. The owner calls this once, after
+    /// it has wired everything a reply needs: a child can ask a question in
+    /// its first bytes.
+    func startReading() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard readSource == nil, !closed else { return }
+        let source = DispatchSource.makeReadSource(fileDescriptor: descriptor.number, queue: readQueue)
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: Self.chunkSize, alignment: 1)
-        source.setEventHandler { [weak self, master] in
-            let n = read(master, buffer.baseAddress, buffer.count)
+        source.setEventHandler { [weak self, descriptor, onOutput] in
+            // A closed descriptor reads as the end of the output.
+            let (n, code) = descriptor.use { fd -> (Int, Int32) in
+                let n = read(fd, buffer.baseAddress, buffer.count)
+                return (n, errno)
+            } ?? (0, 0)
             if n > 0 {
                 self?.countRead(n)
                 onOutput(UnsafeRawBufferPointer(rebasing: buffer[0..<n]))
                 return
             }
-            if n < 0 && (errno == EAGAIN || errno == EINTR) { return }
+            if n < 0 && (code == EAGAIN || code == EINTR) { return }
             // EOF, or EIO once the child side is gone.
             source.cancel()
         }
-        source.setCancelHandler {
+        sources.enter()
+        source.setCancelHandler { [sources, onEnd] in
             buffer.deallocate()
             onEnd()
+            sources.leave()
         }
         readSource = source
         source.resume()
@@ -162,13 +220,16 @@ final class PTYProcess: @unchecked Sendable {
                 pending.removeAll()
                 return
             }
-            let n = pending.withUnsafeBytes { Darwin.write(master, $0.baseAddress, $0.count) }
+            let (n, code) = descriptor.use { fd -> (Int, Int32) in
+                let n = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+                return (n, errno)
+            } ?? (0, 0)
             if n > 0 {
                 pending.removeFirst(n)
                 continue
             }
-            if n < 0 && errno == EINTR { continue }
-            if n < 0 && errno == EAGAIN {
+            if n < 0 && code == EINTR { continue }
+            if n < 0 && code == EAGAIN {
                 waitWritable()
                 return
             }
@@ -179,7 +240,7 @@ final class PTYProcess: @unchecked Sendable {
 
     private func waitWritable() {
         if writeSource == nil {
-            let source = DispatchSource.makeWriteSource(fileDescriptor: master, queue: writeQueue)
+            let source = DispatchSource.makeWriteSource(fileDescriptor: descriptor.number, queue: writeQueue)
             source.setEventHandler { [weak self] in
                 guard let self else { return }
                 if !writeSuspended {
@@ -188,6 +249,8 @@ final class PTYProcess: @unchecked Sendable {
                 }
                 flush()
             }
+            sources.enter()
+            source.setCancelHandler { [sources] in sources.leave() }
             writeSource = source
         }
         if writeSuspended {
@@ -200,10 +263,11 @@ final class PTYProcess: @unchecked Sendable {
 
     func resize(_ g: Geometry) throws {
         guard !isClosed else { return }
-        if yen_vt_pty_resize(master, g.cols, g.rows, UInt16(clamping: g.widthPixels),
-                             UInt16(clamping: g.heightPixels)) != 0 {
-            throw VTError.host("TIOCSWINSZ failed: errno \(errno)")
+        let code = descriptor.use { fd -> Int32 in
+            yen_vt_pty_resize(fd, g.cols, g.rows, UInt16(clamping: g.widthPixels),
+                              UInt16(clamping: g.heightPixels)) == 0 ? 0 : errno
         }
+        if let code, code != 0 { throw VTError.host("TIOCSWINSZ failed: errno \(code)") }
     }
 
     /// Signal the child this pane started, and nothing else.
@@ -215,7 +279,7 @@ final class PTYProcess: @unchecked Sendable {
     /// The pty's foreground process group, which the reference reads for
     /// process queries.
     var foregroundProcessGroup: pid_t {
-        isClosed ? -1 : yen_vt_pty_foreground(master)
+        isClosed ? -1 : descriptor.use { yen_vt_pty_foreground($0) } ?? -1
     }
 
     private func startExitWatch(_ onExit: @escaping @Sendable (ProcessExit) -> Void) {
@@ -247,23 +311,36 @@ final class PTYProcess: @unchecked Sendable {
         return exitStatus
     }
 
+    /// Close the descriptor once every dispatch source on it has finished
+    /// cancelling. Call it after the sources are cancelled.
+    private func closeWhenSourcesFinish() {
+        let descriptor = descriptor
+        sources.notify(queue: readQueue) { descriptor.close() }
+    }
+
     /// Hang up the pty, which sends SIGHUP to the child's session, wait up to
-    /// `grace`, then SIGKILL the recorded pid and reap it.
+    /// `grace`, then SIGKILL the recorded pid and reap it. The hangup happens
+    /// when the reader has left its handler, so a reader that is held back
+    /// delays it and the child is killed at the end of the grace period.
     @discardableResult
     func terminate(grace: TimeInterval = 2) -> ProcessExit? {
         lock.lock()
         let wasClosed = closed
         closed = true
+        let reader = readSource
         lock.unlock()
         if !wasClosed {
-            readSource?.cancel()
+            reader?.cancel()
             writeQueue.sync {
+                // A cancelled source runs its cancel handler only when it is
+                // not suspended.
                 writeSource?.cancel()
                 if writeSuspended { writeSource?.resume() }
+                writeSuspended = false
                 writeSource = nil
                 pending.removeAll()
             }
-            Darwin.close(master)
+            closeWhenSourcesFinish()
         }
         let deadline = Date().addingTimeInterval(grace)
         while Date() < deadline {

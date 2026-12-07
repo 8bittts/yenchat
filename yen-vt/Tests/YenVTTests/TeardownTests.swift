@@ -14,7 +14,7 @@ struct TeardownTests {
     @Test func callbackContextLivesAsLongAsTheTerminal() throws {
         var pane: Pane? = try Fixture.pane(Fixture.command("sleep 10"))
         var core: TerminalCore? = pane?.core
-        weak var context = pane?.effects
+        weak let context = pane?.effects
         pane?.close(grace: 0)
         pane = nil
         #expect(context != nil)
@@ -39,6 +39,44 @@ struct TeardownTests {
         }
     }
 
+    // The pane wires the reply path before it starts the reader, so the
+    // process hands over nothing until it is told to.
+    @Test func nothingIsReadBeforeTheReaderStarts() throws {
+        let got = Tally()
+        let process = try PTYProcess(
+            spec: Fixture.command("print early; sleep 5"), geometry: Self.geometry, label: "test",
+            onOutput: { got.add($0.count) }, onEnd: {}, onExit: { _ in })
+        defer { process.terminate(grace: 0) }
+        usleep(400_000)
+        #expect(got.value == 0)
+        process.startReading()
+        #expect(waitUntil { got.value > 0 })
+    }
+
+    // dispatch_source_create(3): a monitored descriptor may be closed only
+    // after the source's cancel handler has run. While the reader is still
+    // inside its handler, the descriptor stays open.
+    @Test func descriptorStaysOpenWhileTheReaderIsInItsHandler() throws {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let calls = Tally()
+        let process = try PTYProcess(
+            spec: Fixture.command("print hold; sleep 5"), geometry: Self.geometry, label: "test",
+            onOutput: { _ in
+                guard calls.add(1) == 1 else { return }
+                entered.signal()
+                release.wait()
+            }, onEnd: {}, onExit: { _ in })
+        process.startReading()
+        #expect(entered.wait(timeout: .now() + 10) == .success)
+        process.terminate(grace: 0)
+        #expect(process.descriptorIsOpen)
+        release.signal()
+        #expect(waitUntil { !process.descriptorIsOpen })
+    }
+
+    static let geometry = Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16)
+
     /// Negative control for the runner's strict-libdispatch runs: close a
     /// descriptor that a read source still monitors. With LIBDISPATCH_STRICT
     /// set, libdispatch traps on it. The runner requires that trap, so a
@@ -57,4 +95,19 @@ struct TeardownTests {
         source.cancel()
         close(fds[1])
     }
+}
+
+private final class Tally: @unchecked Sendable {
+    private let lock = NSLock()
+    private var total = 0
+
+    @discardableResult
+    func add(_ n: Int) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        total += n
+        return total
+    }
+
+    var value: Int { add(0) }
 }
