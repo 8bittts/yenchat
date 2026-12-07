@@ -153,6 +153,30 @@ describe("the owner doc and the plan", () => {
 			`computes \`undecided\` from ${c.rows} \`PFE\` rows, with ${c.by_state.met} met, ${c.by_state["not-met"]} not met and ${c.by_state.pending} pending`,
 		);
 	});
+
+	test("name the met adapter operations and the adapter counts of the committed rows", () => {
+		const adp = committed(ROWS_FILE)
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as ExitRow)
+			.filter((r) => r.input.startsWith("ADP-"));
+		const met = adp
+			.filter((r) => r.state === "met")
+			.map((r) => `\`${r.input}\``);
+		const count = (value: string) =>
+			adp.filter((r) => r.value === value).length;
+		const doc = committed("_docs/16-rebuild.md");
+		expect(met.length).toBeGreaterThan(1);
+		expect(doc).toContain(
+			`the ${met.length} \`provided\` \`ADP\` operations whose named tests passed (${met.slice(0, -1).join(", ")} and ${met.at(-1)})`,
+		);
+		expect(doc).toContain(
+			`| \`ADP\` | ${adp.length - met.length} of ${adp.length} | An agent |`,
+		);
+		expect(doc).toContain(
+			`${count("partial")} are partial and ${count("not-provided")} are not provided`,
+		);
+	});
 });
 
 describe("the outcome", () => {

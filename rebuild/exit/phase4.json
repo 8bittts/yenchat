@@ -7,9 +7,9 @@
 				"pending": 52
 			},
 			"coverage": {
-				"met": 82,
+				"met": 77,
 				"not-met": 0,
-				"pending": 133
+				"pending": 138
 			},
 			"maintenance": {
 				"met": 3,
@@ -18,12 +18,12 @@
 			}
 		},
 		"by_state": {
-			"met": 85,
+			"met": 80,
 			"not-met": 0,
-			"pending": 187
+			"pending": 192
 		},
 		"by_who": {
-			"agent": 167,
+			"agent": 172,
 			"operator": 13,
 			"person": 7
 		},
@@ -122,6 +122,7 @@
 				"PFE-coverage.ADP-events.pointer",
 				"PFE-coverage.ADP-events.process",
 				"PFE-coverage.ADP-events.render",
+				"PFE-coverage.ADP-events.search",
 				"PFE-coverage.ADP-events.state",
 				"PFE-coverage.ADP-events.terminal",
 				"PFE-coverage.ADP-events.window",
@@ -137,6 +138,8 @@
 				"PFE-coverage.ADP-input.binding-terminal",
 				"PFE-coverage.ADP-input.binding-window",
 				"PFE-coverage.ADP-input.ime",
+				"PFE-coverage.ADP-input.mouse",
+				"PFE-coverage.ADP-input.selection-read",
 				"PFE-coverage.ADP-input.text",
 				"PFE-coverage.ADP-lifecycle.app",
 				"PFE-coverage.ADP-lifecycle.cli",
@@ -147,8 +150,10 @@
 				"PFE-coverage.ADP-process.query",
 				"PFE-coverage.ADP-render.blur",
 				"PFE-coverage.ADP-render.font-query",
+				"PFE-coverage.ADP-render.geometry",
 				"PFE-coverage.ADP-render.inspector",
 				"PFE-coverage.ADP-render.visibility",
+				"PFE-coverage.ADP-surface.create",
 				"PFE-coverage.ADP-surface.split",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-QUIT-TIMER",
 				"PFE-coverage.ADP-unused.action-tag.GHOSTTY-ACTION-RENDER",
@@ -269,7 +274,7 @@
 		}
 	],
 	"inputs_sha256": {
-		"adapter_coverage": "ed93abf3cb5ff9bdb50c5d5c4f9285522db785e37b7668340b4265ab410e3300",
+		"adapter_coverage": "bc168cf19fccf40f80f75eab4ba4efa781c6f42cea0ae28a3ed428f8a18306be",
 		"app_query_replies": "4fbe6ca9d65125ba7b9230e05e66812fdc95661bb1c39bb8cc3692b18f524176",
 		"budgets": "2c69ff15902031f33da3fa53accd5b401dafd6a0089c4d43e4481018a925030d",
 		"capability_assignments": "358e1ad6eeb4d22444e60685f31ffe72750b77045798429e0a88139af01568ba",

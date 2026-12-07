@@ -523,6 +523,12 @@ export const PAN_STATES: PanState[] = [
 
 export interface AdapterCoverage {
 	adp: string;
+	/**
+	 * `provided` only when the package gives the host every part of the
+	 * operation the direct design needs; `partial` when a part is missing or
+	 * untested, and the note says which. A part the direct design does not
+	 * need is named in the note of a provided operation.
+	 */
 	coverage: "provided" | "partial";
 	symbols: string[];
 	/**
@@ -584,10 +590,10 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 	},
 	{
 		adp: "ADP-events.search",
-		coverage: "provided",
+		coverage: "partial",
 		symbols: ["SearchResult", "search"],
 		checks: ["findsMatchesInScrollback", "searchTicksOffTheQueueAndFeedsOnIt"],
-		note: "",
+		note: "The match count and the selected match's text; no index of the selected match.",
 	},
 	{
 		adp: "ADP-events.terminal",
@@ -627,11 +633,11 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 			"encoderFollowsTerminalModes",
 			"interruptFromTheKeyboardReachesTheForegroundJob",
 		],
-		note: "",
+		note: "No layout-change call: each key event carries the text AppKit produced for it.",
 	},
 	{
 		adp: "ADP-input.mouse",
-		coverage: "provided",
+		coverage: "partial",
 		symbols: ["MouseInput", "selectionGesture"],
 		checks: [
 			"mouseSgrPress",
@@ -639,18 +645,18 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 			"doubleClickSelectsWord",
 			"dragSelectsCells",
 		],
-		note: "",
+		note: "Buttons, motion and selection gestures; no scroll or pressure event.",
 	},
 	{
 		adp: "ADP-input.selection-read",
-		coverage: "provided",
-		symbols: ["selectionText", "screenText"],
+		coverage: "partial",
+		symbols: ["selectionText", "screenText", "selectionGesture"],
 		checks: [
-			"environmentIsExactlyWhatThePaneGives",
+			"doubleClickSelectsWord",
+			"dragSelectsCells",
 			"outputEndsAfterExit",
-			"childEnvironmentIdentity",
 		],
-		note: "",
+		note: "The selection and the whole screen; no read of another range, and no test of a deep press.",
 	},
 	{
 		adp: "ADP-input.text",
@@ -686,24 +692,20 @@ export const ADAPTER_COVERAGE: AdapterCoverage[] = [
 	},
 	{
 		adp: "ADP-render.geometry",
-		coverage: "provided",
+		coverage: "partial",
 		symbols: ["resize", "geometry"],
-		checks: [
-			"resizeReachesTheChild",
-			"frameSizeResizesTheGrid",
-			"candidateWindowSitsAtTheCursor",
-		],
-		note: "",
+		checks: ["resizeReachesTheChild", "frameSizeResizesTheGrid"],
+		note: "The grid and cell size; no test draws at a backing scale other than 1, and no display identifier is taken.",
 	},
 	{
 		adp: "ADP-surface.create",
-		coverage: "provided",
+		coverage: "partial",
 		symbols: ["Pane", "PaneConfiguration"],
 		checks: [
 			"sharedDrawerDrawsEachPanesOwnImage",
 			"negativeControlDefaultLimitKeepsLittle",
 		],
-		note: "",
+		note: "A pane from a configuration; no inheritance of font size and working directory from a parent pane.",
 	},
 	{
 		adp: "ADP-surface.free",

@@ -1826,8 +1826,12 @@ It also fails when the record's library archive digest is not the one `yen-vt/vt
 It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
 A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
 `95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
+An `ADP` operation is `provided` only when the package gives the host every part of the operation that the direct design needs.
+An operation with a missing or untested part is `partial`, and a part the direct design does not need is named in the note of a `provided` operation.
 Each `ADP` operation the package provides or partly provides names its tests in `ADAPTER_COVERAGE` (`scripts/rebuild/lib/vt-pane-ledger.ts`): the `yen-vt` tests that call or read one of its symbols and assert on the result.
 `95-vt-pane-ledger.ts` fails when a named test is not a `@Test` function in `yen-vt/Tests`, when that function's source, without its comments, names none of the operation's symbols, when the test is not in the run record's `passed_tests` or is in its `skipped_tests`, and when a run of the record failed or skipped a test outside `skipped_tests`.
+A function whose source holds another `@Test` does not count as a test function, because a brace in a string makes its source run into the next test.
+The rule proves that a passed test names a symbol; that the test asserts on the operation's result is a reading of the test source, and `ADAPTER_COVERAGE` records that reading.
 `rebuild/vt-pane/adapter-coverage.json` carries each operation's `checks` and `evidence`: `executed` only for a `provided` operation with at least one check that passes every rule, and `source-inspected` for every other operation, so a `partial` operation never reads `executed` and its note says what is missing.
 The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
 
@@ -2229,12 +2233,12 @@ The zmx experiment and replay records, the zmx option rows and the `VTC` rows ha
 
 ### Outcome
 
-The outcome is `undecided`: of 272 rows, 85 are met, none is not met, and 187 are pending.
+The outcome is `undecided`: of 272 rows, 80 are met, none is not met, and 192 are pending.
 No row is `not-met`, so no input shows the direct route failing; the pending rows below hold the decision.
 
 | Rows | Pending | Who | What closes them |
 |------|---------|-----|------------------|
-| `ADP` | 90 of 98 | An agent | `ADP-config.color-scheme` and `ADP-events.terminal` have a public `yen-vt` symbol and no test whose source names it, 10 are partial and 78 are not provided; `yen-vt` or the host that adopts it provides each operation with a test the ledger names |
+| `ADP` | 95 of 98 | An agent | `ADP-config.color-scheme` and `ADP-events.terminal` have a public `yen-vt` symbol and no test whose source names it, 15 are partial and 78 are not provided; `yen-vt` or the host that adopts it provides each operation with a test the ledger names |
 | `CAP` | 19 of 19 | An agent; a person for `CAP-accessibility` | Each recommended implementation built on the direct route and tested against the reference; the set's only status is `proposed`, and VoiceOver needs a person |
 | `VTP` | 10 of 38 | An agent for 5, a person for `VTP-input-3`, `VTP-pane-1`, `VTP-pane-5` and `VTP-pan-key-events`, the operator for `VTP-memory-search-2` | Configuration and keybindings are the host's; the font and cell drawing rows lack shaping across cells and ligatures; the window row's pane draws offscreen; paste, selection, typing and the input method path need a person in a shown window; the memory row needs `BUD-memory-after-workload` |
 | `VRO` | 5 of 8 | An agent | Frames, the host key matrix, synchronized-output redraw, password prompts and the app's stream handler, each in a running app that uses `yen-vt`, in the guest or as an operator step |
@@ -2244,7 +2248,7 @@ No row is `not-met`, so no input shows the direct route failing; the pending row
 | `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
 | Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
 
-The met rows: 28 `VTP` rows, the 8 `ADP` operations whose named tests passed, all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
+The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the 3 library-level `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
 
 ```bash
 bun scripts/rebuild/97-phase4-exit.ts --check

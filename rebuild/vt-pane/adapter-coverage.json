@@ -154,10 +154,10 @@
 				"findsMatchesInScrollback",
 				"searchTicksOffTheQueueAndFeedsOnIt"
 			],
-			"coverage": "provided",
-			"evidence": "executed",
+			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-events.search",
-			"note": null,
+			"note": "The match count and the selected match's text; no index of the selected match.",
 			"symbols": [
 				"SearchResult",
 				"search"
@@ -318,7 +318,7 @@
 			"coverage": "provided",
 			"evidence": "executed",
 			"id": "ADP-input.key",
-			"note": null,
+			"note": "No layout-change call: each key event carries the text AppKit produced for it.",
 			"symbols": [
 				"KeyInput",
 				"optionAsAlt",
@@ -332,10 +332,10 @@
 				"doubleClickSelectsWord",
 				"dragSelectsCells"
 			],
-			"coverage": "provided",
-			"evidence": "executed",
+			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-input.mouse",
-			"note": null,
+			"note": "Buttons, motion and selection gestures; no scroll or pressure event.",
 			"symbols": [
 				"MouseInput",
 				"selectionGesture"
@@ -343,17 +343,18 @@
 		},
 		{
 			"checks": [
-				"environmentIsExactlyWhatThePaneGives",
-				"outputEndsAfterExit",
-				"childEnvironmentIdentity"
+				"doubleClickSelectsWord",
+				"dragSelectsCells",
+				"outputEndsAfterExit"
 			],
-			"coverage": "provided",
-			"evidence": "executed",
+			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-input.selection-read",
-			"note": null,
+			"note": "The selection and the whole screen; no read of another range, and no test of a deep press.",
 			"symbols": [
 				"selectionText",
-				"screenText"
+				"screenText",
+				"selectionGesture"
 			]
 		},
 		{
@@ -461,13 +462,12 @@
 		{
 			"checks": [
 				"resizeReachesTheChild",
-				"frameSizeResizesTheGrid",
-				"candidateWindowSitsAtTheCursor"
+				"frameSizeResizesTheGrid"
 			],
-			"coverage": "provided",
-			"evidence": "executed",
+			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-render.geometry",
-			"note": null,
+			"note": "The grid and cell size; no test draws at a backing scale other than 1, and no display identifier is taken.",
 			"symbols": [
 				"resize",
 				"geometry"
@@ -494,10 +494,10 @@
 				"sharedDrawerDrawsEachPanesOwnImage",
 				"negativeControlDefaultLimitKeepsLittle"
 			],
-			"coverage": "provided",
-			"evidence": "executed",
+			"coverage": "partial",
+			"evidence": "source-inspected",
 			"id": "ADP-surface.create",
-			"note": null,
+			"note": "A pane from a configuration; no inheritance of font size and working directory from a parent pane.",
 			"symbols": [
 				"Pane",
 				"PaneConfiguration"
