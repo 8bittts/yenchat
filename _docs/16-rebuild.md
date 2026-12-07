@@ -1731,7 +1731,8 @@ The reference does not answer DA3 (`ESC [ = c`); the release always answers it o
 
 The reference creates each terminal with mode 2027 (grapheme clustering) set for the default `grapheme-width-method = unicode`, and DEC mode 12 (cursor blinking) set unless `cursor-style-blink` is false (`src/termio/Termio.zig`, `default_modes`).
 When the pane creates its terminal it sets mode 2027 as a reset default with `GHOSTTY_TERMINAL_OPT_MODE_DEFAULT`, so a full reset keeps it.
-The 1.0.2 library refuses a reset default for mode 12 (`GHOSTTY_INVALID_VALUE`) and derives the mode from the default cursor blink, so the pane sets `GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK`, which sets mode 12 at once and again on each full reset and each `CSI 0 q`, as the reference's unset `cursor-style-blink` blinks.
+The 1.0.2 library refuses a reset default for mode 12 (`GHOSTTY_INVALID_VALUE`) and derives the mode from the default cursor blink, so the pane sets `GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK`, which sets mode 12 at once and again on each full reset, as the reference's unset `cursor-style-blink` blinks.
+The engine source applies the same default on `CSI 0 q` (`src/terminal/Terminal.zig`, `setCursorStyle`); no pane test sends that sequence.
 `PaneConfiguration.graphemeClustering` and `cursorBlink` carry the host's two settings.
 `PaneConfiguration.theme` takes a `PaneTheme`: the default foreground, background and cursor color, and the palette entries the theme names, which replace those entries of the library's default palette.
 The pane passes them with `GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND`, `_BACKGROUND`, `_CURSOR` and `_PALETTE`, so OSC 10, 11, 12 and 4 answer with the theme; no theme keeps the library's defaults, which have no foreground, background or cursor color to report.
