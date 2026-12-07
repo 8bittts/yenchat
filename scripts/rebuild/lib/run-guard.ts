@@ -1,0 +1,161 @@
+// The run guards every harness run goes through (`_docs/16-rebuild.md` → Run
+// guards): `checkPlan` refuses a plan that shares a writer or reaches the
+// operator's state, `beforeRun` checks the plan and takes the write guard's
+// snapshots, and `afterRun` compares them and looks for leftovers. A run
+// cannot start without the session `beforeRun` returns, and a capture cannot
+// report without a passing `afterRun`.
+
+import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
+import {
+	type LeftoverReport,
+	leftovers,
+	type StartedPid,
+} from "./run-guard-leftover";
+import {
+	type PlanRequirements,
+	planProblems,
+	planRequirements,
+	type RunPlan,
+} from "./run-guard-plan";
+import { procInfo } from "./run-guard-proc";
+import {
+	afterWrites,
+	beforeWrites,
+	type CanaryClass,
+	defaultCanaryDirs,
+	quietWindow,
+	recordCanaryClasses,
+	recordOperatorRoots,
+	removeWatched,
+	type WriteReport,
+	type WriteState,
+} from "./run-guard-writes";
+
+export class RunGuardRefused extends Error {
+	constructor(readonly problems: string[]) {
+		super(`run guard refused: ${problems.join("; ")}`);
+	}
+}
+
+export interface PlanReport {
+	problems: string[];
+	backends: number;
+	ptys: number;
+	sockets: number;
+	provider_logs: number;
+}
+
+export function checkPlan(root: string, plan: RunPlan): PlanReport {
+	const needs: PlanRequirements = planRequirements(root, plan.host);
+	return {
+		problems: planProblems(plan, needs),
+		backends: plan.backends.length,
+		ptys: plan.backends.reduce((n, b) => n + b.ptys.length, 0),
+		sockets: plan.backends.reduce((n, b) => n + b.session_sockets.length, 0),
+		provider_logs: plan.backends.reduce(
+			(n, b) => n + b.provider_logs.length,
+			0,
+		),
+	};
+}
+
+export interface GuardSession {
+	token: string;
+	plan: RunPlan;
+	writes: WriteState;
+	harness_pid: number;
+	started: StartedPid[];
+}
+
+export interface BeforeOptions {
+	harnessPid: number;
+	/** Override the canary folders; tests aim them at temporary folders. */
+	canaryDirs?: Record<CanaryClass, string> | undefined;
+	/** Seconds the operator roots must stay unchanged before the run starts. */
+	quietSeconds?: number | undefined;
+}
+
+/** The control copy's path: a sibling of the fixture home, never inside it. */
+export function controlPath(fixtureHome: string, token: string): string {
+	return `${realpathSync(fixtureHome)}-control-${token}`;
+}
+
+/** Check the plan, then take the write guard's snapshots; refuses with every problem. */
+export function beforeRun(
+	root: string,
+	plan: RunPlan,
+	options: BeforeOptions,
+): GuardSession {
+	const report = checkPlan(root, plan);
+	if (report.problems.length > 0) throw new RunGuardRefused(report.problems);
+	const sharedMac = plan.host === "shared_mac";
+	const roots = recordOperatorRoots(root);
+	if (sharedMac && options.quietSeconds && options.quietSeconds > 0) {
+		const busy = quietWindow(plan.operator_home, roots, options.quietSeconds);
+		if (busy.length > 0)
+			throw new RunGuardRefused(
+				busy.map(
+					(r) => `operator root $HOME/${r} changed during the quiet window`,
+				),
+			);
+	}
+	recordCanaryClasses(root);
+	const token = randomBytes(8).toString("hex");
+	const first = plan.backends[0]?.fixture_home as string;
+	const writes = beforeWrites({
+		fixtures: plan.backends.map((b) => ({
+			home: b.fixture_home,
+			control: controlPath(b.fixture_home, token),
+		})),
+		token,
+		canaryDirs: options.canaryDirs ?? defaultCanaryDirs(first),
+		operatorHome: sharedMac ? plan.operator_home : null,
+		operatorRoots: roots,
+	});
+	return { token, plan, writes, harness_pid: options.harnessPid, started: [] };
+}
+
+/** Record a pid the run started, with its start time, for the leftover guard. */
+export function recordStarted(session: GuardSession, pid: number): void {
+	const info = procInfo(pid);
+	if (!info) throw new Error(`pid ${pid} is not running; nothing to record`);
+	session.started.push({ pid, start: info.start });
+}
+
+export interface AfterReport {
+	passed: boolean;
+	problems: string[];
+	writes: WriteReport;
+	leftovers: LeftoverReport;
+}
+
+/** Compare every snapshot, look for leftovers, then remove the control copies and canaries. */
+export function afterRun(session: GuardSession): AfterReport {
+	const writes = afterWrites(session.writes);
+	const left = leftovers({
+		bundles: session.plan.backends.map((b) => b.bundle),
+		fixtures: session.plan.backends.map((b) => b.fixture_home),
+		socketDirs: session.plan.backends.map((b) => b.fixture_home),
+		harnessPid: session.harness_pid,
+		started: session.started,
+		token: session.token,
+	});
+	removeWatched(session.writes);
+	const problems = [...writes.problems, ...left.problems];
+	return { passed: problems.length === 0, problems, writes, leftovers: left };
+}
+
+export function beforeReceipt(session: GuardSession): string {
+	const w = session.writes;
+	const controls = w.controls.reduce((n, c) => n + c.entries.length, 0);
+	return `RAN|run-guard|before backends=${session.plan.backends.length} control_entries=${controls} canaries=${w.canaries.length} operator_entries=${w.operator?.entries.length ?? 0} host=${session.plan.host}`;
+}
+
+export function afterReceipt(report: AfterReport): string {
+	return `RAN|run-guard|after control_entries=${report.writes.control_entries} canary_entries=${report.writes.canary_entries} operator_entries=${report.writes.operator_entries} processes=${report.leftovers.processes} problems=${report.problems.length}`;
+}
+
+export function planReceipt(report: PlanReport): string {
+	return `RAN|run-guard|check-plan backends=${report.backends} ptys=${report.ptys} sockets=${report.sockets} provider_logs=${report.provider_logs} problems=0`;
+}
