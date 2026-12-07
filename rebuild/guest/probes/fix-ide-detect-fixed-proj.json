@@ -5,8 +5,8 @@
 		"version": "1.313"
 	},
 	"boot": {
-		"kickstart": false,
-		"ready_seconds": 40,
+		"kickstart": true,
+		"ready_seconds": 123,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -14,20 +14,20 @@
 			"gui_session": "yes",
 			"locked": "no"
 		},
-		"start_exit": 0,
-		"start_seconds": 38
+		"start_exit": 1,
+		"start_seconds": 120
 	},
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 79,
-			"memory_free_percent": 68,
+			"disk_free_gib": 78,
+			"memory_free_percent": 53,
 			"pressure_level": 1
 		},
-		"stop_seconds": 9
+		"stop_seconds": 13
 	},
 	"cli": {
-		"archive_sha256": "4730df3bc9fb9a5a99ceed3bbec223e045bda6a64decb50b6bf84b1e79a23de8",
+		"archive_sha256": "5c8e8b4cd40e614756363cfe4c74175cdf5f0dca3d78663674d9468dd008c157",
 		"files": {
 			"bin/yen": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
 			"commands/core/agents": "22fe0825694006ac9976d57888f4109433c309c2421e28880192b3c43f41df5e",
@@ -55,7 +55,7 @@
 			"lib/ide/ast.sh": "bfd1664eee89a80b4199eaa82ddb7775525af2c89753c374531513a8fb4b3b84",
 			"lib/ide/benchmark.sh": "50fd4c004aba82cd8bffbe05f62b988d2173be9c447de4359ef8b661bd1a9d3c",
 			"lib/ide/bootstrap.sh": "17d323da489f9dceec0fd5e21b81f2cc13c56a3bf3873b0cbd7afa2d8980a79e",
-			"lib/ide/common.sh": "466b2510fda0024b5015ed4628b3d5624dcf692ea29ec56ead3f92b25ab20b2a",
+			"lib/ide/common.sh": "fc8341d039141d70a37d6e6135c3f78db0411b3cdeeb9a0784c54a41f4881143",
 			"lib/ide/debug-execution.sh": "1410cdd03a960f68a8209d65ee06418480b3f75d986788c8c95efdb48adfc805",
 			"lib/ide/debug-session-helper.py": "8186700d9b15e20f7c07751fa8b3f033ce360764b44b3c52bd989704e63b256d",
 			"lib/ide/debug-targets.sh": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
@@ -88,14 +88,14 @@
 			"lib/sessions-remote-watch.sh": "827f2dd6bbbdc9e9eadf75d0c88ec00548085014d26d9adc3f83b28d71da6049",
 			"lib/sessions-remote.sh": "7f0f00d4abf470cc1e03c968dd31cb97bf8cad422291224ee6026eb0ccf33f27"
 		},
-		"tree": "f5482ae683465e0244a9fccf9d3ff2b89cfa5410"
+		"tree": "58cb7b7cd4d8636fed5aee0843d50981102ddb5b"
 	},
 	"command": "mkdir -p \"$HOME/probe-project\" && : > \"$HOME/probe-project/package.json\" && cd \"$HOME/probe-project\" && \"/Users/Shared/yen-run/cli/yen-cli/bin/yen\" ide detect --cached --format env",
 	"evidence": "executed",
 	"generator": "scripts/rebuild/28-guest-run.ts --probe",
 	"host_before": {
 		"disk_free_gib": 78,
-		"memory_free_percent": 66,
+		"memory_free_percent": 61,
 		"pressure_level": 1
 	},
 	"id": "fix-ide-detect-fixed-proj",
@@ -125,7 +125,7 @@
 				"marker": "tools"
 			},
 			"name": "tools",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -138,6 +138,17 @@
 				"version": "1.313"
 			},
 			"name": "install",
+			"seconds": 10
+		},
+		{
+			"markers": {
+				"find_sha256": "c8eef47317cfceec58970ad5b523d022b31d0f180e33f45c90c04b1c4179bb06",
+				"git_sha256": "ed6f5284033aa2aae6a58427c25ba3ab119947b40365627b24e5d51a4b70a1cd",
+				"marker": "system-tools",
+				"shim_count": "78",
+				"shim_names": "DeRez,GetFileInfo,ResMerger,Rez,SetFile,SplitForks,ar,as,asa,bison,bm4,c++,c++filt,c89,c99,cc,clang,clang++,clangd,cmpdylib,codesign_allocate,cpp,ctags,ctf_insert,dsymutil,dwarfdump,dyld_info,flex,flex++,g++,gatherheaderdoc,gcc,gcov,git,git-receive-pack,git-shell,git-upload-archive,git-upload-pack,gm4,gnumake,gperf,hdxml2manxml,headerdoc2html,indent,install_name_tool,ld,lex,libtool,lipo,lldb,llvm-g++,llvm-gcc,lorder,m4,make,mig,nm,nmedit,objdump,otool,pagestuff,pip3,python3,ranlib,resolveLinks,rpcgen,segedit,size,sourcekit-lsp,strings,strip,swift,swiftc,unifdef,unifdefall,vtool,xml2man,yacc"
+			},
+			"name": "system-tools",
 			"seconds": 18
 		},
 		{
