@@ -57,6 +57,20 @@ export interface Exception {
 	cause: string;
 }
 
+/** A difference with no exception or no cause, and an exception that matches no difference. */
+export function exceptionFindings(
+	keys: string[],
+	exceptions: Exception[],
+): string[] {
+	const causes = new Map(exceptions.map((e) => [e.key, e.cause]));
+	const out: string[] = [];
+	for (const k of keys)
+		if (!causes.get(k)) out.push(`unexplained difference ${k}`);
+	for (const e of exceptions)
+		if (!keys.includes(e.key)) out.push(`stale exception ${e.key}`);
+	return out;
+}
+
 /** Snapshot the reference build of the generated tree. */
 export function referenceSnapshot(root: string): Reference {
 	const tree = join(root, REF_TREE);
@@ -224,10 +238,7 @@ export function ledger(root: string): Ledger {
 			)
 		: [];
 	const explained = new Map(exceptions.map((e) => [e.key, e.cause]));
-	for (const k of keys)
-		if (!explained.has(k)) findings.push(`unexplained difference ${k}`);
-	for (const e of exceptions)
-		if (!keys.includes(e.key)) findings.push(`stale exception ${e.key}`);
+	findings.push(...exceptionFindings(keys, exceptions));
 	for (const r of receipts)
 		for (const f of r.findings)
 			findings.push(

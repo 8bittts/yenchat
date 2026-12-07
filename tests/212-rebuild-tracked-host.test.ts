@@ -31,6 +31,7 @@ import {
 import { deviations } from "../scripts/rebuild/55-tracked-order";
 import {
 	comparisonKeys,
+	exceptionFindings,
 	LEDGER_FILE,
 	ledger,
 	REFERENCE_FILE,
@@ -235,6 +236,62 @@ describe("negative controls", () => {
 		expect(found[0]).toStartWith(`${patched.path}: derivation`);
 	});
 
+	test("a patched copy whose derivation reverses to another blob fails", () => {
+		const dir = fixture("reverse", [patched]);
+		const p = join(dir, patched.host as string);
+		writeFileSync(p, `${readFileSync(p, "utf8")}\n// one more line\n`);
+		expect(
+			agreementFindings({
+				root: dir,
+				plan: [patched],
+				retired: [],
+				tree: null,
+			}),
+		).toEqual([
+			`${patched.path}: derivation does not reverse to the pinned upstream blob`,
+		]);
+	});
+
+	test("a file admitted twice and a file with no admission row fail", () => {
+		const dir = fixture("rows", [inherited]);
+		expect(
+			agreementFindings({
+				root: dir,
+				plan: [inherited, inherited],
+				retired: [],
+				tree: null,
+			}),
+		).toEqual([`${inherited.path}: admitted 2 times`]);
+		const stray = `${INHERITED_DIR}/macos/Sources/Stray.swift`;
+		mkdirSync(dirname(join(dir, stray)), { recursive: true });
+		writeFileSync(join(dir, stray), "// no row\n");
+		expect(
+			agreementFindings({
+				root: dir,
+				plan: [inherited],
+				retired: [],
+				tree: null,
+			}),
+		).toEqual([`${stray}: file in the inherited folder with no admission row`]);
+	});
+
+	test("a host file that differs from the generated tree, or is absent there, fails", () => {
+		const dir = fixture("tree-host", [inherited]);
+		const tree = join(scratch, "tree-generated");
+		const gen = join(tree, inherited.path);
+		const opts = { root: dir, plan: [inherited], retired: [], tree };
+		expect(agreementFindings(opts)).toEqual([
+			`${inherited.path}: absent from the generated tree`,
+		]);
+		mkdirSync(dirname(gen), { recursive: true });
+		writeFileSync(gen, readFileSync(join(dir, inherited.host as string)));
+		expect(agreementFindings(opts)).toEqual([]);
+		writeFileSync(gen, "// the pipeline generated other text\n");
+		expect(agreementFindings(opts)).toEqual([
+			`${inherited.path}: ${inherited.host} differs from the file the reference pipeline generated`,
+		]);
+	});
+
 	test("a YEN-owned file at two paths fails", () => {
 		const dir = fixture("two-paths", []);
 		const extra = join(dir, INHERITED_DIR, overlay.path);
@@ -263,6 +320,47 @@ describe("negative controls", () => {
 				tree: null,
 			}),
 		).toContain(`${retired}: retired file admitted`);
+	});
+
+	test("a retired file present in the host fails", () => {
+		const retired = loaded.retired[0] as string;
+		const dir = fixture("retired-present", []);
+		const p = join(dir, INHERITED_DIR, retired);
+		mkdirSync(dirname(p), { recursive: true });
+		writeFileSync(p, "// retired\n");
+		expect(
+			agreementFindings({
+				root: dir,
+				plan: [],
+				retired: [retired],
+				tree: null,
+			}),
+		).toContain(`${retired}: retired file present in the host`);
+	});
+
+	test("an engine file that is missing, undeclared or unlisted fails", () => {
+		const dir = join(scratch, "engine-files");
+		mkdirSync(join(dir, "artifact"), { recursive: true });
+		const data = Buffer.from("engine");
+		writeFileSync(join(dir, "artifact/lib.a"), data);
+		const file = {
+			path: "lib.a",
+			size: data.length,
+			sha256: createHash("sha256").update(data).digest("hex"),
+		};
+		expect(
+			engineFindings(dir, {
+				artifact: "artifact",
+				files: [file, { ...file, path: "other.a" }],
+			}),
+		).toEqual(["engine: missing file other.a"]);
+		expect(engineFindings(dir, { artifact: "artifact", files: [] })).toEqual([
+			"engine: the declaration lists no file",
+		]);
+		writeFileSync(join(dir, "artifact/extra.a"), data);
+		expect(
+			engineFindings(dir, { artifact: "artifact", files: [file] }),
+		).toEqual(["engine: undeclared file extra.a"]);
 	});
 
 	test("a missing engine artifact and a wrong engine digest fail", () => {
@@ -299,6 +397,28 @@ describe("negative controls", () => {
 		expect(
 			targetFindings(want, new Map([["YEN", []]]), ["YEN"]).findings,
 		).toEqual(["YEN: compiled zero sources with 1 admitted"]);
+	});
+
+	test("a target whose compiled list differs fails", () => {
+		expect(
+			targetFindings(
+				new Map([["YEN", ["macos/Sources/App/main.swift"]]]),
+				new Map([["YEN", ["macos/Sources/App/other.swift"]]]),
+				["YEN"],
+			).findings,
+		).toEqual(["YEN: compiled list differs (missing 1, extra 1)"]);
+	});
+
+	test("an unexplained difference, an exception with no cause and a stale exception fail", () => {
+		const known = { key: "name:a", cause: "known" };
+		expect(exceptionFindings(["name:a"], [known])).toEqual([]);
+		expect(exceptionFindings(["name:a", "name:b"], [known])).toEqual([
+			"unexplained difference name:b",
+		]);
+		expect(exceptionFindings(["name:a"], [{ ...known, cause: "" }])).toEqual([
+			"unexplained difference name:a",
+		]);
+		expect(exceptionFindings([], [known])).toEqual(["stale exception name:a"]);
 	});
 
 	test("a changed module name is a difference from the reference build", () => {
@@ -361,5 +481,31 @@ describe("member-level order", () => {
 				loaded.admission,
 			),
 		).toThrow("later existing step");
+	});
+
+	test("a deviation with no cause, a wrong recorded order or a second entry is refused", () => {
+		const f = loaded.plan.find((x) => x.order > 1) as HostFile;
+		const later = loaded.admission.find((a) => a.order > f.order) as {
+			order: number;
+		};
+		const move = {
+			path: f.path,
+			recorded_order: f.order,
+			admitted_order: later.order,
+			cause: "reads a later member",
+			source: "build",
+		};
+		const apply = (list: (typeof move)[]) => () =>
+			applyDeviations(
+				loaded.plan.map((x) => ({ ...x })),
+				list,
+				loaded.admission,
+			);
+		expect(apply([move])).not.toThrow();
+		expect(apply([{ ...move, cause: "" }])).toThrow("and a cause");
+		expect(apply([{ ...move, recorded_order: f.order - 1 }])).toThrow(
+			`is recorded at order ${f.order}`,
+		);
+		expect(apply([move, move])).toThrow("is listed twice");
 	});
 });
