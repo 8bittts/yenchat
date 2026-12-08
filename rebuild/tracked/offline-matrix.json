@@ -1,0 +1,1784 @@
+{
+	"candidate_commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+	"evidence": "executed",
+	"files": {
+		"tests/100-ide-s3n-benchmark-harness.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE benchmark harness > benchmark comparison run records non-interference metrics after baseline exists",
+					"IDE benchmark harness > benchmark failures do not emit fake pass samples into the non-interference ledger",
+					"IDE benchmark harness > benchmark invocations isolate their LSP socket directories",
+					"IDE benchmark harness > benchmark run fails closed when baseline proof is missing",
+					"IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites",
+					"IDE benchmark harness > benchmark status reports missing evidence on a fresh state dir"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"sha256": "a820126f05334a33c28936e314e028d60b356bf521b585b658df0fd489bfa8a6"
+		},
+		"tests/101-ide-s3o-editor-handoff.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE editor handoff > dry-run applies wait flags only for editors with an explicit wait contract",
+					"IDE editor handoff > dry-run fails closed when the configured editor launcher is unavailable",
+					"IDE editor handoff > dry-run fails closed when the editor command cannot be parsed",
+					"IDE editor handoff > dry-run fails closed when the target does not resolve to an existing file",
+					"IDE editor handoff > dry-run falls back from nvr to nvim when no running server is exported",
+					"IDE editor handoff > dry-run falls back to opening the resolved file only when the editor has no known line-aware contract",
+					"IDE editor handoff > dry-run keeps dash-prefixed filenames safe in plain-editor fallback mode",
+					"IDE editor handoff > dry-run keeps micro session flags while adding a line-aware cursor target",
+					"IDE editor handoff > dry-run preserves quoted editor argv for executables whose path contains spaces",
+					"IDE editor handoff > dry-run recognizes macOS open-app editor bridges for GUI goto contracts",
+					"IDE editor handoff > dry-run resolves repo-relative semantic targets through the code-family goto contract",
+					"IDE editor handoff > dry-run treats editor metacharacters as literal argv instead of executing them"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"sha256": "9cca0fdfc3990af1ff3f31bbc4da5db6f7e6ca3f5c7902af61e6f0a0d6eb6f72"
+		},
+		"tests/102-ide-s3p-remote-parity.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE remote parity foundation > detect env exports include remote execution labels for ssh-backed targets",
+					"IDE remote parity foundation > detect fails closed when a remote target resolves to multiple nested workspaces",
+					"IDE remote parity foundation > detect fails closed when the remote probe cannot reach the host",
+					"IDE remote parity foundation > detect json exposes the local workspace identity contract without changing the resolved project root",
+					"IDE remote parity foundation > detect json resolves ssh targets through a read-only remote probe and keys reserved paths by remote identity",
+					"IDE remote parity foundation > detect rejects malformed ssh target syntax before probing a remote host"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"sha256": "15f7aa6627d19747d3fed3be26add197b7adc60ff229c494c0972ef957e5dcc7"
+		},
+		"tests/104-ide-detect-cache.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"cached detect invalidates when env trust changes",
+					"cached detect invalidates when the requested path changes within one repo",
+					"descendant project scan is bounded by YEN_IDE_DETECT_MAX_DIRS"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "b6b6831e1bb91af2b870a53c4161635f07da222a1d71dfa578b925325f0b4c0e"
+		},
+		"tests/105-ide-s3q-remote-sharing.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE remote share/session baseline > remote share host/status/revoke keep execution and reconnect labels explicit",
+					"IDE remote share/session baseline > remote share lifecycle marks stale and expired sessions without losing workspace identity",
+					"IDE remote share/session baseline > remote share status falls back to cached metadata during SSH disconnects and resumes cleanly"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "859f13bc1a3e99e513455e896dc029cf37c2264bea6265403b8fac1fb2f90968"
+		},
+		"tests/106-ide-s3r-remote-workflow-devcontainer.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE remote workflow/devcontainer execution parity > remote devcontainer status detects spec drift against remote-scoped tracked state",
+					"IDE remote workflow/devcontainer execution parity > remote devcontainer status reports missing remote CLI and remote trust is explicit",
+					"IDE remote workflow/devcontainer execution parity > remote devcontainer status text/env formats expose remote metadata and lifecycle mode",
+					"IDE remote workflow/devcontainer execution parity > remote devcontainer up/shell/down verify runtime state and preserve tracked state on transport failure",
+					"IDE remote workflow/devcontainer execution parity > remote workflow list/show/discover advertise explicit remote execution instead of plan-only",
+					"IDE remote workflow/devcontainer execution parity > remote workflow trust plus authored/native execution reuse the local trust and report model"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"sha256": "1e718ccf5df61b217e78053adb837106d64e0bb70a0e485ef3ef579bf5da47e7"
+		},
+		"tests/107-ide-s3s-build-ci-watch.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3S local build + CI watch baseline > pr-notify --ci-status polls current-branch CI, shows local build-watch progress, and records CI transitions",
+					"IDE S3S local build + CI watch baseline > verify --watch records shared build-watch progress and verify status surfaces the latest watch snapshot",
+					"IDE S3S local build + CI watch baseline > workflow build watch reuses the shared progress model and verify status surfaces the workflow-native build session"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "80d9cc81f612a4e3a5e2c5736378535ea277986e52b196edbed012cdeffea41a"
+		},
+		"tests/108-ide-s3t-debugger-baseline.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3T debugger baseline > debug execution requires --project for remote launches and still rejects unshipped TypeScript direct-file targets",
+					"IDE S3T debugger baseline > debug start dry-run infers python-pdb from the shared semantic target contract",
+					"IDE S3T debugger baseline > debug start is trust-gated, records timeline/state, and stop resets the tracked session",
+					"IDE S3T debugger baseline > debug status reports local-only families and blocked topologies"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "a32dad9b5e27e57601361f53c57b0250fa43be678541bc9574a33f50a9848664"
+		},
+		"tests/109-ide-s3u-debugger-readiness.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3U debugger readiness follow-on > doctor keeps TypeScript debugger limitations explicit without inventing a missing-tool warning",
+					"IDE S3U debugger readiness follow-on > doctor reports debugger readiness and warns when the recommended tool is missing",
+					"IDE S3U debugger readiness follow-on > workspace capabilities keep VS Code debugger guidance pointed at yen ide debug status"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "09c82095107e067225c48acc8157080ebf2fae5adee6b8375ad0e934d5046deb"
+		},
+		"tests/116-ide-s4b-ports.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE ports > all mode restores non-dev listeners",
+					"IDE ports > clean json identifies orphaned and zombie listening processes",
+					"IDE ports > clean json with --yes reports terminated candidates without breaking json output",
+					"IDE ports > default json filters non-dev listeners, dedups dual binds, and enriches framework/container metadata",
+					"IDE ports > detail json returns the selected port metadata including git branch",
+					"IDE ports > detail json with --yes stays machine-readable and reports termination status",
+					"IDE ports > help documents the expanded subcommand surface",
+					"IDE ports > ps json keeps dev processes and collapses docker runtime rows into one summary entry"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"sha256": "4c96b5af6e7b1bbe55f5720ef5181cbf79a704b82ee1a67a31af5ecc5f07812e"
+		},
+		"tests/117-cli-diagnostics-contract.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "f23760df0c91cba4b80f81cc9900587dfa560017a5f8a0d07c53814dec0e31c0"
+		},
+		"tests/123-release-script-hardening.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 49,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"release script hardening > every tool the build preflight requires has a build-time caller",
+					"release script hardening > release gate inspects the minimum in each packaged YEN binary",
+					"release script hardening > standalone YEN commands enforce the same macOS minimum outside Finder"
+				],
+				"passed": 46,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 49,
+				"skipped": []
+			},
+			"sha256": "7cb11c9cc8a655e215a6b4dac252227859e3217b34c1d70f3223309478f703cd"
+		},
+		"tests/150-cli-pane-cwd.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen pane cwd > --clear sends an empty directory",
+					"yen pane cwd > a directory argument is reported as its physical path",
+					"yen pane cwd > a hook payload reports its new_cwd for this pane",
+					"yen pane cwd > a malformed hook payload fails with a readable reason",
+					"yen pane cwd > help surfaces list the pane command",
+					"yen pane cwd > outside a YEN pane the hook stays silent and never contacts the app",
+					"yen pane cwd > the CLI and the app agree on the notification name",
+					"yen pane cwd > usage errors name the problem"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"sha256": "0080004aa249e1a34109a0ad2ead0cff9d2d3aaf7c5ba3da3037ef9145de35ab"
+		},
+		"tests/151-recent-crash-gate.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"sha256": "ee5215b0d2ec20d259e31732c78b2f2b7a1f839341f3efd019af28d673cb9ee3"
+		},
+		"tests/154-documentation-contracts.policy.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 19,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"documentation contracts > docs record the sharing contract, state paths, and public quick-start surfaces",
+					"documentation contracts > public docs describe the Tailscale check state as the CLI and app handle it",
+					"documentation contracts > public docs name the Reconnecting marker as the source draws it",
+					"documentation contracts > public docs say a failed attach under Tailscale SSH is held on the other Mac"
+				],
+				"passed": 15,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 19,
+				"skipped": []
+			},
+			"sha256": "1b6b67e1d7f5a6736b83b99ef369fb619fa8d5804c7446acd3639033b55f4af0"
+		},
+		"tests/163-yen-session-zig.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"sha256": "175fa6edbe20885faa86251dc600205d886843e0bc47a681b4aa2b45447c5698"
+		},
+		"tests/164-zmx-snapshot-unwrap.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"zmx attach snapshot > sends a soft-wrapped line unwrapped so the pane can reflow it"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"sha256": "e0011fa91104ee44de18f15b76641ac46663bd22fe171980949f273d208be987"
+		},
+		"tests/165-cli-sessions.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions > the vendored zmx is present"
+				],
+				"passed": 0,
+				"skipped": [
+					"yen sessions > discovers incompatible sessions alongside sessions without a build record",
+					"yen sessions > lists pane sessions, ends one, and refuses unusable ids",
+					"yen sessions > prints a versioned tab-separated listing with --porcelain",
+					"yen sessions > removes a refused socket after its owning client confirms it is stale",
+					"yen sessions > reports a listing failure for an unreadable session directory"
+				]
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"sha256": "b627777a66d65e63c3d1b34ee86c50c8d4251449d219e878409830be30fa7f32"
+		},
+		"tests/169-copy-on-select-compat.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"sha256": "7191a98e4157df2010f1e84a81f9060e5ee3ebde599e5d4e01ffe33763d81bf1"
+		},
+		"tests/171-third-party-notices.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"engine and framework components > every third-party file in the engine's resource tree has a license, pinned to its digest",
+					"engine and framework components > the notice carries every shipped component at its current pin",
+					"third-party notices and the fingerprint gate > a bundle that carries the tracked notices passes the scan",
+					"third-party notices and the fingerprint gate > a notice file named after the upstream engine still fails the scan",
+					"third-party notices in the repository > every vendored component has a notice that grants a license and names a copyright holder",
+					"third-party notices in the repository > the engine notice carries the upstream copyright line under a neutral file name"
+				],
+				"passed": 6,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [
+					"engine and framework components > every third-party file in the engine's resource tree has a license, pinned to its digest",
+					"engine and framework components > the notice carries every shipped component at its current pin"
+				],
+				"passed": 10,
+				"skipped": []
+			},
+			"sha256": "8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a"
+		},
+		"tests/172-cli-sessions-remote.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 72,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions --host: failure classes > a peer speaking another porcelain version exits 13",
+					"yen sessions --host: failure classes > a peer that fails before its header is a listing failure, not too old",
+					"yen sessions --host: failure classes > a peer whose YEN predates --porcelain exits 13",
+					"yen sessions --host: failure classes > a peer whose YEN predates yen sessions exits 13",
+					"yen sessions --host: failure classes > a peer without YEN exits 12",
+					"yen sessions --host: failure classes > an unknown host key and a missing key sign-in say what to do",
+					"yen sessions --host: failure classes > attaching to a session the peer does not have exits 14",
+					"yen sessions --host: failure classes > lines a login shell prints before the header are skipped",
+					"yen sessions --host: failure classes > ssh failing with \"Host key for mini has changed and you have requested strict checking.\" exits 15",
+					"yen sessions --host: failure classes > ssh failing with \"Host key verification failed.\" exits 11",
+					"yen sessions --host: failure classes > ssh failing with \"Received disconnect from 100.64.0.2 port 22:2: Too many authentication failures\" exits 16",
+					"yen sessions --host: failure classes > ssh failing with \"dev@mini: No more authentication methods to try.\" exits 16",
+					"yen sessions --host: failure classes > ssh failing with \"dev@mini: Permission denied (password).\" exits 16",
+					"yen sessions --host: failure classes > ssh failing with \"dev@mini: Permission denied (publickey).\" exits 16",
+					"yen sessions --host: failure classes > ssh failing with \"ssh: Could not resolve hostname mini: nodename nor servname provided, or not known\" exits 10",
+					"yen sessions --host: failure classes > ssh failing with \"ssh: connect to host mini port 22: Connection refused\" exits 10",
+					"yen sessions --host: failure classes > ssh failing with \"ssh: connect to host mini port 22: Operation timed out\" exits 10",
+					"yen sessions --host: failure classes > the usage text lists exit 17 for a pending Tailscale SSH check",
+					"yen sessions --host: listing > an empty peer lists no sessions",
+					"yen sessions --host: listing > passes well-formed rows through and drops the rest",
+					"yen sessions --host: listing > renders the human table with remote paths kept absolute",
+					"yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/bash",
+					"yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/sh",
+					"yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/zsh",
+					"yen sessions --host: stopping > SIGTERM to attach ends ssh and removes the temporary directory",
+					"yen sessions --host: stopping > SIGTERM to list ends ssh and removes the temporary directory",
+					"yen sessions --host: the ssh command > accepts the target \"100.64.0.1\"",
+					"yen sessions --host: the ssh command > accepts the target \"dev.name@mini-2\"",
+					"yen sessions --host: the ssh command > accepts the target \"dev@mini\"",
+					"yen sessions --host: the ssh command > accepts the target \"fd7a:115c:a1e0::1\"",
+					"yen sessions --host: the ssh command > accepts the target \"mini\"",
+					"yen sessions --host: the ssh command > accepts the target \"mini.example.ts.net\"",
+					"yen sessions --host: the ssh command > attach asks for a tty, marks the connection, and is not BatchMode",
+					"yen sessions --host: the ssh command > kill takes no --host",
+					"yen sessions --host: the ssh command > list runs a fixed remote command after --, with keepalives and BatchMode",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"dév@mini\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"miní\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"mini‮txt\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"mïni\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"é\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the non-ASCII target \"ｍｉｎｉ\" under a UTF-8 locale",
+					"yen sessions --host: the ssh command > refuses the session id \"-oProxyCommand=sh\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the session id \"../6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the session id \"6F1D2C3B 0A4E 4F5A 9B8C 1D2E3F4A5B6C\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the session id \"6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C;id\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the session id \"scratch\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"$(id)\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"-oProxyCommand=sh\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"-oProxyCommand=touch /tmp/yen-pwned\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"-p\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"-user@mini\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"`id`\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini -oProxyCommand=sh\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini.\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini..ts.net\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini;id\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini\\nother\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"mini_host\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"user@-oProxyCommand=sh\" before running ssh",
+					"yen sessions --host: the ssh command > refuses the target \"ünicode\" before running ssh",
+					"yen sessions attach --host: reconnect > --retry-unreachable belongs to attach --host and is in the usage text",
+					"yen sessions attach --host: reconnect > --retry-unreachable retries a first attempt that cannot reach the peer",
+					"yen sessions attach --host: reconnect > --retry-unreachable still stops at once on every other first-attempt failure",
+					"yen sessions attach --host: reconnect > a first attempt that never connects is not retried",
+					"yen sessions attach --host: reconnect > a normal remote exit ends attach without reconnecting",
+					"yen sessions attach --host: reconnect > leaves no temporary directory behind",
+					"yen sessions attach --host: reconnect > reconnects after a dropped link until the remote exits normally",
+					"yen sessions attach --host: reconnect > stops when the host key changes during a reconnect",
+					"yen sessions attach --host: reconnect > stops when the session is gone after a reconnect",
+					"yen sessions: the app bundle > the CLI resources phase ships the remote helper and the bundled CLI uses it"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 72,
+				"skipped": []
+			},
+			"sha256": "fdcd0cc77d36dc7445e4c323c156561c1085b3727e42254487c1ce63fb811227"
+		},
+		"tests/173-cli-sessions-directory-mode.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions keeps the session directory private > attach repairs the directory even when the session is missing",
+					"yen sessions keeps the session directory private > list repairs a 0750 directory, logs/ and bin/ to 0700",
+					"yen sessions keeps the session directory private > the repair never follows a symlink",
+					"yen sessions keeps the session directory private > the vendored zmx is present"
+				],
+				"passed": 0,
+				"skipped": [
+					"yen sessions keeps the session directory private > zmx run by the CLI creates logs/ as 0700 (kill on a real session)"
+				]
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"sha256": "daf3bf0a3f2dd307c9dca1d57fe5f9561bd4ee974a10c61fb95142a2d534c44e"
+		},
+		"tests/176-cli-sessions-remote-contract.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 30,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions --host: every connection's ssh options > a listing hands ssh no stdin, and an attach hands it the terminal's",
+					"yen sessions --host: every connection's ssh options > attach passes the fixed options with their values and no host key override",
+					"yen sessions --host: every connection's ssh options > list passes the fixed options with their values and no host key override",
+					"yen sessions --host: ssh failure text > a peer that lists in another format version says so",
+					"yen sessions --host: ssh failure text > a peer's stderr before its header is replayed without control characters",
+					"yen sessions --host: ssh failure text > a reconnect that meets a changed key stops with 15",
+					"yen sessions --host: ssh failure text > attach replays ssh's stderr without control characters",
+					"yen sessions --host: ssh failure text > attach: OpenSSH's full changed-key report is 15, not an untrusted key",
+					"yen sessions --host: ssh failure text > list replays ssh's stderr without control characters",
+					"yen sessions --host: ssh failure text > list: OpenSSH's full changed-key report is 15, not an untrusted key",
+					"yen sessions --host: ssh failure text > the changed-key banner alone is 15",
+					"yen sessions --host: targets the app also refuses > accepts \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"",
+					"yen sessions --host: targets the app also refuses > accepts \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.ts.net\"",
+					"yen sessions --host: targets the app also refuses > accepts \"fd7a:115c:a1e0:0:0:0:0:1\"",
+					"yen sessions --host: targets the app also refuses > accepts \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu@mini\"",
+					"yen sessions --host: targets the app also refuses > refuses \"@mini\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.ts.net\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"fd7a:115c:a1e0:0:0:0:0:0:0:0:0:0:0:0:0::1\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"fd7a:115c:a1e0:0:0:0:0:0:1\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"fd7a:115c:a1e0::1;id\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"mini-\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"mini:22\" before running ssh",
+					"yen sessions --host: targets the app also refuses > refuses \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu@mini\" before running ssh",
+					"yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"/Users/dev/YEN copy.app\" is refused before ssh runs",
+					"yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"/x;id/YEN.app\" is refused before ssh runs",
+					"yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"relative/YEN.app\" is refused before ssh runs",
+					"yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/bash",
+					"yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/sh",
+					"yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/zsh",
+					"yen sessions --host: the remote command on the peer > variables the peer's startup files export never reach its YEN"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 30,
+				"skipped": []
+			},
+			"sha256": "795176cee1335dd85efc8658470ead8d11020db5d229949aa6e3f3320e67bd40"
+		},
+		"tests/177-cli-sessions-remote-listing-attach.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 22,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions --host: stopping on a signal > SIGHUP during the reconnect wait exits 129 at once",
+					"yen sessions --host: stopping on a signal > SIGINT during the reconnect wait exits 130 at once",
+					"yen sessions --host: stopping on a signal > SIGTERM during the reconnect wait exits 143 at once",
+					"yen sessions --host: stopping on a signal > attach on SIGHUP exits 129 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions --host: stopping on a signal > attach on SIGINT exits 130 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions --host: stopping on a signal > attach on SIGTERM exits 143 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions --host: stopping on a signal > list on SIGHUP exits 129 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions --host: stopping on a signal > list on SIGINT exits 130 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions --host: stopping on a signal > list on SIGTERM exits 143 while ssh runs, ends ssh and removes the scratch directory",
+					"yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"-1\" is refused before ssh runs",
+					"yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"1.5\" is refused before ssh runs",
+					"yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"x\" is refused before ssh runs",
+					"yen sessions attach --host: statuses and backoff > a remote status 2 that no class covers is passed through",
+					"yen sessions attach --host: statuses and backoff > a remote status 7 that no class covers is passed through",
+					"yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds",
+					"yen sessions attach --host: statuses and backoff > an unusable temporary directory stops before ssh and leaves nothing behind",
+					"yen sessions attach --host: statuses and backoff > the backoff doubles from 1 second to the 30-second cap and resets after each connection",
+					"yen sessions list --host: rows > a peer that lists and then fails still shows its rows and exits 1 (porcelain)",
+					"yen sessions list --host: rows > a peer that lists and then fails still shows its rows and exits 1 (table)",
+					"yen sessions list --host: rows > keeps a last row that has no newline",
+					"yen sessions list --host: rows > keeps every valid state and a 12-digit start, and drops an empty directory or a 13-digit start",
+					"yen sessions list --host: rows > replaces C1 control characters in a directory"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 22,
+				"skipped": []
+			},
+			"sha256": "9fe87c7a1d1131295e2f1d39510b95710606d00137d6a5385fb8e732d12349ec"
+		},
+		"tests/178-cli-sessions-directory-repair.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions repairs the session directory without opening it further > a change that fails leaves that directory as it was and the command still runs",
+					"yen sessions repairs the session directory without opening it further > only group and other access is removed; owner bits and a locked directory stay as they were"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "989f2c675a9de2821584a0903d959b108b4271c74f7820df1a623a9c3805572e"
+		},
+		"tests/179-cli-sessions-inherited-zmx-session.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"an inherited ZMX_SESSION > the vendored zmx is present"
+				],
+				"passed": 0,
+				"skipped": [
+					"an inherited ZMX_SESSION > does not stop the reaper's listing or the CLI from listing and ending a session"
+				]
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "e05c80597f722a4c7f58271e114aa0f985cc993b366b158cacbc3455a2f844de"
+		},
+		"tests/180-cli-sessions-subshell-exits.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"/Users/dev/Applications/YEN.app\"",
+					"yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"/x;id\"",
+					"yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"relative/YEN.app\"",
+					"yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"/Users/dev/Applications/YEN.app\"",
+					"yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"/x;id\"",
+					"yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"relative/YEN.app\"",
+					"yen sessions list without zmx > list  stops with status 1 and says why, without claiming there are none",
+					"yen sessions list without zmx > list --porcelain stops with status 1 and says why, without claiming there are none"
+				],
+				"passed": 2,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"sha256": "63c7c56db44911ef1c312028d0f836260d617bc73c2fb9c51127b258d1c871db"
+		},
+		"tests/181-zmx-daemon-shutdown.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"zmx session daemon shutdown > every ended session daemon exits 0 and a running session survives"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"sha256": "ab019804bd0d76307ca4db3632d324c67266f5fa6d99ddfe1fbff3daa1f078bb"
+		},
+		"tests/182-cli-sessions-status-dropping-transport.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 23,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions attach --host through Tailscale SSH on a Mac > Ctrl-C closes without a hold",
+					"yen sessions attach --host through Tailscale SSH on a Mac > a detach or the session ending closes without a hold",
+					"yen sessions attach --host through Tailscale SSH on a Mac > a peer YEN from before sessions is shown until Return",
+					"yen sessions attach --host through Tailscale SSH on a Mac > a reconnect that finds the session gone holds once and ends the loop",
+					"yen sessions attach --host through Tailscale SSH on a Mac > an unknown session keeps the peer's message on screen until Return",
+					"yen sessions attach --host through Tailscale SSH on a Mac > no YEN on the peer is said on screen until Return",
+					"yen sessions attach --host through sshd > an unknown session is 14 and the peer does not hold the pane",
+					"yen sessions attach --host through sshd > no YEN on the peer is 12 and the peer does not hold the pane",
+					"yen sessions list --host through Tailscale SSH on a Mac > a complete listing is 0 and its stderr is not shown",
+					"yen sessions list --host through Tailscale SSH on a Mac > a damaged peer is 1 and its own errors are replayed without the status line",
+					"yen sessions list --host through Tailscale SSH on a Mac > a peer YEN from before sessions is 13, update YEN there",
+					"yen sessions list --host through Tailscale SSH on a Mac > a peer YEN without --porcelain is 13",
+					"yen sessions list --host through Tailscale SSH on a Mac > a peer that prints a status line of its own cannot override the real one",
+					"yen sessions list --host through Tailscale SSH on a Mac > no YEN on the peer is 12",
+					"yen sessions list --host through Tailscale SSH on a Mac > rows from a peer whose listing failed are printed, then exit 1",
+					"yen sessions list --host through sshd > a complete listing is 0 and its stderr is not shown",
+					"yen sessions list --host through sshd > a damaged peer is 1 and its own errors are replayed without the status line",
+					"yen sessions list --host through sshd > a peer YEN from before sessions is 13, update YEN there",
+					"yen sessions list --host through sshd > a peer YEN without --porcelain is 13",
+					"yen sessions list --host through sshd > a peer that prints a status line of its own cannot override the real one",
+					"yen sessions list --host through sshd > no YEN on the peer is 12",
+					"yen sessions list --host through sshd > rows from a peer whose listing failed are printed, then exit 1",
+					"yen sessions list --host: what a status line can claim > a status of 255 from the peer is not an ssh failure"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 23,
+				"skipped": []
+			},
+			"sha256": "21d3731e986ba55bec7e53b19ac83732d23a35803ec664f43f6a67c6a8a5c9a3"
+		},
+		"tests/183-cli-sessions-reconnect-mark.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 11,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions attach --host: a signal during the wait clears the mark > SIGHUP exits 129 and the last report clears the mark",
+					"yen sessions attach --host: a signal during the wait clears the mark > SIGINT exits 130 and the last report clears the mark",
+					"yen sessions attach --host: a signal during the wait clears the mark > SIGTERM exits 143 and the last report clears the mark",
+					"yen sessions attach --host: the reconnecting mark > --retry-unreachable marks the wait for a peer that never answered yet",
+					"yen sessions attach --host: the reconnecting mark > a drop marks the pane until the connection is back, and every exit clears it",
+					"yen sessions attach --host: the reconnecting mark > a stop on a password prompt after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > a stop on an ended session after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > a stop on an unconfirmed host key after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > the mark is written again while it waits, so the pane never loses it",
+					"yen sessions attach --host: the reconnecting mark > with the flag the sign-in clear runs from the LocalCommand, with a strict path",
+					"yen sessions attach --host: the reconnecting mark > without the app's flag nothing is written, whatever happens"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 11,
+				"skipped": []
+			},
+			"sha256": "f52a7d164f1a71fc4e9d08109c7586d244f524c11b085b08c4cb3fd703b9a327"
+		},
+		"tests/184-cli-sessions-tailscale-check.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 20,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen sessions attach --host: a pending Tailscale SSH check > a check denied after ssh's sign-in timeout ends the attach with 17",
+					"yen sessions attach --host: a pending Tailscale SSH check > a check still pending past the wait limit ends the attach with 17",
+					"yen sessions attach --host: a pending Tailscale SSH check > a check that outlasts ssh's sign-in timeout reconnects and goes on after the approval",
+					"yen sessions attach --host: a pending Tailscale SSH check > a denied check ends the attach with 17 and the step",
+					"yen sessions attach --host: a pending Tailscale SSH check > a reconnect that meets the check waits for it instead of looping",
+					"yen sessions attach --host: a pending Tailscale SSH check > after approving and losing the link, the pane reconnects and shows a newly due check",
+					"yen sessions attach --host: a pending Tailscale SSH check > after the approval the attach goes on, and the link is shown once",
+					"yen sessions attach --host: a pending Tailscale SSH check > an approval that lets the next connection in at once still shows the link once",
+					"yen sessions attach --host: a pending Tailscale SSH check > the pane shows the link while ssh waits for the approval",
+					"yen sessions attach --host: a pending Tailscale SSH check > the wait limit starts at the first banner even when ssh keeps waiting",
+					"yen sessions attach --host: a pending check and the reconnecting mark > a check during a reconnect keeps the mark up past the engine's 15 seconds, then clears it on sign-in",
+					"yen sessions attach --host: a pending check and the reconnecting mark > a check on the first attempt is not a reconnect and writes no mark",
+					"yen sessions attach --host: a pending check and the reconnecting mark > a denied check after a drop clears the mark and exits 17",
+					"yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (with the reconnecting mark)",
+					"yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (without the mark)",
+					"yen sessions attach --host: the watcher after sign-in > the scan sees a watcher that is still waiting for sign-in",
+					"yen sessions list --host: a pending Tailscale SSH check > a deadline that ends the CLI still ends ssh and removes its files",
+					"yen sessions list --host: a pending Tailscale SSH check > a denied or expired check is 17, not a key sign-in problem",
+					"yen sessions list --host: a pending Tailscale SSH check > a listing that ends normally is unchanged",
+					"yen sessions list --host: a pending Tailscale SSH check > stops at once with 17 and the step, without the link"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 20,
+				"skipped": []
+			},
+			"sha256": "12618b88e2169ba678c6fbf225eb8dbc907e0d8df561512e36c379c347b9351c"
+		},
+		"tests/189-welcome-banner.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"the welcome logo and text start in the prompt column"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"sha256": "accd23ab80ea9f54b12810ffa6accdc2a843a8f5a374aad307f9f097b568470f"
+		},
+		"tests/35-yazi-config.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 49,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"Yazi edit wrapper runtime > adds micro session flags before forwarded file args",
+					"Yazi edit wrapper runtime > fails closed when EDITOR cannot be parsed",
+					"Yazi edit wrapper runtime > preserves quoted EDITOR argv and guards leading-dash paths",
+					"Yazi edit wrapper runtime > treats EDITOR metacharacters as literal argv instead of evaluating them",
+					"Yazi edit/reveal wiring > keeps core shortcuts without command-palette leakage",
+					"Yazi edit/reveal wiring > keeps explicit edit opener for open-with and bulk edit flows",
+					"Yazi edit/reveal wiring > registers all custom plugins in prepend_previewers",
+					"Yazi edit/reveal wiring > restricts mouse events to avoid motion capture",
+					"Yazi edit/reveal wiring > routes .svgz to the SVG previewer ahead of the archive rule",
+					"Yazi edit/reveal wiring > routes ndjson through code-guard for large file protection",
+					"Yazi edit/reveal wiring > uses hovered-file placeholders for shell keybindings",
+					"Yazi edit/reveal wiring > wires view opener for Enter = read-only system pager",
+					"Yazi init and plugin loading > loads git plugin with pcall resilience wrapper",
+					"Yazi plugin hardening > caches code-guard plain-preview decisions by file stamp",
+					"Yazi plugin hardening > cleans extraction temp dirs when the final move fails",
+					"Yazi plugin hardening > code-guard seek matches upstream viewport-scaled step sizing",
+					"Yazi plugin hardening > documents and enforces code-guard threshold constants",
+					"Yazi plugin hardening > every `ya pub` opener has a plugin that listens for it and is set up",
+					"Yazi plugin hardening > eviction clears ignored directory markers with their owning scope",
+					"Yazi plugin hardening > evicts native media cache entries without self-skip guard",
+					"Yazi plugin hardening > git plugin treats non-zero git exits as failures",
+					"Yazi plugin hardening > git plugin uses dir_order for FIFO eviction",
+					"Yazi plugin hardening > keeps archive parsing bounded and cacheable",
+					"Yazi plugin hardening > maintains documented cache limits across plugins",
+					"Yazi plugin hardening > moves extracted entries into place through the current Yazi file API",
+					"Yazi plugin hardening > only renders video cache files when non-empty",
+					"Yazi plugin hardening > pdf page-count cache invalidates when file stamp changes",
+					"Yazi plugin hardening > pdf preview follows the upstream thin peek lifecycle",
+					"Yazi plugin hardening > prunes stale git status paths when a directory scope refreshes",
+					"Yazi plugin hardening > recomputes shared git status paths when one owner refreshes",
+					"Yazi plugin hardening > remove() clears ignored directory markers owned by the scope",
+					"Yazi plugin hardening > renders only the visible archive slice for the preview widget",
+					"Yazi plugin hardening > reuses archive listings until the archive file stamp changes",
+					"Yazi plugin hardening > reuses cached code-guard plain-preview lines for repeated renders",
+					"Yazi plugin hardening > strips __MACOSX metadata and cleans temp dirs during native extraction",
+					"Yazi plugin hardening > surfaces SVG preview failures to logs/UI",
+					"Yazi plugin hardening > svg preview follows the upstream thin peek lifecycle",
+					"Yazi plugin hardening > tracks git repo references without O(n) eviction scans",
+					"Yazi plugin hardening > video duration cache invalidates when file stamp changes",
+					"Yazi plugin hardening > video preview follows the upstream thin peek lifecycle",
+					"Yazi shell launch parity > browse wrapper sets config home and PATH",
+					"Yazi shell launch parity > editor wrapper sets micro session flags for wrapped, gutter-free editing",
+					"Yazi shell launch parity > quick look wrapper avoids direct qlmanage on AV media",
+					"Yazi shell launch parity > routes y() launches through the browse wrapper in both shells",
+					"Yazi theme schema compatibility > static theme omits legacy keys and keeps git section"
+				],
+				"passed": 4,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 49,
+				"skipped": []
+			},
+			"sha256": "9e2fb59b5dc2616771a0151f6fdc4cfd88249a8ad710be5f7a14faf5596415e0"
+		},
+		"tests/46-artifact-fingerprint-gate.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 14,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 14,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 14,
+				"skipped": []
+			},
+			"sha256": "5a75d679dbaf0d34fd349f03c3486733f9660f8f4a2750ac223a39d7493824b6"
+		},
+		"tests/47-update-signature-gate.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"yen update signed metadata gate > accepts valid signed metadata and reports available updates",
+					"yen update signed metadata gate > rejects signed metadata older than last trusted version",
+					"yen update signed metadata gate > rejects tampered version.json when signature does not match",
+					"yen update signed metadata gate > reports exact match when current version equals latest metadata",
+					"yen update signed metadata gate > reports local install ahead when current version is newer than metadata",
+					"yen update signed metadata gate > treats v1.000 as newer than v0.999 across the major-release boundary",
+					"yen update signed metadata gate > treats v1.001 as newer than v1.000 for the first post-v1 point release"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"sha256": "dd832ae590e6c2a1db80f7e993030aa1733a418fcdc3c4ee6089236199b0db9d"
+		},
+		"tests/51-cli-alias-parity.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"CLI alias parity guards > fetch and fast route the yen CLI to fastfetch",
+					"CLI alias parity guards > lazygit wrapper commands delegate to yengit at runtime",
+					"CLI alias parity guards > shell integrations route representative aliases back through the YEN CLI",
+					"CLI alias parity guards > shell integrations shadow retired companion commands with a consistent error",
+					"CLI alias parity guards > usage help advertises the main alias families without alias boilerplate",
+					"CLI alias parity guards > web command derives targeted executable paths before dispatch",
+					"CLI alias parity guards > web command exposes the native browser command contract",
+					"CLI alias parity guards > web command fails closed when YEN is not running",
+					"CLI alias parity guards > web command keeps schema-one fallback and explicit target override",
+					"CLI alias parity guards > web command validates user input before app dispatch"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"sha256": "8a3a7191b63ff7bc6d79485cadb4e064d23e287b4159c98e6217df3400845e37"
+		},
+		"tests/52-lazygit-vendor-wrapper.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 1,
+				"skipped": []
+			},
+			"sha256": "d97e0e538404b704ab7f67754d298015e35643e153bd6e450026544e339d0a47"
+		},
+		"tests/75-ide-s2-controls.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 18,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S2 controls > bash shell detect applies only the newest async context result",
+					"IDE S2 controls > bash shell detect clears stale PID temp files before startup detection",
+					"IDE S2 controls > bash shell detect ignores malformed async detect output",
+					"IDE S2 controls > fixed ide smoke matrix stays runnable across help and status-style families",
+					"IDE S2 controls > gate policy disabled bypasses prompt path in non-interactive mode",
+					"IDE S2 controls > ide command includes doctor/lsp/ast/devcontainer/vscode/debug plus verify/merge-readiness/benchmark/gate/pr-review/workflow/timeline/search/non-interference control planes",
+					"IDE S2 controls > merge-readiness enriches risky files with review routing hints",
+					"IDE S2 controls > merge-readiness keeps rename status entries on the new path while preserving fromPath metadata",
+					"IDE S2 controls > merge-readiness only surfaces debug routing for risky targets the shipped debugger baseline can launch",
+					"IDE S2 controls > merge-readiness reports a no-PR snapshot without inventing a second trust surface",
+					"IDE S2 controls > phase 6 modularization router loads modules and asserts exported handler contracts before command definitions",
+					"IDE S2 controls > profile preserves command exit code while still reporting profile output",
+					"IDE S2 controls > shell integrations keep the 1.3 prompt-hook parity we rely on",
+					"IDE S2 controls > shell integrations wire ?? shortcut and auto IDE context defaults",
+					"IDE S2 controls > yen ide help advertises doctor/lsp/ast/devcontainer/vscode/debug plus editor handoff/verify/merge-readiness/benchmark/gate/pr-review/workflow/timeline/search/non-interference",
+					"IDE S2 controls > zsh shell detect applies only the newest async context result",
+					"IDE S2 controls > zsh shell detect clears stale PID temp files before startup detection",
+					"IDE S2 controls > zsh shell detect ignores malformed async detect output"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 18,
+				"skipped": []
+			},
+			"sha256": "5d30049adb7f1630f7c3e8b4ed7f90ae362f96cf57bc0d4461f2ea39c378a65e"
+		},
+		"tests/76-ide-s3-workflow-gates.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3 workflow controls > env load strict mode fails on invalid lines and writes report",
+					"IDE S3 workflow controls > gate supports explicit risk override for false-positive bypass in non-interactive mode",
+					"IDE S3 workflow controls > ide help advertises strict env load, loop scripting, inline review, and risk overrides",
+					"IDE S3 workflow controls > pr-review evidence bundle includes the latest verify readiness and security snapshot",
+					"IDE S3 workflow controls > pr-review evidence reuses recent agent approval and handoff context when present",
+					"IDE S3 workflow controls > pr-review inline posting calls GitHub inline comments API",
+					"IDE S3 workflow controls > pr-review lists deterministic semantic hunk targets",
+					"IDE S3 workflow controls > pr-review loop-script runs deterministically without an interactive tty",
+					"IDE S3 workflow controls > pr-review only surfaces debug routing for review targets the shipped local debugger can really launch",
+					"IDE S3 workflow controls > pr-review prints and writes review routing context for selected files",
+					"IDE S3 workflow controls > pr-review renders a focused file diff when explicit fallback is enabled",
+					"IDE S3 workflow controls > pr-review renders a focused semantic hunk as a plain diff"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"sha256": "6136bf0dc662669017b5557238a6c8622359ad396fd0692671457e4ca4ee51d4"
+		},
+		"tests/77-ide-non-interference.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE non-interference guardrails > freeze state does not block existing fail-open gate dry-run flow",
+					"IDE non-interference guardrails > manual freeze/unfreeze updates status mode",
+					"IDE non-interference guardrails > recording repeated SLO breaches activates auto freeze beyond error budget"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "da3e724076d6a84da55d6f4f5defe5e7af81058094575055a7c720e54e6391f6"
+		},
+		"tests/78-ide-s2-agents.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 32,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S2 agents adapter board > agents export and timeline recover adapter metadata from retained lifecycle events when session files are missing",
+					"IDE S2 agents adapter board > agents export captures a real multi-slot workspace with supervisor context",
+					"IDE S2 agents adapter board > agents export json to stdout includes machine-readable repo snapshot and risks",
+					"IDE S2 agents adapter board > agents export keeps adapter metadata when session state exists outside the default timeline tail",
+					"IDE S2 agents adapter board > agents export keeps explicit fail-open adapter metadata when only fallback session state exists",
+					"IDE S2 agents adapter board > agents export matches legacy project-root workspace session state outside the default timeline tail",
+					"IDE S2 agents adapter board > agents export uses unique default filenames for repeated exports",
+					"IDE S2 agents adapter board > agents export writes a markdown evidence bundle with repo snapshot and risk flags",
+					"IDE S2 agents adapter board > agents linked evidence keeps PR review artifacts scoped to the latest PR context",
+					"IDE S2 agents adapter board > agents linked evidence prefers the latest reusable quality and workflow reports",
+					"IDE S2 agents adapter board > agents list shows first-party adapters with version probes and capabilities",
+					"IDE S2 agents adapter board > agents note and export redact common secret patterns in saved artifacts",
+					"IDE S2 agents adapter board > agents note explicit-session validation falls back to retained timeline session metadata",
+					"IDE S2 agents adapter board > agents note records approval context in timeline and export",
+					"IDE S2 agents adapter board > agents note slot-only validation accepts legacy project-root workspace session state",
+					"IDE S2 agents adapter board > agents note slot-only validation falls back to retained timeline session metadata",
+					"IDE S2 agents adapter board > agents note slot-only validation prefers the newest matching session state",
+					"IDE S2 agents adapter board > agents note templates add structured metadata and validate linked sessions",
+					"IDE S2 agents adapter board > agents open dry-run degrades cleanly when adapter binary is unavailable",
+					"IDE S2 agents adapter board > agents open dry-run resolves known adapter command when available",
+					"IDE S2 agents adapter board > agents open preserves failing adapter exit status in state and timeline",
+					"IDE S2 agents adapter board > agents open records session state and text timeline with linked IDE evidence",
+					"IDE S2 agents adapter board > agents open stays fail-open when capture state dir is unavailable",
+					"IDE S2 agents adapter board > agents retention prunes expired artifacts and archives them when configured",
+					"IDE S2 agents adapter board > agents retention treats non-positive day overrides as the default window",
+					"IDE S2 agents adapter board > agents timeline and export link merge-readiness PR review and current-branch CI artifacts",
+					"IDE S2 agents adapter board > agents timeline and export stay honest when no prior local evidence exists",
+					"IDE S2 agents adapter board > agents timeline json returns session metadata and evidence snapshot",
+					"IDE S2 agents adapter board > agents timeline marks stale local evidence explicitly",
+					"IDE S2 agents adapter board > agents timeline preserves typed taxonomy for template-apply and export events",
+					"IDE S2 agents adapter board > agents timeline supports source-tag and note-kind filtering",
+					"IDE S2 agents adapter board > yen help advertises agents command"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 32,
+				"skipped": []
+			},
+			"sha256": "e370044c055d86b65a1a2919fd06267c6debf001032237a50f104ef940070f69"
+		},
+		"tests/79-ide-s2-search.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S2 universal search > search only surfaces explicit debug routing when the local debugger baseline can actually launch the target",
+					"IDE S2 universal search > search ranking ties are deterministic and sorted by target",
+					"IDE S2 universal search > search rejects unknown source tokens",
+					"IDE S2 universal search > search spans files/content/history/actions with project scoping",
+					"IDE S2 universal search > search surfaces symbol matches with review routing hints"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 5,
+				"skipped": []
+			},
+			"sha256": "9f6cb3fb68955f86231c9ca867c4f3233cdae3a422105fd5e93d3fd650ac7c80"
+		},
+		"tests/80-ide-s2-workspace-templates.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S2 workspace templates > project template apply is schema-versioned and idempotent",
+					"IDE S2 workspace templates > template apply degrades gracefully for unresolved slots",
+					"IDE S2 workspace templates > template apply records a timeline event for the workspace",
+					"IDE S2 workspace templates > templates list advertises built-in pair-coding and review-loop"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "6c43554151bf0bf319e50a7e0083fc9574cea0871f919b3803fd1d69679af12a"
+		},
+		"tests/81-ide-s2-workflow-engine.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S2 workflow engine > workflow dry-run renders ordered plan and leaves zero side effects",
+					"IDE S2 workflow engine > workflow execution is trust-gated for untrusted projects",
+					"IDE S2 workflow engine > workflow run logs step-level records and propagates non-zero failures",
+					"IDE S2 workflow engine > workflow schema validation rejects files missing schema_version"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "b49e7a7b2c129ee72fab2487625f01aad3542a8c70ce0625141e12d022f6396d"
+		},
+		"tests/84-ide-s3c-lsp-foundation.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 9,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3C LSP foundation > lsp lifecycle works for project paths containing spaces",
+					"IDE S3C LSP foundation > lsp start clears a stale lifecycle lock owned by a dead process",
+					"IDE S3C LSP foundation > lsp start serializes concurrent callers on the same project lock",
+					"IDE S3C LSP foundation > lsp start/status explain missing local reference servers before widening the matrix",
+					"IDE S3C LSP foundation > lsp start/status explain zig placeholder fallback through the explicit zls posture",
+					"IDE S3C LSP foundation > lsp stop clears stale metadata without killing an unrelated live process",
+					"IDE S3C LSP foundation > lsp stop clears stale runtime artifacts without a live process",
+					"IDE S3C LSP foundation > lsp trust stays deduplicated under concurrent callers",
+					"IDE S3C LSP foundation > lsp trust/start/status/stop/untrust manages lifecycle, trust registry, and timeline events"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 9,
+				"skipped": []
+			},
+			"sha256": "e40a40c7299a7a8049166e2191a4c67a9fc9f1477d67e5651e600b3fbc9f6c5c"
+		},
+		"tests/85-ide-s3c-diagnostics.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3C diagnostics > lsp diagnostics degrades cleanly when the runtime is inactive",
+					"IDE S3C diagnostics > lsp diagnostics groups files, filters severities, and emits parse-compatible locations",
+					"IDE S3C diagnostics > lsp diagnostics only surfaces explicit debug routing for truly launchable local targets",
+					"IDE S3C diagnostics > lsp diagnostics reports unreadable snapshots instead of pretending there were no matches"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "d83201ef33922282b4445931c0bf89aef93931f364ee55200717a7772f376593"
+		},
+		"tests/86-ide-s3c-lsp-protocol.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3C LSP protocol plumbing > lsp start can supervise an override server and record publishDiagnostics",
+					"IDE S3C LSP protocol plumbing > lsp start does not report success when a server only logs stderr before crashing",
+					"IDE S3C LSP protocol plumbing > lsp start tolerates a slow but healthy initialize handshake",
+					"IDE S3C LSP protocol plumbing > lsp status surfaces crash metadata and records lsp-crash after a supervised server exits"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "6bf07f14ba9598f77b77cf875ef1da58632486db9868525aa50759c16d40e8ba"
+		},
+		"tests/87-ide-s3c-lsp-requests.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3C interactive LSP surfaces > hover/definition/references/rename and live diagnostics updates work through the local daemon",
+					"IDE S3C interactive LSP surfaces > interactive requests reject booting runtimes until the initialize handshake finishes"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "6cbf240699c9114e9966e19a68e42d02814f6d1acbedf0137b121f622655797b"
+		},
+		"tests/88-ide-s3d-devcontainer-vscode-ast.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3D devcontainer/vscode plus AST fallback > ast status/definition/references provide syntax-aware fallback output for python projects",
+					"IDE S3D devcontainer/vscode plus AST fallback > devcontainer trust, unsafe gating, status, shell, and down use the reference CLI wrapper",
+					"IDE S3D devcontainer/vscode plus AST fallback > vscode inventory/import classify and emit deterministic project-local artifacts"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "0f9324a6bd8e4209e5bf32454278ba1647d0e0855bca88e27dac53552bfce048"
+		},
+		"tests/89-ide-s3e-sharing.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3E sharing control plane > share degrades cleanly when no supported transport is available",
+					"IDE S3E sharing control plane > share falls back to tmate and marks expired sessions clearly in status",
+					"IDE S3E sharing control plane > share host rejects invalid transport and format before starting a session",
+					"IDE S3E sharing control plane > share host/status/join/revoke use upterm first, encrypted tokens, and audited lifecycle events",
+					"IDE S3E sharing control plane > share join rejects decrypted payloads with invalid attach commands",
+					"IDE S3E sharing control plane > share join rejects ssh commands that try to smuggle extra flags",
+					"IDE S3E sharing control plane > stale share status hides the share token after the runtime disappears"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"sha256": "16ca290795ecada2b50e55322f39ad7236ab9aa6b887c9a0bc89125e62d85b7e"
+		},
+		"tests/90-release-versioning.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"sha256": "a10e975597c6f043c6428c1e81f05b74fde4c8aaf6aa6e0f51bc56096399be3b"
+		},
+		"tests/92-ide-s3f-doctor.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3F workspace doctor > doctor exposes verify security readiness in text and json output",
+					"IDE S3F workspace doctor > doctor reports blocking findings for trust gaps, missing tooling, drift, and unsupported versions",
+					"IDE S3F workspace doctor > doctor resolves nested workspace container paths to the concrete product root",
+					"IDE S3F workspace doctor > doctor strict mode fails on warnings even when no blockers exist"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "a9bbde86289ada10135933278af3e6366f82ab3b13ea014b5fccb3977c447d77"
+		},
+		"tests/93-ide-s3g-review-baseline.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"Git review baseline upgrade > shared hunk parser counts prefixed source and keeps deletion targets unambiguous",
+					"Git review baseline upgrade > yengit review lists deterministic semantic hunk targets",
+					"Git review baseline upgrade > yengit review renders one focused semantic hunk as a plain diff"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "1b9ab668dabda678ddebe60ec5c5ac2f0eb4b9721f2da1a4e07479388ebbdec8"
+		},
+		"tests/95-ide-s3i-trust-center.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3I workspace trust center > trust revoke and reset delegate to existing capability commands",
+					"IDE S3I workspace trust center > trust status aggregates existing capability trust and state without creating a new trust model",
+					"IDE S3I workspace trust center > trust status keeps expired share inspection read-only"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "6126003c94e076d75478ec952ed7687a2e3d18f5c3d6d558231164c365edb038"
+		},
+		"tests/96-ide-s3j-test-runner.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3J test runner UX baseline > test run --failed reruns the latest failing runner set from local verify/test history",
+					"IDE S3J test runner UX baseline > test run --watch keeps a fixed runner snapshot, ignores self-written reports, and refreshes runner availability",
+					"IDE S3J test runner UX baseline > test run supports targeted runner scope and updates status to the latest test report",
+					"IDE S3J test runner UX baseline > test status ignores scratch go modules under tmp while keeping real nested modules",
+					"IDE S3J test runner UX baseline > test status is registered in CLI help and action search catalog",
+					"IDE S3J test runner UX baseline > test status prefers dedicated test reports when verify and test timestamps tie",
+					"IDE S3J test runner UX baseline > test status reuses latest verify reports and runner detection in json and text output",
+					"IDE S3J test runner UX baseline > test status surfaces unavailable runner reasons before any rerun logic exists"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 8,
+				"skipped": []
+			},
+			"sha256": "d4db82a0fd49f8618c21c3d22a5b8e2fa910e8dbbe56e46d6def596824ebc611"
+		},
+		"tests/97-ide-s3k-format-lint-fix.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3K format/lint/fix baseline > dry-run preview derives changed-file plans from repo-native definitions and surfaces workflow conflicts",
+					"IDE S3K format/lint/fix baseline > dry-run preview explains when changed-file scope has no local changes",
+					"IDE S3K format/lint/fix baseline > dry-run preview keeps missing-tool blockers explicit without mutating the workspace",
+					"IDE S3K format/lint/fix baseline > format run executes repository-implied companion candidates for polyglot coverage",
+					"IDE S3K format/lint/fix baseline > format/lint/fix commands are registered in CLI help and action search catalog",
+					"IDE S3K format/lint/fix baseline > run executes the recommended quality candidate with workflow trust, reports, and timeline output",
+					"IDE S3K format/lint/fix baseline > run returns a noop result when changed-file scope has nothing to execute",
+					"IDE S3K format/lint/fix baseline > run stays machine-readable when execution is blocked by workflow trust",
+					"IDE S3K format/lint/fix baseline > status falls back to toolchain-default format candidates with missing-tool guidance",
+					"IDE S3K format/lint/fix baseline > status surfaces shared repo-native candidates with stable recommended defaults",
+					"IDE S3K format/lint/fix baseline > text run output keeps workspace scope aligned when workflow path is empty",
+					"IDE S3K format/lint/fix baseline > toolchain fallback scanning ignores nested dependency and scratch directories"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 12,
+				"skipped": []
+			},
+			"sha256": "799faadfda3f24dc2afd09f764d1472dc46499ee9a37f4311a917fd8e640b4ec"
+		},
+		"tests/98-ide-s3l-security-rails.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3L default security rails expansion > verify records a deterministic osv-scanner missing-tool warning when supported lockfiles exist",
+					"IDE S3L default security rails expansion > verify status is registered in CLI help and action search catalog",
+					"IDE S3L default security rails expansion > verify status reports the latest local security/readiness snapshot from new verify reports",
+					"IDE S3L default security rails expansion > verify status stays backward-compatible with older seven-column verify summaries"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 4,
+				"skipped": []
+			},
+			"sha256": "364b817a82a6be7054996e0e4eb3190f7058f313ccc98ede5433034f49ef4641"
+		},
+		"tests/99-ide-s3m-code-intel.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3M polyglot code-intelligence baseline > ast definition and references use parser-backed fallback for Go projects",
+					"IDE S3M polyglot code-intelligence baseline > ast definition and references use parser-backed fallback for Swift projects",
+					"IDE S3M polyglot code-intelligence baseline > ast status distinguishes not-ready TypeScript fallback from unsupported zig fallback",
+					"IDE S3M polyglot code-intelligence baseline > ast status keeps Bun projects on the JavaScript fallback path",
+					"IDE S3M polyglot code-intelligence baseline > ast status resolves nested workspace container paths to the concrete product root",
+					"IDE S3M polyglot code-intelligence baseline > lsp install status --all includes zig in the baseline matrix",
+					"IDE S3M polyglot code-intelligence baseline > lsp install status calls out toolchain-managed ownership for rust and zig",
+					"IDE S3M polyglot code-intelligence baseline > lsp install status reflects the new Go and Swift AST fallback engines",
+					"IDE S3M polyglot code-intelligence baseline > lsp status exposes detected-language coverage posture for zig projects",
+					"IDE S3M polyglot code-intelligence baseline > lsp status makes the shared JavaScript/TypeScript runtime explicit"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 10,
+				"skipped": []
+			},
+			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
+		}
+	},
+	"product": {
+		"candidate": {
+			"files": 114,
+			"sha256": "bb846997de3f403a80a9f3fd6736da0fc922bb05cd0e90530a39f8df1c9dc179"
+		},
+		"release": {
+			"files": 114,
+			"sha256": "c4763a5ad677abc479154fea9ae1901674342aee2e76b79d88a1f263383cc081"
+		}
+	},
+	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+}

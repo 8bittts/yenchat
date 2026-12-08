@@ -35,6 +35,7 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import { offlineVerdict } from "./13-offline-matrix";
 import { universeFiles } from "./37-admission-order";
 import { lastOrder, loadPlan } from "./53-tracked-host";
 import {
@@ -85,6 +86,7 @@ import {
 	inputsProblem,
 	workInputs,
 } from "./lib/host-inputs";
+import { OFFLINE_RECORD } from "./lib/offline-matrix";
 import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
@@ -391,18 +393,22 @@ function runningCopyRow(): HexRow {
 
 function matrixRow(root: string): HexRow {
 	const sets = matrixSets(root);
-	const s = matrixSummary(sets);
+	const offline = offlineVerdict(root);
+	const s = matrixSummary(sets, new Set(offline.both));
 	return hex(
 		"matrix-non-vt-rows",
 		"Run every matrix row that does not depend on the VT backend against both builds on the same engine.",
 		{
-			findings: vtRuleFindings(sets),
+			findings: [...vtRuleFindings(sets), ...offline.findings],
 			evidence: "source-inspected",
-			checks: [CHECK],
-			records: MATRIX_SETS.map((x) => `rebuild/rows/${x}.jsonl`),
-			facts: { ...s },
+			checks: [CHECK, "scripts/rebuild/13-offline-matrix.ts --check"],
+			records: [
+				...MATRIX_SETS.map((x) => `rebuild/rows/${x}.jsonl`),
+				OFFLINE_RECORD,
+			],
+			facts: { ...s, offline_test_reads_no_product: offline.noProduct.length },
 			open_run:
-				"Offline rows: point each cited tests/ file at the host bundle's CLI and resources and run it against both bundles. Native rows: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config Debug --action build-for-testing --clean, then xcodebuild test-without-building -project yen-app/YEN.xcodeproj -scheme YEN -destination platform=macOS,arch=arm64 -derivedDataPath <scratch>/dd with the 54 environment, and the reference lanes of 50-native-lanes.ts; signed-app, human and hardware rows run in the verify copy.",
+				"Offline rows: done by 13-offline-matrix.ts, except the rows it counts as reading no product file and the row of the live site. Native rows: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config Debug --action build-for-testing --clean, then xcodebuild test-without-building -project yen-app/YEN.xcodeproj -scheme YEN -destination platform=macOS,arch=arm64 -derivedDataPath <scratch>/dd with the 54 environment, and the reference lanes of 50-native-lanes.ts; signed-app, human and hardware rows run in the verify copy.",
 			who: "The operator: native tests start the test host on the operator's screen and need the operator's agreement; no agent ran them.",
 		},
 	);

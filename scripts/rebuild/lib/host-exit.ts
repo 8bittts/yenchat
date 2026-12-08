@@ -264,11 +264,14 @@ export interface MatrixSummary {
 
 /**
  * Count the matrix rows that do not depend on the VT backend, by area (set),
- * by the kind of test that covers them and by their check. No test has run
- * against a host build: the offline tests read the source tree and the
- * reference records, and the native tests need a launched test host.
+ * by the kind of test that covers them and by their check, and those whose
+ * test ran on both builds' files (`ran`, from 13-offline-matrix.ts). The
+ * native tests need a launched test host.
  */
-export function matrixSummary(sets: Map<string, MatrixRow[]>): MatrixSummary {
+export function matrixSummary(
+	sets: Map<string, MatrixRow[]>,
+	ran: ReadonlySet<string> = new Set(),
+): MatrixSummary {
 	const out: MatrixSummary = {
 		rows: 0,
 		vt_dependent: 0,
@@ -286,6 +289,7 @@ export function matrixSummary(sets: Map<string, MatrixRow[]>): MatrixSummary {
 				continue;
 			}
 			out.independent++;
+			if (ran.has(row.id)) out.run_against_host++;
 			bump(out.by_area, set);
 			bump(out.by_coverage, coverage(row));
 			bump(out.by_check, row.check ?? "none");

@@ -2312,7 +2312,7 @@ A row is `proven` only when `58 --check` recomputes it from committed records wi
 | A visible menu edit, built without overlays or an engine rebuild | `HEX-menu-edit-build` | The `menu_edit` run in `rebuild/tracked/host-exit-runs.json`: a passing `54` receipt, the new title in the built `MainMenu.nib`, the generated tree's `MainMenu.xib` unchanged in bytes and time, the engine artifact unchanged, and the overlay restored |
 | A removed Swift source, built the same way | `HEX-source-removal-build` | The fresh and the incremental build of `rebuild/tracked/drop-builds.json` ([Comparison](#comparison)) |
 | Both shown in a running verify copy | `HEX-running-verify-copy` | Open: no agent may show a window on the shared Mac |
-| Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them; none has run against a host build |
+| Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them, and those that [ran on both builds](#offline-rows-on-both-builds); the native tests have run on no host build |
 | `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, every App Intents path equal or equal under a rule, every Mach-O path equal, equal under a rule or different by a named structure difference that names no library, and a snapshot of this tree's host inputs |
 | Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles, a cause in `rebuild/tracked/signature-causes.json` for each difference, and a record of this tree's host inputs |
 | Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
@@ -2363,11 +2363,32 @@ The ships rule matches a fixed list of wordings, so it does not catch every way 
 The public pages (`README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the `/#guide` manual and the privacy and terms pages) state nothing about the tracked host, and the row does not check them.
 The gates half of the row is the run of the `AGENTS.md` gates at the tip of the branch that aligned the docs; the row names that run and does not repeat it.
 
+### Offline rows on both builds
+
+The offline tests run the CLI, the shell integration, the file browser configuration and the bundled tools from a source tree.
+A tree whose product files have the digests of a bundle's files therefore runs that bundle's bytes, with no app launched and no file inside a bundle executed.
+
+`13-offline-matrix.ts --run` makes three clones of the tracked files: one with the candidate's product files, one with 1.313's from the release's app commit, and one with none.
+It refuses a product file whose digest the candidate's manifest (`root.json`) or the release's file list lacks, and runs each test file of an independent row in each clone.
+The vendored tools are the same pinned files in the first two clones.
+
+A row counts as run on both builds when every test of its file passes on the candidate's files and on 1.313's, and the file does not pass with no product file.
+A test that fails on 1.313 needs an entry in `scripts/rebuild/lib/offline-matrix-causes.ts` that names the later change it tests.
+A file that passes with no product file tests a script or a document of the repository, so it says nothing about a build, and its rows are counted apart.
+The row of the live site (`tests/10-production.prod.ts`) is not part of the run.
+
+`13 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, and on a cause that no failure needs (`tests/256-offline-matrix.test.ts`); `58` takes the count from it.
+
+```bash
+bun scripts/rebuild/13-offline-matrix.ts --run --work <empty scratch dir>
+bun scripts/rebuild/13-offline-matrix.ts --check
+```
+
 ### Matrix rows and the VT backend
 
 The matrix is the acceptance sets with a check: `entry-identity`, `entry-ide-flags`, `entry-privacy`, `entry-sessions`, `entry-shell-cli`, `entry-workspace`, `ghostty-baseline`, `inventory-acceptance` and `upstream-vt`.
 A row depends on the VT backend when the engine produces its behavior: every `upstream-vt` row, the configuration, value, keybind and theme rows of `ghostty-baseline`, the terminal identity replies of `entry-identity`, and the engine rows of `inventory-acceptance` that `VT_RULES` in `scripts/rebuild/lib/host-exit.ts` names with a reason; this classification is `source-inspected`.
-The offline tests the other rows cite read the source tree and the reference records, and the native tests need a launched test host, so none has run against a host build.
+The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)); the native tests need a launched test host, so none has run against a host build.
 
 ```bash
 bun scripts/rebuild/58-host-exit.ts --check

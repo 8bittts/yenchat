@@ -246,7 +246,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Twelve shell-identity rows passed from `rebuild/captures/candidate-runtime.json`: login and interactive shell, `login` and `zsh` under the app, `TERM_PROGRAM`, its version, the seven `YEN_*` variables, `$YEN_BIN_DIR/yen version`, and no credential-shaped name.
   VT-dependent identity rows stay pending until the direct VT backend is proven.
   `HEX-running-verify-copy` stays open.
-  `HEX-matrix-non-vt-rows` stays open: 391 of 1,684 rows do not depend on the VT backend, `run_against_host` is 0, and the signed-app, human, and hardware rows still need the verify copy ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
+  `HEX-matrix-non-vt-rows` stays open: 391 of 1,684 rows do not depend on the VT backend; offline tests of 128 rows ran on the files of both builds through `100-offline-matrix.ts`, and no native test ran on a host build; the signed-app, human, and hardware rows still need the verify copy ([16-rebuild.md](16-rebuild.md#offline-rows-on-both-builds)).
   The architecture, build and quality docs cite the tracked host facts they rely on, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
 
 #### Phase 4 — Prove the direct VT backend
