@@ -15,6 +15,8 @@
 // sanitized and marked provisional until the Phase 2 isolation proof.
 //
 // Usage: bun scripts/rebuild/04-capture-runtime.ts --work <scratch dir>
+//        bun scripts/rebuild/04-capture-runtime.ts --work <scratch dir> --app <YEN.app>
+//          (the same capture of a local app, written to candidate-runtime.json)
 //        bun scripts/rebuild/04-capture-runtime.ts --control <seconds>
 //          (hash the operator state twice, launch nothing)
 //        --quiet <seconds> refuses to start unless the operator roots stay
@@ -76,6 +78,7 @@ import {
 } from "./lib/run-guard-target";
 
 const OUTPUT = "rebuild/captures/reference-runtime.json";
+const CANDIDATE_OUTPUT = "rebuild/captures/candidate-runtime.json";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
 // The canary is set in the harness only; the fixture shell must not see it.
 const CANARY = "YEN_P1_HARNESS_CANARY";
@@ -241,7 +244,7 @@ function restoreDomain(backup: string, existed: boolean): boolean {
 function capturePlan(app: string, fixture: Fixture): RunPlan {
 	return singleBackendPlan(
 		REPO_ROOT,
-		"reference",
+		process.argv.includes("--app") ? "candidate" : "reference",
 		app,
 		fixture.home,
 		homedir(),
@@ -515,7 +518,7 @@ function captureRecord(
 			bundle_identifier: VERIFY_DOMAIN,
 			built_by: "scripts/manual/18-make-verify-copy.sh",
 			executable: "yenverify",
-			source_dmg_sha256: state.dmgSha256,
+			source_dmg_sha256: state.dmgSha256 || null,
 		},
 		fixture: {
 			config: [
@@ -621,7 +624,9 @@ function writeCapture(
 ): void {
 	if (!guard.passed || problems.length > 0)
 		throw new Error("refusing to write the capture: the run did not pass");
-	writeFileSync(join(REPO_ROOT, OUTPUT), text);
+	if (process.argv.includes("--app"))
+		writeFileSync(join(REPO_ROOT, CANDIDATE_OUTPUT), text);
+	else writeFileSync(join(REPO_ROOT, OUTPUT), text);
 }
 
 function control(seconds: number): void {
@@ -644,7 +649,12 @@ function main(): void {
 	preflight();
 	const runDir = freshDir(work, "runtime-run");
 	const before = snapshotOperatorState();
-	const { zigOutApp, dmgSha256 } = stageReleaseApp(work);
+	const givenApp = argValue("--app");
+	if (givenApp && !existsSync(join(givenApp, "Contents/MacOS/yen")))
+		throw new Error("--app has no yen executable");
+	const { zigOutApp, dmgSha256 } = givenApp
+		? { zigOutApp: givenApp, dmgSha256: "" }
+		: stageReleaseApp(work);
 	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
@@ -693,10 +703,11 @@ function main(): void {
 	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
 	rmSync(fixture.home, { recursive: true, force: true });
 	const text = canonicalJson(record);
-	const findings = privacyFindings(text, OUTPUT, machinePrivacyContext());
+	const output = process.argv.includes("--app") ? CANDIDATE_OUTPUT : OUTPUT;
+	const findings = privacyFindings(text, output, machinePrivacyContext());
 	if (findings.length > 0)
 		throw new Error(
-			`refusing to write ${OUTPUT}: ${findings.map((f) => f.problem).join(", ")}`,
+			`refusing to write ${output}: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	writeFileSync(join(runDir, "capture.json"), text);
 	const problems = runProblems(record, changed, guard);
