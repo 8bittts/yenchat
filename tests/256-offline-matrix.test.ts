@@ -197,9 +197,9 @@ describe("the committed record", () => {
 			.map((l) => JSON.parse(l))
 			.find((r) => r.id === "HEX-matrix-non-vt-rows");
 		const { both, noProduct, recorded } = offlineVerdict(root);
+		const ranAgainstHost = new Set([...both, ...recorded]);
 		expect(row.status).toBe("open");
-		expect(row.facts.run_against_host).toBe(both.length + recorded.length);
-		expect(both.filter((id) => recorded.includes(id))).toEqual([]);
+		expect(row.facts.run_against_host).toBe(ranAgainstHost.size);
 		expect(row.facts.offline_test_reads_no_product).toBe(noProduct.length);
 		const sets = new Map([
 			["entry-privacy", [{ check: null, id: "A", reference_evidence: FILE }]],

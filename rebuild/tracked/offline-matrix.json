@@ -308,10 +308,11 @@
 				"broken": false,
 				"failed": [
 					"release script hardening > every tool the build preflight requires has a build-time caller",
+					"release script hardening > native direct launch refuses a deployment target newer than the host",
 					"release script hardening > release gate inspects the minimum in each packaged YEN binary",
 					"release script hardening > standalone YEN commands enforce the same macOS minimum outside Finder"
 				],
-				"passed": 46,
+				"passed": 45,
 				"skipped": []
 			},
 			"release": {
@@ -383,12 +384,19 @@
 			"none": {
 				"broken": false,
 				"failed": [
+					"documentation contracts > PR Review descriptions distinguish raw diffs from Delta resolution previews",
 					"documentation contracts > docs record the sharing contract, state paths, and public quick-start surfaces",
+					"documentation contracts > public docs describe the Hosts row order and remote close as the source does",
 					"documentation contracts > public docs describe the Tailscale check state as the CLI and app handle it",
+					"documentation contracts > public docs name the Hosts palette rows as the Swift source titles them",
 					"documentation contracts > public docs name the Reconnecting marker as the source draws it",
-					"documentation contracts > public docs say a failed attach under Tailscale SSH is held on the other Mac"
+					"documentation contracts > public docs name the tab session icons and the sidebar Hosts rule as the source does",
+					"documentation contracts > public docs say YEN uses a Tailscale name only when it resolves to that Mac",
+					"documentation contracts > public docs say a failed attach under Tailscale SSH is held on the other Mac",
+					"documentation contracts > public docs say a per-desktop wallpaper survives a display reconnect",
+					"documentation contracts > public docs say embedded Tailscale nodes are not listed, as discovery decides"
 				],
-				"passed": 15,
+				"passed": 8,
 				"skipped": []
 			},
 			"release": {
@@ -408,8 +416,10 @@
 			},
 			"none": {
 				"broken": false,
-				"failed": [],
-				"passed": 1,
+				"failed": [
+					"yen_session.zig > its Zig unit tests pass"
+				],
+				"passed": 0,
 				"skipped": []
 			},
 			"release": {
@@ -1022,6 +1032,7 @@
 					"Yazi plugin hardening > keeps archive parsing bounded and cacheable",
 					"Yazi plugin hardening > maintains documented cache limits across plugins",
 					"Yazi plugin hardening > moves extracted entries into place through the current Yazi file API",
+					"Yazi plugin hardening > native video and pdf helpers accept Yazi-sized render bounds",
 					"Yazi plugin hardening > only renders video cache files when non-empty",
 					"Yazi plugin hardening > pdf page-count cache invalidates when file stamp changes",
 					"Yazi plugin hardening > pdf preview follows the upstream thin peek lifecycle",
@@ -1043,7 +1054,7 @@
 					"Yazi shell launch parity > routes y() launches through the browse wrapper in both shells",
 					"Yazi theme schema compatibility > static theme omits legacy keys and keeps git section"
 				],
-				"passed": 4,
+				"passed": 3,
 				"skipped": []
 			},
 			"release": {
@@ -1770,6 +1781,7 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
+	"host_inputs": "sha256:b5064ae507aa2ebd0ace046cff46d3f695cf0c7d2b4913f9ef6f146e1ce4774c",
 	"product": {
 		"candidate": {
 			"files": 114,
@@ -1780,6 +1792,5 @@
 			"sha256": "c4763a5ad677abc479154fea9ae1901674342aee2e76b79d88a1f263383cc081"
 		}
 	},
-	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
-	"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
+	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
 }

@@ -1,12 +1,27 @@
 {
 	"by_status": {
-		"open": 1,
-		"proven": 14
+		"open": 8,
+		"proven": 7
 	},
 	"open": [
+		"HEX-diff-app-intents",
+		"HEX-diff-designated-requirement",
+		"HEX-diff-entitlements",
+		"HEX-diff-info-plist",
+		"HEX-diff-linked-libraries",
+		"HEX-diff-resource-paths",
+		"HEX-diff-signing-identity",
 		"HEX-matrix-non-vt-rows"
 	],
-	"other_inputs": [],
+	"other_inputs": [
+		"HEX-diff-app-intents",
+		"HEX-diff-designated-requirement",
+		"HEX-diff-entitlements",
+		"HEX-diff-info-plist",
+		"HEX-diff-linked-libraries",
+		"HEX-diff-resource-paths",
+		"HEX-diff-signing-identity"
+	],
 	"rows": 15,
-	"rows_sha256": "dbe5ffb41f42e0841b3ef228df820a4600ee5a37054a75b3c2a5d18bb0609a46"
+	"rows_sha256": "fad601ab835c1ae86dd8476f9fd5ba3cd972acf78c6f6dcfa380bb6c69c1cba9"
 }
