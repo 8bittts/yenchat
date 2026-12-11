@@ -27,6 +27,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/captures/candidate-runtime.json` | The same harness against a verify copy of a local app (`--app`), currently the tracked host `54` ReleaseLocal bundle with `source_dmg_sha256` null | `scripts/rebuild/04-capture-runtime.ts` |
+| `rebuild/captures/candidate-runtime-sessions-on.json` | The same `--app` harness with `--sessions on` (verify copy preference `com.yenchat.yen.persistentSessions` true before launch) | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/rows/native-tests-executed.jsonl`, `native-tests-not-executed.jsonl` | The native test record: each executed identifier per lane with its result; each identifier of a lane that did not run, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
 | `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
 
@@ -2405,6 +2406,8 @@ bun scripts/rebuild/58-host-exit.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
 # Stage ReleaseLocal/YEN.app under <scratch>/stage/zig-out/YEN.app with entitlements at <scratch>/stage/macos/YEN.entitlements (codesign -d), then:
 bun scripts/rebuild/04-capture-runtime.ts --work <scratch 2> --app <scratch>/stage/zig-out/YEN.app
+bun scripts/rebuild/04-capture-runtime.ts --work <scratch 3> --app <scratch>/stage/zig-out/YEN.app --sessions on
+bun scripts/rebuild/13-runtime-capture-rows.ts --check
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --menu-edit --work <scratch> --from <title> --to <title>

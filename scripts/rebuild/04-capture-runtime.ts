@@ -16,7 +16,7 @@
 //
 // Usage: bun scripts/rebuild/04-capture-runtime.ts --work <scratch dir>
 //        bun scripts/rebuild/04-capture-runtime.ts --work <scratch dir> --app <YEN.app>
-//          (the same capture of a local app, written to candidate-runtime.json)
+//          (candidate-runtime.json, or candidate-runtime-sessions-on.json with --sessions on)
 //        bun scripts/rebuild/04-capture-runtime.ts --control <seconds>
 //          (hash the operator state twice, launch nothing)
 //        --quiet <seconds> refuses to start unless the operator roots stay
@@ -84,7 +84,10 @@ import {
 
 const OUTPUT = "rebuild/captures/reference-runtime.json";
 const CANDIDATE_OUTPUT = "rebuild/captures/candidate-runtime.json";
+const CANDIDATE_SESSIONS_ON_OUTPUT =
+	"rebuild/captures/candidate-runtime-sessions-on.json";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
+const PERSISTENT_SESSIONS_KEY = "com.yenchat.yen.persistentSessions";
 // The canary is set in the harness only; the fixture shell must not see it.
 const CANARY = "YEN_P1_HARNESS_CANARY";
 const CLEAN_ENV = [
@@ -258,6 +261,24 @@ function exportDomain(path: string): boolean {
 	return run("defaults", ["export", VERIFY_DOMAIN, path]).status === 0;
 }
 
+function persistentSessionsOn(): boolean {
+	const raw = argValue("--sessions");
+	if (raw === undefined || raw === "off") return false;
+	if (raw === "on") return true;
+	throw new Error("--sessions must be on or off");
+}
+
+function setPersistentSessionsPreference(on: boolean): void {
+	if (!on) return;
+	mustRun("defaults", [
+		"write",
+		VERIFY_DOMAIN,
+		PERSISTENT_SESSIONS_KEY,
+		"-bool",
+		"true",
+	]);
+}
+
 function restoreDomain(backup: string, existed: boolean): boolean {
 	run("defaults", ["delete", VERIFY_DOMAIN]);
 	if (existed) mustRun("defaults", ["import", VERIFY_DOMAIN, backup]);
@@ -403,12 +424,35 @@ function stopCopy(state: RunState): string {
 		"-e",
 		jxaQuitScript(scriptTarget(state.target)),
 	]);
-	if (waitFor(() => !alive(pid), 20000)) return "jxa-quit-by-pid";
+	if (waitFor(() => !alive(pid), 20000)) {
+		stopPersistentSessionPids(state);
+		return "jxa-quit-by-pid";
+	}
 	const second = refusal(state);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
-	if (waitFor(() => !alive(pid), 10000)) return "sigterm";
+	if (waitFor(() => !alive(pid), 10000)) {
+		stopPersistentSessionPids(state);
+		return "sigterm";
+	}
 	return "still-running";
+}
+
+/** Persistent panes can leave zmx and the shell running after the app exits. */
+function stopPersistentSessionPids(state: RunState): void {
+	if (!state.persistentSessions) return;
+	for (const proc of state.tree) {
+		if (proc.pid === state.pid || !alive(proc.pid)) continue;
+		try {
+			process.kill(proc.pid, "SIGTERM");
+		} catch {
+			// already exited
+		}
+	}
+	waitFor(
+		() => state.tree.every((p) => p.pid === state.pid || !alive(p.pid)),
+		15000,
+	);
 }
 
 function readKeyValues(path: string): Record<string, string> {
@@ -535,6 +579,7 @@ interface RunState {
 	executableInCopy: boolean;
 	stoppedBy: string;
 	prefsRestored: boolean;
+	persistentSessions: boolean;
 }
 
 function captureRecord(
@@ -580,8 +625,9 @@ function captureRecord(
 				"window-save-state = never",
 			],
 			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
-			persistent_sessions:
-				"off: the verify copy keeps sessions only when its preference is set, and this run sets none",
+			persistent_sessions: state.persistentSessions
+				? "on: defaults write com.yenchat.yenverify com.yenchat.yen.persistentSessions true before launch"
+				: "off: the verify copy keeps sessions only when its preference is set, and this run sets none",
 			zdotdir: "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc",
 		},
 		launch: {
@@ -631,14 +677,28 @@ function operate(state: RunState): void {
 }
 
 /** Every reason this run cannot stand as evidence; empty means it passed. */
+function descendantNames(record: Json): string[] {
+	const list = (record.process as { descendants?: string[] }).descendants;
+	return Array.isArray(list) ? list : [];
+}
+
+function treeNames(tree: string[], needle: string): boolean {
+	return tree.some(
+		(name) =>
+			name === needle || name.includes(needle) || name.includes(`(${needle})`),
+	);
+}
+
 function runProblems(
 	record: Json,
 	changed: string[],
 	guard: AfterReport,
+	persistentSessions: boolean,
 ): string[] {
 	const launch = record.launch as Json;
 	const cleanup = record.cleanup as Json;
 	const shell = record.shell as Json;
+	const tree = descendantNames(record);
 	const checks: [boolean, string][] = [
 		[changed.length === 0, `operator state changed: ${changed.join(", ")}`],
 		[
@@ -672,13 +732,22 @@ function runProblems(
 			"the fixture shell was not login and interactive",
 		],
 		[
-			(() => {
-				const list = (record.process as { descendants?: string[] }).descendants;
-				return (
-					Array.isArray(list) && list.includes("login") && list.includes("zsh")
-				);
-			})(),
-			"the process tree did not show login and zsh under the app",
+			persistentSessions
+				? treeNames(tree, "zmx") &&
+					shell.login === true &&
+					shell.interactive === true
+				: treeNames(tree, "login") && treeNames(tree, "zsh"),
+			persistentSessions
+				? "sessions on: the tree did not show zmx or the fixture shell was not login and interactive"
+				: "the process tree did not show login and zsh under the app",
+		],
+		[
+			!persistentSessions || treeNames(tree, "zmx"),
+			"the process tree did not show zmx with persistent sessions on",
+		],
+		[
+			persistentSessions || !treeNames(tree, "zmx"),
+			"the process tree listed zmx with persistent sessions off",
 		],
 	];
 	return [
@@ -692,12 +761,18 @@ function writeCapture(
 	guard: AfterReport,
 	problems: string[],
 	text: string,
+	persistentSessions: boolean,
 ): void {
 	if (!guard.passed || problems.length > 0)
 		throw new Error("refusing to write the capture: the run did not pass");
-	if (process.argv.includes("--app"))
-		writeFileSync(join(REPO_ROOT, CANDIDATE_OUTPUT), text);
-	else writeFileSync(join(REPO_ROOT, OUTPUT), text);
+	if (process.argv.includes("--app")) {
+		const path = persistentSessions
+			? CANDIDATE_SESSIONS_ON_OUTPUT
+			: CANDIDATE_OUTPUT;
+		writeFileSync(join(REPO_ROOT, path), text);
+		return;
+	}
+	writeFileSync(join(REPO_ROOT, OUTPUT), text);
 }
 
 function control(seconds: number): void {
@@ -710,6 +785,61 @@ function control(seconds: number): void {
 	if (changed.length > 0) process.exit(1);
 }
 
+function resolveCandidateApp(work: string): {
+	zigOutApp: string;
+	dmgSha256: string;
+} {
+	const givenApp = argValue("--app");
+	if (!givenApp) return stageReleaseApp(work);
+	const resolved = realpathSync(givenApp);
+	if (resolved === "/Applications/YEN.app")
+		throw new Error("--app must not be the installed app");
+	if (!existsSync(join(resolved, "Contents/MacOS/yen")))
+		throw new Error("--app has no yen executable");
+	return { zigOutApp: resolved, dmgSha256: "" };
+}
+
+function commitCaptureRun(
+	state: RunState,
+	fixture: Fixture,
+	changed: string[],
+	guard: AfterReport,
+	after: Snapshot,
+): void {
+	const record = captureRecord(state, changed, after);
+	mustRun("/usr/bin/ditto", [fixture.out, join(state.runDir, "fixture-out")]);
+	rmSync(fixture.home, { recursive: true, force: true });
+	const text = canonicalJson(record);
+	const output = process.argv.includes("--app")
+		? state.persistentSessions
+			? CANDIDATE_SESSIONS_ON_OUTPUT
+			: CANDIDATE_OUTPUT
+		: OUTPUT;
+	const findings = privacyFindings(text, output, machinePrivacyContext());
+	if (findings.length > 0)
+		throw new Error(
+			`refusing to write ${output}: ${findings.map((f) => f.problem).join(", ")}`,
+		);
+	writeFileSync(join(state.runDir, "capture.json"), text);
+	const problems = runProblems(
+		record,
+		changed,
+		guard,
+		state.persistentSessions,
+	);
+	if (problems.length > 0) {
+		console.error(
+			`FAIL|runtime-capture|${problems.join("; ")} raw=${state.runDir}`,
+		);
+		process.exit(1);
+	}
+	console.log(afterReceipt(guard));
+	writeCapture(guard, problems, text, state.persistentSessions);
+	console.log(
+		`RAN|runtime-capture|pid=${state.pid} probe=1 sessions=${state.persistentSessions ? "on" : "off"} operator_changed=0 stranded=0`,
+	);
+}
+
 function main(): void {
 	const controlSeconds = argValue("--control");
 	if (controlSeconds) {
@@ -717,27 +847,20 @@ function main(): void {
 		return;
 	}
 	const work = checkWorkDir(argValue("--work"));
+	const persistentSessions = persistentSessionsOn();
+	if (persistentSessions && !process.argv.includes("--app")) {
+		throw new Error(
+			"--sessions on is supported only with --app (candidate capture)",
+		);
+	}
 	preflight();
 	const runDir = freshDir(work, "runtime-run");
 	const before = snapshotOperatorState();
-	const givenApp = argValue("--app");
-	let zigOutApp = "";
-	let dmgSha256 = "";
-	if (givenApp) {
-		const resolved = realpathSync(givenApp);
-		if (resolved === "/Applications/YEN.app")
-			throw new Error("--app must not be the installed app");
-		if (!existsSync(join(resolved, "Contents/MacOS/yen")))
-			throw new Error("--app has no yen executable");
-		zigOutApp = resolved;
-	} else {
-		const staged = stageReleaseApp(work);
-		zigOutApp = staged.zigOutApp;
-		dmgSha256 = staged.dmgSha256;
-	}
+	const { zigOutApp, dmgSha256 } = resolveCandidateApp(work);
 	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
+	setPersistentSessionsPreference(persistentSessions);
 	const fixture = makeFixture();
 	const quiet = argValue("--quiet");
 	const session = beforeRun(REPO_ROOT, capturePlan(app, fixture), {
@@ -761,6 +884,7 @@ function main(): void {
 		executableInCopy: false,
 		stoppedBy: "not-launched",
 		prefsRestored: false,
+		persistentSessions,
 	};
 	try {
 		process.env[CANARY] = "1";
@@ -776,30 +900,7 @@ function main(): void {
 	}
 	const after = snapshotOperatorState();
 	const changed = diffSnapshots(before, after);
-	const guard = afterRun(session);
-	const record = captureRecord(state, changed, after);
-	// Keep the raw fixture output with the run's other raw files, and leave
-	// nothing behind under /tmp.
-	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
-	rmSync(fixture.home, { recursive: true, force: true });
-	const text = canonicalJson(record);
-	const output = process.argv.includes("--app") ? CANDIDATE_OUTPUT : OUTPUT;
-	const findings = privacyFindings(text, output, machinePrivacyContext());
-	if (findings.length > 0)
-		throw new Error(
-			`refusing to write ${output}: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	writeFileSync(join(runDir, "capture.json"), text);
-	const problems = runProblems(record, changed, guard);
-	if (problems.length > 0) {
-		console.error(`FAIL|runtime-capture|${problems.join("; ")} raw=${runDir}`);
-		process.exit(1);
-	}
-	console.log(afterReceipt(guard));
-	writeCapture(guard, problems, text);
-	console.log(
-		`RAN|runtime-capture|pid=${state.pid} probe=1 operator_changed=0 stranded=0`,
-	);
+	commitCaptureRun(state, fixture, changed, afterRun(session), after);
 }
 
 main();

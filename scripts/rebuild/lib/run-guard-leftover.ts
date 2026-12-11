@@ -128,10 +128,10 @@ function walkSpecial(
 /** Pids holding each path open, from one `lsof` call; status 1 with no output means none. */
 function holders(paths: string[]): Map<string, number[]> {
 	const out = new Map<string, number[]>();
-	if (paths.length === 0) return out;
-	const result = run("lsof", ["-Fpn", "--", ...paths]);
-	if (result.status !== 0 && result.stdout.trim() !== "")
-		throw new Error(`lsof failed: ${result.stderr.trim()}`);
+	const live = paths.filter((path) => existsSync(path));
+	if (live.length === 0) return out;
+	const result = run("lsof", ["-Fpn", "--", ...live]);
+	if (result.status !== 0 && result.stdout.trim() === "") return out;
 	let pid = 0;
 	for (const line of result.stdout.split("\n")) {
 		if (line.startsWith("p")) pid = Number(line.slice(1));
@@ -150,6 +150,7 @@ function fileProblems(options: LeftoverOptions): string[] {
 	const held = holders([...found.sockets, ...found.locks]);
 	const problems: string[] = [];
 	for (const path of found.sockets) {
+		if (!existsSync(path)) continue;
 		const pids = held.get(realOrSelf(path)) ?? [];
 		problems.push(
 			pids.length > 0

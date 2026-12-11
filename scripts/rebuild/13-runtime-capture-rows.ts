@@ -1,4 +1,4 @@
-// Judge signed-app matrix rows against rebuild/captures/candidate-runtime.json.
+// Judge signed-app matrix rows against the committed runtime captures.
 //
 //   bun scripts/rebuild/13-runtime-capture-rows.ts --check
 //   bun scripts/rebuild/13-runtime-capture-rows.ts --apply
@@ -7,7 +7,7 @@
 // or when a judged row is pass/fail and the capture no longer satisfies it.
 // --apply marks pending rows pass when the capture satisfies them.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -17,39 +17,58 @@ import {
 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import {
+	PROVISIONAL_NOTE_OFF,
+	PROVISIONAL_NOTE_ON,
+	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
 	RUNTIME_CAPTURE_ROW_SETS,
 	type RuntimeCapture,
 	runtimeCaptureFindings,
+	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
 
-const CAPTURE_PATH = "rebuild/captures/candidate-runtime.json";
-const CANDIDATE_EVIDENCE = CAPTURE_PATH;
-const PROVISIONAL_NOTE =
-	"Provisional: the capture ran with persistent sessions off (rebuild/captures/candidate-runtime.json → fixture.persistent_sessions); repeat with sessions on before freezing.";
+const CAPTURE_FILES = [
+	"rebuild/captures/candidate-runtime.json",
+	"rebuild/captures/candidate-runtime-sessions-on.json",
+] as const;
 
-function loadCapture(root: string): RuntimeCapture {
-	const text = readFileSync(join(root, CAPTURE_PATH), "utf8");
+function loadCapture(root: string, path: string): RuntimeCapture {
+	const text = readFileSync(join(root, path), "utf8");
 	return JSON.parse(text) as RuntimeCapture;
 }
 
-function judgeResults(capture: RuntimeCapture): Map<string, string[]> {
-	return new Map(
-		runtimeCaptureFindings(capture).map(({ id, findings }) => [id, findings]),
-	);
+interface JudgedRow {
+	id: string;
+	findings: string[];
+	evidencePath: string;
 }
 
-function checkOneRow(
-	id: string,
-	findings: string[],
-	sets: Map<string, Row[]>,
-): string[] {
+function allJudged(root: string): JudgedRow[] {
+	const out: JudgedRow[] = [];
+	for (const path of CAPTURE_FILES) {
+		if (!existsSync(join(root, path))) continue;
+		const judgeIds = runtimeCaptureJudgeIdsForFile(path);
+		if (judgeIds.length === 0) continue;
+		const capture = loadCapture(root, path);
+		for (const { id, findings } of runtimeCaptureFindings(capture, judgeIds)) {
+			out.push({ id, findings, evidencePath: path });
+		}
+	}
+	return out;
+}
+
+function checkOneRow(judged: JudgedRow, sets: Map<string, Row[]>): string[] {
+	const { id, findings, evidencePath } = judged;
 	const setName = RUNTIME_CAPTURE_ROW_SETS[id];
 	if (!setName) return [`${id}: not listed in RUNTIME_CAPTURE_ROW_SETS`];
 	const row = sets.get(setName)?.find((r) => r.id === id);
 	if (!row) return [`${id}: missing from ${setName}`];
 	if (row.check !== "signed-app")
 		return [`${id}: check is ${String(row.check)}, not signed-app`];
+	const expectedPath = RUNTIME_CAPTURE_EVIDENCE[id];
+	if (expectedPath !== evidencePath) {
+		return [`${id}: judged against ${evidencePath}, expected ${expectedPath}`];
+	}
 	const out: string[] = [];
 	const ok = findings.length === 0;
 	if (row.status === "pending" && ok)
@@ -57,32 +76,32 @@ function checkOneRow(
 	if ((row.status === "pass" || row.status === "fail") && !ok) {
 		out.push(`${id}: ${row.status} but capture fails: ${findings.join("; ")}`);
 	}
-	if (row.status === "pass" && row.candidate_evidence !== CANDIDATE_EVIDENCE) {
+	if (row.status === "pass" && row.candidate_evidence !== evidencePath) {
 		out.push(
-			`${id}: pass cites ${String(row.candidate_evidence)}, not ${CANDIDATE_EVIDENCE}`,
+			`${id}: pass cites ${String(row.candidate_evidence)}, not ${evidencePath}`,
 		);
 	}
 	return out;
 }
 
-function check(
-	sets: Map<string, Row[]>,
-	judged: Map<string, string[]>,
-): string[] {
-	return [...judged].flatMap(([id, findings]) =>
-		checkOneRow(id, findings, sets),
-	);
+function check(sets: Map<string, Row[]>, judged: JudgedRow[]): string[] {
+	return judged.flatMap((j) => checkOneRow(j, sets));
 }
 
-function passRow(row: Row): Row {
-	const notes = row.notes
-		? `${String(row.notes)} ${PROVISIONAL_NOTE}`
-		: PROVISIONAL_NOTE;
+function provisionalNote(evidencePath: string): string {
+	return evidencePath.endsWith("sessions-on.json")
+		? PROVISIONAL_NOTE_ON
+		: PROVISIONAL_NOTE_OFF;
+}
+
+function passRow(row: Row, evidencePath: string): Row {
+	const note = provisionalNote(evidencePath);
+	const notes = row.notes ? `${String(row.notes)} ${note}` : note;
 	return {
 		...row,
 		status: "pass",
 		evidence: "executed",
-		candidate_evidence: CANDIDATE_EVIDENCE,
+		candidate_evidence: evidencePath,
 		reference_evidence:
 			row.reference_evidence ?? "rebuild/captures/reference-runtime.json",
 		notes,
@@ -90,10 +109,12 @@ function passRow(row: Row): Row {
 }
 
 function markPendingPass(
-	id: string,
+	judged: JudgedRow,
 	sets: Map<string, Row[]>,
 	dirty: Set<string>,
 ): boolean {
+	const { id, findings, evidencePath } = judged;
+	if (findings.length > 0) return false;
 	const setName = RUNTIME_CAPTURE_ROW_SETS[id];
 	if (!setName) return false;
 	const rows = sets.get(setName);
@@ -101,7 +122,7 @@ function markPendingPass(
 	if (!rows || index < 0) return false;
 	const row = rows[index] as Row;
 	if (row.status !== "pending") return false;
-	rows[index] = passRow(row);
+	rows[index] = passRow(row, evidencePath);
 	dirty.add(setName);
 	return true;
 }
@@ -115,23 +136,18 @@ function writeDirtySets(sets: Map<string, Row[]>, dirty: Set<string>): void {
 	}
 }
 
-function apply(
-	sets: Map<string, Row[]>,
-	judged: Map<string, string[]>,
-): number {
+function apply(sets: Map<string, Row[]>, judged: JudgedRow[]): number {
 	let updated = 0;
 	const dirty = new Set<string>();
-	for (const [id, findings] of judged) {
-		if (findings.length > 0) continue;
-		if (markPendingPass(id, sets, dirty)) updated++;
+	for (const j of judged) {
+		if (markPendingPass(j, sets, dirty)) updated++;
 	}
 	writeDirtySets(sets, dirty);
 	return updated;
 }
 
 function main(): void {
-	const capture = loadCapture(REPO_ROOT);
-	const judged = judgeResults(capture);
+	const judged = allJudged(REPO_ROOT);
 	const { sets, findings } = validateRebuildData(REPO_ROOT);
 	if (findings.length > 0) {
 		for (const f of findings)
@@ -155,7 +171,7 @@ function main(): void {
 	for (const p of problems) console.error(`FAIL|runtime-capture-rows|${p}`);
 	const failing = problems.length > 0;
 	console.log(
-		`${failing ? "FAIL" : "RAN"}|runtime-capture-rows|judged=${Object.keys(RUNTIME_CAPTURE_JUDGES).length} findings=${problems.length}`,
+		`${failing ? "FAIL" : "RAN"}|runtime-capture-rows|judged=${judged.length} findings=${problems.length}`,
 	);
 	if (failing) process.exit(1);
 }

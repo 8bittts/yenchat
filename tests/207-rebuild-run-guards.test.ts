@@ -936,19 +936,29 @@ describe("one entry point runs every guard", () => {
 			join(root, "scripts/rebuild/04-capture-runtime.ts"),
 			"utf8",
 		);
-		const main = source.slice(source.indexOf("function main"));
-		const order = [
+		const main = source.slice(source.indexOf("function main()"));
+		const finish = source.slice(
+			source.indexOf("function commitCaptureRun"),
+			source.indexOf("function main"),
+		);
+		const launchOrder = [
 			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
 			"launch(session, app, fixture, runDir)",
 			"recordTarget(state.pid, app, TARGET_OPTIONS)",
 			"operate(state)",
-			"afterRun(session)",
-			"runProblems(record, changed, guard)",
-			"writeCapture(guard, problems, text)",
+			"commitCaptureRun(state, fixture, changed, afterRun(session), after)",
 		];
-		const positions = order.map((needle) => main.indexOf(needle));
-		expect(positions.every((p) => p >= 0)).toBe(true);
-		expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+		const finishOrder = [
+			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
+			"writeCapture(guard, problems, text, state.persistentSessions)",
+		];
+		expect(main).toContain("afterRun(session)");
+		const launchPos = launchOrder.map((needle) => main.indexOf(needle));
+		const finishPos = finishOrder.map((needle) => finish.indexOf(needle));
+		expect(launchPos.every((p) => p >= 0)).toBe(true);
+		expect(finishPos.every((p) => p >= 0)).toBe(true);
+		expect([...launchPos].sort((a, b) => a - b)).toEqual(launchPos);
+		expect([...finishPos].sort((a, b) => a - b)).toEqual(finishPos);
 		expect(source).toContain("function launch(\n\tsession: GuardSession,");
 		expect(
 			source.match(/writeFileSync\(join\(REPO_ROOT, OUTPUT\)/g),

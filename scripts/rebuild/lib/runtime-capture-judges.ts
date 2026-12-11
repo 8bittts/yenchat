@@ -1,5 +1,6 @@
-// Which signed-app matrix rows the committed runtime capture answers
-// (`rebuild/captures/candidate-runtime.json` from 04-capture-runtime.ts --app).
+// Which signed-app matrix rows the committed runtime captures answer
+// (rebuild/captures/candidate-runtime.json and candidate-runtime-sessions-on.json
+// from 04-capture-runtime.ts --app).
 // Each judge returns human-readable failures; an empty list means the row passes.
 
 export interface RuntimeCapture {
@@ -24,18 +25,29 @@ export interface RuntimeCapture {
 }
 
 const VERIFY = "com.yenchat.yenverify";
+const CAPTURE_OFF = "rebuild/captures/candidate-runtime.json";
+const CAPTURE_ON = "rebuild/captures/candidate-runtime-sessions-on.json";
 const MARKER_VARS = [
 	"YEN_PERSISTENT_SESSION",
 	"YEN_PERSISTENT_SESSION_ZMX",
 	"YEN_REMOTE_PANE",
 ] as const;
 
-function captureOk(r: RuntimeCapture): string[] {
+function descendants(r: RuntimeCapture): string[] {
+	return r.process.descendants ?? [];
+}
+
+function treeNames(tree: string[], needle: string): boolean {
+	return tree.some(
+		(name) =>
+			name === needle || name.includes(needle) || name.includes(`(${needle})`),
+	);
+}
+
+function captureHygiene(r: RuntimeCapture): string[] {
 	const out: string[] = [];
 	if (r.copy.bundle_identifier !== VERIFY)
 		out.push(`bundle_identifier is ${r.copy.bundle_identifier}, not ${VERIFY}`);
-	if (!String(r.fixture.persistent_sessions).includes("off"))
-		out.push("persistent sessions were not off");
 	if (r.launch.probe_completed !== true) out.push("the probe did not complete");
 	if (r.cleanup.descendants_left !== 0)
 		out.push(`descendants_left is ${r.cleanup.descendants_left}`);
@@ -50,8 +62,20 @@ function captureOk(r: RuntimeCapture): string[] {
 	return out;
 }
 
-function descendants(r: RuntimeCapture): string[] {
-	return r.process.descendants ?? [];
+function captureOkOff(r: RuntimeCapture): string[] {
+	const out = captureHygiene(r);
+	if (!String(r.fixture.persistent_sessions).includes("off"))
+		out.push("persistent sessions were not off");
+	return out;
+}
+
+function captureOkOn(r: RuntimeCapture): string[] {
+	const out = captureHygiene(r);
+	if (!String(r.fixture.persistent_sessions).includes("on"))
+		out.push("persistent sessions were not on");
+	const tree = descendants(r);
+	if (!treeNames(tree, "zmx")) out.push("process tree has no zmx");
+	return out;
 }
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -59,15 +83,15 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 	(r: RuntimeCapture) => string[]
 > = {
 	"ESS-default-off-in-other-identities": (r) => {
-		const out = captureOk(r);
+		const out = captureOkOff(r);
 		const tree = descendants(r);
-		if (!tree.includes("login")) out.push("process tree has no login");
-		if (!tree.includes("zsh")) out.push("process tree has no zsh");
-		if (tree.includes("zmx")) out.push("process tree lists zmx");
+		if (!treeNames(tree, "login")) out.push("process tree has no login");
+		if (!treeNames(tree, "zsh")) out.push("process tree has no zsh");
+		if (treeNames(tree, "zmx")) out.push("process tree lists zmx");
 		return out;
 	},
 	"ESS-marker-never-reaches-shell": (r) => {
-		const out = captureOk(r);
+		const out = captureOkOff(r);
 		const names = new Set(r.shell.environment_names);
 		for (const name of MARKER_VARS) {
 			if (names.has(name)) out.push(`${name} is in the shell environment`);
@@ -75,7 +99,7 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		return out;
 	},
 	"ECA-shell-entry-zsh": (r) => {
-		const out = captureOk(r);
+		const out = captureOkOff(r);
 		if (r.shell.login !== true) out.push("shell is not login");
 		if (r.shell.interactive !== true) out.push("shell is not interactive");
 		if (r.shell.yen_precmd_loaded !== true)
@@ -87,19 +111,50 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push("ZDOTDIR is missing from the environment");
 		return out;
 	},
+	"ESS-login-shell-under-zmx": (r) => {
+		const out = captureOkOn(r);
+		if (r.shell.login !== true) out.push("shell is not login");
+		if (r.shell.interactive !== true) out.push("shell is not interactive");
+		if (r.shell.yen_precmd_loaded !== true)
+			out.push("yen precmd integration did not load");
+		return out;
+	},
+};
+
+/** Matrix row id → capture file that backs its judge. */
+export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
+	"ESS-default-off-in-other-identities": CAPTURE_OFF,
+	"ESS-marker-never-reaches-shell": CAPTURE_OFF,
+	"ECA-shell-entry-zsh": CAPTURE_OFF,
+	"ESS-login-shell-under-zmx": CAPTURE_ON,
 };
 
 export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ESS-default-off-in-other-identities": "entry-sessions",
 	"ESS-marker-never-reaches-shell": "entry-sessions",
 	"ECA-shell-entry-zsh": "entry-shell-cli",
+	"ESS-login-shell-under-zmx": "entry-sessions",
 };
 
 export function runtimeCaptureFindings(
 	capture: RuntimeCapture,
+	judgeIds: string[],
 ): { id: string; findings: string[] }[] {
-	return Object.entries(RUNTIME_CAPTURE_JUDGES).map(([id, judge]) => ({
-		id,
-		findings: judge(capture),
-	}));
+	return judgeIds.map((id) => {
+		const judge = RUNTIME_CAPTURE_JUDGES[id];
+		if (!judge) throw new Error(`no runtime capture judge for ${id}`);
+		return { id, findings: judge(capture) };
+	});
 }
+
+export function runtimeCaptureJudgeIdsForFile(path: string): string[] {
+	return Object.entries(RUNTIME_CAPTURE_EVIDENCE)
+		.filter(([, p]) => p === path)
+		.map(([id]) => id);
+}
+
+export const PROVISIONAL_NOTE_OFF =
+	"Provisional: the capture ran with persistent sessions off (rebuild/captures/candidate-runtime.json → fixture.persistent_sessions); repeat with sessions on before freezing.";
+
+export const PROVISIONAL_NOTE_ON =
+	"Provisional: the capture ran with persistent sessions on (rebuild/captures/candidate-runtime-sessions-on.json → fixture.persistent_sessions); repeat after the Phase 2 isolation proof before freezing.";
