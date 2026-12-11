@@ -39,24 +39,23 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "b3318f3445428d9232b26338bd7763346291d85788f718733e556a5c46cd73bb",
-		"digest_before": "b3318f3445428d9232b26338bd7763346291d85788f718733e556a5c46cd73bb",
-		"entries": 5588,
+		"digest_after": "81ede39bd13be843715bd93f3e0c50a71469990bc79412c9dfea37112aa2d6b1",
+		"digest_before": "81ede39bd13be843715bd93f3e0c50a71469990bc79412c9dfea37112aa2d6b1",
+		"entries": 5585,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
 	"process": {
 		"descendants": [
 			"login",
-			"zmx-4e7c8c3440c1530e",
-			"zmx-4e7c8c3440c1530e",
+			"zmx-bf713f2a596eb491",
+			"zmx-bf713f2a596eb491",
 			"sleep",
 			"(zsh)",
 			"(zsh)",
 			"(bash)",
-			"(zsh)",
 			"(bash)",
-			"(bash)",
+			"(sed)",
 			"(bash)"
 		],
 		"name": "yenverify"
@@ -73,9 +72,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 3181,
+			"bytes": 3091,
 			"name": "verify-copy.log",
-			"sha256": "7db859379912b1f196e25588bfce9f8671ce7e51d516ebbc3abcefc3e3b4d201"
+			"sha256": "c62702ab9af70bbfdf8f0ad7ecb10c13067f426d581324e2109bde8f80638610"
 		},
 		{
 			"bytes": 0,
@@ -83,9 +82,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2679,
+			"bytes": 2649,
 			"name": "env.txt",
-			"sha256": "00b9b84c6bc0fd99db1b811a0f85d000aad8e09aa09fe6713f51103b7b7fbf98"
+			"sha256": "a15930678aba34d8b01b6770b54792c4e3228d52f20f8176e23804293c52b7d0"
 		},
 		{
 			"bytes": 0,
@@ -98,9 +97,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 213,
+			"bytes": 329,
 			"name": "shell.txt",
-			"sha256": "52688eb1bc356be502835aa52a62bc19764fa754f17d8cf3daef7725c124a129"
+			"sha256": "2c568aa74e8790463f71fe96a1a8f47f8c49b14e5f976b332c396ba2ad2d6424"
 		}
 	],
 	"shell": {
@@ -168,6 +167,7 @@
 		},
 		"interactive": true,
 		"login": true,
+		"path_yen_bin_dir_entries": 1,
 		"replies": {
 			"da1": "\\x1b[?62;22;52c",
 			"da2": "\\x1b[>1;10;0c",
@@ -177,6 +177,7 @@
 			"columns": 253,
 			"lines": 35
 		},
+		"surface_id_matches_zmx_session": true,
 		"tty": "/dev/ttys<N>",
 		"yen_bin_dir_seen": true,
 		"yen_cli_exit": 0,
@@ -191,6 +192,8 @@
 			"YEN_VERSION": "1.313",
 			"YEN_WELCOME_SHOWN": "1"
 		},
+		"yen_which": "<verify-copy>/Contents/Resources/bin/yen",
+		"zmx_dir_mode": "0700",
 		"zsh_version": "5.9"
 	}
 }

@@ -94,9 +94,18 @@ function provisionalNote(evidencePath: string): string {
 		: PROVISIONAL_NOTE_OFF;
 }
 
+function stripProvisionalNotes(notes: string): string {
+	let out = notes;
+	for (const fragment of [PROVISIONAL_NOTE_OFF, PROVISIONAL_NOTE_ON]) {
+		out = out.split(fragment).join(" ");
+	}
+	return out.replace(/\s+/g, " ").trim();
+}
+
 function passRow(row: Row, evidencePath: string): Row {
 	const note = provisionalNote(evidencePath);
-	const notes = row.notes ? `${String(row.notes)} ${note}` : note;
+	const base = row.notes ? stripProvisionalNotes(String(row.notes)) : "";
+	const notes = base ? `${base} ${note}` : note;
 	return {
 		...row,
 		status: "pass",
@@ -108,7 +117,7 @@ function passRow(row: Row, evidencePath: string): Row {
 	};
 }
 
-function markPendingPass(
+function reconcilePass(
 	judged: JudgedRow,
 	sets: Map<string, Row[]>,
 	dirty: Set<string>,
@@ -121,10 +130,27 @@ function markPendingPass(
 	const index = rows?.findIndex((r) => r.id === id) ?? -1;
 	if (!rows || index < 0) return false;
 	const row = rows[index] as Row;
-	if (row.status !== "pending") return false;
-	rows[index] = passRow(row, evidencePath);
-	dirty.add(setName);
-	return true;
+	if (row.status === "pending") {
+		rows[index] = passRow(row, evidencePath);
+		dirty.add(setName);
+		return true;
+	}
+	if (row.status === "pass" && row.candidate_evidence !== evidencePath) {
+		rows[index] = passRow(row, evidencePath);
+		dirty.add(setName);
+		return true;
+	}
+	if (
+		row.status === "pass" &&
+		row.candidate_evidence === evidencePath &&
+		String(row.notes ?? "").includes(PROVISIONAL_NOTE_OFF) &&
+		String(row.notes ?? "").includes(PROVISIONAL_NOTE_ON)
+	) {
+		rows[index] = passRow(row, evidencePath);
+		dirty.add(setName);
+		return true;
+	}
+	return false;
 }
 
 function writeDirtySets(sets: Map<string, Row[]>, dirty: Set<string>): void {
@@ -140,7 +166,7 @@ function apply(sets: Map<string, Row[]>, judged: JudgedRow[]): number {
 	let updated = 0;
 	const dirty = new Set<string>();
 	for (const j of judged) {
-		if (markPendingPass(j, sets, dirty)) updated++;
+		if (reconcilePass(j, sets, dirty)) updated++;
 	}
 	writeDirtySets(sets, dirty);
 	return updated;

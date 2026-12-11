@@ -30,8 +30,8 @@
 	},
 	"launch": {
 		"executable_in_copy": true,
-		"front_app_after": "com.superlogical.rex",
-		"front_app_before": "com.superlogical.rex",
+		"front_app_after": "com.yenchat.yen",
+		"front_app_before": "com.yenchat.yen",
 		"launched": true,
 		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
 		"probe_completed": true,
@@ -39,9 +39,9 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "4900d348ccceea618a3ca4170754fb9a4c6c6af28b88f94de59ae384010b53fd",
-		"digest_before": "4900d348ccceea618a3ca4170754fb9a4c6c6af28b88f94de59ae384010b53fd",
-		"entries": 5579,
+		"digest_after": "81ede39bd13be843715bd93f3e0c50a71469990bc79412c9dfea37112aa2d6b1",
+		"digest_before": "81ede39bd13be843715bd93f3e0c50a71469990bc79412c9dfea37112aa2d6b1",
+		"entries": 5585,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
@@ -49,12 +49,9 @@
 		"descendants": [
 			"login",
 			"sleep",
-			"zsh",
-			"bash",
-			"bash",
-			"bash",
-			"bash",
-			"find"
+			"(zsh)",
+			"(bash)",
+			"(bash)"
 		],
 		"name": "yenverify"
 	},
@@ -70,9 +67,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 3559,
+			"bytes": 3109,
 			"name": "verify-copy.log",
-			"sha256": "cb48143e9168228b56879194bafcc1e823a714ff63124faa4a9b29d1e04456c1"
+			"sha256": "d4569a21925a7f74febd4a9957e46f77f38bd7ad1a7dce7d20a091af46d0878a"
 		},
 		{
 			"bytes": 0,
@@ -80,9 +77,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2693,
+			"bytes": 2543,
 			"name": "env.txt",
-			"sha256": "8c41223208944d949041d4b69c2e78941b9dc42b38e2c31c0f0dbd045419993b"
+			"sha256": "1e8820cf5c59add6bc27c5afe6bb03874adf7595402353403e530248d5a6b392"
 		},
 		{
 			"bytes": 0,
@@ -95,9 +92,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 212,
+			"bytes": 329,
 			"name": "shell.txt",
-			"sha256": "b5e187e377cc478c85688e555b7ffcab56a9206e88ced1f8d8cf8179ba70e3df"
+			"sha256": "6bc5a39260d4382bfadb1291e88f1063c5ef2f1fc53db6a84c81c6c2312b0331"
 		}
 	],
 	"shell": {
@@ -162,6 +159,7 @@
 		},
 		"interactive": true,
 		"login": true,
+		"path_yen_bin_dir_entries": 1,
 		"replies": {
 			"da1": "\\x1b[?62;22;52c",
 			"da2": "\\x1b[>1;10;0c",
@@ -171,6 +169,7 @@
 			"columns": 49,
 			"lines": 17
 		},
+		"surface_id_matches_zmx_session": false,
 		"tty": "/dev/ttys<N>",
 		"yen_bin_dir_seen": true,
 		"yen_cli_exit": 0,
@@ -185,6 +184,8 @@
 			"YEN_VERSION": "1.313",
 			"YEN_WELCOME_SHOWN": "1"
 		},
+		"yen_which": "<verify-copy>/Contents/Resources/bin/yen",
+		"zmx_dir_mode": null,
 		"zsh_version": "5.9"
 	}
 }

@@ -23,20 +23,23 @@ describe("runtime capture judges", () => {
 			expect(findings).toEqual([]);
 		}
 		expect(ids.sort()).toEqual([
+			"ECA-feature-path",
 			"ECA-shell-entry-zsh",
 			"ESS-default-off-in-other-identities",
-			"ESS-marker-never-reaches-shell",
 		]);
 	});
 
-	test("the committed sessions-on capture satisfies ESS-login-shell-under-zmx when present", () => {
+	test("the committed sessions-on capture satisfies every sessions-on judge", () => {
 		const path = "rebuild/captures/candidate-runtime-sessions-on.json";
 		if (!existsSync(join(root, path))) return;
 		const captureOn = JSON.parse(
 			readFileSync(join(root, path), "utf8"),
 		) as RuntimeCapture;
 		const ids = runtimeCaptureJudgeIdsForFile(path);
-		expect(ids).toEqual(["ESS-login-shell-under-zmx"]);
+		expect(ids.sort()).toEqual([
+			"ESS-login-shell-under-zmx",
+			"ESS-marker-never-reaches-shell",
+		]);
 		for (const { findings } of runtimeCaptureFindings(captureOn, ids)) {
 			expect(findings).toEqual([]);
 		}

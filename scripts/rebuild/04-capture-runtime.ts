@@ -503,6 +503,79 @@ const CAPTURE_EXTRA = [
 	"ZDOTDIR",
 ] as const;
 
+function shellIdentityFacts(
+	env: Record<string, string>,
+	clean: Sanitizer,
+): Json {
+	const identity: Json = {};
+	for (const name of IDENTITY_VARS)
+		identity[name] = name in env ? clean(String(env[name])) : null;
+	return identity;
+}
+
+function shellYenVariables(
+	env: Record<string, string>,
+	injected: Set<string>,
+	clean: Sanitizer,
+): Json {
+	const yenVars: Json = {};
+	for (const name of Object.keys(env)
+		.filter((n) => n.startsWith("YEN_") && !injected.has(n))
+		.sort()) {
+		yenVars[name] = clean(String(env[name]));
+	}
+	return yenVars;
+}
+
+function shellReplyFacts(replies: Record<string, string>): Json {
+	const replyText: Json = {};
+	for (const [name, hex] of Object.entries(replies))
+		replyText[name] = hexToText(hex);
+	return replyText;
+}
+
+function shellPathProbeFacts(
+	env: Record<string, string>,
+	shell: Record<string, string>,
+	clean: Sanitizer,
+): Pick<
+	Json,
+	| "yen_cli_exit"
+	| "yen_cli_version"
+	| "yen_which"
+	| "path_yen_bin_dir_entries"
+	| "zmx_dir_mode"
+	| "surface_id_matches_zmx_session"
+	| "yen_bin_dir_seen"
+> {
+	const yenBinDir = env.YEN_BIN_DIR;
+	const yenBinDirRaw = yenBinDir ?? "";
+	const pathRaw = env.PATH ?? "";
+	const pathYenBinDirEntries = yenBinDirRaw
+		? pathRaw.split(":").filter((part) => part === yenBinDirRaw).length
+		: 0;
+	const yenWhich =
+		shell.yen_which !== undefined && shell.yen_which.length > 0
+			? clean(String(shell.yen_which))
+			: null;
+	const surfaceId = env.YEN_SURFACE_ID ?? "";
+	const zmxSession = env.ZMX_SESSION ?? "";
+	return {
+		yen_bin_dir_seen: yenBinDir !== undefined,
+		yen_cli_exit:
+			shell.yen_cli_exit !== undefined ? Number(shell.yen_cli_exit) : null,
+		yen_cli_version:
+			shell.yen_cli_version !== undefined && shell.yen_cli_version.length > 0
+				? clean(String(shell.yen_cli_version))
+				: null,
+		yen_which: yenWhich,
+		path_yen_bin_dir_entries: pathYenBinDirEntries,
+		zmx_dir_mode: env.ZMX_DIR_MODE ?? null,
+		surface_id_matches_zmx_session:
+			surfaceId.length > 0 && zmxSession.length > 0 && surfaceId === zmxSession,
+	};
+}
+
 function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const shell = readKeyValues(join(fixture.out, "shell.txt"));
 	const env = readKeyValues(join(fixture.out, "env.txt"));
@@ -511,43 +584,23 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		sharedMacTemplate(REPO_ROOT),
 		CAPTURE_EXTRA,
 	);
-	const identity: Json = {};
-	for (const name of IDENTITY_VARS)
-		identity[name] = name in env ? clean(String(env[name])) : null;
-	const yenVars: Json = {};
-	for (const name of Object.keys(env)
-		.filter((n) => n.startsWith("YEN_") && !injected.has(n))
-		.sort()) {
-		yenVars[name] = clean(String(env[name]));
-	}
-	const replyText: Json = {};
-	for (const [name, hex] of Object.entries(replies))
-		replyText[name] = hexToText(hex);
-	const yenBinDir = env.YEN_BIN_DIR;
-	const yenCliExit =
-		shell.yen_cli_exit !== undefined ? Number(shell.yen_cli_exit) : null;
-	const yenCliVersion =
-		shell.yen_cli_version !== undefined && shell.yen_cli_version.length > 0
-			? clean(String(shell.yen_cli_version))
-			: null;
+	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	return {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
 		).length,
 		environment_names: Object.keys(env).sort(),
 		harness_canary_seen: CANARY in env,
-		identity,
+		identity: shellIdentityFacts(env, clean),
 		interactive: shell.interactive === "1",
 		login: shell.login === "1",
-		yen_bin_dir_seen: yenBinDir !== undefined,
-		yen_cli_exit: yenCliExit,
-		yen_cli_version: yenCliVersion,
-		replies: replyText,
+		replies: shellReplyFacts(replies),
 		size: { columns: Number(shell.columns), lines: Number(shell.lines) },
 		tty: clean(String(shell.tty ?? "")),
 		yen_precmd_loaded: shell.yen_precmd === "1",
-		yen_variables: yenVars,
+		yen_variables: shellYenVariables(env, injected, clean),
 		zsh_version: shell.zsh_version ?? null,
+		...pathProbe,
 	};
 }
 
