@@ -12,7 +12,7 @@
 // launches no app and executes no file inside a bundle. Without `--run` it
 // judges the record offline: a product file, a manifest or a test file that
 // changed since the run is a finding.
-// Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> release_causes=<n> findings=0.
+// Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> recorded=<n> release_causes=<n> findings=0.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -34,8 +34,15 @@ import { writeChecked } from "./lib/checked-write";
 import { setRows } from "./lib/exit-data";
 import { argValue, checkWorkDir, git, REPO_ROOT } from "./lib/host";
 import { MATRIX_SETS, type MatrixRow } from "./lib/host-exit";
+import { hostInputs } from "./lib/host-inputs";
+import {
+	RECORD_JUDGES,
+	readMatrixRecords,
+	recordFindingsOf,
+} from "./lib/matrix-records";
 import {
 	type FileRun,
+	isCompiled,
 	isProduct,
 	judge,
 	junitRuns,
@@ -105,12 +112,15 @@ export function currentProduct(root: string): Map<string, string> {
 	);
 }
 
-/** The product files of 1.313's app commit, with their bytes. */
+const ofProduct = (path: string): boolean =>
+	isProduct(path) || isCompiled(path);
+
+/** The product files and compiled sources of 1.313's app commit, with their bytes. */
 function releaseProduct(root: string, commit: string): Map<string, Buffer> {
 	return new Map(
 		git(["ls-tree", "-r", "--name-only", "-z", commit], root)
 			.split("\0")
-			.filter((p) => p && isProduct(p))
+			.filter((p) => p && ofProduct(p))
 			.map((p) => [p, bytesAt(root, commit, p)]),
 	);
 }
@@ -138,6 +148,8 @@ export function recordFindings(root: string, record: OfflineRecord): string[] {
 		out.push("the tree's product files are not the ones that ran");
 	for (const p of strangers(now, bundleDigests(root, "candidate")))
 		out.push(`${p}: not a file of the candidate's bundle`);
+	if (record.host_inputs !== hostInputs(root).sha256)
+		out.push("the tree's sources are not the ones that ran");
 	if (record.release_commit !== releaseCommit(root))
 		out.push("the release files are of another commit");
 	if (
@@ -154,11 +166,21 @@ export function recordFindings(root: string, record: OfflineRecord): string[] {
 	return out;
 }
 
-/** What the committed record says about this tree. */
-export function offlineVerdict(root: string): ReturnType<typeof judge> {
+/** What the committed records say about this tree: the rows whose test ran, and the rows a record of each build answers. */
+export function offlineVerdict(
+	root: string,
+): ReturnType<typeof judge> & { recorded: string[] } {
 	const rec = json<OfflineRecord>(root, OFFLINE_RECORD);
 	const v = judge(matrixRows(root), rec, RELEASE_CAUSES);
-	return { ...v, findings: [...recordFindings(root, rec), ...v.findings] };
+	return {
+		...v,
+		findings: [
+			...recordFindings(root, rec),
+			...v.findings,
+			...recordFindingsOf(readMatrixRecords(root)),
+		],
+		recorded: Object.keys(RECORD_JUDGES).sort(),
+	};
 }
 
 // ------------------------------------------------------------------- the run
@@ -184,7 +206,7 @@ function makeTree(
 	release: Map<string, Buffer>,
 ): void {
 	for (const p of tracked(root))
-		if (side === "candidate" || !isProduct(p))
+		if (side === "candidate" || !ofProduct(p))
 			clone(join(root, p), join(dir, p));
 	if (side === "release")
 		for (const [p, bytes] of release) {
@@ -241,7 +263,11 @@ function record(root: string, work: string): OfflineRecord {
 	const release = releaseProduct(root, commit);
 	const digests = {
 		candidate: currentProduct(root),
-		release: new Map([...release].map(([p, b]) => [p, sha256(b)])),
+		release: new Map(
+			[...release].flatMap(([p, b]): [string, string][] =>
+				isProduct(p) ? [[p, sha256(b)]] : [],
+			),
+		),
 	};
 	for (const side of ["candidate", "release"] as const) {
 		const odd = strangers(digests[side], bundleDigests(root, side));
@@ -272,6 +298,7 @@ function record(root: string, work: string): OfflineRecord {
 				},
 			]),
 		),
+		host_inputs: hostInputs(root).sha256,
 		product: {
 			candidate: productDigest(digests.candidate),
 			release: productDigest(digests.release),
@@ -297,7 +324,7 @@ function main(): void {
 	for (const f of findings) console.error(`FAIL|offline-matrix|${f}`);
 	const total = [...rows.values()].flat().length;
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} both=${verdict.both.length} no_product=${verdict.noProduct.length} release_causes=${RELEASE_CAUSES.length} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} both=${verdict.both.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} release_causes=${RELEASE_CAUSES.length} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }

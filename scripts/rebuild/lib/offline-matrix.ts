@@ -2,8 +2,9 @@
 // builds (`_docs/16-rebuild.md` → Offline rows on both builds). The tests run
 // the CLI, the shell integration, the file browser config and the bundled
 // tools from a source tree; a tree whose product files have the digests of a
-// bundle's files runs that bundle's bytes. Each test file runs in three
-// trees: the candidate's files, 1.313's files, and no product file. A test
+// bundle's files runs that bundle's bytes. A test that compiles a source, or
+// reads one, takes the source each build was made of. Each test file runs in
+// three trees: the candidate's files, 1.313's files, and no product file. A test
 // file that passes with no product file says nothing about a build.
 
 import { coverage, type MatrixRow, vtReason } from "./host-exit";
@@ -23,14 +24,26 @@ export const PRODUCT_ROOTS = [
 	"yen-terminal/customizations/yazi-config",
 ] as const;
 
+/** The sources that a build compiles: the host inputs bind them to the candidate, and the app commit to 1.313. */
+export const COMPILED_ROOTS = [
+	"yen-pdfthumb",
+	"yen-svgthumb",
+	"yen-terminal/overlays",
+	"yen-thumbcommon",
+	"yen-vidthumb",
+] as const;
+
+const under = (path: string, roots: readonly string[]): boolean =>
+	roots.some((r) => path === r || path.startsWith(`${r}/`));
+
+export const isCompiled = (path: string): boolean =>
+	under(path, COMPILED_ROOTS);
+
 /** Tracked files under a product root that no bundle carries. */
 const NOT_BUNDLED = new Set(["yen-cli/00-core-readme.md"]);
 
 export function isProduct(path: string): boolean {
-	return (
-		!NOT_BUNDLED.has(path) &&
-		PRODUCT_ROOTS.some((r) => path === r || path.startsWith(`${r}/`))
-	);
+	return !NOT_BUNDLED.has(path) && under(path, PRODUCT_ROOTS);
 }
 
 export const SIDES = ["candidate", "release", "none"] as const;
@@ -63,6 +76,8 @@ export interface OfflineRecord {
 	/** One digest over the product files of each tree. */
 	product: Record<"candidate" | "release", { files: number; sha256: string }>;
 	candidate_commit: string;
+	/** The digest of the sources that the candidate was built from. */
+	host_inputs: string;
 	release_commit: string;
 	files: Record<string, FileRun>;
 }

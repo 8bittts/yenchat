@@ -2376,6 +2376,7 @@ It refuses a product file whose digest the candidate's manifest (`root.json`) or
 The vendored tools are the same pinned files in the first two clones.
 
 A row counts as run on both builds when every test of its file passes on the candidate's files and on 1.313's, and the file does not pass with no product file.
+Six independent rows need no test file: `scripts/rebuild/lib/matrix-records.ts` judges each contract against the committed candidate parity, gate, signature and guest shell records (`RECORD_JUDGES`), and `100-offline-matrix.ts --check` counts them with the offline test rows.
 A test that fails on 1.313 needs an entry in `scripts/rebuild/lib/offline-matrix-causes.ts` that names the later change it tests.
 A file that passes with no product file tests a script or a document of the repository, so it says nothing about a build, and its rows are counted apart.
 The row of the live site (`tests/10-production.prod.ts`) is not part of the run.

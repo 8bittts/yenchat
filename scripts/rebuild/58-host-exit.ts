@@ -494,7 +494,10 @@ function runningCopyRow(runs: Runs): HexRow {
 function matrixRow(root: string): HexRow {
 	const sets = matrixSets(root);
 	const offline = offlineVerdict(root);
-	const s = matrixSummary(sets, new Set(offline.both));
+	const s = matrixSummary(
+		sets,
+		new Set([...offline.both, ...offline.recorded]),
+	);
 	return hex(
 		"matrix-non-vt-rows",
 		"Run every matrix row that does not depend on the VT backend against both builds on the same engine.",
@@ -506,10 +509,14 @@ function matrixRow(root: string): HexRow {
 				...MATRIX_SETS.map((x) => `rebuild/rows/${x}.jsonl`),
 				OFFLINE_RECORD,
 			],
-			facts: { ...s, offline_test_reads_no_product: offline.noProduct.length },
+			facts: {
+				...s,
+				answered_by_a_record: offline.recorded.length,
+				offline_test_reads_no_product: offline.noProduct.length,
+			},
 			open_run:
-				"Offline rows: done by 100-offline-matrix.ts, except the rows it counts as reading no product file and the row of the live site. This branch's tracked-host Debug suite failed (1,712 tests, 4 issues in 3 reset tests that still expect an empty theme). A later run that expected the default theme name passed 1,712, and that change is not on this branch. The reference native-fast lane failed that expectation, then passed after the expectations followed the loaded catalog (1,592 passed, 9 skips, compare problems=0). The reference native-browser lane has run (41 passed, compare problems=0). The reference native-component-slice lane has run (247 passed, compare problems=0). That catalog edit is not on this branch. Still open: the signed-app, human and hardware rows in the verify copy.",
-			who: "The operator, for what remains. The signed-app, human and hardware rows run in the verify copy, on the operator's screen, and need the operator's agreement. The passing reset expectations are not on this branch.",
+				"Offline rows: done by 100-offline-matrix.ts, except the rows it counts as reading no product file and the row of the live site. Native rows: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config Debug --action build-for-testing --clean, then xcodebuild test-without-building -project yen-app/YEN.xcodeproj -scheme YEN -destination platform=macOS,arch=arm64 -derivedDataPath <scratch>/dd with the 54 environment, and the reference lanes of 50-native-lanes.ts; signed-app, human and hardware rows run in the verify copy.",
+			who: "The operator: native tests start the test host on the operator's screen and need the operator's agreement; no agent ran them.",
 		},
 	);
 }

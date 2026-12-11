@@ -16,6 +16,7 @@ import {
 import {
 	type FileRun,
 	fileVerdict,
+	isCompiled,
 	isProduct,
 	judge,
 	junitRuns,
@@ -101,6 +102,7 @@ describe("the rows and the runs", () => {
 	const record = (files: Record<string, FileRun>): OfflineRecord => ({
 		candidate_commit: "c",
 		files,
+		host_inputs: "h",
 		product: {
 			candidate: { files: 1, sha256: "0" },
 			release: { files: 1, sha256: "0" },
@@ -165,6 +167,8 @@ describe("the files that ran are a bundle's", () => {
 		expect(isProduct("yen-cli/bin/yen")).toBe(true);
 		expect(isProduct("yen-cli/00-core-readme.md")).toBe(false);
 		expect(isProduct("scripts/05-detect-failures.sh")).toBe(false);
+		expect(isCompiled("yen-svgthumb/main.swift")).toBe(true);
+		expect(isCompiled("yen-cli/bin/yen")).toBe(false);
 	});
 
 	test("every product file of this tree is in the candidate's bundle", () => {
@@ -192,9 +196,10 @@ describe("the committed record", () => {
 			.split("\n")
 			.map((l) => JSON.parse(l))
 			.find((r) => r.id === "HEX-matrix-non-vt-rows");
-		const { both, noProduct } = offlineVerdict(root);
+		const { both, noProduct, recorded } = offlineVerdict(root);
 		expect(row.status).toBe("open");
-		expect(row.facts.run_against_host).toBe(both.length);
+		expect(row.facts.run_against_host).toBe(both.length + recorded.length);
+		expect(both.filter((id) => recorded.includes(id))).toEqual([]);
 		expect(row.facts.offline_test_reads_no_product).toBe(noProduct.length);
 		const sets = new Map([
 			["entry-privacy", [{ check: null, id: "A", reference_evidence: FILE }]],
@@ -210,11 +215,13 @@ describe("the committed record", () => {
 			...record,
 			candidate_commit: "other",
 			files: { ...record.files, [file]: { ...run, sha256: "0" } },
+			host_inputs: "other",
 			product: { ...record.product, candidate: digest },
 			release_commit: "other",
 		};
 		expect(recordFindings(root, changed)).toEqual([
 			"the tree's product files are not the ones that ran",
+			"the tree's sources are not the ones that ran",
 			"the release files are of another commit",
 			"the candidate is another build",
 			`${file}: changed after the run`,

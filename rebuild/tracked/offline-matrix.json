@@ -1780,5 +1780,6 @@
 			"sha256": "c4763a5ad677abc479154fea9ae1901674342aee2e76b79d88a1f263383cc081"
 		}
 	},
-	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+	"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
 }
