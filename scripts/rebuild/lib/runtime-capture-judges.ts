@@ -25,6 +25,7 @@ export interface RuntimeCapture {
 		yen_precmd_loaded: boolean;
 		yen_bin_dir_seen?: boolean;
 		yen_cli_exit?: number | null;
+		yen_cli_version?: string | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -121,6 +122,27 @@ function judgeAllowedYenVariables(r: RuntimeCapture): string[] {
 		return [
 			`YEN_* variables are ${keys.join(", ")}, not ${allowed.join(", ")}`,
 		];
+	}
+	return [];
+}
+
+/** Reference-runtime replies; candidate must stay aligned until re-captured. */
+const REFERENCE_REPLY_DA1 = "\\x1b[?62;22;52c";
+const REFERENCE_REPLY_DA2 = "\\x1b[>1;10;0c";
+const REFERENCE_REPLY_XTVERSION = "\\x1bP>|yen 1.0.313\\x1b\\";
+const DEFAULT_SHELL_FEATURES = "cursor:blink,path,title";
+const VERIFY_COPY = "<verify-copy>";
+
+function verifyCopyPath(value: string | undefined, suffix: string): string[] {
+	if (!value?.startsWith(VERIFY_COPY) || !value.endsWith(suffix)) {
+		return [`path is ${String(value)}, not ${VERIFY_COPY}...${suffix}`];
+	}
+	return [];
+}
+
+function marketingVersion(value: string | undefined): string[] {
+	if (!value || !/^\d+\.\d+$/.test(value)) {
+		return [`version is ${String(value)}, not a marketing x.y form`];
 	}
 	return [];
 }
@@ -234,6 +256,127 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push(`TERM is ${String(r.shell.identity?.TERM)}, not xterm-yen`);
 		return out;
 	},
+	"EID-da1": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.replies?.da1 !== REFERENCE_REPLY_DA1)
+			out.push(
+				`da1 reply is ${String(r.shell.replies?.da1)}, not the reference`,
+			);
+		return out;
+	},
+	"EID-da2": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.replies?.da2 !== REFERENCE_REPLY_DA2)
+			out.push(
+				`da2 reply is ${String(r.shell.replies?.da2)}, not the reference`,
+			);
+		return out;
+	},
+	"EID-login-shell-chain": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.login !== true) out.push("shell is not login");
+		if (r.shell.interactive !== true) out.push("shell is not interactive");
+		const tree = descendants(r);
+		if (!treeNames(tree, "login")) out.push("process tree has no login");
+		if (!treeNames(tree, "zsh")) out.push("process tree has no zsh");
+		if (treeNames(tree, "zmx")) out.push("process tree lists zmx");
+		return out;
+	},
+	"EID-term-program": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.identity?.TERM_PROGRAM !== "yen")
+			out.push(
+				`TERM_PROGRAM is ${String(r.shell.identity?.TERM_PROGRAM)}, not yen`,
+			);
+		return out;
+	},
+	"EID-term-program-version": (r) => {
+		const out = captureOkOff(r);
+		const version = r.shell.identity?.TERM_PROGRAM_VERSION ?? undefined;
+		out.push(...marketingVersion(version));
+		const yenVersion = r.shell.yen_variables?.YEN_VERSION;
+		if (version && yenVersion && version !== yenVersion)
+			out.push(
+				`TERM_PROGRAM_VERSION is ${version}, YEN_VERSION is ${String(yenVersion)}`,
+			);
+		return out;
+	},
+	"EID-terminfo": (r) => {
+		const out = captureOkOff(r);
+		out.push(
+			...verifyCopyPath(
+				r.shell.identity?.TERMINFO ?? undefined,
+				"/Contents/Resources/terminfo",
+			),
+		);
+		return out;
+	},
+	"EID-xtversion": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.replies?.xtversion !== REFERENCE_REPLY_XTVERSION)
+			out.push(
+				`xtversion reply is ${String(r.shell.replies?.xtversion)}, not the reference`,
+			);
+		return out;
+	},
+	"EID-yen-bin-dir": (r) => {
+		const out = captureOkOff(r);
+		const binDir = r.shell.yen_variables?.YEN_BIN_DIR;
+		out.push(...verifyCopyPath(binDir, "/Contents/Resources/bin"));
+		if (r.shell.yen_cli_exit !== 0)
+			out.push(
+				`$YEN_BIN_DIR/yen version exited ${String(r.shell.yen_cli_exit)}`,
+			);
+		const cliVersion = r.shell.yen_cli_version;
+		if (!cliVersion?.startsWith("yen "))
+			out.push(`yen version output is ${String(cliVersion)}, not yen x.y`);
+		return out;
+	},
+	"EID-yen-ide-last-status": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_variables?.YEN_IDE_LAST_STATUS !== "0")
+			out.push(
+				`YEN_IDE_LAST_STATUS is ${String(r.shell.yen_variables?.YEN_IDE_LAST_STATUS)}, not 0`,
+			);
+		return out;
+	},
+	"EID-yen-resources-dir": (r) => {
+		const out = captureOkOff(r);
+		out.push(
+			...verifyCopyPath(
+				r.shell.yen_variables?.YEN_RESOURCES_DIR,
+				"/Contents/Resources/yen",
+			),
+		);
+		return out;
+	},
+	"EID-yen-shell-features": (r) => {
+		const out = captureOkOff(r);
+		if (shellFeatures(r) !== DEFAULT_SHELL_FEATURES)
+			out.push(
+				`YEN_SHELL_FEATURES is ${shellFeatures(r) || "(missing)"}, not ${DEFAULT_SHELL_FEATURES}`,
+			);
+		return out;
+	},
+	"EID-yen-surface-id": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_variables?.YEN_SURFACE_ID !== "<uuid>")
+			out.push(
+				`YEN_SURFACE_ID is ${String(r.shell.yen_variables?.YEN_SURFACE_ID)}, not a UUID`,
+			);
+		return out;
+	},
+	"EID-yen-version": (r) => {
+		const out = captureOkOff(r);
+		const yenVersion = r.shell.yen_variables?.YEN_VERSION;
+		const termVersion = r.shell.identity?.TERM_PROGRAM_VERSION ?? undefined;
+		out.push(...marketingVersion(yenVersion));
+		if (yenVersion && termVersion && yenVersion !== termVersion)
+			out.push(
+				`YEN_VERSION is ${yenVersion}, TERM_PROGRAM_VERSION is ${termVersion}`,
+			);
+		return out;
+	},
 };
 
 /** Matrix row id → capture file that backs its judge. */
@@ -248,7 +391,20 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"EID-no-other-yen-variables": CAPTURE_OFF,
 	"EID-yen-welcome-shown": CAPTURE_OFF,
 	"EID-colorterm": CAPTURE_OFF,
+	"EID-da1": CAPTURE_OFF,
+	"EID-da2": CAPTURE_OFF,
+	"EID-login-shell-chain": CAPTURE_OFF,
 	"EID-term": CAPTURE_OFF,
+	"EID-term-program": CAPTURE_OFF,
+	"EID-term-program-version": CAPTURE_OFF,
+	"EID-terminfo": CAPTURE_OFF,
+	"EID-xtversion": CAPTURE_OFF,
+	"EID-yen-bin-dir": CAPTURE_OFF,
+	"EID-yen-ide-last-status": CAPTURE_OFF,
+	"EID-yen-resources-dir": CAPTURE_OFF,
+	"EID-yen-shell-features": CAPTURE_OFF,
+	"EID-yen-surface-id": CAPTURE_OFF,
+	"EID-yen-version": CAPTURE_OFF,
 };
 
 export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
@@ -262,7 +418,20 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"EID-no-other-yen-variables": "entry-identity",
 	"EID-yen-welcome-shown": "entry-identity",
 	"EID-colorterm": "entry-identity",
+	"EID-da1": "entry-identity",
+	"EID-da2": "entry-identity",
+	"EID-login-shell-chain": "entry-identity",
 	"EID-term": "entry-identity",
+	"EID-term-program": "entry-identity",
+	"EID-term-program-version": "entry-identity",
+	"EID-terminfo": "entry-identity",
+	"EID-xtversion": "entry-identity",
+	"EID-yen-bin-dir": "entry-identity",
+	"EID-yen-ide-last-status": "entry-identity",
+	"EID-yen-resources-dir": "entry-identity",
+	"EID-yen-shell-features": "entry-identity",
+	"EID-yen-surface-id": "entry-identity",
+	"EID-yen-version": "entry-identity",
 };
 
 export function runtimeCaptureFindings(
