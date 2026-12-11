@@ -48,7 +48,11 @@ import {
 	REPO_ROOT,
 	run,
 } from "./lib/host";
-import { isolatedOpenEnv, sharedMacTemplate } from "./lib/isolated-launch";
+import {
+	injectedLaunchNames,
+	isolatedOpenEnv,
+	sharedMacTemplate,
+} from "./lib/isolated-launch";
 import {
 	diffSnapshots,
 	type Snapshot,
@@ -419,18 +423,28 @@ function makeSanitizer(pairs: [string, string][]): Sanitizer {
 	};
 }
 
+/** Names the capture itself puts on the launch, besides the isolation record. */
+const CAPTURE_EXTRA = [
+	TOKEN_VARIABLE,
+	"YEN_P1_RUN",
+	"P1_OUT",
+	"ZDOTDIR",
+] as const;
+
 function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const shell = readKeyValues(join(fixture.out, "shell.txt"));
 	const env = readKeyValues(join(fixture.out, "env.txt"));
 	const replies = readKeyValues(join(fixture.out, "replies.txt"));
+	const injected = injectedLaunchNames(
+		sharedMacTemplate(REPO_ROOT),
+		CAPTURE_EXTRA,
+	);
 	const identity: Json = {};
 	for (const name of IDENTITY_VARS)
 		identity[name] = name in env ? clean(String(env[name])) : null;
 	const yenVars: Json = {};
 	for (const name of Object.keys(env)
-		.filter(
-			(n) => n.startsWith("YEN_") && n !== "YEN_P1_RUN" && n !== TOKEN_VARIABLE,
-		)
+		.filter((n) => n.startsWith("YEN_") && !injected.has(n))
 		.sort()) {
 		yenVars[name] = clean(String(env[name]));
 	}
@@ -438,8 +452,8 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	for (const [name, hex] of Object.entries(replies))
 		replyText[name] = hexToText(hex);
 	return {
-		credential_names_seen: Object.keys(env).filter((n) =>
-			CREDENTIAL_NAME.test(n),
+		credential_names_seen: Object.keys(env).filter(
+			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
 		).length,
 		environment_names: Object.keys(env).sort(),
 		harness_canary_seen: CANARY in env,

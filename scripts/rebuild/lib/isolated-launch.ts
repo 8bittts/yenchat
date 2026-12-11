@@ -10,6 +10,17 @@ import { join } from "node:path";
 const RECORD = "rebuild/isolation/state-isolation.json";
 const PLACEHOLDER = "<fixture-home>";
 
+/**
+ * Names the harness puts into the launch environment.
+ * A name the app adds is not in this set.
+ */
+export function injectedLaunchNames(
+	template: Record<string, string>,
+	extra: readonly string[],
+): Set<string> {
+	return new Set([...Object.keys(template), ...extra]);
+}
+
 /** The shared-Mac variables from the isolation record, still with `<fixture-home>`. */
 export function sharedMacTemplate(root: string): Record<string, string> {
 	const record = JSON.parse(readFileSync(join(root, RECORD), "utf8")) as {

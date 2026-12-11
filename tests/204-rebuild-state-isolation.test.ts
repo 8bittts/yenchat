@@ -17,6 +17,7 @@ import {
 	readIsoData,
 } from "../scripts/rebuild/14-state-isolation";
 import {
+	injectedLaunchNames,
 	isolatedOpenEnv,
 	launchIsolationProblems,
 	sharedMacTemplate,
@@ -416,6 +417,18 @@ describe("the runtime capture launches only with every redirect inside its fixtu
 		if (withConfig) writeFileSync(join(support, "config.yen"), "# fixture\n");
 		return home;
 	}
+
+	test("the harness names are the isolation record plus the capture extras", () => {
+		const names = injectedLaunchNames(template, [
+			"YEN_RUN_GUARD_TOKEN",
+			"YEN_P1_RUN",
+			"P1_OUT",
+			"ZDOTDIR",
+		]);
+		expect(names.has("YEN_TOKEN_USAGE_REPORT")).toBe(true);
+		expect(names.has("YEN_RUN_GUARD_TOKEN")).toBe(true);
+		expect(names.has("YEN_BIN_DIR")).toBe(false);
+	});
 
 	test("the launch environment redirects the config path, HOME, the XDG folders and CFFIXED_USER_HOME", () => {
 		const home = fixtureHome(true);
