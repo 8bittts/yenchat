@@ -582,6 +582,28 @@ function shellWebProbeFacts(
 	};
 }
 
+function shellExtraProbeFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+): Json {
+	const sudoLogPath = join(fixture.out, "sudo-stub.log");
+	const sudoLines = existsSync(sudoLogPath)
+		? readFileSync(sudoLogPath, "utf8")
+				.split("\n")
+				.map((line) => line.trim())
+				.filter((line) => line.length > 0)
+		: [];
+	return {
+		yen_sudo_function_loaded: shell.yen_sudo_fn === "1",
+		yen_sudo_stub_argv: sudoLines,
+		yen_welcome_nested:
+			shell.yen_welcome_nested !== undefined &&
+			shell.yen_welcome_nested.length > 0
+				? shell.yen_welcome_nested
+				: null,
+	};
+}
+
 function shellPathProbeFacts(
 	env: Record<string, string>,
 	shell: Record<string, string>,
@@ -634,6 +656,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	const webProbe = shellWebProbeFacts(fixture, shell, clean);
+	const extraProbe = shellExtraProbeFacts(fixture, shell);
 	return {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
@@ -654,6 +677,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		zsh_version: shell.zsh_version ?? null,
 		...pathProbe,
 		...webProbe,
+		...extraProbe,
 	};
 }
 
@@ -795,6 +819,49 @@ function treeNames(tree: string[], needle: string): boolean {
 	);
 }
 
+function fixtureCliProbeProblems(
+	shell: Json,
+	webStatus: Json | undefined,
+): [boolean, string][] {
+	const yenBinOk =
+		shell.yen_bin_dir_seen !== true ||
+		(shell.yen_cli_exit === 0 &&
+			typeof shell.yen_cli_version === "string" &&
+			shell.yen_cli_version.length > 0);
+	const webOk =
+		shell.yen_bin_dir_seen !== true ||
+		(shell.yen_web_status_exit === 0 &&
+			webStatus?.window === "open" &&
+			webStatus?.split === "closed" &&
+			webStatus?.focused === "window" &&
+			typeof webStatus?.acknowledged_executable === "string" &&
+			String(webStatus.acknowledged_executable).length > 0);
+	const reloadOtherOk =
+		shell.yen_bin_dir_seen !== true ||
+		(shell.yen_reload_other_exit === 1 &&
+			shell.yen_reload_other_not_running === true);
+	const sudoStubOk =
+		shell.yen_bin_dir_seen !== true ||
+		(shell.yen_sudo_function_loaded === true &&
+			Array.isArray(shell.yen_sudo_stub_argv) &&
+			shell.yen_sudo_stub_argv.length === 3);
+	const welcomeNestedOk =
+		shell.yen_bin_dir_seen !== true || shell.yen_welcome_nested === "1";
+	return [
+		[yenBinOk, "$YEN_BIN_DIR/yen version did not succeed in the fixture shell"],
+		[
+			webOk,
+			"$YEN_BIN_DIR/yen web status did not report an open window in the fixture shell",
+		],
+		[
+			reloadOtherOk,
+			"TERM_PROGRAM=other yen reload did not exit 1 in the fixture shell",
+		],
+		[sudoStubOk, "the fixture sudo stub did not record three invocations"],
+		[welcomeNestedOk, "nested zsh did not inherit YEN_WELCOME_SHOWN=1"],
+	];
+}
+
 function runProblems(
 	record: Json,
 	changed: string[],
@@ -827,13 +894,7 @@ function runProblems(
 			shell.credential_names_seen === 0,
 			"the fixture shell saw credential-shaped variables",
 		],
-		[
-			shell.yen_bin_dir_seen !== true ||
-				(shell.yen_cli_exit === 0 &&
-					typeof shell.yen_cli_version === "string" &&
-					shell.yen_cli_version.length > 0),
-			"$YEN_BIN_DIR/yen version did not succeed in the fixture shell",
-		],
+		...fixtureCliProbeProblems(shell, webStatus),
 		[
 			shell.login === true && shell.interactive === true,
 			"the fixture shell was not login and interactive",
@@ -844,22 +905,6 @@ function runProblems(
 				shell.yen_chpwd_loaded === true &&
 				shell.yen_deferred_init_gone === true,
 			"shell integration hooks did not finish loading in the fixture shell",
-		],
-		[
-			shell.yen_bin_dir_seen !== true ||
-				(shell.yen_web_status_exit === 0 &&
-					webStatus?.window === "open" &&
-					webStatus?.split === "closed" &&
-					webStatus?.focused === "window" &&
-					typeof webStatus?.acknowledged_executable === "string" &&
-					String(webStatus.acknowledged_executable).length > 0),
-			"$YEN_BIN_DIR/yen web status did not report an open window in the fixture shell",
-		],
-		[
-			shell.yen_bin_dir_seen !== true ||
-				(shell.yen_reload_other_exit === 1 &&
-					shell.yen_reload_other_not_running === true),
-			"TERM_PROGRAM=other yen reload did not exit 1 in the fixture shell",
 		],
 		[
 			persistentSessions

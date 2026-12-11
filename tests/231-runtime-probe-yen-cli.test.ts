@@ -19,6 +19,18 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain("yen_web_status_exit=");
 			expect(zshrc).toContain('TERM_PROGRAM=other "$YEN_BIN_DIR/yen" reload');
 			expect(zshrc).toContain("yen_reload_other_exit=");
+			expect(zshrc).toContain("yen_welcome_nested=");
+			expect(zshrc).toContain("yen_sudo_fn=");
+			const config = readFileSync(
+				join(
+					fixture.home,
+					"Library/Application Support/com.yenchat.yen/config.yen",
+				),
+				"utf8",
+			);
+			expect(config).toContain(
+				"shell-integration-features = cursor:blink,path,title,sudo",
+			);
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

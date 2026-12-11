@@ -38,6 +38,9 @@ export interface RuntimeCapture {
 		} | null;
 		yen_reload_other_exit?: number | null;
 		yen_reload_other_not_running?: boolean;
+		yen_sudo_function_loaded?: boolean;
+		yen_sudo_stub_argv?: string[];
+		yen_welcome_nested?: string | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -142,7 +145,7 @@ function judgeAllowedYenVariables(r: RuntimeCapture): string[] {
 const REFERENCE_REPLY_DA1 = "\\x1b[?62;22;52c";
 const REFERENCE_REPLY_DA2 = "\\x1b[>1;10;0c";
 const REFERENCE_REPLY_XTVERSION = "\\x1bP>|yen 1.0.313\\x1b\\";
-const DEFAULT_SHELL_FEATURES = "cursor:blink,path,title";
+const DEFAULT_SHELL_FEATURES = "cursor:blink,path,title,sudo";
 const VERIFY_COPY = "<verify-copy>";
 
 function verifyCopyPath(value: string | undefined, suffix: string): string[] {
@@ -157,6 +160,24 @@ function marketingVersion(value: string | undefined): string[] {
 		return [`version is ${String(value)}, not a marketing x.y form`];
 	}
 	return [];
+}
+
+function judgeSudoStubArgv(argv: string[]): string[] {
+	const out: string[] = [];
+	if (argv.length !== 3)
+		out.push(`sudo stub recorded ${String(argv.length)} lines, not 3`);
+	const ls = argv[0] ?? "";
+	if (!ls.includes("--preserve-env=TERMINFO") || !ls.endsWith(" ls"))
+		out.push(
+			`sudo ls argv is ${ls || "(missing)"}, not --preserve-env=TERMINFO ls`,
+		);
+	const edit = argv[1] ?? "";
+	if (edit.includes("preserve-env") || edit !== "-e f")
+		out.push(`sudo -e argv is ${edit || "(missing)"}, not -e f`);
+	const editLong = argv[2] ?? "";
+	if (editLong.includes("preserve-env") || editLong !== "--edit g")
+		out.push(`sudo --edit argv is ${editLong || "(missing)"}, not --edit g`);
+	return out;
 }
 
 export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
@@ -174,6 +195,10 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture only proves TERM_PROGRAM=other yen reload exits 1 without signaling; config edit, in-app yen reload, and the reload toast still need a font-size fixture.",
 	"ECA-web-status":
 		"The capture only proves yen web status with only the window open; split-open and focused-target fixtures still need their own pane setup.",
+	"ECA-feature-sudo":
+		"The capture only proves the sudo wrapper argv for ls, sudoedit, and --edit against a stub; without TERMINFO and a live sudo invocation still need separate fixtures.",
+	"ECA-welcome-once":
+		"The capture only proves YEN_WELCOME_SHOWN survives a nested login shell; the banner on a new tab and the no-banner nested tree still need UI fixtures.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -271,6 +296,26 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		if (r.shell.yen_reload_other_not_running !== true)
 			out.push(
 				"TERM_PROGRAM=other yen reload did not print YEN Terminal is not running",
+			);
+		return out;
+	},
+	"ECA-feature-sudo": (r) => {
+		const out = captureOkOff(r);
+		if (!shellFeatures(r).includes("sudo"))
+			out.push("YEN_SHELL_FEATURES does not include sudo");
+		if (r.shell.yen_sudo_function_loaded !== true)
+			out.push("the sudo shell function is not defined");
+		return [...out, ...judgeSudoStubArgv(r.shell.yen_sudo_stub_argv ?? [])];
+	},
+	"ECA-welcome-once": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_variables?.YEN_WELCOME_SHOWN !== "1")
+			out.push(
+				`YEN_WELCOME_SHOWN is ${String(r.shell.yen_variables?.YEN_WELCOME_SHOWN)}, not 1`,
+			);
+		if (r.shell.yen_welcome_nested !== "1")
+			out.push(
+				`nested zsh YEN_WELCOME_SHOWN is ${String(r.shell.yen_welcome_nested)}, not 1`,
 			);
 		return out;
 	},
@@ -479,6 +524,8 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-hook-report-pwd": CAPTURE_OFF,
 	"ECA-reload": CAPTURE_OFF,
 	"ECA-web-status": CAPTURE_OFF,
+	"ECA-feature-sudo": CAPTURE_OFF,
+	"ECA-welcome-once": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
 	"ESS-surface-id-is-uuid": CAPTURE_ON,
@@ -512,6 +559,8 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-hook-report-pwd": "entry-shell-cli",
 	"ECA-reload": "entry-shell-cli",
 	"ECA-web-status": "entry-shell-cli",
+	"ECA-feature-sudo": "entry-shell-cli",
+	"ECA-welcome-once": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
 	"ESS-surface-id-is-uuid": "entry-sessions",

@@ -11,6 +11,7 @@ const FIXTURE_PARENT = "/tmp";
 const CONFIG = `# Synthetic reference-capture config.
 window-save-state = never
 confirm-close-surface = false
+shell-integration-features = cursor:blink,path,title,sudo
 `;
 
 // Runs once at the first prompt. It writes only under $P1_OUT, asks the
@@ -68,6 +69,20 @@ _p1_probe() {
     : > "$P1_OUT/reload-other.txt"
   fi
   print -r -- "yen_reload_other_exit=$?" >> "$P1_OUT/shell.txt"
+  local _nw=""
+  _nw=$(zsh -l -c 'print -rn -- "\${YEN_WELCOME_SHOWN:-}"' 2>/dev/null || true)
+  print -r -- "yen_welcome_nested=$_nw" >> "$P1_OUT/shell.txt"
+  mkdir -p "$P1_OUT/stub-bin"
+  print -rn -- $'#!/bin/sh\\nprintf \"%s\\\\n\" \"$@\" >> '"$P1_OUT/sudo-stub.log"$'\\nexit 0\\n' > "$P1_OUT/stub-bin/sudo"
+  chmod +x "$P1_OUT/stub-bin/sudo"
+  : > "$P1_OUT/sudo-stub.log"
+  PATH="$P1_OUT/stub-bin:$PATH"
+  print -r -- "yen_sudo_fn=\${+functions[sudo]}" >> "$P1_OUT/shell.txt"
+  if (( \${+functions[sudo]} )); then
+    sudo ls >/dev/null 2>&1
+    sudo -e f >/dev/null 2>&1
+    sudo --edit g >/dev/null 2>&1
+  fi
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c
