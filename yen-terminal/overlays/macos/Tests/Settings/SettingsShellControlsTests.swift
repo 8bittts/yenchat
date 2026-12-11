@@ -24,9 +24,10 @@ struct SettingsShellControlsTests {
             controller.keyboardRecordingActive = true
             controller.keybindEntries = []
 
+            let theme = resetThemeSelection(controller)
             controller.resetAllSettingsToDefaultsForTesting()
 
-            #expect(controller.selectedTheme.isEmpty)
+            #expect(controller.selectedTheme == theme)
             #expect(controller.backgroundOpacity == 1.0)
             #expect(!controller.windowBorderEnabled)
             #expect(controller.windowBorderScope == .window)

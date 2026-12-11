@@ -51,10 +51,11 @@ struct SettingsLoadConfigNotificationTests {
             let recorder = SettingsNotificationRecorder(controller: controller)
             defer { recorder.stop() }
 
+            let theme = resetThemeSelection(controller)
             controller.resetAllSettingsToDefaultsForTesting()
 
             let expectedEvents: [SettingsNotificationEvent] = [
-                event(.terminalPresentation, fontSize: 14, notify: .never, opacity: 1.0, theme: "", keybinds: defaultsKeybindCount),
+                event(.terminalPresentation, fontSize: 14, notify: .never, opacity: 1.0, theme: theme, keybinds: defaultsKeybindCount),
             ]
             #expect(recorder.events == expectedEvents)
         }

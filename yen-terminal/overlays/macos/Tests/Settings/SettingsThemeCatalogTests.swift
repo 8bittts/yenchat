@@ -2,6 +2,15 @@ import Foundation
 import Testing
 @testable import YEN
 
+/// The theme a reset selects from the catalog this controller has loaded.
+@MainActor
+func resetThemeSelection(_ controller: SettingsController) -> String {
+    SettingsThemeCatalog.resolveThemeInfo(
+        named: ThemeConfigRepair.defaultThemeName,
+        in: controller.themeCatalog.currentSnapshot()
+    )?.configReference ?? ""
+}
+
 @MainActor
 @Suite(.serialized)
 struct SettingsThemeCatalogTests {
@@ -278,6 +287,7 @@ struct SettingsThemeCatalogTests {
     @Test func resetAfterAPendingThemeClickIsNotOverriddenByThatClick() throws {
         // A full persist drops the pending click instead of restoring it: the
         // reset ran after the click, so the reset is the later intent.
+        // The reset selects the default theme when the loaded catalog has it.
         let controller = SettingsController.shared
         let originalSelectedTheme = controller.selectedTheme
         let baselineState = controller.captureSettingsStateForTesting()
@@ -305,12 +315,19 @@ struct SettingsThemeCatalogTests {
         controller.applyTheme(ThemeInfo(name: "Clicked Theme", path: "/tmp/clicked.yen", bundled: false))
         #expect(controller._testHasPendingThemeSelectionCommit)
 
+        let theme = resetThemeSelection(controller)
         controller.resetAllSettingsToDefaultsForTesting()
 
         #expect(!controller._testHasPendingThemeSelectionCommit)
-        #expect(controller.selectedTheme.isEmpty)
+        #expect(controller.selectedTheme == theme)
         let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(!contents.contains("theme ="))
+        if theme.isEmpty {
+            #expect(!contents.contains("theme ="))
+        } else {
+            #expect(contents.contains("theme = \(theme)"))
+        }
+        #expect(!contents.contains("Clicked Theme"))
+        #expect(!contents.contains("Baseline"))
     }
 
     @Test func resetSelectsTheDefaultThemeWhenTheBuildShipsIt() throws {
