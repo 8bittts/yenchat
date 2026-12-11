@@ -563,6 +563,38 @@ function fixtureProbeText(fixture: Fixture, name: string): string {
 	return existsSync(path) ? readFileSync(path, "utf8") : "";
 }
 
+function fixtureProbeBytes(fixture: Fixture, name: string): Buffer {
+	const path = join(fixture.out, name);
+	return existsSync(path) ? readFileSync(path) : Buffer.alloc(0);
+}
+
+function bufferHasOsc(buf: Buffer, body: string): boolean {
+	return buf.includes(Buffer.from(`\x1b]${body}\x07`));
+}
+
+function shellHookOscProbeFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+	clean: Sanitizer,
+): Json {
+	const osc133 = fixtureProbeBytes(fixture, "osc133-hook.txt");
+	const osc7 = fixtureProbeBytes(fixture, "osc7-spaced.txt");
+	const spacedPwd =
+		shell.yen_cd_spaced_pwd !== undefined && shell.yen_cd_spaced_pwd.length > 0
+			? clean(String(shell.yen_cd_spaced_pwd))
+			: null;
+	return {
+		yen_osc133_has_a: bufferHasOsc(osc133, "133;A") || osc133.includes("133;A"),
+		yen_osc133_has_c: bufferHasOsc(osc133, "133;C"),
+		yen_osc133_has_d0: bufferHasOsc(osc133, "133;D;0"),
+		yen_osc133_has_d1: bufferHasOsc(osc133, "133;D;1"),
+		yen_osc7_spaced_unescaped:
+			osc7.includes(Buffer.from("kitty-shell-cwd://")) &&
+			osc7.includes(Buffer.from("tree/a b")),
+		yen_cd_spaced_pwd: spacedPwd,
+	};
+}
+
 function shellNum(shell: Record<string, string>, key: string): number | null {
 	return shell[key] !== undefined ? Number(shell[key]) : null;
 }
@@ -780,6 +812,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	const webProbe = shellWebProbeFacts(fixture, shell, clean);
 	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
+	const hookOscProbe = shellHookOscProbeFacts(fixture, shell, clean);
 	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
 	return {
 		credential_names_seen: Object.keys(env).filter(
@@ -802,6 +835,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		...pathProbe,
 		...webProbe,
 		...webStatefulProbe,
+		...hookOscProbe,
 		...extraProbe,
 	};
 }
@@ -944,6 +978,27 @@ function treeNames(tree: string[], needle: string): boolean {
 	);
 }
 
+function fixtureHookOscProbeProblems(shell: Json): [boolean, string][] {
+	if (shell.yen_bin_dir_seen !== true) return [];
+	const osc133Ok =
+		shell.yen_osc133_has_c === true &&
+		shell.yen_osc133_has_d0 === true &&
+		shell.yen_osc133_has_d1 === true;
+	const osc7Ok =
+		shell.yen_osc7_spaced_unescaped === true &&
+		shell.yen_cd_spaced_pwd === "<fixture-home>/out/tree/a b";
+	return [
+		[
+			osc133Ok,
+			"true and false did not emit OSC 133 C and D status sequences in the fixture shell",
+		],
+		[
+			osc7Ok,
+			"cd into a spaced path did not emit kitty-shell-cwd OSC 7 in the fixture shell",
+		],
+	];
+}
+
 function fixtureWebSplitProbeProblems(shell: Json): [boolean, string][] {
 	if (shell.yen_bin_dir_seen !== true) return [];
 	const afterSplit = shell.yen_web_status_after_split as Json | undefined;
@@ -1078,6 +1133,7 @@ function fixtureCliProbeProblems(
 			yCdOk,
 			"y did not cd to the stub browse quit directory in the fixture shell",
 		],
+		...fixtureHookOscProbeProblems(shell),
 		...fixtureWebSplitProbeProblems(shell),
 	];
 }

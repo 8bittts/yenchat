@@ -71,6 +71,12 @@ export interface RuntimeCapture {
 		yen_web_back_window_closed_exit?: number | null;
 		yen_web_back_window_closed_rejects?: boolean;
 		yen_pane_cwd_exit?: number | null;
+		yen_osc133_has_a?: boolean;
+		yen_osc133_has_c?: boolean;
+		yen_osc133_has_d0?: boolean;
+		yen_osc133_has_d1?: boolean;
+		yen_osc7_spaced_unescaped?: boolean;
+		yen_cd_spaced_pwd?: string | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -204,6 +210,30 @@ function marketingVersion(value: string | undefined): string[] {
 	return [];
 }
 
+function judgeHookOsc133(shell: RuntimeCapture["shell"]): string[] {
+	const out: string[] = [];
+	if (shell.yen_osc133_has_c !== true)
+		out.push("OSC 133 C was not recorded for a command");
+	if (shell.yen_osc133_has_d0 !== true)
+		out.push("OSC 133 D;0 was not recorded after true");
+	if (shell.yen_osc133_has_d1 !== true)
+		out.push("OSC 133 D;1 was not recorded after false");
+	return out;
+}
+
+function judgeHookReportPwd(shell: RuntimeCapture["shell"]): string[] {
+	const out: string[] = [];
+	if (shell.yen_osc7_spaced_unescaped !== true)
+		out.push("kitty-shell-cwd OSC 7 did not include the spaced path");
+	return [
+		...out,
+		...fixtureHomePath(
+			shell.yen_cd_spaced_pwd ?? undefined,
+			`${FIXTURE_HOME}/out/tree/a b`,
+		),
+	];
+}
+
 function judgeWebStatefulTargets(shell: RuntimeCapture["shell"]): string[] {
 	const out: string[] = [];
 	const rejectExit = (
@@ -308,9 +338,9 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ECA-feature-title":
 		"The capture only proves the title feature is enabled; abbreviated path and command titles still need a deep-directory fixture.",
 	"ECA-hook-osc133":
-		"The capture only proves precmd and preexec hooks loaded; OSC 133 bracketing for true, false and jump-to-prompt still need raw pane output.",
+		"The capture proves OSC 133 C and D;0/D;1 from true and false through yen hooks; OSC 133 B in prompts and jump-to-prompt still need raw pane output.",
 	"ECA-hook-report-pwd":
-		"The capture only proves _yen_report_pwd is installed; kitty-shell-cwd OSC 7 after cd still needs a spaced path fixture.",
+		"The capture proves kitty-shell-cwd OSC 7 after cd into a spaced path; split header and new-split directory still need UI fixtures.",
 	"ECA-reload":
 		"The capture only proves TERM_PROGRAM=other yen reload exits 1 without signaling; config edit, in-app yen reload, and the reload toast still need a font-size fixture.",
 	"ECA-web-status":
@@ -382,20 +412,23 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push("yen preexec integration did not load");
 		return out;
 	},
-	"ECA-hook-osc133": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_precmd_loaded !== true)
-			out.push("yen precmd integration did not load");
-		if (r.shell.yen_preexec_loaded !== true)
-			out.push("yen preexec integration did not load");
-		return out;
-	},
-	"ECA-hook-report-pwd": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_chpwd_loaded !== true)
-			out.push("_yen_report_pwd is not installed");
-		return out;
-	},
+	"ECA-hook-osc133": (r) => [
+		...captureOkOff(r),
+		...(r.shell.yen_precmd_loaded !== true
+			? ["yen precmd integration did not load"]
+			: []),
+		...(r.shell.yen_preexec_loaded !== true
+			? ["yen preexec integration did not load"]
+			: []),
+		...judgeHookOsc133(r.shell),
+	],
+	"ECA-hook-report-pwd": (r) => [
+		...captureOkOff(r),
+		...(r.shell.yen_chpwd_loaded !== true
+			? ["_yen_report_pwd is not installed"]
+			: []),
+		...judgeHookReportPwd(r.shell),
+	],
 	"ECA-web-status": (r) => {
 		const out = captureOkOff(r);
 		if (r.shell.yen_web_status_exit !== 0)

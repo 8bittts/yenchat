@@ -14,6 +14,9 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain('"$P1_OUT/probe-env"');
 			expect(zshrc).toContain("yen_preexec=");
 			expect(zshrc).toContain("yen_chpwd=");
+			expect(zshrc).toContain("osc133-hook.txt");
+			expect(zshrc).toContain("osc7-spaced.txt");
+			expect(zshrc).toContain("yen_cd_spaced_pwd=");
 			expect(zshrc).toContain("yen_deferred_init=");
 			expect(zshrc).toContain('"$YEN_BIN_DIR/yen" web status');
 			expect(zshrc).toContain("yen_web_status_exit=");

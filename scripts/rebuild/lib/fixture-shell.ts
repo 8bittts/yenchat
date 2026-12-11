@@ -57,6 +57,33 @@ _p1_probe() {
     print -r -- "yen_cli_version=$_yv"
     print -r -- "yen_which=$_yw"
   } >> "$P1_OUT/shell.txt"
+  if (( \${+functions[_yen_preexec]} && \${+functions[_yen_precmd]} )); then
+    exec {P1_OSC_FD}>"$P1_OUT/osc133-hook.txt"
+    local _p1_osc_fd_saved=$_yen_fd
+    _yen_fd=$P1_OSC_FD
+    _yen_preexec true
+    command true
+    _yen_precmd
+    _yen_preexec false
+    command false
+    _yen_precmd
+    _yen_fd=$_p1_osc_fd_saved
+    exec {P1_OSC_FD}>&-
+  else
+    : > "$P1_OUT/osc133-hook.txt"
+  fi
+  if (( \${+functions[_yen_report_pwd]} )); then
+    mkdir -p "$P1_OUT/tree/a b"
+    exec {P1_OSC7_FD}>"$P1_OUT/osc7-spaced.txt"
+    local _p1_osc7_fd_saved=$_yen_fd
+    _yen_fd=$P1_OSC7_FD
+    cd -- "$P1_OUT/tree/a b"
+    _yen_fd=$_p1_osc7_fd_saved
+    exec {P1_OSC7_FD}>&-
+    print -r -- "yen_cd_spaced_pwd=$PWD" >> "$P1_OUT/shell.txt"
+  else
+    : > "$P1_OUT/osc7-spaced.txt"
+  fi
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status.txt" 2>&1
   else
