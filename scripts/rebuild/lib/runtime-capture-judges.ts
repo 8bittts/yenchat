@@ -29,6 +29,15 @@ export interface RuntimeCapture {
 		yen_bin_dir_seen?: boolean;
 		yen_cli_exit?: number | null;
 		yen_cli_version?: string | null;
+		yen_web_status_exit?: number | null;
+		yen_web_status?: {
+			window?: string | null;
+			split?: string | null;
+			focused?: string | null;
+			acknowledged_executable?: string | null;
+		} | null;
+		yen_reload_other_exit?: number | null;
+		yen_reload_other_not_running?: boolean;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -161,6 +170,10 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture only proves precmd and preexec hooks loaded; OSC 133 bracketing for true, false and jump-to-prompt still need raw pane output.",
 	"ECA-hook-report-pwd":
 		"The capture only proves _yen_report_pwd is installed; kitty-shell-cwd OSC 7 after cd still needs a spaced path fixture.",
+	"ECA-reload":
+		"The capture only proves TERM_PROGRAM=other yen reload exits 1 without signaling; config edit, in-app yen reload, and the reload toast still need a font-size fixture.",
+	"ECA-web-status":
+		"The capture only proves yen web status with only the window open; split-open and focused-target fixtures still need their own pane setup.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -226,6 +239,39 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		const out = captureOkOff(r);
 		if (r.shell.yen_chpwd_loaded !== true)
 			out.push("_yen_report_pwd is not installed");
+		return out;
+	},
+	"ECA-web-status": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_web_status_exit !== 0)
+			out.push(
+				`$YEN_BIN_DIR/yen web status exited ${String(r.shell.yen_web_status_exit)}`,
+			);
+		const status = r.shell.yen_web_status;
+		if (status?.window !== "open")
+			out.push(`web status window is ${String(status?.window)}, not open`);
+		if (status?.split !== "closed")
+			out.push(`web status split is ${String(status?.split)}, not closed`);
+		if (status?.focused !== "window")
+			out.push(`web status focused is ${String(status?.focused)}, not window`);
+		out.push(
+			...verifyCopyPath(
+				status?.acknowledged_executable ?? undefined,
+				"/Contents/MacOS/yen",
+			),
+		);
+		return out;
+	},
+	"ECA-reload": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_reload_other_exit !== 1)
+			out.push(
+				`TERM_PROGRAM=other yen reload exited ${String(r.shell.yen_reload_other_exit)}, not 1`,
+			);
+		if (r.shell.yen_reload_other_not_running !== true)
+			out.push(
+				"TERM_PROGRAM=other yen reload did not print YEN Terminal is not running",
+			);
 		return out;
 	},
 	"ECA-feature-path": (r) => {
@@ -431,6 +477,8 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-feature-title": CAPTURE_OFF,
 	"ECA-hook-osc133": CAPTURE_OFF,
 	"ECA-hook-report-pwd": CAPTURE_OFF,
+	"ECA-reload": CAPTURE_OFF,
+	"ECA-web-status": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
 	"ESS-surface-id-is-uuid": CAPTURE_ON,
@@ -462,6 +510,8 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-feature-title": "entry-shell-cli",
 	"ECA-hook-osc133": "entry-shell-cli",
 	"ECA-hook-report-pwd": "entry-shell-cli",
+	"ECA-reload": "entry-shell-cli",
+	"ECA-web-status": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
 	"ESS-surface-id-is-uuid": "entry-sessions",

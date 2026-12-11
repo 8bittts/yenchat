@@ -178,6 +178,15 @@
 		"yen_preexec_loaded": true,
 		"yen_chpwd_loaded": true,
 		"yen_deferred_init_gone": true,
+		"yen_reload_other_exit": 1,
+		"yen_reload_other_not_running": true,
+		"yen_web_status": {
+			"acknowledged_executable": "<verify-copy>/Contents/MacOS/yen",
+			"focused": "window",
+			"split": "closed",
+			"window": "open"
+		},
+		"yen_web_status_exit": 0,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
 			"YEN_IDE_LAST_STATUS": "0",

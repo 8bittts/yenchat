@@ -56,6 +56,18 @@ _p1_probe() {
     print -r -- "yen_cli_version=$_yv"
     print -r -- "yen_which=$_yw"
   } >> "$P1_OUT/shell.txt"
+  if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
+    "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status.txt" 2>&1
+  else
+    : > "$P1_OUT/web-status.txt"
+  fi
+  print -r -- "yen_web_status_exit=$?" >> "$P1_OUT/shell.txt"
+  if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
+    TERM_PROGRAM=other "$YEN_BIN_DIR/yen" reload > "$P1_OUT/reload-other.txt" 2>&1
+  else
+    : > "$P1_OUT/reload-other.txt"
+  fi
+  print -r -- "yen_reload_other_exit=$?" >> "$P1_OUT/shell.txt"
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c

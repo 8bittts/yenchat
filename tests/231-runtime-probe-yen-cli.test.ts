@@ -15,6 +15,10 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain("yen_preexec=");
 			expect(zshrc).toContain("yen_chpwd=");
 			expect(zshrc).toContain("yen_deferred_init=");
+			expect(zshrc).toContain('"$YEN_BIN_DIR/yen" web status');
+			expect(zshrc).toContain("yen_web_status_exit=");
+			expect(zshrc).toContain('TERM_PROGRAM=other "$YEN_BIN_DIR/yen" reload');
+			expect(zshrc).toContain("yen_reload_other_exit=");
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

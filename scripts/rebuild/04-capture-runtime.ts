@@ -534,6 +534,54 @@ function shellReplyFacts(replies: Record<string, string>): Json {
 	return replyText;
 }
 
+function parseKeyValueTokens(text: string): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const line of text.split("\n")) {
+		for (const token of line.trim().split(/\s+/)) {
+			const at = token.indexOf("=");
+			if (at > 0) out[token.slice(0, at)] = token.slice(at + 1);
+		}
+	}
+	return out;
+}
+
+function shellWebProbeFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+	clean: Sanitizer,
+): Json {
+	const webPath = join(fixture.out, "web-status.txt");
+	const reloadPath = join(fixture.out, "reload-other.txt");
+	const webText = existsSync(webPath) ? readFileSync(webPath, "utf8") : "";
+	const reloadText = existsSync(reloadPath)
+		? readFileSync(reloadPath, "utf8")
+		: "";
+	const web = parseKeyValueTokens(webText);
+	const status: Json = {
+		window: web.window !== undefined ? clean(web.window) : null,
+		split: web.split !== undefined ? clean(web.split) : null,
+		focused: web.focused !== undefined ? clean(web.focused) : null,
+		acknowledged_executable:
+			web.acknowledged_executable !== undefined
+				? clean(web.acknowledged_executable)
+				: null,
+	};
+	return {
+		yen_web_status_exit:
+			shell.yen_web_status_exit !== undefined
+				? Number(shell.yen_web_status_exit)
+				: null,
+		yen_web_status: status,
+		yen_reload_other_exit:
+			shell.yen_reload_other_exit !== undefined
+				? Number(shell.yen_reload_other_exit)
+				: null,
+		yen_reload_other_not_running: reloadText.includes(
+			"YEN Terminal is not running",
+		),
+	};
+}
+
 function shellPathProbeFacts(
 	env: Record<string, string>,
 	shell: Record<string, string>,
@@ -585,6 +633,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		CAPTURE_EXTRA,
 	);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
+	const webProbe = shellWebProbeFacts(fixture, shell, clean);
 	return {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
@@ -604,6 +653,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		yen_variables: shellYenVariables(env, injected, clean),
 		zsh_version: shell.zsh_version ?? null,
 		...pathProbe,
+		...webProbe,
 	};
 }
 
@@ -754,6 +804,7 @@ function runProblems(
 	const launch = record.launch as Json;
 	const cleanup = record.cleanup as Json;
 	const shell = record.shell as Json;
+	const webStatus = shell.yen_web_status as Json | undefined;
 	const tree = descendantNames(record);
 	const checks: [boolean, string][] = [
 		[changed.length === 0, `operator state changed: ${changed.join(", ")}`],
@@ -793,6 +844,22 @@ function runProblems(
 				shell.yen_chpwd_loaded === true &&
 				shell.yen_deferred_init_gone === true,
 			"shell integration hooks did not finish loading in the fixture shell",
+		],
+		[
+			shell.yen_bin_dir_seen !== true ||
+				(shell.yen_web_status_exit === 0 &&
+					webStatus?.window === "open" &&
+					webStatus?.split === "closed" &&
+					webStatus?.focused === "window" &&
+					typeof webStatus?.acknowledged_executable === "string" &&
+					String(webStatus.acknowledged_executable).length > 0),
+			"$YEN_BIN_DIR/yen web status did not report an open window in the fixture shell",
+		],
+		[
+			shell.yen_bin_dir_seen !== true ||
+				(shell.yen_reload_other_exit === 1 &&
+					shell.yen_reload_other_not_running === true),
+			"TERM_PROGRAM=other yen reload did not exit 1 in the fixture shell",
 		],
 		[
 			persistentSessions
