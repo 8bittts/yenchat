@@ -45,6 +45,18 @@ export interface RuntimeCapture {
 		yen_browse_function_loaded?: boolean;
 		yen_y_cd_pwd?: string | null;
 		yen_web_open_exit?: number | null;
+		yen_web_open_split_exit?: number | null;
+		yen_web_status_after_split?: {
+			window?: string | null;
+			split?: string | null;
+			focused?: string | null;
+			acknowledged_executable?: string | null;
+		} | null;
+		yen_web_status_after_split_exit?: number | null;
+		yen_web_reload_split_closed_exit?: number | null;
+		yen_web_reload_split_closed_rejects?: boolean;
+		yen_web_reload_split_open_exit?: number | null;
+		yen_pane_cwd_exit?: number | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -219,6 +231,12 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture only proves y cd-after-quit with a stub browse launcher; yazi navigation, browse without cd, and y outside YEN still need their fixtures.",
 	"ECA-web-open":
 		"The capture only proves yen web open exits 0 with the default guide; loopback URLs, focus-without-reset, and split open still need dedicated fixtures.",
+	"ECA-web-open-split":
+		"The capture only proves yen web open --split exits 0 and status reports split=open; split history, no-window fail-closed, and --target split still need dedicated fixtures.",
+	"ECA-web-stateful-targets":
+		"The capture only proves reload --target split fails closed before a split exists and succeeds after open --split; back, forward, close, automatic, window, and focused targets still need fixtures.",
+	"ECA-pane-report-applied":
+		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -355,6 +373,43 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		if (r.shell.yen_web_open_exit !== 0)
 			out.push(
 				`$YEN_BIN_DIR/yen web open exited ${String(r.shell.yen_web_open_exit)}`,
+			);
+		return out;
+	},
+	"ECA-web-open-split": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_web_open_split_exit !== 0)
+			out.push(
+				`$YEN_BIN_DIR/yen web open --split exited ${String(r.shell.yen_web_open_split_exit)}`,
+			);
+		if (r.shell.yen_web_status_after_split_exit !== 0)
+			out.push(
+				`web status after --split exited ${String(r.shell.yen_web_status_after_split_exit)}`,
+			);
+		const status = r.shell.yen_web_status_after_split;
+		if (status?.split !== "open")
+			out.push(`split is ${String(status?.split)} after --split, not open`);
+		if (status?.window !== "open")
+			out.push(`window is ${String(status?.window)} after --split, not open`);
+		return out;
+	},
+	"ECA-web-stateful-targets": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_web_reload_split_closed_exit === 0)
+			out.push("reload --target split succeeded before a split existed");
+		if (r.shell.yen_web_reload_split_closed_rejects !== true)
+			out.push("reload --target split did not report no split is open");
+		if (r.shell.yen_web_reload_split_open_exit !== 0)
+			out.push(
+				`reload --target split after open exited ${String(r.shell.yen_web_reload_split_open_exit)}, not 0`,
+			);
+		return out;
+	},
+	"ECA-pane-report-applied": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_pane_cwd_exit !== 0)
+			out.push(
+				`$YEN_BIN_DIR/yen pane cwd exited ${String(r.shell.yen_pane_cwd_exit)}, not 0`,
 			);
 		return out;
 	},
@@ -567,6 +622,9 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-welcome-once": CAPTURE_OFF,
 	"ECA-y-cd-on-quit": CAPTURE_OFF,
 	"ECA-web-open": CAPTURE_OFF,
+	"ECA-web-open-split": CAPTURE_OFF,
+	"ECA-web-stateful-targets": CAPTURE_OFF,
+	"ECA-pane-report-applied": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
 	"ESS-surface-id-is-uuid": CAPTURE_ON,
@@ -604,6 +662,9 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-welcome-once": "entry-shell-cli",
 	"ECA-y-cd-on-quit": "entry-shell-cli",
 	"ECA-web-open": "entry-shell-cli",
+	"ECA-web-open-split": "entry-shell-cli",
+	"ECA-web-stateful-targets": "entry-shell-cli",
+	"ECA-pane-report-applied": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
 	"ESS-surface-id-is-uuid": "entry-sessions",

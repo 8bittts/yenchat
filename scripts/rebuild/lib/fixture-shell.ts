@@ -95,10 +95,21 @@ _p1_probe() {
   fi
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     "$YEN_BIN_DIR/yen" web open > "$P1_OUT/web-open.txt" 2>&1
+    print -r -- "yen_web_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web reload --target split > "$P1_OUT/web-reload-split-closed.txt" 2>&1
+    print -r -- "yen_web_reload_split_closed_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web open --split > "$P1_OUT/web-open-split.txt" 2>&1
+    print -r -- "yen_web_open_split_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status-after-split.txt" 2>&1
+    print -r -- "yen_web_status_after_split_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web reload --target split > "$P1_OUT/web-reload-split-open.txt" 2>&1
+    print -r -- "yen_web_reload_split_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" pane cwd "$P1_OUT/tree/a/b" > "$P1_OUT/pane-cwd.txt" 2>&1
+    print -r -- "yen_pane_cwd_exit=$?" >> "$P1_OUT/shell.txt"
   else
     : > "$P1_OUT/web-open.txt"
+    print -r -- "yen_web_open_exit=127" >> "$P1_OUT/shell.txt"
   fi
-  print -r -- "yen_web_open_exit=$?" >> "$P1_OUT/shell.txt"
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c

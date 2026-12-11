@@ -545,19 +545,9 @@ function parseKeyValueTokens(text: string): Record<string, string> {
 	return out;
 }
 
-function shellWebProbeFacts(
-	fixture: Fixture,
-	shell: Record<string, string>,
-	clean: Sanitizer,
-): Json {
-	const webPath = join(fixture.out, "web-status.txt");
-	const reloadPath = join(fixture.out, "reload-other.txt");
-	const webText = existsSync(webPath) ? readFileSync(webPath, "utf8") : "";
-	const reloadText = existsSync(reloadPath)
-		? readFileSync(reloadPath, "utf8")
-		: "";
-	const web = parseKeyValueTokens(webText);
-	const status: Json = {
+function webStatusFacts(text: string, clean: Sanitizer): Json {
+	const web = parseKeyValueTokens(text);
+	return {
 		window: web.window !== undefined ? clean(web.window) : null,
 		split: web.split !== undefined ? clean(web.split) : null,
 		focused: web.focused !== undefined ? clean(web.focused) : null,
@@ -566,12 +556,36 @@ function shellWebProbeFacts(
 				? clean(web.acknowledged_executable)
 				: null,
 	};
+}
+
+function shellWebProbeFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+	clean: Sanitizer,
+): Json {
+	const webPath = join(fixture.out, "web-status.txt");
+	const afterSplitPath = join(fixture.out, "web-status-after-split.txt");
+	const reloadPath = join(fixture.out, "reload-other.txt");
+	const reloadSplitClosedPath = join(
+		fixture.out,
+		"web-reload-split-closed.txt",
+	);
+	const webText = existsSync(webPath) ? readFileSync(webPath, "utf8") : "";
+	const afterSplitText = existsSync(afterSplitPath)
+		? readFileSync(afterSplitPath, "utf8")
+		: "";
+	const reloadText = existsSync(reloadPath)
+		? readFileSync(reloadPath, "utf8")
+		: "";
+	const reloadSplitClosedText = existsSync(reloadSplitClosedPath)
+		? readFileSync(reloadSplitClosedPath, "utf8")
+		: "";
 	return {
 		yen_web_status_exit:
 			shell.yen_web_status_exit !== undefined
 				? Number(shell.yen_web_status_exit)
 				: null,
-		yen_web_status: status,
+		yen_web_status: webStatusFacts(webText, clean),
 		yen_reload_other_exit:
 			shell.yen_reload_other_exit !== undefined
 				? Number(shell.yen_reload_other_exit)
@@ -579,6 +593,34 @@ function shellWebProbeFacts(
 		yen_reload_other_not_running: reloadText.includes(
 			"YEN Terminal is not running",
 		),
+		yen_web_open_exit:
+			shell.yen_web_open_exit !== undefined
+				? Number(shell.yen_web_open_exit)
+				: null,
+		yen_web_open_split_exit:
+			shell.yen_web_open_split_exit !== undefined
+				? Number(shell.yen_web_open_split_exit)
+				: null,
+		yen_web_status_after_split_exit:
+			shell.yen_web_status_after_split_exit !== undefined
+				? Number(shell.yen_web_status_after_split_exit)
+				: null,
+		yen_web_status_after_split: webStatusFacts(afterSplitText, clean),
+		yen_web_reload_split_closed_exit:
+			shell.yen_web_reload_split_closed_exit !== undefined
+				? Number(shell.yen_web_reload_split_closed_exit)
+				: null,
+		yen_web_reload_split_closed_rejects: reloadSplitClosedText.includes(
+			"No browser split is open",
+		),
+		yen_web_reload_split_open_exit:
+			shell.yen_web_reload_split_open_exit !== undefined
+				? Number(shell.yen_web_reload_split_open_exit)
+				: null,
+		yen_pane_cwd_exit:
+			shell.yen_pane_cwd_exit !== undefined
+				? Number(shell.yen_pane_cwd_exit)
+				: null,
 	};
 }
 
@@ -607,10 +649,6 @@ function shellExtraProbeFacts(
 		yen_y_cd_pwd:
 			shell.yen_y_cd_pwd !== undefined && shell.yen_y_cd_pwd.length > 0
 				? clean(String(shell.yen_y_cd_pwd))
-				: null,
-		yen_web_open_exit:
-			shell.yen_web_open_exit !== undefined
-				? Number(shell.yen_web_open_exit)
 				: null,
 	};
 }
@@ -830,6 +868,37 @@ function treeNames(tree: string[], needle: string): boolean {
 	);
 }
 
+function fixtureWebSplitProbeProblems(shell: Json): [boolean, string][] {
+	if (shell.yen_bin_dir_seen !== true) return [];
+	const afterSplit = shell.yen_web_status_after_split as Json | undefined;
+	const webSplitOpenOk =
+		shell.yen_web_open_split_exit === 0 &&
+		shell.yen_web_status_after_split_exit === 0 &&
+		afterSplit?.split === "open" &&
+		afterSplit?.window === "open";
+	const webReloadSplitClosedOk =
+		shell.yen_web_reload_split_closed_exit !== 0 &&
+		shell.yen_web_reload_split_closed_rejects === true;
+	return [
+		[
+			webSplitOpenOk,
+			"$YEN_BIN_DIR/yen web open --split did not open a browser split in the fixture shell",
+		],
+		[
+			webReloadSplitClosedOk,
+			"yen web reload --target split did not fail closed before a split existed",
+		],
+		[
+			shell.yen_web_reload_split_open_exit === 0,
+			"yen web reload --target split did not succeed after the split opened",
+		],
+		[
+			shell.yen_pane_cwd_exit === 0,
+			"$YEN_BIN_DIR/yen pane cwd did not succeed in the fixture shell",
+		],
+	];
+}
+
 function fixtureCliProbeProblems(
 	shell: Json,
 	webStatus: Json | undefined,
@@ -884,6 +953,7 @@ function fixtureCliProbeProblems(
 			yCdOk,
 			"y did not cd to the stub browse quit directory in the fixture shell",
 		],
+		...fixtureWebSplitProbeProblems(shell),
 	];
 }
 

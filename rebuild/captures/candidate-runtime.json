@@ -194,6 +194,18 @@
 		"yen_y_function_loaded": true,
 		"yen_y_cd_pwd": "<fixture-home>/out/tree/a/b",
 		"yen_web_open_exit": 0,
+		"yen_web_open_split_exit": 0,
+		"yen_web_status_after_split_exit": 0,
+		"yen_web_status_after_split": {
+			"acknowledged_executable": "<verify-copy>/Contents/MacOS/yen",
+			"focused": "window",
+			"split": "open",
+			"window": "open"
+		},
+		"yen_web_reload_split_closed_exit": 2,
+		"yen_web_reload_split_closed_rejects": true,
+		"yen_web_reload_split_open_exit": 0,
+		"yen_pane_cwd_exit": 0,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
 			"YEN_IDE_LAST_STATUS": "0",
