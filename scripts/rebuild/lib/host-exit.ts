@@ -265,7 +265,7 @@ export interface MatrixSummary {
 /**
  * Count the matrix rows that do not depend on the VT backend, by area (set),
  * by the kind of test that covers them and by their check, and those whose
- * test ran on both builds' files (`ran`, from 13-offline-matrix.ts). The
+ * test ran on both builds' files (`ran`, from 100-offline-matrix.ts). The
  * native tests need a launched test host.
  */
 export function matrixSummary(

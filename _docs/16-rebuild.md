@@ -2305,7 +2305,8 @@ bun scripts/rebuild/79-direct-guest.ts --check
 A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
 `--check` reads committed data only and runs offline.
 `58 --check` proves 13 of the 15 rows.
-`HEX-running-verify-copy` and `HEX-matrix-non-vt-rows` stay open: each needs a launched app, so the operator closes them on the operator's screen with the operator's agreement, or a guest run once a guest can show a window closes the verify copy row.
+`HEX-running-verify-copy` stays open until the operator observes the verify copy on screen.
+`HEX-matrix-non-vt-rows` stays open for native tests on a host build and for the signed-app, human and hardware rows in the verify copy; the offline portion is judged by `100-offline-matrix.ts` ([Offline rows on both builds](#offline-rows-on-both-builds)).
 
 | Requirement | Row | How `58 --check` decides it |
 |-------------|-----|-----------------------------|
@@ -2368,7 +2369,7 @@ The gates half of the row is the run of the `AGENTS.md` gates at the tip of the 
 The offline tests run the CLI, the shell integration, the file browser configuration and the bundled tools from a source tree.
 A tree whose product files have the digests of a bundle's files therefore runs that bundle's bytes, with no app launched and no file inside a bundle executed.
 
-`13-offline-matrix.ts --run` makes three clones of the tracked files: one with the candidate's product files, one with 1.313's from the release's app commit, and one with none.
+`100-offline-matrix.ts --run` makes three clones of the tracked files: one with the candidate's product files, one with 1.313's from the release's app commit, and one with none.
 It refuses a product file whose digest the candidate's manifest (`root.json`) or the release's file list lacks, and runs each test file of an independent row in each clone.
 The vendored tools are the same pinned files in the first two clones.
 
@@ -2380,8 +2381,8 @@ The row of the live site (`tests/10-production.prod.ts`) is not part of the run.
 `13 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, and on a cause that no failure needs (`tests/256-offline-matrix.test.ts`); `58` takes the count from it.
 
 ```bash
-bun scripts/rebuild/13-offline-matrix.ts --run --work <empty scratch dir>
-bun scripts/rebuild/13-offline-matrix.ts --check
+bun scripts/rebuild/100-offline-matrix.ts --run --work <empty scratch dir>
+bun scripts/rebuild/100-offline-matrix.ts --check
 ```
 
 ### Matrix rows and the VT backend

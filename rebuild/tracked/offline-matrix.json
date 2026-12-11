@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+	"candidate_commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -522,7 +522,7 @@
 				"passed": 10,
 				"skipped": []
 			},
-			"sha256": "8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a"
+			"sha256": "ba70d3313cece67e3dab5926ddab1dce6839f2b9f2645d7a3b5fbaf5bba1f445"
 		},
 		"tests/172-cli-sessions-remote.test.ts": {
 			"candidate": {
@@ -1073,7 +1073,7 @@
 				"passed": 14,
 				"skipped": []
 			},
-			"sha256": "5a75d679dbaf0d34fd349f03c3486733f9660f8f4a2750ac223a39d7493824b6"
+			"sha256": "269be3918c693b89c1809d49e4d58fc605944c8a1c6f0cf5799f202ee21bb3ad"
 		},
 		"tests/47-update-signature-gate.test.ts": {
 			"candidate": {
@@ -1773,7 +1773,7 @@
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "bb846997de3f403a80a9f3fd6736da0fc922bb05cd0e90530a39f8df1c9dc179"
+			"sha256": "8b0814110291c5da5a886ba785d0ce1f91ddfc4e24405d78c173ef6321cc0148"
 		},
 		"release": {
 			"files": 114,

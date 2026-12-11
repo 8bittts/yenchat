@@ -1,8 +1,8 @@
 // Run the offline tests of the matrix rows on the files of both builds
 // (`_docs/16-rebuild.md` → Offline rows on both builds).
 //
-//   bun scripts/rebuild/13-offline-matrix.ts --run --work <empty scratch dir>
-//   bun scripts/rebuild/13-offline-matrix.ts [--check]
+//   bun scripts/rebuild/100-offline-matrix.ts --run --work <empty scratch dir>
+//   bun scripts/rebuild/100-offline-matrix.ts [--check]
 //
 // `--run` makes three trees in the work folder, each a clone of the tracked
 // files: one with the candidate's product files, one with 1.313's from the

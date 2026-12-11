@@ -8,7 +8,7 @@ import {
 	offlineVerdict,
 	productDigest,
 	recordFindings,
-} from "../scripts/rebuild/13-offline-matrix";
+} from "../scripts/rebuild/100-offline-matrix";
 import {
 	type MatrixRow,
 	matrixSummary,

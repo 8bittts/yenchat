@@ -114,6 +114,7 @@ describe("committed tracked host", () => {
 			"host-exit-runs.json",
 			"host-exit.json",
 			"ledger.json",
+			"offline-matrix.json",
 			"project-model.json",
 			"reference-build.json",
 			"signature-causes.json",
