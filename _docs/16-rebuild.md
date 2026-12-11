@@ -2393,14 +2393,9 @@ bun scripts/rebuild/100-offline-matrix.ts --check
 The matrix is the acceptance sets with a check: `entry-identity`, `entry-ide-flags`, `entry-privacy`, `entry-sessions`, `entry-shell-cli`, `entry-workspace`, `ghostty-baseline`, `inventory-acceptance` and `upstream-vt`.
 A row depends on the VT backend when the engine produces its behavior: every `upstream-vt` row, the configuration, value, keybind and theme rows of `ghostty-baseline`, the terminal identity replies of `entry-identity`, and the engine rows of `inventory-acceptance` that `VT_RULES` in `scripts/rebuild/lib/host-exit.ts` names with a reason; this classification is `source-inspected`.
 The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)).
-This branch's tracked-host Debug suite failed 4 issues in 3 reset tests that still expect an empty theme (1,712 tests in 158 suites).
-A later run that expected the default theme name passed all 1,712, and that change is not on this branch.
-The reference `native-fast` lane failed that expectation, because that catalog does not resolve the default theme.
-After the expectations followed the loaded catalog, `native-fast` passed 1,592 of 1,601, with 9 skips the record already allows, and `52-compare-native-lane.ts` reported no problem.
-The reference `native-browser` lane passed 41 tests, and the lane compare reported no problem.
-The reference `native-component-slice` lane passed 247 tests, and the lane compare reported no problem.
-That catalog edit is not on this branch.
-The signed-app, human, and hardware rows have not run in a verify copy.
+The three reference lanes pass lane compare against the committed native test record when re-run against a fresh mirror `build-for-testing` with `--dedicated-session` (`native-fast` with nine skips the record already allows, `native-browser`, and `native-component-slice`; each `52-compare-native-lane.ts` run reports `problems=0`).
+The tracked-host Debug `xcodebuild` suite on `yen-app/YEN.xcodeproj` through `54-tracked-build.ts` still needs a host `build-for-testing` and a full `test-without-building` run.
+The signed-app, human, and hardware matrix rows have not run in a verify copy.
 
 ```bash
 bun scripts/rebuild/58-host-exit.ts --check
