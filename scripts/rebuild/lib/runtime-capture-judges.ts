@@ -41,6 +41,10 @@ export interface RuntimeCapture {
 		yen_sudo_function_loaded?: boolean;
 		yen_sudo_stub_argv?: string[];
 		yen_welcome_nested?: string | null;
+		yen_y_function_loaded?: boolean;
+		yen_browse_function_loaded?: boolean;
+		yen_y_cd_pwd?: string | null;
+		yen_web_open_exit?: number | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -147,6 +151,18 @@ const REFERENCE_REPLY_DA2 = "\\x1b[>1;10;0c";
 const REFERENCE_REPLY_XTVERSION = "\\x1bP>|yen 1.0.313\\x1b\\";
 const DEFAULT_SHELL_FEATURES = "cursor:blink,path,title,sudo";
 const VERIFY_COPY = "<verify-copy>";
+const FIXTURE_HOME = "<fixture-home>";
+const Y_CD_TARGET = `${FIXTURE_HOME}/out/tree/a/b`;
+
+function fixtureHomePath(
+	value: string | undefined,
+	expected: string,
+): string[] {
+	if (value !== expected) {
+		return [`path is ${String(value)}, not ${expected}`];
+	}
+	return [];
+}
 
 function verifyCopyPath(value: string | undefined, suffix: string): string[] {
 	if (!value?.startsWith(VERIFY_COPY) || !value.endsWith(suffix)) {
@@ -199,6 +215,10 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture only proves the sudo wrapper argv for ls, sudoedit, and --edit against a stub; without TERMINFO and a live sudo invocation still need separate fixtures.",
 	"ECA-welcome-once":
 		"The capture only proves YEN_WELCOME_SHOWN survives a nested login shell; the banner on a new tab and the no-banner nested tree still need UI fixtures.",
+	"ECA-y-cd-on-quit":
+		"The capture only proves y cd-after-quit with a stub browse launcher; yazi navigation, browse without cd, and y outside YEN still need their fixtures.",
+	"ECA-web-open":
+		"The capture only proves yen web open exits 0 with the default guide; loopback URLs, focus-without-reset, and split open still need dedicated fixtures.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -316,6 +336,25 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		if (r.shell.yen_welcome_nested !== "1")
 			out.push(
 				`nested zsh YEN_WELCOME_SHOWN is ${String(r.shell.yen_welcome_nested)}, not 1`,
+			);
+		return out;
+	},
+	"ECA-y-cd-on-quit": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_y_function_loaded !== true)
+			out.push("the y shell function is not defined");
+		if (r.shell.yen_browse_function_loaded !== true)
+			out.push("the browse shell function is not defined");
+		out.push(
+			...fixtureHomePath(r.shell.yen_y_cd_pwd ?? undefined, Y_CD_TARGET),
+		);
+		return out;
+	},
+	"ECA-web-open": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_web_open_exit !== 0)
+			out.push(
+				`$YEN_BIN_DIR/yen web open exited ${String(r.shell.yen_web_open_exit)}`,
 			);
 		return out;
 	},
@@ -526,6 +565,8 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-web-status": CAPTURE_OFF,
 	"ECA-feature-sudo": CAPTURE_OFF,
 	"ECA-welcome-once": CAPTURE_OFF,
+	"ECA-y-cd-on-quit": CAPTURE_OFF,
+	"ECA-web-open": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
 	"ESS-surface-id-is-uuid": CAPTURE_ON,
@@ -561,6 +602,8 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-web-status": "entry-shell-cli",
 	"ECA-feature-sudo": "entry-shell-cli",
 	"ECA-welcome-once": "entry-shell-cli",
+	"ECA-y-cd-on-quit": "entry-shell-cli",
+	"ECA-web-open": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
 	"ESS-surface-id-is-uuid": "entry-sessions",

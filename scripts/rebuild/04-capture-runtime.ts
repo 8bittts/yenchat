@@ -585,6 +585,7 @@ function shellWebProbeFacts(
 function shellExtraProbeFacts(
 	fixture: Fixture,
 	shell: Record<string, string>,
+	clean: Sanitizer,
 ): Json {
 	const sudoLogPath = join(fixture.out, "sudo-stub.log");
 	const sudoLines = existsSync(sudoLogPath)
@@ -600,6 +601,16 @@ function shellExtraProbeFacts(
 			shell.yen_welcome_nested !== undefined &&
 			shell.yen_welcome_nested.length > 0
 				? shell.yen_welcome_nested
+				: null,
+		yen_y_function_loaded: shell.yen_y_fn === "1",
+		yen_browse_function_loaded: shell.yen_browse_fn === "1",
+		yen_y_cd_pwd:
+			shell.yen_y_cd_pwd !== undefined && shell.yen_y_cd_pwd.length > 0
+				? clean(String(shell.yen_y_cd_pwd))
+				: null,
+		yen_web_open_exit:
+			shell.yen_web_open_exit !== undefined
+				? Number(shell.yen_web_open_exit)
 				: null,
 	};
 }
@@ -656,7 +667,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	const webProbe = shellWebProbeFacts(fixture, shell, clean);
-	const extraProbe = shellExtraProbeFacts(fixture, shell);
+	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
 	return {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
@@ -847,6 +858,12 @@ function fixtureCliProbeProblems(
 			shell.yen_sudo_stub_argv.length === 3);
 	const welcomeNestedOk =
 		shell.yen_bin_dir_seen !== true || shell.yen_welcome_nested === "1";
+	const webOpenOk =
+		shell.yen_bin_dir_seen !== true || shell.yen_web_open_exit === 0;
+	const yCdOk =
+		shell.yen_bin_dir_seen !== true ||
+		(shell.yen_y_function_loaded === true &&
+			shell.yen_y_cd_pwd === "<fixture-home>/out/tree/a/b");
 	return [
 		[yenBinOk, "$YEN_BIN_DIR/yen version did not succeed in the fixture shell"],
 		[
@@ -859,6 +876,14 @@ function fixtureCliProbeProblems(
 		],
 		[sudoStubOk, "the fixture sudo stub did not record three invocations"],
 		[welcomeNestedOk, "nested zsh did not inherit YEN_WELCOME_SHOWN=1"],
+		[
+			webOpenOk,
+			"$YEN_BIN_DIR/yen web open did not succeed in the fixture shell",
+		],
+		[
+			yCdOk,
+			"y did not cd to the stub browse quit directory in the fixture shell",
+		],
 	];
 }
 

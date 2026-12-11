@@ -31,6 +31,10 @@ describe("runtime capture fixture probe", () => {
 			expect(config).toContain(
 				"shell-integration-features = cursor:blink,path,title,sudo",
 			);
+			expect(zshrc).toContain("yen_y_fn=");
+			expect(zshrc).toContain("fake-resources/bin/browse");
+			expect(zshrc).toContain("web open");
+			expect(zshrc).toContain("yen_web_open_exit=");
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

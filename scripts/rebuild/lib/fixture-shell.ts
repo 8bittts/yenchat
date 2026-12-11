@@ -73,7 +73,7 @@ _p1_probe() {
   _nw=$(zsh -l -c 'print -rn -- "\${YEN_WELCOME_SHOWN:-}"' 2>/dev/null || true)
   print -r -- "yen_welcome_nested=$_nw" >> "$P1_OUT/shell.txt"
   mkdir -p "$P1_OUT/stub-bin"
-  print -rn -- $'#!/bin/sh\\nprintf \"%s\\\\n\" \"$@\" >> '"$P1_OUT/sudo-stub.log"$'\\nexit 0\\n' > "$P1_OUT/stub-bin/sudo"
+  print -rn -- $'#!/bin/sh\\nprintf "%s\\\\n" "$@" >> '"$P1_OUT/sudo-stub.log"$'\\nexit 0\\n' > "$P1_OUT/stub-bin/sudo"
   chmod +x "$P1_OUT/stub-bin/sudo"
   : > "$P1_OUT/sudo-stub.log"
   PATH="$P1_OUT/stub-bin:$PATH"
@@ -83,6 +83,22 @@ _p1_probe() {
     sudo -e f >/dev/null 2>&1
     sudo --edit g >/dev/null 2>&1
   fi
+  print -r -- "yen_y_fn=\${+functions[y]}" >> "$P1_OUT/shell.txt"
+  print -r -- "yen_browse_fn=\${+functions[browse]}" >> "$P1_OUT/shell.txt"
+  if (( \${+functions[y]} )); then
+    mkdir -p "$P1_OUT/tree/a/b" "$P1_OUT/fake-resources/bin"
+    print -rn -- $'#!/bin/sh\\ncwdfile=""\\nfor a in "$@"; do\\n  case "$a" in --cwd-file=*) cwdfile="\${a#--cwd-file=}";; esac\\ndone\\nif [ -n "$cwdfile" ] && [ -n "$P1_STUB_TREE" ]; then\\n  printf "%s\\\\n" "$P1_STUB_TREE" > "$cwdfile"\\nfi\\nexit 0\\n' > "$P1_OUT/fake-resources/bin/browse"
+    chmod +x "$P1_OUT/fake-resources/bin/browse"
+    export P1_STUB_TREE="$P1_OUT/tree/a/b"
+    YEN_RESOURCES_DIR="$P1_OUT/fake-resources" y >/dev/null 2>&1 || true
+    print -r -- "yen_y_cd_pwd=$PWD" >> "$P1_OUT/shell.txt"
+  fi
+  if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
+    "$YEN_BIN_DIR/yen" web open > "$P1_OUT/web-open.txt" 2>&1
+  else
+    : > "$P1_OUT/web-open.txt"
+  fi
+  print -r -- "yen_web_open_exit=$?" >> "$P1_OUT/shell.txt"
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c

@@ -190,6 +190,10 @@
 		"yen_sudo_function_loaded": true,
 		"yen_sudo_stub_argv": ["--preserve-env=TERMINFO ls", "-e f", "--edit g"],
 		"yen_welcome_nested": "1",
+		"yen_browse_function_loaded": true,
+		"yen_y_function_loaded": true,
+		"yen_y_cd_pwd": "<fixture-home>/out/tree/a/b",
+		"yen_web_open_exit": 0,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
 			"YEN_IDE_LAST_STATUS": "0",
