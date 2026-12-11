@@ -40,6 +40,15 @@ _p1_probe() {
     print -r -- "lines=$LINES"
   } > "$P1_OUT/shell.txt"
   env > "$P1_OUT/env.txt"
+  local _yv="" _ye=127
+  if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
+    _yv=$("$YEN_BIN_DIR/yen" version 2>/dev/null)
+    _ye=$?
+  fi
+  {
+    print -r -- "yen_cli_exit=$_ye"
+    print -r -- "yen_cli_version=$_yv"
+  } >> "$P1_OUT/shell.txt"
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c

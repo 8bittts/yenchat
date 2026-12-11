@@ -39,8 +39,8 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "1a02d8a640696934f6f1e48c6fdc4734441bb595bd068e1344ea48d679e91d59",
-		"digest_before": "1a02d8a640696934f6f1e48c6fdc4734441bb595bd068e1344ea48d679e91d59",
+		"digest_after": "6ced6978b0aee9c38854b958dc40a7c788113e0024c17b50a453437faf12e834",
+		"digest_before": "6ced6978b0aee9c38854b958dc40a7c788113e0024c17b50a453437faf12e834",
 		"entries": 5585,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
@@ -65,9 +65,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 3145,
+			"bytes": 2641,
 			"name": "verify-copy.log",
-			"sha256": "cbbc0942d7ada8d77f44f516d5ea4e104935c29e3fc2ccd05742d2cefa7e9b4f"
+			"sha256": "af3092aa59ded0791108fb0c2ccb564e92a7651cbcd833c5b69f88d6b22e0b6c"
 		},
 		{
 			"bytes": 0,
@@ -75,9 +75,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2555,
+			"bytes": 2387,
 			"name": "env.txt",
-			"sha256": "8a54f0627feb16f7d639605ba701559e9f5ae2de74852b4f24f33ab1eadeb7a5"
+			"sha256": "cccbe2ed4712622d2c266c61576208aa0ca433030a184b9792dd59a448eafa48"
 		},
 		{
 			"bytes": 99,
@@ -85,9 +85,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 109,
+			"bytes": 212,
 			"name": "shell.txt",
-			"sha256": "2f8d763ba7fd86d0fe0c1702f0851fdd5036d9cf905c035b5f0fd1151973f46f"
+			"sha256": "13d65b43ea046f30af5971a222cd1af5a34e0227aab780fde6165d8d0d49f524"
 		}
 	],
 	"shell": {
@@ -162,6 +162,9 @@
 			"lines": 17
 		},
 		"tty": "/dev/ttys<N>",
+		"yen_bin_dir_seen": true,
+		"yen_cli_exit": 0,
+		"yen_cli_version": "yen 1.313",
 		"yen_precmd_loaded": true,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",

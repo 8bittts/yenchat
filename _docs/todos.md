@@ -243,9 +243,8 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Align architecture, build instructions and affected public docs, then run the declared gates.
   Evidence so far: `58-host-exit.ts --check` proves 13 of its 15 `HEX` rows from committed records: the bundle diff of `Info.plist` keys, resource paths, App Intents metadata and linked libraries, and of the entitlements, designated requirements and signing identity of all 18 code items, each difference with a cause, from a host build of the tree's current host inputs; the admission count (647 host files, 614 keep rows each with a file, the one retire row with none); and both removal controls, each recorded failing on a real build and replayed offline by `tests/225` ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
   The menu edit built incrementally through `54` in one run of about 15 seconds with the generated tree and the engine artifact unchanged, and the source removal is the recorded drop build.
-  Ten shell-identity rows passed from `rebuild/captures/candidate-runtime.json`: `TERM_PROGRAM`, its version, the seven `YEN_*` variables, and no credential-shaped name.
-  `EID-login-shell-chain` and `EID-yen-bin-dir` stay pending.
-  The process list was login, sleep, and a defunct process, and the capture did not run `yen version`.
+  Eleven shell-identity rows passed from `rebuild/captures/candidate-runtime.json`: `TERM_PROGRAM`, its version, the seven `YEN_*` variables, `$YEN_BIN_DIR/yen version`, and no credential-shaped name.
+  `EID-login-shell-chain` stays pending; the process list was login, sleep, and a defunct process.
   `HEX-running-verify-copy` stays open.
   `HEX-matrix-non-vt-rows` stays open: 391 of 1,684 rows do not depend on the VT backend, `run_against_host` is 0, and the signed-app, human, and hardware rows still need the verify copy ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
   The architecture, build and quality docs cite the tracked host facts they rely on, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).

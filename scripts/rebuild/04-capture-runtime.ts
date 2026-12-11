@@ -451,6 +451,13 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const replyText: Json = {};
 	for (const [name, hex] of Object.entries(replies))
 		replyText[name] = hexToText(hex);
+	const yenBinDir = env.YEN_BIN_DIR;
+	const yenCliExit =
+		shell.yen_cli_exit !== undefined ? Number(shell.yen_cli_exit) : null;
+	const yenCliVersion =
+		shell.yen_cli_version !== undefined && shell.yen_cli_version.length > 0
+			? clean(String(shell.yen_cli_version))
+			: null;
 	return {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
@@ -460,6 +467,9 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		identity,
 		interactive: shell.interactive === "1",
 		login: shell.login === "1",
+		yen_bin_dir_seen: yenBinDir !== undefined,
+		yen_cli_exit: yenCliExit,
+		yen_cli_version: yenCliVersion,
 		replies: replyText,
 		size: { columns: Number(shell.columns), lines: Number(shell.lines) },
 		tty: clean(String(shell.tty ?? "")),
@@ -623,6 +633,13 @@ function runProblems(
 		[
 			shell.credential_names_seen === 0,
 			"the fixture shell saw credential-shaped variables",
+		],
+		[
+			shell.yen_bin_dir_seen !== true ||
+				(shell.yen_cli_exit === 0 &&
+					typeof shell.yen_cli_version === "string" &&
+					shell.yen_cli_version.length > 0),
+			"$YEN_BIN_DIR/yen version did not succeed in the fixture shell",
 		],
 	];
 	return [
