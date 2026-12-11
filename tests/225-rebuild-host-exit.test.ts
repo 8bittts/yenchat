@@ -46,6 +46,7 @@ import {
 	testControlFindings,
 	unsettledFindings,
 	verdict,
+	verifyCopyFindings,
 	withoutFile,
 	withScratchEdit,
 } from "../scripts/rebuild/58-host-exit";
@@ -115,11 +116,21 @@ describe("committed exit rows", () => {
 				"HEX-control-plist-key",
 				"HEX-control-test-file",
 				"HEX-menu-edit-build",
+				"HEX-running-verify-copy",
 				"HEX-source-removal-build",
 			]),
 		);
-		for (const id of ["HEX-running-verify-copy", "HEX-matrix-non-vt-rows"])
-			expect(rows.find((r) => r.id === id)?.status).toBe("open");
+		expect(rows.find((r) => r.id === "HEX-matrix-non-vt-rows")?.status).toBe(
+			"open",
+		);
+		const copy = rows.find((r) => r.id === "HEX-running-verify-copy");
+		expect(copy?.evidence).toBe("executed");
+		expect(copy?.facts).toEqual({
+			menu_title: runs.menu_edit?.to,
+			menu_settings: "enabled",
+			drop_title: runs.menu_edit?.from,
+			drop_settings: "disabled",
+		});
 	});
 });
 
@@ -661,6 +672,7 @@ describe("a bundle record proves only the tree it was built from", () => {
 			"HEX-control-plist-key",
 			"HEX-control-test-file",
 			"HEX-menu-edit-build",
+			"HEX-running-verify-copy",
 			"HEX-source-removal-build",
 		])
 			expect(rows.find((r) => r.id === id)?.status).toBe("proven");
@@ -708,6 +720,50 @@ describe("each row rule fails on the record it exists to refuse", () => {
 		expect(bad({ engine_files_verified: 0 })).toEqual([engine]);
 		expect(bad({ restored: false })).toEqual([
 			"menu edit: the source was not restored",
+		]);
+	});
+
+	test("a verify copy needs the recorded menu titles, Settings enabled only on the menu-edit copy, and a scratch guest", () => {
+		const copy = runs.verify_copy;
+		expect(copy).toBeDefined();
+		expect(verifyCopyFindings(runs)).toEqual([]);
+		const { verify_copy: _removed, ...runsWithoutCopy } = runs;
+		expect(verifyCopyFindings(runsWithoutCopy)).toEqual([
+			`${RUNS_FILE}: no verify copy observation`,
+		]);
+		if (!copy) return;
+		const dropOn = {
+			...runs,
+			verify_copy: {
+				...copy,
+				drop: { ...copy.drop, settings: "enabled" },
+			},
+		};
+		expect(verifyCopyFindings(dropOn)).toEqual([
+			"verify copy: drop Settings is not disabled",
+		]);
+		const wrongTitle = {
+			...runs,
+			verify_copy: {
+				...copy,
+				menu_edit: { ...copy.menu_edit, title: copy.drop.title },
+			},
+		};
+		expect(verifyCopyFindings(wrongTitle)).toEqual([
+			"verify copy: menu edit title is not the recorded menu title",
+		]);
+		const homePath = {
+			...runs,
+			verify_copy: {
+				...copy,
+				drop: {
+					...copy.drop,
+					text_suffix: `Users/dev/${copy.drop.text_suffix}`,
+				},
+			},
+		};
+		expect(verifyCopyFindings(homePath)).toEqual([
+			"verify copy: drop text suffix is not the verify copy",
 		]);
 	});
 

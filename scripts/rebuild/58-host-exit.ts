@@ -17,7 +17,8 @@
 // removes one key from the host's Info.plist authority for one incremental
 // ReleaseLocal build through 54 and restores the file. --menu-edit changes one
 // menu title in the overlay's main menu for one incremental ReleaseLocal
-// build through 54, restores it, and records what the bundle holds. No mode
+// build through 54, restores it, and records what the bundle holds. The
+// running verify copy row reads `verify_copy` in the runs file. No mode
 // launches or executes anything inside a bundle.
 
 import { spawnSync } from "node:child_process";
@@ -145,6 +146,26 @@ export interface MenuEdit {
 	restored: boolean;
 }
 
+/** One launched verify copy, named by path suffix so the record holds no home path. */
+export interface VerifyCopySide {
+	bundle_id: string;
+	executable: string;
+	text_suffix: string;
+	title: string;
+	settings: string;
+	home: string;
+	config_path: string;
+}
+
+/** The guest observation of the menu-edit copy and the drop copy. */
+export interface VerifyCopy {
+	baseline: string;
+	clone: string;
+	setup_sheet: string;
+	menu_edit: VerifyCopySide;
+	drop: VerifyCopySide;
+}
+
 export interface Runs {
 	signatures?: {
 		built_at: { host: string; reference: string };
@@ -156,6 +177,7 @@ export interface Runs {
 	test_file?: TestControl;
 	plist_key?: PlistControl;
 	menu_edit?: MenuEdit;
+	verify_copy?: VerifyCopy;
 }
 
 function readJson<T>(root: string, path: string): T {
@@ -377,17 +399,95 @@ function dropRow(root: string): HexRow {
 	);
 }
 
-function runningCopyRow(): HexRow {
+const VERIFY_BUNDLE = "com.yenchat.yenverify";
+const VERIFY_EXECUTABLE = "yenverify";
+const MENU_COPY_SUFFIX =
+	"verify-menu-edit/YENVerify.app/Contents/MacOS/yenverify";
+const DROP_COPY_SUFFIX = "verify-drop/YENVerify.app/Contents/MacOS/yenverify";
+
+const VERIFY_OPEN =
+	"Build the host ReleaseLocal bundle with the edit and with the removal (58 --menu-edit as recorded, 54 --drop), make each a com.yenchat.yenverify copy with scripts/manual/18-make-verify-copy.sh semantics, launch it with YEN_CONFIG_PATH and HOME redirected into a scratch fixture home, and observe the menu title and whether Settings is enabled.";
+
+function copySideFindings(
+	label: string,
+	side: VerifyCopySide | undefined,
+	want: { title: string; settings: string; suffix: string },
+): string[] {
+	if (!side) return [`verify copy: no ${label} observation`];
+	const findings: string[] = [];
+	if (side.bundle_id !== VERIFY_BUNDLE)
+		findings.push(`verify copy: ${label} bundle id is not ${VERIFY_BUNDLE}`);
+	if (side.executable !== VERIFY_EXECUTABLE)
+		findings.push(
+			`verify copy: ${label} executable is not ${VERIFY_EXECUTABLE}`,
+		);
+	if (side.text_suffix !== want.suffix)
+		findings.push(`verify copy: ${label} text suffix is not the verify copy`);
+	if (side.title !== want.title)
+		findings.push(`verify copy: ${label} title is not the recorded menu title`);
+	if (side.settings !== want.settings)
+		findings.push(`verify copy: ${label} Settings is not ${want.settings}`);
+	if (side.home !== "scratch" || side.config_path !== "scratch")
+		findings.push(
+			`verify copy: ${label} home or config is not a scratch fixture`,
+		);
+	return findings;
+}
+
+/** What a recorded guest observation lacks to prove the two running verify copies. */
+export function verifyCopyFindings(runs: Runs): string[] {
+	const v = runs.verify_copy;
+	const menu = runs.menu_edit;
+	if (!v) return [`${RUNS_FILE}: no verify copy observation`];
+	if (!menu) return [`${RUNS_FILE}: no menu edit run`];
+	const findings = [
+		...copySideFindings("menu edit", v.menu_edit, {
+			title: menu.to,
+			settings: "enabled",
+			suffix: MENU_COPY_SUFFIX,
+		}),
+		...copySideFindings("drop", v.drop, {
+			title: menu.from,
+			settings: "disabled",
+			suffix: DROP_COPY_SUFFIX,
+		}),
+	];
+	if (v.baseline !== "stopped")
+		findings.push("verify copy: the baseline guest was not left stopped");
+	if (v.clone !== "deleted")
+		findings.push("verify copy: the disposable guest was not deleted");
+	if (v.setup_sheet !== "not-answered")
+		findings.push("verify copy: the welcome sheet was answered");
+	return findings;
+}
+
+function runningCopyRow(runs: Runs): HexRow {
+	const findings = verifyCopyFindings(runs);
+	const observed = findings.length === 0 ? runs.verify_copy : undefined;
 	return hex(
 		"running-verify-copy",
 		"Demonstrate the menu edit and the source removal in a running verify copy.",
-		{
-			findings: [],
-			evidence: "unverified",
-			open_run:
-				"Build the host ReleaseLocal bundle with the edit and with the removal (58 --menu-edit as recorded, 54 --drop), make each a com.yenchat.yenverify copy with scripts/manual/18-make-verify-copy.sh semantics, launch it with YEN_CONFIG_PATH and HOME redirected into a scratch fixture home, and observe the menu title and the removed Settings entry point.",
-			who: "The operator, on the operator's screen with the operator's agreement, or a guest run (17-guest-evaluation.ts) once a guest can show a window.",
-		},
+		observed
+			? {
+					findings,
+					evidence: "executed",
+					checks: [CHECK],
+					records: [RUNS_FILE],
+					facts: {
+						menu_title: observed.menu_edit.title,
+						menu_settings: observed.menu_edit.settings,
+						drop_title: observed.drop.title,
+						drop_settings: observed.drop.settings,
+					},
+				}
+			: {
+					findings,
+					evidence: "unverified",
+					checks: [CHECK],
+					records: [RUNS_FILE],
+					open_run: VERIFY_OPEN,
+					who: "The operator, on the operator's screen with the operator's agreement, or a guest run (17-guest-evaluation.ts) once a guest can show a window.",
+				},
 	);
 }
 
@@ -408,8 +508,8 @@ function matrixRow(root: string): HexRow {
 			],
 			facts: { ...s, offline_test_reads_no_product: offline.noProduct.length },
 			open_run:
-				"Offline rows: done by 100-offline-matrix.ts, except the rows it counts as reading no product file and the row of the live site. Native rows: bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config Debug --action build-for-testing --clean, then xcodebuild test-without-building -project yen-app/YEN.xcodeproj -scheme YEN -destination platform=macOS,arch=arm64 -derivedDataPath <scratch>/dd with the 54 environment, and the reference lanes of 50-native-lanes.ts; signed-app, human and hardware rows run in the verify copy.",
-			who: "The operator: native tests start the test host on the operator's screen and need the operator's agreement; no agent ran them.",
+				"Offline rows: done by 100-offline-matrix.ts, except the rows it counts as reading no product file and the row of the live site. This branch's tracked-host Debug suite failed (1,712 tests, 4 issues in 3 reset tests that still expect an empty theme). A later run that expected the default theme name passed 1,712, and that change is not on this branch. The reference native-fast lane failed that expectation, then passed after the expectations followed the loaded catalog (1,592 passed, 9 skips, compare problems=0). The reference native-browser lane has run (41 passed, compare problems=0). The reference native-component-slice lane has run (247 passed, compare problems=0). That catalog edit is not on this branch. Still open: the signed-app, human and hardware rows in the verify copy.",
+			who: "The operator, for what remains. The signed-app, human and hardware rows run in the verify copy, on the operator's screen, and need the operator's agreement. The passing reset expectations are not on this branch.",
 		},
 	);
 }
@@ -853,7 +953,7 @@ export function evaluate(
 	const rows = [
 		menuRow(runs),
 		dropRow(root),
-		runningCopyRow(),
+		runningCopyRow(runs),
 		matrixRow(root),
 		...bundleRows(root, current, over.deltas),
 		...signatureRows(root, runs, current),

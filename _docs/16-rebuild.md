@@ -2304,15 +2304,17 @@ bun scripts/rebuild/79-direct-guest.ts --check
 `scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
 A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
 `--check` reads committed data only and runs offline.
-`58 --check` proves 13 of the 15 rows.
-`HEX-running-verify-copy` stays open until the operator observes the verify copy on screen.
+`58 --check` proves 14 of the 15 rows.
 `HEX-matrix-non-vt-rows` stays open for native tests on a host build and for the signed-app, human and hardware rows in the verify copy; the offline portion is judged by `100-offline-matrix.ts` ([Offline rows on both builds](#offline-rows-on-both-builds)).
+`HEX-running-verify-copy` is the guest observation in `verify_copy` of `rebuild/tracked/host-exit-runs.json`.
+The menu-edit copy showed the new title with Settings enabled, and the drop copy showed the old title with Settings disabled.
+The disposable guest was deleted, and the baseline guest was left stopped.
 
 | Requirement | Row | How `58 --check` decides it |
 |-------------|-----|-----------------------------|
 | A visible menu edit, built without overlays or an engine rebuild | `HEX-menu-edit-build` | The `menu_edit` run in `rebuild/tracked/host-exit-runs.json`: a passing `54` receipt, the new title in the built `MainMenu.nib`, the generated tree's `MainMenu.xib` unchanged in bytes and time, the engine artifact unchanged, and the overlay restored |
 | A removed Swift source, built the same way | `HEX-source-removal-build` | The fresh and the incremental build of `rebuild/tracked/drop-builds.json` ([Comparison](#comparison)) |
-| Both shown in a running verify copy | `HEX-running-verify-copy` | Open: no agent may show a window on the shared Mac |
+| Both shown in a running verify copy | `HEX-running-verify-copy` | The `verify_copy` record in `rebuild/tracked/host-exit-runs.json`: the menu-edit copy's title equals `menu_edit.to` and Settings is enabled, the drop copy's title equals `menu_edit.from` and Settings is disabled, both copies are `com.yenchat.yenverify` with executable `yenverify` and the verify-copy path suffix, home and config are scratch, the welcome sheet is unanswered, the baseline stayed stopped, and the disposable guest was deleted |
 | Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them, and those that [ran on both builds](#offline-rows-on-both-builds); the native tests have run on no host build |
 | `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, every App Intents path equal or equal under a rule, every Mach-O path equal, equal under a rule or different by a named structure difference that names no library, and a snapshot of this tree's host inputs |
 | Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles, a cause in `rebuild/tracked/signature-causes.json` for each difference, and a record of this tree's host inputs |
@@ -2389,7 +2391,15 @@ bun scripts/rebuild/100-offline-matrix.ts --check
 
 The matrix is the acceptance sets with a check: `entry-identity`, `entry-ide-flags`, `entry-privacy`, `entry-sessions`, `entry-shell-cli`, `entry-workspace`, `ghostty-baseline`, `inventory-acceptance` and `upstream-vt`.
 A row depends on the VT backend when the engine produces its behavior: every `upstream-vt` row, the configuration, value, keybind and theme rows of `ghostty-baseline`, the terminal identity replies of `entry-identity`, and the engine rows of `inventory-acceptance` that `VT_RULES` in `scripts/rebuild/lib/host-exit.ts` names with a reason; this classification is `source-inspected`.
-The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)); the native tests need a launched test host, so none has run against a host build.
+The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)).
+This branch's tracked-host Debug suite failed 4 issues in 3 reset tests that still expect an empty theme (1,712 tests in 158 suites).
+A later run that expected the default theme name passed all 1,712, and that change is not on this branch.
+The reference `native-fast` lane failed that expectation, because that catalog does not resolve the default theme.
+After the expectations followed the loaded catalog, `native-fast` passed 1,592 of 1,601, with 9 skips the record already allows, and `52-compare-native-lane.ts` reported no problem.
+The reference `native-browser` lane passed 41 tests, and the lane compare reported no problem.
+The reference `native-component-slice` lane passed 247 tests, and the lane compare reported no problem.
+That catalog edit is not on this branch.
+The signed-app, human, and hardware rows have not run in a verify copy.
 
 ```bash
 bun scripts/rebuild/58-host-exit.ts --check

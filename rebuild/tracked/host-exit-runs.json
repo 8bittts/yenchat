@@ -10,13 +10,13 @@
 		"receipt": [
 			"RAN|tracked-build|ReleaseLocal build through=67 files=649 marker=** BUILD SUCCEEDED ** errors=0 YEN=401/401 DockTilePlugin=11/11",
 			"RAN|tracked-build|unregistered bundles=2",
-			"RAN|tracked-build|stamped host inputs files=1216 scratch=none"
+			"RAN|tracked-build|stamped host inputs files=1219 scratch=none"
 		],
 		"restored": true,
 		"runs": 1,
 		"timing_limiter": "not measured",
 		"to": "Check for YEN Updates...",
-		"wall_seconds": 15
+		"wall_seconds": 16
 	},
 	"plist_key": {
 		"exit_lines": [
@@ -394,5 +394,28 @@
 		],
 		"file": "macos/Tests/NSPasteboardTests.swift",
 		"marker": "** TEST BUILD SUCCEEDED **"
+	},
+	"verify_copy": {
+		"baseline": "stopped",
+		"clone": "deleted",
+		"drop": {
+			"bundle_id": "com.yenchat.yenverify",
+			"config_path": "scratch",
+			"executable": "yenverify",
+			"home": "scratch",
+			"settings": "disabled",
+			"text_suffix": "verify-drop/YENVerify.app/Contents/MacOS/yenverify",
+			"title": "Check for Updates..."
+		},
+		"menu_edit": {
+			"bundle_id": "com.yenchat.yenverify",
+			"config_path": "scratch",
+			"executable": "yenverify",
+			"home": "scratch",
+			"settings": "enabled",
+			"text_suffix": "verify-menu-edit/YENVerify.app/Contents/MacOS/yenverify",
+			"title": "Check for YEN Updates..."
+		},
+		"setup_sheet": "not-answered"
 	}
 }
