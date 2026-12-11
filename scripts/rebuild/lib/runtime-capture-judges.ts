@@ -56,6 +56,20 @@ export interface RuntimeCapture {
 		yen_web_reload_split_closed_exit?: number | null;
 		yen_web_reload_split_closed_rejects?: boolean;
 		yen_web_reload_split_open_exit?: number | null;
+		yen_web_back_split_closed_exit?: number | null;
+		yen_web_back_split_closed_rejects?: boolean;
+		yen_web_back_split_open_exit?: number | null;
+		yen_web_back_split_open_no_history?: boolean;
+		yen_web_forward_split_open_exit?: number | null;
+		yen_web_forward_split_open_no_history?: boolean;
+		yen_web_close_split_exit?: number | null;
+		yen_web_close_split_ok?: boolean;
+		yen_web_back_automatic_exit?: number | null;
+		yen_web_back_automatic_no_history?: boolean;
+		yen_web_close_automatic_exit?: number | null;
+		yen_web_close_automatic_window_ok?: boolean;
+		yen_web_back_window_closed_exit?: number | null;
+		yen_web_back_window_closed_rejects?: boolean;
 		yen_pane_cwd_exit?: number | null;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
@@ -190,6 +204,84 @@ function marketingVersion(value: string | undefined): string[] {
 	return [];
 }
 
+function judgeWebStatefulTargets(shell: RuntimeCapture["shell"]): string[] {
+	const out: string[] = [];
+	const rejectExit = (
+		exit: number | null | undefined,
+		ok: boolean | undefined,
+		label: string,
+	) => {
+		if (exit === 0) out.push(`${label} succeeded before a split existed`);
+		if (ok !== true) out.push(`${label} did not report no split is open`);
+	};
+	const noHistoryExit = (
+		exit: number | null | undefined,
+		ok: boolean | undefined,
+		label: string,
+	) => {
+		if (exit !== 2) out.push(`${label} exited ${String(exit)}, not 2`);
+		if (ok !== true) out.push(`${label} did not report empty history`);
+	};
+	const successExit = (
+		exit: number | null | undefined,
+		ok: boolean | undefined,
+		label: string,
+		okMessage: string,
+	) => {
+		if (exit !== 0) out.push(`${label} exited ${String(exit)}, not 0`);
+		if (ok !== true) out.push(`${label} did not report ${okMessage}`);
+	};
+
+	rejectExit(
+		shell.yen_web_reload_split_closed_exit,
+		shell.yen_web_reload_split_closed_rejects,
+		"reload --target split",
+	);
+	if (shell.yen_web_reload_split_open_exit !== 0)
+		out.push(
+			`reload --target split after open exited ${String(shell.yen_web_reload_split_open_exit)}, not 0`,
+		);
+	rejectExit(
+		shell.yen_web_back_split_closed_exit,
+		shell.yen_web_back_split_closed_rejects,
+		"back --target split",
+	);
+	noHistoryExit(
+		shell.yen_web_back_split_open_exit,
+		shell.yen_web_back_split_open_no_history,
+		"back --target split after open",
+	);
+	noHistoryExit(
+		shell.yen_web_forward_split_open_exit,
+		shell.yen_web_forward_split_open_no_history,
+		"forward --target split after open",
+	);
+	successExit(
+		shell.yen_web_close_split_exit,
+		shell.yen_web_close_split_ok,
+		"close --target split",
+		"Browser split closed.",
+	);
+	noHistoryExit(
+		shell.yen_web_back_automatic_exit,
+		shell.yen_web_back_automatic_no_history,
+		"back --automatic after closing the split",
+	);
+	successExit(
+		shell.yen_web_close_automatic_exit,
+		shell.yen_web_close_automatic_window_ok,
+		"close --automatic after the split closed",
+		"Browser window closed.",
+	);
+	if (shell.yen_web_back_window_closed_exit !== 2)
+		out.push(
+			`back --target window after close exited ${String(shell.yen_web_back_window_closed_exit)}, not 2`,
+		);
+	if (shell.yen_web_back_window_closed_rejects !== true)
+		out.push("back --target window did not report no window is open");
+	return out;
+}
+
 function judgeSudoStubArgv(argv: string[]): string[] {
 	const out: string[] = [];
 	if (argv.length !== 3)
@@ -234,7 +326,7 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ECA-web-open-split":
 		"The capture only proves yen web open --split exits 0 and status reports split=open; split history, no-window fail-closed, and --target split still need dedicated fixtures.",
 	"ECA-web-stateful-targets":
-		"The capture only proves reload --target split fails closed before a split exists and succeeds after open --split; back, forward, close, automatic, window, and focused targets still need fixtures.",
+		"The capture proves reload, back, forward, close, automatic, split, and window targets against empty history and closed surfaces; focused target routing and real navigation history on two fixture pages still need fixtures.",
 	"ECA-pane-report-applied":
 		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
 };
@@ -393,18 +485,10 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push(`window is ${String(status?.window)} after --split, not open`);
 		return out;
 	},
-	"ECA-web-stateful-targets": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_web_reload_split_closed_exit === 0)
-			out.push("reload --target split succeeded before a split existed");
-		if (r.shell.yen_web_reload_split_closed_rejects !== true)
-			out.push("reload --target split did not report no split is open");
-		if (r.shell.yen_web_reload_split_open_exit !== 0)
-			out.push(
-				`reload --target split after open exited ${String(r.shell.yen_web_reload_split_open_exit)}, not 0`,
-			);
-		return out;
-	},
+	"ECA-web-stateful-targets": (r) => [
+		...captureOkOff(r),
+		...judgeWebStatefulTargets(r.shell),
+	],
 	"ECA-pane-report-applied": (r) => {
 		const out = captureOkOff(r);
 		if (r.shell.yen_pane_cwd_exit !== 0)

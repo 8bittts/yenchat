@@ -98,12 +98,26 @@ _p1_probe() {
     print -r -- "yen_web_open_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" web reload --target split > "$P1_OUT/web-reload-split-closed.txt" 2>&1
     print -r -- "yen_web_reload_split_closed_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web back --target split > "$P1_OUT/web-back-split-closed.txt" 2>&1
+    print -r -- "yen_web_back_split_closed_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" web open --split > "$P1_OUT/web-open-split.txt" 2>&1
     print -r -- "yen_web_open_split_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status-after-split.txt" 2>&1
     print -r -- "yen_web_status_after_split_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" web reload --target split > "$P1_OUT/web-reload-split-open.txt" 2>&1
     print -r -- "yen_web_reload_split_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web back --target split > "$P1_OUT/web-back-split-open.txt" 2>&1
+    print -r -- "yen_web_back_split_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web forward --target split > "$P1_OUT/web-forward-split-open.txt" 2>&1
+    print -r -- "yen_web_forward_split_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web close --target split > "$P1_OUT/web-close-split.txt" 2>&1
+    print -r -- "yen_web_close_split_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web back --automatic > "$P1_OUT/web-back-automatic.txt" 2>&1
+    print -r -- "yen_web_back_automatic_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web close --automatic > "$P1_OUT/web-close-automatic.txt" 2>&1
+    print -r -- "yen_web_close_automatic_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web back --target window > "$P1_OUT/web-back-window-closed.txt" 2>&1
+    print -r -- "yen_web_back_window_closed_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" pane cwd "$P1_OUT/tree/a/b" > "$P1_OUT/pane-cwd.txt" 2>&1
     print -r -- "yen_pane_cwd_exit=$?" >> "$P1_OUT/shell.txt"
   else

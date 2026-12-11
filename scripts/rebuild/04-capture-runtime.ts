@@ -558,6 +558,80 @@ function webStatusFacts(text: string, clean: Sanitizer): Json {
 	};
 }
 
+function fixtureProbeText(fixture: Fixture, name: string): string {
+	const path = join(fixture.out, name);
+	return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
+function shellNum(shell: Record<string, string>, key: string): number | null {
+	return shell[key] !== undefined ? Number(shell[key]) : null;
+}
+
+function shellWebStatefulProbeFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+): Json {
+	const backSplitClosed = fixtureProbeText(
+		fixture,
+		"web-back-split-closed.txt",
+	);
+	const backSplitOpen = fixtureProbeText(fixture, "web-back-split-open.txt");
+	const forwardSplitOpen = fixtureProbeText(
+		fixture,
+		"web-forward-split-open.txt",
+	);
+	const closeSplit = fixtureProbeText(fixture, "web-close-split.txt");
+	const backAutomatic = fixtureProbeText(fixture, "web-back-automatic.txt");
+	const closeAutomatic = fixtureProbeText(fixture, "web-close-automatic.txt");
+	const backWindowClosed = fixtureProbeText(
+		fixture,
+		"web-back-window-closed.txt",
+	);
+	return {
+		yen_web_back_split_closed_exit: shellNum(
+			shell,
+			"yen_web_back_split_closed_exit",
+		),
+		yen_web_back_split_closed_rejects: backSplitClosed.includes(
+			"No browser split is open for back",
+		),
+		yen_web_back_split_open_exit: shellNum(
+			shell,
+			"yen_web_back_split_open_exit",
+		),
+		yen_web_back_split_open_no_history: backSplitOpen.includes(
+			"Browser cannot go back",
+		),
+		yen_web_forward_split_open_exit: shellNum(
+			shell,
+			"yen_web_forward_split_open_exit",
+		),
+		yen_web_forward_split_open_no_history: forwardSplitOpen.includes(
+			"Browser cannot go forward",
+		),
+		yen_web_close_split_exit: shellNum(shell, "yen_web_close_split_exit"),
+		yen_web_close_split_ok: closeSplit.includes("Browser split closed."),
+		yen_web_back_automatic_exit: shellNum(shell, "yen_web_back_automatic_exit"),
+		yen_web_back_automatic_no_history: backAutomatic.includes(
+			"Browser cannot go back",
+		),
+		yen_web_close_automatic_exit: shellNum(
+			shell,
+			"yen_web_close_automatic_exit",
+		),
+		yen_web_close_automatic_window_ok: closeAutomatic.includes(
+			"Browser window closed.",
+		),
+		yen_web_back_window_closed_exit: shellNum(
+			shell,
+			"yen_web_back_window_closed_exit",
+		),
+		yen_web_back_window_closed_rejects: backWindowClosed.includes(
+			"No browser window is open for back",
+		),
+	};
+}
+
 function shellWebProbeFacts(
 	fixture: Fixture,
 	shell: Record<string, string>,
@@ -705,6 +779,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	const webProbe = shellWebProbeFacts(fixture, shell, clean);
+	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
 	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
 	return {
 		credential_names_seen: Object.keys(env).filter(
@@ -726,6 +801,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		zsh_version: shell.zsh_version ?? null,
 		...pathProbe,
 		...webProbe,
+		...webStatefulProbe,
 		...extraProbe,
 	};
 }
@@ -879,6 +955,27 @@ function fixtureWebSplitProbeProblems(shell: Json): [boolean, string][] {
 	const webReloadSplitClosedOk =
 		shell.yen_web_reload_split_closed_exit !== 0 &&
 		shell.yen_web_reload_split_closed_rejects === true;
+	const webBackSplitClosedOk =
+		shell.yen_web_back_split_closed_exit !== 0 &&
+		shell.yen_web_back_split_closed_rejects === true;
+	const webBackSplitOpenOk =
+		shell.yen_web_back_split_open_exit === 2 &&
+		shell.yen_web_back_split_open_no_history === true;
+	const webForwardSplitOpenOk =
+		shell.yen_web_forward_split_open_exit === 2 &&
+		shell.yen_web_forward_split_open_no_history === true;
+	const webCloseSplitOk =
+		shell.yen_web_close_split_exit === 0 &&
+		shell.yen_web_close_split_ok === true;
+	const webBackAutomaticOk =
+		shell.yen_web_back_automatic_exit === 2 &&
+		shell.yen_web_back_automatic_no_history === true;
+	const webCloseAutomaticOk =
+		shell.yen_web_close_automatic_exit === 0 &&
+		shell.yen_web_close_automatic_window_ok === true;
+	const webBackWindowClosedOk =
+		shell.yen_web_back_window_closed_exit === 2 &&
+		shell.yen_web_back_window_closed_rejects === true;
 	return [
 		[
 			webSplitOpenOk,
@@ -891,6 +988,34 @@ function fixtureWebSplitProbeProblems(shell: Json): [boolean, string][] {
 		[
 			shell.yen_web_reload_split_open_exit === 0,
 			"yen web reload --target split did not succeed after the split opened",
+		],
+		[
+			webBackSplitClosedOk,
+			"yen web back --target split did not fail closed before a split existed",
+		],
+		[
+			webBackSplitOpenOk,
+			"yen web back --target split did not route to the split surface",
+		],
+		[
+			webForwardSplitOpenOk,
+			"yen web forward --target split did not route to the split surface",
+		],
+		[
+			webCloseSplitOk,
+			"yen web close --target split did not close the browser split",
+		],
+		[
+			webBackAutomaticOk,
+			"yen web back --automatic did not route to the browser window after the split closed",
+		],
+		[
+			webCloseAutomaticOk,
+			"yen web close --automatic did not close the browser window",
+		],
+		[
+			webBackWindowClosedOk,
+			"yen web back --target window did not fail closed after the window closed",
 		],
 		[
 			shell.yen_pane_cwd_exit === 0,

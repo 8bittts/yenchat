@@ -37,6 +37,9 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain("yen_web_open_exit=");
 			expect(zshrc).toContain("web open --split");
 			expect(zshrc).toContain("yen_web_reload_split_closed_exit=");
+			expect(zshrc).toContain("web back --target split");
+			expect(zshrc).toContain("yen_web_back_split_closed_exit=");
+			expect(zshrc).toContain("yen_web_close_automatic_exit=");
 			expect(zshrc).toContain("pane cwd");
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
