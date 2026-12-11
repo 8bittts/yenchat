@@ -26,6 +26,7 @@ import {
 	existsSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -650,11 +651,20 @@ function main(): void {
 	const runDir = freshDir(work, "runtime-run");
 	const before = snapshotOperatorState();
 	const givenApp = argValue("--app");
-	if (givenApp && !existsSync(join(givenApp, "Contents/MacOS/yen")))
-		throw new Error("--app has no yen executable");
-	const { zigOutApp, dmgSha256 } = givenApp
-		? { zigOutApp: givenApp, dmgSha256: "" }
-		: stageReleaseApp(work);
+	let zigOutApp = "";
+	let dmgSha256 = "";
+	if (givenApp) {
+		const resolved = realpathSync(givenApp);
+		if (resolved === "/Applications/YEN.app")
+			throw new Error("--app must not be the installed app");
+		if (!existsSync(join(resolved, "Contents/MacOS/yen")))
+			throw new Error("--app has no yen executable");
+		zigOutApp = resolved;
+	} else {
+		const staged = stageReleaseApp(work);
+		zigOutApp = staged.zigOutApp;
+		dmgSha256 = staged.dmgSha256;
+	}
 	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
