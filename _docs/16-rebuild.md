@@ -2396,10 +2396,11 @@ A row depends on the VT backend when the engine produces its behavior: every `up
 The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)).
 The three reference lanes pass lane compare against the committed native test record when re-run against a fresh mirror `build-for-testing` with `--dedicated-session` (`native-fast` with nine skips the record already allows, `native-browser`, and `native-component-slice`; each `52-compare-native-lane.ts` run reports `problems=0`).
 The tracked-host Debug `xcodebuild` suite on `yen-app/YEN.xcodeproj` has passed through `54-tracked-build.ts` (`build-for-testing`) and a full `test-without-building` run with the 54 environment (1,707 tests at the tree tip).
-`rebuild/captures/candidate-runtime.json` is the `04-capture-runtime.ts --app` record of a `54` ReleaseLocal `YEN.app` staged like `zig-out` for `18-make-verify-copy.sh`; it backs the `entry-identity` signed-app rows until a newer capture replaces it.
+`rebuild/captures/candidate-runtime.json` is the `04-capture-runtime.ts --app` record of a `54` ReleaseLocal `YEN.app` staged like `zig-out` for `18-make-verify-copy.sh`; it backs the `entry-identity` signed-app rows and the rows `scripts/rebuild/13-runtime-capture-rows.ts` judges until a newer capture replaces it.
 The remaining signed-app, human, and hardware matrix rows still need verify-copy runs beyond that fixture probe.
 
 ```bash
+bun scripts/rebuild/13-runtime-capture-rows.ts --check
 bun scripts/rebuild/58-host-exit.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
 # Stage ReleaseLocal/YEN.app under <scratch>/stage/zig-out/YEN.app with entitlements at <scratch>/stage/macos/YEN.entitlements (codesign -d), then:
