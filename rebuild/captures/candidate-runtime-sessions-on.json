@@ -183,6 +183,9 @@
 		"yen_cli_exit": 0,
 		"yen_cli_version": "yen 1.313",
 		"yen_precmd_loaded": true,
+		"yen_preexec_loaded": true,
+		"yen_chpwd_loaded": true,
+		"yen_deferred_init_gone": true,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
 			"YEN_IDE_LAST_STATUS": "0",

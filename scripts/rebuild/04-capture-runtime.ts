@@ -598,6 +598,9 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		size: { columns: Number(shell.columns), lines: Number(shell.lines) },
 		tty: clean(String(shell.tty ?? "")),
 		yen_precmd_loaded: shell.yen_precmd === "1",
+		yen_preexec_loaded: shell.yen_preexec === "1",
+		yen_chpwd_loaded: shell.yen_chpwd === "1",
+		yen_deferred_init_gone: shell.yen_deferred_init === "0",
 		yen_variables: shellYenVariables(env, injected, clean),
 		zsh_version: shell.zsh_version ?? null,
 		...pathProbe,
@@ -783,6 +786,13 @@ function runProblems(
 		[
 			shell.login === true && shell.interactive === true,
 			"the fixture shell was not login and interactive",
+		],
+		[
+			shell.yen_precmd_loaded === true &&
+				shell.yen_preexec_loaded === true &&
+				shell.yen_chpwd_loaded === true &&
+				shell.yen_deferred_init_gone === true,
+			"shell integration hooks did not finish loading in the fixture shell",
 		],
 		[
 			persistentSessions

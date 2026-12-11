@@ -152,6 +152,9 @@
 		},
 		"tty": "/dev/ttys<N>",
 		"yen_precmd_loaded": true,
+		"yen_preexec_loaded": true,
+		"yen_chpwd_loaded": true,
+		"yen_deferred_init_gone": true,
 		"yen_variables": {
 			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
 			"YEN_IDE_LAST_STATUS": "0",

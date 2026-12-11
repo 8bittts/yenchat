@@ -23,6 +23,9 @@ export interface RuntimeCapture {
 		login: boolean;
 		replies?: Record<string, string>;
 		yen_precmd_loaded: boolean;
+		yen_preexec_loaded?: boolean;
+		yen_chpwd_loaded?: boolean;
+		yen_deferred_init_gone?: boolean;
 		yen_bin_dir_seen?: boolean;
 		yen_cli_exit?: number | null;
 		yen_cli_version?: string | null;
@@ -150,6 +153,14 @@ function marketingVersion(value: string | undefined): string[] {
 export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ESS-surface-id-is-uuid":
 		"The committed verify capture proves YEN_SURFACE_ID matches ZMX_SESSION on first attach only; relaunch and the split header still need the disposable-user fixture.",
+	"ECA-feature-cursor":
+		"The capture only proves the cursor feature is enabled in YEN_SHELL_FEATURES; vi-mode CSI sequences and the Settings bar still need a visual fixture.",
+	"ECA-feature-title":
+		"The capture only proves the title feature is enabled; abbreviated path and command titles still need a deep-directory fixture.",
+	"ECA-hook-osc133":
+		"The capture only proves precmd and preexec hooks loaded; OSC 133 bracketing for true, false and jump-to-prompt still need raw pane output.",
+	"ECA-hook-report-pwd":
+		"The capture only proves _yen_report_pwd is installed; kitty-shell-cwd OSC 7 after cd still needs a spaced path fixture.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -183,6 +194,38 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push("YEN_ZSH_ZDOTDIR is still in the shell environment");
 		if (!names.has("ZDOTDIR"))
 			out.push("ZDOTDIR is missing from the environment");
+		if (r.shell.yen_deferred_init_gone !== true)
+			out.push("_yen_deferred_init is still defined after the first precmd");
+		return out;
+	},
+	"ECA-feature-cursor": (r) => {
+		const out = captureOkOff(r);
+		if (!shellFeatures(r).includes("cursor"))
+			out.push("YEN_SHELL_FEATURES does not include cursor");
+		if (r.shell.yen_preexec_loaded !== true)
+			out.push("yen preexec integration did not load");
+		return out;
+	},
+	"ECA-feature-title": (r) => {
+		const out = captureOkOff(r);
+		if (!shellFeatures(r).includes("title"))
+			out.push("YEN_SHELL_FEATURES does not include title");
+		if (r.shell.yen_preexec_loaded !== true)
+			out.push("yen preexec integration did not load");
+		return out;
+	},
+	"ECA-hook-osc133": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_precmd_loaded !== true)
+			out.push("yen precmd integration did not load");
+		if (r.shell.yen_preexec_loaded !== true)
+			out.push("yen preexec integration did not load");
+		return out;
+	},
+	"ECA-hook-report-pwd": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_chpwd_loaded !== true)
+			out.push("_yen_report_pwd is not installed");
 		return out;
 	},
 	"ECA-feature-path": (r) => {
@@ -384,6 +427,10 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ESS-default-off-in-other-identities": CAPTURE_OFF,
 	"ESS-marker-never-reaches-shell": CAPTURE_ON,
 	"ECA-shell-entry-zsh": CAPTURE_OFF,
+	"ECA-feature-cursor": CAPTURE_OFF,
+	"ECA-feature-title": CAPTURE_OFF,
+	"ECA-hook-osc133": CAPTURE_OFF,
+	"ECA-hook-report-pwd": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
 	"ESS-surface-id-is-uuid": CAPTURE_ON,
@@ -411,6 +458,10 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ESS-default-off-in-other-identities": "entry-sessions",
 	"ESS-marker-never-reaches-shell": "entry-sessions",
 	"ECA-shell-entry-zsh": "entry-shell-cli",
+	"ECA-feature-cursor": "entry-shell-cli",
+	"ECA-feature-title": "entry-shell-cli",
+	"ECA-hook-osc133": "entry-shell-cli",
+	"ECA-hook-report-pwd": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
 	"ESS-surface-id-is-uuid": "entry-sessions",

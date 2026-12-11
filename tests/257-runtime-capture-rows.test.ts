@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
 	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
+	RUNTIME_CAPTURE_ROW_SETS,
 	type RuntimeCapture,
 	runtimeCaptureFindings,
 	runtimeCaptureJudgeIdsForFile,
@@ -23,7 +24,11 @@ describe("runtime capture judges", () => {
 			expect(findings).toEqual([]);
 		}
 		expect(ids.sort()).toEqual([
+			"ECA-feature-cursor",
 			"ECA-feature-path",
+			"ECA-feature-title",
+			"ECA-hook-osc133",
+			"ECA-hook-report-pwd",
 			"ECA-shell-entry-zsh",
 			"EID-colorterm",
 			"EID-da1",
@@ -78,6 +83,20 @@ describe("runtime capture judges", () => {
 	test("every judge id has evidence path and set metadata", () => {
 		for (const id of Object.keys(RUNTIME_CAPTURE_JUDGES)) {
 			expect(RUNTIME_CAPTURE_EVIDENCE[id]).toBeString();
+			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeString();
 		}
+	});
+
+	test("ECA-shell-entry-zsh fails when deferred init remains after precmd", () => {
+		const bad: RuntimeCapture = {
+			...captureOff,
+			shell: { ...captureOff.shell, yen_deferred_init_gone: false },
+		};
+		const row = runtimeCaptureFindings(bad, ["ECA-shell-entry-zsh"]).find(
+			(r) => r.id === "ECA-shell-entry-zsh",
+		);
+		expect(row?.findings).toContain(
+			"_yen_deferred_init is still defined after the first precmd",
+		);
 	});
 });
