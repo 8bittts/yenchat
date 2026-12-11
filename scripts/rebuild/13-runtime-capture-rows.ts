@@ -19,6 +19,7 @@ import { REPO_ROOT } from "./lib/host";
 import {
 	PROVISIONAL_NOTE_OFF,
 	PROVISIONAL_NOTE_ON,
+	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
 	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
 	RUNTIME_CAPTURE_ROW_SETS,
@@ -105,7 +106,13 @@ function stripProvisionalNotes(notes: string): string {
 function passRow(row: Row, evidencePath: string): Row {
 	const note = provisionalNote(evidencePath);
 	const base = row.notes ? stripProvisionalNotes(String(row.notes)) : "";
-	const notes = base ? `${base} ${note}` : note;
+	const slice = RUNTIME_CAPTURE_APPLY_SLICE_NOTES[row.id as string];
+	const prefix = slice ? `${slice} ` : "";
+	const notes = base
+		? `${base} ${prefix}${note}`
+		: slice
+			? `${slice} ${note}`
+			: note;
 	return {
 		...row,
 		status: "pass",

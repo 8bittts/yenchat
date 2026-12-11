@@ -15,9 +15,13 @@ export interface RuntimeCapture {
 	operator_state: { changed_paths: number };
 	process: { descendants?: string[] };
 	shell: {
+		credential_names_seen?: number;
 		environment_names: string[];
+		harness_canary_seen?: boolean;
+		identity?: Record<string, string | null>;
 		interactive: boolean;
 		login: boolean;
+		replies?: Record<string, string>;
 		yen_precmd_loaded: boolean;
 		yen_bin_dir_seen?: boolean;
 		yen_cli_exit?: number | null;
@@ -96,6 +100,36 @@ function shellFeatures(r: RuntimeCapture): string {
 	return r.shell.yen_variables?.YEN_SHELL_FEATURES ?? "";
 }
 
+const ALLOWED_YEN_VARIABLES = [
+	"YEN_BIN_DIR",
+	"YEN_IDE_LAST_STATUS",
+	"YEN_RESOURCES_DIR",
+	"YEN_SHELL_FEATURES",
+	"YEN_SURFACE_ID",
+	"YEN_VERSION",
+	"YEN_WELCOME_SHOWN",
+] as const;
+
+function yenVariableKeySet(r: RuntimeCapture): string[] {
+	return Object.keys(r.shell.yen_variables ?? {}).sort();
+}
+
+function judgeAllowedYenVariables(r: RuntimeCapture): string[] {
+	const keys = yenVariableKeySet(r);
+	const allowed = [...ALLOWED_YEN_VARIABLES];
+	if (keys.length !== allowed.length || keys.some((k, i) => k !== allowed[i])) {
+		return [
+			`YEN_* variables are ${keys.join(", ")}, not ${allowed.join(", ")}`,
+		];
+	}
+	return [];
+}
+
+export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
+	"ESS-surface-id-is-uuid":
+		"The committed verify capture proves YEN_SURFACE_ID matches ZMX_SESSION on first attach only; relaunch and the split header still need the disposable-user fixture.",
+};
+
 export const RUNTIME_CAPTURE_JUDGES: Record<
 	string,
 	(r: RuntimeCapture) => string[]
@@ -155,6 +189,51 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push("yen precmd integration did not load");
 		return out;
 	},
+	"ESS-surface-id-is-uuid": (r) => {
+		const out = captureOkOn(r);
+		if (r.shell.surface_id_matches_zmx_session !== true)
+			out.push("YEN_SURFACE_ID does not match ZMX_SESSION");
+		const surfaceId = r.shell.yen_variables?.YEN_SURFACE_ID;
+		if (surfaceId !== "<uuid>")
+			out.push(`YEN_SURFACE_ID is not a UUID (got ${String(surfaceId)})`);
+		return out;
+	},
+	"EID-no-credentials-in-env": (r) => {
+		const out = captureOkOff(r);
+		if ((r.shell.credential_names_seen ?? -1) !== 0)
+			out.push(
+				`credential_names_seen is ${String(r.shell.credential_names_seen)}, not 0`,
+			);
+		if (r.shell.harness_canary_seen === true)
+			out.push("the harness canary is visible in the shell environment");
+		return out;
+	},
+	"EID-no-other-yen-variables": (r) => {
+		const out = captureOkOff(r);
+		return [...out, ...judgeAllowedYenVariables(r)];
+	},
+	"EID-yen-welcome-shown": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_variables?.YEN_WELCOME_SHOWN !== "1")
+			out.push(
+				`YEN_WELCOME_SHOWN is ${String(r.shell.yen_variables?.YEN_WELCOME_SHOWN)}, not 1`,
+			);
+		return out;
+	},
+	"EID-colorterm": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.identity?.COLORTERM !== "truecolor")
+			out.push(
+				`COLORTERM is ${String(r.shell.identity?.COLORTERM)}, not truecolor`,
+			);
+		return out;
+	},
+	"EID-term": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.identity?.TERM !== "xterm-yen")
+			out.push(`TERM is ${String(r.shell.identity?.TERM)}, not xterm-yen`);
+		return out;
+	},
 };
 
 /** Matrix row id → capture file that backs its judge. */
@@ -164,6 +243,12 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-shell-entry-zsh": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
+	"ESS-surface-id-is-uuid": CAPTURE_ON,
+	"EID-no-credentials-in-env": CAPTURE_OFF,
+	"EID-no-other-yen-variables": CAPTURE_OFF,
+	"EID-yen-welcome-shown": CAPTURE_OFF,
+	"EID-colorterm": CAPTURE_OFF,
+	"EID-term": CAPTURE_OFF,
 };
 
 export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
@@ -172,6 +257,12 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-shell-entry-zsh": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",
+	"ESS-surface-id-is-uuid": "entry-sessions",
+	"EID-no-credentials-in-env": "entry-identity",
+	"EID-no-other-yen-variables": "entry-identity",
+	"EID-yen-welcome-shown": "entry-identity",
+	"EID-colorterm": "entry-identity",
+	"EID-term": "entry-identity",
 };
 
 export function runtimeCaptureFindings(

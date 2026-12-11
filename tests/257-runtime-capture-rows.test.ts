@@ -25,6 +25,11 @@ describe("runtime capture judges", () => {
 		expect(ids.sort()).toEqual([
 			"ECA-feature-path",
 			"ECA-shell-entry-zsh",
+			"EID-colorterm",
+			"EID-no-credentials-in-env",
+			"EID-no-other-yen-variables",
+			"EID-term",
+			"EID-yen-welcome-shown",
 			"ESS-default-off-in-other-identities",
 		]);
 	});
@@ -39,6 +44,7 @@ describe("runtime capture judges", () => {
 		expect(ids.sort()).toEqual([
 			"ESS-login-shell-under-zmx",
 			"ESS-marker-never-reaches-shell",
+			"ESS-surface-id-is-uuid",
 		]);
 		for (const { findings } of runtimeCaptureFindings(captureOn, ids)) {
 			expect(findings).toEqual([]);
