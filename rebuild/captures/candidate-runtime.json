@@ -30,8 +30,8 @@
 	},
 	"launch": {
 		"executable_in_copy": true,
-		"front_app_after": "com.google.Chrome",
-		"front_app_before": "com.google.Chrome",
+		"front_app_after": "com.superlogical.rex",
+		"front_app_before": "com.superlogical.rex",
 		"launched": true,
 		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
 		"probe_completed": true,
@@ -39,9 +39,9 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "21d2e42effbe428079dac407bc2b5e2d9eb37a366fdadbfc3b6601ba19e5ca0a",
-		"digest_before": "21d2e42effbe428079dac407bc2b5e2d9eb37a366fdadbfc3b6601ba19e5ca0a",
-		"entries": 5586,
+		"digest_after": "4900d348ccceea618a3ca4170754fb9a4c6c6af28b88f94de59ae384010b53fd",
+		"digest_before": "4900d348ccceea618a3ca4170754fb9a4c6c6af28b88f94de59ae384010b53fd",
+		"entries": 5579,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
@@ -51,7 +51,10 @@
 			"sleep",
 			"zsh",
 			"bash",
-			"(bash)"
+			"bash",
+			"bash",
+			"bash",
+			"find"
 		],
 		"name": "yenverify"
 	},
@@ -67,9 +70,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2641,
+			"bytes": 3559,
 			"name": "verify-copy.log",
-			"sha256": "8089a15fd8ba658ffbfe73f4dea1b601b4478b1aeb949fc16170a565f8751cea"
+			"sha256": "cb48143e9168228b56879194bafcc1e823a714ff63124faa4a9b29d1e04456c1"
 		},
 		{
 			"bytes": 0,
@@ -77,9 +80,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2387,
+			"bytes": 2693,
 			"name": "env.txt",
-			"sha256": "b43774dc04d6f425e3692fcbe61f4f94158c3e4ea5ea33bc7ef082cb55c2e970"
+			"sha256": "8c41223208944d949041d4b69c2e78941b9dc42b38e2c31c0f0dbd045419993b"
 		},
 		{
 			"bytes": 0,
@@ -92,9 +95,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 210,
+			"bytes": 212,
 			"name": "shell.txt",
-			"sha256": "1ad5b4fb3b7cd387e64e973f2ef30bd201b8e8158b580333d4bed3eb12966f3d"
+			"sha256": "b5e187e377cc478c85688e555b7ffcab56a9206e88ced1f8d8cf8179ba70e3df"
 		}
 	],
 	"shell": {

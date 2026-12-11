@@ -26,6 +26,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
+| `rebuild/captures/candidate-runtime.json` | The same harness against a verify copy of a local app (`--app`), currently the tracked host `54` ReleaseLocal bundle with `source_dmg_sha256` null | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/rows/native-tests-executed.jsonl`, `native-tests-not-executed.jsonl` | The native test record: each executed identifier per lane with its result; each identifier of a lane that did not run, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
 | `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
 
@@ -2395,11 +2396,14 @@ A row depends on the VT backend when the engine produces its behavior: every `up
 The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)).
 The three reference lanes pass lane compare against the committed native test record when re-run against a fresh mirror `build-for-testing` with `--dedicated-session` (`native-fast` with nine skips the record already allows, `native-browser`, and `native-component-slice`; each `52-compare-native-lane.ts` run reports `problems=0`).
 The tracked-host Debug `xcodebuild` suite on `yen-app/YEN.xcodeproj` has passed through `54-tracked-build.ts` (`build-for-testing`) and a full `test-without-building` run with the 54 environment (1,707 tests at the tree tip).
-The signed-app, human, and hardware matrix rows have not run in a verify copy.
+`rebuild/captures/candidate-runtime.json` is the `04-capture-runtime.ts --app` record of a `54` ReleaseLocal `YEN.app` staged like `zig-out` for `18-make-verify-copy.sh`; it backs the `entry-identity` signed-app rows until a newer capture replaces it.
+The remaining signed-app, human, and hardware matrix rows still need verify-copy runs beyond that fixture probe.
 
 ```bash
 bun scripts/rebuild/58-host-exit.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
+# Stage ReleaseLocal/YEN.app under <scratch>/stage/zig-out/YEN.app with entitlements at <scratch>/stage/macos/YEN.entitlements (codesign -d), then:
+bun scripts/rebuild/04-capture-runtime.ts --work <scratch 2> --app <scratch>/stage/zig-out/YEN.app
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --menu-edit --work <scratch> --from <title> --to <title>
