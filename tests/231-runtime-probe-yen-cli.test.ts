@@ -11,6 +11,7 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain('"$YEN_BIN_DIR/yen" version');
 			expect(zshrc).toContain("yen_cli_exit=");
 			expect(zshrc).toContain("yen_cli_version=");
+			expect(zshrc).toContain('"$P1_OUT/probe-env"');
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

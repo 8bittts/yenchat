@@ -30,8 +30,8 @@
 	},
 	"launch": {
 		"executable_in_copy": true,
-		"front_app_after": "com.yenchat.yen",
-		"front_app_before": "com.yenchat.yen",
+		"front_app_after": "com.google.Chrome",
+		"front_app_before": "com.google.Chrome",
 		"launched": true,
 		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
 		"probe_completed": true,
@@ -39,9 +39,9 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "6ced6978b0aee9c38854b958dc40a7c788113e0024c17b50a453437faf12e834",
-		"digest_before": "6ced6978b0aee9c38854b958dc40a7c788113e0024c17b50a453437faf12e834",
-		"entries": 5585,
+		"digest_after": "21d2e42effbe428079dac407bc2b5e2d9eb37a366fdadbfc3b6601ba19e5ca0a",
+		"digest_before": "21d2e42effbe428079dac407bc2b5e2d9eb37a366fdadbfc3b6601ba19e5ca0a",
+		"entries": 5586,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
@@ -49,7 +49,9 @@
 		"descendants": [
 			"login",
 			"sleep",
-			"<defunct>"
+			"zsh",
+			"bash",
+			"(bash)"
 		],
 		"name": "yenverify"
 	},
@@ -67,7 +69,7 @@
 		{
 			"bytes": 2641,
 			"name": "verify-copy.log",
-			"sha256": "af3092aa59ded0791108fb0c2ccb564e92a7651cbcd833c5b69f88d6b22e0b6c"
+			"sha256": "8089a15fd8ba658ffbfe73f4dea1b601b4478b1aeb949fc16170a565f8751cea"
 		},
 		{
 			"bytes": 0,
@@ -77,7 +79,12 @@
 		{
 			"bytes": 2387,
 			"name": "env.txt",
-			"sha256": "cccbe2ed4712622d2c266c61576208aa0ca433030a184b9792dd59a448eafa48"
+			"sha256": "b43774dc04d6f425e3692fcbe61f4f94158c3e4ea5ea33bc7ef082cb55c2e970"
+		},
+		{
+			"bytes": 0,
+			"name": "probe-env",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
 			"bytes": 99,
@@ -85,9 +92,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 212,
+			"bytes": 210,
 			"name": "shell.txt",
-			"sha256": "13d65b43ea046f30af5971a222cd1af5a34e0227aab780fde6165d8d0d49f524"
+			"sha256": "1ad5b4fb3b7cd387e64e973f2ef30bd201b8e8158b580333d4bed3eb12966f3d"
 		}
 	],
 	"shell": {

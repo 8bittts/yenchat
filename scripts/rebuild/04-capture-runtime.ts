@@ -122,6 +122,34 @@ function alive(pid: number): boolean {
 	}
 }
 
+const PROBE_ENV_MARKER = "probe-env";
+
+/** Wait for the fixture probe; snapshot descendants while zsh is still running. */
+function waitForProbe(
+	fixture: Fixture,
+	rootPid: number,
+	timeoutMs: number,
+): { done: boolean; tree: { pid: number; ppid: number; comm: string }[] } {
+	const out = fixture.out;
+	const deadline = Date.now() + timeoutMs;
+	let tree: { pid: number; ppid: number; comm: string }[] = [];
+	let snapshotted = false;
+	let done = false;
+	while (Date.now() < deadline) {
+		if (existsSync(join(out, PROBE_ENV_MARKER)) && !snapshotted) {
+			tree = descendants(rootPid);
+			snapshotted = true;
+		}
+		if (existsSync(join(out, "done"))) {
+			done = true;
+			if (!snapshotted) tree = descendants(rootPid);
+			break;
+		}
+		sleep(50);
+	}
+	return { done, tree };
+}
+
 function waitFor(check: () => boolean, ms: number): boolean {
 	const end = Date.now() + ms;
 	while (Date.now() < end) {
@@ -596,12 +624,10 @@ function operate(state: RunState): void {
 		appCommandScript(scriptTarget(state.target), "new window"),
 	]);
 	state.windowCreated = window.status === 0;
-	state.probeDone = waitFor(
-		() => existsSync(join(state.fixture.out, "done")),
-		45000,
-	);
+	const probe = waitForProbe(state.fixture, state.pid, 45000);
+	state.probeDone = probe.done;
+	state.tree = probe.tree;
 	state.frontAfter = frontApp();
-	state.tree = descendants(state.pid);
 }
 
 /** Every reason this run cannot stand as evidence; empty means it passed. */
@@ -640,6 +666,19 @@ function runProblems(
 					typeof shell.yen_cli_version === "string" &&
 					shell.yen_cli_version.length > 0),
 			"$YEN_BIN_DIR/yen version did not succeed in the fixture shell",
+		],
+		[
+			shell.login === true && shell.interactive === true,
+			"the fixture shell was not login and interactive",
+		],
+		[
+			(() => {
+				const list = (record.process as { descendants?: string[] }).descendants;
+				return (
+					Array.isArray(list) && list.includes("login") && list.includes("zsh")
+				);
+			})(),
+			"the process tree did not show login and zsh under the app",
 		],
 	];
 	return [

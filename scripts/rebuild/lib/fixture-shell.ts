@@ -40,6 +40,7 @@ _p1_probe() {
     print -r -- "lines=$LINES"
   } > "$P1_OUT/shell.txt"
   env > "$P1_OUT/env.txt"
+  : > "$P1_OUT/probe-env"
   local _yv="" _ye=127
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     _yv=$("$YEN_BIN_DIR/yen" version 2>/dev/null)
