@@ -18,8 +18,8 @@
 		},
 		{
 			"path": "macos-arm64/libyen-internal.a",
-			"sha256": "82674539fec19e31d3c2c86b0291e4c8fcb9c66328e2dc082450af82a1d16cb7",
-			"size": 151143704
+			"sha256": "515befda90f25b54efd608f611c79b7682e5087eecb97da95408b3f263bcc35b",
+			"size": 151147128
 		}
 	]
 }

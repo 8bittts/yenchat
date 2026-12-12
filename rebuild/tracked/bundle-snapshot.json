@@ -1,6 +1,6 @@
 {
 	"built_at": {
-		"host": "a176fc65",
+		"host": "0750a7da",
 		"reference": "44849a1"
 	},
 	"host": [
@@ -698,7 +698,7 @@
 				"SUPublicEDKey": "sha256:c18e61c4ec9f291d00d4ff0ed764091ac43e648e3d23def3afd68d70e4d22452",
 				"UTExportedTypeDeclarations": "sha256:d57af76c429697db93170b817bcf0a24d3bc3fdec42a77d35a5ec7f05d0925aa",
 				"YENBuild": "sha256:3bd577cd38f5d96e85aa62910ca6e9f97a0a06786143dbe907a9c03b9496fe8e",
-				"YENCommit": "sha256:62cda13792186db8e0e2d98735b5a8ff765f9fef8acc33bf01442c35f0e16777"
+				"YENCommit": "sha256:b91bc39fb7d0baa90ddf70600501ea39798e7aa4e06ee1778badbdfe9772a933"
 			},
 			"type": "plist"
 		},
@@ -708,11 +708,11 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"structure_sha256": "79b66b4456a733a2d168244325978749665f6df01311d16a9927aa2011a71663",
+			"structure_sha256": "b1e4fbf9e61c39245408e2b8e0f5d25025add39e1fc9895bb3d318310d280947",
 			"type": "macho",
-			"unsigned_masked_sha256": "27e72a070227d39c6ad589fd8c2932d0ef28efda857bd7e7b40932f1da12b444",
-			"unsigned_sha256": "e0c3ba4830939006a2ef546c3b4e5fbaafe4f8f99c7b2c0587c179b250ee4a52",
-			"uuids": "arm64:DDE50B5D-B1E7-33F0-A62D-C4744F6B2DFA"
+			"unsigned_masked_sha256": "ffa194785f0cf3db217863ae8d504e8258f41b9f2a91ac0951cf1fe8eeae726f",
+			"unsigned_sha256": "87752bfe5f36d7dbf2e3e9b86a626da331c434fc17e3c1ccfc06962dceea15d6",
+			"uuids": "arm64:FE026CB6-0B8D-3BDD-9FF4-224A673C00B7"
 		},
 		{
 			"path": "Contents/PkgInfo",
@@ -765,9 +765,9 @@
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 			"structure_sha256": "83714977fb926b049f59f3ebf63d454fc0a221c2d9f203dd2eb6fed2a735a287",
 			"type": "macho",
-			"unsigned_masked_sha256": "44de84a5bd666addfbcca8d8ed392a343d56ab61207ac34221f31887121ef6e7",
-			"unsigned_sha256": "f3f6684b45fbde19c99adce19ce9932dc4b96a5b839e0f235419a810087793c9",
-			"uuids": "arm64:3A756DDC-A25D-34F0-A844-1F8DE228C641"
+			"unsigned_masked_sha256": "12b086245f9428d60d1590362d96e867dae41f5984a9c3c82f6197aa8ad543a4",
+			"unsigned_sha256": "2e8c4f30c28e8ae0b03e2ce8eb17098e807bb91fca8d630954ef46f2ec7af5bf",
+			"uuids": "arm64:56F52663-DFFC-31E4-B39D-03B527B12D8B"
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
@@ -799,7 +799,7 @@
 		{
 			"catalog_sha256": "3895ef8ccd173ce380c903e571e59281f69a6c409335e855378f427e3f5bc7d8",
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "79279dfeea13979713ce033c826197350cc635ba1c68705ef7a21e3e78b8db63",
+			"sha256": "d80d517c48fc807b2f3f1f612fbb4f4f6ee6fe9c8f0ae5b5bd95f6914d69a5bc",
 			"type": "file"
 		},
 		{
@@ -824,7 +824,7 @@
 		{
 			"order_free_sha256": "f0b16cd09a5696cdf78d21d7b8e571829ae243e3f2810fbc6d7111711d5adaa2",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "2195dc96d7bd7c3ee28dd8e13bea6cbf34f0039f9fd996a2d01a50021a8d3d7d",
+			"sha256": "1e824959a410d3e20748c7f5301a6c5eabf0a2ed05fc85f752d408715405866f",
 			"type": "file"
 		},
 		{
@@ -1064,11 +1064,11 @@
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"structure_sha256": "d8736c20d836a3178fe0fde215307f240dd7b2ed36753dbc4aebbccc7e0f2bae",
+			"structure_sha256": "96149d64504efca224bcfdbf86323c6b7df663c74f8128b95cf39cf53fa78e9a",
 			"type": "macho",
-			"unsigned_masked_sha256": "69dab1d9264a11a2c2d5b516e9f7b269b481d799a29899075f274266aa9307db",
-			"unsigned_sha256": "31412415ad5a0c9996342c5312f94a082cdac3672c21d1044d89a3c9d2b5743d",
-			"uuids": "arm64:94D7B6F7-EBE6-3278-8C40-4808B21FB20C"
+			"unsigned_masked_sha256": "ec2175420dcd4b7af5610e48ac54ed5fe667fd5b650cf3499fc9f83f8a169779",
+			"unsigned_sha256": "701fa1651362fcdb3329f542c6764738fba98a14043fca7cc3997c2c927828ce",
+			"uuids": "arm64:4A589DBC-8B62-36EF-A8FD-7229F7F5B744"
 		},
 		{
 			"path": "Contents/Resources/commands",
@@ -1170,7 +1170,7 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/web",
-			"sha256": "157d38c03ccc2814638bd1acd5a2e892a5cdc5b9fdc83f0104eae4e0ca22eea9",
+			"sha256": "bbd381501d95b00e154e0bb9e622d1285020b12197bee01c3a7c4f8157f88815",
 			"type": "file"
 		},
 		{
@@ -1321,7 +1321,7 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/common.sh",
-			"sha256": "fdf2225328f387f2690b14473b655ad0fc184a57be7a8a3f0f10ec9530b4fc6f",
+			"sha256": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
 			"type": "file"
 		},
 		{
@@ -1336,7 +1336,7 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/debug-targets.sh",
-			"sha256": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
+			"sha256": "a2e5f794ec03beea216320831e873b3f95258c5f672cc28fcb16b18987d52f09",
 			"type": "file"
 		},
 		{
@@ -1346,7 +1346,7 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/debugger.sh",
-			"sha256": "d940fda1a31f81ca2bff4e7de00ec9b9afc59730767f5272e369789177d5c3d2",
+			"sha256": "21777434c4b7d3949f2c5b37716f74841725882293c7473f61a275a2aaf4a9af",
 			"type": "file"
 		},
 		{
@@ -1371,7 +1371,7 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/quality.sh",
-			"sha256": "25880d3177ed7978cc39514c3de1056d0e2afa004091d041c8d77e58c7cebed6",
+			"sha256": "fcb49e8bffe5efeda745395a396351adc19b54a7781c27a2862c86f52fcd6fd6",
 			"type": "file"
 		},
 		{
@@ -1416,7 +1416,7 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/verify-test.sh",
-			"sha256": "0d702d881e6724b64bbb183154c1e5c4117979d5f798772973b4c5fe6fb1d079",
+			"sha256": "2dccff43c084437ffda91d43179573283e07bf26b45ee16ba11e45daadac4e41",
 			"type": "file"
 		},
 		{
@@ -2230,7 +2230,7 @@
 		},
 		{
 			"path": "Contents/Resources/yen/shell-integration/bash/yen.bash",
-			"sha256": "ce6a9d973e6c4af2c6e1bcda4dcce1e9d2a5fe93288eba31c562e9f8b1781d54",
+			"sha256": "1eb4ea5ace2dcf96a869b2f86d843f274642149143ab7ba0a1161004e2da8977",
 			"type": "file"
 		},
 		{
@@ -2292,7 +2292,7 @@
 		},
 		{
 			"path": "Contents/Resources/yen/shell-integration/zsh/yen-integration",
-			"sha256": "6a600268103904fa74907a2e9b16d7fd61208083b0c910f7ce8131b01bfe03d2",
+			"sha256": "7afdc8af189df7763a528c99847a0c1f377317114796c5b36b6b9ec7f1ab3ac8",
 			"type": "file"
 		},
 		{
@@ -8567,8 +8567,8 @@
 		}
 	],
 	"host_inputs": {
-		"files": 1219,
-		"sha256": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f"
+		"files": 1225,
+		"sha256": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778"
 	},
 	"reference": [
 		{
@@ -11024,6 +11024,8 @@
 		"Contents/MacOS/yen": {
 			"imported": {
 				"only_host": [
+					"sha256:322578e4bdd1ecf33dbc5f2b1489be760edc29d72c181394cfb1fda5584fa7f9",
+					"sha256:55e959898c8bcae9bbeba8d9efcbd9c54db497debf6ad66e03148949bbbc1e43",
 					"sha256:7d18fc90006d7b893cbdfb8f7d8b11e9bba6491468057343e2ddf3955ded8b9c",
 					"sha256:902b785140c236c63d02442ce9ac397b403298fcba29c8c9deaef17ceeac801d",
 					"sha256:97677140e65f0790e832403693d13319f9e58851a26b4d29cc05a12591d5c79a",
@@ -11034,15 +11036,22 @@
 			"literals.__cstring": {
 				"only_host": [
 					"sha256:1ca9279a3fbed32ec7f84fce4ba815a6f6b853af1ace9482bf4d7fe7d1c05433",
+					"sha256:35f31748142f2733dc33318bdee099612a76d09162cd594ad14c9500821a1ee1",
 					"sha256:422f57359ae2d1a47bafb20e73b3bf5b6ff8578d5f4d5ec749817c51c32fbd1b",
 					"sha256:532184f09144f0af3e8dc4bee70809ead92b945690a0ed086aef8aa706600c5f",
 					"sha256:566c9ade69b10d7981d77c08aefa88ebccd654031fced4047dd94ca925ff4ddd",
+					"sha256:afc653e9e8f1c4ee13a923620d193f184a6d3f084bad58a68ca7a6d74bee9c01",
+					"sha256:bbec2cb6f4f5aec6a0f7cdb42cecb9e9cd82a82adc9343bfcdcc0241074ca925",
 					"sha256:c7228ff971f3a0a9fb2f480c1d65b4dc1c18d53d14dd7863403d026df592903c",
 					"sha256:dc02a27daf99eb9c222f4ebf5b2faa0d635c7de8f601233ea9ef8c9712699dc6",
 					"sha256:dffb2eefa447c94f9707035f1f24ca2c07350c43f51738f1f008ccb1029e0423",
-					"sha256:e17c9eaa3d3e1ff5ef4cb5bb50790102ffe51f6c97526a58da41aeb272496d9f"
+					"sha256:e17c9eaa3d3e1ff5ef4cb5bb50790102ffe51f6c97526a58da41aeb272496d9f",
+					"sha256:ee7b5d174e5f35020fcba5210d17fa00539d31da1f0f50d51849b8096b994b76"
 				],
-				"only_reference": []
+				"only_reference": [
+					"sha256:423d3b690d1c4f2c115cca01728f482f3e771f1f627c2cff6256dcb7f136347a",
+					"sha256:659bb75a971531923f69a2071f89d586bdd33a3c004f1b3dc1855791d7a90bbc"
+				]
 			},
 			"literals.__objc_classname": {
 				"only_host": [
@@ -11055,6 +11064,7 @@
 					"sha256:00b109cf1123a591253cc534b17e5268eb8fc2fbb7d6772de7a55c135ef1282f",
 					"sha256:0db79e63c5179b1263619f693ca7125017237cec447946bdb40a8d3175c1773d",
 					"sha256:181411788c1fc58b939f7748ea305be7699a69e939a8b18e14331ee386bfdbe3",
+					"sha256:210e16844728930374fe6def4cf54fac021997f593ab783624cc6ce16716c304",
 					"sha256:2f6446f762ce998f7da7070e60ff8e7b56f621ef252df3cf06e1fe45fe7fd90c",
 					"sha256:3173cd0c8c7a62c34b534e3e91b2056baacd7d5fb17d27cc5dc06255e16372f5",
 					"sha256:3316348dbadfb7b11c7c2ea235949419e23f9fa898ad2c198f999617912a9925",
@@ -11069,6 +11079,7 @@
 			"literals.__swift5_reflstr": {
 				"only_host": [
 					"sha256:00b109cf1123a591253cc534b17e5268eb8fc2fbb7d6772de7a55c135ef1282f",
+					"sha256:0a29b69cd680cf7a3dfc9dd9f752702cbcb877fd2d8e242fe9a5f3ff2d9c992e",
 					"sha256:0db79e63c5179b1263619f693ca7125017237cec447946bdb40a8d3175c1773d",
 					"sha256:181411788c1fc58b939f7748ea305be7699a69e939a8b18e14331ee386bfdbe3",
 					"sha256:2cc06f878ffd415ccae171c316441033d38fc35510d9da75684f38ad3d14f5e8",
@@ -11077,6 +11088,16 @@
 					"sha256:dd29442deca69f52c50006b831cb216edf78a7da33748f0a80ff19f2ebe57ecd"
 				],
 				"only_reference": []
+			}
+		},
+		"Contents/Resources/bin/zmx": {
+			"literals.__cstring": {
+				"only_host": [
+					"sha256:44bde4d134453fe52c21afaa7fcb5f7ba4967f0e177571a8e50e2cce912c32df"
+				],
+				"only_reference": [
+					"sha256:91afd647b3ac239e22b01dc3c2c4a37c00b968e6b4d195957fa026f3764c2ed5"
+				]
 			}
 		}
 	}

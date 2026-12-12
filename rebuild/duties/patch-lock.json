@@ -368,7 +368,7 @@
 		{
 			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift",
 			"path": "macos/Sources/YEN/Ghostty.App.swift",
-			"sha256": "99883d900b2e95496bfd78a2853db428e9536fc29bfabbaca869e9aab9c22d0e"
+			"sha256": "b18ae3278539bb0e91e4db93d20d9e3b4743d3e36b2f7aadedbe1f58b997ac5e"
 		},
 		{
 			"host": "yen-app/inherited/macos/Sources/YEN/Ghostty.ChildExitedMessage.swift",
@@ -678,7 +678,7 @@
 		},
 		{
 			"path": "scripts/lib/overlay-patch-targets.txt",
-			"sha256": "147fdc74f9813a77e996ebe0e8f765fcef844ba53937f6d5c18c1bc7dbbfa619"
+			"sha256": "e09f3813df63e19604ca2371317ef66cc05fafd2815d07192c389962c5fff0cd"
 		},
 		{
 			"path": "scripts/lib/overlay-phases/01-branding.sh",
@@ -706,7 +706,7 @@
 		},
 		{
 			"path": "scripts/lib/overlay-phases/07-patches.sh",
-			"sha256": "dbd661bfe2693195f3a6b2ad47801ded54337d3d2f18c8cdb0635766f1aeee6a"
+			"sha256": "37a922be971c855a1879f232ce6226963a7da8ea5fe8969d65a2bbdcbc991791"
 		},
 		{
 			"path": "scripts/lib/overlay-phases/08-verification.sh",
@@ -726,7 +726,7 @@
 		},
 		{
 			"path": "scripts/lib/patch-file.py",
-			"sha256": "a84a428ed56d95974153feb1e438c400b06595d574beb29f666342fced49811e"
+			"sha256": "938bb673c00d963f4c8be359dfd379fbb1091afe0e66df3d587de322cd6b826c"
 		},
 		{
 			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-resize.new",
@@ -873,12 +873,36 @@
 			"sha256": "c312b1da2ecb1f030967af63cf156e2252f2a4571a203033c2e09265ee2c667f"
 		},
 		{
+			"path": "scripts/lib/patches/ghostty-app-osc8-terminal-browser-link.new",
+			"sha256": "8360871eeea55cf368dbf78586e09245cd532b2ba2edb9c7a78d848f9dc5c5c5"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-app-osc8-terminal-browser-link.old",
+			"sha256": "d013c64c056f74e9f71445b53a05c295b4d8deae2e845aaae2a645149c0aee04"
+		},
+		{
 			"path": "scripts/lib/patches/ghostty-app-terminal-browser-link.new",
 			"sha256": "e5903f1c4cc6e4b4a3216920ba349bec4fd1c3231c6523c5fa9b51c59ea36180"
 		},
 		{
 			"path": "scripts/lib/patches/ghostty-app-terminal-browser-link.old",
 			"sha256": "ad0ffe4ebfdbd6f1641650ed007f8f16c3d1b645dca3c37976560672425f7491"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-embedded-cursor-mods-callback.new",
+			"sha256": "ff0c3be802b8cbf29e706523589bd86cff2f29c47ad3aeddf0e15e11fad1a8e2"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-embedded-cursor-mods-callback.old",
+			"sha256": "527211c9185927e0ec248e9c00c542c870d6b829c0cc91b95b331ca6b414dc74"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-embedded-cursor-mods-field.new",
+			"sha256": "11789fd09035b610db59891134ef6bf48419563c87edcd9d24f52d4790721527"
+		},
+		{
+			"path": "scripts/lib/patches/ghostty-embedded-cursor-mods-field.old",
+			"sha256": "54d05318456c13fb9492fd61ac6408e4d05f55ee5b60a8698ca90c3a0918d571"
 		},
 		{
 			"path": "scripts/lib/patches/ghostty-package-sendable-retrofit.new",
@@ -1319,14 +1343,6 @@
 		{
 			"path": "scripts/lib/patches/terminal-window-effective-fullscreen.old",
 			"sha256": "21b94d03d3bd9281aa7e968dd711e7ea548add6decc0efe8e8f4f07a7d1da7a7"
-		},
-		{
-			"path": "scripts/lib/patches/undo-timeout-default.new",
-			"sha256": "0060bba828b69d15ebca89a86c2a4156bd51913e76cae7ef0beaf4787350c52f"
-		},
-		{
-			"path": "scripts/lib/patches/undo-timeout-default.old",
-			"sha256": "e6ae55ffda0ac0f0f53c13a053fdbb7874a749b698989d391c189e9a38304d17"
 		},
 		{
 			"path": "scripts/lib/patches/workspace-tabs-tahoe-2.new",

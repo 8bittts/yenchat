@@ -802,7 +802,12 @@ extension YEN {
             // OSC 8 targets are producer-controlled terminal output. Keep them
             // out of the unrestricted generic opener so unsafe local files and
             // deceptive targets cannot reach Launch Services directly.
+            // OSC8 terminal browser link routing
             if action.kind == .osc8 {
+                if let url = URL(string: action.url),
+                   TerminalBrowserLinkRouter.open(url) {
+                    return true
+                }
                 return openUntrustedURL(action.url)
             }
 

@@ -1,5 +1,5 @@
---- a/yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift
-+++ b/yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift
+--- a/macos/Sources/Features/Terminal/TerminalController.swift
++++ b/macos/Sources/Features/Terminal/TerminalController.swift
 @@ -5 +5 @@
 -import GhosttyKit
 +import YENKit

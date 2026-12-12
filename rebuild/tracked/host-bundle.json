@@ -1,22 +1,22 @@
 {
 	"built_at": {
-		"host": "a176fc65",
+		"host": "0750a7da",
 		"reference": "44849a1"
 	},
 	"by_result": {
-		"difference": 1235,
-		"equal": 450,
-		"rule": 25
+		"difference": 1241,
+		"equal": 445,
+		"rule": 24
 	},
 	"by_rule": {
 		"app-intents-order": 1,
 		"asset-catalog-time": 1,
-		"macho-signature": 16,
+		"macho-signature": 15,
 		"macho-structure": 1,
 		"signature": 6
 	},
-	"differences": 1235,
-	"host_inputs": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f",
+	"differences": 1241,
+	"host_inputs": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778",
 	"host_paths": 1710,
 	"reference_paths": 484,
 	"required_resources": {
@@ -25,7 +25,7 @@
 		"removed_class": "terminfo"
 	},
 	"rows": 1710,
-	"rows_sha256": "e08e80036bca487de78149147db9165781e11a560c1d23473179a34bb0ac9b75",
+	"rows_sha256": "72cf571e43edf3a55cd2b97b231c912ee327109269fadfdda4acde0807ff7abb",
 	"rules": {
 		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
 		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
@@ -36,24 +36,30 @@
 	"structure_differences": {
 		"Contents/MacOS/yen": {
 			"imported": {
-				"only_host": 4,
+				"only_host": 6,
 				"only_reference": 0
 			},
 			"literals.__cstring": {
-				"only_host": 8,
-				"only_reference": 0
+				"only_host": 12,
+				"only_reference": 2
 			},
 			"literals.__objc_classname": {
 				"only_host": 1,
 				"only_reference": 0
 			},
 			"literals.__objc_methname": {
-				"only_host": 11,
+				"only_host": 12,
 				"only_reference": 0
 			},
 			"literals.__swift5_reflstr": {
-				"only_host": 7,
+				"only_host": 8,
 				"only_reference": 0
+			}
+		},
+		"Contents/Resources/bin/zmx": {
+			"literals.__cstring": {
+				"only_host": 1,
+				"only_reference": 1
 			}
 		}
 	}

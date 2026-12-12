@@ -260,16 +260,23 @@ describe("recorded differences", () => {
 	});
 
 	test("the check fails when the cause for the executable stops naming its strings", () => {
-		const bare = recorded.map(
-			(r): Recorded => (r.structure ? { key: r.key, cause: r.cause } : r),
-		);
-		expect(bare).not.toEqual(recorded);
-		const findings = evaluate(root, bare).findings;
-		expect(findings.length).toBeGreaterThan(0);
-		for (const f of findings)
-			expect(f).toMatch(
-				/^recorded difference content:Contents\/MacOS\/yen: the (imported|literals\.\S+) strings it names are not the snapshot's/,
+		const named = recorded.filter((r) => r.structure).map((r) => r.key);
+		expect(named).toContain("content:Contents/MacOS/yen");
+		// Strip one Mach-O cause's strings at a time, so each finding names that file only.
+		for (const key of named) {
+			const bare = recorded.map(
+				(r): Recorded => (r.key === key ? { key: r.key, cause: r.cause } : r),
 			);
+			const findings = evaluate(root, bare).findings;
+			expect(findings.length).toBeGreaterThan(0);
+			const escaped = key.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+			for (const f of findings)
+				expect(f).toMatch(
+					new RegExp(
+						`^recorded difference ${escaped}: the (imported|literals\\.\\S+) strings it names are not the snapshot's`,
+					),
+				);
+		}
 	});
 });
 

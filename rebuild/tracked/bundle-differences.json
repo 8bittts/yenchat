@@ -1,31 +1,13 @@
 {
 	"differences": [
 		{
-			"cause": "The CLI source yen-cli/lib/ide/common.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
-			"key": "content:Contents/Resources/lib/ide/common.sh"
-		},
-		{
-			"cause": "The CLI source yen-cli/lib/ide/workspace-identity.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
-			"key": "content:Contents/Resources/lib/ide/workspace-identity.sh"
-		},
-		{
-			"cause": "The notices source yen-terminal/customizations/notices/ThirdPartyComponents.txt changed after the commit the reference bundle was built at; the host copies the current file.",
-			"key": "content:Contents/Resources/Notices/ThirdPartyComponents.txt"
-		},
-		{
-			"cause": "The driver copies public/stable/version.json, whose sha256 field the release filled after the commit the reference bundle was built at; the reference copy has an empty sha256.",
-			"key": "content:Contents/Resources/yen/version.json"
-		},
-		{
-			"cause": "The bundle driver writes the short commit of the checkout it runs in (scripts/lib/bundle-resource-phases/02-cli-resources.sh, get_git_commit); the reference bundle was built at an earlier commit than the host, so the values differ whenever the two commits do.",
-			"key": "plist:Contents/Info.plist#YENCommit"
-		},
-		{
-			"cause": "Five overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsThemeCatalog.swift adds no name. The linked libraries and the sections are the reference's.",
+			"cause": "Eight overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods and background-image-decode patches), and neither adds a compared string. The linked libraries and the sections are the reference's.",
 			"key": "content:Contents/MacOS/yen",
 			"structure": {
 				"imported": {
 					"only_host": [
+						"_$s10Foundation4DataVSEAAMc",
+						"_$s10Foundation4DataVSeAAMc",
 						"_$s22UniformTypeIdentifiers6UTTypeV14unixExecutableACvgZ",
 						"_$s22UniformTypeIdentifiers6UTTypeV19_bridgeToObjectiveCSoABCyF",
 						"_$s8Dispatch0A3QoSV13userInitiatedACvgZ",
@@ -35,13 +17,21 @@
 				"literals.__cstring": {
 					"only_host": [
 						"/Applications/Xcode.app/Contents/Developer",
+						"/Library/Application Support/",
 						"/Library/Developer/CommandLineTools",
 						"/var/db/xcode_select_link",
+						"CustomYENIconApplied",
 						"Failed to Set Default Terminal",
 						"Ghostty Default Style Dark",
+						"Library/Application Support/",
 						"YEN Default Style Dark",
 						"YEN could not be set as the default terminal application.\n\nError: ",
-						"com.yenchat.yen.bell-audio"
+						"com.yenchat.yen.bell-audio",
+						"com.yenchat.yen.iconDidChange"
+					],
+					"only_reference": [
+						"/Library/Application Support/com.yenchat.yen/config.yen",
+						"Library/Application Support/com.yenchat.yen"
 					]
 				},
 				"literals.__objc_classname": {
@@ -56,6 +46,7 @@
 						"isReading",
 						"menuSetAsDefaultTerminal",
 						"playing",
+						"postNotificationName:object:userInfo:deliverImmediately:",
 						"queue",
 						"read",
 						"setAsDefaultTerminal:",
@@ -66,6 +57,7 @@
 				},
 				"literals.__swift5_reflstr": {
 					"only_host": [
+						"_0",
 						"developerToolsInstalled",
 						"executableURL",
 						"isReading",
@@ -78,13 +70,54 @@
 			}
 		},
 		{
-			"cause": "The bundle driver copies every theme file of the engine byte for byte, so `theme = <name>` works for each name Ghostty bundles (scripts/lib/bundle-resource-phases/01-themes.sh); the reference bundle holds the curated themes only.",
-			"every": "engine-theme",
-			"key": "only-host:Contents/Resources/yen/themes/*"
-		},
-		{
 			"cause": "The overlay source macos/Sources/App/MainMenu.xib changed after the commit the reference bundle was built at: the item Encrypted Keyboard Entry has the name Secure Keyboard Entry, and the item Make YEN the Default Terminal with its outlet and action follows it.",
 			"key": "content:Contents/Resources/MainMenu.nib"
+		},
+		{
+			"cause": "The notices source yen-terminal/customizations/notices/ThirdPartyComponents.txt changed after the commit the reference bundle was built at; the host copies the current file.",
+			"key": "content:Contents/Resources/Notices/ThirdPartyComponents.txt"
+		},
+		{
+			"cause": "zmx was vendored again after the commit the reference bundle was built at, for a new build input id of the vendored engine (yen-terminal/.zmx-baseline, build_input_id); the host copies the current vendored binary, whose digest is the baseline's output_sha256 (scripts/lib/bundle-resource-phases/03-binaries.sh). The only compared string that differs is that id.",
+			"key": "content:Contents/Resources/bin/zmx",
+			"structure": {
+				"literals.__cstring": {
+					"only_host": [
+						"engine-9564c9eda70c-44c0137c6b9414ce"
+					],
+					"only_reference": [
+						"engine-9564c9eda70c-f68d81def9874536"
+					]
+				}
+			}
+		},
+		{
+			"cause": "The CLI source yen-cli/commands/core/web changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/commands/core/web"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/common.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/common.sh"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/debug-targets.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/debug-targets.sh"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/debugger.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/debugger.sh"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/quality.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/quality.sh"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/verify-test.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/verify-test.sh"
+		},
+		{
+			"cause": "The CLI source yen-cli/lib/ide/workspace-identity.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/workspace-identity.sh"
 		},
 		{
 			"cause": "The shell integration source yen-terminal/customizations/shell-integration/bash/yen-integration.bash changed after the commit the reference bundle was built at: the first prompt's detect file has a random name that only its owner can read (scripts/lib/bundle-resource-phases/05-shell-integration.sh copies the file).",
@@ -93,6 +126,19 @@
 		{
 			"cause": "The shell integration source yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh changed after the commit the reference bundle was built at: the first prompt's detect file has a random name that only its owner can read (scripts/lib/bundle-resource-phases/05-shell-integration.sh copies the file).",
 			"key": "content:Contents/Resources/yen/shell-integration/zsh/yen-integration"
+		},
+		{
+			"cause": "The driver copies public/stable/version.json, whose sha256 field the release filled after the commit the reference bundle was built at; the reference copy has an empty sha256.",
+			"key": "content:Contents/Resources/yen/version.json"
+		},
+		{
+			"cause": "The bundle driver copies every theme file of the engine byte for byte, so `theme = <name>` works for each name Ghostty bundles (scripts/lib/bundle-resource-phases/01-themes.sh); the reference bundle holds the curated themes only.",
+			"every": "engine-theme",
+			"key": "only-host:Contents/Resources/yen/themes/*"
+		},
+		{
+			"cause": "The bundle driver writes the short commit of the checkout it runs in (scripts/lib/bundle-resource-phases/02-cli-resources.sh, get_git_commit); the reference bundle was built at an earlier commit than the host, so the values differ whenever the two commits do.",
+			"key": "plist:Contents/Info.plist#YENCommit"
 		}
 	]
 }
