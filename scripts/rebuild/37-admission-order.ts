@@ -19,7 +19,6 @@ import {
 	sha256,
 } from "../lib/rebuild-data";
 import { inventoryLabels } from "./34-inherited-manifest";
-import { appCommit } from "./60-persisted-state";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
 import {
@@ -36,7 +35,7 @@ import {
 	stepRow,
 	steps,
 } from "./lib/host-admission";
-import { referenceBytes } from "./lib/reference-source";
+import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
 
 const OWNER = "_docs/16-rebuild.md";
 export const MIRROR = "yen-terminal/ghostty";
@@ -61,25 +60,16 @@ export function inUniverse(row: Row): boolean {
 	);
 }
 
-/** The reference's text of one Swift or xib row; `commit` is the reference app commit. */
-export function readText(
-	root: string,
-	row: Row,
-	commit: string,
-): string | null {
+/** The reference's text of one Swift or xib row, from the reference replay under `replay`. */
+export function readText(replay: string, row: Row): string | null {
 	if (row.kind !== "swift" && row.kind !== "xib") return null;
-	const full = join(root, MIRROR, String(row.path));
+	const full = join(replay, MIRROR, String(row.path));
 	// A symlink is a second path to a file the inventory already lists.
 	if (!existsSync(full) || lstatSync(full).isSymbolicLink()) return null;
-	const bytes = referenceBytes(
-		root,
-		commit,
-		String(row.path),
-		String(row.sha256),
-	);
+	const bytes = replayBytes(replay, String(row.path), String(row.sha256));
 	if (!bytes) {
 		throw new Error(
-			`${row.path}: the generated tree differs from the source inventory, and so does the overlay file at the reference commit; regenerate from the reference tree`,
+			`${row.path}: the reference replay differs from the source inventory; regenerate the inventory from the reference replay`,
 		);
 	}
 	return bytes.toString("utf8");
@@ -93,7 +83,8 @@ export function universeFiles(root: string, withText: boolean): AdmFile[] {
 			list(g, "acceptance"),
 		]),
 	);
-	const commit = withText ? appCommit(root) : "";
+	// The text of the reference sources is the replay at app.commit, never the live tree.
+	const replay = withText ? referenceReplayRoot(root) : "";
 	return setRows(root, "rows/source-files.jsonl")
 		.filter(inUniverse)
 		.map((row) => {
@@ -111,7 +102,7 @@ export function universeFiles(root: string, withText: boolean): AdmFile[] {
 				label: label?.disposition ?? "none",
 				group: label?.group ?? "none",
 				acceptance: label ? (acceptance.get(label.group) ?? []) : [],
-				text: withText ? readText(root, row, commit) : null,
+				text: withText ? readText(replay, row) : null,
 			};
 		});
 }

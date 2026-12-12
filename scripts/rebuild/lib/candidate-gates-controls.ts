@@ -26,8 +26,14 @@ export interface Control {
 	paths: string[];
 	/** Make the change under `dir`; a returned allowlist replaces the gate's own. */
 	apply: (dir: string, ctx: GateContext) => string | undefined;
-	/** The reasons each failing gate must give, and no other. */
+	/** The reasons each failing gate must give, and no other; empty for a measured control. */
 	expect: Record<string, string[]>;
+	/**
+	 * For a control that puts back an executable as it was built: that file.
+	 * The run measures its reasons from the built file (`unstrippedFingerprints`)
+	 * and records them, so no count of one build is typed here.
+	 */
+	measured?: string;
 	/** For a gap: why no gate sees it and what one would need. */
 	needs?: string;
 }
@@ -88,6 +94,52 @@ export function regionOf(data: Buffer, name: string): Region {
 		at += data.readUInt32LE(at + 4);
 	}
 	throw new Error(`no ${name} in the file`);
+}
+
+/**
+ * The classes of the release scanner's symbol-table rules
+ * (`scripts/lib/build-paths.sh` → `executable_findings`) that a file as built
+ * holds: a name that is an absolute path, and the two names of the scanner's
+ * pattern list that a YEN build writes into its own symbols.
+ */
+export const MEASURED_CLASSES: readonly (readonly [string, RegExp])[] = [
+	["build-path:symbol_table", /^\//g],
+	["symbols:ghostty", /ghostty/gi],
+	["symbols:release_local", /ReleaseLocal/g],
+];
+
+/**
+ * The fingerprints the scanner must give for an executable put back as it
+ * was built, measured from the file itself: the strings of its symbol table,
+ * read from the LC_SYMTAB string table by this reader and not by the
+ * scanner's tools. A class the file does not hold gives no line. A file that
+ * is not thin, has no symbol table, or names no build path fails closed,
+ * because the control would then test nothing.
+ */
+export function unstrippedFingerprints(
+	built: string,
+	file: string,
+): Record<string, string[]> {
+	const data = readFileSync(join(built, file));
+	if (data.length < 32 || data.readUInt32LE(0) !== THIN)
+		throw new Error(`${file} as built is not a thin 64-bit Mach-O file`);
+	const { offset, size } = regionOf(data, "symbols");
+	if (size === 0 || offset + size > data.length)
+		throw new Error(`${file} as built has no symbol table to read`);
+	const names = data.toString("latin1", offset, offset + size).split("\0");
+	const lines: string[] = [];
+	for (const [kind, pattern] of MEASURED_CLASSES) {
+		const count = names.reduce(
+			(n, name) => n + (name.match(pattern)?.length ?? 0),
+			0,
+		);
+		if (count > 0) lines.push(`${kind}|app:${file}|count=${count}`);
+	}
+	if (!lines[0]?.startsWith("build-path:symbol_table|"))
+		throw new Error(
+			`${file} as built has no build path in its symbol table; the control would test nothing`,
+		);
+	return { fingerprints: lines.sort() };
 }
 
 /** Change the byte in the middle of a Mach-O file's code. */
@@ -401,24 +453,15 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		id: "unstripped-app",
 		change: "put back the app executable as it was built",
 		...on(APP_FILE, (f, _dir, ctx) => copyTo(join(ctx.built, APP_FILE), f)),
-		expect: {
-			fingerprints: [
-				`build-path:symbol_table|app:${APP_FILE}|count=1067`,
-				`symbols:ghostty|app:${APP_FILE}|count=194`,
-				`symbols:release_local|app:${APP_FILE}|count=535`,
-			],
-		},
+		expect: {},
+		measured: APP_FILE,
 	},
 	{
 		id: "unstripped-dock-tile",
 		change: "put back the Dock tile plug-in as it was built",
 		...on(DOCK_FILE, (f, _dir, ctx) => copyTo(join(ctx.built, DOCK_FILE), f)),
-		expect: {
-			fingerprints: [
-				`build-path:symbol_table|app:${DOCK_FILE}|count=17`,
-				`symbols:release_local|app:${DOCK_FILE}|count=10`,
-			],
-		},
+		expect: {},
+		measured: DOCK_FILE,
 	},
 	{
 		id: "debug-symbols",

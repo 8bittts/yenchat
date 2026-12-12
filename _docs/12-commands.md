@@ -197,6 +197,7 @@ They probe read-only over `ssh` plus remote `python3`, report `executionLocation
 - Trust registries are per project root: `trusted-lsp-projects`, `trusted-share-projects`, `trusted-devcontainer-projects`, plus env, debug and workflow registries.
   Read-only commands never widen trust.
 - LSP state is `lsp/<project-hash>/` (`state.env`, `diagnostics.json`, `lsp.pid`, `daemon.log`) with locks in `lsp/locks/`; the socket is `/tmp/yen-lsp-<uid>/<project-id>.sock` to stay under the macOS socket-path limit.
+- `lsp start` waits for the server's answer to `initialize` for `YEN_IDE_LSP_INIT_TIMEOUT` seconds, a whole number from 1 to 3600; any other value, and an unset one, means the default of 8 (`tests/267-ide-server-contracts.test.ts`).
 - Share state is `share/<project-hash>/` (`state.env`, PID files, transport sockets) with locks in `share/locks/`.
 - `state.env` and `diagnostics.json` are rewritten through a temp file and atomic rename.
 - `<project-hash>` hashes the local root, or the workspace identity for `ssh://` targets, so remote and local state never collide.

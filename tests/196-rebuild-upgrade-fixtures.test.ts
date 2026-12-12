@@ -54,6 +54,7 @@ import {
 	shippingRecord,
 } from "../scripts/rebuild/64-shipping-commits";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { referenceReplayRoot } from "../scripts/rebuild/lib/reference-replay";
 import {
 	MIRROR_DIR,
 	mirrorCorpus,
@@ -174,10 +175,12 @@ const mirrorPresent = (check: string) =>
 		"run scripts/10-update-ghostty.sh",
 	);
 
-/** The mirror texts, or null when the vendor tree is absent and that is allowed. */
-function mirrorTexts(): Map<string, string> | null {
-	if (!mirrorPresent("the persisted-state corpus check")) return null;
-	const corpus = mirrorCorpus(repoRoot, readSourceRows(repoRoot));
+/** The reference's mirror texts: the replay at app.commit, never the live tree, as 61 reads them. */
+function mirrorTexts(): Map<string, string> {
+	const corpus = mirrorCorpus(
+		referenceReplayRoot(repoRoot),
+		readSourceRows(repoRoot),
+	);
 	expect(corpus.drifted).toEqual([]);
 	expect(corpus.texts.length).toBeGreaterThan(0);
 	return new Map(corpus.texts.map((t) => [t.path, t.text]));

@@ -3,10 +3,10 @@
 	"bundle_paths": 1710,
 	"compiled_swift_sources": 403,
 	"debug_map": {
-		"oso": 533,
+		"oso": 535,
 		"oso_elsewhere": 0,
-		"oso_in_root": 533,
-		"root_strings": 1067
+		"oso_in_root": 535,
+		"root_strings": 1071
 	},
 	"dependency_map": {
 		"engine": {
@@ -81,7 +81,7 @@
 			},
 			{
 				"path": "vendor/zmx/zmx",
-				"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c"
+				"sha256": "221a1410aef467bfab46feb22fd542234c80dda47b8f005bc346c4a403c4d704"
 			}
 		],
 		"zig_packages_engine": [
@@ -358,7 +358,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "294FED92-D50B-3720-809E-640FF8652F37"
+					"uuid": "887DCBD1-D533-3306-BBAD-43758250CBBD"
 				}
 			]
 		},
@@ -397,7 +397,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "6D29D462-99A8-3A9E-A84C-B1CA01B55374"
+					"uuid": "55B1FDE4-2B12-3AFF-8566-16FD580D444B"
 				}
 			]
 		},
@@ -695,7 +695,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "94D7B6F7-EBE6-3278-8C40-4808B21FB20C"
+					"uuid": "4A589DBC-8B62-36EF-A8FD-7229F7F5B744"
 				}
 			]
 		}
@@ -719,5 +719,87 @@
 		"module-map": 11,
 		"product": 1502,
 		"zig-manifest": 456
-	}
+	},
+	"vendored_copies": [
+		{
+			"path": "Contents/Resources/bin/btop",
+			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "0B7D0416-5F02-3A61-A100-F0A0AC9937F3"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/fastfetch",
+			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "EF5E045C-08A7-355E-978C-1A01D6A3F1E1"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/fd",
+			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "121AEC4C-E322-3A0E-97B3-B3C8AA0F592B"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/lazygit",
+			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "EC0D2880-E5A0-3B7C-DC29-704B54FC83CB"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/rg",
+			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "95E99B9C-95B9-378D-B802-BEE31D5FB961"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/yazi",
+			"sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "EB21B065-9A2A-3132-859A-2CE7BD6B4F13"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/ya",
+			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "6D5B8C56-DF60-3998-8081-925D5D409623"
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/bin/zmx",
+			"sha256": "221a1410aef467bfab46feb22fd542234c80dda47b8f005bc346c4a403c4d704",
+			"uuids": [
+				{
+					"arch": "arm64",
+					"uuid": "4A589DBC-8B62-36EF-A8FD-7229F7F5B744"
+				}
+			]
+		}
+	]
 }

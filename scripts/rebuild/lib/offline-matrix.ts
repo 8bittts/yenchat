@@ -7,7 +7,110 @@
 // three trees: the candidate's files, 1.313's files, and no product file. A test
 // file that passes with no product file says nothing about a build.
 
+import { spawnSync } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { coverage, type MatrixRow, vtReason } from "./host-exit";
+
+/** The environment without the variables that point git at another repository or index. */
+export function isolatedGitEnv(): NodeJS.ProcessEnv {
+	const env = { ...process.env };
+	for (const name of [
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+		"GIT_DIR",
+		"GIT_INDEX_FILE",
+		"GIT_OBJECT_DIRECTORY",
+		"GIT_WORK_TREE",
+	])
+		delete env[name];
+	return env;
+}
+
+/**
+ * An index of the checkout's working tree, for a run on uncommitted files,
+ * made in `dir` and never in the checkout's git: the index file and every
+ * object `git add` writes go to `dir`, and the checkout's objects are read
+ * through an alternate. Returns the environment that names them; pass it to
+ * the run, whose `isolatedGit` gives each tree the same objects.
+ */
+export function scratchIndex(
+	root: string,
+	dir: string,
+): Record<string, string> {
+	if (existsSync(dir)) throw new Error(`${dir} exists`);
+	mkdirSync(join(dir, "objects"), { recursive: true });
+	const base = isolatedGitEnv();
+	const path = (name: string) => {
+		const r = spawnSync("git", ["rev-parse", "--git-path", name], {
+			cwd: root,
+			encoding: "utf8",
+			env: base,
+		});
+		if (r.status !== 0) throw new Error(`git rev-parse: ${r.stderr}`);
+		return resolve(root, r.stdout.trim());
+	};
+	const env = {
+		GIT_INDEX_FILE: join(dir, "index"),
+		GIT_OBJECT_DIRECTORY: join(dir, "objects"),
+		GIT_ALTERNATE_OBJECT_DIRECTORIES: path("objects"),
+	};
+	const index = path("index");
+	if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE);
+	const r = spawnSync("git", ["add", "-A"], {
+		cwd: root,
+		encoding: "utf8",
+		env: { ...base, ...env, GIT_OPTIONAL_LOCKS: "0" },
+	});
+	if (r.status !== 0) throw new Error(`git add -A: ${r.stderr}`);
+	return env;
+}
+
+/**
+ * A throwaway git for a tree clone, made at `store`, and the `.git` file that
+ * points the tree at it. It is a `--mirror --shared` clone of the checkout at
+ * `root` (the same branches; objects read through alternates), with HEAD
+ * detached at the checkout's commit and a copy of the index the tree's files
+ * were listed from. A caller's GIT_INDEX_FILE names that index, and a
+ * caller's GIT_OBJECT_DIRECTORY (`scratchIndex`) becomes a second alternate,
+ * so the tree can read the objects that index names. A test that writes to
+ * git in the tree changes only the store, never the checkout's index, HEAD,
+ * refs, config or objects.
+ */
+export function isolatedGit(
+	root: string,
+	store: string,
+	caller: NodeJS.ProcessEnv = process.env,
+): string {
+	if (existsSync(store)) throw new Error(`${store} exists`);
+	const run = (cwd: string, args: string[], env = isolatedGitEnv()) => {
+		const r = spawnSync("git", args, { cwd, encoding: "utf8", env });
+		if (r.status !== 0)
+			throw new Error(`git ${args.join(" ")}: ${(r.stderr ?? "").trim()}`);
+		return r.stdout.trim();
+	};
+	const head = run(root, ["rev-parse", "HEAD"]);
+	// The index the tree was listed from, which a caller's GIT_INDEX_FILE names.
+	const index = resolve(
+		root,
+		run(root, ["rev-parse", "--git-path", "index"], {
+			...isolatedGitEnv(),
+			...(caller.GIT_INDEX_FILE
+				? { GIT_INDEX_FILE: caller.GIT_INDEX_FILE }
+				: {}),
+		}),
+	);
+	run(root, ["clone", "--quiet", "--mirror", "--shared", root, store]);
+	run(store, ["config", "core.bare", "false"]);
+	run(store, ["update-ref", "--no-deref", "HEAD", head]);
+	const scratchObjects = caller.GIT_OBJECT_DIRECTORY;
+	if (scratchObjects)
+		appendFileSync(
+			join(store, "objects/info/alternates"),
+			`${resolve(root, scratchObjects)}\n`,
+		);
+	copyFileSync(index, join(store, "index"));
+	return `gitdir: ${store}\n`;
+}
 
 export const OFFLINE_RECORD = "rebuild/tracked/offline-matrix.json";
 

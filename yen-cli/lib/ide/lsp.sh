@@ -818,6 +818,13 @@ server_cmd = sys.argv[8]
 language_id = sys.argv[9]
 extensions_csv = sys.argv[10]
 timeline_path = sys.argv[11]
+# Seconds to wait for the server's answer to initialize; `lsp start` validates it.
+try:
+    init_timeout = float(int(os.environ.get("YEN_IDE_LSP_INIT_TIMEOUT", "8")))
+except ValueError:
+    init_timeout = 8.0
+if init_timeout <= 0:
+    init_timeout = 8.0
 started_at = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 running = True
 child = None
@@ -1709,7 +1716,7 @@ try:
                     },
                 },
             },
-            timeout=8.0,
+            timeout=init_timeout,
         )
         if "error" in init_response:
             raise RuntimeError(sanitize(init_response.get("error")))
@@ -3881,6 +3888,18 @@ EOF
     esac
 }
 
+# lsp_init_timeout_seconds: how long the daemon waits for the server's answer
+# to initialize, from YEN_IDE_LSP_INIT_TIMEOUT (whole seconds, 1 to 3600);
+# 8 when it is unset or not such a number.
+lsp_init_timeout_seconds() {
+    local value="${YEN_IDE_LSP_INIT_TIMEOUT:-}"
+    if [[ "${value}" =~ ^[1-9][0-9]{0,3}$ && "${value}" -le 3600 ]]; then
+        printf "%s\n" "${value}"
+    else
+        printf "8\n"
+    fi
+}
+
 cmd_lsp_start() {
     local target=""
     local root=""
@@ -3896,6 +3915,7 @@ cmd_lsp_start() {
     local pid=""
     local attempts=0
     local max_attempts=120
+    local init_timeout=8
     local protocol_mode=""
     local impl=""
     local server_label=""
@@ -3975,7 +3995,12 @@ cmd_lsp_start() {
 
     python_source=$(lsp_daemon_python_source)
     atomic_write_text "${daemon_script}" "$(printf "%s\n" "${python_source}")"
-    nohup python3 "${daemon_script}" "${socket_file}" "${state_file}" "${diagnostics_file}" "${root}" "${protocol_mode}" "${impl}" "${server_label}" "${server_command}" "${language_id}" "${extensions_csv}" "${IDE_TIMELINE_FILE}" >/dev/null 2>> "${daemon_log_file}" &
+    init_timeout=$(lsp_init_timeout_seconds)
+    # Each wait below sleeps 0.1 s, so ten per second outlast the daemon's limit.
+    if [[ $((init_timeout * 10 + 40)) -gt "${max_attempts}" ]]; then
+        max_attempts=$((init_timeout * 10 + 40))
+    fi
+    YEN_IDE_LSP_INIT_TIMEOUT="${init_timeout}" nohup python3 "${daemon_script}" "${socket_file}" "${state_file}" "${diagnostics_file}" "${root}" "${protocol_mode}" "${impl}" "${server_label}" "${server_command}" "${language_id}" "${extensions_csv}" "${IDE_TIMELINE_FILE}" >/dev/null 2>> "${daemon_log_file}" &
     pid=$!
     atomic_write_text "${pid_file}" "$(printf "%s\n" "${pid}")"
 

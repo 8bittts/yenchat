@@ -20,7 +20,10 @@ import {
 	DEFECTS,
 	proofContext,
 } from "../scripts/rebuild/72-baseline-defects";
-import { referenceBytes } from "../scripts/rebuild/lib/reference-source";
+import {
+	REPLAY_CACHE_ENV,
+	replayBytes,
+} from "../scripts/rebuild/lib/reference-replay";
 import { packagesOf } from "../scripts/rebuild/lib/rollback-build";
 import { mirrorCorpus } from "../scripts/rebuild/lib/upgrade-corpus";
 
@@ -256,7 +259,7 @@ describe("the generators", () => {
 		return { status: r.status, output: `${r.stdout}${r.stderr}` };
 	};
 
-	test("the engine surface and the below-floor scan stop without the generated tree", () => {
+	test("the engine surface stops without the generated tree, and the below-floor scan without the reference replay", () => {
 		const dir = bare([
 			"rebuild/reference.json",
 			"yen-terminal/.ghostty-baseline",
@@ -270,16 +273,27 @@ describe("the generators", () => {
 		expect(surface.output).toContain("include/yen.h is missing");
 		const floor = run(dir, ["scripts/rebuild/61-below-floor.ts", "--check"]);
 		expect(floor.status).not.toBe(0);
-		expect(floor.output).toContain("is missing; run the vendor apply first");
+		// The scan reads the reference replay, never the live tree; with no cache
+		// and no engine archive it stops instead of reading anything else.
+		expect(floor.output).toContain("reference replay unavailable");
 	});
 
-	test("the adapter sources and the persisted state stop without it", () => {
+	test("the adapter sources stop without it, and the persisted state without the reference replay", () => {
 		const dir = bare([
 			"rebuild/reference.json",
 			"yen-terminal/.ghostty-baseline",
 		]);
 		expect(() => buildSources(dir, dir)).toThrow("is missing");
-		expect(() => extractReference(dir)).toThrow("is missing");
+		const saved = { cache: process.env[REPLAY_CACHE_ENV] };
+		process.env[REPLAY_CACHE_ENV] = tmp();
+		try {
+			expect(() => extractReference(dir)).toThrow(
+				"reference replay unavailable",
+			);
+		} finally {
+			if (saved.cache === undefined) delete process.env[REPLAY_CACHE_ENV];
+			else process.env[REPLAY_CACHE_ENV] = saved.cache;
+		}
 	});
 
 	test("the root controls stop without the other build's header", () => {
@@ -298,7 +312,7 @@ describe("the generators", () => {
 		expect(r.output).toContain("--vt-header <vt.h> is required");
 	});
 
-	test("a defect proof in the generated tree fails when the tree is gone", () => {
+	test("a defect proof in the generated tree reads the reference replay, never the live tree", () => {
 		const proof = DEFECTS.flatMap(
 			(d) => d.shown_by as { kind: string; root?: string }[],
 		).find((p) => p.kind === "line" && p.root === "mirror");
@@ -306,8 +320,11 @@ describe("the generators", () => {
 		const ctx = proofContext(root);
 		type ProofArg = Parameters<typeof checkProof>[1];
 		expect(checkProof(ctx, proof as ProofArg)).toBeNull();
-		expect(checkProof({ ...ctx, root: tmp() }, proof as ProofArg)).toContain(
-			"is missing or differs from the reference",
+		// The live tree gone changes nothing: the proof reads the replay.
+		expect(checkProof({ ...ctx, root: tmp() }, proof as ProofArg)).toBeNull();
+		// The replay's file gone fails the proof.
+		expect(checkProof({ ...ctx, replay: tmp() }, proof as ProofArg)).toContain(
+			"is missing from the reference replay",
 		);
 	});
 
@@ -326,9 +343,7 @@ describe("the generators", () => {
 
 	test("a missing file is no reference bytes, a drifted source and no package list", () => {
 		const dir = tmp();
-		expect(
-			referenceBytes(dir, reference.app.commit, "include/yen.h", "0"),
-		).toBeNull();
+		expect(replayBytes(dir, "include/yen.h", "0")).toBeNull();
 		const rows = readFileSync(
 			join(root, "rebuild/rows/source-files.jsonl"),
 			"utf8",
@@ -356,10 +371,7 @@ describe("the predicate rows", () => {
 		"rebuild.root-compare-vt-header",
 		"rebuild.engine-header",
 		"rebuild.42-mirror",
-		"rebuild.persisted-state-mirror",
-		"rebuild.below-floor-mirror",
-		"rebuild.defects-mirror",
-		"rebuild.reference-source",
+		"rebuild.reference-replay-file",
 		"rebuild.rollback-zig-packages",
 		"rebuild.trace-replica",
 		"rebuild.mirror-corpus",

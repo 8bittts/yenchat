@@ -42,9 +42,12 @@ Its normalized shell fields differ from the original capture while the raw manif
 The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
 Keep external browser and mail-handler delivery open until a test observes the receiving handler.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 32 tests on the consolidated source, and each waits for one later step.
-A new engine build, tracked host, candidate and signed copy renew 29 records.
+`bun run test` fails 108 tests on the consolidated source, and each waits for one later step.
+The candidate records now describe a candidate of the consolidated source, so every record of a run on the earlier candidate fails until that run is repeated.
+Guest runs on a signed copy of the new candidate renew 73, and the Developer ID signed copy itself renews 14 more with the candidate-parity probes.
+A host and candidate built from the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, with one offline-matrix run, renew 8, and a sampled run of the changed clean-root builder renews 1.
 A signed runtime capture with terminal-link results renews 2, and an upgrade decision for the consolidated commits renews 1.
+A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
 The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and no live app has run it.
 Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
@@ -232,7 +235,9 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
   `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; `main-thread-calls` and `userdata-outlives-surface` are unverified until a run settles them ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
   Evidence so far: the tracked host links the reference engine artifact in place, and `54-tracked-build.ts` refuses to build when any file of it differs from `yen-app/engine.json` by size or SHA-256 ([16-rebuild.md](16-rebuild.md#engine)).
-  The pinned artifact predates the embedded-cursor patch of `src/apprt/embedded.zig`, the one engine source that differs, so the next build builds the engine again and renews `yen-app/engine.json`.
+  The engine artifact is rebuilt from the regenerated mirror with the release's zig line, and `yen-app/engine.json` and `rebuild/build/candidate/engine-structure.json` pin it (278 members, 71,778 symbol lines).
+  It differs from the 1.313 engine only by two tracked patches: the embedded cursor-mods patch and the background-image-decode patch of `src/renderer/generic.zig`.
+  A scratch build with both patches reversed has the 1.313 library's members and symbols and byte-equal sections outside the debug information.
 - [ ] Transfer build responsibilities explicitly.
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
   Update path-dependent gates as their inputs move.
@@ -477,6 +482,12 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   Both shells now check that the detect has ended before they read the file, and the stale-file test waits until the shell has used the file instead of polling 200 times.
   Evidence: with 8 copies of one test at a time, 5 rounds, 259 failed 19 of 40 runs, 75 zsh 7 of 40 and 75 bash 2 of 40 before, and all 120 passed after; with 16 copies beside 18 busy loops, all 96 runs of 259 and 75 zsh passed.
   The new test "applies a result that lands while the prompt checks the detect" forces that order in zsh and bash and fails on the old source, and 259 fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. [Defect row](../rebuild/rows/baseline-defects.jsonl) · [Shell integration](12-commands.md)
+
+- [ ] Find why `yen ide lsp trust` returned no output once in a parallel run.
+  `tests/267-ide-server-contracts.test.ts` failed once in the offline matrix: the spawn in its setup gave no output and no error text, and it did not recur in 104 later copies.
+  The fixture now reports the exit status, the signal and the spawn error (`tests/275-live-fixture-failure-text.test.ts`), so a repeat names its cause.
+  The other failure of that test, the fixed 8 second limit for a server's answer to `initialize`, is closed: `YEN_IDE_LSP_INIT_TIMEOUT` sets the limit, the default stays 8, and the test sets 100. [Commands](12-commands.md)
+  Exit: the cause is named from a failing run and fixed, or 500 parallel copies under load pass.
 
 ### Shell integration
 

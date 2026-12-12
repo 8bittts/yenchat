@@ -127,19 +127,24 @@ It extracts the verified engine archive twice, once as the pristine upstream tre
 The replay must equal the generated tree byte for byte outside its build outputs (`.zig-cache`, `.yen-zig-global-cache`, `macos/build`, `macos/YENKit.xcframework`, `zig-out`, `zig-pkg`), or the generator fails.
 
 The generated tree follows the overlays: `apply-overlays.sh` copies each YEN-owned file into it, so a shipping fix after `app.commit` changes the tree's copy of that file.
-A generator that needs the bytes the reference compiled reads them through `scripts/rebuild/lib/reference-source.ts`: the tree's file when its digest is the `source-files` row's, else the overlay file at `app.commit` with that digest, else a failure.
-`37-admission-order.ts` and `72-baseline-defects.ts` read this way.
-A patched or inherited file has no overlay at the reference commit, so a changed copy of one fails in `37-admission-order.ts`.
-A citation in `72-baseline-defects.ts` or `14-state-isolation.ts` over such a copy is accepted unread only when tracked data explains the change and the copy holds its current version (`mirrorChangeCauses`).
-A patch-plan entry that targets the file and was added or changed after `app.commit` counts when the file holds the entry's current new block, proximity substring and extra replacements.
-An entry removed after `app.commit` counts when the file no longer holds the removed entry's patched text, and an overlay file that `app.commit` did not hold counts when the file's bytes equal it.
-A cause that fails its condition, or whose patch form cannot be checked, is a finding that names it and asks for a mirror rebuilt from the pinned engine; a change with no cause is a dirty mirror and is also a finding.
-The record lists each accepted citation under `mirror_changed` with its causes and `reread: false`, and counts it apart from proven citations and findings.
+A fact about the reference is read from the reference tree, never from the generated tree, which follows later patches.
+`scripts/rebuild/lib/reference-replay.ts` holds the replay `05` runs and a copy of its result outside the repository, keyed by `app.commit` and the engine archive digest.
+Before each use the copy is checked against the digest of its whole tree and of `trace-overlays.sh`, and each file a reader takes must carry its `source-files` digest (`tests/268-reference-replay.test.ts`).
+`37-admission-order.ts`, `60-persisted-state.ts`, `61-below-floor.ts`, `72-baseline-defects.ts` and `14-state-isolation.ts` read the reference's generated-tree files only from that copy; without it they fail with `reference replay unavailable`, and nothing falls back to the live tree.
+One command makes the copy from the verified engine archive, without a network:
+
+```bash
+bun scripts/rebuild/lib/reference-replay.ts --engine-archive <verified engine archive>
+```
+
+It stages the replay in a folder of its own and renames it into place, so two runs at once leave one whole copy.
+A `checkout` citation under `yen-terminal/ghostty/` in `72` reads the live tree on purpose: it proves what a later patch made there, not a fact of 1.313.
 
 What the build read comes from the build's own records:
 
 - Xcode: the build description `macos/build/XCBuildData/<id>.xcbuilddata/manifest.json`, each target's `SwiftFileList` and the compilers' `.d` files; an engine header copied into `macos/build/ReleaseLocal/include` maps to the `include/` file it is a byte copy of.
 - Zig: every manifest in `.zig-cache/h` and `.yen-zig-global-cache/h`; each input's content digest (SipHash-128-1-3, `scripts/rebuild/lib/zig-cache.ts`) is recomputed from the file on disk and must match.
+- Xcode records the build root as it was given, while Zig and clang record it with symbolic links resolved (`/var` is `/private/var`), so both spellings name the tree (`buildRootSpellings`, `tests/270-zig-graph-root-spelling.test.ts`).
 
 `source-files` (`SRC`) has a row for each compiled or project-input file, each file whose bytes or path differ from upstream, each upstream file the pipeline removed, each thumbnailer source (`root` `repo`) and each zmx source file the vendor patch changes (`root` `zmx`).
 `origin` is `inherited` (same bytes as the pristine upstream file it descends from, possibly renamed), `patched`, `yen-owned` (no upstream ancestor) or `removed`.
@@ -150,6 +155,8 @@ A row for a test-target file the release build does not compile is `source-inspe
 `files` on a row is the number of source rows that name it, so an input with `files` 0 did nothing at the reference pin; `source-inventory.json` lists those under `unused`.
 The zmx anchors are applied, from the tracked `patch_zmx_source`, to the pinned zmx archive in scratch; a file changed without an anchor, or an anchor file left unchanged, fails the generator.
 `source-dependencies` (`DEP`) has a row per fetched Zig package the build read.
+A package counts when the build read any file of it, so six packages no engine code uses have rows for what the Zig build runner compiles: `build.zig` of the lazy `gobject`, `wayland` and `zig_js`, and the build files of the second `vaxis`, `zigimg` and `uucode` versions that `zf` and `vaxis` declare.
+They belong to `INV-engine-build-graph` and `INV-engine-cli`.
 
 ## Bundle inventory
 
@@ -178,6 +185,7 @@ bun scripts/rebuild/validate.ts
 ```
 
 `05` and `06` need the generated tree as the reference build left it, with its build outputs; `06` reads the rows `05` writes.
+After the checkout's generated tree has moved on, `--mirror` takes the generated tree of a reference root (`24-clean-root.ts --vendor <the reference's vendored files>`).
 
 `02` needs `zig` on `PATH` and verifies the `SHA256SUMS` signature with `minisign` when it is installed; without it the record says `unverified`, never verified.
 Every download goes into its own new folder under the work directory, and each pinned digest is required before use.
@@ -577,7 +585,7 @@ Coverage is derived from the existing links; the attribution rules and the exemp
 Reconciled means listed, not tested: every acceptance row is still pending.
 
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
-Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row, or the copy must hold the current version of a tracked change, as [the source inventory](#source-inventory) states) or of the checkout; a mirror search; a row count; or a field of a committed record.
+Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the reference's generated tree (read from the reference replay with its `SRC` digest, as [the source inventory](#source-inventory) states) or of the checkout; a search of the reference's generated tree; a row count; or a field of a committed record.
 A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
 
 `73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
@@ -674,7 +682,7 @@ The Phase 2 plan asks for a disposable macOS user or guest with separate fixture
 | Path | Content |
 |------|---------|
 | `rebuild/rows/state-isolation.jsonl` | `state-isolation` (`ISO`): one row per `UPS` row, one `ISO-class.*` row per state class the plan names that has no `UPS` row, and one `ISO-rule.*` row per harness rule |
-| `rebuild/isolation/state-isolation.json` | Cell counts per host, each cited access to the fixed config folder and the engine's HOME paths, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, the citations over mirror files that moved on with a tracked cause (`mirror_changed`), and the set digest |
+| `rebuild/isolation/state-isolation.json` | Cell counts per host, each cited access to the fixed config folder and the engine's HOME paths, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, and the set digest |
 | `scripts/rebuild/lib/isolation-data.ts` | The reviewed profiles, accesses, citations, overrides and rules the generator reads |
 | `scripts/rebuild/lib/isolated-launch.ts` | The shared-Mac launch environment built from the record, refused unless every variable points inside the fixture home and the config file exists |
 
@@ -1316,6 +1324,7 @@ bun scripts/rebuild/48-two-pipelines.ts --lock    # with the generated tree, aft
 
 `24-clean-root.ts` builds the 1.313 reference app and zmx in one new root from the inputs that `rebuild/build/declared-inputs.json` declares.
 The manifest names the engine archive, the zmx archive, the release record, every vendored binary with the digest `rebuild/reference.json` pins, and the Sparkle public key; any other input, a missing one or another digest fails the build.
+The vendored files come from the checkout's vendor folder, or from the folder `--vendor <dir>` names, so a reference root can be built after a vendor update with the reference's own vendored files; `--manifest` takes the same option, and the pin check is the same either way (`tests/269-clean-root-vendor.test.ts`).
 A root is `<work>/root-<letter>` with a marker file, its own `HOME`, `CFFIXED_USER_HOME`, `TMPDIR`, Zig caches and output folder, and an `xcodebuild` shim that pins `HOME`, so DerivedData, the Swift package cache and Xcode's caches stay inside it.
 The source is a shallow fetch of the app commit; the mirror comes from the engine archive through the same overlay and version-sync steps a vendor update runs; `build-release.sh --build-only --skip-vendor` builds the app, and zmx builds the way `48-vendor-zmx.sh` does, inside the root.
 The record lists each step's marker and product digest, the toolchain versions, and environment names only.
@@ -1407,9 +1416,13 @@ That library embeds the absolute paths of the tree and the Zig installation it w
 `54 --admit-rebuilt-engine` admits it when its archive members and its `nm -A -P` lines equal those of the declared library in `rebuild/build/candidate/engine-structure.json` (`lib/candidate-root.ts`); without the flag, 54 refuses any other digest.
 The lines are compared without values and sizes, and without the numbers of anonymous local labels (`l___anon_<n>`), which Zig assigns per build.
 `86` also compares every section outside the debug information byte for byte, with the relocations by symbol name, member by member (`scripts/rebuild/lib/engine-code.ts`), and `88 --check` fails on a difference (`tests/257-engine-code-bytes.test.ts`).
-The committed receipt is of a build before that comparison, so it holds sizes and no code bytes; the next build records them.
-The candidate's library has the declared 278 members and 71,773 symbol lines; it differs in 89 members' `__DWARF,__debug_line` and 268 members' `__DWARF,__debug_str` sizes, and names its Zig cache 1,756 times where the declared library names its own 707 times.
+The receipt compares 18,890,535 code bytes in 277 object members and finds none that differ.
+The candidate's library has the declared 278 members and 71,778 symbol lines; it differs in 89 members' `__DWARF,__debug_line` and 268 members' `__DWARF,__debug_str` sizes, and names its Zig cache 1,756 times where the declared library names its own 707 times.
 The receipt also records the other differences from a release build: no release record or Sparkle key, the vendored zmx in place of a zmx build, and a start margin of 3 GiB above the 10 GiB floor (`54 --disk-margin-gib`).
+A reference root checks its vendored binaries against `rebuild/reference.json`; a candidate root checks them against the `yen-terminal/.<tool>-baseline` files of the commit it builds, read from git objects, through the same `pinnedVendorDigests` mapping, before any build.
+The receipt holds `vendored_pins_sha256`, and `88` fails a receipt whose pins are not its commit's (`tests/271-candidate-vendored-pins.test.ts`).
+`87` judges a vendored binary's UUIDs against the root's input copy once that copy's digest is the commit's pin, and lists the root's own vendored digests; `88` judges each vendored path against the same pin and copy (`tests/272-candidate-vendored-uuids.test.ts`, `tests/273-candidate-map-pins.test.ts`).
+Every other prebuilt copy, Sparkle among them, is judged against the reference release.
 `rebuild/build/candidate/root.json` holds the commit, the declared-inputs digest, the toolchain and host tool versions, each step's marker and free disk, the engine files and their admission, the host inputs digest 54 stamped, the bundle's file manifest, and `unregistered=<n> remaining=0`.
 Xcode writes a root under `/private/tmp` into its file lists as `/tmp/...`, so 54 compares compiled sources through the `/private` spelling.
 
@@ -1429,7 +1442,7 @@ The app executable has 533 debug map entries, all in the candidate root, and nam
 The last control restores an APFS clone of the whole DerivedData folder, because `build.db` and the tasks keep the setting, and writes its log outside the root.
 
 `88-candidate-maps.ts` writes a `CLM` row for each candidate map entry and each reference `DLM` row with no candidate entry, with the differing fields and their cause (`rebuild/rows/candidate-link-map.jsonl`, `rebuild/build/candidate/map-compare.json`).
-The vendored binaries, the Sparkle pin, the engine archive and every Mach-O file's architectures, linked libraries and run paths are equal.
+The vendored binaries equal the pins of the candidate's commit, and the Sparkle pin, the engine archive and every Mach-O file's architectures, linked libraries and run paths equal the reference's.
 Two of the 44 differences are the UUIDs of the app and Dock tile executables, which follow their content and so each root's path; the other 42 are the zmx Zig packages, which the candidate does not fetch.
 The bundle has the same 1,710 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`, and 1,470 of its 1,502 files are byte-equal.
 Of these paths, 484 are the release's and 1,226 are the engine themes outside the curated set, which the audit and `57` accept only at a path and with the bytes that `yen-app/engine-share.json` declares (`lib/bundled-themes.ts`).
@@ -1453,6 +1466,7 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 
 The archive that `86 --pack` writes is what the guest's [signed copy](#signed-copy) is made of, and a rebuild of its commit does not give the same bytes.
 Keep the archive and its text file outside temporary storage; `--pack` prints this.
+`--pack` also writes `rebuild/build/candidate/pack.json` (`pack-<n>.json` for a later build): the receipt's commit, host inputs, bundle digest and file count, and the tar's digest, with no path (`tests/243-candidate-second-build.test.ts`).
 The candidate has one build (`root.json`, `parity-bundle.json`), and every guest run installs the signed copy of its archive.
 When that archive is lost, a second build of the same commit can stand beside it: `--build 2` makes `86` and `49 --bundle` read and write `root-2.json`, `parity-bundle-2.json` and `seals-2.json`.
 The rules below are tested on two real builds of an earlier candidate in `tests/fixtures/candidate-pair`, and the facts about a second build are of that pair.
@@ -1971,6 +1985,7 @@ bun scripts/rebuild/13-guest-automation.ts --run au-holders-candidate --ssh <tar
 #### Candidate gates
 
 `08-candidate-gates.ts --run` runs the release gates that can read a tracked-host bundle on the unpacked candidate archive, then makes one change at a time that each must refuse.
+It judges only the tar that `pack.json` names, once that record agrees with `root.json` on the commit, host inputs, bundle digest and file count, and refuses another tar or a bundle whose manifest is not the receipt's; a missing pack record fails (`candidateArchive`, `tests/245-candidate-gates.test.ts`).
 Before the gates run, it strips its scratch copy with the release's own `strip_build_paths`, so they judge the files a release would ship ([Signing and Notarization](05-infrastructure.md#signing-and-notarization)).
 The record holds the UUID, the function names and the symbol-table paths of both executables before and after, and the bundle paths that changed, which are those two files.
 The scan refuses the candidate as it was built, and the signature gate reads that copy, because the strip breaks its ad hoc signature.
@@ -1999,6 +2014,8 @@ The audit accepts the ad hoc candidate and the signed 1.313 bundle, each with 8 
 
 The unchanged candidate passes every gate that can judge it.
 Each of the 38 controls in `scripts/rebuild/lib/candidate-gates-controls.ts` fails in exactly the gates and for exactly the reasons it names, every other gate of its subject passes, and the folder equals the unchanged one after the change is undone.
+The two controls that put back the app executable and the Dock tile plug-in as built name no count.
+The run counts the build paths, the upstream name and `ReleaseLocal` in that file's symbol table with its own string-table reader, records the counts with the run, and the scanner must give exactly those counts (`tests/274-unstripped-control-counts.test.ts`).
 Entitlements, nested signatures, the hardened runtime and notarization have the result `needs-signed-build`: the signature block of `05` refuses the ad hoc candidate for its missing timestamp.
 Published module names have the result `not-judged`: the candidate links the engine through YENKit, and no gate reads a module name.
 
@@ -2640,6 +2657,8 @@ The offline tests run the CLI, the shell integration, the file browser configura
 A tree whose product files have the digests of a bundle's files therefore runs that bundle's bytes, with no app launched and no file inside a bundle executed.
 
 `100-offline-matrix.ts --run` makes three clones of the tracked files: one with the candidate's product files, one with 1.313's from the release's app commit, and one with none.
+Each clone answers git from its own throwaway `--mirror --shared` copy of the checkout's git, with HEAD detached at the checkout's commit and a copy of its index, so a test that writes to git changes only that copy (`isolatedGit`, `tests/256-offline-matrix.test.ts`).
+A run on uncommitted files lists them from an index that `scratchIndex` builds outside the checkout, with its objects in a scratch folder that each clone reads as a second alternate, so the run changes no object, ref, index or config of the checkout.
 It refuses a product file whose digest the candidate's manifest (`root.json`) or the release's file list lacks, and runs each test file of an independent row in each clone.
 The vendored tools are the same pinned files in the first two clones.
 

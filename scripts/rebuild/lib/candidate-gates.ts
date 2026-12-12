@@ -15,7 +15,12 @@ import {
 	type Row,
 	sha256,
 } from "../../lib/rebuild-data";
-import { CONTROLS, type Control } from "./candidate-gates-controls";
+import { buildFiles, packFile } from "./candidate-builds";
+import {
+	CONTROLS,
+	type Control,
+	MEASURED_CLASSES,
+} from "./candidate-gates-controls";
 import { GATES, type Gate, type GateRun } from "./candidate-gates-run";
 import { type StripRecord, stripFindings } from "./candidate-gates-strip";
 import { hostInputs } from "./host-inputs";
@@ -24,12 +29,57 @@ export const RECORD_PATH = "rebuild/build/gates/candidate-gates.json";
 export const ROWS_PATH = "rebuild/rows/candidate-gates.jsonl";
 const OWNER = "_docs/16-rebuild.md";
 
-/** The candidate archive the gates judge: its digest and its bundle's. */
-export const ARCHIVE = {
-	sha256: "6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd",
-	manifest_sha256:
-		"f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
-};
+/** The pack record of the first build: the archive the gates judge. */
+export const PACK_RECORD = packFile(undefined);
+
+/** The candidate archive the gates judge: its digest, its bundle's, and the host inputs it was built from. */
+export interface CandidateArchive {
+	sha256: string;
+	manifest_sha256: string;
+	host_inputs: string;
+}
+
+/**
+ * The archive the gates judge, from the generated records at `root`: the tar
+ * that `86 --pack` recorded, proven to be of the receipt's commit, host
+ * inputs and bundle. A missing record or any disagreement throws.
+ */
+export function candidateArchive(root: string): CandidateArchive {
+	const read = <T>(path: string): T => {
+		const full = join(root, path);
+		if (!existsSync(full))
+			throw new Error(`${path} is missing; run 86-candidate-root.ts --pack`);
+		return JSON.parse(readFileSync(full, "utf8")) as T;
+	};
+	const pack = read<{
+		commit: string;
+		files: number;
+		host_inputs: string;
+		manifest_sha256: string;
+		tar_sha256: string;
+	}>(PACK_RECORD);
+	const receipt = read<{
+		commit: string;
+		host_inputs: { sha256: string };
+		bundle: { manifest_sha256: string; files: number };
+	}>(buildFiles(undefined).receipt);
+	const problems = [
+		pack.manifest_sha256 !== receipt.bundle.manifest_sha256 &&
+			"the pack's bundle manifest is not the receipt's",
+		pack.commit !== receipt.commit &&
+			"the pack is of another commit than the receipt",
+		pack.host_inputs !== receipt.host_inputs.sha256 &&
+			"the pack names other host inputs than the receipt",
+		pack.files !== receipt.bundle.files &&
+			"the pack counts other bundle files than the receipt",
+	].filter((p): p is string => typeof p === "string");
+	if (problems.length > 0) throw new Error(problems.join("; "));
+	return {
+		sha256: pack.tar_sha256,
+		manifest_sha256: pack.manifest_sha256,
+		host_inputs: pack.host_inputs,
+	};
+}
 
 export interface ControlRun {
 	id: string;
@@ -39,6 +89,8 @@ export interface ControlRun {
 	failed: Record<string, string[]>;
 	/** True when the changed folder equals the unchanged one again. */
 	restored: boolean;
+	/** For a measured control: the reasons measured from the file as built. */
+	expected?: Record<string, string[]>;
 }
 
 export interface GatesRecord {
@@ -392,9 +444,38 @@ const named = (ids: string[]): string[] =>
 const same = (a: unknown, b: unknown): boolean =>
 	canonicalJson(a) === canonicalJson(b);
 
+/**
+ * The reasons a control's run must give: the authored ones, or for a measured
+ * control the ones its run measured from the file as built. A measurement must
+ * name only that file and the measured classes, once each, sorted, with a
+ * positive count and the build path first; anything else gives none.
+ */
+function expectedOf(
+	control: Control,
+	run: ControlRun,
+): Record<string, string[]> | null {
+	if (!control.measured)
+		return run.expected === undefined ? control.expect : null;
+	const lines = run.expected?.fingerprints;
+	if (!lines || Object.keys(run.expected ?? {}).length !== 1) return null;
+	const kinds = MEASURED_CLASSES.map(([kind]) => kind);
+	const parsed = lines.map((l) =>
+		/^([^|]+)\|app:(.+)\|count=([1-9]\d*)$/.exec(l),
+	);
+	const fits =
+		parsed.every((m) => m !== null && m[2] === control.measured) &&
+		parsed.every((m) => kinds.includes(m?.[1] ?? "")) &&
+		new Set(parsed.map((m) => m?.[1])).size === lines.length &&
+		same(lines, [...lines].sort()) &&
+		parsed[0]?.[1] === "build-path:symbol_table";
+	return fits ? { fingerprints: lines } : null;
+}
+
 /** True when a control's gates, and no other, gave exactly the expected reasons. */
 export function heldAs(control: Control, run: ControlRun | undefined): boolean {
-	return run !== undefined && same(run.failed, control.expect);
+	if (run === undefined) return false;
+	const expected = expectedOf(control, run);
+	return expected !== null && same(run.failed, expected);
 }
 
 export function propertyResult(p: Property, record: GatesRecord): string {
@@ -517,12 +598,25 @@ function sourceFindings(record: GatesRecord, root: string): string[] {
 	});
 }
 
-function candidateFindings(record: GatesRecord, inputs: string): string[] {
+function candidateFindings(
+	record: GatesRecord,
+	inputs: string,
+	root: string,
+): string[] {
 	const out: string[] = [];
 	if (record.evidence !== "executed")
 		out.push("the record is not of an executed run");
-	if (!same(record.archive, ARCHIVE))
-		out.push("the record names another candidate archive");
+	try {
+		const archive = candidateArchive(root);
+		const named = {
+			sha256: archive.sha256,
+			manifest_sha256: archive.manifest_sha256,
+		};
+		if (!same(record.archive, named))
+			out.push("the record names another candidate archive");
+	} catch (error) {
+		out.push((error as Error).message);
+	}
 	if (record.host_inputs !== inputs)
 		out.push("the candidate was built from other host inputs than this tree");
 	return out;
@@ -594,9 +688,13 @@ export function tableFindings(
 			.filter((id) => !have[kind].has(id))
 			.map((id) => `a property names the unknown ${kind} ${id}`),
 	]);
-	for (const c of controls)
-		if (c.kind === "control" && Object.keys(c.expect).length === 0)
+	for (const c of controls) {
+		const typed = Object.keys(c.expect).length > 0;
+		if (c.measured && typed)
+			out.push(`${c.id}: a measured control that also types its reasons`);
+		else if (c.kind === "control" && !c.measured && !typed)
 			out.push(`${c.id}: a control that expects no failure`);
+	}
 	return out;
 }
 
@@ -623,7 +721,7 @@ export function judgeRecord(
 	return [
 		...tableFindings(),
 		...unclassifiedScripts(root).map((s) => `${s}: no gate and no reason`),
-		...candidateFindings(record, inputs),
+		...candidateFindings(record, inputs, root),
 		...sourceFindings(record, root),
 		...stripFindings(record.strip, root),
 		...unchangedFindings(record),

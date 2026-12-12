@@ -9,6 +9,28 @@ const NOTICES = "tests/171-third-party-notices.test.ts";
 const NOTICES_CAUSE =
 	"1.313's notice file has no section for bash-preexec, which the shell integration bundles; the section came after 1.313, and the test requires it.";
 
+const SHELL = "tests/259-shell-integration-contracts.test.ts";
+const S2 = "tests/75-ide-s2-controls.test.ts";
+const IDE = "tests/265-ide-project-contracts.test.ts";
+const BASH =
+	"yen-terminal/customizations/shell-integration/bash/yen-integration.bash";
+const ZSH =
+	"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh";
+
+/** Why 1.313's exit hook of one shell leaves a running detect (BDF-app.detect-left-at-exit). */
+const detectAtExit = (file: string) =>
+	`1.313's ${file} signals only the subshell that starts a detect, so the detect's CLI outlives a folder change and the shell's exit (BDF-app.detect-left-at-exit); the change after 1.313 in that file makes the detect lead a process group of its own and signals that group, so the CLI and its programs end and the user's traps, hooks and exit status stay, and the test requires it.`;
+
+/** Why 1.313's prompt of one shell drops a detect result that lands during its check; no baseline-defect row names it. */
+const applyRace = (file: string) =>
+	`1.313's ${file} reads the detect's result file before it checks that the detect has ended, so a result that lands during the check is removed and not applied; the change after 1.313 in that file checks first, and the test requires it. No baseline-defect row names this defect.`;
+
+const PYTHON3 =
+	"1.313's yen-cli/lib/ide/verify-test.sh and yen-cli/lib/ide/common.sh use python3 for their own work before they look at the project, so without python3 `yen ide verify` and `yen ide test` fail before they can name missing-python (BDF-app.ide-needs-python3); the change after 1.313 in those two files names missing-python and checks the watch interval in the shell, and the test requires it.";
+
+const DEBUG =
+	"1.313's yen-cli/lib/ide/debugger.sh and yen-cli/lib/ide/debug-targets.sh record an empty process ID for a debugger in the foreground, so `yen ide debug status` in a second shell calls it stale and `debug stop` cannot end it (BDF-app.debug-start-reads-stale); the change after 1.313 in those two files gives the debugger the process ID of the subshell that records the launching state, so status reads it as running and stop ends it, and the test requires it.";
+
 export const RELEASE_CAUSES: ReleaseCause[] = [
 	{
 		cause: NOTICES_CAUSE,
@@ -19,5 +41,81 @@ export const RELEASE_CAUSES: ReleaseCause[] = [
 		cause: NOTICES_CAUSE,
 		file: NOTICES,
 		test: "engine and framework components > the notice carries every shipped component at its current pin",
+	},
+	{
+		cause: `1.313's ${BASH} and ${ZSH} let the second hang-up of a closing terminal interrupt or skip the exit hook that removes the detect files (BDF-app.detect-file-left-at-hang-up); the change after 1.313 in both files removes them in a subshell that ignores the hang-up, and the test requires it in both shells.`,
+		file: SHELL,
+		test: "a second hang-up while detect files are removed > leaves none in zsh or bash",
+	},
+	{
+		cause: detectAtExit(BASH),
+		file: SHELL,
+		test: "bash > ends a detect that still runs when the folder changes, and keeps the newer one",
+	},
+	{
+		cause: detectAtExit(BASH),
+		file: SHELL,
+		test: "bash > ends a detect that still runs when the shell exits",
+	},
+	{
+		cause: detectAtExit(BASH),
+		file: SHELL,
+		test: "bash > keeps the user's traps, exit hooks and exit status when it ends a detect",
+	},
+	{
+		cause: detectAtExit(ZSH),
+		file: SHELL,
+		test: "zsh > ends a detect that still runs when the folder changes, and keeps the newer one",
+	},
+	{
+		cause: detectAtExit(ZSH),
+		file: SHELL,
+		test: "zsh > ends a detect that still runs when the shell exits",
+	},
+	{
+		cause: detectAtExit(ZSH),
+		file: SHELL,
+		test: "zsh > keeps the user's traps, exit hooks and exit status when it ends a detect",
+	},
+	{
+		cause: applyRace(BASH),
+		file: S2,
+		test: "IDE S2 controls > bash shell detect applies a result that lands while the prompt checks the detect",
+	},
+	{
+		cause: applyRace(ZSH),
+		file: S2,
+		test: "IDE S2 controls > zsh shell detect applies a result that lands while the prompt checks the detect",
+	},
+	{
+		cause: DEBUG,
+		file: IDE,
+		test: "debug start > a debugger in the foreground reads as running",
+	},
+	{
+		cause: DEBUG,
+		file: IDE,
+		test: "debug start > debug stop in a second shell ends the debugger in the foreground",
+	},
+	{
+		cause:
+			"1.313's yen-cli/lib/ide/quality.sh drops a plan step that has no file before it counts the files, so `yen ide lint run --changed` with no file the linter reads is blocked as scope-unavailable instead of nothing to do (BDF-app.changed-files-no-match); the change after 1.313 in that file keeps the step, and the test requires it.",
+		file: IDE,
+		test: "fmt, lint and fix say why nothing ran > changed files that the linter does not read are nothing to do",
+	},
+	{
+		cause: PYTHON3,
+		file: IDE,
+		test: "verify and test > a watch interval is a number of seconds above zero, also without python3",
+	},
+	{
+		cause: PYTHON3,
+		file: IDE,
+		test: "verify and test > name missing-python on a Mac without python3",
+	},
+	{
+		cause: PYTHON3,
+		file: IDE,
+		test: "verify and test > reject a zero watch interval without python3",
 	},
 ];

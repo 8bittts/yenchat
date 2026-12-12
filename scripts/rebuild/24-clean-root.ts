@@ -15,9 +15,10 @@
 //   bun scripts/rebuild/24-clean-root.ts --manifest [--check]
 //     Write (or compare) rebuild/build/declared-inputs.json from the reference
 //     pins and the vendored tree.
-//   bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name <a|b>
+//   bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name <a|b> [--vendor <dir>]
 //     Creates <work>/root-<name> with its marker and builds there. The inputs
-//     folder holds exactly engine.tar.gz and zmx.tar.gz.
+//     folder holds exactly engine.tar.gz and zmx.tar.gz. --vendor names the
+//     vendored folder (default: the live one); --manifest takes it too.
 //   bun scripts/rebuild/24-clean-root.ts --work <dir> --inputs <dir> --name <t> --trace-tools
 //     Builds with a folder of logging wrappers in place of Homebrew on PATH and
 //     writes rebuild/build/host-tools-trace.json: the host tools the build ran,
@@ -36,6 +37,7 @@ import {
 	readlinkSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -94,6 +96,19 @@ import { argValue, gitShow, mustRun, REPO_ROOT } from "./lib/host";
 const VENDOR_DIR = "yen-terminal/customizations/vendor";
 const APP = "src/yen-terminal/ghostty/zig-out/YEN.app";
 
+/**
+ * The vendored folder the root takes: `--vendor <dir>`, or the live vendor
+ * folder. A reference root takes the reference's vendored files; either way
+ * each pinned binary must carry its pin from rebuild/reference.json.
+ */
+function vendorDir(): string {
+	const arg = argValue("--vendor");
+	if (arg === undefined) return join(REPO_ROOT, VENDOR_DIR);
+	if (!existsSync(arg) || !statSync(arg).isDirectory())
+		throw new Error(`--vendor ${arg} is not a folder`);
+	return realpathSync(arg);
+}
+
 function reference(): ReferencePins {
 	return JSON.parse(
 		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
@@ -141,7 +156,7 @@ function manifestFromRepo(allowNoTrace = false): DeclaredInputs {
 	return declaredInputsFrom(
 		ref,
 		sha256(record),
-		digestTree(join(REPO_ROOT, VENDOR_DIR)).map((f) => ({
+		digestTree(vendorDir()).map((f) => ({
 			path: f.name,
 			sha256: f.sha256,
 		})),
@@ -317,11 +332,7 @@ function placeInputs(ctx: Ctx): void {
 		join(src, m.release_record.path),
 		gitShow(m.release_record.commit, m.release_record.path),
 	);
-	mustRun("/bin/cp", [
-		"-cRp",
-		join(REPO_ROOT, VENDOR_DIR),
-		join(src, VENDOR_DIR),
-	]);
+	mustRun("/bin/cp", ["-cRp", vendorDir(), join(src, VENDOR_DIR)]);
 	// The root's HOME has no keychain, so generate_keys -p prints the key the
 	// released Info.plist carries; the build's key checks still compare it.
 	writeFileSync(

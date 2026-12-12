@@ -46,6 +46,7 @@ import {
 } from "./24-clean-root";
 import { unregisterUnder } from "./lib/app-registration";
 import {
+	commitVendorPins,
 	createRoot,
 	DECLARED_INPUTS,
 	type DeclaredInputs,
@@ -63,6 +64,8 @@ import {
 	rootIn,
 	rootLocationFindings,
 	traceCandidates,
+	vendoredPinFindings,
+	vendoredPinsSha256,
 	watchedLocations,
 	writeToolsFolder,
 } from "./lib/build-root";
@@ -73,7 +76,7 @@ import {
 	type StepRecord,
 } from "./lib/build-steps";
 import { type Unregister, unregisterAfter } from "./lib/build-unregister";
-import { buildFiles } from "./lib/candidate-builds";
+import { buildFiles, packFile } from "./lib/candidate-builds";
 import {
 	admitEngine,
 	ENGINE_LIBRARY,
@@ -115,6 +118,8 @@ interface Ctx {
 	manifest: DeclaredInputs;
 	inputs: string;
 	commit: string;
+	/** The vendored binaries' pins at `commit` (`commitVendorPins`). */
+	pins: [string, string][];
 	steps: StepRecord[];
 	disk: { step: string; free_kb: number }[];
 }
@@ -244,7 +249,12 @@ function fetchSource(ctx: Ctx): void {
 	});
 }
 
-/** The engine archive and the vendored tools, each against the manifest; nothing else is provided. */
+/**
+ * The engine archive against the manifest, and the vendored tools against
+ * the pins of the commit the root builds (its baseline files): a candidate
+ * ships the vendored files its commit pins, which a vendor update may have
+ * moved past the reference's. Nothing else is provided.
+ */
 function placeInputs(ctx: Ctx): void {
 	const { src } = ctx.layout;
 	mustRun("/bin/cp", [
@@ -252,24 +262,21 @@ function placeInputs(ctx: Ctx): void {
 		join(REPO_ROOT, VENDOR_DIR),
 		join(src, VENDOR_DIR),
 	]);
-	const provided = [
-		...digestTree(ctx.inputs),
-		...digestTree(join(src, VENDOR_DIR)).map((f) => ({
-			name: `vendor/${f.name}`,
-			sha256: f.sha256,
-		})),
-	];
+	const archives = digestTree(ctx.inputs);
 	const declared: DeclaredInputs = {
 		...ctx.manifest,
-		files: ctx.manifest.files.filter(
-			(f) => f.role === "engine-archive" || f.role === "vendored",
-		),
+		files: ctx.manifest.files.filter((f) => f.role === "engine-archive"),
 	};
-	const findings = inputFindings(declared, provided);
+	const vendored = digestTree(join(src, VENDOR_DIR));
+	const findings = [
+		...inputFindings(declared, archives),
+		...vendoredPinFindings(ctx.pins, vendored),
+	];
 	if (findings.length > 0) throw new Error(findings.join("; "));
+	const provided = archives.length + vendored.length;
 	ctx.steps.push({
 		step: "inputs",
-		marker: `inputs=${provided.length} findings=0`,
+		marker: `inputs=${provided} findings=0`,
 		product: null,
 		sha256: null,
 	});
@@ -527,6 +534,8 @@ function buildMode(): void {
 	const manifest = JSON.parse(
 		readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
 	) as DeclaredInputs;
+	// Read before the root exists, so a commit without its pins builds nothing.
+	const pins = commitVendorPins(REPO_ROOT, commit);
 	const { layout, canonical } = prepare();
 	const env = rootEnv(layout, zigDir());
 	const toolchain = toolchainFacts(env);
@@ -537,6 +546,7 @@ function buildMode(): void {
 		manifest,
 		inputs: realpathSync(inputs),
 		commit,
+		pins,
 		steps: [],
 		disk: [],
 	};
@@ -562,6 +572,7 @@ function buildMode(): void {
 		...value,
 		commit,
 		declared_inputs_sha256: sha256(canonicalJson(manifest)),
+		vendored_pins_sha256: vendoredPinsSha256(pins),
 		deviations: CANDIDATE_DEVIATIONS,
 		disk: { root_kb: rootKb, steps: ctx.disk },
 		env_names: [...ENV_NAMES],
@@ -591,7 +602,22 @@ function buildMode(): void {
 interface PackReceipt {
 	commit: string;
 	host_inputs: { sha256: string };
-	bundle: { manifest_sha256: string };
+	bundle: { manifest_sha256: string; files?: number };
+}
+
+/**
+ * The tracked record of a pack: the receipt's commit, host inputs, bundle
+ * digest and file count, and the tar's digest. 08 trusts the tar by it; it
+ * holds digests and counts only, never a path.
+ */
+export function packRecord(record: PackReceipt, tarSha256: string) {
+	return {
+		commit: record.commit,
+		files: record.bundle.files ?? 0,
+		host_inputs: record.host_inputs.sha256,
+		manifest_sha256: record.bundle.manifest_sha256,
+		tar_sha256: tarSha256,
+	};
 }
 
 /** Pack the receipt's bundle into `keep` with its text file; returns the lines to print. */
@@ -634,12 +660,21 @@ export function packBundle(
 
 function packMode(keep: string): void {
 	const work = realpathSync(argValue("--work") ?? "");
-	const { receipt } = buildFiles(argValue("--build"));
+	const build = argValue("--build");
+	const { receipt } = buildFiles(build);
+	const pack = packFile(build);
 	const record = JSON.parse(
 		readFileSync(join(REPO_ROOT, receipt), "utf8"),
 	) as PackReceipt;
 	const bundle = join(rootIn(work, NAME), HOST_BUNDLE);
 	for (const line of packBundle(bundle, keep, record)) console.log(line);
+	const digest = fileDigest(join(keep, "YEN-candidate.tar"));
+	if (!digest) throw new Error("the pack wrote no archive");
+	writeFileSync(
+		join(REPO_ROOT, pack),
+		canonicalJson(packRecord(record, digest)),
+	);
+	console.log(`RAN|candidate-root|pack record ${pack}`);
 }
 
 function removeMode(): void {

@@ -24,7 +24,6 @@ import {
 	readText,
 	universeFiles,
 } from "../scripts/rebuild/37-admission-order";
-import { appCommit } from "../scripts/rebuild/60-persisted-state";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	type AdmFile,
@@ -62,6 +61,7 @@ import {
 	SURFACE_RECORD,
 	USF_SET_FILE,
 } from "../scripts/rebuild/lib/host-surface";
+import { referenceReplayRoot } from "../scripts/rebuild/lib/reference-replay";
 import { makeAuditRoot } from "./fixtures/audit-root";
 
 // The tracked host copies upstream files instead of regenerating them, so an
@@ -1000,29 +1000,26 @@ describe("admission order (37)", () => {
 		).toBe(canonicalJsonl(set));
 	});
 
-	test("a generated-tree file a later shipping change moved on is read at the reference commit", () => {
-		// The generated tree follows the overlays, so a shipping fix after the
-		// reference changes its copy; the order is computed from the bytes the
-		// reference compiled, which the overlay file at the app commit holds.
-		const path =
-			"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift";
+	test("a generated-tree file is read from the reference replay, never the live tree", () => {
+		// The live generated tree follows later patches; the order is computed
+		// from the bytes the reference compiled, which the replay holds.
+		const path = "macos/Sources/Features/Terminal/TerminalController.swift";
 		const row = rows("rows/source-files.jsonl").find((r) => r.path === path);
 		if (!row) throw new Error("the source inventory lost the file");
+		const replay = referenceReplayRoot(repoRoot);
+		expect(sha256(readText(replay, row) ?? "")).toBe(String(row.sha256));
+		// A tree whose copy moved on is refused by the digest, not read.
 		const dir = mkdtempSync(join(tmpdir(), "yen-209-moved-"));
 		try {
 			const file = join(dir, "yen-terminal/ghostty", path);
 			mkdirSync(dirname(file), { recursive: true });
 			writeFileSync(file, "// a later shipping change\n");
-			const commit = appCommit(repoRoot);
-			const read = readText(dir, row, commit);
-			expect(sha256(read ?? "")).toBe(String(row.sha256));
-			// The digest decides: a row with another digest still fails.
-			expect(() =>
-				readText(dir, { ...row, sha256: sha256("other bytes") }, commit),
-			).toThrow(/differs from the source inventory/);
-			// A file absent from the tree is not replaced.
+			expect(() => readText(dir, row)).toThrow(
+				/differs from the source inventory/,
+			);
+			// A file absent from the tree is no text.
 			rmSync(file);
-			expect(readText(dir, row, commit)).toBeNull();
+			expect(readText(dir, row)).toBeNull();
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

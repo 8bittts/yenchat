@@ -407,22 +407,6 @@ export const RULES: Rule[] = [
 			"The tested path is a result bundle or marker in the work folder; the line only names a variable that also holds a generated-tree path elsewhere.",
 	},
 	{
-		id: "rebuild.persisted-state-mirror",
-		evidence: "executed",
-		file: "scripts/rebuild/60-persisted-state.ts",
-		match: /MIRROR_DIR/,
-		behavior: "fails",
-		reason: "Throws.",
-	},
-	{
-		id: "rebuild.below-floor-mirror",
-		evidence: "executed",
-		file: "scripts/rebuild/61-below-floor.ts",
-		match: /MIRROR_DIR/,
-		behavior: "fails",
-		reason: "Throws.",
-	},
-	{
 		id: "rebuild.below-floor-output",
 		file: "scripts/rebuild/61-below-floor.ts",
 		match: /existsSync\(full\) && readFileSync\(full, "utf8"\) === text/,
@@ -430,33 +414,22 @@ export const RULES: Rule[] = [
 		reason: "`full` here is the committed output file, not a mirror path.",
 	},
 	{
-		id: "rebuild.defects-mirror",
+		id: "rebuild.reference-replay-file",
 		evidence: "executed",
-		file: "scripts/rebuild/72-baseline-defects.ts",
-		match: /^return !existsSync\(join\(ctx\.root, MIRROR\)\);$/,
-		behavior: "fails-unless-opt-out",
-		reason:
-			"A mirror proof on an absent mirror fails; under the opt-out it is skipped and counted in the receipt.",
-		says: "mirror_skipped=",
-	},
-	{
-		id: "rebuild.reference-source",
-		evidence: "executed",
-		file: "scripts/rebuild/lib/reference-source.ts",
-		match: /existsSync\(full\)/,
+		file: "scripts/rebuild/lib/reference-replay.ts",
+		match: /^if \(!existsSync\(full\)\) return null;$/,
 		behavior: "fails",
 		reason:
-			"Returns null for a file the tree lacks; the defect record then fails the proof, and the admission order tests the file before it calls this.",
+			"A file the reference replay lacks is no reference bytes; the citation in 72 or 14 that reads it fails, and the admission order (37) throws.",
 	},
 	{
-		id: "rebuild.reference-source-changed",
+		id: "rebuild.candidate-vendored-copy",
 		evidence: "executed",
-		file: "scripts/rebuild/lib/reference-source.ts",
-		match:
-			/^if \(!existsSync\(join\(root, MIRROR, path\)\)\) return \{ state: "unproven" \};$/,
+		file: "scripts/rebuild/87-candidate-audit.ts",
+		match: /^if \(!existsSync\(join\(dir, path\)\)\) return null;$/,
 		behavior: "fails",
 		reason:
-			"A mirror file the tree lacks is unproven, so the citation that reads it fails; a tracked cause excuses only a file that exists and moved on.",
+			"A vendored binary the candidate root holds no input copy of gives a link-map-uuid finding, so the audit fails (tests/272).",
 	},
 	{
 		id: "rebuild.trace-replica",
@@ -502,6 +475,8 @@ export const RULES: Rule[] = [
 		reason: "toolDir is the vendor folder of a scratch fixture repository.",
 	},
 	optOut("tests/164-zmx-snapshot-unwrap.test.ts", "tests.164-zmx"),
+	optOut("tests/268-reference-replay.test.ts", "tests.268-live-tree"),
+	optOut("tests/269-clean-root-vendor.test.ts", "tests.269-vendor"),
 	optOut("tests/165-cli-sessions.test.ts", "tests.165-zmx-present"),
 	zmxFlag("tests/165-cli-sessions.test.ts", "tests.165-zmx-flag"),
 	zmxSkip(

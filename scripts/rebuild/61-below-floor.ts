@@ -26,6 +26,7 @@ import {
 import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
+import { referenceReplayRoot } from "./lib/reference-replay";
 import {
 	gitCommitTracked,
 	MIRROR_DIR,
@@ -398,12 +399,13 @@ export function trackedAt(
 function main(): void {
 	const check = process.argv.includes("--check");
 	const commit = appCommit(REPO_ROOT);
-	if (!existsSync(join(REPO_ROOT, MIRROR_DIR))) {
-		throw new Error(`${MIRROR_DIR} is missing; run the vendor apply first`);
-	}
-	const corpus = mirrorCorpus(REPO_ROOT, readSourceRows(REPO_ROOT));
+	// The reference's mirror text is the replay at app.commit, never the live tree.
+	const corpus = mirrorCorpus(
+		referenceReplayRoot(REPO_ROOT),
+		readSourceRows(REPO_ROOT),
+	);
 	if (corpus.drifted.length > 0)
-		throw new Error("mirror differs from the reference build");
+		throw new Error("the reference replay differs from the source inventory");
 	const mirror = new Map(corpus.texts.map((t) => [t.path, t.text]));
 	const findings = floorFindings(
 		trackedAt(REPO_ROOT, commit),

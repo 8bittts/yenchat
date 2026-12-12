@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
-import { type Row, sha256 } from "../../lib/rebuild-data";
+import { canonicalJson, type Row, sha256 } from "../../lib/rebuild-data";
 
 export const BUILD_DIR = "rebuild/build";
 export const DECLARED_INPUTS = `${BUILD_DIR}/declared-inputs.json`;
@@ -148,25 +148,144 @@ export function declaredInputsFrom(
 	};
 }
 
-/** The vendored binaries rebuild/reference.json pins, by path under the vendor folder. */
-export function pinnedVendorDigests(ref: ReferencePins): [string, string][] {
+/** Each pinned vendored binary: its tool, its path under the vendor folder, and the field that pins it. */
+const PINNED_VENDOR_FILES: [string, string, string][] = [
+	["btop", "btop/btop", "output_sha256"],
+	["fastfetch", "fastfetch/fastfetch", "output_sha256"],
+	["fd", "fd/fd", "output_sha256"],
+	["lazygit", "lazygit/lazygit", "output_sha256"],
+	["ripgrep", "ripgrep/rg", "output_sha256"],
+	["yazi", "yazi/yazi", "output_sha256"],
+	["yazi", "yazi/ya", "companion_output_sha256"],
+	["zmx", "zmx/zmx", "output_sha256"],
+];
+
+/**
+ * The vendored binaries a set of vendor pins names, by path under the vendor
+ * folder. A reference root reads the pins from rebuild/reference.json; a
+ * candidate root reads them from its commit's baseline files (`baselineVendors`).
+ */
+export function pinnedVendorDigests(
+	pins: Pick<ReferencePins, "vendors">,
+): [string, string][] {
 	const out: [string, string][] = [];
-	const files: [string, string, string][] = [
-		["btop", "btop/btop", "output_sha256"],
-		["fastfetch", "fastfetch/fastfetch", "output_sha256"],
-		["fd", "fd/fd", "output_sha256"],
-		["lazygit", "lazygit/lazygit", "output_sha256"],
-		["ripgrep", "ripgrep/rg", "output_sha256"],
-		["yazi", "yazi/yazi", "output_sha256"],
-		["yazi", "yazi/ya", "companion_output_sha256"],
-		["zmx", "zmx/zmx", "output_sha256"],
-	];
-	for (const [vendor, path, field] of files) {
-		const digest = ref.vendors[vendor]?.[field];
-		if (!digest) throw new Error(`rebuild/reference.json pins no ${path}`);
+	for (const [vendor, path, field] of PINNED_VENDOR_FILES) {
+		const digest = pins.vendors[vendor]?.[field];
+		if (!digest) throw new Error(`the vendor pins name no ${path}`);
 		out.push([path, digest]);
 	}
 	return out;
+}
+
+/**
+ * The vendor pins of a commit: each tool's `yen-terminal/.<tool>-baseline`
+ * (`key=value` lines), read through `read` from the commit's objects. A
+ * missing file fails.
+ */
+export function baselineVendors(
+	read: (tool: string) => string | null,
+): Record<string, Record<string, string>> {
+	const vendors: Record<string, Record<string, string>> = {};
+	for (const tool of new Set(PINNED_VENDOR_FILES.map(([t]) => t))) {
+		const text = read(tool);
+		if (text === null)
+			throw new Error(`the commit has no yen-terminal/.${tool}-baseline`);
+		const fields: Record<string, string> = {};
+		for (const line of text.split("\n")) {
+			const m = /^([a-z0-9_]+)=(.*)$/.exec(line.trim());
+			if (m?.[1] && m[2] !== undefined) fields[m[1]] = m[2];
+		}
+		vendors[tool] = fields;
+	}
+	return vendors;
+}
+
+/**
+ * The vendored folder (`provided`, paths under it) against pins: each pinned
+ * binary present with its digest, and no tool folder without a pin. Files
+ * the pins do not name (a tool's `.version`) are not judged.
+ */
+export function vendoredPinFindings(
+	pins: [string, string][],
+	provided: ProvidedInput[],
+): string[] {
+	const out: string[] = [];
+	const byName = new Map(provided.map((p) => [p.name, p.sha256]));
+	for (const [path, digest] of pins) {
+		const actual = byName.get(path);
+		if (actual === undefined) out.push(`vendored ${path} is missing`);
+		else if (actual !== digest)
+			out.push(`vendored ${path} has digest ${actual}, its pin is ${digest}`);
+	}
+	const tools = new Set(pins.map(([path]) => path.split("/")[0]));
+	const unknown = new Set(
+		provided
+			.map((p) => p.name.split("/")[0] ?? "")
+			.filter((tool) => !tools.has(tool)),
+	);
+	for (const tool of [...unknown].sort())
+		out.push(`vendored tool ${tool} has no pin`);
+	return out;
+}
+
+/**
+ * A root's vendored files as its dependency map lists them (`vendor/<path>`
+ * and digest, sorted), after each pinned binary is proven to carry its pin;
+ * a missing or unpinned binary, or a tool without a pin, throws.
+ */
+export function rootVendoredMap(
+	pins: [string, string][],
+	provided: ProvidedInput[],
+): { path: string; sha256: string }[] {
+	const findings = vendoredPinFindings(pins, provided);
+	if (findings.length > 0) throw new Error(findings.join("; "));
+	return provided
+		.map((p) => ({ path: `vendor/${p.name}`, sha256: p.sha256 }))
+		.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * The manifest's vendored files as a candidate is judged by: each pinned
+ * binary (`vendor/<path>`) takes its commit pin, every other vendored file
+ * keeps its declared digest. A pin the manifest does not declare throws.
+ */
+export function pinnedVendoredFiles(
+	files: DeclaredFile[],
+	pins: [string, string][],
+): DeclaredFile[] {
+	const vendored = files.filter((f) => f.role === "vendored");
+	const byName = new Map(
+		pins.map(([path, digest]) => [`vendor/${path}`, digest]),
+	);
+	for (const name of byName.keys())
+		if (!vendored.some((f) => f.name === name))
+			throw new Error(`the manifest declares no vendored ${name}`);
+	return vendored.map((f) => ({
+		...f,
+		sha256: byName.get(f.name) ?? f.sha256,
+	}));
+}
+
+/** The vendor pins at `commit` of the repository at `repo`, read from its objects. */
+export function commitVendorPins(
+	repo: string,
+	commit: string,
+): [string, string][] {
+	return pinnedVendorDigests({
+		vendors: baselineVendors((tool) => {
+			const r = spawnSync(
+				"git",
+				["-C", repo, "show", `${commit}:yen-terminal/.${tool}-baseline`],
+				{ encoding: "utf8" },
+			);
+			return r.status === 0 ? r.stdout : null;
+		}),
+	});
+}
+
+/** The digest a root record holds for the pins it was checked against. */
+export function vendoredPinsSha256(pins: [string, string][]): string {
+	return sha256(canonicalJson(Object.fromEntries(pins)));
 }
 
 /** A provided input: a name in the manifest's terms and the digest of its bytes. */

@@ -5,13 +5,15 @@
 //
 // Each row carries its proofs in `shown_by`, and this generator re-checks
 // every proof it can offline:
-//   - `line`: a line of a file at `app.commit` (git objects), of the generated
-//     mirror (whose file digest must equal its `source-files` row), or of the
-//     checkout, holds the quoted text; the mirror follows the overlays, so for
-//     a mirror file a later shipping change moved on, the overlay file at
-//     `app.commit` stands in when its digest is the row's;
-//   - `search`: a fixed-string search of the mirror's compiled Swift files
-//     finds exactly the listed lines;
+//   - `line`: a line of a file at `app.commit` (git objects), of the
+//     reference's generated tree, or of the checkout, holds the quoted text;
+//     a generated-tree (`mirror`) file is read from the reference replay
+//     (`lib/reference-replay.ts`) and must carry its `source-files` digest,
+//     never from the checkout's generated tree, which follows later patches;
+//     a `checkout` citation is about the current tree and reads it, and one
+//     under `yen-terminal/ghostty/` proves what a later patch made there;
+//   - `search`: a fixed-string search of the reference's compiled Swift
+//     files, in the replay, finds exactly the listed lines;
 //   - `rows`: a clause matches exactly `count` rows of a registered set;
 //   - `field`: a committed JSON file holds the value at the given keys.
 // A `command` proof records a command and its output that cannot run offline.
@@ -19,8 +21,8 @@
 // holds fails the generator. The rows record; no fix lands here.
 //
 // Usage: bun scripts/rebuild/72-baseline-defects.ts [--check]
-//   With the mirror absent, mirror proofs fail unless
-//   YEN_ALLOW_MISSING_VENDOR_TREE=1, which skips them and says so.
+//   Without the reference replay cache it fails and names the command that
+//   prepares it.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,18 +38,10 @@ import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
 import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { gitShow, REPO_ROOT } from "./lib/host";
-import {
-	type MirrorCauses,
-	type MirrorChange,
-	mirrorChangeCauses,
-	noteMirrorChange,
-	readMirror,
-	trackedReader,
-} from "./lib/reference-source";
+import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
-const MIRROR = "yen-terminal/ghostty";
 
 export type Proof =
 	| {
@@ -69,6 +63,8 @@ export type Proof =
 	| { kind: "command"; command: string; output: string };
 
 const APP_ICON = "macos/Sources/Features/Custom App Icon";
+/** The checkout's generated tree: a `checkout` citation under it proves a later patch, not 1.313. */
+const TREE = "yen-terminal/ghostty";
 const OVERLAY = "yen-terminal/overlays/macos/Sources";
 const SOUND = `${OVERLAY}/Helpers/NotificationSoundManager.swift`;
 const SMOKE = "scripts/native/01-macos-smoke.sh";
@@ -182,10 +178,14 @@ export const DEFECTS: Row[] = [
 				root: "mirror",
 				dir: "macos/Sources",
 				text: "AppIconUpdater",
-				matches: [
-					"macos/Sources/App/AppDelegate.swift:1349",
-					`${APP_ICON}/AppIcon.swift:90`,
-				],
+				matches: [`${APP_ICON}/AppIcon.swift:90`],
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 1349,
+				text: "await AppIconUpdater().update(icon: AppIcon(config: config))",
 			},
 		],
 		subject: "app",
@@ -722,8 +722,8 @@ export const DEFECTS: Row[] = [
 		shown_by: [
 			{
 				kind: "line",
-				root: "mirror",
-				path: "src/renderer/generic.zig",
+				root: "checkout",
+				path: `${TREE}/src/renderer/generic.zig`,
 				line: 2119,
 				text: "error decoding background image file",
 			},
@@ -1357,15 +1357,15 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
-				root: "mirror",
-				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				root: "checkout",
+				path: `${TREE}/macos/Sources/Features/Terminal/TerminalController.swift`,
 				line: 1049,
 				text: "let titleOverride: String?",
 			},
 			{
 				kind: "line",
-				root: "mirror",
-				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				root: "checkout",
+				path: `${TREE}/macos/Sources/Features/Terminal/TerminalController.swift`,
 				line: 1061,
 				text: "scheduleInitialPresentation {",
 			},
@@ -1421,8 +1421,8 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
-				root: "mirror",
-				path: "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+				root: "checkout",
+				path: `${TREE}/macos/Sources/Features/Terminal/BaseTerminalController.swift`,
 				line: 1270,
 				text: "closingUndo?.removeAllActions(withTarget: self)",
 			},
@@ -1485,8 +1485,8 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
-				root: "mirror",
-				path: "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+				root: "checkout",
+				path: `${TREE}/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift`,
 				line: 238,
 				text: "func handleQuitScriptCommand(_: NSScriptCommand)",
 			},
@@ -1590,15 +1590,13 @@ export const DEFECTS: Row[] = [
 ];
 
 export interface ProofContext {
+	/** The checkout: `checkout` citations, sets and committed records. */
 	root: string;
+	/** The reference replay's repository root: `mirror` citations. */
+	replay: string;
 	commit: string;
+	/** Each reference generated-tree file's `source-files` digest. */
 	sources: Map<string, string>;
-	allowMissingMirror: boolean;
-	skipped: number;
-	/** The tracked changes after `commit` that target a mirror path, checked against its text. */
-	causesFor: (path: string, file: string) => MirrorCauses;
-	/** Proofs over mirror files that moved on with a tracked cause; not re-read, not findings. */
-	changed: MirrorChange[];
 }
 
 function lineText(
@@ -1610,43 +1608,36 @@ function lineText(
 	return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
-/** A mirror file's reference text, its tracked causes, or unproven. */
-function mirrorRead(ctx: ProofContext, path: string) {
-	return readMirror(
-		ctx.root,
-		ctx.commit,
-		path,
-		ctx.sources.get(path),
-		ctx.causesFor,
-	);
+/** A reference generated-tree file's text from the replay, or null when it is not the inventory's bytes. */
+function mirrorText(ctx: ProofContext, path: string): string | null {
+	const digest = ctx.sources.get(path);
+	const bytes = digest ? replayBytes(ctx.replay, path, digest) : null;
+	return bytes ? bytes.toString("utf8") : null;
 }
 
-function mirrorAbsent(ctx: ProofContext): boolean {
-	return !existsSync(join(ctx.root, MIRROR));
+function notReplayed(path: string): string {
+	return `mirror file ${path} is missing from the reference replay or differs from the source inventory`;
 }
 
 function checkLine(
 	ctx: ProofContext,
 	proof: Extract<Proof, { kind: "line" }>,
 ): string | null {
-	let text: string | null;
 	if (proof.root === "mirror") {
-		const read = mirrorRead(ctx, proof.path);
-		if (read.state === "changed") {
-			noteMirrorChange(ctx.changed, {
-				kind: "line",
-				path: proof.path,
-				where: String(proof.line),
-				causes: read.causes,
-				reread: false,
-			});
-			return null;
-		}
-		if (read.state === "stale") return read.problems.join("; ");
-		text = read.state === "reference" ? read.text : null;
-	} else text = lineText(ctx, proof);
+		const text = mirrorText(ctx, proof.path);
+		if (text === null) return notReplayed(proof.path);
+		return lineHolds(text, proof);
+	}
+	const text = lineText(ctx, proof);
 	if (text === null)
 		return `${proof.root} file ${proof.path} is missing or differs from the reference`;
+	return lineHolds(text, proof);
+}
+
+function lineHolds(
+	text: string,
+	proof: Extract<Proof, { kind: "line" }>,
+): string | null {
 	const line = text.split("\n")[proof.line - 1] ?? "";
 	return line.includes(proof.text)
 		? null
@@ -1658,31 +1649,13 @@ function checkSearch(
 	proof: Extract<Proof, { kind: "search" }>,
 ): string | null {
 	const found: string[] = [];
-	const changed: MirrorChange[] = [];
 	for (const path of [...ctx.sources.keys()].sort()) {
 		if (!path.startsWith(`${proof.dir}/`) || !path.endsWith(".swift")) continue;
-		const read = mirrorRead(ctx, path);
-		if (read.state === "unproven")
-			return `mirror file ${path} is missing or differs from the reference`;
-		if (read.state === "stale") return read.problems.join("; ");
-		if (read.state === "changed") {
-			changed.push({
-				kind: "search",
-				path,
-				where: `search ${proof.dir} for ${proof.text}`,
-				causes: read.causes,
-				reread: false,
-			});
-			continue;
-		}
-		read.text.split("\n").forEach((line, index) => {
+		const text = mirrorText(ctx, path);
+		if (text === null) return notReplayed(path);
+		text.split("\n").forEach((line, index) => {
 			if (line.includes(proof.text)) found.push(`${path}:${index + 1}`);
 		});
-	}
-	// A search over a moved-on file cannot be re-read whole.
-	if (changed.length > 0) {
-		for (const change of changed) noteMirrorChange(ctx.changed, change);
-		return null;
 	}
 	const want = [...proof.matches].sort().join(", ");
 	return found.join(", ") === want
@@ -1732,19 +1705,8 @@ function checkField(
 		: `${proof.path} ${proof.keys.join(".")} is ${JSON.stringify(value)}, not ${JSON.stringify(proof.equals)}`;
 }
 
-function usesMirror(proof: Proof): boolean {
-	return (
-		(proof.kind === "line" || proof.kind === "search") &&
-		proof.root === "mirror"
-	);
-}
-
 /** One proof's problem, or null when it holds. */
 export function checkProof(ctx: ProofContext, proof: Proof): string | null {
-	if (usesMirror(proof) && mirrorAbsent(ctx) && ctx.allowMissingMirror) {
-		ctx.skipped++;
-		return null;
-	}
 	switch (proof.kind) {
 		case "line":
 			return checkLine(ctx, proof);
@@ -1833,7 +1795,6 @@ function countBy(rows: Row[], field: string): Record<string, number> {
 export function defectOutput(
 	commit: string,
 	rows: Row[],
-	changed: MirrorChange[],
 ): { rowsText: string; recordText: string } {
 	const rowsText = canonicalJsonl(rows);
 	const record = {
@@ -1842,10 +1803,8 @@ export function defectOutput(
 			by_action: countBy(rows, "action"),
 			by_evidence: countBy(rows, "evidence"),
 			by_subject: countBy(rows, "subject"),
-			mirror_changed: changed.length,
 			rows: rows.length,
 		},
-		mirror_changed: changed,
 		set_digest: sha256(rowsText),
 	};
 	return { rowsText, recordText: canonicalJson(record) };
@@ -1860,22 +1819,12 @@ export function proofContext(root: string): ProofContext {
 		if (row.root === "mirror" && !linkOrRemoved)
 			sources.set(String(row.path), String(row.sha256));
 	}
-	const commit = appCommit(root);
-	const tracked = trackedReader(commit);
-	const causes = new Map<string, MirrorCauses>();
+	// A citation of the reference's generated tree reads the replay; without it the context fails.
 	return {
 		root,
-		commit,
+		replay: referenceReplayRoot(root),
+		commit: appCommit(root),
 		sources,
-		allowMissingMirror: process.env.YEN_ALLOW_MISSING_VENDOR_TREE === "1",
-		skipped: 0,
-		causesFor: (path, file) => {
-			const key = `${path}\0${file}`;
-			const found = causes.get(key) ?? mirrorChangeCauses(path, file, tracked);
-			causes.set(key, found);
-			return found;
-		},
-		changed: [],
 	};
 }
 
@@ -1891,7 +1840,7 @@ function main(): void {
 	const findings = defectFindings(ctx, DEFECTS, knownIds(REPO_ROOT, prereqIds));
 	for (const finding of findings)
 		console.error(`FAIL ${finding.where}: ${finding.problem}`);
-	const output = defectOutput(ctx.commit, DEFECTS, ctx.changed);
+	const output = defectOutput(ctx.commit, DEFECTS);
 	const stale = writeOrCheck(
 		REPO_ROOT,
 		[
@@ -1900,7 +1849,7 @@ function main(): void {
 		],
 		check,
 	);
-	const receipt = `rows=${DEFECTS.length} proofs=${DEFECTS.reduce((n, row) => n + (row.shown_by as Proof[]).length, 0)} mirror_skipped=${ctx.skipped} mirror_changed=${ctx.changed.length} findings=${findings.length}`;
+	const receipt = `rows=${DEFECTS.length} proofs=${DEFECTS.reduce((n, row) => n + (row.shown_by as Proof[]).length, 0)} findings=${findings.length}`;
 	if (findings.length > 0 || (check && stale > 0)) {
 		console.error(`FAIL|baseline-defects|${receipt} stale=${stale}`);
 		process.exit(1);

@@ -87,6 +87,52 @@ export function mapDifferences(
 	);
 }
 
+/** A pinned vendored binary's copy in the root, as the audit records it. */
+export interface PinnedCopy {
+	/** The bundle path the copy ships at. */
+	path: string;
+	sha256: string;
+	uuids: unknown;
+}
+
+/**
+ * The reference map as a candidate is judged by: the value of each vendored
+ * path follows the pins of the commit the candidate built (`pins`, from
+ * `pinnedVendorDigests`) instead of the reference release's. The vendored row
+ * takes the pin as its digest; the bundle's Mach-O row takes the UUIDs of the
+ * pinned copy the audit recorded, only when that copy's digest is the pin. A
+ * row or copy that is missing, or a copy with another digest, is a finding
+ * and leaves the reference value. Every other row is unchanged.
+ */
+export function pinnedReferenceMap(
+	reference: Row[],
+	pins: [string, string][],
+	copies: PinnedCopy[],
+): { rows: Row[]; findings: string[] } {
+	const rows = reference.map((r) => ({ ...r }));
+	const findings: string[] = [];
+	const row = (kind: string, subject: string) =>
+		rows.find((r) => r.kind === kind && r.subject === subject);
+	for (const [path, pin] of pins) {
+		const file = row("vendored", `vendor/${path}`);
+		if (file) file.sha256 = pin;
+		else findings.push(`the reference map has no vendor/${path}`);
+		const bundlePath = `Contents/Resources/bin/${path.split("/").pop()}`;
+		const binary = row("macho", bundlePath);
+		const copy = copies.find((c) => c.path === bundlePath);
+		if (!binary)
+			findings.push(`the reference map has no Mach-O row for ${bundlePath}`);
+		else if (!copy)
+			findings.push(`the audit records no pinned copy of ${bundlePath}`);
+		else if (copy.sha256 !== pin)
+			findings.push(
+				`the recorded copy of ${bundlePath} has digest ${copy.sha256}; the commit pins ${pin}`,
+			);
+		else binary.uuids = copy.uuids;
+	}
+	return { rows, findings };
+}
+
 function matches(c: MapCause, d: MapDifference): boolean {
 	return (
 		c.group === d.group &&
@@ -162,6 +208,8 @@ export function clmRows(
 export interface CandidateRecord {
 	commit: string;
 	host_inputs: HostInputs;
+	/** `vendoredPinsSha256` of the pins the vendored folder was checked against: the commit's baseline files. */
+	vendored_pins_sha256?: string;
 	steps: { step: string; marker: string }[];
 	bundle: { files: number; manifest_sha256: string; yen_commit: string };
 	engine: {
@@ -319,8 +367,13 @@ export function rootFindings(
 	r: CandidateRecord,
 	current: HostInputs,
 	decl: EngineDecl,
+	pins: string,
 ): string[] {
 	const out = [...commitFindings(r)];
+	if (r.vendored_pins_sha256 !== pins)
+		out.push(
+			"the root's vendored files were checked against other pins than its commit's baselines",
+		);
 	if (
 		r.host_inputs.sha256 !== current.sha256 ||
 		r.host_inputs.files !== current.files
@@ -344,9 +397,11 @@ export function recordFindings(input: {
 	controls: CandidateControls;
 	current: HostInputs;
 	decl: EngineDecl;
+	/** `vendoredPinsSha256` of the record's commit's baseline pins. */
+	pins: string;
 }): string[] {
-	const { record: r, audit, controls, current, decl } = input;
-	const out = rootFindings(r, current, decl);
+	const { record: r, audit, controls, current, decl, pins } = input;
+	const out = rootFindings(r, current, decl, pins);
 	if (audit.findings.length > 0) out.push("the audit holds findings");
 	if (audit.bundle_paths !== r.bundle.files)
 		out.push("the audit read another bundle than the receipt");
@@ -361,7 +416,7 @@ export const MAP_CAUSES: MapCause[] = [
 		subject: "Contents/MacOS/yen",
 		field: "uuids",
 		cause:
-			"The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the five overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add.",
+			"The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add, and links the engine library that yen-app/engine.json pins, rebuilt with the embedded-cursor and background-image-decode patches.",
 	},
 	{
 		group: "macho",
@@ -375,6 +430,6 @@ export const MAP_CAUSES: MapCause[] = [
 		group: "zig.zmx",
 		field: "only-reference",
 		cause:
-			"The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest the declared inputs pin, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
+			"The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest its commit's yen-terminal/.zmx-baseline pins, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
 	},
 ];

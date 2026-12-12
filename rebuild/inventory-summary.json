@@ -106,30 +106,30 @@
 		},
 		"INV-engine-build-graph": {
 			"by_origin": {
-				"inherited": 24,
+				"inherited": 27,
 				"none": 4,
 				"patched": 37,
 				"yen-owned": 1
 			},
 			"by_set": {
 				"change-inputs": 4,
-				"source-dependencies": 2,
+				"source-dependencies": 5,
 				"source-files": 60
 			},
-			"members": 66
+			"members": 69
 		},
 		"INV-engine-cli": {
 			"by_origin": {
-				"inherited": 7,
+				"inherited": 10,
 				"none": 2,
 				"patched": 29
 			},
 			"by_set": {
 				"change-inputs": 2,
-				"source-dependencies": 3,
+				"source-dependencies": 6,
 				"source-files": 33
 			},
-			"members": 38
+			"members": 41
 		},
 		"INV-engine-config": {
 			"by_origin": {
@@ -337,16 +337,16 @@
 		"INV-macos-terminal-windows": {
 			"by_origin": {
 				"inherited": 6,
-				"none": 59,
+				"none": 58,
 				"patched": 31,
 				"yen-owned": 29
 			},
 			"by_set": {
 				"bundle-paths": 6,
-				"change-inputs": 59,
+				"change-inputs": 58,
 				"source-files": 60
 			},
-			"members": 125
+			"members": 124
 		},
 		"INV-macos-token-usage": {
 			"by_origin": {
@@ -628,16 +628,16 @@
 		},
 		"INV-renderer-font": {
 			"by_origin": {
-				"inherited": 190,
-				"none": 3,
-				"patched": 25
+				"inherited": 191,
+				"none": 2,
+				"patched": 24
 			},
 			"by_set": {
-				"change-inputs": 3,
+				"change-inputs": 2,
 				"source-dependencies": 11,
 				"source-files": 204
 			},
-			"members": 218
+			"members": 217
 		},
 		"INV-shell-integration": {
 			"by_origin": {
@@ -750,9 +750,9 @@
 			"replace": 4,
 			"retire": 21
 		},
-		"rows": 3049,
+		"rows": 3053,
 		"rows_by_disposition": {
-			"keep": 2297,
+			"keep": 2301,
 			"replace": 367,
 			"retire": 385
 		},
@@ -760,8 +760,8 @@
 			"bundle-entitlements": 8,
 			"bundle-info-plist": 54,
 			"bundle-paths": 484,
-			"change-inputs": 777,
-			"source-dependencies": 24,
+			"change-inputs": 775,
+			"source-dependencies": 30,
 			"source-files": 1702
 		}
 	}

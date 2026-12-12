@@ -9,7 +9,8 @@
 //     with no ISO row or a profile that names an unknown UPS row;
 //   - fails on an empty cell, an override without a named override or a
 //     citation, and a not-isolated or unverified cell without a reason;
-//   - re-checks every citation (a line at `app.commit`, in the mirror or in
+//   - re-checks every citation (a line at `app.commit`, in the reference's
+//     generated tree, read from the reference replay as 72 reads it, or in
 //     the checkout; a field of a committed record; a recorded command);
 //   - fails when a shared-Mac hash root is missing from the operator-state
 //     hash list (`lib/operator-state.ts`), and when a plan class has no row;
@@ -17,8 +18,8 @@
 //     that make each host unsafe, and the overrides a harness must set.
 //
 // Usage: bun scripts/rebuild/14-state-isolation.ts [--check]
-//   With the mirror absent, mirror citations fail unless
-//   YEN_ALLOW_MISSING_VENDOR_TREE=1, which skips them and says so.
+//   Without the reference replay cache it fails and names the command that
+//   prepares it.
 
 import {
 	canonicalJson,
@@ -622,7 +623,6 @@ function record(
 			by_evidence: countBy(rows, "evidence"),
 			by_row_kind: countBy(rows, "row_kind"),
 			cells: countCells(rows),
-			mirror_changed: data.ctx.changed.length,
 			rows: rows.length,
 		},
 		guest_baseline: GUEST_BASELINE,
@@ -630,7 +630,6 @@ function record(
 		harness,
 		hash_list: hashList(rows, data.operatorRoots),
 		hash_skipped: hashSkipped(rows),
-		mirror_changed: data.ctx.changed,
 		no_host_isolates: noHost,
 		operator_roots: data.operatorRoots,
 		plan_classes: planClasses(rows, findings),
@@ -706,7 +705,7 @@ function main(): void {
 		check,
 	);
 	const kinds = countBy(result.rows, "row_kind");
-	const receipt = `rows=${result.rows.length} ups=${kinds.ups ?? 0} classes=${kinds.class ?? 0} rules=${kinds.rule ?? 0} cites=${result.cites} mirror_skipped=${data.ctx.skipped} mirror_changed=${data.ctx.changed.length} findings=${result.findings.length}`;
+	const receipt = `rows=${result.rows.length} ups=${kinds.ups ?? 0} classes=${kinds.class ?? 0} rules=${kinds.rule ?? 0} cites=${result.cites} findings=${result.findings.length}`;
 	if (result.findings.length > 0 || (check && stale > 0)) {
 		console.error(`FAIL|state-isolation|${receipt} stale=${stale}`);
 		process.exit(1);

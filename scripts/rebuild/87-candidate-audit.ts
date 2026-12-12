@@ -10,6 +10,9 @@
 // release's link map; every bundle path in its resource list or an engine
 // theme that `yen-app/engine-share.json` declares; no output older than its inputs; no compiled source outside the admission plan; and every
 // engine header copy a byte copy of the engine's `include/` file.
+// A vendored binary's UUIDs are judged against the root's input copy, whose
+// digest must be the pin of the commit the root built; every other prebuilt
+// copy against the release link map (`lib/build-maps.ts` candidateLinkMap).
 //
 // Usage:
 //   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> [--other <root>]
@@ -33,7 +36,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson, type Row } from "../lib/rebuild-data";
+import { canonicalJson, type Row, sha256 } from "../lib/rebuild-data";
 import { lastOrder, loadPlan } from "./53-tracked-host";
 import { buildEnv, toolsFolder, xcodebuildArgs } from "./54-tracked-build";
 import { unregisterUnder } from "./lib/app-registration";
@@ -56,6 +59,7 @@ import {
 	zigInputFindings,
 } from "./lib/build-audit";
 import {
+	candidateLinkMap,
 	declaredLinkMap,
 	declaredResources,
 	engineArchive,
@@ -64,7 +68,14 @@ import {
 	swiftPins,
 	zigPackages,
 } from "./lib/build-maps";
-import { DECLARED_INPUTS, type DeclaredInputs } from "./lib/build-root";
+import {
+	commitVendorPins,
+	DECLARED_INPUTS,
+	type DeclaredInputs,
+	digestTree,
+	rootVendoredMap,
+	vendoredPinsSha256,
+} from "./lib/build-root";
 import { guardedStep } from "./lib/build-steps";
 import { addedThemes } from "./lib/bundled-themes";
 import {
@@ -141,13 +152,48 @@ interface Audit {
 	record: Row;
 }
 
+/** The vendored folder of the fetched source, where 86 places the inputs it checked. */
+const VENDOR_DIR = "yen-terminal/customizations/vendor";
+
+/**
+ * The vendor pins of the commit the root built, read from git objects; the
+ * root's record must name the same pins, or the audit stops.
+ */
+function rootVendorPins(root: string): [string, string][] {
+	const record = JSON.parse(readFileSync(join(root, "root.json"), "utf8")) as {
+		commit?: string;
+		vendored_pins_sha256?: string;
+	};
+	if (!record.commit) throw new Error("the root's record names no commit");
+	const pins = commitVendorPins(REPO_ROOT, record.commit);
+	if (record.vendored_pins_sha256 !== vendoredPinsSha256(pins))
+		throw new Error(
+			"the root's record names other vendored pins than its commit's baselines",
+		);
+	return pins;
+}
+
+/** The root's input copy of a vendored binary (path under the vendor folder), or null. */
+function vendoredCopy(root: string, path: string) {
+	const dir = join(root, "src", VENDOR_DIR);
+	if (!existsSync(join(dir, path))) return null;
+	return {
+		sha256: sha256(readFileSync(join(dir, path))),
+		uuids: machoFacts(dir, path).uuids,
+	};
+}
+
 function checksOf(
 	root: string,
 	files: string[],
 	links: string[],
 	description: string,
 	scope: Scope,
-): { findings: AuditFinding[]; machos: ReturnType<typeof machoFacts>[] } {
+): {
+	findings: AuditFinding[];
+	machos: ReturnType<typeof machoFacts>[];
+	vendored: ReturnType<typeof candidateLinkMap>;
+} {
 	const bundle = join(root, HOST_BUNDLE);
 	const paths = bundlePaths(bundle);
 	const machos = machoFiles(bundle, paths).map((p) => machoFacts(bundle, p));
@@ -165,8 +211,14 @@ function checksOf(
 		...addedThemes(REPO_ROOT, released).map((t) => t.path),
 	];
 	const plan = loadPlan(join(root, "src"));
+	const vendored = candidateLinkMap(
+		declaredLinkMap(artifact),
+		rootVendorPins(root),
+		(path) => vendoredCopy(root, path),
+	);
 	return {
 		machos,
+		vendored,
 		findings: [
 			...symlinkFindings(root, links),
 			...foreignHeaderFindings(root, files, ENGINE_TREE),
@@ -176,7 +228,8 @@ function checksOf(
 				userCache: scope.userCache,
 			}),
 			...zigInputFindings(root, files, scope.zig),
-			...linkMapFindings(machos, declaredLinkMap(artifact)),
+			...vendored.findings,
+			...linkMapFindings(machos, vendored.declared),
 			...resourceFindings(paths, resources),
 			...staleProductFindings(root, description),
 			...planSourceFindings(
@@ -201,7 +254,13 @@ function runAudit(root: string, scope: Scope): Audit {
 	const description = buildDescriptions(root, files)[0];
 	if (!description)
 		throw new Error("the root holds no Xcode build description");
-	const { findings, machos } = checksOf(root, files, links, description, scope);
+	const { findings, machos, vendored } = checksOf(
+		root,
+		files,
+		links,
+		description,
+		scope,
+	);
 	findings.unshift(...abs.findings);
 	const pathChecks = pathCheckCounts(root, description, files);
 	for (const k of [
@@ -231,6 +290,7 @@ function runAudit(root: string, scope: Scope): Audit {
 			reasons: reasonsOf(findings),
 			scanned: abs.scanned,
 			dependency_map: dependencyMap(root),
+			vendored_copies: vendored.accepted,
 			engine_archive: engineArchive(root, description),
 		},
 	};
@@ -251,9 +311,11 @@ function dependencyMap(root: string): Row {
 			commit: manifest.engine.commit,
 		},
 		swift_packages: swiftPins(join(root, RESOLVED)),
-		vendored: manifest.files
-			.filter((f) => f.role === "vendored")
-			.map((f) => ({ path: f.name, sha256: f.sha256 })),
+		// What the root shipped, proven against its commit's pins; not the manifest's reference pins.
+		vendored: rootVendoredMap(
+			rootVendorPins(root),
+			digestTree(join(root, "src", VENDOR_DIR)),
+		),
 		zig_packages_engine: zigPackages(join(root, ENGINE_TREE)),
 	};
 }

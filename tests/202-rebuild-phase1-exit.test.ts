@@ -41,10 +41,9 @@ import {
 	readPrereqData,
 } from "../scripts/rebuild/73-manual-prerequisites";
 import {
-	mirrorChangeCauses,
-	type TrackedReader,
-	trackedReader,
-} from "../scripts/rebuild/lib/reference-source";
+	REPLAY_CACHE_ENV,
+	REPLAY_PREPARE,
+} from "../scripts/rebuild/lib/reference-replay";
 
 // The Phase 1 exit of the rebuild plan (_docs/todos.md, "Build YEN directly
 // on libghostty") reconciles every source and feature with a matrix row and
@@ -96,8 +95,7 @@ describe("committed exit sets regenerate from their generators", () => {
 		const ctx = proofContext(root);
 		const findings = defectFindings(ctx, DEFECTS, knownIds(root));
 		expect(findings).toEqual([]);
-		// The record lists the proofs the checks did not re-read, so it follows them.
-		const output = defectOutput(reconData.commit, DEFECTS, ctx.changed);
+		const output = defectOutput(reconData.commit, DEFECTS);
 		expect(output.rowsText).toBe(committed(BDF_ROWS));
 		expect(output.recordText).toBe(committed(BDF_RECORD));
 		expect(digestOf(BDF_RECORD)).toBe(sha256(committed(BDF_ROWS)));
@@ -322,323 +320,76 @@ describe("baseline defects", () => {
 		);
 	});
 
-	test("a mirror file a later shipping change moved on is read at the reference commit", () => {
-		// The generated mirror follows the overlays, so a shipping fix after the
-		// reference changes its copy. The reference's bytes are then the overlay
-		// file at the app commit, accepted only by the recorded digest.
-		const path =
-			"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift";
-		const real = proofContext(root);
-		const digest = real.sources.get(path);
-		if (!digest) throw new Error("the source inventory lost the file");
-		const dir = mkdtempSync(join(tmpdir(), "yen-202-mirror-"));
-		try {
-			const file = join(dir, "yen-terminal/ghostty", path);
-			mkdirSync(dirname(file), { recursive: true });
-			writeFileSync(file, "// a later shipping change\n");
-			const ctx = {
-				...real,
-				root: dir,
-				sources: new Map([[path, digest]]),
-				allowMissingMirror: false,
-			};
-			const proof = {
-				kind: "line",
-				root: "mirror",
-				path,
-				line: 70,
-				text: 'gitExecutableURL = URL(fileURLWithPath: "/usr/bin/git")',
-			} as Parameters<typeof checkProof>[1];
-			expect(checkProof(ctx, proof)).toBeNull();
-			// The digest decides: another recorded digest refuses the same bytes.
-			expect(
-				checkProof(
-					{ ...ctx, sources: new Map([[path, sha256("other bytes")]]) },
-					proof,
-				),
-			).toContain("is missing or differs from the reference");
-			// A file absent from the mirror is not replaced.
-			rmSync(file);
-			expect(checkProof(ctx, proof)).toContain(
-				"is missing or differs from the reference",
+	describe("a mirror citation is read from the reference replay", () => {
+		// A baseline defect is a fact about 1.313, so a citation of the generated
+		// tree is proven on the replay of the reference tree at app.commit, by the
+		// source-files digest. The checkout's live generated tree, which follows
+		// later patches, is never read for it.
+		const generic = "src/renderer/generic.zig";
+		const cited = () => {
+			const proof = DEFECTS.flatMap(
+				(d) => d.shown_by as Parameters<typeof checkProof>[1][],
+			).find(
+				(p) => p.kind === "line" && p.root === "mirror" && p.path === generic,
 			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
+			if (!proof) throw new Error("no defect cites the renderer");
+			return proof;
+		};
 
-	describe("a mirror file that differs from the reference", () => {
-		// A proof about the reference release stays true for the bytes it
-		// recorded. The generated mirror may move on only through tracked data:
-		// a patch-plan entry or an overlay file that targets that file and
-		// changed after app.commit. Anything else is a stale or dirty mirror.
-		const path = "macos/Sources/YEN/Ghostty.App.swift";
-		const reference = "let reference = true\n";
-		const proof = {
-			kind: "line",
-			root: "mirror",
-			path,
-			line: 1,
-			text: "let reference = true",
-		} as Parameters<typeof checkProof>[1];
-
-		function withMirror(
-			bytes: string,
-			causes: Record<string, string[]>,
-			run: (ctx: ReturnType<typeof proofContext>) => void,
-		): void {
-			const dir = mkdtempSync(join(tmpdir(), "yen-202-changed-"));
+		test("a live tree that differs in a cited file does not change the result", () => {
+			const ctx = proofContext(root);
+			expect(checkProof(ctx, cited())).toBeNull();
+			// The live tree holds the background-image patch, so its copy is not the reference's.
+			const dir = mkdtempSync(join(tmpdir(), "yen-202-live-"));
 			try {
-				const file = join(dir, "yen-terminal/ghostty", path);
+				const file = join(dir, "yen-terminal/ghostty", generic);
 				mkdirSync(dirname(file), { recursive: true });
-				writeFileSync(file, bytes);
-				run({
-					...proofContext(root),
-					root: dir,
-					sources: new Map([[path, sha256(reference)]]),
-					allowMissingMirror: false,
-					causesFor: (p: string) => ({ causes: causes[p] ?? [], problems: [] }),
-					changed: [],
-				});
+				writeFileSync(file, "// a later patch\n");
+				expect(checkProof({ ...ctx, root: dir }, cited())).toBeNull();
 			} finally {
 				rmSync(dir, { recursive: true, force: true });
 			}
-		}
-
-		test("is a finding when no tracked change targets it", () => {
-			withMirror("// a hand edit\n", {}, (ctx) => {
-				expect(checkProof(ctx, proof)).toContain(
-					"is missing or differs from the reference",
-				);
-				expect(ctx.changed).toEqual([]);
-			});
-		});
-
-		test("is a finding when the only tracked change targets another file", () => {
-			withMirror(
-				"// a hand edit\n",
-				{ "src/apprt/embedded.zig": ["patch:ghostty-embedded-cursor-mods"] },
-				(ctx) => {
-					expect(checkProof(ctx, proof)).toContain(
-						"is missing or differs from the reference",
-					);
-					expect(ctx.changed).toEqual([]);
-				},
-			);
-		});
-
-		test("is counted as changed, not proven, when a tracked change targets it", () => {
-			withMirror(
-				"// the current overlays\n",
-				{ [path]: ["patch:ghostty-app-osc8-terminal-browser-link-routing"] },
-				(ctx) => {
-					expect(checkProof(ctx, proof)).toBeNull();
-					expect(ctx.changed).toEqual([
-						{
-							causes: ["patch:ghostty-app-osc8-terminal-browser-link-routing"],
-							kind: "line",
-							path,
-							reread: false,
-							where: "1",
-						},
-					]);
-				},
-			);
-		});
-
-		test("equal to the reference is still read line by line, whatever the causes", () => {
-			withMirror(
-				reference,
-				{ [path]: ["patch:ghostty-app-osc8-terminal-browser-link-routing"] },
-				(ctx) => {
-					expect(checkProof(ctx, proof)).toBeNull();
-					expect(
-						checkProof(ctx, {
-							...proof,
-							text: "let reference = false",
-						} as typeof proof),
-					).toContain(`${path}:1 does not hold`);
-					expect(ctx.changed).toEqual([]);
-				},
-			);
-		});
-
-		test("the tracked causes are the plan entries and new overlays that target the file and changed after app.commit", () => {
-			const tracked = trackedReader(proofContext(root).commit);
-			const mirror = (p: string) =>
-				readFileSync(join(root, "yen-terminal/ghostty", p), "utf8");
-			expect(mirrorChangeCauses(path, mirror(path), tracked)).toEqual({
-				causes: ["patch:ghostty-app-osc8-terminal-browser-link-routing"],
-				problems: [],
-			});
-			const zig = "src/apprt/embedded.zig";
-			expect(mirrorChangeCauses(zig, mirror(zig), tracked)).toEqual({
-				causes: ["patch:ghostty-embedded-cursor-mods"],
-				problems: [],
-			});
-			// A file no tracked change after app.commit targets has no cause.
-			const exec = "src/termio/Exec.zig";
-			expect(mirrorChangeCauses(exec, mirror(exec), tracked).causes).toEqual(
+			expect(defectFindings(ctx, DEFECTS, knownIds(root, prereqIds))).toEqual(
 				[],
 			);
 		});
-	});
 
-	describe("a tracked cause counts only for its current version in the mirror", () => {
-		const commit = proofContext(root).commit;
-		const tracked = trackedReader(commit);
-		const mirror = (p: string) =>
-			readFileSync(join(root, "yen-terminal/ghostty", p), "utf8");
-		const patches = "scripts/lib/patches";
+		test("a citation whose text is not in the replay is a finding", () => {
+			const proof = { ...cited(), text: "not in the reference renderer" };
+			expect(checkProof(proofContext(root), proof)).toContain("does not hold");
+		});
 
-		function check(path: string, bytes: string, line = 1) {
-			const dir = mkdtempSync(join(tmpdir(), "yen-202-cause-"));
+		test("a replay file that is not the inventory's bytes is a finding", () => {
+			const ctx = proofContext(root);
+			const sources = new Map(ctx.sources);
+			sources.set(generic, sha256("other bytes"));
+			expect(checkProof({ ...ctx, sources }, cited())).toBe(
+				`mirror file ${generic} is missing from the reference replay or differs from the source inventory`,
+			);
+			const empty = mkdtempSync(join(tmpdir(), "yen-202-replay-"));
 			try {
-				const file = join(dir, "yen-terminal/ghostty", path);
-				mkdirSync(dirname(file), { recursive: true });
-				writeFileSync(file, bytes);
-				const ctx = { ...proofContext(root), root: dir };
-				const proof = {
-					kind: "line",
-					root: "mirror",
-					path,
-					line,
-					text: "x",
-				} as Parameters<typeof checkProof>[1];
-				return { problem: checkProof(ctx, proof), changed: ctx.changed };
+				expect(checkProof({ ...ctx, replay: empty }, cited())).toBe(
+					`mirror file ${generic} is missing from the reference replay or differs from the source inventory`,
+				);
 			} finally {
-				rmSync(dir, { recursive: true, force: true });
+				rmSync(empty, { recursive: true, force: true });
 			}
-		}
-
-		test("a mirror holding the payload from before a changed entry is a finding", () => {
-			// The stale mirror case: the entry changed after app.commit and the
-			// in-place overlay run skipped it, so the file keeps the older block.
-			const path =
-				"macos/Sources/Features/Terminal/BaseTerminalController.swift";
-			const current = tracked.current(
-				`${patches}/persistent-session-window-close.new`,
-			) as string;
-			const older = tracked.reference(
-				`${patches}/persistent-session-window-close.new`,
-			) as string;
-			expect(older).not.toBe(current);
-			const fresh = mirror(path);
-			expect(fresh).toContain(current);
-			const stale = fresh.replace(current, older);
-			const result = check(path, `${stale}// moved on\n`);
-			expect(result.problem).toContain(
-				"holds another version of patch:persistent-session-window-close than the checkout's: it lacks the entry's current patched text; rebuild the mirror from the pinned engine",
-			);
-			expect(result.changed).toEqual([]);
 		});
 
-		test("the same file with the current payload is counted as changed", () => {
-			const path =
-				"macos/Sources/Features/Terminal/BaseTerminalController.swift";
-			const result = check(path, `${mirror(path)}// moved on\n`);
-			expect(result.problem).toBeNull();
-			expect(result.changed.map((c) => c.causes)).toEqual([
-				["patch:persistent-session-window-close"],
-			]);
-		});
-
-		test("a removed entry whose patched text is still in the mirror is a finding", () => {
-			const path = "macos/Sources/YEN/Ghostty.Config.swift";
-			const removed = tracked.reference(
-				`${patches}/undo-timeout-default.new`,
-			) as string;
-			expect(tracked.current(`${patches}/undo-timeout-default.new`)).toBeNull();
-			const without = check(path, `${mirror(path)}// moved on\n`);
-			expect(without.problem).toBeNull();
-			expect(without.changed.map((c) => c.causes)).toEqual([
-				["patch:undo-timeout-default-preservation"],
-			]);
-			const kept = check(path, `${mirror(path)}${removed}`);
-			expect(kept.problem).toContain(
-				"holds another version of patch:undo-timeout-default-preservation than the checkout's: it still holds the removed entry's patched text",
-			);
-		});
-
-		function fake(
-			now: Record<string, string>,
-			then: Record<string, string>,
-		): TrackedReader {
-			return {
-				current: (p) => now[p] ?? null,
-				reference: (p) => then[p] ?? null,
-			};
-		}
-		const plan = "scripts/lib/overlay-patch-plan.json";
-
-		test("a new overlay counts only when the mirror file equals it", () => {
-			const reader = fake(
-				{ [plan]: "{}", "yen-terminal/overlays/a/b.swift": "overlay\n" },
-				{ [plan]: "{}" },
-			);
-			expect(mirrorChangeCauses("a/b.swift", "overlay\n", reader)).toEqual({
-				causes: ["overlay:yen-terminal/overlays/a/b.swift"],
-				problems: [],
-			});
-			expect(
-				mirrorChangeCauses("a/b.swift", "an older copy\n", reader).problems,
-			).toEqual([
-				"mirror file a/b.swift holds another version of overlay:yen-terminal/overlays/a/b.swift than the checkout's: its bytes differ from the overlay file; rebuild the mirror from the pinned engine",
-			]);
-		});
-
-		test("a cause on another file, or one whose form cannot be checked, does not count", () => {
-			const entry = (args: string[], target = "ghostty/a/b.swift") =>
-				JSON.stringify({ k: { target, arguments: args } });
-			const other = fake(
-				{
-					[plan]: entry(
-						["--mode", "exact", "--old-block", "o", "--new-block", "n"],
-						"ghostty/a/c.swift",
-					),
-				},
-				{ [plan]: "{}" },
-			);
-			expect(mirrorChangeCauses("a/b.swift", "n\n", other).causes).toEqual([]);
-			const empty = fake(
-				{
-					[plan]: entry([
-						"--mode",
-						"exact",
-						"--old-block",
-						"o",
-						"--new-block",
-						"",
-					]),
-				},
-				{ [plan]: "{}" },
-			);
-			expect(mirrorChangeCauses("a/b.swift", "n\n", empty).problems).toEqual([
-				"mirror file a/b.swift holds another version of patch:k than the checkout's: the current entry cannot be checked, because its new block is empty; rebuild the mirror from the pinned engine",
-			]);
-			const near = fake(
-				{
-					[plan]: entry([
-						"--mode",
-						"proximity",
-						"--proximity-anchor",
-						"anchor",
-						"--proximity-window",
-						"1",
-						"--proximity-old",
-						"old",
-						"--proximity-new",
-						"new",
-					]),
-				},
-				{ [plan]: "{}" },
-			);
-			expect(
-				mirrorChangeCauses("a/b.swift", "anchor\nnew\n", near).problems,
-			).toEqual([]);
-			expect(
-				mirrorChangeCauses("a/b.swift", "anchor\n\n\nnew\n", near).problems,
-			).toHaveLength(1);
+		test("without the replay the check fails and names the command that prepares it", () => {
+			const saved = process.env[REPLAY_CACHE_ENV];
+			const cache = mkdtempSync(join(tmpdir(), "yen-202-cache-"));
+			process.env[REPLAY_CACHE_ENV] = cache;
+			try {
+				expect(() => proofContext(root)).toThrow(
+					"reference replay unavailable",
+				);
+				expect(() => proofContext(root)).toThrow(REPLAY_PREPARE);
+			} finally {
+				if (saved === undefined) delete process.env[REPLAY_CACHE_ENV];
+				else process.env[REPLAY_CACHE_ENV] = saved;
+				rmSync(cache, { recursive: true, force: true });
+			}
 		});
 	});
 

@@ -24,6 +24,10 @@ import {
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import {
+	pinnedVendorDigests,
+	vendoredPinsSha256,
+} from "../scripts/rebuild/lib/build-root";
+import {
 	engineAdmission,
 	type LibraryStructure,
 	libraryStructure,
@@ -718,9 +722,11 @@ describe("map comparison", () => {
 describe("record judge", () => {
 	const COMMIT = "40cc147a".padEnd(40, "0");
 	const inputs = { files: 900, sha256: "sha256:abc" };
+	const PINS = "p".repeat(64);
 	const record = (): CandidateRecord => ({
 		commit: COMMIT,
 		host_inputs: { ...inputs },
+		vendored_pins_sha256: PINS,
 		steps: [{ step: "source", marker: `HEAD=${COMMIT}` }],
 		bundle: {
 			files: 484,
@@ -758,10 +764,53 @@ describe("record judge", () => {
 		c = controls(),
 		current = inputs,
 		audit = { findings: [] as unknown[], bundle_paths: 484 },
-	) => recordFindings({ record: r, audit, controls: c, current, decl: DECL });
+	) =>
+		recordFindings({
+			record: r,
+			audit,
+			controls: c,
+			current,
+			decl: DECL,
+			pins: PINS,
+		});
 
 	test("a consistent record passes", () => {
 		expect(judge()).toEqual([]);
+	});
+
+	test("a root checked against other vendored pins than its commit's baselines fails", () => {
+		const r = record();
+		r.vendored_pins_sha256 = "o".repeat(64);
+		expect(judge(r)).toEqual([
+			"the root's vendored files were checked against other pins than its commit's baselines",
+		]);
+		const { vendored_pins_sha256: _gone, ...bare } = record();
+		expect(judge(bare as CandidateRecord)).toEqual([
+			"the root's vendored files were checked against other pins than its commit's baselines",
+		]);
+	});
+
+	test("a root built with the reference zmx for a commit that pins another zmx fails", () => {
+		const reference = pinnedVendorDigests(
+			JSON.parse(readFileSync(join(ROOT, "rebuild/reference.json"), "utf8")),
+		);
+		const commit = reference.map(([p, d]): [string, string] =>
+			p === "zmx/zmx" ? [p, "c".repeat(64)] : [p, d],
+		);
+		const r = record();
+		r.vendored_pins_sha256 = vendoredPinsSha256(reference);
+		expect(
+			recordFindings({
+				record: r,
+				audit: { findings: [], bundle_paths: 484 },
+				controls: controls(),
+				current: inputs,
+				decl: DECL,
+				pins: vendoredPinsSha256(commit),
+			}),
+		).toEqual([
+			"the root's vendored files were checked against other pins than its commit's baselines",
+		]);
 	});
 
 	test("a record of other host inputs fails", () => {

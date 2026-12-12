@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import type { SnapEntry, Snapshot } from "../scripts/rebuild/57-host-bundle";
-import { packBundle } from "../scripts/rebuild/86-candidate-root";
+import { packBundle, packRecord } from "../scripts/rebuild/86-candidate-root";
 import { laterReceiptFindings } from "../scripts/rebuild/88-candidate-maps";
 import {
 	type AdmittedBuild,
@@ -22,6 +22,7 @@ import {
 	buildFiles,
 	type CandidateBuild,
 	type LaterBuild,
+	packFile,
 	readFirstBuild,
 	readLaterBuilds,
 	type SealRecord,
@@ -711,6 +712,9 @@ describe("a build is admitted only from records that agree", () => {
 			bundle: "rebuild/build/candidate/parity-bundle.json",
 			seals: null,
 		});
+		expect(packFile(undefined)).toBe("rebuild/build/candidate/pack.json");
+		expect(packFile("2")).toBe("rebuild/build/candidate/pack-2.json");
+		expect(() => packFile("3")).toThrow(/no build 3/);
 		expect(later).toEqual({
 			receipt: "rebuild/build/candidate/root-2.json",
 			bundle: "rebuild/build/candidate/parity-bundle-2.json",
@@ -943,6 +947,21 @@ describe("an archive is installed only as one admitted build", () => {
 });
 
 describe("the pack step says that the archive must be kept", () => {
+	test("the tracked pack record holds the receipt's digests, the tar's digest and the file count, and no path", () => {
+		const receipt = {
+			commit: "c".repeat(40),
+			host_inputs: { sha256: "sha256:h" },
+			bundle: { manifest_sha256: "m".repeat(64), files: 2 },
+		};
+		expect(packRecord(receipt, "t".repeat(64))).toEqual({
+			commit: "c".repeat(40),
+			files: 2,
+			host_inputs: "sha256:h",
+			manifest_sha256: "m".repeat(64),
+			tar_sha256: "t".repeat(64),
+		});
+	});
+
 	test("the archive, its text file and the notice", () => {
 		const app = join(temp, "pack/YEN.app");
 		mkdirSync(join(app, "Contents"), { recursive: true });
@@ -976,17 +995,25 @@ describe("the later build's receipt must be evidence for the tree as the first's
 	) as EngineDecl;
 	const current = PAIR_INPUTS;
 	type Receipt = {
+		vendored_pins_sha256?: string;
 		host_inputs: { files: number };
 		engine: { admission: { library: string } };
 		isolation_failures: string[];
 		steps: { step: string; marker: string }[];
 		unregistered: string;
 	};
+	// The pair's receipts predate the vendored-pins field, so each copy gets
+	// the pins its commit is given here; a case changes them on purpose.
+	const PINS = "p".repeat(64);
 	const find = (edit?: (r: Receipt) => void) =>
 		laterReceiptFindings(
-			edit ? tree(buildFiles("2").receipt, edit as never) : PAIR_ROOT,
+			tree(buildFiles("2").receipt, ((r: Receipt) => {
+				r.vendored_pins_sha256 = PINS;
+				edit?.(r);
+			}) as never),
 			current,
 			decl,
+			() => PINS,
 		);
 
 	test("the pair's second receipt is", () => {
@@ -1013,6 +1040,10 @@ describe("the later build's receipt must be evidence for the tree as the first's
 					r.steps = r.steps.filter((s) => s.step !== "source");
 				},
 				"the root's source step checked out another commit",
+			],
+			[
+				(r) => (r.vendored_pins_sha256 = "o".repeat(64)),
+				"the root's vendored files were checked against other pins than its commit's baselines",
 			],
 		];
 		for (const [edit, finding] of cases)

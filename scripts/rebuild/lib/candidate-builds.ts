@@ -44,7 +44,11 @@ export interface BuildFiles {
 /** The record files of the build `--build <n>` names, or of the first build without it. */
 export function buildFiles(build: string | undefined): BuildFiles {
 	if (build === undefined)
-		return { receipt: CANDIDATE_RECORD, bundle: PARITY_BUNDLE, seals: null };
+		return {
+			receipt: CANDIDATE_RECORD,
+			bundle: PARITY_BUNDLE,
+			seals: null,
+		};
 	if (!LATER_BUILDS.includes(build))
 		throw new Error(
 			`no build ${build}: --build takes ${LATER_BUILDS.join(", ")}`,
@@ -54,6 +58,14 @@ export function buildFiles(build: string | undefined): BuildFiles {
 		bundle: `${CANDIDATE_DIR}/parity-bundle-${build}.json`,
 		seals: `${CANDIDATE_DIR}/seals-${build}.json`,
 	};
+}
+
+/** The record of the archive `86 --pack` made of a build's bundle: its digests and file count. */
+export function packFile(build: string | undefined): string {
+	buildFiles(build);
+	return build === undefined
+		? `${CANDIDATE_DIR}/pack.json`
+		: `${CANDIDATE_DIR}/pack-${build}.json`;
 }
 
 /** The receipt fields the equality rule reads (`86-candidate-root.ts`). */

@@ -53,9 +53,21 @@ export function git(args: string[], cwd: string = REPO_ROOT): string {
 	return mustRun("git", args, { cwd }).trim();
 }
 
-/** A file as it is at a commit, read from git rather than the working tree. */
+const shownAtCommit = new Map<string, string>();
+
+/**
+ * A file as it is at a commit, read from git rather than the working tree.
+ * A full commit hash names fixed bytes, so one process reads each such file
+ * once; a branch or short name is read every time.
+ */
 export function gitShow(commit: string, path: string): string {
-	return mustRun("git", ["show", `${commit}:${path}`]);
+	const spec = `${commit}:${path}`;
+	if (!/^[0-9a-f]{40}$/.test(commit)) return mustRun("git", ["show", spec]);
+	const known = shownAtCommit.get(spec);
+	if (known !== undefined) return known;
+	const text = mustRun("git", ["show", spec]);
+	shownAtCommit.set(spec, text);
+	return text;
 }
 
 /** A fresh, empty directory under the scratch work directory. */

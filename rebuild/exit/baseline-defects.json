@@ -16,37 +16,7 @@
 			"release-pipeline": 3,
 			"test-record": 4
 		},
-		"mirror_changed": 3,
 		"rows": 28
 	},
-	"mirror_changed": [
-		{
-			"causes": [
-				"patch:ghostty-app-osc8-terminal-browser-link-routing"
-			],
-			"kind": "line",
-			"path": "macos/Sources/YEN/Ghostty.App.swift",
-			"reread": false,
-			"where": "902"
-		},
-		{
-			"causes": [
-				"patch:ghostty-app-osc8-terminal-browser-link-routing"
-			],
-			"kind": "search",
-			"path": "macos/Sources/YEN/Ghostty.App.swift",
-			"reread": false,
-			"where": "search macos/Sources for AppIconUpdater"
-		},
-		{
-			"causes": [
-				"patch:ghostty-embedded-cursor-mods"
-			],
-			"kind": "line",
-			"path": "src/apprt/embedded.zig",
-			"reread": false,
-			"where": "1847"
-		}
-	],
-	"set_digest": "b0552e3f1d54485b52db03b8ffe3b1bb245b3d15009e0791092e0a40b8676a47"
+	"set_digest": "d806310a75c70cb31659a4009d456ee37d26f0bb52f01860beb16e430e83bbe6"
 }

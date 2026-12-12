@@ -14,11 +14,14 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+	commitVendorPins,
 	DECLARED_INPUTS,
 	type DeclaredInputs,
 	digestTree,
 	inputFindings,
+	pinnedVendoredFiles,
 } from "./build-root";
+import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { type EngineDecl, engineFindings } from "./tracked-host";
 
 const DETECT = "scripts/05-detect-failures.sh";
@@ -326,7 +329,14 @@ function vendoredInputs(ctx: GateContext): GateRun {
 	const manifest = JSON.parse(
 		readFileSync(join(ctx.root, DECLARED_INPUTS), "utf8"),
 	) as DeclaredInputs;
-	const files = manifest.files.filter((f) => f.role === "vendored");
+	// The candidate ships its commit's vendored pins, not the reference's (`root.json` names the commit).
+	const receipt = JSON.parse(
+		readFileSync(join(ctx.root, CANDIDATE_RECORD), "utf8"),
+	) as { commit: string };
+	const files = pinnedVendoredFiles(
+		manifest.files,
+		commitVendorPins(ctx.root, receipt.commit),
+	);
 	const dir = join(ctx.inputs, "yen-terminal/customizations/vendor");
 	const provided = digestTree(dir).map((f) => ({
 		name: `vendor/${f.name}`,
@@ -543,7 +553,7 @@ export const GATES: Gate[] = [
 		subject: "inputs",
 		file: "scripts/rebuild/lib/build-root.ts",
 		unit: "inputFindings",
-		reads: [DECLARED_INPUTS],
+		reads: [DECLARED_INPUTS, CANDIDATE_RECORD],
 		run: vendoredInputs,
 	},
 	{

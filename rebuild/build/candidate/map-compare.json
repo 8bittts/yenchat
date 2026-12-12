@@ -1,7 +1,7 @@
 {
 	"causes": [
 		{
-			"cause": "The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the five overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add.",
+			"cause": "The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add, and links the engine library that yen-app/engine.json pins, rebuilt with the embedded-cursor and background-image-decode patches.",
 			"field": "uuids",
 			"group": "macho",
 			"subject": "Contents/MacOS/yen"
@@ -13,7 +13,7 @@
 			"subject": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
 		},
 		{
-			"cause": "The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest the declared inputs pin, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
+			"cause": "The candidate root does not build zmx: the bundle carries the vendored zmx binary with the digest its commit's yen-terminal/.zmx-baseline pins, so the root fetches no zmx package (CANDIDATE_DEVIATIONS in lib/candidate-root-build.ts).",
 			"field": "only-reference",
 			"group": "zig.zmx"
 		}

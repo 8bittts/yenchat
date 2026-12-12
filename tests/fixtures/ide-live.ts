@@ -9,6 +9,24 @@ export type Json = Record<string, unknown>;
 export const out = (r: { stdout: string; stderr: string }): string =>
 	plain(`${r.stdout}${r.stderr}`);
 
+/**
+ * Why a call that had to succeed did not: its output, exit status, signal and
+ * spawn error, so a failure names its cause even when nothing was printed.
+ */
+export function failureText(
+	args: string[],
+	r: Pick<SpawnSyncReturns<string>, "status" | "signal" | "error"> & {
+		stdout?: string | null;
+		stderr?: string | null;
+	},
+): string {
+	const text = plain(`${r.stdout ?? ""}${r.stderr ?? ""}`);
+	const error = r.error
+		? ` error=${(r.error as NodeJS.ErrnoException).code ?? r.error.name}: ${r.error.message}`
+		: "";
+	return `${args.join(" ")}: status=${r.status} signal=${r.signal}${error}\n${text}`;
+}
+
 export async function until(ready: () => boolean, ms = 10_000) {
 	const end = Date.now() + ms;
 	while (!ready() && Date.now() < end) await Bun.sleep(100);
@@ -30,7 +48,7 @@ export class LiveIde extends IdeProject {
 	/** A call that has to succeed. */
 	ok(args: string[], env: Record<string, string> = {}) {
 		const r = this.call(args, env);
-		if (r.status !== 0) throw new Error(`${args.join(" ")}: ${out(r)}`);
+		if (r.status !== 0) throw new Error(failureText(args, r));
 		return r;
 	}
 

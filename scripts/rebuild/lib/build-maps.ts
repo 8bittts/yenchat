@@ -6,7 +6,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type Row, sha256 } from "../../lib/rebuild-data";
-import type { DeclaredMacho, MachoFacts } from "./build-audit";
+import type { AuditFinding, DeclaredMacho, MachoFacts } from "./build-audit";
 import { mustRun } from "./host";
 
 const MACHO_MAGIC = new Set([0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca]);
@@ -91,6 +91,57 @@ export function declaredLinkMap(artifact: {
 		uuids: m.uuids,
 		uuid_must_match: prebuiltPath(m.path),
 	}));
+}
+
+/** A vendored binary's copy in a root: the digest of its bytes and its UUIDs. */
+export interface VendoredCopy {
+	sha256: string;
+	uuids: { arch: string; uuid: string }[];
+}
+
+/**
+ * The declared link map of a candidate root, whose vendored binaries follow
+ * the pins of the commit it builds (`pins`, from `pinnedVendorDigests`). Each
+ * vendored path takes the UUIDs of the root's input copy (`copy`, by path
+ * under the vendor folder), only after that copy's digest is proven to be
+ * the pin; a missing copy, another digest or a tool the release map lacks is
+ * a finding, and the path keeps the release's UUIDs. Every other prebuilt
+ * copy, Sparkle among them, keeps the release link map.
+ */
+export function candidateLinkMap(
+	release: DeclaredMacho[],
+	pins: [string, string][],
+	copy: (path: string) => VendoredCopy | null,
+): {
+	declared: DeclaredMacho[];
+	findings: AuditFinding[];
+	/** The copies whose UUIDs now stand for their path, by bundle path. */
+	accepted: ({ path: string } & VendoredCopy)[];
+} {
+	const declared = release.map((d) => ({ ...d }));
+	const findings: AuditFinding[] = [];
+	const accepted: ({ path: string } & VendoredCopy)[] = [];
+	const finding = (where: string, detail: string) =>
+		findings.push({ reason: "link-map-uuid", where, detail });
+	for (const [path, pin] of pins) {
+		const where = `Contents/Resources/bin/${basename(path)}`;
+		const entry = declared.find((d) => d.path === where);
+		const input = copy(path);
+		if (!entry)
+			finding(where, `vendored ${path} has no entry in the declared link map`);
+		else if (!input)
+			finding(where, `the root holds no input copy of vendored ${path}`);
+		else if (input.sha256 !== pin)
+			finding(
+				where,
+				`the root's input copy of vendored ${path} has digest ${input.sha256}; the commit pins ${pin}`,
+			);
+		else {
+			entry.uuids = input.uuids;
+			accepted.push({ path: where, ...input });
+		}
+	}
+	return { declared, findings, accepted };
 }
 
 /** The release's bundle paths as the declared resource list. */

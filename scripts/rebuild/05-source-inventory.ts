@@ -19,10 +19,8 @@
 import {
 	existsSync,
 	lstatSync,
-	mkdirSync,
 	readdirSync,
 	readFileSync,
-	renameSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -37,7 +35,6 @@ import {
 	checkWorkDir,
 	download,
 	freshDir,
-	gitShow,
 	mustRun,
 	REPO_ROOT,
 	run,
@@ -56,7 +53,8 @@ import {
 	unknownMechanisms,
 	VERSION_SYNC_SOURCE,
 } from "./lib/inventory-model";
-import { fileHistories, parseTrace, type Trace } from "./lib/overlay-trace";
+import { fileHistories, type Trace } from "./lib/overlay-trace";
+import { extract, prepareReplica, runTrace } from "./lib/reference-replay";
 import {
 	BUILD_OUTPUTS,
 	isBuildOutput,
@@ -73,15 +71,6 @@ const SOURCES = "rebuild/rows/source-files.jsonl";
 const DEPENDENCIES = "rebuild/rows/source-dependencies.jsonl";
 const CHANGES = "rebuild/rows/change-inputs.jsonl";
 
-const REPLICA_PATHS = [
-	"scripts",
-	"yen-cli",
-	"yen-pdfthumb",
-	"yen-svgthumb",
-	"yen-terminal",
-	"yen-thumbcommon",
-	"yen-vidthumb",
-];
 const TEST_TARGETS: [string, string][] = [
 	["YENTests", "macos/Tests/"],
 	["YENUITests", "macos/YENUITests/"],
@@ -120,81 +109,6 @@ function engineArchive(work: string, reference: Reference): string {
 	if (sha256(readFileSync(given)) !== expected)
 		throw new Error("--engine-archive digest does not match the reference");
 	return given;
-}
-
-function extract(
-	archive: string,
-	work: string,
-	label: string,
-	commit: string,
-): string {
-	const dir = freshDir(work, label);
-	mustRun("tar", ["-xzf", archive, "-C", dir]);
-	const root = join(dir, `ghostty-${commit}`);
-	if (!existsSync(root))
-		throw new Error("engine archive did not unpack to ghostty-<commit>");
-	return root;
-}
-
-/** A scratch copy of the pipeline at the reference app commit, on a pristine engine tree. */
-function prepareReplica(
-	work: string,
-	reference: Reference,
-	archive: string,
-): string {
-	const replica = join(freshDir(work, "replica"), "repo");
-	mkdirSync(replica, { recursive: true });
-	const tarPath = join(
-		work,
-		`replica-${reference.app.commit.slice(0, 12)}.tar`,
-	);
-	mustRun("git", [
-		"archive",
-		"-o",
-		tarPath,
-		reference.app.commit,
-		...REPLICA_PATHS,
-	]);
-	mustRun("tar", ["-xf", tarPath, "-C", replica]);
-	mkdirSync(join(replica, "public/stable"), { recursive: true });
-	writeFileSync(
-		join(replica, reference.release.record_path),
-		gitShow(reference.release.record_commit, reference.release.record_path),
-	);
-	renameSync(
-		extract(archive, work, "replica-engine", reference.engine.commit),
-		join(replica, "yen-terminal/ghostty"),
-	);
-	return replica;
-}
-
-function runTrace(work: string, replica: string): Trace {
-	const tracePath = join(work, "overlay-trace.tsv");
-	for (const dir of ["home", "tmp"])
-		mkdirSync(join(work, dir), { recursive: true });
-	const result = run(
-		"/bin/bash",
-		[
-			join(REPO_ROOT, "scripts/rebuild/lib/trace-overlays.sh"),
-			replica,
-			tracePath,
-		],
-		{
-			env: {
-				NODE_ENV: "production",
-				PATH: "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-				HOME: join(work, "home"),
-				TMPDIR: join(work, "tmp"),
-				LC_ALL: "C",
-			},
-		},
-	);
-	writeFileSync(join(work, "overlay-trace.log"), result.stdout + result.stderr);
-	if (result.status !== 0)
-		throw new Error(
-			`overlay replay failed (exit ${result.status}); see overlay-trace.log in the work directory`,
-		);
-	return parseTrace(tracePath);
 }
 
 /** The replay must equal the generated tree outside its build outputs. */

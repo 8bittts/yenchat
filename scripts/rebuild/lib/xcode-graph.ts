@@ -4,7 +4,13 @@
 // generated tree. The description lists every task of the build, not only the
 // ones that ran, so it is the target build graph rather than a directory scan.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 
 export interface XcodeTaskInput {
@@ -213,7 +219,17 @@ export function readXcodeGraph(tree: string): XcodeGraph {
  * `macos/build/ReleaseLocal/include`; each maps to the `include/` file it is
  * a byte copy of, and a copy that differs fails.
  */
-function dependencyInputs(
+/**
+ * The build root as Xcode recorded it and as the compilers record it: Zig and
+ * clang's dependency files resolve symbolic links (`/var` is `/private/var`),
+ * while Xcode keeps the path it was given.
+ */
+export function buildRootSpellings(buildRoot: string): string[] {
+	const resolved = existsSync(buildRoot) ? realpathSync(buildRoot) : buildRoot;
+	return [...new Set([buildRoot, resolved])];
+}
+
+export function dependencyInputs(
 	tree: string,
 	buildRoot: string,
 	target: string,
@@ -224,12 +240,14 @@ function dependencyInputs(
 	);
 	if (!existsSync(dir)) return [];
 	const found = new Set<string>();
+	const roots = buildRootSpellings(buildRoot);
 	for (const name of readdirSync(dir).filter((n) => n.endsWith(".d"))) {
 		const text = readFileSync(join(dir, name), "utf8").replace(/\\\n/g, " ");
 		for (const raw of text.split(/(?<!\\) /)) {
 			const path = raw.trim().replace(/\\ /g, " ").replace(/:$/, "");
-			if (!path.startsWith(`${buildRoot}/`)) continue;
-			const rel = path.slice(buildRoot.length + 1);
+			const root = roots.find((r) => path.startsWith(`${r}/`));
+			if (!root) continue;
+			const rel = path.slice(root.length + 1);
 			const copied = /^macos\/build\/ReleaseLocal\/include\/(.+)$/.exec(rel);
 			if (copied) found.add(engineHeader(tree, rel, `include/${copied[1]}`));
 			else if (!rel.startsWith("macos/build/")) found.add(rel);

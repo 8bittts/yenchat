@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+	"candidate_commit": "8cc67b277704f0e8e6a890fdfc7ebe589ff2e152",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -1096,14 +1096,18 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 19,
+				"passed": 24,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
+					"a second hang-up while detect files are removed > leaves none in zsh or bash",
 					"bash > a ?? alias of the user's stays",
+					"bash > ends a detect that still runs when the folder changes, and keeps the newer one",
+					"bash > ends a detect that still runs when the shell exits",
 					"bash > has no ssh function without an ssh feature",
+					"bash > keeps the user's traps, exit hooks and exit status when it ends a detect",
 					"bash > ssh-env sends the terminal's names and falls back to xterm-256color",
 					"bash > ssh-terminfo installs the entry once, remembers the host and removes its socket folder",
 					"bash > ssh-terminfo uses a host it knows without a second install",
@@ -1112,7 +1116,10 @@
 					"bash > yenide, yenwhy and ?? reach the IDE commands",
 					"the welcome banner > comes from the resource root, not from a copy on PATH",
 					"zsh > a ?? alias of the user's stays",
+					"zsh > ends a detect that still runs when the folder changes, and keeps the newer one",
+					"zsh > ends a detect that still runs when the shell exits",
 					"zsh > has no ssh function without an ssh feature",
+					"zsh > keeps the user's traps, exit hooks and exit status when it ends a detect",
 					"zsh > ssh-env sends the terminal's names and falls back to xterm-256color",
 					"zsh > ssh-terminfo installs the entry once, remembers the host and removes its socket folder",
 					"zsh > ssh-terminfo uses a host it knows without a second install",
@@ -1120,16 +1127,24 @@
 					"zsh > takes the CLI from the resource root, not from PATH",
 					"zsh > yenide, yenwhy and ?? reach the IDE commands"
 				],
-				"passed": 2,
+				"passed": 0,
 				"skipped": []
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 19,
+				"failed": [
+					"a second hang-up while detect files are removed > leaves none in zsh or bash",
+					"bash > ends a detect that still runs when the folder changes, and keeps the newer one",
+					"bash > ends a detect that still runs when the shell exits",
+					"bash > keeps the user's traps, exit hooks and exit status when it ends a detect",
+					"zsh > ends a detect that still runs when the folder changes, and keeps the newer one",
+					"zsh > ends a detect that still runs when the shell exits",
+					"zsh > keeps the user's traps, exit hooks and exit status when it ends a detect"
+				],
+				"passed": 17,
 				"skipped": []
 			},
-			"sha256": "6b636a7fcb5710e65444462c8f14f736d9baa5cba5cf312029be133e45d9deb9"
+			"sha256": "2c37748e3523ed6dac00db3da64aa13a9d3de402248016e9f48d126face68c35"
 		},
 		"tests/261-thumbnail-helpers.test.ts": {
 			"candidate": {
@@ -1255,37 +1270,51 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 17,
+				"passed": 21,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
 					"benchmark run > --suites runs the named suites with the given samples and no other",
+					"debug start > a debugger in the foreground reads as running",
+					"debug start > debug stop in a second shell ends the debugger in the foreground",
 					"debug start > picks the debugger from the file's extension and rejects the others",
 					"debug start > records launching before the debugger runs and its end after it",
 					"doctor > follows the last verify run from never run to its missing report",
 					"doctor > shows the versions of node and python3 and asks for cargo and rustc",
 					"doctor > sums up the toolchain and the security steps of the last run",
+					"fmt, lint and fix say why nothing ran > a changed-files plan gives each changed file only to the tools that read it",
 					"fmt, lint and fix say why nothing ran > a workflow that needs trust runs only with it, and trust_required is true or false",
+					"fmt, lint and fix say why nothing ran > changed files that the linter does not read are nothing to do",
 					"fmt, lint and fix say why nothing ran > each reason has its name, and only a run with nothing to do succeeds",
 					"language servers > a project names its server, and ast says which languages it can read",
 					"language servers > an alias selects its language, its owner and nothing else",
 					"language servers > install and update run the manager's command, and --dry-run only prints it",
 					"verify and test > --security scans for secrets and --no-security does not",
+					"verify and test > a watch interval is a number of seconds above zero, also without python3",
 					"verify and test > name a toolchain that the Mac does not have",
+					"verify and test > name missing-python on a Mac without python3",
+					"verify and test > reject a zero watch interval without python3",
 					"verify and test > run the tests with the package manager of the lockfile"
 				],
-				"passed": 3,
+				"passed": 0,
 				"skipped": []
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 17,
+				"failed": [
+					"debug start > a debugger in the foreground reads as running",
+					"debug start > debug stop in a second shell ends the debugger in the foreground",
+					"fmt, lint and fix say why nothing ran > changed files that the linter does not read are nothing to do",
+					"verify and test > a watch interval is a number of seconds above zero, also without python3",
+					"verify and test > name missing-python on a Mac without python3",
+					"verify and test > reject a zero watch interval without python3"
+				],
+				"passed": 15,
 				"skipped": []
 			},
-			"sha256": "298a59988b56cf748a113c95196b2621fa3c7368ab036e223fc3178b4a0bc44d"
+			"sha256": "d9fd22b589152b0672954a2b5254718924a15769250c2c4922b1c674b8489641"
 		},
 		"tests/266-ide-debug-contracts.test.ts": {
 			"candidate": {
@@ -1319,8 +1348,10 @@
 		"tests/267-ide-server-contracts.test.ts": {
 			"candidate": {
 				"broken": false,
-				"failed": [],
-				"passed": 2,
+				"failed": [
+					"a language server > goes from starting to ready to stopped, and says how it was found"
+				],
+				"passed": 1,
 				"skipped": []
 			},
 			"none": {
@@ -1473,12 +1504,13 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 18,
+				"passed": 20,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
+					"IDE S2 controls > bash shell detect applies a result that lands while the prompt checks the detect",
 					"IDE S2 controls > bash shell detect applies only the newest async context result",
 					"IDE S2 controls > bash shell detect clears stale PID temp files before startup detection",
 					"IDE S2 controls > bash shell detect ignores malformed async detect output",
@@ -1494,6 +1526,7 @@
 					"IDE S2 controls > shell integrations keep the 1.3 prompt-hook parity we rely on",
 					"IDE S2 controls > shell integrations wire ?? shortcut and auto IDE context defaults",
 					"IDE S2 controls > yen ide help advertises doctor/lsp/ast/devcontainer/vscode/debug plus editor handoff/verify/merge-readiness/benchmark/gate/pr-review/workflow/timeline/search/non-interference",
+					"IDE S2 controls > zsh shell detect applies a result that lands while the prompt checks the detect",
 					"IDE S2 controls > zsh shell detect applies only the newest async context result",
 					"IDE S2 controls > zsh shell detect clears stale PID temp files before startup detection",
 					"IDE S2 controls > zsh shell detect ignores malformed async detect output"
@@ -1503,11 +1536,14 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
+				"failed": [
+					"IDE S2 controls > bash shell detect applies a result that lands while the prompt checks the detect",
+					"IDE S2 controls > zsh shell detect applies a result that lands while the prompt checks the detect"
+				],
 				"passed": 18,
 				"skipped": []
 			},
-			"sha256": "5d30049adb7f1630f7c3e8b4ed7f90ae362f96cf57bc0d4461f2ea39c378a65e"
+			"sha256": "7a626e3074fb26d9504cd72a463b2ccc5aeda968613361ec79322499618fd6f4"
 		},
 		"tests/76-ide-s3-workflow-gates.test.ts": {
 			"candidate": {
@@ -1806,7 +1842,7 @@
 				"passed": 2,
 				"skipped": []
 			},
-			"sha256": "6cbf240699c9114e9966e19a68e42d02814f6d1acbedf0137b121f622655797b"
+			"sha256": "1abe3c4519401fd016e1d45b48cb8588d86687847eccac62ebab4962ced8de70"
 		},
 		"tests/88-ide-s3d-devcontainer-vscode-ast.test.ts": {
 			"candidate": {
@@ -2061,11 +2097,11 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f",
+	"host_inputs": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778",
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "bb846997de3f403a80a9f3fd6736da0fc922bb05cd0e90530a39f8df1c9dc179"
+			"sha256": "503f13a23f8b18e90548166734b881cf4f740bc1fcfa0daf5c0f2df58b8c53c1"
 		},
 		"release": {
 			"files": 114,

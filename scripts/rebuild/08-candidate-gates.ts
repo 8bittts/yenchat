@@ -2,7 +2,8 @@
 // refuse (`_docs/16-rebuild.md` → Candidate root → Candidate gates).
 //
 // `--run --work <empty dir> --tar <tar>` unpacks the candidate archive into
-// `<dir>`, requires the archive and bundle digests of `lib/candidate-gates.ts`,
+// `<dir>`, requires the tar digest of the pack record `86 --pack` wrote and the
+// bundle digest of `root.json`, both proven to agree (`candidateArchive`),
 // strips the copy as a release does before it signs, and runs each gate on
 // that bundle and on a copy of the inputs. The signature gate and one scan read
 // the bundle as it was built, because the strip ends an ad hoc signature. It
@@ -41,8 +42,9 @@ import {
 import { unregisterUnder } from "./lib/app-registration";
 import { diskFreeKb } from "./lib/build-steps";
 import {
-	ARCHIVE,
+	type CandidateArchive,
 	type ControlRun,
+	candidateArchive,
 	checkFindings,
 	type GatesRecord,
 	RECORD_PATH,
@@ -50,7 +52,11 @@ import {
 	rowsText,
 	sourceDigests,
 } from "./lib/candidate-gates";
-import { CONTROLS, type Control } from "./lib/candidate-gates-controls";
+import {
+	CONTROLS,
+	type Control,
+	unstrippedFingerprints,
+} from "./lib/candidate-gates-controls";
 import {
 	type GateContext,
 	type GateRun,
@@ -101,25 +107,22 @@ function stageInputs(dir: string): void {
 	clone(join(REPO_ROOT, ENGINE, ARTIFACT), join(dir, ENGINE, ARTIFACT));
 }
 
-function unpack(tar: string, dir: string): string {
-	if (sha256(readFileSync(tar)) !== ARCHIVE.sha256)
-		throw new Error("the archive is not the candidate this script names");
+/** Unpack the candidate tar, refusing any tar or bundle other than the ones the records name. */
+export function unpack(
+	tar: string,
+	dir: string,
+	archive: Pick<CandidateArchive, "sha256" | "manifest_sha256">,
+): string {
+	if (sha256(readFileSync(tar)) !== archive.sha256)
+		throw new Error("the archive is not the candidate the pack record names");
 	mkdirSync(dir, { recursive: true });
 	mustRun("/usr/bin/tar", ["--no-mac-metadata", "-xf", tar, "-C", dir]);
 	const app = join(dir, "YEN.app");
 	if (readdirSync(dir).join() !== "YEN.app")
 		throw new Error("the archive holds more than YEN.app");
-	if (digestOf(app) !== ARCHIVE.manifest_sha256)
-		throw new Error("the unpacked bundle is not the one the archive names");
+	if (digestOf(app) !== archive.manifest_sha256)
+		throw new Error("the unpacked bundle is not the one the receipt names");
 	return app;
-}
-
-/** The host inputs the text file beside the archive names. */
-function namedInputs(tar: string): string {
-	const text = readFileSync(tar.replace(/\.tar$/, ".txt"), "utf8");
-	const value = /^host_inputs=(sha256:[0-9a-f]{64})$/m.exec(text)?.[1];
-	if (!value) throw new Error("the archive's text file names no host inputs");
-	return value;
 }
 
 /** Show that the sandbox refuses what it must, with a script of this run's own. */
@@ -174,11 +177,15 @@ function runControl(control: Control, stage: Stage): ControlRun {
 	const runs = runGates({ ...ctx, allowlist }, control.subject);
 	undo(control, dir, stage.pristine[control.subject]);
 	const failed = Object.entries(runs).filter(([, r]) => !r.passed);
-	const result = {
+	const result: ControlRun = {
 		id: control.id,
 		ran: Object.keys(runs).sort(),
 		failed: Object.fromEntries(failed.map(([id, r]) => [id, r.issues])),
 		restored: digestOf(dir) === stage.digest[control.subject],
+		// Measured from the file as built, never from the scanner under test.
+		...(control.measured
+			? { expected: unstrippedFingerprints(ctx.built, control.measured) }
+			: {}),
 	};
 	console.log(
 		`CONTROL|${control.id}|failed=${Object.keys(result.failed).join(",") || "none"} restored=${result.restored}`,
@@ -189,7 +196,9 @@ function runControl(control: Control, stage: Stage): ControlRun {
 function observe(work: string, tar: string): GatesRecord {
 	const scratch = join(work, "gates");
 	mkdirSync(join(scratch, "tmp"), { recursive: true });
-	const unpacked = unpack(tar, join(work, "unpacked"));
+	// The archive the generated records name: the pack record, proven against the receipt.
+	const archive = candidateArchive(REPO_ROOT);
+	const unpacked = unpack(tar, join(work, "unpacked"), archive);
 	const pristine = {
 		bundle: join(work, "pristine-app/YEN.app"),
 		inputs: join(work, "pristine-inputs"),
@@ -230,8 +239,11 @@ function observe(work: string, tar: string): GatesRecord {
 		throw new Error("a gate or its input changed during the run");
 	return {
 		evidence: "executed",
-		archive: { ...ARCHIVE },
-		host_inputs: namedInputs(tar),
+		archive: {
+			sha256: archive.sha256,
+			manifest_sha256: archive.manifest_sha256,
+		},
+		host_inputs: archive.host_inputs,
 		sources,
 		strip,
 		unchanged,

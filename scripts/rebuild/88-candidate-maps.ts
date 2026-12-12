@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
 import { rowId } from "./25-build-audit";
+import { commitVendorPins, vendoredPinsSha256 } from "./lib/build-root";
 import { buildFiles, LATER_BUILDS } from "./lib/candidate-builds";
 import { CANDIDATE_DIR } from "./lib/candidate-root";
 import {
@@ -35,6 +36,8 @@ import {
 	clmRows,
 	MAP_CAUSES,
 	mapDifferences,
+	type PinnedCopy,
+	pinnedReferenceMap,
 	recordFindings,
 	rootFindings,
 } from "./lib/candidate-root-check";
@@ -70,6 +73,8 @@ interface AuditRecord {
 	};
 	engine_archive: Row | null;
 	link_map: Row[];
+	/** The pinned vendored copies whose UUIDs 87 accepted, by bundle path. */
+	vendored_copies?: PinnedCopy[];
 }
 
 /** The candidate map in the reference rows' shape, from the committed audit. */
@@ -119,15 +124,21 @@ export function laterReceiptFindings(
 	root: string,
 	current: HostInputs,
 	decl: EngineDecl,
+	pinsAt: (commit: string) => string,
 ): string[] {
 	return LATER_BUILDS.flatMap((build) => {
 		const path = join(root, buildFiles(build).receipt);
 		if (!existsSync(path)) return [];
 		const record = JSON.parse(readFileSync(path, "utf8")) as CandidateRecord;
-		return rootFindings(record, current, decl).map(
+		return rootFindings(record, current, decl, pinsAt(record.commit)).map(
 			(f) => `build ${build}: ${f}`,
 		);
 	});
+}
+
+/** The digest of the vendor pins at a commit of this repository. */
+function pinsAt(commit: string): string {
+	return vendoredPinsSha256(commitVendorPins(REPO_ROOT, commit));
 }
 
 function main(): void {
@@ -138,11 +149,25 @@ function main(): void {
 	const decl = readJson<EngineDecl>(ENGINE_FILE);
 	const current = hostInputs(REPO_ROOT);
 	const judged = [
-		...recordFindings({ record, audit, controls, current, decl }),
-		...laterReceiptFindings(REPO_ROOT, current, decl),
+		...recordFindings({
+			record,
+			audit,
+			controls,
+			current,
+			decl,
+			pins: pinsAt(record.commit),
+		}),
+		...laterReceiptFindings(REPO_ROOT, current, decl, pinsAt),
 	];
 	const candidate = candidateMap(audit);
-	const reference = readRows(DLM_ROWS);
+	// Vendored paths are judged against the built commit's pins, the rest against 1.313.
+	const pinned = pinnedReferenceMap(
+		readRows(DLM_ROWS),
+		commitVendorPins(REPO_ROOT, record.commit),
+		audit.vendored_copies ?? [],
+	);
+	judged.push(...pinned.findings);
+	const reference = pinned.rows;
 	if (candidate.length === 0 || reference.length === 0)
 		throw new Error("a map is empty");
 	const differences = mapDifferences(candidate, reference);

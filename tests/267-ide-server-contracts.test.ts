@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LiveIde, out, until } from "./fixtures/ide-live";
@@ -46,29 +46,61 @@ describe("a language server", () => {
 		p.call(["lsp", "stop"], override());
 	});
 
+	/** `lsp start` in the background, with the server held until the test removes the hold file. */
+	const startHeld = (env: Record<string, string>) => {
+		writeFileSync(`${log()}.hold`, "");
+		const start = spawn(join(p.resources, "bin/yen"), ["ide", "lsp", "start"], {
+			cwd: p.project,
+			env: {
+				...env,
+				HOME: p.home,
+				NODE_ENV: "test",
+				PATH: `${p.path}:/usr/bin:/bin:/usr/sbin:/sbin`,
+				TMPDIR: p.sockets,
+				YEN_IDE_STATE_DIR: p.state,
+			},
+			stdio: "ignore",
+		});
+		return new Promise((done) => start.on("close", done));
+	};
+
+	test(
+		"waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
+		async () => {
+			// Held past the 8-second default, released inside the given limit.
+			const ended = startHeld({
+				...override(),
+				YEN_IDE_LSP_INIT_TIMEOUT: "60",
+			});
+			await Bun.sleep(9_000);
+			rmSync(`${log()}.hold`);
+			expect(await ended).toBe(0);
+			expect(state(override())).toEqual(["running", "ready", "override"]);
+		},
+		{ timeout: IDE_CLI_SLOW_TEST_TIMEOUT_MS },
+	);
+
+	test(
+		"fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
+		async () => {
+			const ended = startHeld({ ...override(), YEN_IDE_LSP_INIT_TIMEOUT: "1" });
+			await Bun.sleep(3_000);
+			rmSync(`${log()}.hold`);
+			expect(await ended).toBe(1);
+			expect(state(override())[1]).not.toBe("ready");
+		},
+		{ timeout: IDE_CLI_SLOW_TEST_TIMEOUT_MS },
+	);
+
 	test(
 		"goes from starting to ready to stopped, and says how it was found",
 		async () => {
 			const env = override();
 			expect(state(env)).toEqual(["stopped", "inactive", "override"]);
-			writeFileSync(`${log()}.hold`, "");
-			const start = spawn(
-				join(p.resources, "bin/yen"),
-				["ide", "lsp", "start"],
-				{
-					cwd: p.project,
-					env: {
-						...env,
-						HOME: p.home,
-						NODE_ENV: "test",
-						PATH: `${p.path}:/usr/bin:/bin:/usr/sbin:/sbin`,
-						TMPDIR: p.sockets,
-						YEN_IDE_STATE_DIR: p.state,
-					},
-					stdio: "ignore",
-				},
-			);
-			const ended = new Promise((done) => start.on("close", done));
+			// The server stays held while the checks below run, and on a busy
+			// machine they can take longer than the 8-second default for its
+			// first answer, so the start gets a limit no hold reaches.
+			const ended = startHeld({ ...env, YEN_IDE_LSP_INIT_TIMEOUT: "100" });
 			expect(await until(() => state(env)[1] === "booting")).toBe(true);
 			// The daemon itself records that its server has not answered yet.
 			const file = /LSP_STATE_FILE='([^']+)'/.exec(
@@ -145,4 +177,47 @@ describe("a language server", () => {
 		},
 		{ timeout: IDE_CLI_SLOW_TEST_TIMEOUT_MS },
 	);
+});
+
+describe("the limit for the server's first answer", () => {
+	const limit = (value: string | undefined) => {
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'source "$1"; lsp_init_timeout_seconds',
+				"_",
+				join(import.meta.dir, "../yen-cli/lib/ide/lsp.sh"),
+			],
+			{
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test",
+					PATH: "/usr/bin:/bin",
+					...(value === undefined ? {} : { YEN_IDE_LSP_INIT_TIMEOUT: value }),
+				},
+			},
+		);
+		expect(r.status).toBe(0);
+		return r.stdout;
+	};
+
+	test.each(["1", "60", "3600"])("takes %s whole seconds", (value) => {
+		expect(limit(value)).toBe(`${value}\n`);
+	});
+
+	test.each([
+		["unset", undefined],
+		["empty", ""],
+		["zero", "0"],
+		["negative", "-5"],
+		["not a number", "abc"],
+		["a fraction", "1.5"],
+		["a leading zero", "010"],
+		["a space", " 10"],
+		["above 3600", "3601"],
+		["far above 3600", "99999"],
+	] as const)("falls back to the 8-second default when %s", (_name, value) => {
+		expect(limit(value)).toBe("8\n");
+	});
 });

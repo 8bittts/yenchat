@@ -3,6 +3,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildRootSpellings } from "./xcode-graph";
 import {
 	readZigManifests,
 	type ZigCacheManifest,
@@ -34,12 +35,12 @@ const C_SOURCE = /\.(c|cc|cpp|cxx|m|mm)$/;
 function treePath(
 	prefix: number,
 	path: string,
-	buildRoot: string,
+	buildRoots: string[],
 ): string | null {
 	if (prefix === PREFIX_ROOT) return path;
-	if (prefix === 0 && path.startsWith(`${buildRoot}/`))
-		return path.slice(buildRoot.length + 1);
-	return null;
+	if (prefix !== 0) return null;
+	const root = buildRoots.find((r) => path.startsWith(`${r}/`));
+	return root ? path.slice(root.length + 1) : null;
 }
 
 /** Name the step by what it compiled: its root Zig file, a C object, or a run step. */
@@ -77,7 +78,7 @@ class DigestCheck {
 
 function addManifest(
 	manifest: ZigCacheManifest,
-	buildRoot: string,
+	buildRoots: string[],
 	digests: DigestCheck,
 	graph: ZigGraph,
 ): void {
@@ -85,7 +86,7 @@ function addManifest(
 		input,
 		rel: input.isDirectory
 			? null
-			: treePath(input.prefix, input.path, buildRoot),
+			: treePath(input.prefix, input.path, buildRoots),
 	}));
 	const unit = unitOf(resolved.flatMap((r) => (r.rel ? [r.rel] : [])));
 	for (const { input, rel } of resolved) {
@@ -110,11 +111,12 @@ export function readZigGraph(tree: string, buildRoot: string): ZigGraph {
 		systemInputs: 0,
 	};
 	const digests = new DigestCheck(tree);
+	const roots = buildRootSpellings(buildRoot);
 	for (const cache of [".zig-cache", ".yen-zig-global-cache"]) {
 		for (const manifest of readZigManifests(join(tree, cache))) {
 			graph.manifests += 1;
 			if (!manifest.finalized) graph.unfinalized += 1;
-			addManifest(manifest, buildRoot, digests, graph);
+			addManifest(manifest, roots, digests, graph);
 		}
 	}
 	graph.verifiedFiles = digests.count;

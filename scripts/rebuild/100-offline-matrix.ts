@@ -28,7 +28,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { setRows } from "./lib/exit-data";
@@ -43,6 +43,8 @@ import {
 import {
 	type FileRun,
 	isCompiled,
+	isolatedGit,
+	isolatedGitEnv,
 	isProduct,
 	judge,
 	junitRuns,
@@ -221,8 +223,11 @@ function makeTree(
 	if (side !== "none") cloneFolder(join(root, VENDOR), join(dir, VENDOR));
 	symlinkSync(join(root, MIRROR), join(dir, MIRROR));
 	symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
-	// The tests ask git about the tree; the same gitdir answers for the clone.
-	copyFileSync(join(root, ".git"), join(dir, ".git"));
+	// The tests ask git about the tree; a throwaway copy of the checkout's git answers, so no write reaches the checkout.
+	writeFileSync(
+		join(dir, ".git"),
+		isolatedGit(root, join(dir, "..", `${basename(dir)}.git`)),
+	);
 }
 
 const BROKEN: SideRun = { passed: 0, failed: [], skipped: [], broken: true };
@@ -243,7 +248,7 @@ function runSide(dir: string, files: string[]): Map<string, SideRun> {
 		{
 			cwd: dir,
 			encoding: "utf8",
-			env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", NODE_ENV: "test" },
+			env: { ...isolatedGitEnv(), GIT_OPTIONAL_LOCKS: "0", NODE_ENV: "test" },
 			maxBuffer: 256 * 1024 * 1024,
 			timeout: 1_200_000,
 		},

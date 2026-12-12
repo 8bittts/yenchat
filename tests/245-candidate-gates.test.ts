@@ -29,11 +29,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
+import { unpack } from "../scripts/rebuild/08-candidate-gates";
 import {
+	type CandidateArchive,
 	type ControlRun,
+	candidateArchive,
 	checkFindings,
 	controlFindings,
 	type GatesRecord,
+	PACK_RECORD,
 	PROPERTIES,
 	type Property,
 	propertyResult,
@@ -66,6 +70,7 @@ import {
 	stripFindings,
 	stripList,
 } from "../scripts/rebuild/lib/candidate-gates-strip";
+import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 
 // One audit starts lipo for every file, which takes seconds on a busy Mac.
@@ -764,6 +769,12 @@ describe("the authored tables", () => {
 // -------------------------------------------------------------- the record
 
 const INPUTS = `sha256:${"7".repeat(64)}`;
+
+/** The archive fields a gates record names. */
+const archiveOf = (a: CandidateArchive) => ({
+	sha256: a.sha256,
+	manifest_sha256: a.manifest_sha256,
+});
 const PRIVACY = { userNames: ["fixtureuser"], hostNames: ["fixture-host"] };
 
 const STRIPPED = [
@@ -793,12 +804,7 @@ function validRecord(): GatesRecord {
 	const pass = { passed: true, issues: [] };
 	return {
 		evidence: "executed",
-		archive: {
-			sha256:
-				"6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd",
-			manifest_sha256:
-				"f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
-		},
+		archive: archiveOf(candidateArchive(REPO_ROOT)),
 		host_inputs: INPUTS,
 		sources: sourceDigests(REPO_ROOT),
 		strip: validStrip(),
@@ -806,12 +812,21 @@ function validRecord(): GatesRecord {
 			...Object.fromEntries(GATES.map((g) => [g.id, { ...pass }])),
 			signature: { passed: false, issues: ["No timestamp on signature"] },
 		},
-		controls: CONTROLS.map((c) => ({
-			id: c.id,
-			ran: GATES.filter((g) => g.subject === c.subject).map((g) => g.id),
-			failed: structuredClone(c.expect),
-			restored: true,
-		})),
+		controls: CONTROLS.map((c) => {
+			// A measured control's reasons come from its run (tests/274).
+			const measured = c.measured
+				? {
+						fingerprints: [`build-path:symbol_table|app:${c.measured}|count=3`],
+					}
+				: undefined;
+			return {
+				id: c.id,
+				ran: GATES.filter((g) => g.subject === c.subject).map((g) => g.id),
+				failed: structuredClone(measured ?? c.expect),
+				restored: true,
+				...(measured ? { expected: measured } : {}),
+			};
+		}),
 		sandbox: { exec_refused: true, script_refused: true, write_refused: true },
 		launch_services: { unregistered: 0, remaining: 0 },
 	};
@@ -1247,3 +1262,106 @@ test.skipIf(process.platform !== "darwin")(
 		);
 	},
 );
+
+describe("the archive the gates judge comes from generated records", () => {
+	const RECEIPT = "rebuild/build/candidate/root.json";
+	const receipt = {
+		commit: "c".repeat(40),
+		host_inputs: { sha256: `sha256:${"1".repeat(64)}` },
+		bundle: { manifest_sha256: "2".repeat(64), files: 2 },
+	};
+	const pack = {
+		commit: "c".repeat(40),
+		files: 2,
+		host_inputs: `sha256:${"1".repeat(64)}`,
+		manifest_sha256: "2".repeat(64),
+		tar_sha256: "3".repeat(64),
+	};
+	function rootWith(records: { pack?: object; receipt?: object }): string {
+		const dir = mkdtempSync(join(tmpdir(), "yen-245-pack-"));
+		const write = (path: string, value: object) => {
+			mkdirSync(dirname(join(dir, path)), { recursive: true });
+			writeFileSync(join(dir, path), canonicalJson(value));
+		};
+		if (records.pack) write(PACK_RECORD, records.pack);
+		if (records.receipt) write(RECEIPT, records.receipt);
+		return dir;
+	}
+
+	test("the pack record proven against the receipt names the archive", () => {
+		const dir = rootWith({ pack, receipt });
+		try {
+			expect(candidateArchive(dir)).toEqual({
+				sha256: pack.tar_sha256,
+				manifest_sha256: pack.manifest_sha256,
+				host_inputs: pack.host_inputs,
+			});
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("a missing pack record fails closed", () => {
+		const dir = rootWith({ receipt });
+		try {
+			expect(() => candidateArchive(dir)).toThrow(`${PACK_RECORD} is missing`);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test.each([
+		["manifest_sha256", "the pack's bundle manifest is not the receipt's"],
+		["commit", "the pack is of another commit than the receipt"],
+		["host_inputs", "the pack names other host inputs than the receipt"],
+		["files", "the pack counts other bundle files than the receipt"],
+	] as const)(
+		"a pack whose %s differs from the receipt fails",
+		(field, message) => {
+			const dir = rootWith({
+				pack: { ...pack, [field]: field === "files" ? 3 : "9".repeat(64) },
+				receipt,
+			});
+			try {
+				expect(() => candidateArchive(dir)).toThrow(message);
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		},
+	);
+
+	test("08 refuses another tar, and a tar whose bundle is not the recorded one", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-245-tar-"));
+		try {
+			const app = join(dir, "src/YEN.app");
+			mkdirSync(join(app, "Contents"), { recursive: true });
+			writeFileSync(join(app, "Contents/Info.plist"), "x\n");
+			const tar = join(dir, "YEN-candidate.tar");
+			const r = spawnSync("/usr/bin/tar", [
+				"--no-mac-metadata",
+				"-cf",
+				tar,
+				"-C",
+				join(dir, "src"),
+				"YEN.app",
+			]);
+			expect(r.status).toBe(0);
+			const archive = {
+				sha256: sha256(readFileSync(tar)),
+				manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
+			};
+			expect(() =>
+				unpack(tar, join(dir, "a"), { ...archive, sha256: "0".repeat(64) }),
+			).toThrow("the archive is not the candidate the pack record names");
+			expect(() =>
+				unpack(tar, join(dir, "b"), {
+					...archive,
+					manifest_sha256: "0".repeat(64),
+				}),
+			).toThrow("the unpacked bundle is not the one the receipt names");
+			expect(unpack(tar, join(dir, "c"), archive)).toBe(join(dir, "c/YEN.app"));
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});

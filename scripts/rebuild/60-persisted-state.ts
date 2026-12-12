@@ -24,9 +24,9 @@ import {
 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
+import { referenceReplayRoot } from "./lib/reference-replay";
 import {
 	gitCommitTracked,
-	MIRROR_DIR,
 	mirrorCorpus,
 	readSourceRows,
 	trackedCorpus,
@@ -102,15 +102,14 @@ export function extractReference(repoRoot: string): {
 	tokens: Record<string, string[]>;
 	roles: Roles;
 } {
-	if (!existsSync(join(repoRoot, MIRROR_DIR))) {
-		throw new Error(`${MIRROR_DIR} is missing; run the vendor apply first`);
-	}
+	// The reference's mirror text is the replay at app.commit, never the live tree.
+	const replay = referenceReplayRoot(repoRoot);
 	const commit = appCommit(repoRoot);
 	const tracked = trackedCorpus(gitCommitTracked(repoRoot, commit));
-	const mirror = mirrorCorpus(repoRoot, readSourceRows(repoRoot));
+	const mirror = mirrorCorpus(replay, readSourceRows(repoRoot));
 	if (mirror.drifted.length > 0) {
 		throw new Error(
-			`mirror differs from the reference build: ${mirror.drifted.slice(0, 5).join(", ")}`,
+			`the reference replay differs from the source inventory: ${mirror.drifted.slice(0, 5).join(", ")}`,
 		);
 	}
 	if (mirror.texts.length === 0) throw new Error("mirror corpus is empty");
