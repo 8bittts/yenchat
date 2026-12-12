@@ -302,19 +302,17 @@ _yen_deferred_init() {
 
         [[ -n "$detect_file" ]] || builtin return 0
 
-        # Nothing pending
-        if [[ ! -s "$detect_file" ]]; then
-            if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
-                builtin return 0
-            fi
-            command rm -f -- "$detect_file" 2>/dev/null
-            _YEN_IDE_DETECT_FILE=""
-            _YEN_IDE_DETECT_PID=""
+        # Still running — wait for next precmd. Check this before the file: a
+        # detect that ends between the two reads leaves its whole result.
+        if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
             builtin return 0
         fi
 
-        # Still running — wait for next precmd
-        if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
+        # Nothing pending
+        if [[ ! -s "$detect_file" ]]; then
+            command rm -f -- "$detect_file" 2>/dev/null
+            _YEN_IDE_DETECT_FILE=""
+            _YEN_IDE_DETECT_PID=""
             builtin return 0
         fi
 

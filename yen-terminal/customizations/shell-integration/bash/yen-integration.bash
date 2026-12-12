@@ -442,19 +442,17 @@ function __yen_ide_apply_detect() {
 
     [[ -n "$detect_file" ]] || return 0
 
-    # Nothing pending
-    if [[ ! -s "$detect_file" ]]; then
-        if __yen_ide_detect_running "$_yen_ide_detect_pid"; then
-            return 0
-        fi
-        command rm -f -- "$detect_file" 2>/dev/null
-        _yen_ide_detect_file=""
-        _yen_ide_detect_pid=""
+    # Still running — wait for next precmd. Check this before the file: a
+    # detect that ends between the two reads leaves its whole result.
+    if __yen_ide_detect_running "$_yen_ide_detect_pid"; then
         return 0
     fi
 
-    # Still running — wait for next precmd
-    if __yen_ide_detect_running "$_yen_ide_detect_pid"; then
+    # Nothing pending
+    if [[ ! -s "$detect_file" ]]; then
+        command rm -f -- "$detect_file" 2>/dev/null
+        _yen_ide_detect_file=""
+        _yen_ide_detect_pid=""
         return 0
     fi
 

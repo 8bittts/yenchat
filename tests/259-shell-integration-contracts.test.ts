@@ -447,7 +447,7 @@ describe("a second hang-up while detect files are removed", () => {
 			expect([name, got.status, got.out, got.start, got.left]).toEqual([
 				name,
 				0,
-				`ready=1\nstart=${HANGUP_FILES}\n`,
+				`ready=1\nstart=${HANGUP_FILES}\nhangup=sent\n`,
 				HANGUP_FILES,
 				[],
 			]);

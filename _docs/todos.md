@@ -469,9 +469,14 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `tests/220-rebuild-app-registration.test.ts` proves each script's build seam with a fake cleanup, fails when a `main` builds outside its seam or deletes a build folder before its records, and a dummy bundle registered with `lsregister -f` left the database through the same function.
   One real run of each printed `remaining=0` (24 and 82 `unregistered=2`, 27 `unregistered=0`), and dumps read outside the scripts hold no record left under any work folder and the same count of bundle paths in the database before and after each run, which `59-unregister-runs.ts --check` and `tests/236-rebuild-unregister-runs.test.ts` hold. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine) · [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps) · [Unregister runs](16-rebuild.md#unregister-runs)
 
-- [ ] Make the two shell tests that fail under host load deterministic.
-  `tests/259-shell-integration-contracts.test.ts` "a second hang-up while detect files are removed" and `tests/75-ide-s2-controls.test.ts` "zsh shell detect clears stale PID temp files" each pass alone and fail in some parallel runs, on the consolidated source and on a clean copy of its first commit.
-  Exit: each passes in 20 of 20 parallel suite runs under load, with no assertion loosened.
+- [x] Make the two shell tests that fail under host load deterministic.
+  `tests/259-shell-integration-contracts.test.ts` "a second hang-up while detect files are removed" and `tests/75-ide-s2-controls.test.ts` "zsh shell detect clears stale PID temp files" each failed in some parallel runs, and the first also failed alone.
+  259 was a test fault: its stand-in for login ended at the first hang-up, and that end hung up bash before the exit hook ignored it, which is the residual of `BDF-app.detect-file-left-at-hang-up`.
+  The stand-in now outlives the first hang-up, and the test sends the second one after the hook has removed the first file, to every process group of the session, because the hook removes the files in a job of its own.
+  75 was a product race: the prompt found the result file empty, the detect then wrote it and ended, and the prompt removed the full file.
+  Both shells now check that the detect has ended before they read the file, and the stale-file test waits until the shell has used the file instead of polling 200 times.
+  Evidence: with 8 copies of one test at a time, 5 rounds, 259 failed 19 of 40 runs, 75 zsh 7 of 40 and 75 bash 2 of 40 before, and all 120 passed after; with 16 copies beside 18 busy loops, all 96 runs of 259 and 75 zsh passed.
+  The new test "applies a result that lands while the prompt checks the detect" forces that order in zsh and bash and fails on the old source, and 259 fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. [Defect row](../rebuild/rows/baseline-defects.jsonl) · [Shell integration](12-commands.md)
 
 ### Shell integration
 

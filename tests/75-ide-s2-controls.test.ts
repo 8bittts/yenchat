@@ -412,8 +412,10 @@ function runShellDetectWithStalePidFile(shell: "bash" | "zsh") {
 						`source ${JSON.stringify(join(harness.shellDir, "yen-integration.bash"))} >/dev/null`,
 						`cd ${JSON.stringify(harness.projB)}`,
 						"__yen_ide_start_detect",
-						// Await the async result instead of assuming an unloaded host finishes in 80 ms.
-						`for attempt in {1..200}; do __yen_ide_apply_detect; [[ "$YEN_PROJECT_ROOT" == ${JSON.stringify(harness.projB)} ]] && break; sleep 0.01; done`,
+						// Poll as the prompt does until the shell has used the detect file;
+						// the loop bound is only a safety cap.
+						'for attempt in {1..2000}; do __yen_ide_apply_detect; [[ -z "$_yen_ide_detect_file" ]] && break; sleep 0.01; done',
+						'printf "pending=[%s]\\n" "$_yen_ide_detect_file"',
 						`if [[ -e "$TMPDIR/yen-ide-detect-$$-1.env" ]]; then printf "stale_exists=yes\\n"; else printf "stale_exists=no\\n"; fi`,
 						'printf "root=%s\\n" "$YEN_PROJECT_ROOT"',
 					].join("\n"),
@@ -438,7 +440,10 @@ function runShellDetectWithStalePidFile(shell: "bash" | "zsh") {
 					"_yen_deferred_init >/dev/null",
 					`cd ${JSON.stringify(harness.projB)}`,
 					"_yen_ide_start_detect",
-					`for attempt in {1..200}; do _yen_ide_apply_detect; [[ "$YEN_PROJECT_ROOT" == ${JSON.stringify(harness.projB)} ]] && break; sleep 0.01; done`,
+					// Poll as the prompt does until the shell has used the detect file;
+					// the loop bound is only a safety cap.
+					'for attempt in {1..2000}; do _yen_ide_apply_detect; [[ -z "$_YEN_IDE_DETECT_FILE" ]] && break; sleep 0.01; done',
+					'printf "pending=[%s]\\n" "$_YEN_IDE_DETECT_FILE"',
 					`if [[ -e "$TMPDIR/yen-ide-detect-$$-1.env" ]]; then print -r -- "stale_exists=yes"; else print -r -- "stale_exists=no"; fi`,
 					'printf "root=%s\\n" "$YEN_PROJECT_ROOT"',
 				].join("\n"),
@@ -447,6 +452,106 @@ function runShellDetectWithStalePidFile(shell: "bash" | "zsh") {
 				encoding: "utf8",
 				env,
 			},
+		),
+	};
+}
+
+/**
+ * A detect that writes its result and ends while the prompt checks whether it
+ * still runs. The detect writes nothing until the shell starts that check, and
+ * the check returns only after the detect has ended, so the result lands at
+ * that one point every time.
+ */
+function runShellDetectEndingDuringCheck(shell: "bash" | "zsh") {
+	const harness = createShellDetectRaceHarness(shell);
+	const detectTmp = join(harness.binDir, "..", "tmp");
+	const gate = join(harness.binDir, "..", "gate");
+	mkdirSync(detectTmp, { recursive: true });
+	writeFileSync(
+		join(harness.binDir, "yen"),
+		[
+			"#!/bin/bash",
+			'if [[ "$1" == "ide" && "$2" == "detect" ]]; then',
+			// The loop bound is a safety cap; the gate file is the signal.
+			'  for _ in {1..2000}; do [[ -e "$YEN_TEST_DETECT_GATE" ]] && break; sleep 0.01; done',
+			'  printf "export YEN_PROJECT_ROOT=%q\\n" "$PWD"',
+			"  exit 0",
+			"fi",
+			"exit 1",
+			"",
+		].join("\n"),
+		"utf8",
+	);
+	chmodSync(join(harness.binDir, "yen"), 0o755);
+	const env = {
+		...process.env,
+		TMPDIR: detectTmp,
+		YEN_BIN_DIR: harness.binDir,
+		YEN_IDE_AUTO_ENV: "0",
+		YEN_RESOURCES_DIR: harness.resourcesDir,
+		YEN_TEST_DETECT_GATE: gate,
+		YEN_WELCOME_SHOWN: "1",
+	};
+	// Opens the gate, then waits for the detect to end (the loop bound is a
+	// safety cap) before the shell's own check runs.
+	const waitBody = [
+		': > "$YEN_TEST_DETECT_GATE"',
+		'for _ in {1..2000}; do kill -0 "$1" 2>/dev/null || break; sleep 0.01; done',
+	];
+
+	if (shell === "bash") {
+		return {
+			...harness,
+			result: spawnSync(
+				"bash",
+				[
+					"--noprofile",
+					"--norc",
+					"-ic",
+					[
+						`source ${JSON.stringify(join(harness.shellDir, "yen-integration.bash"))} >/dev/null`,
+						`cd ${JSON.stringify(harness.projB)}`,
+						"__yen_ide_start_detect",
+						'declare -F __yen_ide_detect_running >/dev/null || { echo "check=missing"; exit 3; }',
+						'_yen_test_def="$(declare -f __yen_ide_detect_running)"',
+						'eval "${_yen_test_def/__yen_ide_detect_running/__yen_test_detect_running}"',
+						"function __yen_ide_detect_running() {",
+						...waitBody,
+						'__yen_test_detect_running "$@"',
+						"}",
+						"__yen_ide_apply_detect",
+						'printf "root=%s\\n" "$YEN_PROJECT_ROOT"',
+						'printf "pending=[%s]\\n" "$_yen_ide_detect_file"',
+					].join("\n"),
+				],
+				{ encoding: "utf8", env },
+			),
+		};
+	}
+
+	return {
+		...harness,
+		result: spawnSync(
+			"zsh",
+			[
+				"-fic",
+				[
+					`source ${JSON.stringify(join(harness.shellDir, "yen-integration.zsh"))} >/dev/null`,
+					"_yen_deferred_init >/dev/null",
+					`cd ${JSON.stringify(harness.projB)}`,
+					"_yen_ide_start_detect",
+					'(( $+functions[_yen_ide_detect_running] )) || { print -r -- "check=missing"; exit 3; }',
+					"functions -c _yen_ide_detect_running _yen_test_detect_running",
+					"_yen_ide_detect_running() {",
+					...waitBody,
+					'_yen_test_detect_running "$@"',
+					"}",
+					"_yen_ide_apply_detect",
+					'printf "root=%s\\n" "$YEN_PROJECT_ROOT"',
+					'printf "pending=[%s]\\n" "$_YEN_IDE_DETECT_FILE"',
+				].join("\n"),
+			],
+			{ encoding: "utf8", env },
 		),
 	};
 }
@@ -1213,6 +1318,7 @@ describe("IDE S2 controls", () => {
 		const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
 
 		expect(result.status).toBe(0);
+		expect(output).toContain("pending=[]");
 		expect(output).toContain("stale_exists=no");
 		expect(output).toContain(`root=${projB}`);
 		expect(output).not.toContain("command not found: zsh:");
@@ -1223,10 +1329,20 @@ describe("IDE S2 controls", () => {
 		const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
 
 		expect(result.status).toBe(0);
+		expect(output).toContain("pending=[]");
 		expect(output).toContain("stale_exists=no");
 		expect(output).toContain(`root=${projB}`);
 		expect(output).not.toContain("command not found: zsh:");
 	});
+
+	for (const shell of ["bash", "zsh"] as const) {
+		test(`${shell} shell detect applies a result that lands while the prompt checks the detect`, () => {
+			const { projB, result } = runShellDetectEndingDuringCheck(shell);
+
+			expect(result.status).toBe(0);
+			expect(result.stdout).toContain(`root=${projB}\npending=[]\n`);
+		});
+	}
 
 	test("bash shell detect ignores malformed async detect output", () => {
 		const { result } = runShellDetectRejectsMalformedOutput("bash");
