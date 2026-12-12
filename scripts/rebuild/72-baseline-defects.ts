@@ -935,7 +935,7 @@ export const DEFECTS: Row[] = [
 			"BDF-app.first-prompt-folder-access",
 		],
 		notes:
-			"Shown with a stand-in for the CLI that sleeps, in an interactive zsh and bash with the integration loaded. A detect ends by itself, so the defect shows only when one hangs or is slow: in the guest runs of BDF-app.first-prompt-folder-access the search still ran after 1.313 had ended. A change of folder stops an older detect with the same signal. Fixed in the source after the candidate of the guest runs: the detect subshell becomes the CLI with exec, so the process that the exit hooks and a newer detect signal is the CLI. Programs that the CLI starts get no signal. tests/259-shell-integration-contracts.test.ts checks the exit and the change of folder in zsh and bash, and that the user's traps, exit hooks and exit status stay. No app with the fix has run.",
+			"Shown with a stand-in for the CLI that sleeps, in an interactive zsh and bash with the integration loaded. A detect ends by itself, so the defect shows only when one hangs or is slow: in the guest runs of BDF-app.first-prompt-folder-access the search still ran after 1.313 had ended. A change of folder stops an older detect with the same signal. Fixed in the source after the candidate of the guest runs: perl makes the detect lead a process group of its own and then becomes the CLI, and the exit hooks and a newer detect signal that group, so the CLI and the programs it starts end. A hook signals only a child of its own shell, so a process that got the PID of an ended detect gets no signal. tests/259-shell-integration-contracts.test.ts checks the exit and the change of folder in zsh and bash, and that the user's traps, exit hooks and exit status stay; tests/267-detect-ends-with-shell.test.ts checks, on a terminal, the exit, a hang-up, a newer detect, a reused PID, and that the user's jobs and job control stay and nothing is printed. No app with the fix has run.",
 		owner: "_docs/12-commands.md",
 		shown_by: [
 			{
@@ -949,15 +949,15 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: ZSH_INTEGRATION,
-				line: 267,
-				text: '( _yen_app_bin && exec "$REPLY" ide detect --cached --format env',
+				line: 291,
+				text: "/usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' --",
 			},
 			{
 				kind: "line",
 				root: "checkout",
 				path: BASH_INTEGRATION,
-				line: 408,
-				text: '( _yen_app_bin && exec "$REPLY" ide detect --cached --format env',
+				line: 430,
+				text: "{ /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' --",
 			},
 			{
 				kind: "command",
@@ -968,8 +968,8 @@ export const DEFECTS: Row[] = [
 			{
 				kind: "command",
 				command:
-					"the six detect tests of tests/259-shell-integration-contracts.test.ts with the fix, five runs",
-				output: "30 pass 0 fail",
+					"bun test tests/267-detect-ends-with-shell.test.ts tests/259-shell-integration-contracts.test.ts -t detect, five runs with the fix",
+				output: "105 pass 0 fail",
 			},
 		],
 		subject: "app",
@@ -1010,7 +1010,7 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: "yen-cli/lib/ide/quality.sh",
-				line: 663,
+				line: 677,
 				text: 'if not step.get("eligibleFiles"):',
 			},
 			{
@@ -1051,7 +1051,7 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: "yen-cli/lib/ide/verify-test.sh",
-				line: 1078,
+				line: 1085,
 				text: 'yen_error "python3 is required to show the test status (missing-python)."',
 			},
 			{

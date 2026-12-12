@@ -365,14 +365,32 @@ function __yen_ide_eval_exports() {
     eval "$payload"
 }
 
+# The detect is a child of this shell until it ends. A process that got the PID
+# of an ended detect has another parent, so it gets no signal and is not waited
+# for. The CLI may become another program, so its command line says nothing.
+function __yen_ide_detect_running() {
+    local pid="${1:-}" parent=""
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    parent="$(command /bin/ps -o ppid= -p "$pid" 2>/dev/null)" || return 1
+    parent="${parent//[[:space:]]/}"
+    [[ "$parent" == "$$" ]]
+}
+
+# The detect leads a process group of its own, so one signal to the group ends
+# the CLI and every program it started.
+function __yen_ide_end_detect() {
+    local pid="${1:-}"
+    __yen_ide_detect_running "$pid" || return 0
+    builtin kill -- "-$pid" 2>/dev/null || builtin kill "$pid" 2>/dev/null || true
+}
+
 function __yen_ide_start_detect() {
     [[ "${YEN_IDE_AUTO_CONTEXT:-1}" == "1" ]] || return 0
     local stale_file="${_yen_ide_detect_file}"
+    local REPLY=""
 
-    # Kill stale detect if still running
-    if [[ -n "$_yen_ide_detect_pid" ]] && kill -0 "$_yen_ide_detect_pid" 2>/dev/null; then
-        kill "$_yen_ide_detect_pid" 2>/dev/null
-    fi
+    __yen_ide_end_detect "$_yen_ide_detect_pid"
     [[ -n "$stale_file" ]] && command rm -f -- "$stale_file" 2>/dev/null
 
     _yen_ide_detect_seq=$((_yen_ide_detect_seq + 1))
@@ -398,14 +416,22 @@ function __yen_ide_start_detect() {
         fi
     fi
 
-    # Launch detect in background; toggle monitor mode off to suppress
-    # [1] PID / [1]+ Done job notifications in interactive shells. Use a
-    # per-run file so a canceled detect cannot overwrite newer cwd context. The
-    # subshell becomes the CLI, so the process the hooks signal is the CLI.
+    # Launch detect in background; toggle monitor mode off to suppress the
+    # [1]+ Done job notification, and send the [1] PID line an interactive
+    # shell prints to /dev/null. Use a per-run file so a canceled detect
+    # cannot overwrite newer cwd context.
+    # perl makes the detect lead a process group and then becomes the CLI, so
+    # the process the hooks signal is the CLI and its group holds its programs.
+    _yen_app_bin || return 0
     local _yen_had_monitor=""
     case "$-" in *m*) _yen_had_monitor=1 ;; esac
     builtin set +m 2>/dev/null
-    ( _yen_app_bin && exec "$REPLY" ide detect --cached --format env 2>/dev/null > "$_yen_ide_detect_file" ) &
+    if [[ -x /usr/bin/perl ]]; then
+        { /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- \
+            "$REPLY" ide detect --cached --format env > "$_yen_ide_detect_file" & } 2>/dev/null
+    else
+        { "$REPLY" ide detect --cached --format env > "$_yen_ide_detect_file" & } 2>/dev/null
+    fi
     _yen_ide_detect_pid=$!
     builtin disown "$_yen_ide_detect_pid" 2>/dev/null || true
     [[ -n "$_yen_had_monitor" ]] && builtin set -m 2>/dev/null
@@ -418,7 +444,7 @@ function __yen_ide_apply_detect() {
 
     # Nothing pending
     if [[ ! -s "$detect_file" ]]; then
-        if [[ -n "$_yen_ide_detect_pid" ]] && kill -0 "$_yen_ide_detect_pid" 2>/dev/null; then
+        if __yen_ide_detect_running "$_yen_ide_detect_pid"; then
             return 0
         fi
         command rm -f -- "$detect_file" 2>/dev/null
@@ -428,7 +454,7 @@ function __yen_ide_apply_detect() {
     fi
 
     # Still running — wait for next precmd
-    if [[ -n "$_yen_ide_detect_pid" ]] && kill -0 "$_yen_ide_detect_pid" 2>/dev/null; then
+    if __yen_ide_detect_running "$_yen_ide_detect_pid"; then
         return 0
     fi
 
@@ -463,9 +489,7 @@ function __yen_ide_refresh_context() {
 function __yen_ide_stop_detect() {
     (
         builtin trap '' HUP
-        if [[ -n "$_yen_ide_detect_pid" ]] && kill -0 "$_yen_ide_detect_pid" 2>/dev/null; then
-            kill "$_yen_ide_detect_pid" 2>/dev/null || true
-        fi
+        __yen_ide_end_detect "$_yen_ide_detect_pid"
         __yen_ide_cleanup_detect_files
     )
 }

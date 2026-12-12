@@ -72,6 +72,7 @@ Review the output and add it to the matching startup file; neither init output d
   The shell evaluates the detect's result file, so both shells create it with a random name that only its owner can read, and never open a file that is already there.
   Each shell's exit hook removes that file, also when a closed pane sends a second hang-up during the exit, and leaves the user's hang-up trap, exit hooks and exit status alone (`tests/254-detect-file-hang-up.test.ts`).
   bash can still leave the file when that hang-up comes before its hook has started.
+  A detect runs in a process group of its own, so it ends with every program it started when its shell exits or a newer detect replaces it; a hook signals only a child of its own shell, and the user's jobs and job control stay as they are (`tests/267-detect-ends-with-shell.test.ts`).
   `YEN_IDE_AUTO_HISTORY` and `YEN_IDE_AUTO_ENV` are opt-in.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 

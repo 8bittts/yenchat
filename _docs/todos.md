@@ -42,6 +42,9 @@ Its normalized shell fields differ from the original capture while the raw manif
 The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
 Keep external browser and mail-handler delivery open until a test observes the receiving handler.
 Repeat candidate parity and host-exit checks after building the exact source under review.
+`bun run test` fails 38 tests on the consolidated source, and each waits for one later step.
+A mirror regenerated from the current overlays and a new tracked host, candidate and signed copy renew 32 records.
+A signed runtime capture with terminal-link results renews 2, a zmx re-vendor renews 2, a guest program that reaches `click hyperlink cell` renews 1, and an upgrade decision for the consolidated commits renews 1.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 The operator agreed to those lanes and to the on-screen verify copy.
@@ -237,7 +240,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Fail a bump on an addition with no disposition, and prove it with one added key.
   Evidence so far: `36-upstream-surface.ts` lists 699 surface items at the pin, its `--to` gate fails on a one-key fixture until a disposition exists (`tests/209`), and `verify-audit-layers.sh` requires both receipts ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
   Evidence for the transfer: `46-build-duties.ts` claims all 484 bundle paths in 31 responsibility rows exactly once, and every row has a check; the shaders row cites the `zig build` exit check, because no bundle path holds them ([16-rebuild.md](16-rebuild.md#build-responsibilities)).
-  `47-path-gates.ts` lists 395 path-dependent predicates and 47 reader files and runs 236 predicates with their path present and removed; each of the 130 moving rows has a negative test (118 executed on its own lines with the input present and absent, 7 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
+  `47-path-gates.ts` lists 445 path-dependent predicates and runs 238 of them with their path present and removed; each of the 130 moving rows has a negative test (118 executed on its own lines with the input present and absent, 7 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
   `48-two-pipelines.ts` records that the reference pipeline ships until cutover, and all six input classes hold: it fails when a patch pipeline input or a patched copy changes without the other since the patch lock, and when the host project would stamp another version or build than `02-sync-versions.sh` writes ([16-rebuild.md](16-rebuild.md#two-pipelines)).
   Evidence for the host bundle: the tracked host's ReleaseLocal build produces all 484 bundle paths of the release from tracked sources, the vendored tools and the pinned engine artifact, with the reference's Resources phases and one script phase that runs the unchanged bundle driver through a view of declared inputs ([16-rebuild.md](16-rebuild.md#bundle)).
   `57-host-bundle.ts --check` compares it with the reference bundle path by path: 450 paths equal, 25 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 1,235 recorded differences: the 1,226 engine themes and 9 paths whose source changed after the reference build; the app executable is one of them, and its cause names each string it gained; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
@@ -490,9 +493,11 @@ The next four items change a host input, so they go into the next build and not 
 - [ ] End a detect that still runs when its shell exits or changes the folder, in zsh and bash.
   The hook signals the background subshell and not the CLI it started, so the CLI lives on, in 1.313 and in the candidate (`BDF-app.detect-left-at-exit`).
   Exit: the two tests marked as failing in `tests/259-shell-integration-contracts.test.ts` pass without the marker. [Defect row](../rebuild/rows/baseline-defects.jsonl)
-  Evidence: the detect subshell becomes the CLI with `exec`, so the exit hooks and a newer detect signal the CLI itself, in zsh and bash.
-  The two tests pass without the marker, beside a test of a change of folder and a test that the user's traps, exit hooks and exit status stay: 30 of 30 in five runs of the six tests.
-  Programs that the CLI starts get no signal, and no app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
+  Evidence: `/usr/bin/perl` makes the detect lead a process group of its own and then becomes the CLI, so the exit hooks and a newer detect signal that group, and the CLI ends with every program it started, in zsh and bash.
+  A hook signals only a child of its own shell, so a process that got the PID of an ended detect gets no signal.
+  The two tests pass without the marker, beside a test of a change of folder and a test that the user's traps, exit hooks and exit status stay.
+  `tests/267-detect-ends-with-shell.test.ts` checks the exit, a hang-up, a newer detect, a reused PID, and that the user's jobs and job control stay; it fails when the hook signals the PID alone or skips the parent check.
+  No app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
 - [ ] Correct three answers of `yen ide` that are wrong in 1.313 and in the candidate.
   `lint run --changed` fails when the linter reads none of the changed files (`BDF-app.changed-files-no-match`), `test status` and `verify` break without python3 and do not name it (`BDF-app.ide-needs-python3`), and `debug status` calls a running debugger stale (`BDF-app.debug-start-reads-stale`).
   Exit: the three tests marked as failing in `tests/265-ide-project-contracts.test.ts` pass without the marker. [Defect rows](../rebuild/rows/baseline-defects.jsonl)

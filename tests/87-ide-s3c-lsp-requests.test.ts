@@ -303,12 +303,21 @@ while True:
 	);
 }
 
-function writeSlowInteractiveServer(path: string) {
+/**
+ * A server that answers initialize only after the test creates `releasePath`,
+ * so the runtime stays booting for as long as the test needs it to, however
+ * slow the host is. It answers on its own after 7 s, inside the CLI's 8 s
+ * initialize timeout, so a test that never releases it still ends.
+ */
+function writeSlowInteractiveServer(path: string, releasePath: string) {
 	writeFileSync(
 		path,
 		`import json
+import os
 import sys
 import time
+
+RELEASE = ${JSON.stringify(releasePath)}
 
 def send(payload):
     body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -340,7 +349,9 @@ while True:
         break
     method = message.get("method")
     if method == "initialize":
-        time.sleep(4.0)
+        deadline = time.time() + 7.0
+        while not os.path.exists(RELEASE) and time.time() < deadline:
+            time.sleep(0.05)
         send({
             "jsonrpc": "2.0",
             "id": message["id"],
@@ -603,7 +614,8 @@ describe("IDE S3C interactive LSP surfaces", () => {
 				"yen-ide-lsp-booting-project-",
 			);
 			const fakeServer = join(stateDir, "fake-lsp-booting.py");
-			writeSlowInteractiveServer(fakeServer);
+			const release = join(stateDir, "release-initialize");
+			writeSlowInteractiveServer(fakeServer, release);
 
 			const env = {
 				YEN_IDE_STATE_DIR: stateDir,
@@ -652,6 +664,7 @@ describe("IDE S3C interactive LSP surfaces", () => {
 			const hoverDuringBootOutput = commandOutput(hoverDuringBoot);
 			expect(hoverDuringBoot.status).toBe(1);
 			expect(hoverDuringBootOutput).toContain("still booting");
+			writeFileSync(release, "");
 
 			await new Promise<void>((resolve, reject) => {
 				start.on("error", reject);

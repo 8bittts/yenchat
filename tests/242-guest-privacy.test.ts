@@ -319,18 +319,24 @@ test("the load's progress stops when nothing reads its output", async () => {
 
 describe("the pane shell's fragment, with the detect step of the app's own integration", () => {
 	const SHELLS = "yen-terminal/customizations/shell-integration";
-	/** The integration's own function, cut from the tracked file. */
+	/** The integration's own functions of the step, cut from the tracked file. */
 	function detectStep(shell: "zsh" | "bash"): string {
 		const text = readFileSync(
 			join(import.meta.dir, "..", SHELLS, shell, `yen-integration.${shell}`),
 			"utf8",
 		);
-		const found =
-			/^( *)(?:function _)?_yen_ide_start_detect\(\) \{\n[\s\S]*?\n\1\}$/m.exec(
-				text,
-			);
-		if (!found) throw new Error(`no detect step in the ${shell} integration`);
-		return found[0];
+		// The start ends the detect before it, with the two functions it calls.
+		return ["detect_running", "end_detect", "start_detect"]
+			.map((name) => {
+				const found = new RegExp(
+					`^( *)(?:function _)?_yen_ide_${name}\\(\\) \\{\\n[\\s\\S]*?\\n\\1\\}$`,
+					"m",
+				).exec(text);
+				if (!found)
+					throw new Error(`no _yen_ide_${name} in the ${shell} integration`);
+				return found[0];
+			})
+			.join("\n");
 	}
 	function shellRun(shell: "zsh" | "bash", body: string): void {
 		const r = spawnSync(

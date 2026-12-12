@@ -337,16 +337,16 @@
 		"INV-macos-terminal-windows": {
 			"by_origin": {
 				"inherited": 6,
-				"none": 58,
+				"none": 59,
 				"patched": 31,
 				"yen-owned": 29
 			},
 			"by_set": {
 				"bundle-paths": 6,
-				"change-inputs": 58,
+				"change-inputs": 59,
 				"source-files": 60
 			},
-			"members": 124
+			"members": 125
 		},
 		"INV-macos-token-usage": {
 			"by_origin": {
@@ -628,16 +628,16 @@
 		},
 		"INV-renderer-font": {
 			"by_origin": {
-				"inherited": 191,
-				"none": 2,
-				"patched": 24
+				"inherited": 190,
+				"none": 3,
+				"patched": 25
 			},
 			"by_set": {
-				"change-inputs": 2,
+				"change-inputs": 3,
 				"source-dependencies": 11,
 				"source-files": 204
 			},
-			"members": 217
+			"members": 218
 		},
 		"INV-shell-integration": {
 			"by_origin": {
@@ -750,9 +750,9 @@
 			"replace": 4,
 			"retire": 21
 		},
-		"rows": 3047,
+		"rows": 3049,
 		"rows_by_disposition": {
-			"keep": 2295,
+			"keep": 2297,
 			"replace": 367,
 			"retire": 385
 		},
@@ -760,7 +760,7 @@
 			"bundle-entitlements": 8,
 			"bundle-info-plist": 54,
 			"bundle-paths": 484,
-			"change-inputs": 775,
+			"change-inputs": 777,
 			"source-dependencies": 24,
 			"source-files": 1702
 		}

@@ -82,9 +82,9 @@
 					"uncovered": 0
 				},
 				"change-inputs": {
-					"covered": 716,
+					"covered": 718,
 					"exempt": 59,
-					"rows": 775,
+					"rows": 777,
 					"uncovered": 0
 				},
 				"source-dependencies": {
@@ -101,7 +101,7 @@
 				}
 			},
 			"total": {
-				"covered": 2828,
+				"covered": 2830,
 				"exempt": 219,
 				"uncovered": 0
 			}

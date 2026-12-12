@@ -353,7 +353,7 @@ const PIPELINE_RULES: Rule[] = [
 	required(
 		`${PHASES}/07-patches.sh`,
 		"07.patch-targets",
-		/^if \[ -f "\$(?:FULLSCREEN_HELPER|MSM_SWIFT|APPLE_SCRIPT_APP_DELEGATE_SWIFT|INPUT_INTENT_SWIFT)" \]; then$/,
+		/^if \[ -f "\$(?:FULLSCREEN_HELPER|MSM_SWIFT|APPLE_SCRIPT_APP_DELEGATE_SWIFT|INPUT_INTENT_SWIFT|TERMINAL_CONTROLLER_SWIFT|RENDERER_GENERIC_ZIG)" \]; then$/,
 		"Patches the file only when it exists.",
 	),
 	plain(

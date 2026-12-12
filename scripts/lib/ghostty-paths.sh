@@ -114,6 +114,7 @@ GHOSTTY_REQUIRED_PATHS=(
     "f|ghostty/src/config/config-template"
     "f|ghostty/src/input/helpgen_actions.zig"
     "f|ghostty/src/main_yen.zig"
+    "f|ghostty/src/renderer/generic.zig"
     "f|ghostty/src/renderer/shaders/shadertoy_prefix.glsl"
     "f|ghostty/src/terminfo/yen.zig"
 )

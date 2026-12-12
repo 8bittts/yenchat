@@ -935,7 +935,9 @@ describe("unknown-status fail-closed gates", () => {
 
 		rmSync(dir, { recursive: true, force: true });
 		rmSync(bumped.root, { recursive: true, force: true });
-	});
+		// Eleven runs of the script in turn: bun's 5 s default ended them mid-run
+		// in the parallel suite on a loaded host.
+	}, 40_000);
 
 	test("zip preflight keychain check exercises signing, not a negated grep", () => {
 		for (const rel of [

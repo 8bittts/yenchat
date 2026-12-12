@@ -228,15 +228,36 @@ _yen_deferred_init() {
         eval "$payload"
     }
 
+    # The detect is a child of this shell until it ends. A process that got
+    # the PID of an ended detect has another parent, so it gets no signal and
+    # is not waited for. The CLI may become another program, so its command
+    # line says nothing.
+    _yen_ide_detect_running() {
+        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
+        local pid="${1:-}" parent=""
+        [[ "$pid" == <1-> ]] || builtin return 1
+        builtin kill -0 "$pid" 2>/dev/null || builtin return 1
+        parent="$(command /bin/ps -o ppid= -p "$pid" 2>/dev/null)" || builtin return 1
+        parent="${parent//[[:space:]]/}"
+        [[ "$parent" == "$$" ]]
+    }
+
+    # The detect leads a process group of its own, so one signal to the group
+    # ends the CLI and every program it started.
+    _yen_ide_end_detect() {
+        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
+        local pid="${1:-}"
+        _yen_ide_detect_running "$pid" || builtin return 0
+        builtin kill -- "-$pid" 2>/dev/null || builtin kill "$pid" 2>/dev/null || builtin true
+    }
+
     _yen_ide_start_detect() {
         builtin emulate -L zsh -o no_warn_create_global -o no_aliases
         [[ "${YEN_IDE_AUTO_CONTEXT:-1}" == "1" ]] || builtin return 0
         local stale_file="${_YEN_IDE_DETECT_FILE:-}"
+        local REPLY=""
 
-        # Kill stale detect if still running
-        if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
-            kill "$_YEN_IDE_DETECT_PID" 2>/dev/null
-        fi
+        _yen_ide_end_detect "$_YEN_IDE_DETECT_PID"
         [[ -n "$stale_file" ]] && command rm -f -- "$stale_file" 2>/dev/null
 
         _YEN_IDE_DETECT_SEQ=$((_YEN_IDE_DETECT_SEQ + 1))
@@ -262,9 +283,16 @@ _yen_deferred_init() {
         fi
 
         # Launch detect in background; use a per-run file so a canceled detect
-        # cannot overwrite newer cwd context after the next prompt. The subshell
-        # becomes the CLI, so the process the hooks signal is the CLI.
-        ( _yen_app_bin && exec "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" ) &!
+        # cannot overwrite newer cwd context after the next prompt. perl makes
+        # the detect lead a process group and then becomes the CLI, so the
+        # process the hooks signal is the CLI and its group holds its programs.
+        _yen_app_bin || builtin return 0
+        if [[ -x /usr/bin/perl ]]; then
+            /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- \
+                "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" &!
+        else
+            "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" &!
+        fi
         _YEN_IDE_DETECT_PID=$!
     }
 
@@ -276,7 +304,7 @@ _yen_deferred_init() {
 
         # Nothing pending
         if [[ ! -s "$detect_file" ]]; then
-            if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
+            if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
                 builtin return 0
             fi
             command rm -f -- "$detect_file" 2>/dev/null
@@ -286,7 +314,7 @@ _yen_deferred_init() {
         fi
 
         # Still running — wait for next precmd
-        if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
+        if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
             builtin return 0
         fi
 
@@ -323,9 +351,7 @@ _yen_deferred_init() {
     _yen_ide_cleanup() {
         (
             builtin trap '' HUP
-            if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
-                kill "$_YEN_IDE_DETECT_PID" 2>/dev/null || true
-            fi
+            _yen_ide_end_detect "$_YEN_IDE_DETECT_PID"
             _yen_ide_cleanup_detect_files
         )
     }
