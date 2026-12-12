@@ -48,3 +48,7 @@ ba31bceeca14b768e6afb68bcac1ab3a58f81fff:rebuild/tracked/bundle-snapshot.json:ge
 
 # Session UUID of a disposable guest clone
 193a4c2c26af153ed9c48a9df4d1fa53efb5dbf1:rebuild/guest/sessions/se-interrupt-control.json:square-access-token:2066
+
+# The same two values at the commit that consolidates the weekend rebuild work
+9922a60554bd5d03278990475e7b550bda90c6be:rebuild/guest/sessions/se-interrupt-control.json:square-access-token:2066
+9922a60554bd5d03278990475e7b550bda90c6be:tests/263-ide-command-contracts.test.ts:generic-api-key:299
