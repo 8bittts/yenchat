@@ -635,6 +635,7 @@
 				"unverified": 0
 			}
 		},
+		"mirror_changed": 1,
 		"rows": 119
 	},
 	"guest_baseline": [
@@ -1086,6 +1087,17 @@
 			"row": "ISO-class.launch-services",
 			"shared_mac_mode": "not-isolated",
 			"what": "the Launch Services database"
+		}
+	],
+	"mirror_changed": [
+		{
+			"causes": [
+				"patch:ghostty-app-osc8-terminal-browser-link-routing"
+			],
+			"kind": "line",
+			"path": "macos/Sources/YEN/Ghostty.App.swift",
+			"reread": false,
+			"where": "50"
 		}
 	],
 	"no_host_isolates": [

@@ -37,7 +37,7 @@ The site has no database and Vercel functions run in `pdx1`.
 
 **Engine to customizations.**
 `apply-overlays.sh` brands upstream text, copies overlays, and applies the patch plan, so the result survives a vendor bump.
-Each patch fails closed when its anchor drifts, except the undo-timeout default: its marker is a line the unpatched file already holds, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
+Each patch fails closed when its anchor drifts or when its already-applied marker matches a file the patch has not changed ([04-security.md](04-security.md) → Source Patches).
 `build-release.sh` assembles `ghostty/zig-out/YEN.app` and bundles the CLI, helpers and vendored binaries.
 `yen-app/` holds the tracked host of the libghostty rebuild, the app's Xcode project as tracked files; it builds candidates and ships nothing, and the pipeline above produces every public release until cutover ([Tracked host](16-rebuild.md#tracked-host)).
 It compiles each overlay source in place and each inherited upstream file from a byte copy under `yen-app/inherited/`, with no overlay step, and links the engine artifact that `yen-app/engine.json` declares without rebuilding it ([One path per file](16-rebuild.md#one-path-per-file)).

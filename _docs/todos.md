@@ -42,9 +42,11 @@ Its normalized shell fields differ from the original capture while the raw manif
 The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
 Keep external browser and mail-handler delivery open until a test observes the receiving handler.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 38 tests on the consolidated source, and each waits for one later step.
-A mirror regenerated from the current overlays and a new tracked host, candidate and signed copy renew 32 records.
-A signed runtime capture with terminal-link results renews 2, a zmx re-vendor renews 2, a guest program that reaches `click hyperlink cell` renews 1, and an upgrade decision for the consolidated commits renews 1.
+`bun run test` fails 32 tests on the consolidated source, and each waits for one later step.
+A new engine build, tracked host, candidate and signed copy renew 29 records.
+A signed runtime capture with terminal-link results renews 2, and an upgrade decision for the consolidated commits renews 1.
+The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and no live app has run it.
+Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 The operator agreed to those lanes and to the on-screen verify copy.
@@ -230,6 +232,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
   `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; `main-thread-calls` and `userdata-outlives-surface` are unverified until a run settles them ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
   Evidence so far: the tracked host links the reference engine artifact in place, and `54-tracked-build.ts` refuses to build when any file of it differs from `yen-app/engine.json` by size or SHA-256 ([16-rebuild.md](16-rebuild.md#engine)).
+  The pinned artifact predates the embedded-cursor patch of `src/apprt/embedded.zig`, the one engine source that differs, so the next build builds the engine again and renews `yen-app/engine.json`.
 - [ ] Transfer build responsibilities explicitly.
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
   Update path-dependent gates as their inputs move.
@@ -434,10 +437,9 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
 - [x] Make the arm64-only rule and its gate agree with the bundle.
   The release gate checked only the 11 tools in `Resources/bin` (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`).
   It now checks every Mach-O file in the bundle, requires `Contents/MacOS/yen` and the Dock tile plug-in, and exempts Sparkle's five universal files by name. [Bundled binary inventory](04-security.md#bundled-binary-inventory-resourcesbin)
-- [ ] Make the undo-timeout patch apply, or retire it.
-  The `undo-timeout-default-preservation` marker is a line the unpatched `Ghostty.Config.swift` already holds 36 times, so the already-applied check passes and the patch never applies (`BDF-release.vacuous-patch-marker`).
-  The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
-  The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
+- [x] Retire the undo-timeout patch.
+  Its marker matched text the unpatched `Ghostty.Config.swift` already held, so it never applied (`BDF-release.vacuous-patch-marker`), and `undo-timeout` is a non-optional `Duration` in the engine, so the Swift bridge always reads a value.
+  `patch-file.py` now fails a marker that matches while the old block is unpatched, branding check 37c fails when the engine makes the setting optional, and zmx is vendored again from the regenerated mirror. [Source patches](04-security.md#source-patches-apply-overlayssh-anchors) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
 - [ ] Remove the build paths from the shipped executables.
   The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17.
   The signing phase archives the dSYMs and strips both files before the first signature, and `13-scan-artifact-fingerprints.sh` reads the symbol tables of YEN's own executables before anything is uploaded.
@@ -466,6 +468,10 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `54-tracked-build.ts` removes the records under its work folder and fails when one stays, and `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` do the same through `lib/build-unregister.ts` after a successful build, a failed build and a thrown error, printing `unregistered=<n> remaining=0`.
   `tests/220-rebuild-app-registration.test.ts` proves each script's build seam with a fake cleanup, fails when a `main` builds outside its seam or deletes a build folder before its records, and a dummy bundle registered with `lsregister -f` left the database through the same function.
   One real run of each printed `remaining=0` (24 and 82 `unregistered=2`, 27 `unregistered=0`), and dumps read outside the scripts hold no record left under any work folder and the same count of bundle paths in the database before and after each run, which `59-unregister-runs.ts --check` and `tests/236-rebuild-unregister-runs.test.ts` hold. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine) · [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps) · [Unregister runs](16-rebuild.md#unregister-runs)
+
+- [ ] Make the two shell tests that fail under host load deterministic.
+  `tests/259-shell-integration-contracts.test.ts` "a second hang-up while detect files are removed" and `tests/75-ide-s2-controls.test.ts` "zsh shell detect clears stale PID temp files" each pass alone and fail in some parallel runs, on the consolidated source and on a clean copy of its first commit.
+  Exit: each passes in 20 of 20 parallel suite runs under load, with no assertion loosened.
 
 ### Shell integration
 

@@ -74,7 +74,6 @@ GHOSTTY_REQUIRED_PATHS=(
     "f|ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
     "f|ghostty/macos/Sources/Helpers/Fullscreen.swift"
     "f|ghostty/macos/Sources/YEN/Ghostty.App.swift"
-    "f|ghostty/macos/Sources/YEN/Ghostty.Config.swift"
     "f|ghostty/macos/Sources/YEN/Surface View/SurfaceView.swift"
     "f|ghostty/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
     "f|ghostty/src/build_config.zig"

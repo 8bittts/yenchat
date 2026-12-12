@@ -130,6 +130,15 @@ function withTempDir(runInDir: (dir: string) => void) {
 	}
 }
 
+function withTempDirResult<T>(runInDir: (dir: string) => T): T {
+	const dir = mkdtempSync(join(tmpdir(), "yen-overlay-test-"));
+	try {
+		return runInDir(dir);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 function patchPath(name: string, suffix: "old" | "new"): string {
 	return `@${join(patchesDir, `${name}.${suffix}`)}`;
 }
@@ -1463,64 +1472,180 @@ ${patchBlock}`;
 		});
 	});
 
-	test("undo-timeout default patch applies, is idempotent, and fails closed on drift", () => {
-		const undoTimeoutBlock = patchCommands([
+	test("undo-timeout default patch is retired because the engine owns the default", () => {
+		// The patch wrapped the Swift bridge's yen_config_get call in a guard
+		// that returned 5 s when the call failed. For this key the call cannot
+		// fail: undo-timeout is a non-optional Duration, so src/config/c_get.zig
+		// writes its cval (the engine default, 5 s, in milliseconds) and returns
+		// true. The patch's marker was also a line the unpatched
+		// Ghostty.Config.swift holds 36 times, so it never applied
+		// (BDF-release.vacuous-patch-marker).
+		expect(
+			hasPatchArgument("--label", "undo-timeout default preservation"),
+		).toBe(false);
+		expect(
+			hasPatchArgument(
+				"--marker",
+				"guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {",
+			),
+		).toBe(false);
+		expect(hasPatchText("undo-timeout-default")).toBe(false);
+		expect(Object.keys(patchPlan)).not.toContain(
 			"undo-timeout-default-preservation",
-		]);
-		const oldBlock = readFileSync(
-			join(patchesDir, "undo-timeout-default.old"),
+		);
+		for (const name of overlayPhaseNames) {
+			expect(
+				phaseSource(name),
+				`${name} still calls the retired patch`,
+			).not.toContain("undo-timeout-default-preservation");
+		}
+		for (const ext of ["old", "new"]) {
+			expect(
+				existsSync(join(patchesDir, `undo-timeout-default.${ext}`)),
+				`undo-timeout-default.${ext} should be deleted with the retired patch`,
+			).toBe(false);
+		}
+	});
+
+	test("the branding gate fails when undo-timeout stops being a non-optional Duration", () => {
+		// The retirement holds only while yen_config_get always writes a value
+		// for undo-timeout. An optional field with no value would make it return
+		// false and leave the Swift bridge's 0, so check 37c guards the field.
+		const source = readFileSync(
+			join(repoRoot, "scripts/04-verify-branding.sh"),
 			"utf8",
 		);
-
-		withTempDir((fixtureRoot) => {
-			const configSwiftPath = join(
-				fixtureRoot,
-				"ghostty/macos/Sources/YEN/Ghostty.Config.swift",
-			);
-			mkdirSync(join(fixtureRoot, "ghostty/macos/Sources/YEN"), {
-				recursive: true,
+		const check = /# Check 37c:[\s\S]*?\nfi\n/.exec(source)?.[0];
+		expect(check, "check 37c in 04-verify-branding.sh").toBeDefined();
+		const issuesFor = (configLine: string | null): string =>
+			withTempDirResult((dir) => {
+				mkdirSync(join(dir, "ghostty/src/config"), { recursive: true });
+				if (configLine !== null) {
+					writeFileSync(
+						join(dir, "ghostty/src/config/Config.zig"),
+						["/// How long undo stays available.", configLine, ""].join("\n"),
+						"utf8",
+					);
+				}
+				const res = run("bash", [
+					"-c",
+					`set -uo pipefail\ncd ${shellQuote(dir)}\nsubject_present() { [ -"$1" "$2" ]; }\nadd_issue() { echo "ISSUE: $1"; }\n${check}`,
+				]);
+				expect(res.status).toBe(0);
+				return res.stdout;
 			});
-			writeFileSync(
-				configSwiftPath,
-				["struct Fixture {", oldBlock, "}"].join("\n"),
-				"utf8",
-			);
+		expect(
+			issuesFor(
+				'@"undo-timeout": Duration = .{ .duration = 5 * std.time.ns_per_s },',
+			),
+		).toBe("");
+		expect(issuesFor('@"undo-timeout": ?Duration = null,')).toContain(
+			"ISSUE: ",
+		);
+		expect(
+			issuesFor('@"undo-timeouts": Duration = .{ .duration = 0 },'),
+		).toContain("ISSUE: ");
+		// With no Config.zig the check has no subject; the path manifest owns that.
+		expect(issuesFor(null)).toBe("");
+	});
 
-			const firstRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nCONFIG_SWIFT="ghostty/macos/Sources/YEN/Ghostty.Config.swift"\n${undoTimeoutBlock}`,
-			]);
-			expect(firstRun.status).toBe(0);
-			expect(output(firstRun)).toContain(
-				"Applied undo-timeout default preservation",
-			);
+	test("an already-applied marker fails closed while the old block is still unpatched", () => {
+		// BDF-release.vacuous-patch-marker: the retired undo-timeout patch's
+		// marker was a line the unpatched file held in other getters, so the
+		// already-applied check passed and the patch never ran. A marker match
+		// now counts only when the old block is gone or the new block is there.
+		const oldBlock = [
+			"    var first: Int {",
+			"        _ = read(&value)",
+			"        return value",
+			"    }",
+		].join("\n");
+		const newBlock = [
+			"    var first: Int {",
+			"        guard read(&value) else { return 5 }",
+			"        return value",
+			"    }",
+		].join("\n");
+		const otherGetter = [
+			"    var second: Int {",
+			"        guard read(&value) else { return 0 }",
+			"        return value",
+			"    }",
+		].join("\n");
+		const marker = "guard read(&value) else {";
+		withTempDir((dir) => {
+			const target = join(dir, "Target.swift");
+			const oldPath = join(dir, "fixture.old");
+			const newPath = join(dir, "fixture.new");
+			writeFileSync(oldPath, oldBlock, "utf8");
+			writeFileSync(newPath, newBlock, "utf8");
+			const patch = (markerArgs: string[]) =>
+				runPatch([
+					"--file",
+					target,
+					"--label",
+					"fixture patch",
+					"--mode",
+					"exact",
+					...markerArgs,
+					"--old-block",
+					`@${oldPath}`,
+					"--new-block",
+					`@${newPath}`,
+				]);
 
-			const secondRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nCONFIG_SWIFT="ghostty/macos/Sources/YEN/Ghostty.Config.swift"\n${undoTimeoutBlock}`,
-			]);
-			expect(secondRun.status).toBe(0);
-			expect(output(secondRun)).toContain("already applied (idempotent skip)");
+			const unpatched = [oldBlock, otherGetter, ""].join("\n");
+			for (const markerArgs of [
+				["--marker", marker],
+				["--marker-all", marker, "--marker-all", "var first: Int {"],
+			]) {
+				writeFileSync(target, unpatched, "utf8");
+				const vacuous = patch(markerArgs);
+				expect(vacuous.status).toBe(1);
+				expect(output(vacuous)).toContain("vacuous");
+				expect(readFileSync(target, "utf8")).toBe(unpatched);
+			}
 
-			writeFileSync(
-				configSwiftPath,
-				[
-					"struct Fixture {",
-					oldBlock.replace(
-						"_ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))",
-						"_ = yen_config_get(config, &v, key, UInt(key.utf8.count))",
-					),
-					"}",
-				].join("\n"),
-				"utf8",
-			);
-			const driftRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nCONFIG_SWIFT="ghostty/macos/Sources/YEN/Ghostty.Config.swift"\n${undoTimeoutBlock}`,
-			]);
-			expect(driftRun.status).toBe(1);
-			expect(output(driftRun)).toContain("patch anchor not found");
+			writeFileSync(target, [newBlock, otherGetter, ""].join("\n"), "utf8");
+			const applied = patch(["--marker", marker]);
+			expect(applied.status).toBe(0);
+			expect(output(applied)).toContain("already applied (idempotent skip)");
+
+			// Upstream reshaped the code: the old block is gone, so the marker
+			// still means the change is in place and drift checks own the rest.
+			writeFileSync(target, `${otherGetter}\n`, "utf8");
+			const reshaped = patch(["--marker", marker]);
+			expect(reshaped.status).toBe(0);
+			expect(output(reshaped)).toContain("already applied (idempotent skip)");
+
+			writeFileSync(target, `${oldBlock}\n`, "utf8");
+			const fresh = patch(["--marker", marker]);
+			expect(fresh.status).toBe(0);
+			expect(output(fresh)).toContain("Applied fixture patch");
+			expect(readFileSync(target, "utf8")).toBe(`${newBlock}\n`);
 		});
+	});
+
+	test("the patch plan and the payload folder name the same files", () => {
+		// A retired patch deletes its payloads, and a payload no plan entry
+		// names is a leftover a reintroduced label could resolve against.
+		const referenced = new Set<string>();
+		for (const operation of Object.values(patchPlan)) {
+			for (const argument of operation.arguments) {
+				for (const match of argument.matchAll(/@\$PATCHES_DIR\/([^:]+)/g)) {
+					if (match[1]) referenced.add(match[1]);
+				}
+			}
+		}
+		const payloads = new Set(readdirSync(patchesDir));
+		expect(
+			[...referenced].filter((name) => !payloads.has(name)).sort(),
+			"payloads the plan names that do not exist",
+		).toEqual([]);
+		expect(
+			[...payloads].filter((name) => !referenced.has(name)).sort(),
+			"payloads no plan entry names",
+		).toEqual([]);
 	});
 
 	test("copy-on-select true compatibility patch maps macOS to both, is idempotent, and fails closed on drift", () => {

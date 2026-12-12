@@ -80,7 +80,9 @@ Per-bump assessments live in the vendor commit messages, not here.
 Exact block replacements use `scripts/lib/patch-file.py` with payloads in `scripts/lib/patches/`.
 Structural patches use named helpers in `scripts/lib/`, never inline heredocs.
 `scripts/42-lint-overlay-recurrence-gates.sh` fails if an inline `python3 - <<` heredoc returns to `apply-overlays.sh`; its allowlist stays empty.
-Every anchor fails closed on drift except the undo-timeout default's, whose marker is a line the unpatched file already holds, so that patch never applies (`BDF-release.vacuous-patch-marker`); retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
+Every anchor fails closed on drift.
+`patch-file.py` also fails when an already-applied marker matches while the patch's old block is still present and its new block is absent, so a marker that the unpatched file already holds cannot skip a patch.
+Retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
 
 | Patch | Anchor | Risk | Retire or watch condition |
 |-------|--------|------|---------------------------|
@@ -96,7 +98,6 @@ Every anchor fails closed on drift except the undo-timeout default's, whose mark
 | Terminal browser-link routing | `Ghostty.App.swift` hyperlink helper | MEDIUM | Keeps link decisions in YEN's browser-link policy |
 | Notification callback cleanup | `SurfaceView_AppKit.swift` notification scheduling | MEDIUM | Captures `self` weakly |
 | Native config ownership | `Ghostty.Config.swift` deinitializer | LOW | Retire when upstream frees the final native config directly |
-| Undo-timeout default | `Ghostty.Config.swift` `undoTimeout` | LOW | Retire if the Swift bridge honors the missing-key fallback |
 | Tab title restore invalidation | `titleOverride` didSet in `BaseTerminalController.swift` | MEDIUM | Retire if upstream dirties restorable state on rename |
 | Remote pane tab title | the title publisher's `.map` in `BaseTerminalController.focusedSurfaceDidChange(to:)` and the `titleOverride` argument in `applyTitleToWindow()` call `RemotePanes.tabTitle` | LOW | Two one-line redirects; all logic is in the overlay. A local pane's title passes through unchanged (`RemotePanesTests`) |
 | Remote pane close confirmation | `needsConfirmQuit` in `SurfaceView_AppKit.swift` and the `withConfirmation:` argument in `BaseTerminalController.yenDidCloseSurface(_:)` call `RemotePanes.closeNeedsConfirmation` | LOW | Two one-line redirects. A remote pane's process is only the local client, so closing a remote pane, tab or window never asks; a local pane keeps the engine's answer, so a mixed tab still asks for its local process. Retire if the engine learns which panes are remote. |

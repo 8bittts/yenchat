@@ -280,7 +280,6 @@ required_classes = {
     "YENScriptMouseButtonCommand",
     "YENScriptMousePosCommand",
     "YENScriptMouseScrollCommand",
-    "YENScriptTerminalLinkClickCommand",
     "YENScriptTab",
     "YENScriptTerminal",
     "YENScriptWindow",
@@ -614,11 +613,13 @@ if subject_present f "$GHOSTTY_APP_SWIFT"; then
     grep -q 'requestAuthorization(options: \[.alert, .sound\])' "$GHOSTTY_APP_SWIFT" && add_issue "Ghostty.App still requests notification authorization directly for desktop notifications"
 fi
 
-# Check 37c: Ghostty.Config undo-timeout bridge preserves upstream default when unset
-GHOSTTY_CONFIG_SWIFT="ghostty/macos/Sources/YEN/Ghostty.Config.swift"
-if subject_present f "$GHOSTTY_CONFIG_SWIFT"; then
-    grep -q 'guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {' "$GHOSTTY_CONFIG_SWIFT" || add_issue "Ghostty.Config undo-timeout bridge does not preserve the upstream default when the key is unset"
-    grep -q 'return \.seconds(5)' "$GHOSTTY_CONFIG_SWIFT" || add_issue "Ghostty.Config undo-timeout bridge is missing the upstream 5 second default fallback"
+# Check 37c: undo-timeout stays a non-optional Duration in the engine
+# Ghostty.Config.swift reads undo-timeout with yen_config_get and ignores the
+# result. That is safe only while the field is a non-optional Duration: c_get
+# then always writes its value (the engine's 5 s default when unset). An
+# optional field with no value would leave the bridge's 0 and disable undo.
+if subject_present f "ghostty/src/config/Config.zig"; then
+    grep -q '^@"undo-timeout": Duration = ' ghostty/src/config/Config.zig || add_issue "undo-timeout is no longer a non-optional Duration in Config.zig, so the Swift bridge can read 0 ms when it is unset"
 fi
 
 # Check 38: DockTilePlugin Tahoe icon reset avoids NSWorkspace icon round-trip

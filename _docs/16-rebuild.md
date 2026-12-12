@@ -129,7 +129,12 @@ The replay must equal the generated tree byte for byte outside its build outputs
 The generated tree follows the overlays: `apply-overlays.sh` copies each YEN-owned file into it, so a shipping fix after `app.commit` changes the tree's copy of that file.
 A generator that needs the bytes the reference compiled reads them through `scripts/rebuild/lib/reference-source.ts`: the tree's file when its digest is the `source-files` row's, else the overlay file at `app.commit` with that digest, else a failure.
 `37-admission-order.ts` and `72-baseline-defects.ts` read this way.
-A patched or inherited file has no overlay at the reference commit, so a changed copy of one still fails.
+A patched or inherited file has no overlay at the reference commit, so a changed copy of one fails in `37-admission-order.ts`.
+A citation in `72-baseline-defects.ts` or `14-state-isolation.ts` over such a copy is accepted unread only when tracked data explains the change and the copy holds its current version (`mirrorChangeCauses`).
+A patch-plan entry that targets the file and was added or changed after `app.commit` counts when the file holds the entry's current new block, proximity substring and extra replacements.
+An entry removed after `app.commit` counts when the file no longer holds the removed entry's patched text, and an overlay file that `app.commit` did not hold counts when the file's bytes equal it.
+A cause that fails its condition, or whose patch form cannot be checked, is a finding that names it and asks for a mirror rebuilt from the pinned engine; a change with no cause is a dirty mirror and is also a finding.
+The record lists each accepted citation under `mirror_changed` with its causes and `reread: false`, and counts it apart from proven citations and findings.
 
 What the build read comes from the build's own records:
 
@@ -572,7 +577,7 @@ Coverage is derived from the existing links; the attribution rules and the exemp
 Reconciled means listed, not tested: every acceptance row is still pending.
 
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
-Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row, read as [the source inventory](#source-inventory) states) or of the checkout; a mirror search; a row count; or a field of a committed record.
+Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the mirror (its digest must equal its `SRC` row, or the copy must hold the current version of a tracked change, as [the source inventory](#source-inventory) states) or of the checkout; a mirror search; a row count; or a field of a committed record.
 A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
 
 `73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
@@ -669,7 +674,7 @@ The Phase 2 plan asks for a disposable macOS user or guest with separate fixture
 | Path | Content |
 |------|---------|
 | `rebuild/rows/state-isolation.jsonl` | `state-isolation` (`ISO`): one row per `UPS` row, one `ISO-class.*` row per state class the plan names that has no `UPS` row, and one `ISO-rule.*` row per harness rule |
-| `rebuild/isolation/state-isolation.json` | Cell counts per host, each cited access to the fixed config folder and the engine's HOME paths, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, and the set digest |
+| `rebuild/isolation/state-isolation.json` | Cell counts per host, each cited access to the fixed config folder and the engine's HOME paths, the shared-Mac hash list, the state only a guest isolates, the unsafe rows and classes per host, the overrides per host, the guest baseline and requirements, the citations over mirror files that moved on with a tracked cause (`mirror_changed`), and the set digest |
 | `scripts/rebuild/lib/isolation-data.ts` | The reviewed profiles, accesses, citations, overrides and rules the generator reads |
 | `scripts/rebuild/lib/isolated-launch.ts` | The shared-Mac launch environment built from the record, refused unless every variable points inside the fixture home and the config file exists |
 

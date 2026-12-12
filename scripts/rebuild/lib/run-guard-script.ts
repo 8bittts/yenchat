@@ -340,28 +340,11 @@ export function appTerminalInputTextScript(
 	);
 }
 
-/** Cmd-click a terminal grid cell through the guarded bundle's dictionary. */
-export function appTerminalLinkCellClickScript(
-	target: ScriptTarget,
-	row: number,
-	column: number,
-	command: boolean,
-): string {
-	if (target.bundle.includes('"'))
-		throw new Error("a bundle path with a quote cannot be addressed");
-	if (!Number.isInteger(row) || row < 0 || row > 512)
-		throw new Error(`bad link row ${row}`);
-	if (!Number.isInteger(column) || column < 0 || column > 512)
-		throw new Error(`bad link column ${column}`);
-	const mods = command ? ' modifiers "command"' : "";
-	const dest = "terminal 1 of window 1";
-	return mustLint(
-		`tell application "${target.bundle}" to if it is running then click hyperlink cell row ${row} column ${column}${mods} to ${dest}`,
-		target,
-	);
-}
-
-/** Cmd-click a terminal surface pixel through the guarded bundle's dictionary. */
+/**
+ * Cmd-click a point of terminal 1 with upstream commands only: `send mouse
+ * position`, then `send mouse button` press and release. `x` and `y` are
+ * points in the terminal view, as the engine's mouse events use.
+ */
 export function appTerminalLinkClickScripts(
 	target: ScriptTarget,
 	x: number,
@@ -370,6 +353,13 @@ export function appTerminalLinkClickScripts(
 ): [string, string, string] {
 	if (target.bundle.includes('"'))
 		throw new Error("a bundle path with a quote cannot be addressed");
+	for (const [name, value] of [
+		["x", x],
+		["y", y],
+	] as const) {
+		if (!Number.isInteger(value) || value < 0 || value > 4096)
+			throw new Error(`bad link click ${name} ${value}`);
+	}
 	const mods = command ? ' modifiers "command"' : "";
 	const dest = "terminal 1 of window 1";
 	const prefix = `tell application "${target.bundle}" to if it is running then `;

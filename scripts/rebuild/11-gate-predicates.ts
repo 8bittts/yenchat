@@ -449,6 +449,16 @@ export const RULES: Rule[] = [
 			"Returns null for a file the tree lacks; the defect record then fails the proof, and the admission order tests the file before it calls this.",
 	},
 	{
+		id: "rebuild.reference-source-changed",
+		evidence: "executed",
+		file: "scripts/rebuild/lib/reference-source.ts",
+		match:
+			/^if \(!existsSync\(join\(root, MIRROR, path\)\)\) return \{ state: "unproven" \};$/,
+		behavior: "fails",
+		reason:
+			"A mirror file the tree lacks is unproven, so the citation that reads it fails; a tracked cause excuses only a file that exists and moved on.",
+	},
+	{
 		id: "rebuild.trace-replica",
 		evidence: "executed",
 		file: "scripts/rebuild/lib/trace-overlays.sh",

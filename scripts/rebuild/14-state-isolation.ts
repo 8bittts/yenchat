@@ -622,6 +622,7 @@ function record(
 			by_evidence: countBy(rows, "evidence"),
 			by_row_kind: countBy(rows, "row_kind"),
 			cells: countCells(rows),
+			mirror_changed: data.ctx.changed.length,
 			rows: rows.length,
 		},
 		guest_baseline: GUEST_BASELINE,
@@ -629,6 +630,7 @@ function record(
 		harness,
 		hash_list: hashList(rows, data.operatorRoots),
 		hash_skipped: hashSkipped(rows),
+		mirror_changed: data.ctx.changed,
 		no_host_isolates: noHost,
 		operator_roots: data.operatorRoots,
 		plan_classes: planClasses(rows, findings),
@@ -704,7 +706,7 @@ function main(): void {
 		check,
 	);
 	const kinds = countBy(result.rows, "row_kind");
-	const receipt = `rows=${result.rows.length} ups=${kinds.ups ?? 0} classes=${kinds.class ?? 0} rules=${kinds.rule ?? 0} cites=${result.cites} mirror_skipped=${data.ctx.skipped} findings=${result.findings.length}`;
+	const receipt = `rows=${result.rows.length} ups=${kinds.ups ?? 0} classes=${kinds.class ?? 0} rules=${kinds.rule ?? 0} cites=${result.cites} mirror_skipped=${data.ctx.skipped} mirror_changed=${data.ctx.changed.length} findings=${result.findings.length}`;
 	if (result.findings.length > 0 || (check && stale > 0)) {
 		console.error(`FAIL|state-isolation|${receipt} stale=${stale}`);
 		process.exit(1);

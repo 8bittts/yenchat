@@ -78,6 +78,34 @@ def parse_extra_replace(spec, label):
     return old_text, new_text
 
 
+def vacuous_marker(args, content):
+    """True when an already-applied marker matched but the patch never ran.
+
+    In exact mode a patched file holds the new block, or at least no longer
+    holds the old one. A marker that matches while the old block is still
+    there and the new block is not is text the unpatched file already held,
+    so the already-applied check would skip a patch that never applied
+    (BDF-release.vacuous-patch-marker).
+    """
+    if args.mode != "exact":
+        return False
+    return (
+        resolve_block(args.old_block) in content
+        and resolve_block(args.new_block) not in content
+    )
+
+
+def skip_already_applied(args, label, content):
+    if vacuous_marker(args, content):
+        return fail(
+            label,
+            "already-applied marker is vacuous: it matches, but the old block "
+            "is still unpatched and the new block is absent",
+        )
+    print("    {} already applied (idempotent skip)".format(label))
+    return 0
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--file", required=True)
@@ -165,8 +193,7 @@ def main(argv=None):
         return fail(label, "failed to read {}: {}".format(args.file, exc))
 
     if args.marker and args.marker in content:
-        print("    {} already applied (idempotent skip)".format(label))
-        return 0
+        return skip_already_applied(args, label, content)
 
     if args.marker_all:
         has_all_markers = True
@@ -175,8 +202,7 @@ def main(argv=None):
                 has_all_markers = False
                 break
         if has_all_markers:
-            print("    {} already applied (idempotent skip)".format(label))
-            return 0
+            return skip_already_applied(args, label, content)
 
     if args.marker_proximity_anchor and args.marker_proximity_substring:
         lines = content.split("\n")
@@ -189,8 +215,7 @@ def main(argv=None):
                 args.marker_proximity_window,
             )
             if marker_idx != -1:
-                print("    {} already applied (idempotent skip)".format(label))
-                return 0
+                return skip_already_applied(args, label, content)
 
     for pattern in args.already_valid_pattern:
         if pattern in content:

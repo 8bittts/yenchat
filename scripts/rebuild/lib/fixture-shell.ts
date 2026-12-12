@@ -40,11 +40,19 @@ _p1_link_lines() {
     print -r -- "columns=$COLUMNS"
     print -r -- "lines=$LINES"
   } > "$P1_OUT/link-term-size.txt"
+  # The capture names the link to show in link-kind and clicks a point inside
+  # the first cells, so the link fills the top four rows from column 0.
+  local kind=https _p1_row
+  [[ -r "$P1_OUT/link-kind" ]] && kind=$(<"$P1_OUT/link-kind")
   print -n $'\\e[H\\e[2J'
-  printf '%b' $'\\e]8;;https://yen.chat/\\ahttps://yen.chat/\\e]8;;\\a\\n'
-  print -r --
-  print -r -- "mailto:terminal-link-fixture@yen.chat"
-  touch "$P1_OUT/link-lines-printed"
+  for _p1_row in 1 2 3 4; do
+    if [[ $kind == mailto ]]; then
+      print -r -- "mailto:terminal-link-fixture@yen.chat"
+    else
+      printf '%b' $'\\e]8;;https://yen.chat/\\ahttps://yen.chat/\\e]8;;\\a\\n'
+    fi
+  done
+  print -r -- "$kind" > "$P1_OUT/link-lines-printed"
 }
 _p1_probe() {
   [[ -e "$P1_OUT/done" ]] && return

@@ -53,7 +53,7 @@ import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
 import {
 	appCommandScript,
-	appTerminalLinkCellClickScript,
+	appTerminalLinkClickScripts,
 	jxaQuitScript,
 	lintJxa,
 	lintScript,
@@ -974,7 +974,10 @@ describe("one entry point runs every guard", () => {
 		expect(
 			source.match(/appCommandScript\(/g)?.length ?? 0,
 		).toBeGreaterThanOrEqual(1);
-		expect(source).toContain("appTerminalLinkCellClickScript");
+		expect(source).toContain("appTerminalLinkClickScripts(");
+		// The link click uses the upstream dictionary only; the retired YEN
+		// grid-cell click command must not come back.
+		expect(source).not.toMatch(/hyperlink\s+cell/);
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/appCommandScript\([^)]*\), "quit"\)/);
 		const kill = source.indexOf('process.kill(pid, "SIGTERM")');
@@ -1030,10 +1033,36 @@ describe("83-budget-runtime.ts runs through the guards", () => {
 		expect(source).toContain('onlyCopy(pid, "before the keys")');
 	});
 
-	test("terminal link cell click script passes run-guard lint", () => {
+	test("the terminal link click is three upstream mouse commands that pass run-guard lint", () => {
 		const target = { pid: 4242, bundle: "/Users/dev/work/YENVerify.app" };
-		const script = appTerminalLinkCellClickScript(target, 0, 10, true);
-		expect(lintScript(script, target)).toEqual([]);
+		const tell =
+			'tell application "/Users/dev/work/YENVerify.app" to if it is running then ';
+		const scripts = appTerminalLinkClickScripts(target, 12, 24, true);
+		expect(scripts).toEqual([
+			`${tell}send mouse position x 12 y 24 modifiers "command" to terminal 1 of window 1`,
+			`${tell}send mouse button left button action press modifiers "command" to terminal 1 of window 1`,
+			`${tell}send mouse button left button action release modifiers "command" to terminal 1 of window 1`,
+		]);
+		for (const script of scripts)
+			expect(lintScript(script, target)).toEqual([]);
+		for (const [x, y] of [
+			[-1, 12],
+			[12, 4097],
+			[1.5, 12],
+			[Number.NaN, 12],
+		]) {
+			expect(() =>
+				appTerminalLinkClickScripts(target, x as number, y as number, true),
+			).toThrow("bad link click");
+		}
+		expect(() =>
+			appTerminalLinkClickScripts(
+				{ ...target, bundle: '/Users/dev/a"b.app' },
+				12,
+				12,
+				true,
+			),
+		).toThrow("a bundle path with a quote cannot be addressed");
 	});
 
 	test("the key sender's script is the guarded path tell, and a run guard problem fails the run", () => {

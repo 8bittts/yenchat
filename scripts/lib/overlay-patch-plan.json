@@ -33,21 +33,6 @@
 			"@$PATCHES_DIR/config-owner-teardown.new"
 		]
 	},
-	"undo-timeout-default-preservation": {
-		"target": "ghostty/macos/Sources/YEN/Ghostty.Config.swift",
-		"arguments": [
-			"--label",
-			"undo-timeout default preservation",
-			"--mode",
-			"exact",
-			"--marker",
-			"guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {",
-			"--old-block",
-			"@$PATCHES_DIR/undo-timeout-default.old",
-			"--new-block",
-			"@$PATCHES_DIR/undo-timeout-default.new"
-		]
-	},
 	"yen-bin-dir-fix": {
 		"target": "ghostty/src/termio/Exec.zig",
 		"arguments": [

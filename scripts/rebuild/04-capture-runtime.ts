@@ -5,8 +5,8 @@
 // YEN_VERIFY_DIR, launches it in the background against a synthetic fixture
 // home, opens one window by Apple Event to that copy's path, and records the
 // process and what the fixture shell sees. It posts no key or mouse events,
-// except YEN AppleScript `click hyperlink cell` on terminal 1 during the
-// terminal-link fixture phase.
+// except the dictionary's `send mouse position` and `send mouse button` on
+// terminal 1 during the terminal-link fixture phase.
 // It acts only on the pid it launched, restores the copy's preference domain,
 // and fails when the operator's YEN state changed or a process is left behind.
 // Every run goes through the run guards (`lib/run-guard.ts`): the plan check
@@ -81,7 +81,8 @@ import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
 import type { RunPlan } from "./lib/run-guard-plan";
 import {
 	appCommandScript,
-	appTerminalLinkCellClickScript,
+	appTerminalFocusScript,
+	appTerminalLinkClickScripts,
 	jxaQuitScript,
 	type ScriptTarget,
 } from "./lib/run-guard-script";
@@ -390,7 +391,13 @@ function waitLinkLinesPrinted(fixture: Fixture, timeoutMs: number): void {
 }
 
 /** Quit and relaunch so UserDefaults reads the prefs just written on disk. */
-function relaunchCopyForLinks(state: RunState, session: GuardSession): void {
+function relaunchCopyForLinks(
+	state: RunState,
+	session: GuardSession,
+	kind: LinkKind,
+): void {
+	// Written before the launch, so the first window's shell prints this link too.
+	writeFileSync(join(state.fixture.out, "link-kind"), `${kind}\n`);
 	const stopped = stopCopy(state);
 	if (stopped === "still-running") {
 		throw new Error(`terminal link relaunch: ${stopped}`);
@@ -398,86 +405,70 @@ function relaunchCopyForLinks(state: RunState, session: GuardSession): void {
 	state.pid = launch(session, state.app, state.fixture, state.runDir);
 	recordStarted(session, state.pid);
 	state.target = recordTarget(state.pid, state.app, TARGET_OPTIONS);
+	showLinkKind(state, kind);
+}
+
+type LinkKind = "https" | "mailto";
+
+/**
+ * Points in terminal 1's view for the upstream `send mouse position` command.
+ * The upstream dictionary gives no grid or view size, so the fixture prints
+ * the scenario's link on the top four rows from column 0, and each point lies
+ * inside those cells for any cell at least 2 points wide and 6 points tall
+ * with at most 10 points of padding. Whether a click hit is read only from
+ * `yen web status`, never assumed.
+ */
+const LINK_CLICK_POINTS = [
+	[12, 12],
+	[16, 24],
+] as const;
+
+/** Open a new window whose fixture shell prints only the given link. */
+function showLinkKind(state: RunState, kind: LinkKind): void {
 	const refused = refusal(state);
 	if (refused || !state.target) {
-		throw new Error(`terminal link relaunch refused target: ${refused}`);
+		throw new Error(`terminal link window refused target: ${refused}`);
 	}
-	for (const name of ["link-lines-printed"]) {
-		const path = join(state.fixture.out, name);
-		if (existsSync(path)) unlinkSync(path);
-	}
+	writeFileSync(join(state.fixture.out, "link-kind"), `${kind}\n`);
+	const marker = join(state.fixture.out, "link-lines-printed");
+	if (existsSync(marker)) unlinkSync(marker);
 	const window = run("osascript", [
 		"-e",
 		appCommandScript(scriptTarget(state.target), "new window"),
 	]);
 	if (window.status !== 0) {
-		throw new Error("terminal link relaunch could not open a window");
+		throw new Error("terminal link phase could not open a window");
 	}
 	waitLinkLinesPrinted(state.fixture, 45000);
-}
-
-type LinkTermGrid = { columns: number; lines: number };
-
-function readLinkTermGrid(fixture: Fixture): LinkTermGrid {
-	const path = join(fixture.out, "link-term-size.txt");
-	const kv = existsSync(path) ? readKeyValues(path) : {};
-	const columns = Number(kv.columns);
-	const lines = Number(kv.lines);
-	return {
-		columns: Number.isFinite(columns) && columns > 8 ? columns : 80,
-		lines: Number.isFinite(lines) && lines > 2 ? lines : 24,
-	};
-}
-
-/** Candidate columns on the fixture link lines (https then mailto below the prompt). */
-function linkClickColumns(grid: LinkTermGrid): number[] {
-	const cols = Array.from({ length: 32 }, (_, i) => i);
-	return cols.filter((col) => col < grid.columns);
-}
-
-function linkClickRows(grid: LinkTermGrid, primary: number): number[] {
-	const rows = [primary, primary + 1, primary + 2, primary - 1, 0, 1, 2, 3];
-	return [...new Set(rows.filter((row) => row >= 0 && row < grid.lines))];
-}
-
-function sendTerminalLinkCellClick(
-	target: ScriptTarget,
-	row: number,
-	column: number,
-	command: boolean,
-): void {
-	mustRun("osascript", [
-		"-e",
-		appTerminalLinkCellClickScript(target, row, column, command),
-	]);
-}
-
-function terminalLinkCellClickUntilWebStatus(
-	target: ScriptTarget,
-	app: string,
-	grid: LinkTermGrid,
-	row: number,
-	wantOpen: boolean,
-): { window: string; split: string } {
-	const columns = linkClickColumns(grid);
-	for (const column of columns) {
-		sendTerminalLinkCellClick(target, row, column, true);
-		sleep(1000);
-		const status = webStatusTokens(app);
-		if (status.exit !== 0) {
-			throw new Error("yen web status failed during terminal link cmd-click");
-		}
-		const open = status.window === "open" || status.split === "open";
-		if (open === wantOpen) return status;
+	const shown = readFileSync(marker, "utf8").trim();
+	if (shown !== kind) {
+		throw new Error(`the fixture shell printed ${shown} links, not ${kind}`);
 	}
-	return webStatusTokens(app);
+}
+
+/** Focus terminal 1, then move, press and release with the command key. */
+function sendTerminalLinkClick(
+	target: ScriptTarget,
+	point: readonly [number, number],
+): void {
+	mustRun("osascript", ["-e", appTerminalFocusScript(target)]);
+	sleep(200);
+	for (const script of appTerminalLinkClickScripts(
+		target,
+		point[0],
+		point[1],
+		true,
+	)) {
+		mustRun("osascript", ["-e", script]);
+		sleep(80);
+	}
 }
 
 type LinkScenario = {
 	name: string;
 	capture: boolean;
 	split: boolean;
-	row: number;
+	kind: LinkKind;
 	expect: { window: string; split: string };
 	wantOpen: boolean;
 };
@@ -487,20 +478,18 @@ function runLinkScenario(
 	target: ScriptTarget,
 	scenario: LinkScenario,
 ): { window: string; split: string } {
-	const grid = readLinkTermGrid(state.fixture);
 	closeBrowserSurfaces(state.app);
 	sleep(400);
 	activateTerminal(target);
 	sleep(300);
 	if (scenario.wantOpen) {
-		for (const row of linkClickRows(grid, scenario.row)) {
-			const status = terminalLinkCellClickUntilWebStatus(
-				target,
-				state.app,
-				grid,
-				row,
-				true,
-			);
+		for (const point of LINK_CLICK_POINTS) {
+			sendTerminalLinkClick(target, point);
+			sleep(1000);
+			const status = webStatusTokens(state.app);
+			if (status.exit !== 0) {
+				throw new Error("yen web status failed during terminal link cmd-click");
+			}
 			if (status.window === "open" || status.split === "open") return status;
 		}
 		return webStatusTokens(state.app);
@@ -511,9 +500,7 @@ function runLinkScenario(
 			`before ${scenario.name} cmd-click, browser surfaces were window=${pre.window} split=${pre.split}`,
 		);
 	}
-	// One cmd-click on the fixture mailto line; a column sweep can bleed into
-	// the OSC 8 https line on the row above.
-	sendTerminalLinkCellClick(target, scenario.row, 0, true);
+	sendTerminalLinkClick(target, LINK_CLICK_POINTS[0]);
 	sleep(1000);
 	return webStatusTokens(state.app);
 }
@@ -541,7 +528,7 @@ function ensureLinkPrefsForScenario(
 	) {
 		throw new Error(`terminal link prefs did not stick for ${scenario.name}`);
 	}
-	relaunchCopyForLinks(state, session);
+	relaunchCopyForLinks(state, session, scenario.kind);
 	return want;
 }
 
@@ -555,12 +542,13 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 	for (const name of [
 		"link-tests-done",
 		"link-lines-printed",
+		"link-kind",
 		"link-harness.txt",
 	]) {
 		const path = join(out, name);
 		if (existsSync(path)) unlinkSync(path);
 	}
-	relaunchCopyForLinks(state, session);
+	relaunchCopyForLinks(state, session, "https");
 	let activePrefs = { capture: false, split: false };
 	const captureDefault = defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_CAPTURE_KEY);
 	const splitDefault = defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_SPLIT_KEY);
@@ -573,7 +561,7 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 			name: "off",
 			capture: false,
 			split: false,
-			row: 0,
+			kind: "https",
 			expect: { window: "closed", split: "closed" },
 			wantOpen: false,
 		},
@@ -581,7 +569,7 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 			name: "capture",
 			capture: true,
 			split: false,
-			row: 0,
+			kind: "https",
 			expect: { window: "open", split: "closed" },
 			wantOpen: true,
 		},
@@ -589,7 +577,7 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 			name: "split",
 			capture: true,
 			split: true,
-			row: 0,
+			kind: "https",
 			expect: { window: "closed", split: "open" },
 			wantOpen: true,
 		},
@@ -597,7 +585,7 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 			name: "mailto",
 			capture: true,
 			split: true,
-			row: 2,
+			kind: "mailto",
 			expect: { window: "closed", split: "closed" },
 			wantOpen: false,
 		},
@@ -609,6 +597,8 @@ function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
 			scenario,
 			activePrefs,
 		);
+		const shown = readFileSync(join(out, "link-lines-printed"), "utf8").trim();
+		if (shown !== scenario.kind) showLinkKind(state, scenario.kind);
 		const target = scriptTarget(state.target);
 		mustRun("osascript", ["-e", appCommandScript(target, "activate")]);
 		sleep(300);

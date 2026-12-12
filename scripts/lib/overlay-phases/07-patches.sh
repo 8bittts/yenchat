@@ -11,18 +11,20 @@
 # so the rollback's pre-patch shape never appears. Reported "idempotent skip"
 # on every run since retirement of the variant. Removed for clarity.
 
-CONFIG_SWIFT="ghostty/macos/Sources/YEN/Ghostty.Config.swift"
-
 # ============================================================================
-# Preserve upstream undo-timeout default when the config key is absent
+# RETIRED: undo-timeout default preservation
 # ============================================================================
-# The Swift bridge must keep Ghostty's 5s default when `undo-timeout` is unset;
-# otherwise missing config values read back as `0ms` and silently disable undo.
+# The patch guarded the Swift bridge's `undoTimeout` read so it returned 5 s
+# when `yen_config_get` failed. For `undo-timeout` the call cannot fail: the
+# field is a non-optional Duration, so `src/config/c_get.zig` writes the
+# engine's value (5 s by default) and returns true. Its marker was also a line
+# the unpatched file already held, so it never applied
+# (BDF-release.vacuous-patch-marker). 04-verify-branding.sh check 37c keeps
+# the field non-optional.
 
 apply_overlay_patch native-onboarding-launch-argument
 apply_overlay_patch native-preference-launch-arguments
 apply_overlay_patch config-owner-teardown
-apply_overlay_patch undo-timeout-default-preservation
 apply_overlay_patch workspace-titlebar-default
 apply_overlay_patch workspace-tabs-tahoe
 apply_overlay_patch workspace-tabs-ventura

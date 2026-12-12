@@ -36,7 +36,14 @@ import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
 import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { gitShow, REPO_ROOT } from "./lib/host";
-import { referenceBytes } from "./lib/reference-source";
+import {
+	type MirrorCauses,
+	type MirrorChange,
+	mirrorChangeCauses,
+	noteMirrorChange,
+	readMirror,
+	trackedReader,
+} from "./lib/reference-source";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
@@ -561,7 +568,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-release.vacuous-patch-marker",
 		links: ["INV-patch-unused.undo-timeout-default-preservation"],
 		notes:
-			"The two cited lines show the unpatched call and one of the lines that already hold the marker text. The shipped app still gets the 5 s default from the engine; the defect is the vacuous check, which the candidate must not carry.",
+			"The two cited lines show the unpatched call and one of the lines that already hold the marker text. The shipped app still gets the 5 s default from the engine: undo-timeout is a non-optional Duration, so yen_config_get always writes its value and returns true. The defect is the vacuous check, which the candidate must not carry. The patch plan no longer holds the patch, and patch-file.py now fails when an already-applied marker matches while the patch's old block is still there and its new block is not.",
 		owner: "_docs/05-infrastructure.md",
 		shown_by: [
 			{
@@ -1581,6 +1588,10 @@ export interface ProofContext {
 	sources: Map<string, string>;
 	allowMissingMirror: boolean;
 	skipped: number;
+	/** The tracked changes after `commit` that target a mirror path, checked against its text. */
+	causesFor: (path: string, file: string) => MirrorCauses;
+	/** Proofs over mirror files that moved on with a tracked cause; not re-read, not findings. */
+	changed: MirrorChange[];
 }
 
 function lineText(
@@ -1588,19 +1599,18 @@ function lineText(
 	proof: Extract<Proof, { kind: "line" }>,
 ): string | null {
 	if (proof.root === "app") return gitShow(ctx.commit, proof.path);
-	if (proof.root === "checkout") {
-		const path = join(ctx.root, proof.path);
-		return existsSync(path) ? readFileSync(path, "utf8") : null;
-	}
-	return mirrorText(ctx, proof.path);
+	const path = join(ctx.root, proof.path);
+	return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
-/** A mirror file's text, only when its bytes are the ones the reference compiled. */
-function mirrorText(ctx: ProofContext, path: string): string | null {
-	const digest = ctx.sources.get(path);
-	if (!digest) return null;
-	return (
-		referenceBytes(ctx.root, ctx.commit, path, digest)?.toString("utf8") ?? null
+/** A mirror file's reference text, its tracked causes, or unproven. */
+function mirrorRead(ctx: ProofContext, path: string) {
+	return readMirror(
+		ctx.root,
+		ctx.commit,
+		path,
+		ctx.sources.get(path),
+		ctx.causesFor,
 	);
 }
 
@@ -1612,7 +1622,22 @@ function checkLine(
 	ctx: ProofContext,
 	proof: Extract<Proof, { kind: "line" }>,
 ): string | null {
-	const text = lineText(ctx, proof);
+	let text: string | null;
+	if (proof.root === "mirror") {
+		const read = mirrorRead(ctx, proof.path);
+		if (read.state === "changed") {
+			noteMirrorChange(ctx.changed, {
+				kind: "line",
+				path: proof.path,
+				where: String(proof.line),
+				causes: read.causes,
+				reread: false,
+			});
+			return null;
+		}
+		if (read.state === "stale") return read.problems.join("; ");
+		text = read.state === "reference" ? read.text : null;
+	} else text = lineText(ctx, proof);
 	if (text === null)
 		return `${proof.root} file ${proof.path} is missing or differs from the reference`;
 	const line = text.split("\n")[proof.line - 1] ?? "";
@@ -1626,14 +1651,31 @@ function checkSearch(
 	proof: Extract<Proof, { kind: "search" }>,
 ): string | null {
 	const found: string[] = [];
+	const changed: MirrorChange[] = [];
 	for (const path of [...ctx.sources.keys()].sort()) {
 		if (!path.startsWith(`${proof.dir}/`) || !path.endsWith(".swift")) continue;
-		const text = mirrorText(ctx, path);
-		if (text === null)
+		const read = mirrorRead(ctx, path);
+		if (read.state === "unproven")
 			return `mirror file ${path} is missing or differs from the reference`;
-		text.split("\n").forEach((line, index) => {
+		if (read.state === "stale") return read.problems.join("; ");
+		if (read.state === "changed") {
+			changed.push({
+				kind: "search",
+				path,
+				where: `search ${proof.dir} for ${proof.text}`,
+				causes: read.causes,
+				reread: false,
+			});
+			continue;
+		}
+		read.text.split("\n").forEach((line, index) => {
 			if (line.includes(proof.text)) found.push(`${path}:${index + 1}`);
 		});
+	}
+	// A search over a moved-on file cannot be re-read whole.
+	if (changed.length > 0) {
+		for (const change of changed) noteMirrorChange(ctx.changed, change);
+		return null;
 	}
 	const want = [...proof.matches].sort().join(", ");
 	return found.join(", ") === want
@@ -1784,6 +1826,7 @@ function countBy(rows: Row[], field: string): Record<string, number> {
 export function defectOutput(
 	commit: string,
 	rows: Row[],
+	changed: MirrorChange[],
 ): { rowsText: string; recordText: string } {
 	const rowsText = canonicalJsonl(rows);
 	const record = {
@@ -1792,8 +1835,10 @@ export function defectOutput(
 			by_action: countBy(rows, "action"),
 			by_evidence: countBy(rows, "evidence"),
 			by_subject: countBy(rows, "subject"),
+			mirror_changed: changed.length,
 			rows: rows.length,
 		},
+		mirror_changed: changed,
 		set_digest: sha256(rowsText),
 	};
 	return { rowsText, recordText: canonicalJson(record) };
@@ -1808,12 +1853,22 @@ export function proofContext(root: string): ProofContext {
 		if (row.root === "mirror" && !linkOrRemoved)
 			sources.set(String(row.path), String(row.sha256));
 	}
+	const commit = appCommit(root);
+	const tracked = trackedReader(commit);
+	const causes = new Map<string, MirrorCauses>();
 	return {
 		root,
-		commit: appCommit(root),
+		commit,
 		sources,
 		allowMissingMirror: process.env.YEN_ALLOW_MISSING_VENDOR_TREE === "1",
 		skipped: 0,
+		causesFor: (path, file) => {
+			const key = `${path}\0${file}`;
+			const found = causes.get(key) ?? mirrorChangeCauses(path, file, tracked);
+			causes.set(key, found);
+			return found;
+		},
+		changed: [],
 	};
 }
 
@@ -1829,7 +1884,7 @@ function main(): void {
 	const findings = defectFindings(ctx, DEFECTS, knownIds(REPO_ROOT, prereqIds));
 	for (const finding of findings)
 		console.error(`FAIL ${finding.where}: ${finding.problem}`);
-	const output = defectOutput(ctx.commit, DEFECTS);
+	const output = defectOutput(ctx.commit, DEFECTS, ctx.changed);
 	const stale = writeOrCheck(
 		REPO_ROOT,
 		[
@@ -1838,7 +1893,7 @@ function main(): void {
 		],
 		check,
 	);
-	const receipt = `rows=${DEFECTS.length} proofs=${DEFECTS.reduce((n, row) => n + (row.shown_by as Proof[]).length, 0)} mirror_skipped=${ctx.skipped} findings=${findings.length}`;
+	const receipt = `rows=${DEFECTS.length} proofs=${DEFECTS.reduce((n, row) => n + (row.shown_by as Proof[]).length, 0)} mirror_skipped=${ctx.skipped} mirror_changed=${ctx.changed.length} findings=${findings.length}`;
 	if (findings.length > 0 || (check && stale > 0)) {
 		console.error(`FAIL|baseline-defects|${receipt} stale=${stale}`);
 		process.exit(1);

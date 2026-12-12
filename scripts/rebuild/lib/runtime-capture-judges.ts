@@ -396,7 +396,7 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ECA-shell-entry-bash":
 		"The capture uses command = direct:/bin/bash --rcfile on a shared Mac because login resets HOME; the fixture rcfile sources yen.bash then records the probe. A second custom rcfile path still needs its own fixture.",
 	"ECA-terminal-links":
-		"The capture hovers then cmd-clicks printed https and mailto at grid positions derived from link-term-size and window bounds, through YEN AppleScript send mouse on terminal 1, and checks yen web status for four preference combinations after relaunching when prefs change; default-browser routing with capture off, OSC 8-only links, and encodeKey hang under activation are not exercised.",
+		"The capture prints one link kind on the top four rows from column 0, cmd-clicks a fixed point inside those cells with the dictionary's send mouse position and send mouse button on terminal 1, and checks yen web status for four preference combinations after relaunching when prefs change; default-browser routing with capture off, OSC 8-only links, and encodeKey hang under activation are not exercised.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
