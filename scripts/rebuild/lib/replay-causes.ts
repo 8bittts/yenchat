@@ -128,7 +128,7 @@ const open = (
 	needs,
 });
 
-/** The plan's host comparisons (`_docs/todos.md` → Phase 4) that a headless replay cannot settle. */
+/** The plan's host comparisons (`_docs/todos.md` → Direct `libghostty-vt` backend) that a headless replay cannot settle. */
 export const OPEN_COMPARISONS: Row[] = [
 	open(
 		"captured-frames",

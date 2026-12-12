@@ -33,6 +33,11 @@ import {
 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import { type BundleEntry, bundleManifest } from "./lib/build-compare";
+import {
+	addedThemes,
+	type EngineTheme,
+	THEMES_PHASE,
+} from "./lib/bundled-themes";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -93,6 +98,11 @@ export interface Snapshot {
 export interface Recorded {
 	key: string;
 	cause: string;
+	/**
+	 * The cause of every engine theme only the host bundles (`engineThemes`),
+	 * in place of one entry for each; `key` then names the folder.
+	 */
+	every?: "engine-theme" | undefined;
 	/**
 	 * For a Mach-O file whose structure differs: per structure part, the
 	 * strings only one bundle holds. The check accepts the cause only when
@@ -208,7 +218,7 @@ export function linkeditMasked(data: Buffer): Buffer {
 	return buf;
 }
 
-function unsignedMaskedDigest(full: string, scratch: string): string {
+export function unsignedMaskedDigest(full: string, scratch: string): string {
 	const dir = mkdtempSync(join(scratch, "mask-"));
 	try {
 		const copy = join(dir, "file");
@@ -632,6 +642,29 @@ export function differenceFindings(
 	return out;
 }
 
+/** The recorded differences with the entry for every engine theme written out, one for each theme. */
+export function writtenOut(
+	recorded: Recorded[],
+	themes: EngineTheme[],
+): Recorded[] {
+	return recorded.flatMap((r) =>
+		r.every === "engine-theme"
+			? themes.map((t) => ({ key: `only-host:${t.path}`, cause: r.cause }))
+			: [r],
+	);
+}
+
+/** An engine theme the host bundles with other bytes than the engine declares. */
+export function themeFindings(
+	themes: EngineTheme[],
+	host: SnapEntry[],
+): string[] {
+	const declared = new Map(themes.map((t) => [t.path, t.sha256]));
+	return host
+		.filter((e) => declared.has(e.path) && e.sha256 !== declared.get(e.path))
+		.map((e) => `${e.path}: not the theme file the engine declares`);
+}
+
 /** What the host does for each reference producer of a BND row: exactly one mechanism per producer. */
 export function hostMechanism(producer: string): string | null {
 	const xcode: Record<string, string> = {
@@ -694,11 +727,12 @@ function bndRowFindings(
 	return out;
 }
 
-/** A BND row the host bundle lacks, holds as another type, or holds with other bytes where the content is deterministic. */
+/** A BND row the host bundle lacks, holds as another type, or holds with other bytes where the content is deterministic, and a path with no row that is not one of the `added` paths. */
 export function bndFindings(
 	rows: BndRow[],
 	host: SnapEntry[],
 	outcomes: Outcome[],
+	added: Set<string> = new Set(),
 ): string[] {
 	const byHost = new Map(host.map((e) => [e.path, e]));
 	const settled = new Map(outcomes.map((o) => [o.path, o.result]));
@@ -707,7 +741,7 @@ export function bndFindings(
 	);
 	const bndPaths = new Set(rows.map((r) => r.path));
 	for (const o of outcomes)
-		if (!bndPaths.has(o.path))
+		if (!bndPaths.has(o.path) && !added.has(o.path))
 			out.push(`${o.path}: in a bundle but in no BND row`);
 	return out;
 }
@@ -865,21 +899,25 @@ function hbnRows(
 	outcomes: Outcome[],
 	bnd: BndRow[],
 	recorded: Recorded[],
+	themes: Set<string>,
 ): Row[] {
+	const producerOf = (path: string, row: BndRow | undefined) =>
+		row?.producer ?? (themes.has(path) ? `bundle-phase:${THEMES_PHASE}` : null);
 	const byPath = new Map(bnd.map((r) => [r.path, r]));
 	const causes = new Map(recorded.map((r) => [r.key, r.cause]));
 	return outcomes
 		.map((o) => {
 			const b = byPath.get(o.path);
+			const producer = producerOf(o.path, b);
 			return {
 				bnd: b?.id ?? null,
 				causes: o.keys.map((k) => `${k}: ${causes.get(k) ?? "unrecorded"}`),
 				evidence: "executed",
-				host_mechanism: b ? hostMechanism(b.producer) : null,
+				host_mechanism: producer ? hostMechanism(producer) : null,
 				id: rowId("HBN", o.path),
 				owner: OWNER,
 				path: o.path,
-				producer: b?.producer ?? null,
+				producer,
 				result: o.result,
 				rule: o.rule,
 			};
@@ -904,22 +942,29 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 	const snap = JSON.parse(
 		readFileSync(join(root, SNAPSHOT_FILE), "utf8"),
 	) as Snapshot;
-	const recorded =
+	const listed =
 		recordedOverride ??
 		(
 			JSON.parse(readFileSync(join(root, DIFFERENCES_FILE), "utf8")) as {
 				differences: Recorded[];
 			}
 		).differences;
+	const themes = addedThemes(
+		root,
+		snap.reference.map((e) => e.path),
+	);
+	const recorded = writtenOut(listed, themes);
+	const added = new Set(themes.map((t) => t.path));
 	const bnd = readJsonl<BndRow>(root, BND_FILE);
 	const outcomes = compareBundles(snap.host, snap.reference);
 	const findings = [
 		...differenceFindings(outcomes, recorded),
 		...structureFindings(snap, recorded),
-		...bndFindings(bnd, snap.host, outcomes),
+		...themeFindings(themes, snap.host),
+		...bndFindings(bnd, snap.host, outcomes, added),
 		...gateFindings(snap.required_resources),
 	];
-	const rows = hbnRows(outcomes, bnd, recorded);
+	const rows = hbnRows(outcomes, bnd, recorded, added);
 	const record = {
 		built_at: snap.built_at,
 		by_result: counts(outcomes.map((o) => o.result)),

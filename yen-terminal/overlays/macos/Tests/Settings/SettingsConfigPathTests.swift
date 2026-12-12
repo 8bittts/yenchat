@@ -14,15 +14,26 @@ struct SettingsConfigPathTests {
     @Test func configPathFallsBackToApplicationSupport() {
         let resolved = SettingsController.resolveConfigPath(
             environment: [:],
-            homeDirectory: "/Users/test"
+            homeDirectory: "/Users/test",
+            bundleIdentifier: "com.yenchat.yen"
         )
         #expect(resolved == "/Users/test/Library/Application Support/com.yenchat.yen/config.yen")
+    }
+
+    @Test func configPathUsesTheRunningBundleIdentifier() {
+        let resolved = SettingsController.resolveConfigPath(
+            environment: [:],
+            homeDirectory: "/Users/test",
+            bundleIdentifier: "com.yenchat.yenverify"
+        )
+        #expect(resolved == "/Users/test/Library/Application Support/com.yenchat.yenverify/config.yen")
     }
 
     @Test func blankEnvironmentOverrideIsIgnored() {
         let resolved = SettingsController.resolveConfigPath(
             environment: ["YEN_CONFIG_PATH": "  \n"],
-            homeDirectory: "/Users/test"
+            homeDirectory: "/Users/test",
+            bundleIdentifier: "com.yenchat.yen"
         )
         #expect(resolved == "/Users/test/Library/Application Support/com.yenchat.yen/config.yen")
     }

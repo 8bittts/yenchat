@@ -169,6 +169,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "05.feed-signature",
+		evidence: "executed",
 		file: F05,
 		match: /^if \[ -f "\$VERSION_JSON" \] && \[ -n "\$PUB_KEY" \]/,
 		behavior: "guarded",
@@ -217,6 +218,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "10.claude-md-removed",
+		evidence: "executed",
 		file: "scripts/10-update-ghostty.sh",
 		match: /CLAUDE\.md/,
 		behavior: "absence-required",
@@ -256,6 +258,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "component.xcframework-missing",
+		evidence: "executed",
 		file: "scripts/lib/component-xcode-regression.sh",
 		match: /^if \[ ! -d "\$XCFRAMEWORK_PATH" \] \|\|/,
 		behavior: "skips-recorded",
@@ -295,6 +298,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "manual.applescript-bundle",
+		evidence: "executed",
 		file: "scripts/manual/15-verify-applescript.sh",
 		match: /^if \[ ! -[df] "\$(APP_PATH|APP_PLIST_PATH)" \]; then$/,
 		behavior: "fails",
@@ -302,6 +306,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "manual.verify-copy",
+		evidence: "executed",
 		file: "scripts/manual/18-make-verify-copy.sh",
 		match: /\|\| \{$/,
 		behavior: "fails",
@@ -309,6 +314,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "manual.theme-catalog",
+		evidence: "executed",
 		file: "scripts/manual/26-sync-theme-catalog.sh",
 		match: /^if \[ (?:! )?-d "\$BUNDLED_THEMES_DIR/,
 		behavior: "fails",
@@ -386,6 +392,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.engine-header",
+		evidence: "executed",
 		file: "scripts/rebuild/30-engine-used-surface.ts",
 		match: /EMBEDDER_HEADER/,
 		behavior: "fails",
@@ -401,6 +408,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.persisted-state-mirror",
+		evidence: "executed",
 		file: "scripts/rebuild/60-persisted-state.ts",
 		match: /MIRROR_DIR/,
 		behavior: "fails",
@@ -408,6 +416,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.below-floor-mirror",
+		evidence: "executed",
 		file: "scripts/rebuild/61-below-floor.ts",
 		match: /MIRROR_DIR/,
 		behavior: "fails",
@@ -422,6 +431,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.defects-mirror",
+		evidence: "executed",
 		file: "scripts/rebuild/72-baseline-defects.ts",
 		match: /^return !existsSync\(join\(ctx\.root, MIRROR\)\);$/,
 		behavior: "fails-unless-opt-out",
@@ -431,6 +441,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.reference-source",
+		evidence: "executed",
 		file: "scripts/rebuild/lib/reference-source.ts",
 		match: /existsSync\(full\)/,
 		behavior: "fails",
@@ -439,6 +450,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.trace-replica",
+		evidence: "executed",
 		file: "scripts/rebuild/lib/trace-overlays.sh",
 		match: /GHOSTTY/,
 		behavior: "fails",
@@ -461,6 +473,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.mirror-corpus",
+		evidence: "executed",
 		file: "scripts/rebuild/lib/upgrade-corpus.ts",
 		match: /existsSync\(full\)/,
 		behavior: "fails",
@@ -551,8 +564,9 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "tests.45-folders",
+		evidence: "executed",
 		file: "tests/45-overlay-patching.test.ts",
-		match: /existsSync\(join\(macosDir, folder\)\)/,
+		match: /groups\.filter\(\(folder\) => !existsSync\(join\(dir, folder\)\)\)/,
 		behavior: "fails",
 		reason: "Collects the missing folders, which the test requires to be none.",
 	},
@@ -567,6 +581,7 @@ export const RULES: Rule[] = [
 	optOut("tests/209-rebuild-upstream-tracking.test.ts", "tests.209-mirror"),
 	{
 		id: "tests.209-unchanged-file",
+		evidence: "executed",
 		file: "tests/209-rebuild-upstream-tracking.test.ts",
 		match: /existsSync\(file\) && !lstatSync\(file\)\.isSymbolicLink\(\)/,
 		behavior: "fails",
@@ -575,6 +590,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.42-mirror",
+		evidence: "executed",
 		file: "scripts/rebuild/42-adapter-operations.ts",
 		match: /existsSync\(join\(mirror, "include\/yen\.h"\)\)/,
 		behavior: "fails",
@@ -630,6 +646,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.root-compare-vt-header",
+		evidence: "executed",
 		file: "scripts/rebuild/26-root-compare.ts",
 		match: /!existsSync\(vt\)/,
 		behavior: "fails",
@@ -645,6 +662,7 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.rollback-zig-packages",
+		evidence: "executed",
 		file: "scripts/rebuild/lib/rollback-build.ts",
 		match:
 			/if \(!existsSync\(dir\)\) throw new Error\("the build unpacked no Zig package"\)/,
@@ -669,11 +687,12 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "rebuild.tracked-host-alias",
+		evidence: "executed",
 		file: "scripts/rebuild/53-tracked-host.ts",
-		match: /lstatSync\(join\(tree, a\)\)\.isSymbolicLink\(\)/,
+		match: /lstatSync\(join\(tree, a\), \{ throwIfNoEntry: false \}\)/,
 		behavior: "fails",
 		reason:
-			"Runs only with the tree present; `lstatSync` throws on an absent alias, and a regular file is a finding.",
+			"Runs only with the tree present; an absent alias and a regular file are each a finding.",
 	},
 	{
 		id: "rebuild.tracked-host-check",

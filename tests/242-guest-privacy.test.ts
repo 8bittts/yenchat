@@ -5,6 +5,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
@@ -30,6 +31,7 @@ import {
 	generalPath,
 	LAUNCHES,
 	type Launch,
+	type LaunchId,
 	LEFT_OPEN,
 	launchOf,
 	launchScript,
@@ -58,12 +60,15 @@ import {
 	type Cause,
 	checkFindings,
 	type Difference,
+	PRIVACY_CAUSES,
 	PRIVACY_RECORD,
 	PRIVACY_REVERSE,
 	PRIVACY_ROWS,
 	type PrivacyRecord,
 	privacyRows,
 	resultSteps,
+	sessionsOn,
+	TABLES,
 	type Tables,
 	withNames,
 } from "../scripts/rebuild/lib/guest-privacy-check";
@@ -75,7 +80,7 @@ import {
 	TRACK_PL,
 } from "../scripts/rebuild/lib/guest-privacy-tools";
 import { keyValues } from "../scripts/rebuild/lib/guest-remote";
-import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
+import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 
 // Privacy and reliability in the guest (`_docs/16-rebuild.md` → Privacy and
 // reliability in the guest): the programs the run installs in the guest, run
@@ -339,7 +344,7 @@ describe("the pane shell's fragment, with the detect step of the app's own integ
 		expect([r.status, r.stderr]).toEqual([0, ""]);
 	}
 
-	test("zsh: the name is literal, and a taken name makes the fallback create the file with the umask's mode", () => {
+	test("zsh: the name is random and only the owner reads the file, also beside 1.313's next name", () => {
 		const dir = join(temp, "pane");
 		mkdirSync(dir);
 		writeFileSync(join(dir, "label"), "release-sessions\n");
@@ -348,7 +353,7 @@ describe("the pane shell's fragment, with the detect step of the app's own integ
 			`umask 022
 _YEN_IDE_DETECT_PREFIX="${dir}/yen-ide-detect-$$"; _YEN_IDE_DETECT_FILE=""; _YEN_IDE_DETECT_PID=""
 typeset -gi _YEN_IDE_DETECT_SEQ=0
-_yen_run_app_command() { : }
+_yen_app_bin() { return 1 }
 ${detectStep("zsh")}
 ${privacyRcFragment(dir)}
 for f in $precmd_functions; do $f; done
@@ -360,12 +365,14 @@ for f in $precmd_functions; do $f; done`,
 			readFileSync(join(dir, "detect.txt"), "utf8").replace(/^/gm, "detect_"),
 		);
 		expect(detectOf(kv)).toEqual({
-			first_name: "yen-ide-detect-<n>-1.XXXXXX.env",
+			first_name: "yen-ide-detect-<n>-1.<r>",
 			first_folder: "other",
 			first_mode: "0600",
-			second_name: "yen-ide-detect-<n>-2.env",
-			second_mode: "0644",
+			second_name: "yen-ide-detect-<n>-2.<r>",
+			second_mode: "0600",
 		});
+		// The run's own file goes, so it is no file an app left.
+		expect(readdirSync(dir).filter((n) => n.includes("XXXXXX"))).toEqual([]);
 		// One prompt per shell, whatever the number of prompts it draws.
 		expect(readFileSync(join(dir, "prompts.txt"), "utf8")).toMatch(
 			/^release-sessions \d+ \d+\.\d+\n$/,
@@ -379,14 +386,14 @@ for f in $precmd_functions; do $f; done`,
 			"bash",
 			`umask 022
 _yen_ide_detect_prefix="${dir}/d"; _yen_ide_detect_file=""; _yen_ide_detect_pid=""; _yen_ide_detect_seq=0
-_yen_run_app_command() { :; }
+_yen_app_bin() { return 1; }
 ${detectStep("bash")}
 __yen_ide_start_detect; echo "$_yen_ide_detect_file $(/usr/bin/stat -f %04Lp "$_yen_ide_detect_file")" > "${dir}/out"
 : > "${dir}/d-2.XXXXXX.env"
 __yen_ide_start_detect; echo "$_yen_ide_detect_file $(/usr/bin/stat -f %04Lp "$_yen_ide_detect_file")" >> "${dir}/out"`,
 		);
-		expect(readFileSync(join(dir, "out"), "utf8")).toBe(
-			`${dir}/d-1.XXXXXX.env 0600\n${dir}/d-2.env 0644\n`,
+		expect(readFileSync(join(dir, "out"), "utf8")).toMatch(
+			/\/d-1\.[A-Za-z0-9]{8} 0600\n.*\/d-2\.[A-Za-z0-9]{8} 0600\n$/,
 		);
 	});
 });
@@ -425,6 +432,14 @@ describe("the guest scripts", () => {
 		expect(generalPath("DARWIN/T/yen-ide-detect-17-1.XXXXXX.env")).toBe(
 			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 		);
+		for (const random of ["aB3dE6gH", "a1234567", "012345678901234"])
+			expect(generalPath(`DARWIN/T/yen-ide-detect-17-1.${random}`)).toBe(
+				"DARWIN/T/yen-ide-detect-<n>-1.<r>",
+			);
+		// A run of X that nothing filled is no random part.
+		expect(generalPath("DARWIN/T/yen-ide-detect-17-1.XXXXXXXX")).toBe(
+			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXXXX",
+		);
 		expect(generalPath("HOME/zmx/bin/zmx-a712610bc4cd166f")).toBe(
 			"HOME/zmx/bin/zmx-<hex>",
 		);
@@ -435,7 +450,7 @@ describe("the guest scripts", () => {
 // ---- the rules ----
 
 const ROOT = join(import.meta.dir, "..");
-const pins = readPins(ROOT);
+const pins = pairPins(ROOT);
 const D = (n: number) => n.toString(16).padStart(64, "0");
 const both = <T>(make: (app: App) => T) =>
 	Object.fromEntries(APPS.map((a) => [a, make(a)])) as Record<App, T>;
@@ -539,8 +554,8 @@ function record(first: App = "release"): PrivacyRecord {
 				...pins.candidate,
 				archive_sha256: D(5),
 				codesign: "verified",
-				gatekeeper: "rejected",
-				signature: "adhoc",
+				gatekeeper: "accepted",
+				signature: "other",
 			},
 		},
 		boot: {},
@@ -601,14 +616,25 @@ function record(first: App = "release"): PrivacyRecord {
 	};
 }
 
-const TREE_FILES = [
-	"rebuild/reference.json",
-	"rebuild/captures/reference-artifact-files.jsonl",
-	"rebuild/build/candidate/root.json",
-	"rebuild/build/candidate/parity-bundle.json",
-	"rebuild/build/candidate/root-2.json",
-	"rebuild/build/candidate/parity-bundle-2.json",
-	"rebuild/build/candidate/seals-2.json",
+const TREE_FILES: [string, string[]][] = [
+	[
+		ROOT,
+		[
+			"rebuild/reference.json",
+			"rebuild/captures/reference-artifact-files.jsonl",
+		],
+	],
+	[
+		PAIR_ROOT,
+		[
+			"rebuild/build/candidate/root.json",
+			"rebuild/build/candidate/parity-bundle.json",
+			"rebuild/build/candidate/signed.json",
+			"rebuild/build/candidate/root-2.json",
+			"rebuild/build/candidate/parity-bundle-2.json",
+			"rebuild/build/candidate/seals-2.json",
+		],
+	],
 ];
 const NONE: Tables = { causes: [], breaks: [] };
 
@@ -623,7 +649,8 @@ function tree(
 	reverse: PrivacyRecord | null = record("candidate"),
 ): string {
 	const root = join(temp, `t${trees++}`);
-	for (const f of TREE_FILES) put(root, f, readFileSync(join(ROOT, f), "utf8"));
+	for (const [from, files] of TREE_FILES)
+		for (const f of files) put(root, f, readFileSync(join(from, f), "utf8"));
 	if (rec) put(root, PRIVACY_RECORD, canonicalJson(rec));
 	if (reverse) put(root, PRIVACY_REVERSE, canonicalJson(reverse));
 	put(
@@ -788,29 +815,225 @@ describe("a planned result that is missing is named", () => {
 		);
 });
 
-describe("a record is judged by the admitted build it names", () => {
+describe("a record counts only for the signed copy", () => {
 	const FIELDS = [
 		"tar_sha256",
 		"manifest_sha256",
 		"executable_sha256",
 	] as const;
-	/** Write the second admitted build's digests for the first's. */
+	/** Write the digests of a build that was not signed for the copy's. */
 	const swap =
 		(fields: readonly (typeof FIELDS)[number][]): Edit =>
 		(r) => {
 			const [first, second] = pins.builds;
-			if (!first || !second) throw new Error("two admitted builds expected");
+			if (!first || !second) throw new Error("the copy and a build expected");
 			let text = JSON.stringify(r);
 			for (const f of fields) text = text.replaceAll(first[f], second[f]);
 			return Object.assign(r, JSON.parse(text));
 		};
-	test("a run of the second admitted build stands", () => {
-		expect(after(swap(FIELDS))).toEqual([]);
+	test("a run of an admitted build that was not signed fails", () => {
+		expect(after(swap(FIELDS)).join("\n")).toContain(
+			"not the pinned candidate",
+		);
 	});
 	for (const f of FIELDS)
-		test(`the second build's ${f} in a run of the first`, () => {
+		test(`that build's ${f} in a run of the copy`, () => {
 			expect(after(swap([f])).join("\n")).toContain("not the pinned candidate");
 		});
+});
+
+describe("a process that has ended is not one at the end", () => {
+	const proc = (name: string, at_end: number, sampled = true) => ({
+		name,
+		owner: "self",
+		sampled,
+		at_end,
+	});
+	/** Add processes to the candidate's cycle 18; `zsh` is the number of shells at the end. */
+	const cycle18 = (
+		more: ReturnType<typeof proc>[],
+		zsh = 1,
+		left: string[] = [],
+	) =>
+		after((r) => {
+			const c = cycleAt(r, "cycle-18", "candidate");
+			c.processes = [
+				...c.processes.map((p) =>
+					p.name === "zsh" ? { ...p, at_end: zsh } : p,
+				),
+				...more,
+			];
+			c.left = left;
+		});
+	const named = only(
+		"cycle:cycle-18 processes: a difference with no named cause",
+	);
+
+	// macOS writes the name of an ended process in parentheses.
+	test("it is not compared and needs no sample", () => {
+		expect(cycle18([proc("(mv)", 1, false)])).toEqual([]);
+		expect(cycle18([proc("mv", 1)])).toEqual(named);
+		expect(cycle18([proc("mv", 1, false)])).toContain(
+			`${PRIVACY_RECORD}: cycle:cycle-18 (candidate): no sample of mv`,
+		);
+		expect(cycle18([proc("(half", 1)])).toEqual(named);
+	});
+
+	// The detect runs in a subshell of the pane's zsh, whose one program is the
+	// CLI, a bash script: that bash just ended, and nothing stayed.
+	test("the detect's subshell counts with its ended command only", () => {
+		expect(cycle18([proc("(bash)", 1), proc("(mv)", 1, false)], 2)).toEqual([]);
+		expect(cycle18([], 2)).toEqual(named);
+		expect(cycle18([proc("(mv)", 1, false)], 2)).toEqual(named);
+		expect(cycle18([proc("(bash)", 1)], 3)).toEqual(named);
+		expect(cycle18([proc("(bash)", 1)], 2, ["zsh|1"]).join("\n")).toContain(
+			"cycle:cycle-18 processes: a difference with no named cause",
+		);
+		expect(
+			after((r) => {
+				const l = r.launches.default.candidate;
+				l.processes = [
+					...l.processes.map((p) =>
+						p.name === "zsh" ? { ...p, at_end: 2 } : p,
+					),
+					proc("(perl)", 1),
+				];
+			}),
+		).toEqual(
+			only("launch:default processes: a difference with no named cause"),
+		);
+	});
+});
+
+describe("a detect file that stays is named and nothing beside it", () => {
+	const T = "DARWIN/T/yen-ide-detect-<n>";
+	const OWN = { release: `${T}-1.XXXXXX.env`, candidate: `${T}-1.<r>` };
+	const CACHE = "DARWIN/T/yen-detect-<n>.env";
+	const PRIVATE =
+		"file 0600 owner self group staff read false write false acl false";
+	const causes = (
+		subject: string,
+		field: string,
+		release: string,
+		candidate: string,
+	) =>
+		PRIVACY_CAUSES.filter((c) =>
+			c.explains({ subject, field, release, candidate }, "release"),
+		).map((c) => c.id);
+	const list = (...names: string[]) => [CACHE, ...names].sort().join(",");
+	const temp = (cycle: string, release: string[], candidate: string[]) =>
+		causes(`cycle:${cycle}`, "temp", list(...release), list(...candidate));
+	const times = (name: string, n: number) => Array<string>(n).fill(name);
+	const LEFT = ["detect-file-left"];
+
+	test("each app's own file in a cycle, at most one for each cycle so far", () => {
+		expect(temp("cycle-08", [], [OWN.candidate])).toEqual(LEFT);
+		expect(temp("cycle-11", [OWN.release], [])).toEqual(LEFT);
+		expect(temp("cycle-18", [OWN.release], times(OWN.candidate, 4))).toEqual(
+			LEFT,
+		);
+		expect(temp("cycle-03", [], times(OWN.candidate, 3))).toEqual(LEFT);
+		expect(temp("cycle-03", [], times(OWN.candidate, 4))).toEqual([]);
+		expect(temp("cycle-03", times(OWN.release, 4), [])).toEqual([]);
+	});
+
+	test("not the other app's name, a later detect, another file or another launch", () => {
+		expect(temp("cycle-08", [], [OWN.release])).toEqual([]);
+		expect(temp("cycle-08", [OWN.candidate], [])).toEqual([]);
+		expect(temp("cycle-08", [], [`${T}-2.<r>`])).toEqual([]);
+		expect(temp("cycle-08", [], [`${T}-1.XXXXXXXX`])).toEqual([]);
+		expect(temp("cycle-08", [], [OWN.candidate, "DARWIN/T/yen-new"])).toEqual(
+			[],
+		);
+		expect(
+			causes("launch:default", "temp", list(), list(OWN.candidate)),
+		).toEqual([]);
+		expect(
+			causes("cycle:cycle-08", "left", list(), list(OWN.candidate)),
+		).toEqual([]);
+	});
+
+	test("in the snapshot, each app's own name with owner-only access", () => {
+		const NAMED = ["detect-file-private"];
+		expect(causes("files", OWN.release, PRIVATE, "absent")).toEqual(NAMED);
+		expect(causes("files", OWN.candidate, "absent", PRIVATE)).toEqual(NAMED);
+		expect(causes("files", OWN.release, "absent", PRIVATE)).toEqual([]);
+		expect(causes("files", OWN.candidate, PRIVATE, "absent")).toEqual([]);
+		expect(
+			causes("files", OWN.candidate, "absent", PRIVATE.replace("0600", "0644")),
+		).toEqual([]);
+		expect(
+			causes("files", OWN.release, PRIVATE.replace("0600", "0644"), "absent"),
+		).toEqual([]);
+		expect(causes("files", `${T}-1.new`, "absent", PRIVATE)).toEqual([]);
+	});
+});
+
+describe("the private detect file is the one named cause", () => {
+	const T = "DARWIN/T/yen-ide-detect-<n>";
+	const explains = (d: Partial<Parameters<Cause["explains"]>[0]>) =>
+		PRIVACY_CAUSES.filter((c) =>
+			c.explains(
+				{ subject: "detect", field: "", release: "", candidate: "", ...d },
+				null,
+			),
+		).map((c) => c.id);
+	const NAMED = ["detect-file-private"];
+	const name = {
+		field: "first_name",
+		release: "yen-ide-detect-<n>-1.XXXXXX.env",
+		candidate: "yen-ide-detect-<n>-1.<r>",
+	};
+	const mode = { field: "second_mode", release: "0644", candidate: "0600" };
+	const temp = {
+		subject: "launch:default",
+		field: "temp",
+		release: `DARWIN/T/yen-detect-<n>.env,${T}-1.XXXXXX.env`,
+		candidate: `DARWIN/T/yen-detect-<n>.env,${T}-1.<r>`,
+	};
+
+	test("a whole record with 1.313's and the candidate's values stands", () => {
+		const r = record();
+		r.detect.candidate = {
+			first_name: "yen-ide-detect-<n>-1.<r>",
+			first_folder: "per-user",
+			first_mode: "0600",
+			second_name: "yen-ide-detect-<n>-2.<r>",
+			second_mode: "0600",
+		};
+		cycleAt(r, "cycle-08", "candidate").temp.push(
+			"DARWIN/T/yen-ide-detect-<n>-1.<r>",
+		);
+		const other = record("candidate");
+		other.detect.candidate = { ...r.detect.candidate };
+		expect(
+			findings(withNames(r, TABLES), TABLES, withNames(other, TABLES)),
+		).toEqual([]);
+	});
+
+	test("it names the new name and mode, and the same files under each app's name", () => {
+		expect(explains(name)).toEqual(NAMED);
+		expect(explains(mode)).toEqual(NAMED);
+		expect(explains(temp)).toEqual(NAMED);
+		expect(explains({ ...temp, subject: "cycle:cycle-03" })).toEqual(NAMED);
+	});
+
+	test("it names nothing else", () => {
+		const others = [
+			{ ...name, candidate: "yen-ide-detect-<n>-1.XXXXXXXX" },
+			{ ...name, release: name.candidate, candidate: name.release },
+			{ ...mode, candidate: "0644" },
+			{ ...mode, field: "first_mode" },
+			{ ...mode, subject: "files" },
+			{ field: "first_folder", release: "per-user", candidate: "other" },
+			{ ...temp, candidate: "DARWIN/T/yen-detect-<n>.env" },
+			{ ...temp, candidate: `${temp.candidate},DARWIN/T/yen-new` },
+			{ ...temp, candidate: `${temp.candidate},${T}-1.<r>` },
+			{ ...temp, release: temp.candidate, candidate: temp.release },
+			{ ...temp, field: "left" },
+		];
+		for (const d of others) expect(explains(d)).toEqual([]);
+	});
 });
 
 describe("each result came while its own pinned bundle was in place", () => {
@@ -1275,12 +1498,62 @@ describe("a broken rule is a finding for its app, even when both apps share it",
 			),
 		);
 	});
-	test("with sessions on, the daemon that stays is no broken rule", () => {
-		expect(
+	describe("a launch with sessions on keeps one daemon and its one shell", () => {
+		const SESSION = ["zmx-<hex>|1", "zsh|1"];
+		const leaves = (id: LaunchId, left: string[]) =>
 			after((r) => {
-				for (const a of APPS) r.launches.sessions[a].left = ["zmx-<hex>|1"];
-			}),
-		).toEqual([]);
+				for (const a of APPS) r.launches[id][a].left = left;
+			});
+		const broken = (subject: string, left: string[]) =>
+			APPS.flatMap((a) =>
+				only(
+					`${a} ${subject} left-behind: a broken rule no entry names (${left.join(",")})`,
+				),
+			);
+
+		// The release identity keeps sessions with no preference set, and each
+		// watched launch has no preference or one that says yes.
+		for (const id of LAUNCHES)
+			test(`launch:${id}`, () => {
+				expect(leaves(id, SESSION)).toEqual([]);
+				for (const more of [
+					["zmx-<hex>|2", "zsh|1"],
+					["zmx-<hex>|1", "zsh|2"],
+					["find|1", "zmx-<hex>|1", "zsh|1"],
+					["zmx-<hex>|1"],
+					["zsh|1"],
+					["zmx|1", "zsh|1"],
+				])
+					expect(leaves(id, more)).toEqual(broken(`launch:${id}`, more));
+			});
+
+		test("a cycle turns sessions off and keeps nothing", () => {
+			expect(
+				after((r) => {
+					for (const a of APPS) cycleAt(r, "cycle-05", a).left = SESSION;
+				}),
+			).toEqual(broken("cycle:cycle-05", SESSION));
+		});
+
+		test("the preference decides, and without one the release identity's default", () => {
+			const KEY = "com.yenchat.yen.persistentSessions";
+			expect(sessionsOn([])).toBe(true);
+			expect(sessionsOn([["SUEnableAutomaticChecks", false]])).toBe(true);
+			expect(sessionsOn([[KEY, true]])).toBe(true);
+			expect(sessionsOn([[KEY, false]])).toBe(false);
+			const swift = readFileSync(
+				join(
+					ROOT,
+					"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
+				),
+				"utf8",
+			);
+			expect(swift).toContain(`enabledDefaultsKey = "${KEY}"`);
+			expect(swift).toContain('releaseBundleIdentifier = "com.yenchat.yen"');
+			expect(swift).toContain(
+				"return bundleIdentifier == releaseBundleIdentifier",
+			);
+		});
 	});
 	test("a break the record does not state, states with another value, or that no fact shows", () => {
 		const edit: Edit = (r) => {

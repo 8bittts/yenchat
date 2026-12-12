@@ -72,6 +72,7 @@ import {
 	ALIGN_DOCS,
 	OWNER_DOC as DOCS_OWNER,
 	docFindings,
+	PUBLIC_SURFACES,
 } from "./lib/host-exit-docs";
 import {
 	type CodeItem,
@@ -898,10 +899,10 @@ function admissionRow(root: string): HexRow {
 	);
 }
 
-/** The three owner docs and the rebuild owner doc, as text; a missing file is undefined. */
+/** The three owner docs, the public surfaces and the rebuild owner doc, as text; a missing file is undefined. */
 export function readDocTexts(root: string): Record<string, string | undefined> {
 	const out: Record<string, string | undefined> = {};
-	for (const p of [...ALIGN_DOCS, DOCS_OWNER])
+	for (const p of [...ALIGN_DOCS, ...PUBLIC_SURFACES, DOCS_OWNER])
 		out[p] = existsSync(join(root, p))
 			? readFileSync(join(root, p), "utf8")
 			: undefined;
@@ -909,7 +910,8 @@ export function readDocTexts(root: string): Record<string, string | undefined> {
 }
 
 /**
- * The docs half is the offline check of the three owner docs; the gates half
+ * The docs half is the offline check of the three owner docs and the public
+ * surfaces; the gates half
  * is the gate run at the tip of the branch that changes them, which this row
  * names and does not rerun.
  */
@@ -933,8 +935,7 @@ export function alignRow(
 					"Each citing sentence is present and links its anchor; every 16-rebuild.md anchor the docs cite exists and names one heading; every rebuild path and relative link they name exists; no clause about the tracked host says it ships.",
 				gates:
 					"The AGENTS.md gates ran at the branch tip of the change that aligned these docs; this row does not run them, and a later change needs its own gate run.",
-				public_docs:
-					"README.md, CONTRIBUTING.md, public/llms.txt, the /#guide manual and the privacy and terms pages are not checked by this row.",
+				public_docs: `${check.surfaces} public surfaces (README.md, CONTRIBUTING.md, public/llms.txt, the homepage, the manual, the docs page and the legal page) describe the app that ships, and none names the tracked host, its packages, its library or its scripts. Whether each other statement is right is a reading, not this check.`,
 			},
 		},
 	);

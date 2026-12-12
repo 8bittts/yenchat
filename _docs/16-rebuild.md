@@ -603,7 +603,7 @@ The outcome is `stop` when a comparable threshold fails and `continue` when at l
 It is `undecided` while a row is `pending-operator` or `inconclusive`, while a pane capability that does not work has no `CAP` row that names it, or when no pair is comparable; `undecided_by` lists each such row.
 The generator refuses a record that says `continue` while a comparable threshold fails, or `stop` or `continue` while a row it needs is pending.
 The adapter tradeoff counts code size, not a budget, so the rule reads it as context only.
-The record states evidence; the operator makes the release decision at the Phase 4 exit.
+The record states evidence; the operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend ([Phase 4 exit decision](#phase-4-exit-decision)).
 
 No pane measurement uses a budget's method, so no pair is comparable.
 The pane times `swift build` of its own package, not the engine and app built from source, prints 59,088 bytes headless, not 32 MiB through a window, and reports a peak resident set, not `phys_footprint`.
@@ -632,6 +632,8 @@ The offline rebuild from the dependency tarball passes with the network denied (
 `tests/203` repeats every negative control on a fixture release signed with throwaway keys, with no network.
 
 `11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
+`47-path-gates.ts` runs the predicates that are one test of one path, `tests/203` runs the required-path manifest and the shared helper, and `tests/255-generated-path-absence.test.ts` runs the others with their path gone.
+The two that check the products of a budget build in `82-budget-build.ts` run only inside such a build.
 `scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/`, `.agents/skills/update-yen/scripts/` and `yen-terminal/customizations/`, and in `yen-terminal/apply-overlays.sh`.
 A predicate is an existence test (`existsSync`, `skipIf`, `[ -d ... ]`, `test -f`, `os.path.exists`, `requireGeneratedPath` and similar) on a statement that names a tree path or a variable assigned from one, in the same file or through an exported constant.
 In a shell file, a call to a function whose body tests one of its arguments, such as `subject_present f "ghostty/..."` in `04-verify-branding.sh`, is a predicate on that argument.
@@ -769,7 +771,9 @@ With auto-login on, `limactl start` often times out waiting for the boot scripts
 
 - The guest window stays on the second Mac's screen for the whole run and comes to the front when the guest starts; no headless mode works, because with `video.display: none` auto-login never happens.
 - `limactl start` can time out waiting for Lima's boot scripts while the VM is fine; finish the boot with `bun scripts/rebuild/18-guest-setup.ts --ssh <target> --instance <name> --kickstart`.
-- A person clicks through Setup Assistant once in the guest window of the baseline instance; every run then starts from a clone of that stopped baseline.
+- The baseline stays on Setup Assistant.
+  A run that needs the desktop uses a disposable clone, clicks through Setup Assistant there, and deletes the clone.
+  The baseline is unchanged until a run of the baseline shows Setup Assistant is gone.
 
 `18-guest-setup.ts` accepts only an instance name of letters, digits, `_` and `-`, and an SSH target that does not start with `-`, because both reach the remote command line.
 
@@ -818,7 +822,7 @@ The Phase 1 budgets: what the reference release costs to build, update, ship and
 | `rebuild/budget-runs/<family>.json` | Every run of one family: its values, the 1, 5 and 15 minute load before and after, the core count, the receipt, and the limiter named from the probe run | `80` to `83` |
 | `rebuild/budget-runs/build-user-cache.json` | The per-user tool-cache files the build family changed: count and bytes per developer-tool folder, other folders only counted, and any compiled file | `84` |
 | `rebuild/rows/budgets.jsonl` (`BUD`, kind `record`) | One row per budget, with every reported value, the median, the range, the host load, the limiter and the stop threshold | `scripts/rebuild/89-budget-record.ts` |
-| `rebuild/budgets.json` | The stage, the counts by status, the cold definition, the per-user cache scan, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback observation window | `89` |
+| `rebuild/budgets.json` | The stage, the counts by status, the cold definition, the per-user cache scan, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback decision | `89` |
 
 ### Families
 
@@ -856,7 +860,10 @@ A run that is killed skips that cleanup, so the next run removes the records und
 ### How the runtime family stays isolated
 
 It builds the verify copy from the verified DMG in its own `YEN_VERIFY_DIR`, launches it with `open -g` from an empty environment against the short fixture home of `04-capture-runtime.ts`, and replaces that fixture's `.zshrc`.
-The shell prints a 32 MiB file, reads 40 keys, and then sleeps.
+An `open -g` launch leaves the copy with no window, so once the target guard has recorded the pid the family sends the same guarded `new window` event that `04-capture-runtime.ts` sends.
+The shell prints a 32 MiB file 8 times, reads 40 keys, and then sleeps.
+One print lasts about 0.14 s, so a single scheduling gap is wider than the 20% regression the scroll row may treat as noise.
+Printing the file 8 times measures the same rate over about a second.
 Its `open --env` arguments come from `runtimeOpenEnv` in `83-budget-runtime.ts`, which passes the 14 shared-Mac variables of the isolation record through `isolatedOpenEnv` (`lib/isolated-launch.ts`, [State isolation](#state-isolation)) and adds only the workload's `BUD_*` variables and `YEN_P1_RUN`.
 It refuses the launch when the home is not a fixture folder made by `makeFixture`, when any listed variable points outside that home, when the config file `YEN_CONFIG_PATH` names is missing, and when that config does not set `auto-update = off`; `tests/198-rebuild-budgets.test.ts` holds a negative control for each.
 A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or mouse event reaches the desktop; the latency runs from the send to the shell's `$EPOCHREALTIME` after `read -k 1`.
@@ -889,28 +896,35 @@ Persistent sessions are off in the copy, so no zmx daemon runs and the runtime r
 - `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
 
 The record's `stage` is `harness` before any build or runtime row has run, and `partial` while some rows still are `pending`.
-It is `incomplete` when nothing is pending but at least one row is `inconclusive` or `blocked`, or lacks an owner or a numeric stop threshold.
-It is `measured` only when every row is `measured` with an owner and a numeric stop threshold, which is what the plan item asks; only `measured` closes the Phase 1 checkbox.
+It is `incomplete` when nothing is pending but a row does not close.
+It is `measured` when every row closes, and only `measured` closes the Phase 1 checkbox.
+A `measured` row has an owner and a numeric stop.
+A `waived` row has an owner and no numeric stop.
+Its reason is `operator: no limit` when history cannot supply the runs.
+Its reason is `operator: no stop; the measured range is wider than the tolerated regression` when five runs are wider than the tolerance.
 A row whose data cannot give a threshold, such as one with fewer than 5 runs that history cannot supply, needs an operator decision; the harness never invents one.
-Each pending row's `status_reason` says what it waits for; the runtime rows wait for the operator, because the window probe needs an unlocked screen.
+`BUD-bump-zmx-upstream-commits` is `waived`: history has one zmx pin bump, and the operator set no numeric limit.
+`BUD-key-latency-send-key`, `BUD-scroll-throughput` and `BUD-idle-cpu` are `waived` on the recorded runtime file.
+Key latency runs from 5.879 to 9.775 milliseconds, scrolling from 225.789 to 300.302 MiB/s, and idle CPU from 0.167 to 0.967 percent of one core.
+Each range is wider than that row's tolerated regression, so those rows have no numeric stop.
+The values, the median and the range stay on the row.
+A later run whose range fits the tolerance is measured and keeps its stop.
+The same workload was not sampled again.
+The slow scrolling runs took about 0.28 s longer than the others on a one-second sample, and key latency split on both samples of the 8-print method.
+Each pending row's `status_reason` says what it waits for.
 `tests/198-rebuild-budgets.test.ts` derives the set and the record again from the run files and compares bytes, requires each run file to come from its own unchanged script, checks every plan budget, the bundled-tool and zmx rows and each measured row, and holds a negative control for each check.
 A harness change therefore needs the families it affects measured again.
 
-### Rollback observation window
+### Rollback
 
-Decision, a proposal the operator confirms or changes before Phase 6: the window lasts at least 14 days after the rebuild release ships, and until each signal below has met its condition.
-YEN collects no desktop telemetry and its download route records nothing, so the window rests on slow signals; two weeks covers two weekly use cycles and the long tail of Sparkle updates, and the conditions keep a quiet but unused release from closing it early.
-
-| Signal | Source | Needs |
-|--------|--------|-------|
-| Local crash records | YEN and zmx crash records on the operator's Macs, read by `scripts/manual/12-check-recent-crashes.sh` | 7 consecutive days of daily use with no new record for the new release |
-| GitHub issues | Issues and discussions on the public repository that name the release | 14 days from release, every report triaged and none open as a regression |
-| Update feed | `download_count` of the release's DMG and delta assets on its GitHub Release, which Sparkle fetches | At least half the previous release's count at the same age |
-| The operator's own use | Daily sessions with persistent sessions, remote attach and the upgrade from 1.313 with live sessions | 7 days with one sleep and wake cycle and one app restart with live sessions |
-
-Until the window ends, the restorable-state versions hold, the previous signed artifact and its session clients stay downloadable, and the old pipeline is not retired.
-Data loss, a failed reattach, permission drift, a crash record for the new release or a missed acceptance budget halts the rollout.
-`rebuild/budgets.json` carries the same proposal as `rollback_window`.
+There is no observation window.
+Update everyone when the release is ready.
+The previous signed artifact stays available so a bad release can be replaced.
+Restorable-state versions are not held for a window, and the old pipeline is retired when the release is ready.
+Data loss, a failed reattach, permission drift, a crash record for the new release or a missed acceptance budget blocks the release.
+The operator will ship when the remaining acceptance is done.
+This record is not a release, and `/update-yen` has not been started.
+`rebuild/budgets.json` carries the same decision as `rollback_window`.
 
 ### Rerun
 
@@ -930,7 +944,11 @@ The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked 
 A run starts only when free disk plus the clone's own size is at least the floor, the 4 GiB peak (measured from before the clone) and 0.5 GiB; the watchdog stops a step that reaches the floor, the family keeps its runs, marks short rows `pending` with the reason `host disk`, and deletes its clone unless `--keep` is given.
 Each run records the floor, free disk at its start and at its lowest point.
 
-The runtime rows need the operator at the Mac, signed in with the screen unlocked and the 1-minute load below 2.
+The runtime rows need the operator at the Mac, signed in with the screen unlocked.
+The default `--max-load` is 2.
+The recorded runtime file was taken with `--max-load 6`, and the 1-minute load on its reported runs stayed between 1.85 and 3.61.
+The operator agreed to run them, and then the native lanes and the on-screen verify copy.
+Both need the screen, so they do not run together.
 From the repository root, this one line downloads and verifies the release DMG, measures, and rewrites the record; it takes about 15 minutes, and the Mac should stay idle meanwhile:
 
 ```bash
@@ -1101,12 +1119,12 @@ The other five say what remains: real-app automation for `target-bundle-pid`, an
 The terminal adapter is defined by what product code calls, not by the engine's embedder API.
 `scripts/rebuild/42-adapter-operations.ts` places each used engine item (`ESU`, `used: true`) in exactly one adapter operation (`ADP`) under one of the areas the plan names: surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
 Each operation row carries its items, the calling files by owner with counts and the top three, the call thread and the callback thread with source lines, what crosses the boundary and who owns it, the ordering it relies on, and the library symbols or the host capability that replaces it.
-`inherited_only` marks an operation only inherited code calls, and `outside_wrappers` lists product files that call the engine outside `macos/Sources/YEN/`; the adapter must absorb those calls.
+`inherited_only` marks an operation only inherited code calls, and `outside_wrappers` lists product files that call the engine outside `macos/Sources/YEN/`; an adapter must absorb those calls, and until then each engine update has to check them.
 Each unused item gets an excluded row with its reason, and the adapter recreates none of them.
 Unused binding actions are the exception the reason names: a config keybind or the palette can still reach each one, so the keybinding capability keeps them.
 
 `scripts/rebuild/43-capability-assignments.ts` writes one `CAP` row per host-owned capability of the engine classification, one per configuration facet (parsing, defaults, aliases, keybindings, reload and errors), and one for accessibility, which the plan names and the classification does not.
-Each row lists its options with license and update path, the recommended direct VT implementation, the extracted-host fallback, the pane rows and budgets that bear on it, the Phase 4 workloads quoted from the plan, and an owner role; every row is `proposed`.
+Each row lists its options with license and update path, the recommended direct VT implementation, the extracted-host fallback, the pane rows and budgets that bear on it, the workloads quoted from the direct backend plan, and an owner role; every row is `proposed`.
 An option is `extracted-host` when its upstream files import the VT core, as measured from `@import` chains at the engine pin in `rebuild/adapter/upstream.json`; a `direct-vt` option whose files do fails the generator.
 
 `scripts/rebuild/44-adapter-tradeoff.ts` compares the lines YEN owns for the extracted host with the upstream lines direct VT must replace per capability, and states which way the numbers point.
@@ -1208,11 +1226,15 @@ What the runs show:
 - Read-only, the guest shows the front app only through NSWorkspace: Setup Assistant before the launch and UserNotificationCenter at the end, while `lsappinfo front` answers nothing over SSH although `lsappinfo` lists 44 apps.
   The window list shows the Accessibility prompt's window and no title for the app's window, `screencapture` fails with no image, the system privacy database refuses a read and the user one cannot be opened, so window contents need a Screen Recording grant or host pixels and the prompt's answer needs a person.
 - A background image PNG that fails to decode leaves the window with no pane ([BDF-app.bad-background-no-pane](#phase-1-exit-records)); the fixture image now has valid checksums.
-- The detect result file's mktemp template ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
+- The detect result file's mktemp template in 1.313 ends in `.env`, so macOS keeps `XXXXXX` literally and a pane whose shell outlives the app leaves it in `$TMPDIR`.
 
 `runtime-backing.json` lists which facts of the provisional Phase 1 runtime capture the runs back: launch and window, the process tree and sockets with sessions off and on, the empty tree after a sessions-off run, the written state, and the pane shell's variable names and identity.
 The capture record keeps `provisional: true`, because it is `04-capture-runtime.ts` output from the main Mac; the front app before and after the launch, window contents and the Accessibility prompt answer stay unbacked.
-The capture's front-app fact is an `open -g` launch that leaves the front app unchanged, and the guest probes launch with `open -a` while Setup Assistant is in front.
+The capture's front-app fact is an `open -g` launch of the verify copy that leaves the front app unchanged and opens no window.
+A disposable clone of the baseline, with Setup Assistant clicked through and the baseline left unchanged, shows a different launch: `open -g` of the signed release app brings `com.yenchat.yen` to the front and shows its welcome window.
+That window asks for Accessibility, Microphone and Speech Recognition, and none of those was answered.
+That launch is not the verify copy from an empty environment, so it does not back the capture fact.
+The guest probes launch with `open -a` while Setup Assistant is in front.
 
 ## Build responsibilities
 
@@ -1242,12 +1264,14 @@ A row that passes when its input is gone with no guard is a finding in the row.
 ### Negative tests of moving gates
 
 A predicate row moves when its `on_move` asks for a change once the input moves to the tracked host, and every moving row carries one negative test (`scripts/rebuild/lib/duty-negative.ts`):
-- a name match: a test that names the gate file and the path's last segment and removes something, which does not prove it removes that exact path;
 - an executed run of the gate's own lines, the statement or the `if` block the predicate belongs to (`scripts/rebuild/lib/duty-unit.ts`), with the input present and absent, whose outcomes differ as the row's behavior says;
 - a citation of an existing test by file and test name, which the generator finds and which must still name the gate file;
 - or a reason why no test can run before the input moves, with what proves the gate at cutover.
+
+A test that only names the gate file and the path's last segment (a name match) does not prove that it removes that path, so it stands for no moving row; the record keeps it for rows that do not move.
 Citations and reasons live in `scripts/rebuild/lib/duty-negative-rules.ts`, and each must match exactly one moving row.
 The run executes a unit's conditions as written and a branch body only when every command in it is safe: tests, `fail`, `add_issue`, `echo`, `printf`, `exit`, `grep`, and `sed` with one quoted substitution and no flag but `-n` and `-E`.
+A line that is only part of a command gets no run: `bash -n` reads each text first.
 The safety check reads the text with bash's quoting rules (quotes, escapes, comments, `$( … )` and `${ … }`), so it judges a command where bash would start one.
 A backtick, a here-document, arithmetic, a redirect to a file, a lone `&` before an unsafe command and text the check cannot read make the text unsafe.
 Any other body is replaced by a marker and counts as not run, so a signer, a copy or a function the file defines elsewhere never runs; `fail` and `add_issue` are counted, not the file's own accumulator.
@@ -1377,6 +1401,8 @@ The built engine artifact must equal `yen-app/engine.json` by size and SHA-256 i
 That library embeds the absolute paths of the tree and the Zig installation it was built in, so a library built in another root cannot have the declared digest.
 `54 --admit-rebuilt-engine` admits it when its archive members and its `nm -A -P` lines equal those of the declared library in `rebuild/build/candidate/engine-structure.json` (`lib/candidate-root.ts`); without the flag, 54 refuses any other digest.
 The lines are compared without values and sizes, and without the numbers of anonymous local labels (`l___anon_<n>`), which Zig assigns per build.
+`86` also compares every section outside the debug information byte for byte, with the relocations by symbol name, member by member (`scripts/rebuild/lib/engine-code.ts`), and `88 --check` fails on a difference (`tests/257-engine-code-bytes.test.ts`).
+The committed receipt is of a build before that comparison, so it holds sizes and no code bytes; the next build records them.
 The candidate's library has the declared 278 members and 71,773 symbol lines; it differs in 89 members' `__DWARF,__debug_line` and 268 members' `__DWARF,__debug_str` sizes, and names its Zig cache 1,756 times where the declared library names its own 707 times.
 The receipt also records the other differences from a release build: no release record or Sparkle key, the vendored zmx in place of a zmx build, and a start margin of 3 GiB above the 10 GiB floor (`54 --disk-margin-gib`).
 `rebuild/build/candidate/root.json` holds the commit, the declared-inputs digest, the toolchain and host tool versions, each step's marker and free disk, the engine files and their admission, the host inputs digest 54 stamped, the bundle's file manifest, and `unregistered=<n> remaining=0`.
@@ -1387,7 +1413,8 @@ Xcode writes a root under `/private/tmp` into its file lists as `/tmp/...`, so 5
 - Every source the Swift compiler read must be one the admission plan admits to the YEN or Dock tile target, or a file Xcode derives inside the root; a source from outside the root is a finding.
 - The app executable's debug map is recorded: its object-file entries and how many name the root.
 The tracked host's Swift driver names `-clang-scanner-module-cache-path` and `-sdk-module-cache-path`, which the reference build does not; both are outputs and must be in the root.
-The candidate root has no finding over 4,585 path arguments, 52,892 Zig inputs, 18 Mach-O files, 484 bundle paths and 403 compiled sources (`rebuild/build/candidate/audit.json`).
+A build log is read without the disk watchdog's `BUDGET_OTHER` lines, which list busy programs outside the build and can name one in the home folder; a line of any other form counts.
+The candidate root has no finding over 4,585 path arguments, 52,892 Zig inputs, 18 Mach-O files, 1,710 bundle paths and 403 compiled sources (`rebuild/build/candidate/audit.json`).
 The app executable has 533 debug map entries, all in the candidate root, and names the root 1,067 times, as each reference root's executable names its own; the audit allows a root's own path, and whether a signed release keeps these entries is not checked.
 `--controls` changes the built root one way at a time and requires the whole audit to fail for exactly the stated reasons, then to pass again once the change is undone (`rebuild/build/candidate/controls.json`).
 - The `libghostty-vt` header in place of the engine header in the products, with the engine header's time, fails as `foreign-header`.
@@ -1399,7 +1426,8 @@ The last control restores an APFS clone of the whole DerivedData folder, because
 `88-candidate-maps.ts` writes a `CLM` row for each candidate map entry and each reference `DLM` row with no candidate entry, with the differing fields and their cause (`rebuild/rows/candidate-link-map.jsonl`, `rebuild/build/candidate/map-compare.json`).
 The vendored binaries, the Sparkle pin, the engine archive and every Mach-O file's architectures, linked libraries and run paths are equal.
 Two of the 44 differences are the UUIDs of the app and Dock tile executables, which follow their content and so each root's path; the other 42 are the zmx Zig packages, which the candidate does not fetch.
-The bundle has the same 484 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`, and 244 of its 276 files are byte-equal.
+The bundle has the same 1,710 paths as the checkout-built host bundle in `rebuild/tracked/bundle-snapshot.json`, and 1,470 of its 1,502 files are byte-equal.
+Of these paths, 484 are the release's and 1,226 are the engine themes outside the curated set, which the audit and `57` accept only at a path and with the bytes that `yen-app/engine-share.json` declares (`lib/bundled-themes.ts`).
 `Assets.car` and the App Intents action data differ by digest.
 The other 30 files (18 Mach-O files, 6 `Info.plist` files and 6 signature records) are not compared: the snapshot holds them without signatures or by key, and the receipt holds their raw digests.
 `88 --check` fails when a record is no evidence for this tree: other host inputs than the tree holds, a receipt whose commit, source step and bundle stamp disagree, an engine not admitted, a library admitted by structure whose section sizes differ outside `__DWARF` or whose members differ, a LaunchServices record left, an isolation failure, an audit finding, a control that did not fail for exactly its reasons, or a difference without a cause.
@@ -1418,40 +1446,41 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 
 #### Second build
 
-The archive that `86 --pack` writes is an input of every later guest run, and a rebuild of its commit does not give the same bytes.
+The archive that `86 --pack` writes is what the guest's [signed copy](#signed-copy) is made of, and a rebuild of its commit does not give the same bytes.
 Keep the archive and its text file outside temporary storage; `--pack` prints this.
-The candidate has two admitted builds of one commit, made at the same path: the first (`root.json`, `parity-bundle.json`) and the second (`root-2.json`, `parity-bundle-2.json`, `seals-2.json`).
-Only the second build's archive exists, so a new guest run installs that one, and the records of the first build stay evidence.
-`--build 2` makes `86` and `49 --bundle` read and write the second build's files; without it they use the first build's.
+The candidate has one build (`root.json`, `parity-bundle.json`), and every guest run installs the signed copy of its archive.
+When that archive is lost, a second build of the same commit can stand beside it: `--build 2` makes `86` and `49 --bundle` read and write `root-2.json`, `parity-bundle-2.json` and `seals-2.json`.
+The rules below are tested on two real builds of an earlier candidate in `tests/fixtures/candidate-pair`, and the facts about a second build are of that pair.
 
 A later build is the candidate only when `sameBuildFindings` (`scripts/rebuild/lib/candidate-builds.ts`) has no finding.
 The two receipts must name the same commit, host inputs, declared inputs and toolchain, and the same paths with the same types and link targets.
 Each file whose raw digest differs must be of one of these kinds; any other difference, a digest that one or both records lack, and a comparison of no file fail.
 
-| Kind | Proof | File of the second build |
+| Kind | Proof | File that differs in the pair |
 |------|-------|--------------------------|
 | Mach-O file | The same `unsigned_sha256`, and a signature record that differs explains the signature | `Contents/MacOS/yen` |
 | Asset catalog | The same `catalog_sha256` | `Contents/Resources/Assets.car` |
 | JSON file | The same `order_free_sha256` | `Metadata.appintents/extract.actionsdata` |
 | Signature record | Its content and its executable, as below | `Contents/_CodeSignature/CodeResources` |
 
-The other 272 of the 276 files are byte-equal.
+The other 272 of the pair's 276 files are byte-equal.
 `seals-2.json` holds the second build's signature record line by line, and the check requires the digest the receipt names.
 Every file the record seals by SHA-256 must have the receipt's digest, every other file of its bundle that differs must be among them, and at least one must differ.
 The app executable holds the SHA-256 of the signature record once, in its own signature.
 With the first build's record digest in that place, the second executable has exactly the first executable's SHA-256, so the two executables differ in those 32 bytes only and their entitlements are equal.
 
 `admittedBuilds` gives the digests of each build together and throws when a build's records disagree or a later build is not equal.
-A guest record names its build by the tar, and its manifest, commit and executable digests must be of that same build (`pinsOfBuild` in `scripts/rebuild/lib/guest-survival-check.ts`); digests of two builds in one record fail.
+A guest record names its archive by the tar, and its manifest, commit and executable digests must be of that same archive (`pinsOfBuild` in `scripts/rebuild/lib/guest-survival-check.ts`); digests of two archives in one record fail.
+The signed copy can be made of either build, and it is the only archive a guest record may name.
 An app probe states no executable digest of its own; its manifest digest covers the executable.
-`49 --check` judges the second build by the first build's own rules and by the equality rule, and `88 --check` judges its receipt (`tests/243-candidate-second-build.test.ts`).
+`49 --check` judges a second build by the first build's own rules and by the equality rule, and `88 --check` judges its receipt (`tests/243-candidate-second-build.test.ts`).
 
 The equality does not prove these points:
-- The first build's signature record is known by its digest only, because its archive does not exist; its SHA-1 list and its rules are not read.
+- The first build's signature record is known by its digest only; its SHA-1 list and its rules are not read.
 - `catalog_sha256` leaves out the build time and the names and digests of the 7 exported app-icon renditions, so the bytes of those images are not compared.
 - `order_free_sha256` leaves out list order, so an effect of the order of App Intents parameters is not excluded.
 - The manifests hold no file modes and no extended attributes.
-- The audit, its controls and the maps are of the first build's root; the second root has a receipt and no audit.
+- The audit, its controls and the maps are of the first build's root; a second root has a receipt and no audit.
 - `49 --bundle` reads the resealed digest and the tar digest from the archive; the offline checks cannot compute either again, because the archive is not in the repository.
 
 ```bash
@@ -1459,6 +1488,61 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <s
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir> --build 2
 bun scripts/rebuild/49-candidate-parity.ts --bundle <empty scratch dir> --tar <dir>/YEN-candidate.tar --build 2
 bun scripts/rebuild/49-candidate-parity.ts --check
+```
+
+#### Signed copy
+
+The candidate of every guest run is one copy of the candidate archive that the release identity signs, because the archive itself is ad hoc signed.
+In the guest, macOS asks before a program in a pane of an ad hoc signed YEN may send it an Apple event, no one answers, and the event fails with -1743; 1.313 has a team identifier and is not asked about.
+The copy stays outside the repository, is uploaded nowhere and is not sent to Apple.
+
+`09-signed-candidate.ts --sign` makes it on a Mac that holds the release identity:
+
+1. It unpacks the archive of an admitted build of this tree's host inputs into an empty scratch folder.
+2. It strips the two executables that a release strips, with the release's `strip_build_paths`, and leaves the symbol archive of real releases alone.
+3. It runs `03-sign.sh` from its path-name check to its fingerprint scan, so what is signed, in which order, with which entitlements and how it is judged have one owner.
+4. It packs the app, unpacks it again, and verifies it there, on an HFS+ image and after a copy from the image.
+5. It writes `YEN-signed.tar`, `YEN-signed.txt` and `SHA256SUMS` into a new private folder, and the receipt `rebuild/build/candidate/signed.json`.
+
+The run differs from a release in these points, and it stops when the phase holds something it does not expect (`scripts/rebuild/lib/signed-candidate-phase.ts`):
+
+- `sign_with_retry` has `--timestamp=none`, because a secure timestamp contacts Apple.
+- `codesign` is a wrapper that refuses every other time option, logs the call without the identity, and ends a call after 60 seconds, so a keychain dialog cannot hold the run.
+- The sandbox refuses the network, a write outside the scratch folder, the execution of a file of the app, and `notarytool`, `stapler`, `altool`, `spctl` and `curl`.
+- The copy has no notarization ticket, and the guest installs it with no quarantine attribute.
+
+The sandbox does not reach the system's own services: `codesign` asks `securityd` for the key and `trustd` about the certificate.
+
+The receipt proves the copy from the records of the archive it was made of (`scripts/rebuild/lib/signed-candidate.ts`):
+
+| Fact | Proof |
+|------|-------|
+| Every other path is byte-equal | The archive's manifest with the receipt's changed files in their places has the copy's manifest digest |
+| A changed file is a Mach-O file or a signature record | The type that `parity-bundle.json` gives the path |
+| Each Mach-O file holds the built code | Equal digests without the signatures; for the two stripped files, after the same strip |
+| The strip is the one the gates judged | The stripped digests of `candidate-gates.json` |
+| Entitlements, identifiers, hardened runtime, team and requirement are 1.313's | No difference from the signatures of the published release in `host-exit-runs.json` |
+
+The guest asks `spctl -a -t exec` about the copy, and the record keeps only whether the command exited 0: `accepted` or `rejected`.
+In the privacy run and the seven app probes it answered `accepted` for the copy, as it does for 1.313, and it answers `rejected` for an ad hoc signed YEN.
+The record holds no rule and no `source=`, and `spctl(8)` does not say which rule accepts such a copy, so the reason is open.
+The answer is no proof of notarization, and the copy is not notarized.
+
+It names no value of the certificate: it says `Developer ID`, and whose the team and the requirement are, which the run compares in memory.
+
+`signedCandidate` gives the copy's digests to `28`, `39`, `49`, `98`, `99`, `12` and `13`, and throws when the receipt is missing or does not prove the copy.
+A record of the ad hoc archive therefore does not count, and a record of a run that installs no candidate does not depend on the copy.
+
+`--rehearse` does the same run with no certificate.
+The phase must refuse that copy, its last checks then run on signatures that are shown as the team's, and only the differences that a certificate makes are allowed.
+Its receipt goes to the output folder, and no guest run accepts the copy.
+
+`tests/253-signed-candidate.test.ts` breaks one fact of the receipt at a time, signs a fixture app ad hoc in the sandbox, and puts each refused command into the phase.
+
+```bash
+bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <dir>/YEN-candidate.tar --work <empty scratch dir> --out <new dir>
+bun scripts/rebuild/09-signed-candidate.ts --sign --tar <dir>/YEN-candidate.tar --work <empty scratch dir> --out <new dir>
+bun scripts/rebuild/09-signed-candidate.ts --check
 ```
 
 #### Candidate parity
@@ -1478,35 +1562,41 @@ Every path whose raw bytes are not compared equal is a difference and needs exac
 | `intents-order` | `Metadata.appintents/extract.actionsdata` | The raw digests differ and the digests with keys and lists sorted are equal |
 | `build-commit` | `YENCommit` in `Contents/Info.plist` | The candidate's key digest is the digest of the commit its root fetched, and the snapshot's the digest of the commit it was built at |
 
-The 484 paths split into 202 folders, 6 links and 244 files that are equal, 5 property lists equal in every key, and the 27 differences above.
+The 1,710 paths split into 202 folders, 6 links and 1,470 files that are equal, 5 property lists equal in every key, and the 27 differences above.
 The snapshot holds no bytes of the host's `Assets.car` or action data, so the comparison shows the difference only to the precision of the normalized digests: the candidate's files differ from the host's at most in the build time and icon renditions, and in list order.
-The bundle carries an ad hoc signature with the hardened runtime and no team identifier; `codesign --verify --deep --strict` accepts it.
+The archive's bundle carries an ad hoc signature with the hardened runtime and no team identifier; `codesign --verify --deep --strict` accepts it.
+The guest probes run the [signed copy](#signed-copy) of that archive.
 
-`28-guest-run.ts --built <tar>` installs the candidate through the built-app path (`builtFromTar` in `scripts/rebuild/lib/guest-built.ts`): it requires the tar digest of an admitted build and this tree's host inputs before it unpacks anything, then `YEN.app` alone and the same build's manifest, packs the bundle, and names the tar, the manifest and the commit in the record's `built.candidate`.
+`28-guest-run.ts --built <tar>` installs the candidate through the built-app path (`builtFromTar` in `scripts/rebuild/lib/guest-built.ts`): it requires the tar digest of the [signed copy](#signed-copy) and this tree's host inputs before it unpacks anything, then `YEN.app` alone and the copy's manifest, packs the bundle, and names the tar, the manifest and the commit in the record's `built.candidate`.
 The app, shell and reply probes accept such a tar; the shell and reply probes still refuse a work folder, `readShellProbes` skips a built record, and 96's reader skips a record that names a candidate, so the release's records keep their counts.
 The candidate's records are `rebuild/guest/probes/cp-*.json`, one clone of `yen-ref-base` each:
 
 | Probe | References | Differences and causes |
 |-------|------------|------------------------|
-| `app-home`, `app-repo` | `gs-app-home`, `gs-app-repo` (release); `sg-built-home`, `sg-built-repo` (checkout-built host) | Gatekeeper only (`gatekeeper-ad-hoc`) |
-| `app-repo-sidebar` | `sg-release-repo-sidebar`, `sg-built-repo-sidebar` | The release opens the developer-tools dialog with six install requests and one shim sighting, the candidate none (`developer-tools-check`); Gatekeeper |
-| `app-shell-off`, `app-shell-on` | `sh-shell-off`, `sh-shell-on` | Gatekeeper only: the identity, the login, interactive and precmd flags and every variable name are equal |
-| `app-replies-off`, `app-replies-on` | `ar-replies-off`, `ar-replies-on` | Gatekeeper only: each of the 27 replies is equal |
+| `app-home`, `app-repo` | `gs-app-home`, `gs-app-repo` (release); `sg-built-home`, `sg-built-repo` (checkout-built host) | Gatekeeper, against the checkout-built host only (`gatekeeper-signed-copy`); in the home folder that host's first-prompt search still runs at the end (`first-prompt-folders`) |
+| `app-repo-sidebar` | `sg-release-repo-sidebar`, `sg-built-repo-sidebar` | The release opens the developer-tools dialog with six install requests and one shim sighting, the candidate none (`developer-tools-check`); Gatekeeper, against the checkout-built host only |
+| `app-shell-off`, `app-shell-on` | `sh-shell-off`, `sh-shell-on` | The first-prompt search and the front app at the end (`first-prompt-folders`); the identity, the login, interactive and precmd flags and every variable name are equal |
+| `app-replies-off`, `app-replies-on` | `ar-replies-off`, `ar-replies-on` | The same two facts (`first-prompt-folders`); each of the 27 replies is equal |
+
+The seven probes compare 198 facts with their references: 183 are equal, and each of the 15 others has the cause in the table.
+`first-prompt-folders` is the fix of `BDF-app.first-prompt-folder-access`: 1.313's probes, which ran this repository's CLI before the fix, end with the search of the home folder running and UserNotificationCenter in front, and the candidate's end with no such process and Setup Assistant in front.
+The probes do not name the question that UserNotificationCenter shows; the guest runs in the defect row do.
+The cause holds only for a candidate record that names the fixed `lib/ide/common.sh`.
 
 Each candidate watch lives 90 seconds with a window, a pane shell and a prompt in the probe's folder, and leaves no crash record.
 The sessions-on records name the zmx daemon in the app's process tree and the sessions-off records name none.
-In the guest the candidate installs with no quarantine attribute, `codesign --verify --deep --strict` accepts it, Gatekeeper rejects it as it rejects the checkout-built host, and it launches by path.
+In the guest the candidate installs with no quarantine attribute, `codesign --verify --deep --strict` and `spctl` accept it, and it launches by path.
 The guest shows Setup Assistant in front, no window title and no screen image, so no person and no picture has seen the candidate's window.
 
 `49 --check` reads the committed records offline.
 On the bundle side it fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a bundle or Mach-O file whose recorded signature is not ad hoc, a difference with no cause or two, and a cause whose fact does not hold or that explains no difference.
-On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of one admitted build, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
+On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of the signed copy, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
 A fact only the candidate's record holds is counted as not recorded: the release's home and repo records hold no window, pane shell, crash or process-tree fact, so those facts compare with the checkout-built host's records alone.
 `VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not `yen-vt`.
 
 ```bash
 bun scripts/rebuild/49-candidate-parity.ts --bundle <empty scratch dir> --tar <dir>/YEN-candidate.tar
-bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-on --run-id cp-replies-on --work <scratch> --forbid <ssh-user>,<host> --built <dir>/YEN-candidate.tar
+bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-on --run-id cp-replies-on --work <scratch> --forbid <ssh-user>,<host> --built <dir>/YEN-signed.tar
 bun scripts/rebuild/49-candidate-parity.ts --check --forbid <ssh-user>,<host>
 ```
 
@@ -1522,7 +1612,7 @@ A transition holds when the daemon and the shell keep their PID and start, the t
 A start is the `lstart` of `ps` in whole seconds after the run's first launch.
 The executable digest is of the file at the app's path while the sampled PID runs from that path, and the bundle is replaced only while no YEN process runs.
 The negative control `sv-killed` ends the recorded daemon before the relaunch and must fail by the daemon, shell, trap and counter facts.
-`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and the admitted builds, an app that did not end by the planned method, a daemon ended outside the plan, samples out of order, a launch with no restore decision, a record that is not an executed run, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
+`39 --check` also fails on a record of another release or candidate than the pins in `rebuild/captures/reference-artifact-files.jsonl` and the signed copy, an app that did not end by the planned method, a daemon ended outside the plan, samples out of order, a launch with no restore decision, a record that is not an executed run, a missing fact, an unfinished run, a clone left behind and a private token (`tests/238-guest-session-survival.test.ts`).
 A transition whose proof lacks a fact gets a finding and no rows.
 The restore decision and the client wait of a record are raw observations that no offline rule recomputes.
 A run needs `--forbid` with the guest host's user and host names, and the offline modes take it as an option.
@@ -1530,21 +1620,25 @@ The `29` probe readers skip a record by its `kind`, and `96` and `49` select rec
 
 The four runs hold every transition: `sv-same` (1.313 to 1.313 by quit and by kill), `sv-upgrade` (to the candidate and back, by quit), `sv-upgrade-kill` (the same, by kill), and `sv-killed` fails as declared.
 In its four relaunches 1.313 holds a client at the first or second one-second poll, and AppKit logs `hasPersistentStateToRestore=1` each time.
-In its two launches over a live session the candidate holds a client only after 31 one-second polls, and AppKit logs `hasPersistentStateToRestore=0` both times, so it restores no saved window state.
-That wait matches the orphan reaper's first sweep, which runs 30 s after launch and reopens stranded sessions (`PersistentSessionReaper.launchSettle`).
+In its two launches over a live session the signed copy does the same: a client at the second poll and `hasPersistentStateToRestore=1`, after a quit and after a kill.
+So the saved window state of 1.313 reaches the candidate, and the session attaches with the window and does not wait for the orphan reaper's first sweep, 30 s after launch (`PersistentSessionReaper.launchSettle`).
+An ad hoc signed candidate restored no state and held a client only after 31 polls, at that sweep; it was not the same build as the signed copy, so the two sets do not isolate the signature as the cause.
 The candidate attaches through the session's own `zmx` copy, not its own.
 Each wait is one run per transition at a one-second poll, so these are observations of this guest and not a latency budget.
-The cause of the missing restore is not established.
-AppKit keeps the state behind its `com.apple.appkit.restoration_storage` service, no snapshot finds a saved-state file under the home, and 1.313 finds its state again after the rollback, so the store may be bound to the signing identity, which the ad hoc candidate does not share with 1.313.
-A candidate signed with the release identity must repeat `sv-upgrade` before the missing restore counts for or against the cutover.
-The candidate adds its own `zmx-<hex>` copy to `~/.local/state/yen/zmx/bin` and the `NSWindowLastPosition` key, and changes the owner record, the zmx logs and `persistentSessionReaperLastSweep`; 1.313 reattaches after the rollback with these files in place.
 
-The candidate is ad hoc signed and is not the release identity, so neither macOS grants nor Sparkle run, and Gatekeeper rejects it.
+In `sv-killed` the signed copy also restores the window, and a new shell starts under the old session name, so a client is found and only the daemon, shell, trap and counter facts fail.
+Two processes match the client pattern there; the sample leaves out only the daemon it knew, and the record does not say whether the second is the new session's daemon.
+
+The candidate adds its own `zmx-<hex>` copy to `~/.local/state/yen/zmx/bin` and the `NSWindowLastPosition` key, and changes the owner record, the zmx logs and `persistentSessionReaperLastSweep`; 1.313 reattaches after the rollback with these files in place.
+The key is not a difference between the apps: 1.313 and the candidate save the same position in the same number of launches of `98`, and the first launch in a clone saves none ([Config and CLI parity in the guest](#config-and-cli-parity-in-the-guest)).
+`sv-same` is older than the runs of the signed copy, and its two relaunches of 1.313 save no position.
+
+The candidate of these runs is the signed copy; no run uses a macOS grant or Sparkle.
 Each run uses one window with one pane, Setup Assistant stays in front, no person sees a window and no screen content is read.
 
 ```bash
 bun scripts/rebuild/39-guest-survival.ts --run sv-same --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
-bun scripts/rebuild/39-guest-survival.ts --run sv-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/39-guest-survival.ts --run sv-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/39-guest-survival.ts
 bun scripts/rebuild/39-guest-survival.ts --check
 ```
@@ -1553,7 +1647,7 @@ bun scripts/rebuild/39-guest-survival.ts --check
 
 `98-guest-cli.ts --run` installs 1.313 and then the candidate in one clone of the guest baseline, gives each the same commands, config files and preferences, and writes `rebuild/guest/cli/cli-parity.json`.
 `--run --reverse` does the same with the candidate first and writes `cli-reverse.json`.
-The plan is data in `lib/guest-cli.ts`: 52 commands, 20 config fixtures and 21 launches per app, and `LEFT_OUT`, which names each command that is not run and why.
+The plan is data in `lib/guest-cli.ts`: 52 commands, 22 config fixtures and 23 launches per app, and `LEFT_OUT`, which names each command that is not run and why.
 `rebuild/guest/cli/fixtures/` holds the text fixtures, and its manifest holds the digest of every fixture file.
 
 A command runs through `env -i` with a fixed environment, its own home and a 30 s limit, and its record holds the exit status and the size and SHA-256 of both streams.
@@ -1564,18 +1658,25 @@ A launch must live 20 s, then the recorded PID gets `SIGTERM`.
 The record holds the new crash records, the preference keys with value digests and the state files before and after, the config file's digest afterwards, and the app's own new files outside the roots that `39` snapshots.
 Other new files are system services' and only counted, the Metal shader cache included.
 
-In both runs every command gives the same exit status and output from both apps, and so does `+validate-config` and `+show-config` of every fixture.
-All 84 launches live, and none leaves a crash record or changes its config file differently in the other app.
-Both apps reject the same 11 fixtures with exit 1, and accept invalid UTF-8, a NUL, a 1 MiB line and a `nan` font size with exit 0; that is 1.313's behavior, not a judgment that it is right.
+In both runs every command and every fixture gives the same exit status and output from both apps, except for the theme facts below.
+All 92 launches live, and none leaves a crash record.
+Both apps reject the same 12 fixtures with exit 1, and 1.313 also rejects `theme = Adventure`; both accept invalid UTF-8, a NUL, a 1 MiB line and a `nan` font size with exit 0, which is 1.313's behavior and not a judgment that it is right.
 The older preference keys, the value of a wrong type and the unknown key end with the same keys and values in both apps.
 
-One difference has a named cause, `detect-file-first-app`.
-The first prompt's `yen-ide-detect` file stays in the temporary folder after 5 of 21 launches of 1.313 in `cli-parity.json` and after 8 of 21 launches of the candidate in `cli-reverse.json`, and never after a launch of the app that ran second.
-It follows the run order and not the app; why the first app's launches leave it is not established.
-The cause holds only for that one file on the app that ran first, and only while each of the two runs shows it.
+Two causes name a difference that belongs to neither app:
+- `detect-file-left`: the first prompt's `yen-ide-detect` file stays in the temporary folder after 14 of 46 launches of 1.313 and 7 of 46 of the candidate, in both run orders (`BDF-app.detect-file-left-at-hang-up`).
+  The cause holds only for each app's own file name, and only while the two runs show it on both apps.
+- `first-launch-position`: the first launch in a clone saves no `NSWindowLastPosition`, whichever app it is, and the same launch of the second app saves one.
+  Each other launch saves the same position in both apps or none in both, so each app saves it in 29 of 46 launches.
+  Why the first launch saves none is not established.
+
+Two more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
+- `engine-themes`: `+list-themes` prints each bundle's own names, and `theme = Adventure`, which 1.313 does not bundle, gives its colors in the candidate, where 1.313 reports a missing file and writes `theme = YEN` at launch.
+- `renamed-theme`: a launch points `theme = Ghostty Default Style Dark` at `YEN Default Style Dark`, where 1.313 writes `theme = YEN`.
 
 The static part compares the bundled CLI, the shell integration, terminfo, the scripting definition, the intents metadata and the helper executables by the committed manifests, and cites the `CLM` or `CRB` row that already judges a file.
-Only `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` differ without such a row, and their cause is the detect fix that landed after 1.313 (`BDF-app.first-prompt-developer-tools-dialog`).
+Four files differ without such a row, and each has a cause in `STATIC_CAUSES`.
+`lib/ide/common.sh` and `lib/ide/workspace-identity.sh` hold the two detect fixes that landed after 1.313 (`BDF-app.first-prompt-folder-access`, `BDF-app.first-prompt-developer-tools-dialog`), and the zsh and bash integrations give the detect file a random name that only its owner can read (`detect-file-private`).
 
 `98 --check` fails on each of these (`tests/240-guest-cli-parity.test.ts`):
 - another release or candidate than the pins, another plan, a run in the wrong order, an unfinished run or a clone left behind;
@@ -1586,7 +1687,7 @@ Only `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` differ without such
 
 `98` without a mode writes the `GCL` rows and reads each difference's cause again from the table; it changes no observed fact.
 
-The candidate is ad hoc signed and is not the release identity, so no macOS grant, Shortcuts grant or Apple event is exercised.
+The candidate is the signed copy; no run exercises a macOS grant, a Shortcuts grant or an Apple event.
 Setup Assistant stays in front, no person sees a window and no screen content is read.
 The pane's `.zshrc` points `YEN_BIN_DIR` at the checkout's CLI, as in the survival runs, so a pane does not prove the bundled CLI.
 Persistent sessions and update checks are off in every launch.
@@ -1595,8 +1696,8 @@ Bash panes, the clipboard, AppleScript and Shortcuts at run time, and the `ide` 
 
 ```bash
 bun scripts/rebuild/98-guest-cli.ts --fixtures
-bun scripts/rebuild/98-guest-cli.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
-bun scripts/rebuild/98-guest-cli.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/98-guest-cli.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/98-guest-cli.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/98-guest-cli.ts
 bun scripts/rebuild/98-guest-cli.ts --check
 ```
@@ -1604,13 +1705,13 @@ bun scripts/rebuild/98-guest-cli.ts --check
 #### Session contracts and faults in the guest
 
 `99-guest-sessions.ts --run <name>` runs one plan of `lib/guest-sessions-plan.ts` in one clone of the guest baseline and writes `rebuild/guest/sessions/<name>.json`.
-No record is committed, so this section describes the method and proves nothing about either app, and `99 --check` fails until each of the 19 runs has its record.
+The 19 records are committed, and their facts are the `SCF` rows; the candidate of each run is the signed copy.
 Each family has a run of 1.313, a run of the candidate and a control, and every family but the contracts also runs 1.313 with the candidate in its place:
 
 - `contracts`: login shell, inherited environment, own session, folder, pane UUID, records, an explicit command with no session, and an intentional end.
 - `relaunch`: two windows with splits across a quit; `se-upgrade` goes to the candidate and back.
 - `faults`: a missing, an unreadable and a malformed client record, and a stale socket, each in its own session.
-- `interrupt`: the app is killed after the first and before the last of eight sessions is back.
+- `interrupt`: the app is killed after the first and before the last of seven sessions is back; the session of the interrupted launch's own window is the eighth.
 - `limit`: eleven sessions in two windows with splits, with a sweep each 10 s and a grace of 40 s.
 
 Each pane shell keeps the nonce, counter and `SIGUSR1` trap of the survival runs, and `SIGUSR2` runs one command of a fixed list inside it.
@@ -1619,8 +1720,21 @@ The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so o
 The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
 XTVERSION is asked by a full-screen program in the old session, and both apps give the same reply, so the reply does not tell which app answered.
 
+Every fact of the nine runs that hold the candidate holds, and every fact of 1.313's five runs holds but one:
+- `contracts`: a pane with an explicit command runs in the session that the launch planted in 1.313's environment and outlives the app (`inherited-marker`); the candidate keeps the contract.
+- `relaunch`: both apps restore the two windows with their splits, and all four sessions have a client within 2.1 s of the launch; `se-upgrade` does the same within 5.1 s in both directions, with the scrollback, the wrapped rows and the XTVERSION reply.
+- `faults`: the session with a missing client record reattaches at once, those with an unreadable or a malformed record live on detached and reattach after the record is put back, and the stale socket is cleared.
+  In the upgrade run, the candidate reaches the session with no record through its own `zmx` and the others through the copy that their record names; a run with two protocol versions does not exist.
+- `interrupt`: a launch killed with one of seven sessions back loses none, and the next launch brings all seven back.
+- `limit`: the first sweep reopens the eight sessions with the lowest UUIDs, and the three past the limit wait for the grace and then end.
+
+Each family is one run per app, so the times are observations and not a budget.
+No run has a crash record or a privacy prompt.
+
 The expected values come from [Persistent sessions](01-architecture.md) or from 1.313, never from the candidate.
+The reaper brings sessions back in the order of their random UUIDs, so the interrupted runs compare the sessions by that order and not by label: in each of the four runs the lowest UUID comes back first.
 A control breaks each fact of its family on purpose, and each must fail.
+`CAUSES` in `lib/guest-sessions-plan.ts` names one result of 1.313 that breaks the contract: a pane with an explicit command runs in the session that the launch planted in the app's environment and outlives the app; the candidate must keep that fact.
 `99 --check` replays each plan's steps, judges the facts again from the observations and fails on each of these (`tests/241-guest-session-cases.test.ts`):
 
 - a run with no record, an unfinished run, a clone left behind, another plan or another app than the pins;
@@ -1634,7 +1748,7 @@ Remote attach, password detection and undo-close are outside these runs.
 
 ```bash
 bun scripts/rebuild/99-guest-sessions.ts --run se-contracts-release --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
-bun scripts/rebuild/99-guest-sessions.ts --run se-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/99-guest-sessions.ts --run se-upgrade --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/99-guest-sessions.ts
 bun scripts/rebuild/99-guest-sessions.ts --check
 ```
@@ -1645,9 +1759,19 @@ bun scripts/rebuild/99-guest-sessions.ts --check
 `--run --reverse` does the same with the candidate first and writes `privacy-reverse.json`.
 The plan is data in `lib/guest-privacy.ts`, and `LEFT_OPEN` there names each clause of the Phase 5 box that a run cannot exercise and why.
 
-No run is committed yet, so this section describes the plan and the rules and gives no result for either app.
-`12 --check` fails until both records exist.
-The `GPV` row set joins `rebuild/sets.json` in the commit that adds the records, because the validator refuses a registered set with no rows.
+Both orders are committed.
+`privacy.json` installs 1.313 first, and `privacy-reverse.json` installs the candidate first.
+`12 --check` reports `records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=42 rows=44 stale=0 findings=0`.
+Every watched launch lives 60 s.
+Its samples record no listener, no remote end and no new crash record, and each launch leaves the one zmx daemon and its shell.
+The offline probe works before the route is removed and after it returns, and it fails while the route is gone.
+All 80 restarts live, none leaves a process behind and none adds a crash record.
+A trusted host lists with exit 0, an unknown host exits 11 and a changed host exits 15.
+`known_hosts` stays unchanged in both apps.
+No file in the sessions snapshot is readable by another user.
+The 42 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
+Both runs show each cause, and no other cause appears.
+The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 
 What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
 
@@ -1678,6 +1802,18 @@ Before each app, the same tracker must find a TCP listener, a bound UDP socket i
 
 A broken rule is a listener, a remote end that is not Apple's, loopback or the update host, a crash record, a missing prompt, an end by another method, a process left behind, a stalled load, a file another user can open, or a host key taken, asked about or written.
 It stands only when `KNOWN_BREAKS` names it, and never when the candidate breaks a rule that 1.313 keeps.
+A launch with persistent sessions on keeps exactly one zmx daemon and its one shell; the release identity has sessions on with no preference set, so each watched launch may keep them, and a cycle, which turns sessions off, may keep nothing.
+The processes at the end of a watch are compared without those that had already ended, whose names `ps` writes in parentheses.
+A second zsh counts as the first prompt's detect only when the same sample shows its bash ended and nothing stayed after the app.
+
+Both apps can leave the first prompt's detect file in a cycle (`detect-file-left`): a second hang-up can end zsh before its exit hook removes the file.
+Measured without YEN, with a stand-in for `login` as the session leader and an idle prompt, 1.313's integration left 73 of 3,200 files and the candidate's 115.
+The candidate left more in each of those four sets, no set alone shows a difference, and why the two differ is not established.
+With the hang-up ignored during the hook, each left 10 of 600.
+A later interleaved set did not repeat the difference: 1.313 left 70 of 1,600 and the candidate 60.
+The source has the fix for zsh and bash, and the candidate of the guest runs does not (`tests/254-detect-file-hang-up.test.ts`).
+bash still leaves the file in about 5% of closes, when the hang-up comes before its exit hook ignores it: 42 of 800 interleaved ends with the source's detect fix as well, and 37 of 800 without it.
+The cause names only each app's own first detect file, only in a cycle, and at most one for each cycle so far.
 A fact where the two apps differ stands only when `PRIVACY_CAUSES` names its cause.
 
 `12 --check` also fails on each of these (`tests/242-guest-privacy.test.ts`):
@@ -1687,9 +1823,10 @@ A fact where the two apps differ stands only when `PRIVACY_CAUSES` names its cau
 - a launch that lived less than the declared time, a load that did not run, and a command that did not start or never reached the server;
 - a break or difference the record does not state with the values of its facts, and a table entry that names nothing.
 
-The zsh and bash integrations ask `mktemp` for `yen-ide-detect-<pid>-<n>.XXXXXX.env`, and macOS fills only a trailing run of X, so the name is literal.
-When that name is taken, `mktemp` fails and the fallback creates `yen-ide-detect-<pid>-<n>.env` with the umask's mode; `tests/242` runs both shells' own function and gets 0600 for the first file and 0644 for the second.
+The zsh and bash integrations of 1.313 ask `mktemp` for `yen-ide-detect-<pid>-<n>.XXXXXX.env`, and macOS fills only a trailing run of X, so the name is literal.
+When that name is taken, `mktemp` fails and the fallback creates `yen-ide-detect-<pid>-<n>.env` with the umask's mode.
 With `TMPDIR` set the folder is the user's own; without it the prefix is in the shared `/tmp`, where another user can take the name first.
+The candidate's integrations end the template in its run of X and give the fallback 15 random digits, with mode 0600 in both; `tests/242` runs both shells' own function, and the cause `detect-file-private` names the difference and nothing else.
 
 The sampler sees what is open at its samples, so a connection shorter than about a second can be missed.
 `login` runs as root, and the guest's user cannot read its sockets.
@@ -1699,15 +1836,139 @@ The pane's `.zshrc` points `YEN_BIN_DIR` at the checkout's CLI, as in the parity
 Sleep, wake, window resize, lost input, the clipboard and the opt-in features at run time are not covered.
 
 ```bash
-bun scripts/rebuild/12-guest-privacy.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
-bun scripts/rebuild/12-guest-privacy.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-candidate.tar
+bun scripts/rebuild/12-guest-privacy.ts --run --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/12-guest-privacy.ts --run --reverse --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/12-guest-privacy.ts
 bun scripts/rebuild/12-guest-privacy.ts --check
+```
+
+#### Shells, AppleScript and cycles in the guest
+
+`13-guest-automation.ts --run <name>` puts one app into one clone of the guest baseline, runs a fixed list of steps (`STEPS` in `lib/guest-auto.ts`) and writes `rebuild/guest/automation/<record>.json`.
+1.313 and the candidate get the same list, in two families of runs.
+Each shell run has three records, `<name>-1` to `<name>-3` from `--repeat <n>`, and each AppleScript run has one record named as the run (`RECORDS` in `lib/guest-auto.ts`).
+`13 --check` fails until each of the 8 records exists, and on a record that is not declared or holds another run.
+
+All 8 records are committed, all from the same steps, and the `GAU` row set holds one row per record and fact (`executed`):
+
+- Both AppleScript runs hold 34 of 36 facts; `undo.answer.late` and `undo.layout` fail for both apps, and their causes name them.
+- `au-shell-release-1` and `au-shell-candidate-3` hold all 49 facts.
+- In two of three records of each app, `cycles.before` fails by one kept terminal and the quit after the cycles times out, and the cause `kept-latest-pane` names both.
+- In `au-shell-release-3`, `cycles.after` fails by two kept terminals at a time, and no cause names it, so `13 --check` fails on that fact and on the difference between the apps that follows from it.
+
+A pane whose folder has a job runs it in the foreground at its first prompt, so a program gets the pane's terminal and no key, mouse or clipboard event is sent.
+
+The `au-shell` runs send no Apple event:
+
+- Shells: a bare `/bin/bash`, one that sources the bundled integration, one that evaluates `yen init bash`, an external zsh with `yen init zsh`, and the default zsh; each says which wrappers, hooks and tools it has, and the app's CLI says which folder the session reported. The bundled tools print their version with the same stand-ins first on `PATH`, because lazygit starts git.
+- `yen ide` in a project: 15 commands of the bundled CLI that need no developer tool in the candidate, with `python3`, `git` and `swift` replaced by programs that fail as the system's shims do, and `yen pane cwd --dry-run` inside and outside a pane.
+- Window size: a program asks for 12 sizes with `CSI 8 t` while `vt-window-resize-allowed` is on, and for two while it has its default.
+- Remote attach: a pane runs `yen sessions attach --host` against the loopback server of the privacy runs, the session's shell answers with a digest that only it has, and the connection is cut five times; a second session ends during its cut.
+- Cycles: 20 panes opened and ended, with a count before them, after ten and after all, and six restarts by quit and by `SIGKILL` with persistent sessions on, while another pane prints without a pause.
+
+`YEN_REMOTE_APP` names a second copy of the app under test, outside `/Applications`.
+The run removes the served session's client record, so the peer's CLI attaches with the zmx of its own bundle, and the record holds whether that process runs from the peer copy, from the installed app or from the session folder, with its digest.
+
+The `au-script` runs send Apple events from a pane of the app under test:
+
+- Every command of the dictionary once, by its event code; `send key` and the mouse commands are sent only in forms the app refuses before it makes an event.
+- 2,000 numbered lines through `input text` to a program that reads them, while another pane prints.
+- An undo when none is due, a split, a tab and a window closed and undone within the 5 s of `undo-timeout`, a split with two undos after that time, and a split closed just before the app's own `quit` command.
+- The windows, tabs, splits, tab name and selected tab after that quit and a relaunch, and after a relaunch with `window-save-state = never`.
+- The same event script with `macos-applescript = false`.
+
+macOS lets a pane of 1.313 script its own app with no grant, because both sides have the same team identifier: the privacy daemon logs `Policy allows by virtue of matching team id`.
+The candidate of both families is the [signed copy](#signed-copy), so the same rule holds for it, and the runner refuses any other archive.
+The guest compares the installed app's team identifier with that of the release it downloaded, and the record says only whether they are equal.
+A run whose first event does not get through stops and writes no record.
+It also stops at a job that gives no result or cannot open a pane, and names the step, the job's last lines and its last error; a step that ends early names the command.
+
+The record names each program that asked macOS for the developer tools, with its parent: the app by its PID, another program by its own log, or `unknown`.
+The panes turn off the first prompt's project detection (`YEN_IDE_AUTO_CONTEXT=0`), so these runs say nothing about a dialog from the first prompt; the [guest probes](#reference-runs-in-the-guest) do.
+The splits of the `au-script` runs do exercise the window's own git client.
+Only 1.313 may have such a request, and only when `CAUSES` names it; any request in a run of the candidate fails.
+
+`valuesOf` in `lib/guest-auto-check.ts` turns the markers into values with no PID, UUID or time, and `13` without a mode reads them again from the recorded markers.
+A late undo is judged by what it does, that the pane stays closed and its session ends, and its answer is a fact of its own.
+Before the cycles, after ten and after all of them the app must hold one terminal, one `login`, one socket, one daemon and one client for each open pane.
+The app keeps a closed pane until its undo time ends, so each count starts 12 s after the last close and looks 13 times, 5 s apart; the last four looks must show the same terminals, and a count that never settles fails.
+The record has the terminals at each look and after each cycle by device number, and the terminal, the session and the times of each pane the cycles opened; `au-panes` records the terminal and the session of the panes that were open before.
+For a terminal that no child of the app runs on, it names the pane it belonged to, the user's processes that hold it and the processes on its other end; it cannot name the object inside the app that keeps it.
+`13 --check` prints `KEPT|<record>|before=<n> middle=<n> after=<n>` for each shell record: the terminals kept in each settled count, or `never` for a count that did not settle.
+`CAUSES` names four defects for both apps:
+
+- An undone window comes back as a tab without its name (`BDF-app.undone-window-joins-tabs`).
+- Undo answers true with nothing to undo (`BDF-app.undo-answers-with-none-due`).
+- With `macos-applescript = false` the app ignores a request to quit from another program (`BDF-app.quit-request-without-applescript`).
+- The app keeps the terminal of the pane the remote case ended, held by the app alone, until it opens the next pane; in the same launches that open is late and the quit after the cycles does not end the app within 30 s (`BDF-app.kept-latest-pane`).
+
+None of them is accepted behavior: a build that fixes one fails the check until its cause is removed for that build.
+A fact names the value it needs and where that value is stated, and its control is another value of the same run, taken where the fact is broken on purpose: a bare shell, a session that ended, a client that the run starts after the quit, a daemon that was killed, an undo that came too late, a chunk of text that was not sent.
+The tests give each control the markers of the fact, and each control then passes, so none of them fails by its form alone.
+The two apps are compared by every value over all the records of a run: a fact differs when the set of values one app shows is not the set the other shows.
+`13 --check` fails on each of these (`tests/252-guest-automation.test.ts`):
+
+- another release or candidate than the pins, other steps, a missing run or result, an unfinished run or a clone left behind;
+- an app that the release's team did not sign;
+- another bundle in place at the end, a peer copy of another app, an app that did not end as planned, a script that failed, a crash record, the developer tools dialog or a privacy prompt;
+- a fact that fails or a difference between the apps that `CAUSES` does not state with its values, and a cause that states none;
+- a control that passed, values that are not those of the observations, a private token, and rows that differ from the records.
+
+The app is never active in the guest, so password detection, which acts only in the active app, is not covered.
+Typed keys, the clipboard, Shortcuts, sleep and wake, the Hosts surfaces and a second Mac are not covered either.
+The text that `input text` sends reaches the terminal as a paste and not as keys.
+The counts of terminals, processes and sockets before and after the cycles find a pane that the app did not let go within about 72 s; resident memory is recorded and supports no claim about leaks.
+
+```bash
+bun scripts/rebuild/13-guest-automation.ts --run au-shell-release --repeat <n> --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/13-guest-automation.ts --run au-shell-candidate --repeat <n> --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/13-guest-automation.ts
+bun scripts/rebuild/13-guest-automation.ts --check
+```
+
+#### Who keeps a closed pane
+
+`13-guest-automation.ts --run au-holders-release` and `--run au-holders-candidate` look for the object that keeps a closed pane's terminal.
+They answer a question and are no part of the four judged runs: the record, the graphs and the traces stay in the scratch folder, and `--check` does not read them.
+
+The engine closes a pane's terminal when its surface is freed, so a terminal that the app keeps points to a surface that something still holds.
+A run takes the shell family's steps up to its cycles and then the same 20 cycles (`lib/guest-holders.ts`).
+At each settled count `leaks` saves a memory graph of the app, and a second one 30 s later when a terminal is kept; one more pane is then opened and ended, and counted the same way.
+
+`leaks` and `heap` belong to the base system.
+They read only processes that the run started, first its own `sleep` and then the app, and save no contents.
+The run changes no setting and answers no dialog: it ends at the first refusal, dialog or time limit and records which.
+
+`lib/guest-holders-read.ts` turns the tool's text into class names, field names and owner chains:
+
+- A graph counts only when the same number of terminals was kept before and after it.
+- A kept surface is one that not every graph has; the surfaces in every graph are the panes that stayed open, and each must show its window or controller as an owner.
+- An owner counts when both graphs of one count show it. A chain that ends on a stack proves no owner.
+- `below the surface` means that the app keeps a terminal but no surface beyond those of the open panes, so the holder is in the engine or a copied descriptor.
+- A kept surface with no chain was retained and never released, or only a stack refers to it.
+
+Without contents the tool does not name the function of a closure, so a chain through one ends in the type of its owner.
+Saving a graph pauses the app, so the counts of these runs decide nothing about how often a pane is kept.
+
+One run of each app finished with no refusal, dialog or time limit, and every graph shows the windows of the panes that stayed open (`executed`, scratch only):
+
+- 1.313 keeps a surface in both graphs of the count after one more pane; in the count before the cycles it let the pane go while the graph was saved.
+- The candidate keeps a surface in both graphs of the counts before the cycles, after them and after one more pane, and lets go after ten.
+- In every kept count of both apps an owner chain runs through the window's `_firstResponder`, and after one more pane also through `TerminalController.focusedSurface`, a strong property (`BDF-app.kept-latest-pane`).
+- The graphs do not show which of these references keeps the surface alive.
+- In both runs the quit after the cycles timed out.
+
+```bash
+bun scripts/rebuild/13-guest-automation.ts --run au-holders-release --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/13-guest-automation.ts --run au-holders-candidate --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 ```
 
 #### Candidate gates
 
 `08-candidate-gates.ts --run` runs the release gates that can read a tracked-host bundle on the unpacked candidate archive, then makes one change at a time that each must refuse.
+Before the gates run, it strips its scratch copy with the release's own `strip_build_paths`, so they judge the files a release would ship ([Signing and Notarization](05-infrastructure.md#signing-and-notarization)).
+The record holds the UUID, the function names and the symbol-table paths of both executables before and after, and the bundle paths that changed, which are those two files.
+The scan refuses the candidate as it was built, and the signature gate reads that copy, because the strip breaks its ad hoc signature.
 It writes `rebuild/build/gates/candidate-gates.json` and the `CGT` rows: one per property of the release-candidate box, per change and per release check that is not run.
 A gate runs from its own file (`GATES` in `scripts/rebuild/lib/candidate-gates-run.ts`): a whole script, a function, or a block of `05-detect-failures.sh` cut out between two of its own lines.
 A gate passes only when it reaches its end, returns 0 and gives no reason.
@@ -1719,9 +1980,10 @@ That last rule makes `[ -x file ]` answer no, so the vendor audit and the CLI bl
 | Gate | Judges |
 |------|--------|
 | `verify-macos-floor.sh`, `verify_bundle_arm64_only`, `verify_bundle_required_resources` | The macOS floor, the architectures, the 37 required paths |
+| `verify-decomposed-paths.py` | No composed path name, which a copy from the release image would decompose |
 | `third_party_notices_bundle_issues`, `third_party_notices_source_issues`, the pin test of `tests/171` | The notices in the app and in the sources |
-| `12-verify-vendor-audit.sh --app` | The tool inventory, each vendored tool's pin, and every Mach-O file of the app |
-| `13-scan-artifact-fingerprints.sh --app` | Names, identifiers and cache paths |
+| `12-verify-vendor-audit.sh --app` | The tool inventory, each vendored tool's pin, every Mach-O file of the app, and the pins of Sparkle's executables |
+| `13-scan-artifact-fingerprints.sh --app` | Names, identifiers, cache paths and build paths, in every file of the app |
 | Blocks and functions of `05-detect-failures.sh` | Bundle identifiers, the bundled shell CLI, `Resources/bin`, URLs and credential shapes |
 | `inputFindings` (`lib/build-root.ts`), `engineFindings` (`lib/tracked-host.ts`) | The vendored tools and the engine artifact a candidate build is given |
 
@@ -1731,22 +1993,18 @@ The code is the file without its signature and without the header fields that ho
 The audit accepts the ad hoc candidate and the signed 1.313 bundle, each with 8 pinned tools and 18 declared Mach-O files.
 
 The unchanged candidate passes every gate that can judge it.
-Each of the 29 controls in `scripts/rebuild/lib/candidate-gates-controls.ts` fails in exactly the gates and for exactly the reasons it names, every other gate of its subject passes, and the folder equals the unchanged one after the change is undone.
+Each of the 38 controls in `scripts/rebuild/lib/candidate-gates-controls.ts` fails in exactly the gates and for exactly the reasons it names, every other gate of its subject passes, and the folder equals the unchanged one after the change is undone.
 Entitlements, nested signatures, the hardened runtime and notarization have the result `needs-signed-build`: the signature block of `05` refuses the ad hoc candidate for its missing timestamp.
 Published module names have the result `not-judged`: the candidate links the engine through YENKit, and no gate reads a module name.
 
-Every gate passes four changes, the `gap` rows, and each row says what a gate needs to see it:
-- the upstream name in a text file other than the bundled shell CLI;
-- a forbidden name in a Mach-O symbol table, which `strings -a` does not read;
-- a home folder path in a binary;
-- a changed byte in a Sparkle executable, which no gate pins.
-
-The symbol tables of the unchanged app and Dock tile executables hold the debug map, with the `ReleaseLocal` marker that the scan forbids and the paths of the build root.
-A scan that reads them fails until the release build strips the debug map or an allowance names it.
+A change that every gate passes is a `gap` row, which says what a gate needs to see it; there is none.
+The upstream name in a text file fails the scan, also in a file that has an allowance ([Upstream Name in Text Files](04-security.md#upstream-name-in-text-files)).
+A changed byte in a Sparkle executable fails the vendor audit ([Sparkle Executable Pins](04-security.md#sparkle-executable-pins)).
 
 `08 --check` judges the record offline and fails on each of these:
 - another archive, or a candidate built from other host inputs than the tree's;
 - a gate, or a file it reads, with another digest than the record names;
+- a strip that left a path, lost a UUID or a function name, or changed another file;
 - a gate that refuses the unchanged candidate, or a property with no result;
 - a control that is missing, failed for another reason or was not undone, and a gap that a gate now sees;
 - a release script from 01 to 13 with neither a gate nor a reason, a sandbox that refused nothing, and stale rows.
@@ -2149,7 +2407,7 @@ The tests drive marked text by calling the `NSTextInputClient` methods on a view
 Each plain run also prints the resident bytes of the library's memory report for three workloads: an empty pane, 10,000 plain lines, and 32 MiB of 80-byte lines with every eighth one colored, the print of `BUD-memory-after-workload`.
 The runner records them under `memory` in `report.json`, beside that budget row, with the verdict that the two are not comparable: the pane's number is the terminal's resident pages in a test process, and the budget's is the physical footprint of the whole signed app in a window after its print and keys, which has no reference value yet.
 `tests/217` plants a parser state machine, a cell grid, an unchecked result and a missing effect decision, and requires each scan to catch it.
-The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two Phase 4 pane checkboxes, and the real pane's state for each `PAN` row the throwaway pane did not make work.
+The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two pane items of the direct backend plan, and the real pane's state for each `PAN` row the throwaway pane did not make work.
 What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
 
 ### Wiring ledger
@@ -2161,7 +2419,7 @@ The run record holds the digest of the package sources it ran, and `95-vt-pane-l
 It also fails when the record's library archive digest is not the one `yen-vt/vt-inputs.json` pins, because the sources digest does not cover the pin.
 It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
 A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
-`95-vt-pane-ledger.ts` reads the sentences from `_docs/todos.md` and fails when one has no row or two; a line under a checkbox that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
+`95-vt-pane-ledger.ts` reads the sentences from the direct backend entry in `_docs/todos.md` and fails when one has no row or two; a line under an item that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
 An `ADP` operation is `provided` only when the package gives the host every part of the operation that the direct design needs.
 An operation with a missing or untested part is `partial`, and a part the direct design does not need is named in the note of a `provided` operation.
 Each `ADP` operation the package provides or partly provides names its tests in `ADAPTER_COVERAGE` (`scripts/rebuild/lib/vt-pane-ledger.ts`): the `yen-vt` tests that call or read one of its symbols and assert on the result.
@@ -2212,7 +2470,7 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 | `engine-share-resources`, `terminfo` | Resources phase folders `../zig-out/share/<name>` | The same folders, read from the engine artifact |
 | `locales`, `shell-integration`, `themes` | The `share` folders, then `06-locales.sh:19`, `05-shell-integration.sh:30` and `01-themes.sh:207` | The same folders, then the same driver |
 | `cli-resources`, `bundled-tools`, `file-browser`, `notices`, `thumbnailers` | `02-cli-resources.sh`, `03-binaries.sh`, `04-yazi.sh` | The same driver through the view; the view holds each thumbnailer folder as a real folder of links, so `build.sh` writes its binary into the build folder, never into the checkout |
-| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:79` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Host layout](#host-layout)) |
+| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:100` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Host layout](#host-layout)) |
 | `code-signing` | `03-sign.sh` with the Developer ID identity | Xcode's ad-hoc signature; the Developer ID signing is release-only |
 | `dmg`, `notarization`, `sparkle-update-feed` | `04-dmg.sh`, `05-metadata.sh`, `07-appcast.sh` | Release-only; not in the host build |
 | `arch-gate`, `fingerprint-gate` | Release gates on the built product | Release gates; the host bundle passes the required-resources gate (`57`) |
@@ -2290,7 +2548,7 @@ The record and the `VDA` rows hold no guest user or host name; `79 --check` judg
 - Stale `VDA` rows, or a private token.
 
 `OFD-version.app-start` stays pending.
-It asks for the start comparison in the candidate app, which does not link the library yet; the direct pane app is evidence for the Phase 4 exit decision, and `VDA-start.version-match` and `VDA-start.version-mismatch` hold its two halves.
+It asks for the start comparison in the candidate app, which does not link the library, because this version ships on the extracted host; the direct pane app is evidence for the Phase 4 exit decision, and `VDA-start.version-match` and `VDA-start.version-mismatch` hold its two halves.
 
 To launch the kept bundle by hand, unpack the archive from `--keep` and open it:
 
@@ -2306,8 +2564,10 @@ bun scripts/rebuild/79-direct-guest.ts --check
 `scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
 A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
 `--check` reads committed data only and runs offline.
-`58 --check` proves 14 of the 15 rows.
-`HEX-matrix-non-vt-rows` stays open for the signed-app, human and hardware rows in the verify copy; the offline portion is current in `rebuild/tracked/offline-matrix.json` ([Offline rows on both builds](#offline-rows-on-both-builds)); the tracked-host Debug `xcodebuild` suite has passed on the tree at the tip (`54-tracked-build.ts` `build-for-testing`, then full `test-without-building`, 1,707 tests).
+The current check proves six of the fifteen rows and leaves nine open.
+Seven rows depend on changed inputs.
+The stored offline matrix and the earlier 1,707-test Debug run describe a previous build.
+Repeat both against the candidate built from the source under review.
 `HEX-running-verify-copy` is the guest observation in `verify_copy` of `rebuild/tracked/host-exit-runs.json`.
 The menu-edit copy showed the new title with Settings enabled, and the drop copy showed the old title with Settings disabled.
 The disposable guest was deleted, and the baseline guest was left stopped.
@@ -2316,8 +2576,8 @@ The disposable guest was deleted, and the baseline guest was left stopped.
 |-------------|-----|-----------------------------|
 | A visible menu edit, built without overlays or an engine rebuild | `HEX-menu-edit-build` | The `menu_edit` run in `rebuild/tracked/host-exit-runs.json`: a passing `54` receipt, the new title in the built `MainMenu.nib`, the generated tree's `MainMenu.xib` unchanged in bytes and time, the engine artifact unchanged, and the overlay restored |
 | A removed Swift source, built the same way | `HEX-source-removal-build` | The fresh and the incremental build of `rebuild/tracked/drop-builds.json` ([Comparison](#comparison)) |
-| Both shown in a running verify copy | `HEX-running-verify-copy` | The `verify_copy` record in `rebuild/tracked/host-exit-runs.json`: the menu-edit copy's title equals `menu_edit.to` and Settings is enabled, the drop copy's title equals `menu_edit.from` and Settings is disabled, both copies are `com.yenchat.yenverify` with executable `yenverify` and the verify-copy path suffix, home and config are scratch, the welcome sheet is unanswered, the baseline stayed stopped, and the disposable guest was deleted |
-| Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them, those that [ran on both builds](#offline-rows-on-both-builds), and the signed-app, human and hardware rows that still need the verify copy; offline judgment matches `100-offline-matrix.ts --check`; the tracked-host Debug suite has passed on the tip |
+| Both shown in a running verify copy | `HEX-running-verify-copy` | Open: no agent may show a window on the shared Mac |
+| Matrix rows that do not depend on the VT backend, run against both builds | `HEX-matrix-non-vt-rows` | Open: the row counts the independent rows by area and by the kind of test that covers them, and those that [ran on both builds](#offline-rows-on-both-builds); the native tests have run on no host build |
 | `Info.plist` keys, resource paths, App Intents metadata, linked libraries | `HEX-diff-info-plist`, `HEX-diff-resource-paths`, `HEX-diff-app-intents`, `HEX-diff-linked-libraries` | `57-host-bundle.ts`'s offline comparison with no finding, every App Intents path equal or equal under a rule, every Mach-O path equal, equal under a rule or different by a named structure difference that names no library, and a snapshot of this tree's host inputs |
 | Entitlements, designated requirement, signing identity | `HEX-diff-entitlements`, `HEX-diff-designated-requirement`, `HEX-diff-signing-identity` | The recorded signatures of both bundles, a cause in `rebuild/tracked/signature-causes.json` for each difference, and a record of this tree's host inputs |
 | Removing one test file fails the exit | `HEX-control-test-file` | The recorded control, and the committed build-for-testing lists replayed without its file |
@@ -2364,6 +2624,7 @@ A shipping fix that adds a YEN-owned file must therefore be admitted before the 
 `CITES` in `scripts/rebuild/lib/host-exit-docs.ts` names each citing sentence by a phrase it holds and the anchor it links.
 `58 --check` fails when one of those sentences is gone, when one of the three docs cites an anchor this document lacks or a heading it has more than once, when a rebuild path, bare rebuild script name or relative link they name is not in the tree, and when a clause that names the tracked host says, without a negation, that it ships, builds or produces a release, is the release pipeline, replaces the release scripts or is authoritative.
 The ships rule matches a fixed list of wordings, so it does not catch every way to say it.
+The public surfaces in `PUBLIC_SURFACES` describe the app that ships, so `58 --check` also fails when one of them names the tracked host, `yen-app`, `yen-vt`, `yen-direct`, `libghostty-vt` or a rebuild script before the release.
 `tests/227-rebuild-host-docs.test.ts` breaks a copy of the committed docs once per rule and requires each break to fail.
 The public pages (`README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the `/#guide` manual and the privacy and terms pages) state nothing about the tracked host, and the row does not check them.
 The gates half of the row is the run of the `AGENTS.md` gates at the tip of the branch that aligned the docs; the row names that run and does not repeat it.
@@ -2378,12 +2639,20 @@ It refuses a product file whose digest the candidate's manifest (`root.json`) or
 The vendored tools are the same pinned files in the first two clones.
 
 A row counts as run on both builds when every test of its file passes on the candidate's files and on 1.313's, and the file does not pass with no product file.
-Six independent rows need no test file: `scripts/rebuild/lib/matrix-records.ts` judges each contract against the committed candidate parity, gate, signature and guest shell records (`RECORD_JUDGES`), and `100-offline-matrix.ts --check` counts them with the offline test rows.
 A test that fails on 1.313 needs an entry in `scripts/rebuild/lib/offline-matrix-causes.ts` that names the later change it tests.
 A file that passes with no product file tests a script or a document of the repository, so it says nothing about a build, and its rows are counted apart.
+A bundle carries no copy of a compiled source, so the overlays and the thumbnail helpers come from the sources of each build: the host inputs bind them to the candidate, and the app commit binds them to 1.313.
+
+Six rows ask about a signed or a running app, and `scripts/rebuild/lib/matrix-records.ts` judges them from the committed records: the fingerprint scan, the login shell of a persistent pane, and the architecture, entitlements, `Info.plist` and structure of the bundle (`tests/260-matrix-records.test.ts`).
+
+The tests of 185 rows ran on both builds, and the records judge 6 more.
+An automated row that neither covers says in its `notes` which guest runner, native suite or step of the operator shows it, or which defect both builds have.
+The exceptions are the `+boo`, `+crash-report` and `+show-config` rows of `ghostty-baseline`, which `22-baseline-compare.ts` writes: `98-guest-cli.ts` runs the three actions on both apps.
+A test marked as failing states a contract that neither build meets and names its `BDF` row; the fix turns it red until the marker goes.
+The source fixes the contracts of `tests/259` and `tests/265` that were marked so (`BDF-app.detect-left-at-exit`, `BDF-app.changed-files-no-match`, `BDF-app.ide-needs-python3`, `BDF-app.debug-start-reads-stale`), so their tests fail on 1.313, and a matrix run on a build with the fixes needs a cause for each in `offline-matrix-causes.ts`.
 The row of the live site (`tests/10-production.prod.ts`) is not part of the run.
 
-`13 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, and on a cause that no failure needs (`tests/256-offline-matrix.test.ts`); `58` takes the count from it.
+`100 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, and on a cause that no failure needs (`tests/256-offline-matrix.test.ts`); `58` takes the count from it.
 
 ```bash
 bun scripts/rebuild/100-offline-matrix.ts --run --work <empty scratch dir>
@@ -2394,12 +2663,7 @@ bun scripts/rebuild/100-offline-matrix.ts --check
 
 The matrix is the acceptance sets with a check: `entry-identity`, `entry-ide-flags`, `entry-privacy`, `entry-sessions`, `entry-shell-cli`, `entry-workspace`, `ghostty-baseline`, `inventory-acceptance` and `upstream-vt`.
 A row depends on the VT backend when the engine produces its behavior: every `upstream-vt` row, the configuration, value, keybind and theme rows of `ghostty-baseline`, the terminal identity replies of `entry-identity`, and the engine rows of `inventory-acceptance` that `VT_RULES` in `scripts/rebuild/lib/host-exit.ts` names with a reason; this classification is `source-inspected`.
-The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)).
-The three reference lanes pass lane compare against the committed native test record when re-run against a fresh mirror `build-for-testing` with `--dedicated-session` (`native-fast` with nine skips the record already allows, `native-browser`, and `native-component-slice`; each `52-compare-native-lane.ts` run reports `problems=0`).
-The tracked-host Debug `xcodebuild` suite on `yen-app/YEN.xcodeproj` has passed through `54-tracked-build.ts` (`build-for-testing`) and a full `test-without-building` run with the 54 environment (1,707 tests at the tree tip).
-`rebuild/captures/candidate-runtime.json` is the `04-capture-runtime.ts --app` record of a `54` ReleaseLocal `YEN.app` staged like `zig-out` for `18-make-verify-copy.sh`; it backs the `entry-identity` signed-app rows and the off-session rows `scripts/rebuild/13-runtime-capture-rows.ts` judges until a newer capture replaces it.
-`rebuild/captures/candidate-runtime-sessions-on.json` is the same probe with `--sessions on`; `13-runtime-capture-rows.ts` judges every `entry-identity` row plus off-session shell rows (`ESS-default-off-in-other-identities`, `ECA-shell-entry-zsh`, `ECA-feature-path`, and hook or feature slices on the default integration) from the off file and `ESS-login-shell-under-zmx`, `ESS-marker-never-reaches-shell`, and `ESS-surface-id-is-uuid` from the on file.
-The remaining signed-app, human, and hardware matrix rows still need verify-copy runs beyond that fixture probe.
+The offline tests that the other rows cite have run on the files of both builds ([Offline rows on both builds](#offline-rows-on-both-builds)); the native tests need a launched test host, so none has run against a host build.
 
 ```bash
 bun scripts/rebuild/13-runtime-capture-rows.ts --check
@@ -2570,9 +2834,10 @@ bun scripts/rebuild/96-app-replies.ts --check
 
 ## Phase 4 exit decision
 
-`scripts/rebuild/97-phase4-exit.ts` states the exit rule of Phase 4 in `_docs/todos.md`, reads every committed record that answers it, and computes the outcome from the rows alone.
+`scripts/rebuild/97-phase4-exit.ts` states the exit rule of the direct backend in `_docs/todos.md`, reads every committed record that answers it, and computes the outcome from the rows alone.
 It writes `rebuild/exit/phase4.json` and one `phase4-exit` (`PFE`) row per input; `tests/239-rebuild-phase4-exit.test.ts` regenerates both byte for byte and breaks each rule below on a fixture.
-The record states evidence; the operator makes the decision.
+The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits ([todos.md](todos.md#direct-libghostty-vt-backend)).
+The record holds that decision as `operator_decision`, beside the computed `outcome`: no row computes the decision, and the decision changes no row.
 
 ### The rule
 
@@ -2606,7 +2871,7 @@ While the outcome is not `proceed`, the stop rule that opens Phase 4 in `_docs/t
   A record of another pin or of other package sources than the tree's fails here as it fails its own generator.
 - A missing or empty input record, a row that cites a record that does not exist, and a row-backed input that is not a row of the file it cites.
 - A replay cause whose `VTC` row is missing, says `pass` or `not-applicable`, or, for a crash, is not a `fail` that cites the stream on both sides.
-- A `WHO_OVERRIDES` entry whose input has no row that is not met, a Phase 4 exit box in `_docs/todos.md` that no longer says a sentence of the rule, and a Phase 4 that no longer states its stop rule.
+- A `WHO_OVERRIDES` entry whose input has no row that is not met, a direct backend entry in `_docs/todos.md` that no longer says a sentence of the rule, and a Phase 4 there that no longer states its stop rule or the operator's decision.
 
 A check that throws is a finding, never a pass, and the receipt counts the generators it checked.
 The zmx experiment and replay records, the zmx option rows and the `VTC` rows have no offline rule here, because `66`, `67`, `69` and `03` need a work folder or the upstream clones: a change to one makes the record stale, and `97` then writes what the changed input says.
@@ -2616,7 +2881,7 @@ The zmx experiment and replay records, the zmx option rows and the `VTC` rows ha
 The outcome is `keep-extracted-host`: of 272 rows, 79 are met, 2 are not met, and 191 are pending.
 The 2 rows not met are one defect: `VTC-9f5ca91112c9` (released 1.0.2 panics on a widening reflow that the 1.313 engine completes) and `VRO-exit-status-library` (the same panic, in 10 of 780 driver processes).
 Bytes a program prints and a wider window are enough to reach the panic, and it ends the process that links the library, so the direct route cannot ship on 1.0.2 under this rule.
-Both rows wait for a release that carries the fix, or for the operator's decision; the pending rows below are the rest.
+Both rows wait for a release that carries the fix, which is one condition that reopens the direct backend; the pending rows below are the rest.
 
 | Rows | Pending | Who | What closes them |
 |------|---------|-----|------------------|

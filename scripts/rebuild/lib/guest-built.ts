@@ -2,9 +2,9 @@
 // Reference runs in the guest). `28-guest-run.ts --probe app-* --built <54
 // work folder>` installs the tracked host bundle that `54-tracked-build.ts`
 // built in place of the downloaded release, so a fix on `main` runs in the
-// guest before it ships. `--built <tar>` installs the bundle of the candidate
-// clean root's tar instead (`builtFromTar`), when the tar and its manifest are
-// those of one admitted build (`candidate-builds.ts`).
+// guest before it ships. `--built <tar>` installs the candidate instead
+// (`builtFromTar`): the tar and its manifest must be those of the signed copy
+// that the receipt names (`signed-candidate.ts`).
 //
 // The bundle is only read on this Mac: its stamp, its Info.plist through
 // `plutil`, and its executable's bytes. It is packed once per scratch folder,
@@ -25,10 +25,11 @@ import {
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
-import { type AdmittedBuild, admittedBuilds } from "./candidate-builds";
+import type { AdmittedBuild } from "./candidate-builds";
 import { bundleManifest } from "./candidate-root-build";
 import { APP_PROBES } from "./guest-run";
 import { type HostInputs, hostInputs, workInputs } from "./host-inputs";
+import { signedCandidate } from "./signed-candidate";
 
 export const BUILT_CONFIGURATION = "ReleaseLocal";
 /** The app bundle a `54 --config ReleaseLocal --action build` leaves in its work folder. */
@@ -55,7 +56,7 @@ export interface BuiltRecord {
 	fix_literals: number;
 	host_inputs: HostInputs;
 	version: string;
-	/** For a bundle from a clean root's tar (`builtFromTar`): the tar, the receipt's manifest and the commit the root fetched. */
+	/** For the candidate (`builtFromTar`): the signed copy's tar and manifest, and the commit its root fetched. */
 	candidate?:
 		| { commit: string; manifest_sha256: string; tar_sha256: string }
 		| undefined;
@@ -172,11 +173,11 @@ function packApp(
 }
 
 /**
- * The bundle of a candidate clean root's tar (`86-candidate-root.ts --pack`),
- * packed for the guest like a work folder's. The tar's digest must be an
- * admitted build's before anything is unpacked, that build must be of this
- * tree's host inputs, and the unpacked bundle's manifest
- * (`candidate-root-build.ts` → `bundleManifest`) must be the same build's;
+ * The bundle of the candidate's signed copy (`09-signed-candidate.ts`),
+ * packed for the guest like a work folder's. The tar's digest must be the
+ * copy's before anything is unpacked, the copy must be of this tree's host
+ * inputs, and the unpacked bundle's manifest
+ * (`candidate-root-build.ts` → `bundleManifest`) must be the copy's;
  * the tar may hold nothing beside `YEN.app`. The unpacked copy
  * is unregistered from LaunchServices and removed once packed; no file in it
  * is executed.
@@ -185,7 +186,7 @@ export function builtFromTar(
 	root: string,
 	tar: string,
 	scratch: string,
-	builds: AdmittedBuild[] = admittedBuilds(root),
+	builds: AdmittedBuild[] = [signedCandidate(root)],
 	now: HostInputs = hostInputs(root),
 ): BuiltBundle {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
@@ -194,7 +195,7 @@ export function builtFromTar(
 	const build = builds.find((b) => b.tar_sha256 === tarSha);
 	if (!build)
 		throw new Error(
-			"the tar is not the archive of an admitted candidate build",
+			"the tar is not the signed copy of the candidate that the receipt names",
 		);
 	if (
 		build.host_inputs.sha256 !== now.sha256 ||

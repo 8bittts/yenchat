@@ -62,7 +62,7 @@ const SIZE_REASON =
 const HISTORY_REASON =
 	"The pane has no engine or zmx bump history and no pipeline scripts; its owned lines are terminal host code (PXD-pane.owned-code-lines), so no pane number counts this.";
 const RUNTIME_REASON =
-	"The reference row is pending, so it has no threshold yet; the budget measures the signed app in a window launched with open -g, and no pane run launches an app or a window, so no pane number in this record uses the budget's method.";
+	"The budget measures the signed app in a window launched with open -g, and no pane run launches an app or a window, so no pane number in this record uses the budget's method.";
 
 /** Judgments by pane measurement key. A key the pane record gains without one fails. */
 export const PANE_JUDGMENTS: Record<string, PaneJudgment> = {
@@ -82,7 +82,7 @@ export const PANE_JUDGMENTS: Record<string, PaneJudgment> = {
 		budget: "BUD-memory-after-workload",
 		comparable: false,
 		reason:
-			"The pane reports the peak resident set of a headless run that prints 10,000 lines with no window; the budget reads phys_footprint of the windowed app after a 32 MiB print and 40 keys, so method, workload and unit differ.",
+			"The pane reports the peak resident set of a headless run that prints 10,000 lines with no window; the budget reads phys_footprint of the windowed app after 8 prints of a 32 MiB file and 40 keys, so method, workload and unit differ.",
 	},
 	headless_wall_seconds: {
 		budget: null,

@@ -437,6 +437,10 @@ describe("public web surface render smoke", () => {
 		expect(document.body.textContent).toContain(
 			"YEN is open source under the MIT License.",
 		);
+		expect(document.body.textContent).toContain(
+			"Three shell files derived from Kitty are GPLv3.",
+		);
+		expect(document.body.textContent).toContain("The rest of YEN is MIT.");
 		expect(document.body.textContent).not.toContain("not publicly available");
 		expect(
 			document.querySelector(

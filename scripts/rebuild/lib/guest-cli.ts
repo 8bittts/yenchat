@@ -392,10 +392,30 @@ export const CONFIG_FIXTURES: ConfigFixture[] = [
 		id: "missing-theme",
 		main: "config.yen",
 		files: [
-			{ name: "config.yen", text: "theme = Adventure\nfont-size = 13\n" },
+			{ name: "config.yen", text: "theme = No Such Theme\nfont-size = 13\n" },
 		],
 		source:
-			"a theme the bundle lacks; the release notes say such a config opens with YEN",
+			"a theme neither bundle holds; the release notes say such a config opens with YEN",
+	},
+	{
+		id: "ghostty-theme",
+		main: "config.yen",
+		files: [
+			{ name: "config.yen", text: "theme = Adventure\nfont-size = 13\n" },
+		],
+		source: "a theme Ghostty bundles and 1.313 does not",
+	},
+	{
+		id: "renamed-theme",
+		main: "config.yen",
+		files: [
+			{
+				name: "config.yen",
+				text: "theme = Ghostty Default Style Dark\nfont-size = 13\n",
+			},
+		],
+		source:
+			"the Ghostty name of the theme that YEN bundles under another name, which 1.313 does not bundle",
 	},
 	{
 		id: "unknown-key",
@@ -988,9 +1008,17 @@ export const STATE_ROOTS = [
 const APP_OWNED = /yen|zmx|sentry/i;
 const SYSTEM_CACHE = /\/com\.apple\.metal\//;
 
-/** Normalize a new-file path: long digit runs, hex runs and UUIDs become placeholders. */
+/**
+ * A first-prompt detect file whose random part `mktemp` (8 characters) or the
+ * fallback (15 digits) filled. 1.313's name holds `XXXXXX.env` and no random part.
+ */
+const DETECT_RANDOM =
+	/(yen-ide-detect-)\d+(-\d+\.)(?!X+$)(?:[A-Za-z0-9]{8}|\d{15})$/;
+
+/** Normalize a new-file path: a detect file's random part, long digit runs, hex runs and UUIDs become placeholders. */
 export function normalizePath(path: string): string {
 	return path
+		.replace(DETECT_RANDOM, "$1<n>$2<r>")
 		.replace(
 			/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/g,
 			"<uuid>",

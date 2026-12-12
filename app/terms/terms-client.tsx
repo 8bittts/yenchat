@@ -115,9 +115,10 @@ export function TermsPageClient({
 							>
 								source repository
 							</a>
-							. YEN is built on Ghostty, which is also MIT licensed. Third-party
-							components remain governed by their own licenses; the app lists
-							them, with their license texts, in{" "}
+							. YEN is built on Ghostty, which is also MIT licensed. Three shell
+							files derived from Kitty are GPLv3. The rest of YEN is MIT.
+							Third-party components remain governed by their own licenses; the
+							app lists them, with their license texts, in{" "}
 							<code className="inline-code-brand">
 								YEN.app/Contents/Resources/Notices
 							</code>

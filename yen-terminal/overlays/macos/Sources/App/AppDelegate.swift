@@ -72,6 +72,7 @@ class AppDelegate: NSObject,
     @IBOutlet private var menuReloadConfig: NSMenuItem?
     @IBOutlet private var menuSettings: NSMenuItem?
     @IBOutlet private var menuSecureInput: NSMenuItem?
+    @IBOutlet private var menuSetAsDefaultTerminal: NSMenuItem?
     @IBOutlet private var menuQuit: NSMenuItem?
 
     @IBOutlet private var menuNewWindow: NSMenuItem?
@@ -253,11 +254,22 @@ class AppDelegate: NSObject,
         if !isRunningUnderXCTest() {
             ThemeConfigRepair.repairConfigFile(in: .live())
         }
-#if DEBUG
-        yen = YEN.App(configPath: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
-#else
-        yen = YEN.App()
-#endif
+        // A non-nil path loads that file only, so the release bundle keeps the
+        // engine's default file list. Any other bundle gets its own file, or it
+        // would read and write the release copy's config.
+        let configEnvironment = ProcessInfo.processInfo.environment
+        let explicitConfig = configEnvironment["YEN_CONFIG_PATH"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !explicitConfig.isEmpty {
+            yen = YEN.App(configPath: explicitConfig)
+        } else if Bundle.main.bundleIdentifier == "com.yenchat.yen" {
+            yen = YEN.App()
+        } else {
+            yen = YEN.App(configPath: SettingsController.resolveConfigPath(
+                environment: configEnvironment,
+                homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path
+            ))
+        }
         super.init()
 
         yen.delegate = self
@@ -770,6 +782,7 @@ class AppDelegate: NSObject,
         self.menuOpenConfig?.setImageIfDesired(systemSymbolName: "gear")
         self.menuReloadConfig?.setImageIfDesired(systemSymbolName: "arrow.trianglehead.2.clockwise.rotate.90")
         self.menuSecureInput?.setImageIfDesired(systemSymbolName: "lock.display")
+        self.menuSetAsDefaultTerminal?.setImageIfDesired(systemSymbolName: "star.fill")
         self.menuNewWindow?.setImageIfDesired(systemSymbolName: "macwindow.badge.plus")
         self.menuNewTab?.setImageIfDesired(systemSymbolName: "macwindow")
         self.menuOpenFileBrowser?.setImageIfDesired(systemSymbolName: "folder")
@@ -1084,7 +1097,17 @@ class AppDelegate: NSObject,
     @objc private func yenBellDidRing(_ notification: Notification) {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let attentionEnabled = yen.config.bellFeatures.contains(.attention)
+            // Ghostty's opt-in bell sounds. The user asked for them in the config,
+            // so they need no notification access and play beside the managed sound.
+            let features = yen.config.bellFeatures
+            if features.contains(.system) {
+                NSSound.beep()
+            }
+            if features.contains(.audio), let path = yen.config.bellAudioPath?.path {
+                BellAudioPlayer.shared.play(path: path, volume: yen.config.bellAudioVolume)
+            }
+
+            let attentionEnabled = features.contains(.attention)
             let manager = NotificationSoundManager.shared
             let deliveryMode = manager.deliveryMode(for: .general)
             let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -1299,7 +1322,7 @@ class AppDelegate: NSObject,
 
         // Only change the icon if it has actually changed from the current one,
         // or if the app build has changed (e.g. after an update that reset the icon)
-        let cachedIconName = UserDefaults.standard.string(forKey: "CustomYENIcon")
+        let cachedIconName = UserDefaults.standard.string(forKey: "CustomYENIconApplied")
         let cachedIconBuild = UserDefaults.standard.string(forKey: "CustomYENIconBuild")
         let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         let buildChanged = cachedIconBuild != currentBuild
@@ -1323,13 +1346,14 @@ class AppDelegate: NSObject,
         let appPath = Bundle.main.bundlePath
         guard NSWorkspace.shared.setIcon(newIcon, forFile: appPath, options: []) else { return }
         NSWorkspace.shared.noteFileSystemChanged(appPath)
+        await AppIconUpdater().update(icon: AppIcon(config: config))
 
         await MainActor.run {
             self.appIcon = newIcon
             NSApplication.shared.applicationIconImage = newIcon
         }
 
-        UserDefaults.standard.set(appIconName, forKey: "CustomYENIcon")
+        UserDefaults.standard.set(appIconName, forKey: "CustomYENIconApplied")
         UserDefaults.standard.set(currentBuild, forKey: "CustomYENIconBuild")
     }
 
@@ -1638,6 +1662,23 @@ extension AppDelegate {
             ud.removeObject(forKey: key)
         }
     }
+
+    @IBAction func setAsDefaultTerminal(_ sender: NSMenuItem) {
+        NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: .unixExecutable) { error in
+            guard let error else { return }
+            Task { @MainActor in
+                let alert = NSAlert()
+                alert.messageText = "Failed to Set Default Terminal"
+                alert.informativeText = """
+                YEN could not be set as the default terminal application.
+
+                Error: \(error.localizedDescription)
+                """
+                alert.alertStyle = .warning
+                alert.runModal()
+            }
+        }
+    }
 }
 
 // MARK: NSMenuItemValidation
@@ -1645,6 +1686,9 @@ extension AppDelegate {
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
+        case #selector(setAsDefaultTerminal(_:)):
+            return NSWorkspace.shared.defaultTerminal != Bundle.main.bundleURL
+
         case #selector(floatOnTop(_:)),
             #selector(useAsDefault(_:)):
             // Float on top items only active if the key window is a primary

@@ -4,7 +4,7 @@
 //
 // One run is one clone and one plan of `lib/guest-sessions-plan.ts`: it
 // installs the pinned release, stages it and, when the plan needs it, the
-// candidate clean root's bundle, opens the plan's panes, puts each fault into
+// candidate's signed copy, opens the plan's panes, puts each fault into
 // the clone's own session state, relaunches the app as planned and records
 // what it saw in `rebuild/guest/sessions/<run>.json`. The facts are judged
 // from the record alone (`lib/guest-sessions-judge.ts`).

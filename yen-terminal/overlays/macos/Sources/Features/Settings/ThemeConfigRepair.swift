@@ -10,6 +10,11 @@ import Foundation
 enum ThemeConfigRepair {
     static let defaultThemeName = "YEN"
 
+    /// Bundled themes the app ships under another file name than Ghostty does,
+    /// because a bundle path must not carry the upstream name. A config written
+    /// for Ghostty keeps its theme.
+    static let renamedBundledThemes = ["Ghostty Default Style Dark": "YEN Default Style Dark"]
+
     struct Environment {
         let configPath: String
         let userThemesDirectory: String
@@ -21,11 +26,13 @@ enum ThemeConfigRepair {
         static func live(
             processEnvironment: [String: String] = ProcessInfo.processInfo.environment,
             homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
-            resourcePath: String = Bundle.main.resourcePath ?? ""
+            resourcePath: String = Bundle.main.resourcePath ?? "",
+            bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.yenchat.yen"
         ) -> Environment {
             let configPath = SettingsController.resolveConfigPath(
                 environment: processEnvironment,
-                homeDirectory: homeDirectory
+                homeDirectory: homeDirectory,
+                bundleIdentifier: bundleIdentifier
             )
             let explicitConfigPath = processEnvironment["YEN_CONFIG_PATH"]?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -59,6 +66,9 @@ enum ThemeConfigRepair {
         guard themeResolves(defaultThemeName) else { return nil }
 
         let lines = contents.components(separatedBy: .newlines)
+        let renamedLines = lines.map { pointedAtRenamedThemes($0, themeResolves: themeResolves) }
+        if renamedLines != lines { return renamedLines.joined(separator: "\n") }
+
         let themeLineIndex = lines.firstIndex { ManagedConfigDocument.key(from: $0) == "theme" }
 
         if let themeLineIndex {
@@ -90,6 +100,23 @@ enum ThemeConfigRepair {
 
         if contents.isEmpty { return "theme = \(defaultThemeName)\n" }
         return contents + (contents.hasSuffix("\n") ? "" : "\n") + "theme = \(defaultThemeName)\n"
+    }
+
+    /// A `theme` line with each renamed theme under its shipped name, alone or in
+    /// a `light:,dark:` pair. A user theme file with the Ghostty name wins.
+    private static func pointedAtRenamedThemes(_ line: String, themeResolves: (String) -> Bool) -> String {
+        guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "theme" else { return line }
+        let parts = unquoted(entry.value).components(separatedBy: ",")
+        let renamed = parts.map { part -> String in
+            let scheme = ["light:", "dark:"].first { part.trimmingCharacters(in: .whitespaces).hasPrefix($0) } ?? ""
+            let name = part.trimmingCharacters(in: .whitespaces).dropFirst(scheme.count)
+                .trimmingCharacters(in: .whitespaces)
+            guard let shipped = renamedBundledThemes[name], !themeResolves(name), themeResolves(shipped) else {
+                return part
+            }
+            return scheme + shipped
+        }
+        return renamed == parts ? line : "theme = \(renamed.joined(separator: ","))"
     }
 
     /// Repairs the config file in place. Returns true when the file was written.

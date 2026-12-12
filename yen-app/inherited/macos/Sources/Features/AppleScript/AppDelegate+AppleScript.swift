@@ -231,9 +231,11 @@ extension NSApplication {
     ///
     /// Required selector name from the command in `sdef`:
     /// `handleQuitScriptCommand:`.
+    ///
+    /// Dock Quit, log out, and restart send this event, and so does a scripted quit.
+    /// The two cannot be told apart, so the event always quits.
     @objc(handleQuitScriptCommand:)
-    func handleQuitScriptCommand(_ command: NSScriptCommand) {
-        guard validateScript(command: command) else { return }
+    func handleQuitScriptCommand(_: NSScriptCommand) {
         terminate(nil)
     }
 

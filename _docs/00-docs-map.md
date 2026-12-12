@@ -37,7 +37,7 @@ Agent routing lives in `AGENTS.md`; this index follows the fleet documentation s
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `AGENTS.md`                                                           | Enforceable project rules, loaded by Claude Code and Codex                                      |
 | `README.md`                                                           | Repository overview; points here                                                                 |
-| `LICENSE`, `CONTRIBUTING.md`                                          | MIT License with Ghostty's notice, and the contributor guide                                     |
+| `LICENSE`, `CONTRIBUTING.md`                                          | MIT License, Ghostty's notice, the Kitty shell GPLv3 sentence, and the contributor guide          |
 | `scripts/00-scripts-readme.md`, `tests/00-tests-readme.md`, `yen-cli/00-core-readme.md` | Script catalog, test lanes, CLI internals                                     |
 | `.agents/skills/update-yen/`, `.claude/commands/`                        | Procedures; they cite owner docs and never restate them                                         |
 | `.claude/README.md`                                                   | Slash-command index                                                                              |

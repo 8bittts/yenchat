@@ -133,7 +133,7 @@ export const EXTRA_SITES: ExtraSite[] = [
 		path: "yen-terminal/ghostty/zig-out/share/yen/themes",
 		behavior: "guarded",
 		guard:
-			'scripts/lib/bundle-resource-phases/01-themes.sh: if [ -s "$MANIFEST_MISSING_FILE" ]; then',
+			'scripts/lib/bundle-resource-phases/01-themes.sh: if [ -z "$(ls -A "$BUNDLED_THEMES_DIR" 2>/dev/null)" ]; then',
 		reason:
 			"Skips an absent theme source folder; a curated theme found in neither folder fails the phase.",
 	},

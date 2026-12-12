@@ -1,6 +1,6 @@
 // Write the VTP rows and the adapter coverage record of the direct VT pane
 // (`_docs/16-rebuild.md` → Direct VT pane → Wiring ledger): one row per
-// requirement sentence of the second and third Phase 4 checkboxes with its
+// requirement sentence of the direct backend plan's two pane items with its
 // state, checks, negative controls and the run that would close a gap; one
 // row per pane capability the throwaway pane did not make work, with the real
 // pane's state; and the ADP operations the package provides.
@@ -28,13 +28,13 @@ import { REPO_ROOT } from "./lib/host";
 import {
 	ADAPTER_COVERAGE,
 	type AdapterCoverage,
-	CHECKBOXES,
 	controlFindings,
 	coverageFindings,
 	type Finding,
 	IDENTITY_SOURCE,
 	identityFindings,
 	PAN_STATES,
+	PLAN_ITEMS,
 	panUnexecutedFindings,
 	REQUIREMENTS,
 	requirementFindings,
@@ -407,7 +407,7 @@ function adapterFindings(inputs: LedgerInputs): Finding[] {
 
 export function ledgerFindings(inputs: LedgerInputs): Finding[] {
 	const known = new Set([...inputs.declared, ...TS_CHECKS]);
-	const sentences = CHECKBOXES.flatMap((c) =>
+	const sentences = PLAN_ITEMS.flatMap((c) =>
 		requirementSentences(inputs.todos, c),
 	);
 	const findings = coverageFindings(sentences, REQUIREMENTS);
@@ -452,7 +452,7 @@ export function ledgerRows(inputs: LedgerInputs): Row[] {
 		return {
 			checkbox: requirementSentences(
 				inputs.todos,
-				CHECKBOXES[0] as string,
+				PLAN_ITEMS[0] as string,
 			).includes(r.sentence)
 				? "build"
 				: "wire",

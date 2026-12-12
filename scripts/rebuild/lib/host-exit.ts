@@ -147,7 +147,7 @@ export const MATRIX_SETS = [
 
 /**
  * Rows whose behavior the terminal engine produces: its parser and replies,
- * renderer, configuration layer, engine CLI or engine build. A Phase 4
+ * renderer, configuration layer, engine CLI or engine build. A direct
  * backend replaces that code, so a Phase 3 comparison on the same engine
  * says nothing about them. Each entry names its reason.
  */
@@ -245,7 +245,8 @@ export function vtReason(set: string, row: MatrixRow): string | null {
 /** The kind of existing test a row's reference evidence names. */
 export function coverage(row: MatrixRow): string {
 	const ev = row.reference_evidence ?? "";
-	if (/^tests\/.+\.(test|policy|prod)\.tsx?$/.test(ev)) return "offline-test";
+	if (/^tests\/.+\.(test|policy|prod|integration)\.tsx?$/.test(ev))
+		return "offline-test";
 	if (ev.startsWith("yen-terminal/overlays/macos/Tests/")) return "native-test";
 	if (ev.startsWith("rebuild/")) return "reference-record";
 	return "none";

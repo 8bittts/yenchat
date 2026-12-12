@@ -47,6 +47,11 @@ Audit with `rg -n "NSTitlebarAccessory|titlebarAppearsTransparent\\s*=\\s*true|f
 
 ## Help Menu and About
 
+In the YEN menu (`MainMenu.xib`), Secure Keyboard Entry has the name macOS and Ghostty use, and sends `toggleSecureInput:`.
+While it is checked, other apps cannot read the keys typed in YEN; the choice persists (`SecureInput`), and `macos-auto-secure-input` covers password prompts without it.
+Below it, Make YEN the Default Terminal asks macOS to open Unix executables with this copy of YEN (`public.unix-executable`, the Shell role in `YEN-Info.plist`); a failure shows an alert with the system's reason.
+The item is dimmed while this copy is the default, and only another app, or Finder's Get Info, undoes the choice.
+
 **Help menu** (`MainMenu.xib`, `AppDelegate.setupMenuImages`): YEN Help (`lightbulb`, `https://yen.chat/#guide`), Bitcoin Email (`bitcoinsign.circle`, `https://btc.email`).
 Order is fixed in the XIB; external links use `NSWorkspace.shared.open`.
 
@@ -311,7 +316,7 @@ Old `sounds/` and `sound-packs/` folders under Application Support stay inert: n
 
 Custom imports and sound packs are retired; JP the Cat is part of the app, not a pack.
 The Notifications pane shows notification access, command-finish controls, one sound pop-up per stream, and focused behavior; speech permissions, the microphone and translation are on the Dictation pane.
-No release artifact, `public/stable/yen-sound-packs-*` file, or GitHub Release `yen-sound-packs-*` asset may exist, and public docs never advertise custom sounds.
+No release artifact, `public/stable/yen-sound-packs-*` file, or GitHub Release `yen-sound-packs-*` asset may exist, and public docs never advertise custom notification sounds; the bell's `bell-audio-path` is a Ghostty config option, not one of them.
 The retired archive is GitHub release `sound-packs-archive-2026-05-03`.
 
 Routing:
@@ -320,6 +325,10 @@ Routing:
 - Command-finish notifications use the same managed delivery path as service notifications.
 - Build, check and test notifications from `.claude/hooks/notify-complete.sh` carry task type, command summary and exit status.
 - A bell bounces the Dock icon only while YEN is inactive, sets a badge only when badges are authorized, clears it on activation, and follows the managed delivery policy for sound.
+  `bell-features = system` in `config.yen` also plays the macOS alert sound, and `bell-features = audio` plays the file `bell-audio-path` names at `bell-audio-volume` (0 to 1, default 0.5).
+  Both play whether or not YEN is active, has notification access or plays a managed sound.
+  `BellAudioPlayer` reads the file off the main thread, one read at a time, and only a regular file of at most 32 MiB, so a missing, unreadable, undecodable or larger file, a pipe or a stalled volume is silent and never blocks a window.
+  At most eight bell sounds play at the same time; a bell that rings then plays no file.
 
 ## Workspace Panels
 

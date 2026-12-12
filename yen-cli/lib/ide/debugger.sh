@@ -897,33 +897,37 @@ PY
         return 0
     fi
 
-    debug_state_write "${root}" \
-        "root=$(debug_clean_value "${root}")" \
-        "trusted=${trusted}" \
-        "tool=$(debug_clean_value "${last_tool}")" \
-        "target=$(debug_clean_value "${entry_path}")" \
-        "display_target=$(debug_clean_value "${display_target}")" \
-        "line=$(debug_clean_value "${line}")" \
-        "column=$(debug_clean_value "${column}")" \
-        "line_applied=$(debug_clean_value "${line_applied}")" \
-        "last_started_at=$(debug_clean_value "${started_at}")" \
-        "last_ended_at=" \
-        "last_exit_code=" \
-        "status=launching" \
-        "command=$(debug_clean_value "${command_text}")" \
-        "summary_report=$(debug_clean_value "${summary_report}")" \
-        "details_report=$(debug_clean_value "${details_report}")" \
-        "pid="
+    local -a launching=(
+        "root=$(debug_clean_value "${root}")"
+        "trusted=${trusted}"
+        "tool=$(debug_clean_value "${last_tool}")"
+        "target=$(debug_clean_value "${entry_path}")"
+        "display_target=$(debug_clean_value "${display_target}")"
+        "line=$(debug_clean_value "${line}")"
+        "column=$(debug_clean_value "${column}")"
+        "line_applied=$(debug_clean_value "${line_applied}")"
+        "last_started_at=$(debug_clean_value "${started_at}")"
+        "last_ended_at="
+        "last_exit_code="
+        "status=launching"
+        "command=$(debug_clean_value "${command_text}")"
+        "summary_report=$(debug_clean_value "${summary_report}")"
+        "details_report=$(debug_clean_value "${details_report}")"
+    )
     timeline_log "debug-start" "${root}" "launched" "tool=$(debug_clean_value "${last_tool}");target=$(debug_clean_value "${display_target}");line_applied=${line_applied};summary=$(debug_clean_value "${summary_report}");details=$(debug_clean_value "${details_report}")"
 
+    local run_dir="${root}"
     if workspace_identity_is_remote && [[ "${IDE_WORKSPACE_SUMMARY_ROOT}" == "${root}" ]]; then
-        "${argv[@]}" 2>&1 | tee -a "${details_report}"
-    else
-        {
-            cd "${root}" || exit 1
-            "${argv[@]}"
-        } 2>&1 | tee -a "${details_report}"
+        run_dir=""
     fi
+    # The debugger replaces the subshell whose process ID the state records, so
+    # `debug status` sees it run and `debug stop` ends it and not this CLI.
+    # bash 3.2 has no BASHPID; a child's parent is that subshell.
+    {
+        [[ -z "${run_dir}" ]] || cd "${run_dir}" || exit 1
+        debug_state_write "${root}" "${launching[@]}" "pid=$(exec /bin/sh -c 'echo "$PPID"')"
+        exec "${argv[@]}"
+    } 2>&1 | tee -a "${details_report}"
     exit_code=${PIPESTATUS[0]}
 
     runtime_status=$(debug_state_from_exit_code "${exit_code}")

@@ -7,6 +7,7 @@
 
 import { type Row, sha256 } from "../../lib/rebuild-data";
 import { ENGINE_LIBRARY } from "./candidate-root";
+import type { CodeDifference } from "./engine-code";
 import type { HostInputs } from "./host-inputs";
 import type { EngineDecl } from "./tracked-host";
 
@@ -211,8 +212,26 @@ function commitFindings(r: CandidateRecord): string[] {
  * receipt must hold the section sizes of both, member by member, and they
  * may differ in the debug sections only: a rebuild in another folder changes
  * the path strings there, and a size change anywhere else is other code or
- * data. Equal sizes do not prove equal bytes, which nothing here compares.
+ * data. Equal sizes do not prove equal bytes: a receipt that also holds the
+ * byte comparison (`code`) is judged by it, and one without it says nothing
+ * about the code bytes.
  */
+export function codeFindings(code: CodeDifference): string[] {
+	if (!(code.bytes > 0 && code.members > 0))
+		return ["the receipt compared no code of the rebuilt engine library"];
+	return [
+		...(code.members_only_one_side === 0
+			? []
+			: [
+					"the code comparison found libraries that do not hold the same members",
+				]),
+		...Object.entries(code.differing).map(
+			([section, members]) =>
+				`the rebuilt engine library holds other bytes in ${section}: ${members.join(", ")}`,
+		),
+	];
+}
+
 function differenceFindings(difference: unknown): string[] {
 	const s = (
 		difference as {
@@ -246,6 +265,8 @@ function differenceFindings(difference: unknown): string[] {
 		out.push(
 			`the rebuilt engine library differs in size outside its debug sections: ${outside.join(", ")}`,
 		);
+	const code = (difference as { code?: CodeDifference }).code;
+	if (code) out.push(...codeFindings(code));
 	return out;
 }
 
@@ -340,7 +361,7 @@ export const MAP_CAUSES: MapCause[] = [
 		subject: "Contents/MacOS/yen",
 		field: "uuids",
 		cause:
-			"The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the current GitDrawerSnapshotService.swift, one of the six declared bundle differences (rebuild/tracked/bundle-differences.json).",
+			"The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the five overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add.",
 	},
 	{
 		group: "macho",

@@ -18,6 +18,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 ## Product Boundaries
 
 - YEN is open source under the MIT License; `LICENSE` also carries Ghostty's MIT notice, which must stay because the overlays carry Ghostty-derived code.
+- Three shell files derived from Kitty are GPLv3. That sentence in `LICENSE` must stay.
 - The desktop app requires no YEN account and sends no terminal content or desktop usage telemetry to YEN.
 - Remote sessions run the system `ssh` from the user's Mac to the user's other Macs and nothing else: YEN opens no listener, runs no relay, never relaxes host-key checking, and looks for Macs only while the user has asked for hosts ([_docs/04-security.md](_docs/04-security.md) → Remote Attach Threat Model).
 - YEN does not operate a speech-recognition service.
@@ -135,6 +136,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 | Ship a license notice for the engine, each vendored tool, each library or font the engine links, and each third-party file the engine's resources bundle | `scripts/lib/third-party-notices.sh` in `scripts/03-verify-components.sh` and `scripts/05-detect-failures.sh`; `tests/171-third-party-notices.test.ts` proves both and fails when an engine dependency or a third-party resource file is unlisted or its pin drifts from `ThirdPartyComponents.txt` |
 | Bundled Mach-O files are arm64-only, except Sparkle's five universal files | `verify_bundle_arm64_only` (`scripts/lib/bundle-arch-policy.sh`, which holds the exemption list) over the whole bundle in `scripts/05-detect-failures.sh`, and `assert_arm64_only_binary` for the `Resources/bin` tools in `05`, `scripts/12-verify-vendor-audit.sh` and `scripts/lib/vendor-binary.sh`; proven by `tests/123-release-script-hardening.test.ts` and `tests/162-vendor-build-input-id.test.ts` |
 | Scan the bundled shell CLI before release | `scripts/13-scan-artifact-fingerprints.sh`, proven by `tests/46-artifact-fingerprint-gate.test.ts` |
+| Ship no build path in YEN's own executables, and archive each release's dSYMs privately | `scripts/lib/finalize-build-phases/03-sign.sh` and `scripts/13-scan-artifact-fingerprints.sh`, proven by `tests/248-release-build-paths.test.ts` |
 | Isolate browser preview state | `yen-terminal/overlays/macos/Tests/Browser/WebPreviewRepresentableTests.swift`, run alone by `01-macos-smoke.sh --browser` and the component native slice; `tests/139-swift-suite-allowlist.test.ts` keeps it in both |
 | Use the shared web design system and verify layouts at desktop and mobile widths | `tests/55-web-ui-dom.test.tsx` checks shared shell behavior. Visual verification requires a browser. |
 | Regenerate public release notes when they change | `scripts/gen-release-notes.ts` generates the public data. Invocation is manual. |

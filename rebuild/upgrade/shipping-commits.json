@@ -153,9 +153,265 @@
 			"reason": "Tests files for a real git before GitDrawerShellClient starts /usr/bin/git, so the tab sidebar and the split labels start no developer-tools shim; it reads and writes no persisted state, config or session data, so no upgrade contract moves.",
 			"subject": "Keep the git availability check in the client's file",
 			"upg": []
+		},
+		{
+			"commit": "d71db8180c5d302a2698f1bb23c66d41660dacc0",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+			],
+			"reason": "Changes the name and the mode of the first prompt's result file in the temporary folder, which the next prompt removes; no launch reads an older one, so no persisted state, config or session contract moves.",
+			"subject": "Give the shell detect file a random name and owner-only access",
+			"upg": []
+		},
+		{
+			"commit": "eca57f6f34745482f225d6477380c7ffbebe0a4d",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/App/MainMenu.xib"
+			],
+			"reason": "Renames one menu item and adds one that asks macOS to open Unix executables with YEN only when the user picks it; the stored Secure Keyboard Entry choice keeps its key, so no persisted state, config or session contract moves.",
+			"subject": "Name the menu item Secure Keyboard Entry, as macOS and Ghostty do",
+			"upg": []
+		},
+		{
+			"commit": "bab838ca76b0e7952f90c3f8d66600c1adf9d89d",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift",
+				"yen-terminal/overlays/macos/Sources/App/MainMenu.xib",
+				"yen-terminal/overlays/macos/Tests/Settings/SettingsMenuShortcutTests.swift"
+			],
+			"reason": "Renames one menu item and adds one that asks macOS to open Unix executables with YEN only when the user picks it; the stored Secure Keyboard Entry choice keeps its key, so no persisted state, config or session contract moves.",
+			"subject": "Add the menu item that makes YEN the default terminal",
+			"upg": []
+		},
+		{
+			"commit": "5f1e5674b78e5aa73b42ab22b90747aa37c43e73",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Play the macOS alert sound for bell-features = system",
+			"upg": []
+		},
+		{
+			"commit": "4faa8ce9ddd6317325999e9ff2f1ec7c097316fa",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate.swift",
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift",
+				"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Play the bell sound of bell-features = audio",
+			"upg": []
+		},
+		{
+			"commit": "c9073c72af47b7e0886e9ba7aaf10a2e26746d25",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Bound the bell sound's read by the file's size and test a filled pipe and a device",
+			"upg": []
+		},
+		{
+			"commit": "779b306fae33ca9790b568255732ab3e9a0ab8ee",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Drop an empty-file check the bounded read already covers",
+			"upg": []
+		},
+		{
+			"commit": "fb1ac12244993408f9d478e25364cda8a5f312bf",
+			"paths": [
+				"scripts/lib/bundle-resource-phases/01-themes.sh",
+				"scripts/lib/verify-bundled-themes.py",
+				"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsThemeCatalog.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Settings/ThemeConfigRepair.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/SettingsThemeCatalogTests.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/ThemeConfigRepairTests.swift"
+			],
+			"reason": "Bundles every engine theme. 1.313 writes `theme = YEN` at launch over a name it does not bundle, so an upgraded managed config never holds one and keeps its bytes; a name in another config file starts to resolve. After a downgrade 1.313 writes `theme = YEN` over such a name again and a `light:,dark:` pair keeps its names (_docs/02-design-system.md).",
+			"subject": "Bundle every theme Ghostty ships and keep the curated set in Settings",
+			"upg": [
+				"UPG-downgrade"
+			]
+		},
+		{
+			"commit": "6eb23734d8fa139dbfdba425c30f48aa98437158",
+			"paths": [
+				"scripts/lib/build-paths.sh",
+				"scripts/lib/finalize-build-phases/03-sign.sh"
+			],
+			"reason": "Changes the signing phase and its library: the debug map leaves two executables and the dSYMs go to a private archive. No code the shipped app runs changes, so no persisted state, config or session contract moves.",
+			"subject": "Strip and archive in the signing phase, and scan the signed app before a DMG is made",
+			"upg": []
+		},
+		{
+			"commit": "98731b3c970437d0b33884154418af2f7e53ba64",
+			"paths": [
+				"scripts/lib/build-paths.sh"
+			],
+			"reason": "Changes the signing phase and its library: the debug map leaves two executables and the dSYMs go to a private archive. No code the shipped app runs changes, so no persisted state, config or session contract moves.",
+			"subject": "Keep the build-path rules in the signing section",
+			"upg": []
+		},
+		{
+			"commit": "a3f1a6cf45d8c9ce581ee1c7df6e3d9a19c69b12",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+			],
+			"reason": "Changes the name and the mode of the first prompt's result file in the temporary folder, which the next prompt removes; no launch reads an older one, so no persisted state, config or session contract moves.",
+			"subject": "Refuse a pipe or a device at the detect file's fallback name",
+			"upg": []
+		},
+		{
+			"commit": "1d2260cf148f4a4082b4f5657e4151fcaccc5d9e",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Test that a huge bell sound is not read and a ringing program cannot pile up sounds",
+			"upg": []
+		},
+		{
+			"commit": "08e4f485b3e1d84d76cae179b56858d08980880a",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift"
+			],
+			"reason": "Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.",
+			"subject": "Read no bell sound above 32 MiB and limit the sounds that play together",
+			"upg": []
+		},
+		{
+			"commit": "86fdf98f9b5d4e3df9f352282b1d1cdf4a7a31c2",
+			"paths": [
+				"scripts/lib/bundle-resource-phases/01-themes.sh",
+				"scripts/lib/verify-bundled-themes.py"
+			],
+			"reason": "Writes 13 accented theme file names decomposed in the app bundle, so the signature holds after a copy from the release image; a config opens a theme by either spelling, so no persisted state, config or session contract moves.",
+			"subject": "Ship accented theme names decomposed, as the release image stores them",
+			"upg": []
+		},
+		{
+			"commit": "27f5c9aa8aa1e2fb2e4f50bdc733b77d38a80660",
+			"paths": [
+				"scripts/lib/finalize-build-phases/03-sign.sh",
+				"scripts/lib/verify-bundled-themes.py",
+				"scripts/lib/verify-decomposed-paths.py"
+			],
+			"reason": "Stops the signing phase on a composed path name and lets the theme gate take either spelling; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Refuse a composed path name before the first signature",
+			"upg": []
+		},
+		{
+			"commit": "6bf5d26d0807fe75dcf67329a243ecf63f0f6aee",
+			"paths": [
+				"scripts/lib/build-thumb.sh",
+				"yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
+				"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionsTests.swift"
+			],
+			"reason": "Removes two variables from the app's own environment before main. A pane's own session marker is set later and sessions keep their names and records, so a session that 1.313 started attaches as before; only a pane with an explicit command no longer joins a session that the launch named.",
+			"subject": "Remove an inherited session marker from the app's environment before main",
+			"upg": []
+		},
+		{
+			"commit": "6e8169af631cd8bea34e6e6911a2056be7cfb9a1",
+			"paths": [
+				"yen-cli/lib/ide/common.sh"
+			],
+			"reason": "The project search no longer starts at the home folder, a folder above it, ~/Library, /Volumes or three /System folders. In such a folder the detect now names the folder itself where it could name one project below it; each record keeps its key and is found again from inside the project, so no persisted state, config or session contract moves.",
+			"subject": "Keep the first prompt's project search out of the home folder",
+			"upg": []
+		},
+		{
+			"commit": "acff4b02eb96b806a0b8e877676a575c79ed8009",
+			"paths": [
+				"yen-cli/lib/ide/common.sh"
+			],
+			"reason": "The project search no longer starts at the home folder, a folder above it, ~/Library, /Volumes or three /System folders. In such a folder the detect now names the folder itself where it could name one project below it; each record keeps its key and is found again from inside the project, so no persisted state, config or session contract moves.",
+			"subject": "Name the project search's folder test for what it answers",
+			"upg": []
+		},
+		{
+			"commit": "6991309dca7c15de1c0e2bede1c716eb3a835439",
+			"paths": [
+				"yen-cli/lib/ide/common.sh"
+			],
+			"reason": "The project search no longer starts at the home folder, a folder above it, ~/Library, /Volumes or three /System folders. In such a folder the detect now names the folder itself where it could name one project below it; each record keeps its key and is found again from inside the project, so no persisted state, config or session contract moves.",
+			"subject": "Start the project search at no folder that leads to protected ones",
+			"upg": []
+		},
+		{
+			"commit": "476210be603ca94f5c44dfdcc3904faf462b6230",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+			],
+			"reason": "Removes the first prompt's result file when a hang-up arrives during the exit. The file is in the temporary folder and the next prompt removes it; no launch reads an older one, so no persisted state, config or session contract moves.",
+			"subject": "Remove the shell's detect file although a hang-up comes during the exit",
+			"upg": []
+		},
+		{
+			"commit": "00cb329b4f25c8f46cb67caaaa4618a093f19215",
+			"paths": [
+				"scripts/lib/third-party-notices.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Say that the fingerprint gate reads the notice text too",
+			"upg": []
+		},
+		{
+			"commit": "4614ebcb9091e833a0e5cefdcb4b6e1218a1c0f3",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash"
+			],
+			"reason": "Removes the first prompt's result file when a hang-up arrives during the exit. The file is in the temporary folder and the next prompt removes it; no launch reads an older one, so no persisted state, config or session contract moves.",
+			"subject": "Remove bash's detect file again when the hang-up ended the first removal",
+			"upg": []
+		},
+		{
+			"commit": "dd273c289133d923cadb9428f35886bf6de62f81",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+			],
+			"reason": "The detect subshell becomes the CLI, so the exit hook and a newer detect signal the CLI. No file, preference or session record changes, so no upgrade contract moves.",
+			"subject": "End a detect's CLI when its shell exits or changes the folder",
+			"upg": []
+		},
+		{
+			"commit": "7130cea097aca02fdd0fd0783a0327501fb330c4",
+			"paths": [
+				"yen-cli/lib/ide/quality.sh"
+			],
+			"reason": "Leaves empty lint steps in the plan and does not run them. It reads and writes no persisted state, config or session data, so no upgrade contract moves.",
+			"subject": "Call changed files that the linter does not read nothing to do",
+			"upg": []
+		},
+		{
+			"commit": "07b42d865a3e5af2991450f6878bce58e9091b22",
+			"paths": [
+				"yen-cli/lib/ide/common.sh",
+				"yen-cli/lib/ide/verify-test.sh"
+			],
+			"reason": "Names a missing python3 in test status and in the verify command. It reads and writes no persisted state, config or session data, so no upgrade contract moves.",
+			"subject": "Name missing-python in test status and verify on a Mac without python3",
+			"upg": []
+		},
+		{
+			"commit": "d1cebbc703003e33874725e82dd02c67196d84c4",
+			"paths": [
+				"yen-cli/lib/ide/debugger.sh"
+			],
+			"reason": "Records the process ID of a debugger that debug start runs in the foreground. It reads and writes no persisted state, config or session data, so no upgrade contract moves.",
+			"subject": "Record the process ID of a debugger that debug start runs in the foreground",
+			"upg": []
 		}
 	],
-	"count": 16,
+	"count": 42,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],

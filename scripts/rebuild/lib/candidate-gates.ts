@@ -17,6 +17,7 @@ import {
 } from "../../lib/rebuild-data";
 import { CONTROLS, type Control } from "./candidate-gates-controls";
 import { GATES, type Gate, type GateRun } from "./candidate-gates-run";
+import { type StripRecord, stripFindings } from "./candidate-gates-strip";
 import { hostInputs } from "./host-inputs";
 
 export const RECORD_PATH = "rebuild/build/gates/candidate-gates.json";
@@ -25,9 +26,9 @@ const OWNER = "_docs/16-rebuild.md";
 
 /** The candidate archive the gates judge: its digest and its bundle's. */
 export const ARCHIVE = {
-	sha256: "d54fe25808c571ef682e15bb571f64a3460272d3889ed59cdce8abfbca9eb63e",
+	sha256: "6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd",
 	manifest_sha256:
-		"0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
+		"f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
 };
 
 export interface ControlRun {
@@ -47,7 +48,9 @@ export interface GatesRecord {
 	host_inputs: string;
 	/** The digest of each file a verdict depends on. */
 	sources: Record<string, string>;
-	/** Each gate's run on the unchanged candidate and inputs. */
+	/** What the release's strip did to the copy the gates judge; an older record has none. */
+	strip?: StripRecord | undefined;
+	/** Each gate's run on the unchanged candidate, as a release strips it, and on the inputs. */
 	unchanged: Record<string, GateRun>;
 	controls: ControlRun[];
 	/** What the sandbox refused before the first gate ran. */
@@ -128,9 +131,15 @@ export const PROPERTIES: Property[] = [
 	judged(
 		"fingerprints",
 		["fingerprints"],
-		["name-in-cli", "name-in-path", "name-in-binary", "path-in-binary"],
-		"The scan reads the candidate's paths, Mach-O sections, bundled shell CLI, locale catalogs and code-signature list.",
-		["name-in-symbols"],
+		[
+			"name-in-cli",
+			"name-in-path",
+			"name-in-text",
+			"name-in-binary",
+			"name-in-symbols",
+			"path-in-binary",
+		],
+		"The scan reads the candidate's paths, every file of it, and the symbol tables of YEN's five own executables.",
 	),
 	judged(
 		"dependency-identifiers",
@@ -141,16 +150,21 @@ export const PROPERTIES: Property[] = [
 	judged(
 		"user-facing-branding",
 		["fingerprints"],
-		["name-in-cli", "name-in-path"],
-		"No path, catalog or line of the bundled shell CLI holds the upstream name. Other text files are not read.",
-		["name-in-text"],
+		["name-in-cli", "name-in-path", "name-in-text", "name-in-allowed-text"],
+		"No path, catalog or line of the bundled shell CLI holds the upstream name. Another file that is not Mach-O holds it only as the exact text of its allowance, or as a tracked notice.",
 	),
 	judged(
 		"paths",
-		["fingerprints"],
-		["path-in-binary"],
-		"No Mach-O section outside the app executable holds a compiler cache path. Home and build-root paths have no pattern.",
-		["home-path-in-binary"],
+		["fingerprints", "path-names"],
+		[
+			"path-in-binary",
+			"home-path-in-binary",
+			"unstripped-app",
+			"unstripped-dock-tile",
+			"debug-symbols",
+			"composed-name",
+		],
+		"No Mach-O section outside the app executable holds a compiler cache path, and YEN's five own executables hold no home folder path and no absolute path in a symbol table. The upstream builds of fd and rg hold their builder's home folder, and the scan does not look for one there. No path name is composed, so the HFS+ release image stores the names that the signature seals.",
 	),
 	judged(
 		"secret-values",
@@ -185,9 +199,8 @@ export const PROPERTIES: Property[] = [
 	judged(
 		"vendor-bad-hash",
 		["vendor-audit", "vendored-inputs", "engine-artifact"],
-		["changed-tool", "input-bad-hash", "engine-bad-hash"],
-		"One changed byte of a tool fails in the app and in the inputs, and one of the engine library fails before the build.",
-		["changed-sparkle"],
+		["changed-tool", "changed-sparkle", "input-bad-hash", "engine-bad-hash"],
+		"One changed byte of a tool fails in the app and in the inputs, one of a Sparkle executable fails in the app, and one of the engine library fails before the build.",
 	),
 	judged(
 		"vendor-undeclared",
@@ -470,7 +483,9 @@ export function rowsText(record: GatesRecord): string {
 
 /** Every file a verdict depends on: each gate, what it reads, and the code that runs it. */
 export function sourceFiles(): string[] {
-	const own = ["candidate-gates-run.ts", "candidate-gates-controls.ts"];
+	const own = ["run", "controls", "strip"].map(
+		(n) => `candidate-gates-${n}.ts`,
+	);
 	return [
 		...new Set([
 			...GATES.flatMap((g) => [g.file, ...g.reads]),
@@ -531,7 +546,11 @@ function unchangedFindings(record: GatesRecord): string[] {
 	return out;
 }
 
-function controlFindings(control: Control, runs: ControlRun[]): string[] {
+/** Why the runs of one control or gap are not the one it expects. */
+export function controlFindings(
+	control: Control,
+	runs: ControlRun[],
+): string[] {
 	const mine = runs.filter((r) => r.id === control.id);
 	const run = mine[0];
 	if (!run || mine.length !== 1)
@@ -606,6 +625,7 @@ export function judgeRecord(
 		...unclassifiedScripts(root).map((s) => `${s}: no gate and no reason`),
 		...candidateFindings(record, inputs),
 		...sourceFindings(record, root),
+		...stripFindings(record.strip, root),
 		...unchangedFindings(record),
 		...CONTROLS.flatMap((c) => controlFindings(c, record.controls)),
 		...record.controls

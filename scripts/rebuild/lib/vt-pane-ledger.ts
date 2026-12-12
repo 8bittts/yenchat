@@ -1,17 +1,19 @@
 // The wiring ledger of the direct VT pane (`_docs/16-rebuild.md` → Direct VT
 // pane → Wiring ledger): one authored entry per requirement sentence of the
-// second and third Phase 4 checkboxes in `_docs/todos.md`, the real pane's
+// two pane items of the direct backend entry in `_docs/todos.md`, the real pane's
 // state for each pane capability the throwaway pane did not make work, and
 // which adapter operations the package provides. 95-vt-pane-ledger.ts turns
 // this into the VTP rows and the adapter coverage record; tests/217 checks
 // the rules offline.
 
+import { directBackendEntry } from "./direct-backend-plan";
+
 export const TODOS_FILE = "_docs/todos.md";
 export const VTP_ROWS = "rebuild/rows/vt-pane-wiring.jsonl";
 export const IDENTITY_SOURCE = "yen-vt/Sources/YenVT/Identity.swift";
 
-/** The two checkboxes whose sentences are requirements of this slice. */
-export const CHECKBOXES = [
+/** The two plan items whose sentences are requirements of this slice. */
+export const PLAN_ITEMS = [
 	"Build one real interactive pane using the pinned public library.",
 	"Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.",
 ];
@@ -41,7 +43,7 @@ export interface Requirement {
 
 export const REQUIREMENTS: Requirement[] = [
 	{
-		sentence: CHECKBOXES[0] as string,
+		sentence: PLAN_ITEMS[0] as string,
 		group: "pane",
 		state: "partial",
 		checks: [
@@ -116,7 +118,7 @@ export const REQUIREMENTS: Requirement[] = [
 		proving_run: "",
 	},
 	{
-		sentence: CHECKBOXES[1] as string,
+		sentence: PLAN_ITEMS[1] as string,
 		group: "pane",
 		state: "partial",
 		checks: ["ts:effectFindings", "ts:uncheckedResultFindings"],
@@ -727,27 +729,22 @@ export interface Finding {
 	problem: string;
 }
 
-/** Evidence lines under a checkbox cite the repository; requirements do not. */
+/** Evidence lines under a plan item cite the repository; requirements do not. */
 function isEvidence(line: string): boolean {
 	return /`rebuild\/|`yen-vt|16-rebuild\.md#/.test(line);
 }
 
-/** The guide links that end the third checkbox are not a sentence. */
+/** The guide links that end the wiring item are not a sentence. */
 function stripLinks(line: string): string {
 	return line.replace(/(\s*·?\s*\[[^\]]+\]\(https:[^)]+\))+\s*$/, "").trim();
 }
 
-/** The requirement sentences under one checkbox of `_docs/todos.md`. */
-export function requirementSentences(
-	todos: string,
-	checkbox: string,
-): string[] {
-	const lines = todos.split("\n");
-	const start = lines.findIndex(
-		(l) => l === `- [ ] ${checkbox}` || l === `- [x] ${checkbox}`,
-	);
+/** The requirement sentences under one item of the direct backend entry. */
+export function requirementSentences(todos: string, item: string): string[] {
+	const lines = directBackendEntry(todos).split("\n");
+	const start = lines.indexOf(`- ${item}`);
 	if (start < 0) return [];
-	const out = [checkbox];
+	const out = [item];
 	for (const line of lines.slice(start + 1)) {
 		if (!line.startsWith("  ")) break;
 		const text = stripLinks(line.trim());
@@ -773,7 +770,7 @@ export function coverageFindings(
 	for (const r of requirements.filter((r) => !sentences.includes(r.sentence)))
 		findings.push({
 			where: r.sentence.slice(0, 60),
-			problem: "row for a sentence the checkboxes do not hold",
+			problem: "row for a sentence the plan items do not hold",
 		});
 	return findings;
 }

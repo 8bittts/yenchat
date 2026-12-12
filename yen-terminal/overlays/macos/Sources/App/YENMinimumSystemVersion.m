@@ -1,3 +1,6 @@
+// What must happen before main: the macOS check, and in the app the removal of
+// an inherited session marker.
+//
 // Launch Services checks Info.plist. Direct execution enters through dyld instead.
 #import <Foundation/Foundation.h>
 #include <AvailabilityMacros.h>
@@ -15,3 +18,18 @@ static void requireSupportedMacOS(void) {
         }
     }
 }
+
+#ifndef YEN_HELPER
+// The engine starts every pane from this process's environment, which yen_init
+// reads, and runs a marked pane inside the session the marker names. Only
+// PersistentSessions.prepare marks a pane, in the pane's own variables, so a
+// marker the app was started with would put a pane with an explicit command into
+// a session that is not its own. The thumbnail helpers start no pane.
+void YENRemoveInheritedSessionMarkers(void);
+
+__attribute__((constructor))
+void YENRemoveInheritedSessionMarkers(void) {
+    unsetenv("YEN_PERSISTENT_SESSION");
+    unsetenv("YEN_PERSISTENT_SESSION_ZMX");
+}
+#endif

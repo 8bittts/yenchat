@@ -313,43 +313,13 @@ interface Reference {
 }
 
 export const ROLLBACK_WINDOW = {
-	status: "proposal: the operator confirms or changes it before Phase 6",
-	duration:
-		"at least 14 days after the rebuild release ships, and until every signal below has met its condition",
+	status: "decided: no observation window",
+	duration: "none; update everyone when the release is ready",
 	reason:
-		"YEN collects no desktop telemetry and its download route records nothing, so recovery rests on slow signals: issue reports arrive days after an update, Sparkle reaches most users within a few days of a release, and a session or crash regression shows only across sleep, wake and restart cycles. Two weeks covers two weekly use cycles and the long tail of updates, and the signal conditions keep a quiet but unused release from closing the window early.",
-	signals: [
-		{
-			name: "local crash records",
-			source:
-				"YEN and zmx crash records on the operator's Macs (.yencrash files and macOS .ips reports), read by scripts/manual/12-check-recent-crashes.sh",
-			needs:
-				"7 consecutive days of daily use with no new record for the new release",
-		},
-		{
-			name: "GitHub issues",
-			source:
-				"issues and discussions on the public repository that name the new release",
-			needs:
-				"14 days from release, with every report triaged and none open as a regression",
-		},
-		{
-			name: "update feed",
-			source:
-				"download_count of the DMG and delta assets on the release's GitHub Release, which Sparkle fetches; YEN itself records nothing",
-			needs:
-				"at least half the previous release's count at the same age, so enough installs have updated to surface a regression",
-		},
-		{
-			name: "the operator's own use",
-			source:
-				"daily sessions on the operator's Macs: persistent sessions, remote attach, and the upgrade from 1.313 with live sessions",
-			needs:
-				"7 days that include one sleep and wake cycle and one app restart with live sessions",
-		},
-	],
+		"The operator rejected a waiting period. Ship when the remaining acceptance is done. Keep the previous artifact so a bad release can be replaced. Halt conditions are ship blockers.",
+	signals: [],
 	holds:
-		"until the window ends: the TerminalRestorableState and QuickTerminalRestorableState versions stay, the previous signed artifact and its session clients stay downloadable, and the old app-generation pipeline is not retired",
+		"The previous signed artifact stays available so a bad release can be replaced. Restorable-state versions are not held for a window. The old pipeline is retired when the release is ready.",
 	halt_on:
 		"data loss, a failed reattach, permission drift, a crash record for the new release, or a missed acceptance budget",
 };
@@ -386,6 +356,7 @@ function counts(rows: Row[]): Record<string, number> {
 		inconclusive: 0,
 		measured: 0,
 		pending: 0,
+		waived: 0,
 	};
 	for (const row of rows)
 		out[String(row.status)] = (out[String(row.status)] ?? 0) + 1;

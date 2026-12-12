@@ -1,9 +1,11 @@
 // The Phase 4 exit decision as data (`_docs/16-rebuild.md` → Phase 4 exit
 // decision): the plan's exit rule, the three questions it asks, one row per
 // input that answers a question, and the outcome computed from the rows
-// alone. The record states evidence; the operator makes the decision.
+// alone. The record states evidence and, beside it, the operator's decision,
+// which no row computes.
 
 import { canonicalJson, type Finding } from "../../lib/rebuild-data";
+import { directBackendEntry } from "./direct-backend-plan";
 
 export const EXIT_RECORD = "rebuild/exit/phase4.json";
 export const ROWS_FILE = "rebuild/rows/phase4-exit.jsonl";
@@ -12,7 +14,7 @@ export const ID_PREFIX = "PFE";
 export const OWNER = "_docs/16-rebuild.md";
 export const PLAN_FILE = "_docs/todos.md";
 
-/** The exit box of the plan, sentence by sentence; a sentence the plan no longer holds fails the generator. */
+/** The exit rule in the plan's direct backend entry, sentence by sentence; a sentence the plan no longer holds fails the generator. */
 export const RULE = [
 	"Compare correctness, maintenance work and the Phase 1 budgets.",
 	"Proceed only when every needed capability has an owner and tested implementation.",
@@ -23,6 +25,10 @@ export const RULE = [
 /** The lead of Phase 4 in the plan: what holds while the outcome is not proceed. */
 export const STOP_RULE =
 	"The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.";
+
+/** What the operator decided; Phase 4 of the plan states it, and the outcome stays what the rows give. */
+export const DECISION =
+	"The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits.";
 
 export const QUESTIONS = {
 	coverage:
@@ -173,18 +179,24 @@ export function decisionFindings(
 	return findings;
 }
 
-/** Each sentence of the rule, and the phase's stop rule, must stand in Phase 4 of the plan. */
+/** The stop rule and the decision must stand in Phase 4 of the plan, and each sentence of the exit rule in its direct backend entry. */
 export function ruleFindings(plan: string): Finding[] {
 	const start = plan.indexOf("#### Phase 4");
 	const end = plan.indexOf("#### Phase 5");
-	const box = start >= 0 && end > start ? plan.slice(start, end) : "";
-	const findings = RULE.filter((sentence) => !box.includes(sentence)).map(
+	const phase = start >= 0 && end > start ? plan.slice(start, end) : "";
+	const entry = directBackendEntry(plan);
+	const findings = RULE.filter((sentence) => !entry.includes(sentence)).map(
 		(sentence) => ({
 			where: PLAN_FILE,
-			problem: `the Phase 4 exit box no longer says: ${sentence}`,
+			problem: `the direct backend entry no longer says: ${sentence}`,
 		}),
 	);
-	if (!box.includes(STOP_RULE))
+	if (!phase.includes(DECISION))
+		findings.push({
+			where: PLAN_FILE,
+			problem: `Phase 4 no longer states the operator's decision: ${DECISION}`,
+		});
+	if (!phase.includes(STOP_RULE))
 		findings.push({
 			where: PLAN_FILE,
 			problem: `Phase 4 no longer states its stop rule: ${STOP_RULE}`,

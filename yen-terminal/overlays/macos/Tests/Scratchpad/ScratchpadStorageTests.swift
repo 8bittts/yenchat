@@ -16,6 +16,10 @@ This is my YENpad. There are many like it, but this one is mine.
         #expect(ScratchpadStorage.starterText == expected)
     }
 
+    @Test func directoryNameIsTheRunningBundleIdentifier() {
+        #expect(ScratchpadStorage.directoryName == Bundle.main.bundleIdentifier)
+    }
+
     @Test func loadMissingFileReturnsStarterText() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

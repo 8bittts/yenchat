@@ -5,15 +5,15 @@
 	],
 	"apps": {
 		"candidate": {
-			"archive_sha256": "d5dcc73b8677df53d756a6dec1d1c32847dcd37e276e10212b8c5b91737e4d94",
+			"archive_sha256": "1f840020124c77073fd6f417d7640677d3cd7cc42e4b2763bdd64dc2a64432c3",
 			"codesign": "verified",
-			"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
-			"executable_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
-			"gatekeeper": "rejected",
-			"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
+			"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+			"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"gatekeeper": "accepted",
+			"manifest_sha256": "5d919ec5cc4ee5c7c32bd739a58163c0d5d0b80817ade623624e04018817d3ca",
 			"quarantine": 0,
-			"signature": "adhoc",
-			"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+			"signature": "other",
+			"tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -22,8 +22,8 @@
 		}
 	},
 	"boot": {
-		"kickstart": false,
-		"ready_seconds": 42,
+		"kickstart": true,
+		"ready_seconds": 122,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -31,24 +31,24 @@
 			"gui_session": "yes",
 			"locked": "no"
 		},
-		"start_exit": 0,
-		"start_seconds": 40
+		"start_exit": 1,
+		"start_seconds": 120
 	},
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 78,
-			"memory_free_percent": 64,
+			"disk_free_gib": 77,
+			"memory_free_percent": 60,
 			"pressure_level": 1
 		},
-		"stop_seconds": 24
+		"stop_seconds": 9
 	},
 	"commands": {
 		"app-boo-denied": {
 			"candidate": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.06,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "fb128a701f0acd06508778747d1391e9be70639052c57eebc77ef16acc147d17",
 					"sha256": "fb128a701f0acd06508778747d1391e9be70639052c57eebc77ef16acc147d17",
@@ -68,7 +68,7 @@
 			"release": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.07,
 				"stderr": {
 					"normalized_sha256": "fb128a701f0acd06508778747d1391e9be70639052c57eebc77ef16acc147d17",
 					"sha256": "fb128a701f0acd06508778747d1391e9be70639052c57eebc77ef16acc147d17",
@@ -110,7 +110,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.07,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -194,7 +194,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.12,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -216,7 +216,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -278,7 +278,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.02,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -300,7 +300,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.14,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -320,7 +320,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.05,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -342,7 +342,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -384,7 +384,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.02,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -404,7 +404,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -446,7 +446,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.02,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -510,7 +510,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.15,
+				"seconds": 0.22,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -530,7 +530,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.07,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -552,7 +552,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.05,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -636,7 +636,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.1,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -645,18 +645,18 @@
 					"text_omitted": null
 				},
 				"stdout": {
-					"normalized_sha256": "f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509",
-					"sha256": "f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509",
-					"size": 519,
-					"text": "Atom One Dark (resources)\nCatppuccin Latte (resources)\nCatppuccin Mocha (resources)\nCutePretzel (resources)\nDracula (resources)\nEverforest Dark Med (resources)\nGitHub Dark (resources)\nGitHub Light Default (resources)\nGruvbox Dark (resources)\nGruvbox Light (resources)\niTerm2 Solarized Dark (resources)\niTerm2 Solarized Light (resources)\nKanagawa Wave (resources)\nMonokai Pro (resources)\nNord (resources)\nRetro Terminal (resources)\nRose Pine (resources)\nRose Pine Dawn (resources)\nTokyoNight (resources)\nYEN (resources)\n",
-					"text_omitted": null
+					"normalized_sha256": "89c1b72a17c7446c2d7a7470eb36f2b5074907cdbdc1c986dfded97b5df00532",
+					"sha256": "89c1b72a17c7446c2d7a7470eb36f2b5074907cdbdc1c986dfded97b5df00532",
+					"size": 33548,
+					"text": null,
+					"text_omitted": "too-long"
 				},
 				"timed_out": false
 			},
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -678,7 +678,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.1,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -687,11 +687,11 @@
 					"text_omitted": null
 				},
 				"stdout": {
-					"normalized_sha256": "0ae84e00d09a4ad4887dc039aaf3c8d4432f1d5f575c7b498af9ee017720ee19",
-					"sha256": "0ae84e00d09a4ad4887dc039aaf3c8d4432f1d5f575c7b498af9ee017720ee19",
-					"size": 1838,
-					"text": "Atom One Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atom One Dark\nCatppuccin Latte (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Catppuccin Latte\nCatppuccin Mocha (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Catppuccin Mocha\nCutePretzel (resources) /Applications/YEN.app/Contents/Resources/yen/themes/CutePretzel\nDracula (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Dracula\nEverforest Dark Med (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Everforest Dark Med\nGitHub Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/GitHub Dark\nGitHub Light Default (resources) /Applications/YEN.app/Contents/Resources/yen/themes/GitHub Light Default\nGruvbox Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Gruvbox Dark\nGruvbox Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Gruvbox Light\niTerm2 Solarized Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/iTerm2 Solarized Dark\niTerm2 Solarized Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/iTerm2 Solarized Light\nKanagawa Wave (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Kanagawa Wave\nMonokai Pro (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Monokai Pro\nNord (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Nord\nRetro Terminal (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Retro Terminal\nRose Pine (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Rose Pine\nRose Pine Dawn (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Rose Pine Dawn\nTokyoNight (resources) /Applications/YEN.app/Contents/Resources/yen/themes/TokyoNight\nYEN (resources) /Applications/YEN.app/Contents/Resources/yen/themes/YEN\n",
-					"text_omitted": null
+					"normalized_sha256": "eacac1ce7eb2226afbb3a2847fbf5449b87a5fb609d70ca80ec6c7ef1167f86e",
+					"sha256": "eacac1ce7eb2226afbb3a2847fbf5449b87a5fb609d70ca80ec6c7ef1167f86e",
+					"size": 116936,
+					"text": null,
+					"text_omitted": "too-long"
 				},
 				"timed_out": false
 			},
@@ -762,7 +762,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -824,7 +824,7 @@
 			"release": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "2283d6253daffdee7ba4d0fa5c03010d79827750c4183ab6082cb743b1086df9",
 					"sha256": "2283d6253daffdee7ba4d0fa5c03010d79827750c4183ab6082cb743b1086df9",
@@ -888,7 +888,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -908,7 +908,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.08,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -930,7 +930,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.07,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -950,7 +950,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -972,7 +972,7 @@
 			"candidate": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "cb62e24636128bc8324bc3ec3e73919474afcc33ca9412295a2d82da9f62bee4",
 					"sha256": "cb62e24636128bc8324bc3ec3e73919474afcc33ca9412295a2d82da9f62bee4",
@@ -992,7 +992,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "cb62e24636128bc8324bc3ec3e73919474afcc33ca9412295a2d82da9f62bee4",
 					"sha256": "cb62e24636128bc8324bc3ec3e73919474afcc33ca9412295a2d82da9f62bee4",
@@ -1056,7 +1056,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1076,7 +1076,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1140,7 +1140,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.08,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1160,7 +1160,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1182,7 +1182,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 1.36,
+				"seconds": 1.55,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1202,7 +1202,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.85,
+				"seconds": 1.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1224,7 +1224,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.05,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1266,7 +1266,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.02,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1286,7 +1286,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.02,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1476,7 +1476,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.06,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1496,7 +1496,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.05,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1538,7 +1538,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1560,7 +1560,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.05,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1580,7 +1580,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1602,7 +1602,7 @@
 			"candidate": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.08,
+				"seconds": 0.1,
 				"stderr": {
 					"normalized_sha256": "0c7ba43960d2ccee207eb63cf881652193a72b7b7ad7ad529ddce28b43823508",
 					"sha256": "0c7ba43960d2ccee207eb63cf881652193a72b7b7ad7ad529ddce28b43823508",
@@ -1622,7 +1622,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.07,
+				"seconds": 0.09,
 				"stderr": {
 					"normalized_sha256": "0c7ba43960d2ccee207eb63cf881652193a72b7b7ad7ad529ddce28b43823508",
 					"sha256": "0c7ba43960d2ccee207eb63cf881652193a72b7b7ad7ad529ddce28b43823508",
@@ -1664,7 +1664,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.08,
+				"seconds": 0.09,
 				"stderr": {
 					"normalized_sha256": "467acfd32c93f26875720cb34fcd77deea79c13208c105b2db6b52ccbe939362",
 					"sha256": "467acfd32c93f26875720cb34fcd77deea79c13208c105b2db6b52ccbe939362",
@@ -1728,7 +1728,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1812,7 +1812,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1832,7 +1832,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1854,7 +1854,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1874,7 +1874,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.05,
+				"seconds": 0.07,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1896,7 +1896,7 @@
 			"candidate": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.08,
 				"stderr": {
 					"normalized_sha256": "33c7b8522bdd767008c70c0975a5c804ba14044452e7543f38c7f959719da25d",
 					"sha256": "33c7b8522bdd767008c70c0975a5c804ba14044452e7543f38c7f959719da25d",
@@ -1916,7 +1916,7 @@
 			"release": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "33c7b8522bdd767008c70c0975a5c804ba14044452e7543f38c7f959719da25d",
 					"sha256": "33c7b8522bdd767008c70c0975a5c804ba14044452e7543f38c7f959719da25d",
@@ -1958,7 +1958,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1980,7 +1980,7 @@
 			"candidate": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2000,7 +2000,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.04,
+				"seconds": 0.03,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2022,7 +2022,7 @@
 			"candidate": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "d6e1a4bd68cd54cf7be8c6a6a5c1f244eb0498ccb3c12e4d61e933087f4d9dfa",
 					"sha256": "d6e1a4bd68cd54cf7be8c6a6a5c1f244eb0498ccb3c12e4d61e933087f4d9dfa",
@@ -2042,7 +2042,7 @@
 			"release": {
 				"exit": 1,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "d6e1a4bd68cd54cf7be8c6a6a5c1f244eb0498ccb3c12e4d61e933087f4d9dfa",
 					"sha256": "d6e1a4bd68cd54cf7be8c6a6a5c1f244eb0498ccb3c12e4d61e933087f4d9dfa",
@@ -2084,7 +2084,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2106,7 +2106,7 @@
 			"candidate": {
 				"exit": 2,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.06,
 				"stderr": {
 					"normalized_sha256": "7b1223ad57235d08f1d28a1a7e05f252f8b2a02d28b1e254f62797575ad15d87",
 					"sha256": "7b1223ad57235d08f1d28a1a7e05f252f8b2a02d28b1e254f62797575ad15d87",
@@ -2148,7 +2148,7 @@
 			"candidate": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2168,7 +2168,7 @@
 			"release": {
 				"exit": 0,
 				"installer_seen": false,
-				"seconds": 0.03,
+				"seconds": 0.04,
 				"stderr": {
 					"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 					"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2231,60 +2231,331 @@
 	},
 	"differences": [
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
-			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"candidate": "89c1b72a17c7446c2d7a7470eb36f2b5074907cdbdc1c986dfded97b5df00532",
+			"candidate_only": [
+				"0x96f (resources)",
+				"12-bit Rainbow (resources)",
+				"13th Floor (resources)",
+				"1K Confetti (resources)",
+				"3024 Day (resources)",
+				"3024 Night (resources)",
+				"5150 Mode (resources)",
+				"Aardvark Blue (resources)",
+				"Aardvark Ink (resources)",
+				"Abandoned (resources)",
+				"Abernathy (resources)",
+				"Acid Lime (resources)",
+				"Adobe Moon (resources)",
+				"Adventure (resources)",
+				"Adventure Time (resources)",
+				"Adwaita (resources)",
+				"Adwaita Dark (resources)",
+				"After Hours (resources)",
+				"Afterglow (resources)",
+				"Afterimage (resources)",
+				"Agave Dusk (resources)",
+				"Agent Smith (resources)",
+				"Ainu Attus (Light) (resources)",
+				"Ainu Kaparamip (Dark) (resources)",
+				"Aizen Dark (resources)",
+				"Aizen Light (resources)",
+				"Aizome Kachi (Dark) (resources)",
+				"Aizome Kamenozoki (Light) (resources)",
+				"Alabaster (resources)",
+				"Alien Blood (resources)",
+				"All-Nighter (resources)",
+				"Alpine Milk (resources)",
+				"AlxPro Dark (resources)",
+				"AlxPro Light (resources)",
+				"Amber CRT Retro (resources)",
+				"Analog Heartbeat (resources)",
+				"Analog Heartbeat: Phosphor (resources)",
+				"Analyzed Dark (resources)",
+				"Analyzed Light (resources)",
+				"Andromeda (resources)",
+				"Apoc (resources)",
+				"Apple Classic (resources)",
+				"Apple Pie (resources)",
+				"Apple System Colors (resources)",
+				"Apple System Colors Light (resources)",
+				"Arabian Knights (resources)",
+				"Arcoiris (resources)",
+				"Ardoise (resources)",
+				"Argonaut (resources)",
+				"Arizona Monsoon (resources)",
+				"Arthur (resources)",
+				"Atelier Sulphurpool (resources)",
+				"Atlas Ragnarok (resources)",
+				"Atom (resources)",
+				"Atom Ant (resources)",
+				"Atom One Light (resources)",
+				"Aubade (resources)",
+				"Aura (resources)",
+				"Aura Dark (resources)",
+				"Aurora (resources)"
+			],
+			"cause": "engine-themes",
+			"field": "stdout",
+			"release": "f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509",
+			"release_only": [],
+			"subject": "command:app-list-themes"
+		},
+		{
+			"candidate": "eacac1ce7eb2226afbb3a2847fbf5449b87a5fb609d70ca80ec6c7ef1167f86e",
+			"candidate_only": [
+				"0x96f (resources) /Applications/YEN.app/Contents/Resources/yen/themes/0x96f",
+				"12-bit Rainbow (resources) /Applications/YEN.app/Contents/Resources/yen/themes/12-bit Rainbow",
+				"13th Floor (resources) /Applications/YEN.app/Contents/Resources/yen/themes/13th Floor",
+				"1K Confetti (resources) /Applications/YEN.app/Contents/Resources/yen/themes/1K Confetti",
+				"3024 Day (resources) /Applications/YEN.app/Contents/Resources/yen/themes/3024 Day",
+				"3024 Night (resources) /Applications/YEN.app/Contents/Resources/yen/themes/3024 Night",
+				"5150 Mode (resources) /Applications/YEN.app/Contents/Resources/yen/themes/5150 Mode",
+				"Aardvark Blue (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aardvark Blue",
+				"Aardvark Ink (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aardvark Ink",
+				"Abandoned (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Abandoned",
+				"Abernathy (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Abernathy",
+				"Acid Lime (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Acid Lime",
+				"Adobe Moon (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Adobe Moon",
+				"Adventure (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Adventure",
+				"Adventure Time (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Adventure Time",
+				"Adwaita (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Adwaita",
+				"Adwaita Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Adwaita Dark",
+				"After Hours (resources) /Applications/YEN.app/Contents/Resources/yen/themes/After Hours",
+				"Afterglow (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Afterglow",
+				"Afterimage (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Afterimage",
+				"Agave Dusk (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Agave Dusk",
+				"Agent Smith (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Agent Smith",
+				"Ainu Attus (Light) (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Ainu Attus (Light)",
+				"Ainu Kaparamip (Dark) (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Ainu Kaparamip (Dark)",
+				"Aizen Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aizen Dark",
+				"Aizen Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aizen Light",
+				"Aizome Kachi (Dark) (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aizome Kachi (Dark)",
+				"Aizome Kamenozoki (Light) (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aizome Kamenozoki (Light)",
+				"Alabaster (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Alabaster",
+				"Alien Blood (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Alien Blood",
+				"All-Nighter (resources) /Applications/YEN.app/Contents/Resources/yen/themes/All-Nighter",
+				"Alpine Milk (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Alpine Milk",
+				"AlxPro Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/AlxPro Dark",
+				"AlxPro Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/AlxPro Light",
+				"Amber CRT Retro (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Amber CRT Retro",
+				"Analog Heartbeat (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Analog Heartbeat",
+				"Analog Heartbeat: Phosphor (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Analog Heartbeat: Phosphor",
+				"Analyzed Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Analyzed Dark",
+				"Analyzed Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Analyzed Light",
+				"Andromeda (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Andromeda",
+				"Apoc (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Apoc",
+				"Apple Classic (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Apple Classic",
+				"Apple Pie (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Apple Pie",
+				"Apple System Colors (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Apple System Colors",
+				"Apple System Colors Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Apple System Colors Light",
+				"Arabian Knights (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Arabian Knights",
+				"Arcoiris (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Arcoiris",
+				"Ardoise (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Ardoise",
+				"Argonaut (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Argonaut",
+				"Arizona Monsoon (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Arizona Monsoon",
+				"Arthur (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Arthur",
+				"Atelier Sulphurpool (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atelier Sulphurpool",
+				"Atlas Ragnarok (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atlas Ragnarok",
+				"Atom (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atom",
+				"Atom Ant (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atom Ant",
+				"Atom One Light (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Atom One Light",
+				"Aubade (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aubade",
+				"Aura (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aura",
+				"Aura Dark (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aura Dark",
+				"Aurora (resources) /Applications/YEN.app/Contents/Resources/yen/themes/Aurora"
+			],
+			"cause": "engine-themes",
+			"field": "stdout",
+			"release": "0ae84e00d09a4ad4887dc039aaf3c8d4432f1d5f575c7b498af9ee017720ee19",
+			"release_only": [],
+			"subject": "command:app-list-themes-path"
+		},
+		{
+			"candidate": "0",
+			"cause": "engine-themes",
+			"field": "exit",
+			"release": "1",
+			"subject": "fixture:ghostty-theme:validate"
+		},
+		{
+			"candidate": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"candidate_only": [],
+			"cause": "engine-themes",
+			"field": "stdout",
+			"release": "a44df3ea55aabeb737e0b71d6589e1d339713edd25b19f6a7549d20491b975f0",
+			"release_only": [
+				"theme \"Adventure\" not found, tried path \"$HOME/.config/yen/themes/Adventure\"",
+				"theme \"Adventure\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Adventure\""
+			],
+			"subject": "fixture:ghostty-theme:validate"
+		},
+		{
+			"candidate": "c74dc77fd487ad82aa23c622e86af00fb44d72ae8cc8e0341bfbcc6c68e59768",
+			"candidate_only": [
+				"background = #040404",
+				"foreground = #feffff",
+				"selection-foreground = #ffffff",
+				"selection-background = #606060",
+				"palette = 0=#040404",
+				"palette = 1=#d84a33",
+				"palette = 2=#5da602",
+				"palette = 3=#eebb6e",
+				"palette = 4=#417ab3",
+				"palette = 5=#e5c499",
+				"palette = 6=#bdcfe5",
+				"palette = 7=#dbded8",
+				"palette = 8=#685656",
+				"palette = 9=#d76b42",
+				"palette = 10=#99b52c",
+				"palette = 11=#ffb670",
+				"palette = 12=#97d7ef",
+				"palette = 13=#aa7900",
+				"palette = 14=#bdcfe5",
+				"palette = 15=#e4d5c7",
+				"palette = 16=#000000",
+				"palette = 17=#00005f",
+				"palette = 18=#000087",
+				"palette = 19=#0000af",
+				"palette = 20=#0000d7",
+				"palette = 21=#0000ff",
+				"palette = 22=#005f00",
+				"palette = 23=#005f5f",
+				"palette = 24=#005f87",
+				"palette = 25=#005faf",
+				"palette = 26=#005fd7",
+				"palette = 27=#005fff",
+				"palette = 28=#008700",
+				"palette = 29=#00875f",
+				"palette = 30=#008787",
+				"palette = 31=#0087af",
+				"palette = 32=#0087d7",
+				"palette = 33=#0087ff",
+				"palette = 34=#00af00",
+				"palette = 35=#00af5f",
+				"palette = 36=#00af87",
+				"palette = 37=#00afaf",
+				"palette = 38=#00afd7",
+				"palette = 39=#00afff",
+				"palette = 40=#00d700",
+				"palette = 41=#00d75f",
+				"palette = 42=#00d787",
+				"palette = 43=#00d7af",
+				"palette = 44=#00d7d7",
+				"palette = 45=#00d7ff",
+				"palette = 46=#00ff00",
+				"palette = 47=#00ff5f",
+				"palette = 48=#00ff87",
+				"palette = 49=#00ffaf",
+				"palette = 50=#00ffd7",
+				"palette = 51=#00ffff",
+				"palette = 52=#5f0000",
+				"palette = 53=#5f005f",
+				"palette = 54=#5f0087",
+				"palette = 55=#5f00af"
+			],
+			"cause": "engine-themes",
+			"field": "stdout",
+			"release": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
+			"release_only": [],
+			"subject": "fixture:ghostty-theme:show"
+		},
+		{
+			"candidate": "CustomYENIconBuild,NSQuitAlwaysKeepsWindows,NSStatusItem VisibleCC Item-0,SUEnableAutomaticChecks,SUHasLaunchedBefore,com.yenchat.yen.dictationTranslateTargetLanguage,com.yenchat.yen.persistentSessions",
+			"cause": "first-launch-position",
+			"field": "pref_keys_after",
+			"release": "CustomYENIconBuild,NSQuitAlwaysKeepsWindows,NSStatusItem VisibleCC Item-0,NSWindowLastPosition,SUEnableAutomaticChecks,SUHasLaunchedBefore,com.yenchat.yen.dictationTranslateTargetLanguage,com.yenchat.yen.persistentSessions",
 			"subject": "launch:none"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
-			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"subject": "launch:wrong-type"
+			"candidate": "CustomYENIconBuild=c0575b5f408e,NSQuitAlwaysKeepsWindows=4355a46b19d3,NSStatusItem VisibleCC Item-0=9a271f2a916b,SUEnableAutomaticChecks=9a271f2a916b,SUHasLaunchedBefore=4355a46b19d3,com.yenchat.yen.dictationTranslateTargetLanguage=d074f62a8b4d,com.yenchat.yen.persistentSessions=9a271f2a916b",
+			"cause": "first-launch-position",
+			"field": "pref_values_after",
+			"release": "CustomYENIconBuild=c0575b5f408e,NSQuitAlwaysKeepsWindows=4355a46b19d3,NSStatusItem VisibleCC Item-0=9a271f2a916b,NSWindowLastPosition=41579b0abe2e,SUEnableAutomaticChecks=9a271f2a916b,SUHasLaunchedBefore=4355a46b19d3,com.yenchat.yen.dictationTranslateTargetLanguage=d074f62a8b4d,com.yenchat.yen.persistentSessions=9a271f2a916b",
+			"subject": "launch:none"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
+			"candidate": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.<r>,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
 			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"release": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:custom-theme"
+		},
+		{
+			"candidate": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+			"cause": "engine-themes",
+			"field": "config_after",
+			"release": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+			"subject": "launch:ghostty-theme"
+		},
+		{
+			"candidate": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
+			"field": "outside",
+			"release": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:renamed-theme"
+		},
+		{
+			"candidate": "3255ba8b3435966830c3172c095e3e33b6ac503cfe03c7265a2cb876a3efdc91",
+			"cause": "renamed-theme",
+			"field": "config_after",
+			"release": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+			"subject": "launch:renamed-theme"
+		},
+		{
+			"candidate": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.<r>,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
+			"field": "outside",
+			"release": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:nan-size"
+		},
+		{
+			"candidate": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
+			"field": "outside",
+			"release": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:bad-action"
+		},
+		{
+			"candidate": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
+			"field": "outside",
+			"release": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:bad-key-name"
+		},
+		{
+			"candidate": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
+			"field": "outside",
+			"release": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
 			"subject": "launch:no-equals"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
+			"candidate": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
 			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"release": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
 			"subject": "launch:nul-byte"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
+			"candidate": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.<r>,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
 			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"subject": "launch:long-line"
+			"release": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:empty"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
+			"candidate": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.<r>,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
 			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"release": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
 			"subject": "launch:leftover-temp"
 		},
 		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
+			"candidate": "DARWIN/T/yen-detect-501.env,DARWIN/T/yen-ide-detect-<n>-1.<r>,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"cause": "detect-file-left",
 			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"subject": "launch:include-missing"
-		},
-		{
-			"candidate": "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"cause": "detect-file-first-app",
-			"field": "outside",
-			"release": "HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
-			"subject": "launch:older-file-name"
+			"release": "DARWIN/T/yen-detect-501.env,HOME/.cache/yen/sentry/<uuid>.run.lock,HOME/.cache/yen/sentry/<uuid>.run/session.json",
+			"subject": "launch:prefs-older"
 		}
 	],
 	"evidence": "executed",
@@ -2295,7 +2566,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2357,7 +2628,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2381,7 +2652,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2401,7 +2672,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.08,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2423,7 +2694,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2443,7 +2714,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2467,7 +2738,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.1,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2487,7 +2758,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2509,7 +2780,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2529,7 +2800,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2639,7 +2910,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2658,6 +2929,92 @@
 				},
 				"validate": {
 					"exit": 1,
+					"installer_seen": false,
+					"seconds": 0.03,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"timed_out": false
+				}
+			},
+			"release": {
+				"show": {
+					"exit": 0,
+					"installer_seen": false,
+					"seconds": 0.05,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "c2fec8b71c5a407a6aecc851e94e332d61103f93ae4f0bcffef6fd8bfc613e56",
+						"sha256": "c2fec8b71c5a407a6aecc851e94e332d61103f93ae4f0bcffef6fd8bfc613e56",
+						"size": 104,
+						"text": "command = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				},
+				"validate": {
+					"exit": 1,
+					"installer_seen": false,
+					"seconds": 0.03,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"timed_out": false
+				}
+			}
+		},
+		"ghostty-theme": {
+			"candidate": {
+				"show": {
+					"exit": 0,
+					"installer_seen": false,
+					"seconds": 0.04,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "c74dc77fd487ad82aa23c622e86af00fb44d72ae8cc8e0341bfbcc6c68e59768",
+						"sha256": "c74dc77fd487ad82aa23c622e86af00fb44d72ae8cc8e0341bfbcc6c68e59768",
+						"size": 5793,
+						"text": "theme = Adventure\nbackground = #040404\nforeground = #feffff\nselection-foreground = #ffffff\nselection-background = #606060\npalette = 0=#040404\npalette = 1=#d84a33\npalette = 2=#5da602\npalette = 3=#eebb6e\npalette = 4=#417ab3\npalette = 5=#e5c499\npalette = 6=#bdcfe5\npalette = 7=#dbded8\npalette = 8=#685656\npalette = 9=#d76b42\npalette = 10=#99b52c\npalette = 11=#ffb670\npalette = 12=#97d7ef\npalette = 13=#aa7900\npalette = 14=#bdcfe5\npalette = 15=#e4d5c7\npalette = 16=#000000\npalette = 17=#00005f\npalette = 18=#000087\npalette = 19=#0000af\npalette = 20=#0000d7\npalette = 21=#0000ff\npalette = 22=#005f00\npalette = 23=#005f5f\npalette = 24=#005f87\npalette = 25=#005faf\npalette = 26=#005fd7\npalette = 27=#005fff\npalette = 28=#008700\npalette = 29=#00875f\npalette = 30=#008787\npalette = 31=#0087af\npalette = 32=#0087d7\npalette = 33=#0087ff\npalette = 34=#00af00\npalette = 35=#00af5f\npalette = 36=#00af87\npalette = 37=#00afaf\npalette = 38=#00afd7\npalette = 39=#00afff\npalette = 40=#00d700\npalette = 41=#00d75f\npalette = 42=#00d787\npalette = 43=#00d7af\npalette = 44=#00d7d7\npalette = 45=#00d7ff\npalette = 46=#00ff00\npalette = 47=#00ff5f\npalette = 48=#00ff87\npalette = 49=#00ffaf\npalette = 50=#00ffd7\npalette = 51=#00ffff\npalette = 52=#5f0000\npalette = 53=#5f005f\npalette = 54=#5f0087\npalette = 55=#5f00af\npalette = 56=#5f00d7\npalette = 57=#5f00ff\npalette = 58=#5f5f00\npalette = 59=#5f5f5f\npalette = 60=#5f5f87\npalette = 61=#5f5faf\npalette = 62=#5f5fd7\npalette = 63=#5f5fff\npalette = 64=#5f8700\npalette = 65=#5f875f\npalette = 66=#5f8787\npalette = 67=#5f87af\npalette = 68=#5f87d7\npalette = 69=#5f87ff\npalette = 70=#5faf00\npalette = 71=#5faf5f\npalette = 72=#5faf87\npalette = 73=#5fafaf\npalette = 74=#5fafd7\npalette = 75=#5fafff\npalette = 76=#5fd700\npalette = 77=#5fd75f\npalette = 78=#5fd787\npalette = 79=#5fd7af\npalette = 80=#5fd7d7\npalette = 81=#5fd7ff\npalette = 82=#5fff00\npalette = 83=#5fff5f\npalette = 84=#5fff87\npalette = 85=#5fffaf\npalette = 86=#5fffd7\npalette = 87=#5fffff\npalette = 88=#870000\npalette = 89=#87005f\npalette = 90=#870087\npalette = 91=#8700af\npalette = 92=#8700d7\npalette = 93=#8700ff\npalette = 94=#875f00\npalette = 95=#875f5f\npalette = 96=#875f87\npalette = 97=#875faf\npalette = 98=#875fd7\npalette = 99=#875fff\npalette = 100=#878700\npalette = 101=#87875f\npalette = 102=#878787\npalette = 103=#8787af\npalette = 104=#8787d7\npalette = 105=#8787ff\npalette = 106=#87af00\npalette = 107=#87af5f\npalette = 108=#87af87\npalette = 109=#87afaf\npalette = 110=#87afd7\npalette = 111=#87afff\npalette = 112=#87d700\npalette = 113=#87d75f\npalette = 114=#87d787\npalette = 115=#87d7af\npalette = 116=#87d7d7\npalette = 117=#87d7ff\npalette = 118=#87ff00\npalette = 119=#87ff5f\npalette = 120=#87ff87\npalette = 121=#87ffaf\npalette = 122=#87ffd7\npalette = 123=#87ffff\npalette = 124=#af0000\npalette = 125=#af005f\npalette = 126=#af0087\npalette = 127=#af00af\npalette = 128=#af00d7\npalette = 129=#af00ff\npalette = 130=#af5f00\npalette = 131=#af5f5f\npalette = 132=#af5f87\npalette = 133=#af5faf\npalette = 134=#af5fd7\npalette = 135=#af5fff\npalette = 136=#af8700\npalette = 137=#af875f\npalette = 138=#af8787\npalette = 139=#af87af\npalette = 140=#af87d7\npalette = 141=#af87ff\npalette = 142=#afaf00\npalette = 143=#afaf5f\npalette = 144=#afaf87\npalette = 145=#afafaf\npalette = 146=#afafd7\npalette = 147=#afafff\npalette = 148=#afd700\npalette = 149=#afd75f\npalette = 150=#afd787\npalette = 151=#afd7af\npalette = 152=#afd7d7\npalette = 153=#afd7ff\npalette = 154=#afff00\npalette = 155=#afff5f\npalette = 156=#afff87\npalette = 157=#afffaf\npalette = 158=#afffd7\npalette = 159=#afffff\npalette = 160=#d70000\npalette = 161=#d7005f\npalette = 162=#d70087\npalette = 163=#d700af\npalette = 164=#d700d7\npalette = 165=#d700ff\npalette = 166=#d75f00\npalette = 167=#d75f5f\npalette = 168=#d75f87\npalette = 169=#d75faf\npalette = 170=#d75fd7\npalette = 171=#d75fff\npalette = 172=#d78700\npalette = 173=#d7875f\npalette = 174=#d78787\npalette = 175=#d787af\npalette = 176=#d787d7\npalette = 177=#d787ff\npalette = 178=#d7af00\npalette = 179=#d7af5f\npalette = 180=#d7af87\npalette = 181=#d7afaf\npalette = 182=#d7afd7\npalette = 183=#d7afff\npalette = 184=#d7d700\npalette = 185=#d7d75f\npalette = 186=#d7d787\npalette = 187=#d7d7af\npalette = 188=#d7d7d7\npalette = 189=#d7d7ff\npalette = 190=#d7ff00\npalette = 191=#d7ff5f\npalette = 192=#d7ff87\npalette = 193=#d7ffaf\npalette = 194=#d7ffd7\npalette = 195=#d7ffff\npalette = 196=#ff0000\npalette = 197=#ff005f\npalette = 198=#ff0087\npalette = 199=#ff00af\npalette = 200=#ff00d7\npalette = 201=#ff00ff\npalette = 202=#ff5f00\npalette = 203=#ff5f5f\npalette = 204=#ff5f87\npalette = 205=#ff5faf\npalette = 206=#ff5fd7\npalette = 207=#ff5fff\npalette = 208=#ff8700\npalette = 209=#ff875f\npalette = 210=#ff8787\npalette = 211=#ff87af\npalette = 212=#ff87d7\npalette = 213=#ff87ff\npalette = 214=#ffaf00\npalette = 215=#ffaf5f\npalette = 216=#ffaf87\npalette = 217=#ffafaf\npalette = 218=#ffafd7\npalette = 219=#ffafff\npalette = 220=#ffd700\npalette = 221=#ffd75f\npalette = 222=#ffd787\npalette = 223=#ffd7af\npalette = 224=#ffd7d7\npalette = 225=#ffd7ff\npalette = 226=#ffff00\npalette = 227=#ffff5f\npalette = 228=#ffff87\npalette = 229=#ffffaf\npalette = 230=#ffffd7\npalette = 231=#ffffff\npalette = 232=#080808\npalette = 233=#121212\npalette = 234=#1c1c1c\npalette = 235=#262626\npalette = 236=#303030\npalette = 237=#3a3a3a\npalette = 238=#444444\npalette = 239=#4e4e4e\npalette = 240=#585858\npalette = 241=#626262\npalette = 242=#6c6c6c\npalette = 243=#767676\npalette = 244=#808080\npalette = 245=#8a8a8a\npalette = 246=#949494\npalette = 247=#9e9e9e\npalette = 248=#a8a8a8\npalette = 249=#b2b2b2\npalette = 250=#bcbcbc\npalette = 251=#c6c6c6\npalette = 252=#d0d0d0\npalette = 253=#dadada\npalette = 254=#e4e4e4\npalette = 255=#eeeeee\ncursor-color = #feffff\ncursor-text = #000000\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				},
+				"validate": {
+					"exit": 0,
 					"installer_seen": false,
 					"seconds": 0.04,
 					"stderr": {
@@ -2681,7 +3038,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.08,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2690,10 +3047,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "c2fec8b71c5a407a6aecc851e94e332d61103f93ae4f0bcffef6fd8bfc613e56",
-						"sha256": "c2fec8b71c5a407a6aecc851e94e332d61103f93ae4f0bcffef6fd8bfc613e56",
-						"size": 104,
-						"text": "command = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"normalized_sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
+						"sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
+						"size": 122,
+						"text": "theme = Adventure\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -2710,10 +3067,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-						"size": 0,
-						"text": "",
+						"normalized_sha256": "a44df3ea55aabeb737e0b71d6589e1d339713edd25b19f6a7549d20491b975f0",
+						"sha256": "64f1da1fa2c81982ac0f922b4886c27965a3ef9c0ea912fe27fb5c432f4e3745",
+						"size": 226,
+						"text": "theme \"Adventure\" not found, tried path \"$HOME/.config/yen/themes/Adventure\"\ntheme \"Adventure\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Adventure\"\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -2725,7 +3082,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2745,7 +3102,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.05,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2767,7 +3124,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2897,7 +3254,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2917,7 +3274,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3003,7 +3360,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3025,7 +3382,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3078,10 +3435,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
-						"sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
-						"size": 122,
-						"text": "theme = Adventure\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"normalized_sha256": "6b88f47709999c927ae392cd3aacb4e89ecaf1590c2c487ea4f1b958e8c4849f",
+						"sha256": "6b88f47709999c927ae392cd3aacb4e89ecaf1590c2c487ea4f1b958e8c4849f",
+						"size": 126,
+						"text": "theme = No Such Theme\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -3089,7 +3446,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3098,10 +3455,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "a44df3ea55aabeb737e0b71d6589e1d339713edd25b19f6a7549d20491b975f0",
-						"sha256": "8c2e4d0001d10785a1135031eefbc0b245e733b239a4236f0faaf0f8edeccc78",
-						"size": 228,
-						"text": "theme \"Adventure\" not found, tried path \"$HOME/.config/yen/themes/Adventure\"\ntheme \"Adventure\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Adventure\"\n",
+						"normalized_sha256": "97e419f6e593f4d972ebefecb5ec3f2747c04ea977d12e0a6c2ba0a3acdba62c",
+						"sha256": "7c90af6107ca547ce53fd9fc51c3e73f9a06e4ec380b3472fa4a05975f2ca7e0",
+						"size": 244,
+						"text": "theme \"No Such Theme\" not found, tried path \"$HOME/.config/yen/themes/No Such Theme\"\ntheme \"No Such Theme\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/No Such Theme\"\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -3120,10 +3477,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
-						"sha256": "2932a3bba16557cd8a142d2a249cbc6666af97ce82fac9bb4e60b78cd625ae10",
-						"size": 122,
-						"text": "theme = Adventure\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"normalized_sha256": "6b88f47709999c927ae392cd3aacb4e89ecaf1590c2c487ea4f1b958e8c4849f",
+						"sha256": "6b88f47709999c927ae392cd3aacb4e89ecaf1590c2c487ea4f1b958e8c4849f",
+						"size": 126,
+						"text": "theme = No Such Theme\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -3131,7 +3488,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3140,10 +3497,10 @@
 						"text_omitted": null
 					},
 					"stdout": {
-						"normalized_sha256": "a44df3ea55aabeb737e0b71d6589e1d339713edd25b19f6a7549d20491b975f0",
-						"sha256": "5e85699bf6762e7c4b8d3d0e137fe65764436bf08806e6ac02dff22e805a7299",
-						"size": 226,
-						"text": "theme \"Adventure\" not found, tried path \"$HOME/.config/yen/themes/Adventure\"\ntheme \"Adventure\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Adventure\"\n",
+						"normalized_sha256": "97e419f6e593f4d972ebefecb5ec3f2747c04ea977d12e0a6c2ba0a3acdba62c",
+						"sha256": "921f31cb3c2fc2189bad18be84364ec35428ed120d6d573c62626b2e373650f1",
+						"size": 242,
+						"text": "theme \"No Such Theme\" not found, tried path \"$HOME/.config/yen/themes/No Such Theme\"\ntheme \"No Such Theme\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/No Such Theme\"\n",
 						"text_omitted": null
 					},
 					"timed_out": false
@@ -3197,7 +3554,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3283,7 +3640,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3327,7 +3684,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3389,7 +3746,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3413,7 +3770,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3433,7 +3790,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3455,7 +3812,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3541,7 +3898,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3561,7 +3918,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3605,7 +3962,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.08,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3627,7 +3984,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3647,7 +4004,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.05,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3666,12 +4023,98 @@
 				}
 			}
 		},
+		"renamed-theme": {
+			"candidate": {
+				"show": {
+					"exit": 0,
+					"installer_seen": false,
+					"seconds": 0.05,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "f4b94871a33d8ec4e42de56a386a6262b48225b6302da8b8ae9e943dd54250b1",
+						"sha256": "f4b94871a33d8ec4e42de56a386a6262b48225b6302da8b8ae9e943dd54250b1",
+						"size": 139,
+						"text": "theme = Ghostty Default Style Dark\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				},
+				"validate": {
+					"exit": 1,
+					"installer_seen": false,
+					"seconds": 0.03,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "41ddd23b6e4795992df58693ea966e18d98677c28fd75980191be3e8b59e61a0",
+						"sha256": "26ce769e673fa364e84829a60c17aff5de6da59cc9a4c3e5ee408b365ef792bc",
+						"size": 296,
+						"text": "theme \"Ghostty Default Style Dark\" not found, tried path \"$HOME/.config/yen/themes/Ghostty Default Style Dark\"\ntheme \"Ghostty Default Style Dark\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Ghostty Default Style Dark\"\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				}
+			},
+			"release": {
+				"show": {
+					"exit": 0,
+					"installer_seen": false,
+					"seconds": 0.03,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "f4b94871a33d8ec4e42de56a386a6262b48225b6302da8b8ae9e943dd54250b1",
+						"sha256": "f4b94871a33d8ec4e42de56a386a6262b48225b6302da8b8ae9e943dd54250b1",
+						"size": 139,
+						"text": "theme = Ghostty Default Style Dark\ncommand = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = 500\nauto-update-channel = stable\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				},
+				"validate": {
+					"exit": 1,
+					"installer_seen": false,
+					"seconds": 0.03,
+					"stderr": {
+						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+						"size": 0,
+						"text": "",
+						"text_omitted": null
+					},
+					"stdout": {
+						"normalized_sha256": "41ddd23b6e4795992df58693ea966e18d98677c28fd75980191be3e8b59e61a0",
+						"sha256": "317a619bb154b01e4bddb2df6955a577a73577f3b48813294b3fcdf4f00c225b",
+						"size": 294,
+						"text": "theme \"Ghostty Default Style Dark\" not found, tried path \"$HOME/.config/yen/themes/Ghostty Default Style Dark\"\ntheme \"Ghostty Default Style Dark\" not found, tried path \"/Applications/YEN.app/Contents/Resources/yen/themes/Ghostty Default Style Dark\"\n",
+						"text_omitted": null
+					},
+					"timed_out": false
+				}
+			}
+		},
 		"unknown-key": {
 			"candidate": {
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3733,7 +4176,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3757,7 +4200,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.05,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3799,7 +4242,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3819,7 +4262,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.05,
+					"seconds": 0.04,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3843,7 +4286,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.12,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3885,7 +4328,7 @@
 				"show": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3905,7 +4348,7 @@
 				"validate": {
 					"exit": 0,
 					"installer_seen": false,
-					"seconds": 0.03,
+					"seconds": 0.05,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -3949,7 +4392,7 @@
 				"validate": {
 					"exit": 1,
 					"installer_seen": false,
-					"seconds": 0.04,
+					"seconds": 0.03,
 					"stderr": {
 						"normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 						"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -4011,7 +4454,7 @@
 			}
 		}
 	},
-	"fixtures_archive_sha256": "d57d525c0f60edc34ca64ab624cb7df95dc83e20235320a81fbd5ee5956120d4",
+	"fixtures_archive_sha256": "44b488f48a84c72d79ce3ff6bfd0c5b4b7bda994fbb987ac18a5037ea4da6d34",
 	"generator": "scripts/rebuild/98-guest-cli.ts --run",
 	"home_files": {
 		"candidate": [
@@ -4040,8 +4483,8 @@
 		]
 	},
 	"host_before": {
-		"disk_free_gib": 77,
-		"memory_free_percent": 71,
+		"disk_free_gib": 76,
+		"memory_free_percent": 65,
 		"pressure_level": 1
 	},
 	"id": "cli-reverse",
@@ -4143,6 +4586,7 @@
 					"other_changed": 10,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4240,9 +4684,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 6,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4342,9 +4788,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 118,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4442,9 +4889,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 13,
+					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4458,8 +4907,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -4487,6 +4936,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -4504,8 +4957,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -4554,9 +5007,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 21,
+					"other_changed": 51,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.<r>",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4568,8 +5023,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -4597,6 +5052,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -4614,8 +5073,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -4664,9 +5123,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 5,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4766,9 +5226,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 4,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4866,9 +5327,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 6,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -4882,8 +5344,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -4906,6 +5368,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -4923,8 +5389,114 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
+					}
+				},
+				"before": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+							"size": 115
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+							"size": 0
+						}
+					],
+					"label": "before",
+					"pref_keys": [
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+						"size": 115
+					}
+				},
+				"result": {
+					"alive_at_end": true,
+					"alive_seconds": 20,
+					"config_after": {
+						"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
+						"size": 12
+					},
+					"crash_new": 0,
+					"ended_by": "term",
+					"installer_new": 0,
+					"installer_running": 0,
+					"ips_new": 0,
+					"other_changed": 5,
+					"outcome": "lived",
+					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.<r>",
+						"HOME/.cache/yen/sentry/<uuid>.run.lock",
+						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
+					],
+					"pid_found": true
+				}
+			},
+			"release": {
+				"after": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
+							"size": 12
+						}
+					],
+					"label": "after",
+					"pref_keys": [
+						{
+							"key": "CustomYENIconBuild",
+							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
+						},
+						{
+							"key": "NSQuitAlwaysKeepsWindows",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "NSStatusItem VisibleCC Item-0",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "SUHasLaunchedBefore",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
+							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -4971,24 +5543,27 @@
 					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
 					"pid_found": true
 				}
-			},
-			"release": {
+			}
+		},
+		"ghostty-theme": {
+			"candidate": {
 				"after": {
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
-							"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
-							"size": 12
+							"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+							"size": 33
 						}
 					],
 					"label": "after",
@@ -5004,6 +5579,10 @@
 						{
 							"key": "NSStatusItem VisibleCC Item-0",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
 						},
 						{
 							"key": "SUEnableAutomaticChecks",
@@ -5023,8 +5602,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5036,8 +5615,8 @@
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
-							"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-							"size": 0
+							"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+							"size": 33
 						}
 					],
 					"label": "before",
@@ -5060,17 +5639,123 @@
 					"alive_at_end": true,
 					"alive_seconds": 20,
 					"config_after": {
-						"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
-						"size": 12
+						"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+						"size": 33
 					},
 					"crash_new": 0,
 					"ended_by": "term",
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 11,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"HOME/.cache/yen/sentry/<uuid>.run.lock",
+						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
+					],
+					"pid_found": true
+				}
+			},
+			"release": {
+				"after": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+							"size": 27
+						}
+					],
+					"label": "after",
+					"pref_keys": [
+						{
+							"key": "CustomYENIconBuild",
+							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
+						},
+						{
+							"key": "NSQuitAlwaysKeepsWindows",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "NSStatusItem VisibleCC Item-0",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "SUHasLaunchedBefore",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
+							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
+					}
+				},
+				"before": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+							"size": 115
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+							"size": 33
+						}
+					],
+					"label": "before",
+					"pref_keys": [
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+						"size": 115
+					}
+				},
+				"result": {
+					"alive_at_end": true,
+					"alive_seconds": 20,
+					"config_after": {
+						"sha256": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+						"size": 27
+					},
+					"crash_new": 0,
+					"ended_by": "term",
+					"installer_new": 0,
+					"installer_running": 0,
+					"ips_new": 0,
+					"other_changed": 5,
+					"outcome": "lived",
+					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5170,10 +5855,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 124,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5271,9 +5956,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5287,8 +5973,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5311,6 +5997,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5328,8 +6018,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5373,7 +6063,7 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 12,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
@@ -5387,8 +6077,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5411,6 +6101,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5428,8 +6122,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5473,7 +6167,7 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
@@ -5489,8 +6183,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5518,6 +6212,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5535,8 +6233,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5585,10 +6283,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 15,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.<r>",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5600,8 +6299,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5629,6 +6328,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5646,8 +6349,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5696,9 +6399,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 14,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5712,8 +6416,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5736,6 +6440,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5753,8 +6461,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5801,7 +6509,7 @@
 					"other_changed": 6,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5813,8 +6521,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5837,6 +6545,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5854,8 +6566,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5899,9 +6611,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -5915,8 +6628,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -5939,6 +6652,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -5956,8 +6673,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -5969,8 +6686,8 @@
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
-							"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
-							"size": 33
+							"sha256": "1da73bdf74b1c815c41b965c4cae99f7242dd291c148bc955dc8dd03dfc5c407",
+							"size": 37
 						}
 					],
 					"label": "before",
@@ -6001,9 +6718,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 49,
+					"other_changed": 12,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6015,8 +6733,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6039,6 +6757,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6056,8 +6778,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6069,8 +6791,8 @@
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
-							"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
-							"size": 33
+							"sha256": "1da73bdf74b1c815c41b965c4cae99f7242dd291c148bc955dc8dd03dfc5c407",
+							"size": 37
 						}
 					],
 					"label": "before",
@@ -6101,9 +6823,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 6,
+					"other_changed": 15,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6117,8 +6840,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6141,6 +6864,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6158,8 +6885,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6203,9 +6930,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 15,
+					"other_changed": 173,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.<r>",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6217,8 +6946,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6241,6 +6970,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6258,8 +6991,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6303,9 +7036,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 12,
+					"other_changed": 5,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6405,10 +7139,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 162,
+					"other_changed": 8,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6506,9 +7240,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 9,
+					"other_changed": 6,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6603,10 +7339,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 201,
+					"other_changed": 97,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6618,8 +7354,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6642,6 +7378,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6659,8 +7399,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6699,9 +7439,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 32,
+					"other_changed": 18,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6715,8 +7456,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6739,6 +7480,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6756,8 +7501,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6801,10 +7546,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 4,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6816,8 +7561,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -6840,6 +7585,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6857,8 +7606,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -6902,9 +7651,11 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 10,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -6918,8 +7669,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config",
@@ -6942,6 +7693,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -6959,8 +7714,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -7001,10 +7756,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 260,
+					"other_changed": 6,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7016,8 +7771,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config",
@@ -7040,6 +7795,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -7057,8 +7816,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -7099,9 +7858,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 9,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7201,9 +7961,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 5,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7301,9 +8062,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 12,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7317,8 +8079,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "786444747d7372419f48157db723c2e39f3a2c30675ed7cd0742e9a699d11f76",
-							"size": 553
+							"sha256": "848ed4a2cefff95a7d3af80fa320bf021b0342bdf02a4014ef0b359f8762cdf7",
+							"size": 631
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -7339,6 +8101,10 @@
 						{
 							"key": "NSStatusItem VisibleCC Item-0",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
 						},
 						{
 							"key": "SUEnableAutomaticChecks",
@@ -7382,143 +8148,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "786444747d7372419f48157db723c2e39f3a2c30675ed7cd0742e9a699d11f76",
-						"size": 553
-					}
-				},
-				"before": {
-					"files": [
-						{
-							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "aac7210a14c662797fa10bf6842a137227d4d1e11d683ac3d81ff86cc1bd2998",
-							"size": 279
-						}
-					],
-					"label": "before",
-					"pref_keys": [
-						{
-							"key": "SUEnableAutomaticChecks",
-							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-						},
-						{
-							"key": "YENCliParityUnknownKey",
-							"value_sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"
-						},
-						{
-							"key": "YENNotificationSoundGeneral",
-							"value_sha256": "0c06929cf16e8b3f9221245f1bc2103282ae187c43b40eac5ab786a39098a0dc"
-						},
-						{
-							"key": "YENNotificationVolume",
-							"value_sha256": "c36fdbcf57ed3348e59da37beebc5c3696b3e451b7ffe16f2ebb6c9b5ee5916b"
-						},
-						{
-							"key": "YENNotificationVolumeBuild",
-							"value_sha256": "06f474afd773d690f9223ca8b35ef500aa17f7569dc5a6248931c62ecb398ff7"
-						},
-						{
-							"key": "com.yenchat.yen.persistentSessions",
-							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-						}
-					],
-					"prefs_export": {
-						"sha256": "7381d1034c691a2f041f18e69fd6882e6d1a5defe33f020a618fde6b94f12ad2",
-						"size": 279
-					}
-				},
-				"result": {
-					"alive_at_end": true,
-					"alive_seconds": 20,
-					"config_after": {
-						"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
-						"size": 12
-					},
-					"crash_new": 0,
-					"ended_by": "term",
-					"installer_new": 0,
-					"installer_running": 0,
-					"ips_new": 0,
-					"other_changed": 39,
-					"outcome": "lived",
-					"outside": [
-						"HOME/.cache/yen/sentry/<uuid>.run.lock",
-						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
-					],
-					"pid_found": true
-				}
-			},
-			"release": {
-				"after": {
-					"files": [
-						{
-							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "786444747d7372419f48157db723c2e39f3a2c30675ed7cd0742e9a699d11f76",
-							"size": 553
-						},
-						{
-							"path": "Library/Application Support/com.yenchat.yen/config.yen",
-							"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
-							"size": 12
-						}
-					],
-					"label": "after",
-					"pref_keys": [
-						{
-							"key": "CustomYENIconBuild",
-							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
-						},
-						{
-							"key": "NSQuitAlwaysKeepsWindows",
-							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
-						},
-						{
-							"key": "NSStatusItem VisibleCC Item-0",
-							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-						},
-						{
-							"key": "SUEnableAutomaticChecks",
-							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-						},
-						{
-							"key": "SUHasLaunchedBefore",
-							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
-						},
-						{
-							"key": "YENCliParityUnknownKey",
-							"value_sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"
-						},
-						{
-							"key": "YENNotificationSoundBuild",
-							"value_sha256": "fcf33dfbe13c2354bf0e1b063f9fb422747a46cee00b7420bceff2b81457b345"
-						},
-						{
-							"key": "YENNotificationSoundGeneral",
-							"value_sha256": "fcf33dfbe13c2354bf0e1b063f9fb422747a46cee00b7420bceff2b81457b345"
-						},
-						{
-							"key": "YENNotificationVolumeBuild",
-							"value_sha256": "06f474afd773d690f9223ca8b35ef500aa17f7569dc5a6248931c62ecb398ff7"
-						},
-						{
-							"key": "YENNotificationVolumeGeneral",
-							"value_sha256": "7834f966c4449306ab497b63bd59331d6e72200fe5963f9d863e7d672c92b7f6"
-						},
-						{
-							"key": "YENNotificationVolumeUsage",
-							"value_sha256": "7834f966c4449306ab497b63bd59331d6e72200fe5963f9d863e7d672c92b7f6"
-						},
-						{
-							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
-							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
-						},
-						{
-							"key": "com.yenchat.yen.persistentSessions",
-							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-						}
-					],
-					"prefs_export": {
-						"sha256": "786444747d7372419f48157db723c2e39f3a2c30675ed7cd0742e9a699d11f76",
-						"size": 553
+						"sha256": "848ed4a2cefff95a7d3af80fa320bf021b0342bdf02a4014ef0b359f8762cdf7",
+						"size": 631
 					}
 				},
 				"before": {
@@ -7576,6 +8207,361 @@
 					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.<r>",
+						"HOME/.cache/yen/sentry/<uuid>.run.lock",
+						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
+					],
+					"pid_found": true
+				}
+			},
+			"release": {
+				"after": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "2aa8505ff3c823d59a6929226910e64f4deba070da5621d05e5d827de93e3c4d",
+							"size": 631
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
+							"size": 12
+						}
+					],
+					"label": "after",
+					"pref_keys": [
+						{
+							"key": "CustomYENIconBuild",
+							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
+						},
+						{
+							"key": "NSQuitAlwaysKeepsWindows",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "NSStatusItem VisibleCC Item-0",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "SUHasLaunchedBefore",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "YENCliParityUnknownKey",
+							"value_sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"
+						},
+						{
+							"key": "YENNotificationSoundBuild",
+							"value_sha256": "fcf33dfbe13c2354bf0e1b063f9fb422747a46cee00b7420bceff2b81457b345"
+						},
+						{
+							"key": "YENNotificationSoundGeneral",
+							"value_sha256": "fcf33dfbe13c2354bf0e1b063f9fb422747a46cee00b7420bceff2b81457b345"
+						},
+						{
+							"key": "YENNotificationVolumeBuild",
+							"value_sha256": "06f474afd773d690f9223ca8b35ef500aa17f7569dc5a6248931c62ecb398ff7"
+						},
+						{
+							"key": "YENNotificationVolumeGeneral",
+							"value_sha256": "7834f966c4449306ab497b63bd59331d6e72200fe5963f9d863e7d672c92b7f6"
+						},
+						{
+							"key": "YENNotificationVolumeUsage",
+							"value_sha256": "7834f966c4449306ab497b63bd59331d6e72200fe5963f9d863e7d672c92b7f6"
+						},
+						{
+							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
+							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "2aa8505ff3c823d59a6929226910e64f4deba070da5621d05e5d827de93e3c4d",
+						"size": 631
+					}
+				},
+				"before": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "aac7210a14c662797fa10bf6842a137227d4d1e11d683ac3d81ff86cc1bd2998",
+							"size": 279
+						}
+					],
+					"label": "before",
+					"pref_keys": [
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "YENCliParityUnknownKey",
+							"value_sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"
+						},
+						{
+							"key": "YENNotificationSoundGeneral",
+							"value_sha256": "0c06929cf16e8b3f9221245f1bc2103282ae187c43b40eac5ab786a39098a0dc"
+						},
+						{
+							"key": "YENNotificationVolume",
+							"value_sha256": "c36fdbcf57ed3348e59da37beebc5c3696b3e451b7ffe16f2ebb6c9b5ee5916b"
+						},
+						{
+							"key": "YENNotificationVolumeBuild",
+							"value_sha256": "06f474afd773d690f9223ca8b35ef500aa17f7569dc5a6248931c62ecb398ff7"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "7381d1034c691a2f041f18e69fd6882e6d1a5defe33f020a618fde6b94f12ad2",
+						"size": 279
+					}
+				},
+				"result": {
+					"alive_at_end": true,
+					"alive_seconds": 20,
+					"config_after": {
+						"sha256": "49049b52247a50789d228873aa17afdc3a5aa3ef59be287e4c4671063de14b65",
+						"size": 12
+					},
+					"crash_new": 0,
+					"ended_by": "term",
+					"installer_new": 0,
+					"installer_running": 0,
+					"ips_new": 0,
+					"other_changed": 4,
+					"outcome": "lived",
+					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"HOME/.cache/yen/sentry/<uuid>.run.lock",
+						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
+					],
+					"pid_found": true
+				}
+			}
+		},
+		"renamed-theme": {
+			"candidate": {
+				"after": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "3255ba8b3435966830c3172c095e3e33b6ac503cfe03c7265a2cb876a3efdc91",
+							"size": 46
+						}
+					],
+					"label": "after",
+					"pref_keys": [
+						{
+							"key": "CustomYENIconBuild",
+							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
+						},
+						{
+							"key": "NSQuitAlwaysKeepsWindows",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "NSStatusItem VisibleCC Item-0",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "SUHasLaunchedBefore",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
+							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
+					}
+				},
+				"before": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+							"size": 115
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "ced0fa8caab1d48932548d6981483df718887695c61c81efce808095f93c4dcf",
+							"size": 50
+						}
+					],
+					"label": "before",
+					"pref_keys": [
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+						"size": 115
+					}
+				},
+				"result": {
+					"alive_at_end": true,
+					"alive_seconds": 20,
+					"config_after": {
+						"sha256": "3255ba8b3435966830c3172c095e3e33b6ac503cfe03c7265a2cb876a3efdc91",
+						"size": 46
+					},
+					"crash_new": 0,
+					"ended_by": "term",
+					"installer_new": 0,
+					"installer_running": 0,
+					"ips_new": 0,
+					"other_changed": 21,
+					"outcome": "lived",
+					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"HOME/.cache/yen/sentry/<uuid>.run.lock",
+						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
+					],
+					"pid_found": true
+				}
+			},
+			"release": {
+				"after": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+							"size": 27
+						}
+					],
+					"label": "after",
+					"pref_keys": [
+						{
+							"key": "CustomYENIconBuild",
+							"value_sha256": "c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
+						},
+						{
+							"key": "NSQuitAlwaysKeepsWindows",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "NSStatusItem VisibleCC Item-0",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "SUHasLaunchedBefore",
+							"value_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+						},
+						{
+							"key": "com.yenchat.yen.dictationTranslateTargetLanguage",
+							"value_sha256": "d074f62a8b4d7a669344711d7bdb3d74375899032b5686a8939b2af586238182"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
+					}
+				},
+				"before": {
+					"files": [
+						{
+							"path": "Library/Preferences/com.yenchat.yen.plist",
+							"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+							"size": 115
+						},
+						{
+							"path": "Library/Application Support/com.yenchat.yen/config.yen",
+							"sha256": "ced0fa8caab1d48932548d6981483df718887695c61c81efce808095f93c4dcf",
+							"size": 50
+						}
+					],
+					"label": "before",
+					"pref_keys": [
+						{
+							"key": "SUEnableAutomaticChecks",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						},
+						{
+							"key": "com.yenchat.yen.persistentSessions",
+							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+						}
+					],
+					"prefs_export": {
+						"sha256": "bde4a4e2bb2ef5c176fb899c822e9a389663f68c32d86edc1744a668a24833fb",
+						"size": 115
+					}
+				},
+				"result": {
+					"alive_at_end": true,
+					"alive_seconds": 20,
+					"config_after": {
+						"sha256": "555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+						"size": 27
+					},
+					"crash_new": 0,
+					"ended_by": "term",
+					"installer_new": 0,
+					"installer_running": 0,
+					"ips_new": 0,
+					"other_changed": 14,
+					"outcome": "lived",
+					"outside": [
+						"DARWIN/T/yen-detect-501.env",
+						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7675,9 +8661,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 71,
+					"other_changed": 47,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7775,9 +8762,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 3,
+					"other_changed": 4,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7791,8 +8779,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -7815,6 +8803,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -7832,8 +8824,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -7877,9 +8869,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 203,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7891,8 +8884,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -7915,6 +8908,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -7932,8 +8929,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -7977,9 +8974,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 7,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -7993,8 +8991,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -8017,6 +9015,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -8034,8 +9036,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -8079,9 +9081,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 142,
+					"other_changed": 48,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -8093,8 +9096,8 @@
 					"files": [
 						{
 							"path": "Library/Preferences/com.yenchat.yen.plist",
-							"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-							"size": 302
+							"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+							"size": 395
 						},
 						{
 							"path": "Library/Application Support/com.yenchat.yen/config.yen",
@@ -8117,6 +9120,10 @@
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
 						{
+							"key": "NSWindowLastPosition",
+							"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
+						},
+						{
 							"key": "SUEnableAutomaticChecks",
 							"value_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
 						},
@@ -8134,8 +9141,8 @@
 						}
 					],
 					"prefs_export": {
-						"sha256": "e6d819db560e7106d0e7525542777507dd1efc203f0ffea0d22b176af3e8cf5d",
-						"size": 302
+						"sha256": "2eef71844c41e66ce10cee859f8f21204ff59059cb7fa71e2f8a547c479a2a06",
+						"size": 395
 					}
 				},
 				"before": {
@@ -8179,9 +9186,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 10,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -8281,10 +9289,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 23,
+					"other_changed": 113,
 					"outcome": "lived",
 					"outside": [
-						"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -8382,9 +9390,10 @@
 					"installer_new": 0,
 					"installer_running": 0,
 					"ips_new": 0,
-					"other_changed": 2,
+					"other_changed": 8,
 					"outcome": "lived",
 					"outside": [
+						"DARWIN/T/yen-detect-501.env",
 						"HOME/.cache/yen/sentry/<uuid>.run.lock",
 						"HOME/.cache/yen/sentry/<uuid>.run/session.json"
 					],
@@ -8393,7 +9402,7 @@
 			}
 		}
 	},
-	"plan_sha256": "4290bef494e10f946781be380addda556aae6f28354252f178f71185cde7b9ac",
+	"plan_sha256": "9855d046606e41707ef9e8c69521565be6ed44f87e6f50a3aaf40464646c600d",
 	"steps": [
 		{
 			"markers": {},
@@ -8414,7 +9423,7 @@
 				"marker": "sv-tools"
 			},
 			"name": "sv-tools",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8427,7 +9436,7 @@
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 32
+			"seconds": 15
 		},
 		{
 			"markers": {
@@ -8436,7 +9445,7 @@
 				"marker": "sv-stage-release"
 			},
 			"name": "sv-stage-release",
-			"seconds": 2
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -8445,11 +9454,11 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "c03b9b8",
-				"executable_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
-				"gatekeeper": "rejected",
+				"commit": "ec610d4",
+				"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"gatekeeper": "accepted",
 				"marker": "sv-stage-candidate",
-				"signature": "adhoc",
+				"signature": "other",
 				"version": "1.313"
 			},
 			"name": "sv-stage-candidate",
@@ -8469,7 +9478,7 @@
 		{
 			"markers": {
 				"fx_archive": "verified",
-				"fx_files_checked": "21",
+				"fx_files_checked": "23",
 				"marker": "cli-fixtures"
 			},
 			"name": "cli-fixtures",
@@ -8481,13 +9490,13 @@
 				"zshrc_lines": "1"
 			},
 			"name": "cli-home",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"installed_exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+				"installed_exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 				"marker": "sv-replace-candidate",
 				"version": "1.313"
 			},
@@ -8499,14 +9508,14 @@
 				"marker": "cli-commands-candidate"
 			},
 			"name": "cli-commands-candidate",
-			"seconds": 7
+			"seconds": 8
 		},
 		{
 			"markers": {
 				"marker": "cli-config-candidate"
 			},
 			"name": "cli-config-candidate",
-			"seconds": 4
+			"seconds": 5
 		},
 		{
 			"markers": {
@@ -8535,7 +9544,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-none",
-				"new_files": "206",
+				"new_files": "102",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -8563,7 +9572,7 @@
 				"marker": "sv-state-c-valid-b"
 			},
 			"name": "sv-state-c-valid-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8577,7 +9586,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-valid",
-				"new_files": "145",
+				"new_files": "52",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -8605,7 +9614,7 @@
 				"marker": "sv-state-c-custom-theme-b"
 			},
 			"name": "sv-state-c-custom-theme-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8619,13 +9628,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-custom-theme",
-				"new_files": "24",
+				"new_files": "56",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-custom-theme",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -8640,7 +9649,7 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-candidate-missing-theme",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -8661,19 +9670,103 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-missing-theme",
-				"new_files": "53",
+				"new_files": "17",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-missing-theme",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
 				"marker": "sv-state-c-missing-theme-a"
 			},
 			"name": "sv-state-c-missing-theme-a",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "cli-prepare-candidate-ghostty-theme",
+				"pref_keys": "2"
+			},
+			"name": "cli-prepare-candidate-ghostty-theme",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "sv-state-c-ghostty-theme-b"
+			},
+			"name": "sv-state-c-ghostty-theme-b",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"config_after": "33|cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"installer_running": "0",
+				"ips_new": "0",
+				"marker": "cli-launch-candidate-ghostty-theme",
+				"new_files": "15",
+				"open_exit": "0",
+				"pid_found": "yes",
+				"yen_after": "0"
+			},
+			"name": "cli-launch-candidate-ghostty-theme",
+			"seconds": 27
+		},
+		{
+			"markers": {
+				"marker": "sv-state-c-ghostty-theme-a"
+			},
+			"name": "sv-state-c-ghostty-theme-a",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "cli-prepare-candidate-renamed-theme",
+				"pref_keys": "2"
+			},
+			"name": "cli-prepare-candidate-renamed-theme",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"marker": "sv-state-c-renamed-theme-b"
+			},
+			"name": "sv-state-c-renamed-theme-b",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"config_after": "46|3255ba8b3435966830c3172c095e3e33b6ac503cfe03c7265a2cb876a3efdc91",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"installer_running": "0",
+				"ips_new": "0",
+				"marker": "cli-launch-candidate-renamed-theme",
+				"new_files": "26",
+				"open_exit": "0",
+				"pid_found": "yes",
+				"yen_after": "0"
+			},
+			"name": "cli-launch-candidate-renamed-theme",
+			"seconds": 27
+		},
+		{
+			"markers": {
+				"marker": "sv-state-c-renamed-theme-a"
+			},
+			"name": "sv-state-c-renamed-theme-a",
 			"seconds": 1
 		},
 		{
@@ -8689,7 +9782,7 @@
 				"marker": "sv-state-c-unknown-key-b"
 			},
 			"name": "sv-state-c-unknown-key-b",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -8703,13 +9796,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-unknown-key",
-				"new_files": "75",
+				"new_files": "52",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-unknown-key",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -8724,7 +9817,7 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-candidate-wrong-type",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8745,13 +9838,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-wrong-type",
-				"new_files": "28",
+				"new_files": "118",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-wrong-type",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -8787,13 +9880,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-nan-size",
-				"new_files": "19",
+				"new_files": "179",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-nan-size",
-			"seconds": 28
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -8808,14 +9901,14 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-candidate-bad-action",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"marker": "sv-state-c-bad-action-b"
 			},
 			"name": "sv-state-c-bad-action-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8829,7 +9922,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-bad-action",
-				"new_files": "14",
+				"new_files": "15",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -8857,7 +9950,7 @@
 				"marker": "sv-state-c-bad-key-name-b"
 			},
 			"name": "sv-state-c-bad-key-name-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -8871,13 +9964,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-bad-key-name",
-				"new_files": "122",
+				"new_files": "12",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-bad-key-name",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -8913,13 +10006,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-no-equals",
-				"new_files": "167",
+				"new_files": "13",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-no-equals",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -8955,7 +10048,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-invalid-utf8",
-				"new_files": "15",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -8997,7 +10090,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-nul-byte",
-				"new_files": "9",
+				"new_files": "12",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9045,7 +10138,7 @@
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-long-line",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9060,7 +10153,7 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-candidate-cut-line",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9081,13 +10174,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-cut-line",
-				"new_files": "8",
+				"new_files": "12",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-cut-line",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9123,13 +10216,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-empty",
-				"new_files": "8",
+				"new_files": "11",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-empty",
-			"seconds": 42
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9165,13 +10258,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-leftover-temp",
-				"new_files": "6",
+				"new_files": "20",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-leftover-temp",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -9207,13 +10300,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-include-missing",
-				"new_files": "7",
+				"new_files": "129",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-include-missing",
-			"seconds": 77
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -9235,7 +10328,7 @@
 				"marker": "sv-state-c-unreadable-b"
 			},
 			"name": "sv-state-c-unreadable-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9249,13 +10342,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-unreadable",
-				"new_files": "5",
+				"new_files": "207",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-unreadable",
-			"seconds": 256
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -9291,13 +10384,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-older-keys",
-				"new_files": "6",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-older-keys",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9333,13 +10426,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-older-file-name",
-				"new_files": "264",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-candidate-older-file-name",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9354,14 +10447,14 @@
 				"pref_keys": "6"
 			},
 			"name": "cli-prepare-candidate-prefs-older",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"marker": "sv-state-c-prefs-older-b"
 			},
 			"name": "sv-state-c-prefs-older-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9375,7 +10468,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-candidate-prefs-older",
-				"new_files": "43",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9406,14 +10499,14 @@
 				"marker": "cli-commands-release"
 			},
 			"name": "cli-commands-release",
-			"seconds": 6
+			"seconds": 7
 		},
 		{
 			"markers": {
 				"marker": "cli-config-release"
 			},
 			"name": "cli-config-release",
-			"seconds": 4
+			"seconds": 5
 		},
 		{
 			"markers": {
@@ -9442,13 +10535,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-none",
-				"new_files": "36",
+				"new_files": "23",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-none",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -9484,13 +10577,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-valid",
-				"new_files": "5",
+				"new_files": "14",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-valid",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
@@ -9512,7 +10605,7 @@
 				"marker": "sv-state-r-custom-theme-b"
 			},
 			"name": "sv-state-r-custom-theme-b",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -9526,7 +10619,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-custom-theme",
-				"new_files": "5",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9568,19 +10661,103 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-missing-theme",
-				"new_files": "10",
+				"new_files": "20",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-missing-theme",
-			"seconds": 26
+			"seconds": 27
 		},
 		{
 			"markers": {
 				"marker": "sv-state-r-missing-theme-a"
 			},
 			"name": "sv-state-r-missing-theme-a",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "cli-prepare-release-ghostty-theme",
+				"pref_keys": "2"
+			},
+			"name": "cli-prepare-release-ghostty-theme",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"marker": "sv-state-r-ghostty-theme-b"
+			},
+			"name": "sv-state-r-ghostty-theme-b",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"config_after": "27|555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"installer_running": "0",
+				"ips_new": "0",
+				"marker": "cli-launch-release-ghostty-theme",
+				"new_files": "10",
+				"open_exit": "0",
+				"pid_found": "yes",
+				"yen_after": "0"
+			},
+			"name": "cli-launch-release-ghostty-theme",
+			"seconds": 27
+		},
+		{
+			"markers": {
+				"marker": "sv-state-r-ghostty-theme-a"
+			},
+			"name": "sv-state-r-ghostty-theme-a",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "cli-prepare-release-renamed-theme",
+				"pref_keys": "2"
+			},
+			"name": "cli-prepare-release-renamed-theme",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"marker": "sv-state-r-renamed-theme-b"
+			},
+			"name": "sv-state-r-renamed-theme-b",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"config_after": "27|555f4b84ccc4fcdb65ea924ab962ede34f71704838391e46ed9d89542f993d30",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"installer_running": "0",
+				"ips_new": "0",
+				"marker": "cli-launch-release-renamed-theme",
+				"new_files": "20",
+				"open_exit": "0",
+				"pid_found": "yes",
+				"yen_after": "0"
+			},
+			"name": "cli-launch-release-renamed-theme",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"marker": "sv-state-r-renamed-theme-a"
+			},
+			"name": "sv-state-r-renamed-theme-a",
 			"seconds": 1
 		},
 		{
@@ -9610,7 +10787,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-unknown-key",
-				"new_files": "7",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9631,7 +10808,7 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-release-wrong-type",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9652,7 +10829,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-wrong-type",
-				"new_files": "6",
+				"new_files": "13",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9694,13 +10871,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-nan-size",
-				"new_files": "16",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-nan-size",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9722,7 +10899,7 @@
 				"marker": "sv-state-r-bad-action-b"
 			},
 			"name": "sv-state-r-bad-action-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9736,13 +10913,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-bad-action",
-				"new_files": "6",
+				"new_files": "12",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-bad-action",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9778,7 +10955,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-bad-key-name",
-				"new_files": "17",
+				"new_files": "10",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9806,7 +10983,7 @@
 				"marker": "sv-state-r-no-equals-b"
 			},
 			"name": "sv-state-r-no-equals-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9820,7 +10997,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-no-equals",
-				"new_files": "13",
+				"new_files": "12",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9841,14 +11018,14 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-release-invalid-utf8",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"marker": "sv-state-r-invalid-utf8-b"
 			},
 			"name": "sv-state-r-invalid-utf8-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9862,7 +11039,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-invalid-utf8",
-				"new_files": "5",
+				"new_files": "7",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -9890,7 +11067,7 @@
 				"marker": "sv-state-r-nul-byte-b"
 			},
 			"name": "sv-state-r-nul-byte-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9904,13 +11081,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-nul-byte",
-				"new_files": "6",
+				"new_files": "16",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-nul-byte",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9925,14 +11102,14 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-release-long-line",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"marker": "sv-state-r-long-line-b"
 			},
 			"name": "sv-state-r-long-line-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -9946,13 +11123,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-long-line",
-				"new_files": "6",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-long-line",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -9988,7 +11165,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-cut-line",
-				"new_files": "6",
+				"new_files": "11",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -10009,14 +11186,14 @@
 				"pref_keys": "2"
 			},
 			"name": "cli-prepare-release-empty",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"marker": "sv-state-r-empty-b"
 			},
 			"name": "sv-state-r-empty-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -10030,13 +11207,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-empty",
-				"new_files": "6",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-empty",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -10072,7 +11249,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-leftover-temp",
-				"new_files": "5",
+				"new_files": "18",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -10114,7 +11291,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-include-missing",
-				"new_files": "6",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -10142,7 +11319,7 @@
 				"marker": "sv-state-r-unreadable-b"
 			},
 			"name": "sv-state-r-unreadable-b",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -10156,7 +11333,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-unreadable",
-				"new_files": "5",
+				"new_files": "11",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -10198,7 +11375,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-older-keys",
-				"new_files": "6",
+				"new_files": "17",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
@@ -10240,13 +11417,13 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-older-file-name",
-				"new_files": "12",
+				"new_files": "11",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"
 			},
 			"name": "cli-launch-release-older-file-name",
-			"seconds": 27
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -10261,14 +11438,14 @@
 				"pref_keys": "6"
 			},
 			"name": "cli-prepare-release-prefs-older",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"marker": "sv-state-r-prefs-older-b"
 			},
 			"name": "sv-state-r-prefs-older-b",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -10282,7 +11459,7 @@
 				"installer_running": "0",
 				"ips_new": "0",
 				"marker": "cli-launch-release-prefs-older",
-				"new_files": "8",
+				"new_files": "9",
 				"open_exit": "0",
 				"pid_found": "yes",
 				"yen_after": "0"

@@ -91,6 +91,7 @@ import {
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
+import { codeDifferences } from "./lib/engine-code";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
@@ -382,7 +383,7 @@ function engineFacts(ctx: Ctx): Record<string, unknown> {
 	return facts;
 }
 
-/** Path strings and section sizes of the rebuilt library against the worktree's declared one. */
+/** Path strings, section sizes and code bytes of the rebuilt library against the worktree's declared one. */
 function libraryDifference(
 	ctx: Ctx,
 	declared: EngineDecl,
@@ -406,6 +407,7 @@ function libraryDifference(
 					zig,
 				}),
 			},
+			code: codeDifferences(reference, rebuilt),
 			sections: sectionDifferences(reference, rebuilt),
 		},
 	};
@@ -625,7 +627,7 @@ export function packBundle(
 		`sha256=${digest}\ncommit=${record.commit}\nhost_inputs=${record.host_inputs.sha256}\nbundle_manifest_sha256=${record.bundle.manifest_sha256}\n`,
 	);
 	return [
-		"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: later guest runs install this archive, and a rebuild does not give the same bytes",
+		"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: the guest runs install the signed copy made of this archive, and a rebuild does not give the same bytes",
 		`RAN|candidate-root|packed sha256=${digest}`,
 	];
 }

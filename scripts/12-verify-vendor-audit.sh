@@ -16,6 +16,8 @@ source "$REPO_ROOT/scripts/lib/vendor-manifest.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
 DOC_PATH="$REPO_ROOT/_docs/04-security.md"
+MACHO_CODE_TOOL="$REPO_ROOT/scripts/release/macho-code.py"
+SPARKLE_PINS="$REPO_ROOT/scripts/release/sparkle-pins.json"
 APP_PATH=""
 
 source "$REPO_ROOT/scripts/lib/required-app-bins.sh"
@@ -94,31 +96,24 @@ file_sha256() {
 # are all that codesign changes when it signs a signed file again. Fails on
 # another file type, a file with no signature, and bytes after the signature.
 macho_code_digest() {
-    python3 -I - "$1" <<'PY'
-import hashlib
-import struct
-import sys
+    python3 -I "$MACHO_CODE_TOOL" thin "$1"
+}
 
-with open(sys.argv[1], "rb") as handle:
-    data = bytearray(handle.read())
-magic, _, _, _, commands = struct.unpack_from("<5I", data)
-if magic != 0xFEEDFACF:
-    sys.exit("not a thin 64-bit Mach-O file")
-offset, end = 32, None
-for _ in range(commands):
-    command, size = struct.unpack_from("<2I", data, offset)
-    if command == 0x1D:  # LC_CODE_SIGNATURE: dataoff, datasize
-        start, length = struct.unpack_from("<2I", data, offset + 8)
-        end = start + length
-        struct.pack_into("<I", data, offset + 12, 0)
-    elif command == 0x19 and data[offset + 8 : offset + 24].rstrip(b"\0") == b"__LINKEDIT":
-        struct.pack_into("<Q", data, offset + 32, 0)  # vmsize
-        struct.pack_into("<Q", data, offset + 48, 0)  # filesize
-    offset += size
-if end != len(data):
-    sys.exit("the signature does not end the file")
-print(hashlib.sha256(data[:start]).hexdigest())
-PY
+# Each Sparkle executable must hold the code of the Swift package artifact that
+# the app project resolves. Sets SPARKLE_COUNTS, the counts of what it compared.
+verify_sparkle_pins() {
+    local line
+    if ! SPARKLE_COUNTS=$(python3 -I "$MACHO_CODE_TOOL" sparkle "$SPARKLE_PINS" "$APP_PATH"); then
+        while IFS= read -r line; do
+            echo "ERROR: $line"
+        done <<< "$SPARKLE_COUNTS"
+        echo "  When the project resolves another Sparkle, renew the pins: bun scripts/gen-sparkle-pins.ts"
+        exit 1
+    fi
+    case "$SPARKLE_COUNTS" in
+        sparkle_files=*) ;;
+        *) fail "The Sparkle check gave no count" ;;
+    esac
 }
 
 # verify_bundled_pin <vendor> <binary|companion> <baseline field>
@@ -274,7 +269,8 @@ if [ -n "$APP_PATH" ]; then
             || fail "Undeclared Mach-O file in the bundle: ${app_file#"${APP_PATH%/}"/}"
         APP_MACHO=$((APP_MACHO + 1))
     done < <(find "${APP_PATH%/}" -type f -print0)
-    gate_unit_ran app-bundle "verified_bins=$APP_BINS_VERIFIED/${#REQUIRED_APP_BINS[@]} pinned_bins=$APP_PINS_VERIFIED macho=$APP_MACHO"
+    verify_sparkle_pins
+    gate_unit_ran app-bundle "verified_bins=$APP_BINS_VERIFIED/${#REQUIRED_APP_BINS[@]} pinned_bins=$APP_PINS_VERIFIED macho=$APP_MACHO $SPARKLE_COUNTS"
 else
     # --app is optional, but its absence must be an explicit token rather than an
     # absence. Both invocations previously printed the IDENTICAL summary line, so

@@ -107,8 +107,9 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
   The engine reads terminal options, while AppKit gets the original arguments for its defaults.
   Run `python3 scripts/manual/33-check-native-launch-defaults.py "$YEN_VERIFY_APP"` to check startup, configuration reload, and arguments passed to a child command.
 - To see what the engine resolves without launching the app, run `<YEN.app>/Contents/MacOS/yen +show-config --no-pager` with `YEN_CLI_SUPPORT_ACTIONS=1` and with `CFFIXED_USER_HOME`, `HOME` and `XDG_CONFIG_HOME` pointed at scratch directories, so the real `config.yen` is never read.
-- A Debug app launched beside the installed one shares its Scratchpad text: `ScratchpadStorage.directoryName` is the fixed `com.yenchat.yen`, not the bundle identifier, so both read and write `~/Library/Application Support/com.yenchat.yen/scratchpad.txt`.
-  Copy that file aside before any Debug E2E run and compare it afterward: the instance loads the text at launch and rewrites the file when it quits, even if the Scratchpad never opened.
+- A Debug app keeps its Scratchpad, config and background images under its own bundle identifier.
+  The release copies stay in `~/Library/Application Support/com.yenchat.yen/`.
+  The engine's other Application Support files still use the compiled `com.yenchat.yen` until that id follows the running bundle.
 
 **Tests never write the real `config.yen`.** `SettingsController` resolves its file through `resolveConfigPath`, which honors `YEN_CONFIG_PATH`.
 With no visible Settings window every mutation persists synchronously, so a suite touching `SettingsController.shared` would rewrite the operator's config on every release.

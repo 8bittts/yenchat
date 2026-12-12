@@ -93,6 +93,18 @@ export interface Deviation {
 
 export const DEVIATIONS_FILE = "rebuild/tracked/admission-deviations.json";
 
+/** Each alias of the generated tree must be there, as a symbolic link. */
+export function aliasFindings(tree: string): string[] {
+	const out: string[] = [];
+	for (const a of ALIASES) {
+		const stat = lstatSync(join(tree, a), { throwIfNoEntry: false });
+		if (!stat) out.push(`${a}: missing from the generated tree`);
+		else if (!stat.isSymbolicLink())
+			out.push(`${a}: no longer a symbolic link`);
+	}
+	return out;
+}
+
 /** Apply the recorded deviations; each must name a planned file at its recorded order. */
 export function applyDeviations(
 	plan: HostFile[],
@@ -513,9 +525,7 @@ export function checkFindings(
 				readFileSync(join(tree, "macos/YEN.xcodeproj/project.pbxproj"), "utf8"),
 			),
 		);
-		for (const a of ALIASES)
-			if (!lstatSync(join(tree, a)).isSymbolicLink())
-				findings.push(`${a}: no longer a symbolic link`);
+		findings.push(...aliasFindings(tree));
 	}
 	return { findings, loaded };
 }

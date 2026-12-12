@@ -416,6 +416,9 @@ GHOSTTY_APP_SWIFT="ghostty/macos/Sources/YEN/Ghostty.App.swift"
 apply_overlay_patch ghostty-app-managed-notification-delivery
 
 apply_overlay_patch ghostty-app-terminal-browser-link-routing
+apply_overlay_patch ghostty-app-osc8-terminal-browser-link-routing
+
+apply_overlay_patch ghostty-embedded-cursor-mods
 
 SURFACE_VIEW_APPKIT_SWIFT="ghostty/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
 apply_overlay_patch surfaceview-async-notification-callback
@@ -564,3 +567,17 @@ apply_overlay_patch pane-header-grab-handle
 apply_overlay_patch pane-tab-icons
 apply_overlay_patch new-terminal-intent-modes
 apply_overlay_patch remove-scroll-pocket-observer
+
+# An undone window is shown on the next turn, after its tabbing mode leaves
+# .preferred, and the typed tab title is restored with it.
+TERMINAL_CONTROLLER_SWIFT="ghostty/macos/Sources/Features/Terminal/TerminalController.swift"
+if [ -f "$TERMINAL_CONTROLLER_SWIFT" ]; then
+    run_overlay_util python3 "$REPO_ROOT/scripts/lib/undo-window-restore.py" "$TERMINAL_CONTROLLER_SWIFT"
+fi
+
+# A background image that fails to decode warns and is skipped. A fatal decode
+# error used to fail renderer setup, so the window opened with no pane.
+RENDERER_GENERIC_ZIG="ghostty/src/renderer/generic.zig"
+if [ -f "$RENDERER_GENERIC_ZIG" ]; then
+    run_overlay_util python3 "$REPO_ROOT/scripts/lib/background-image-decode.py" "$RENDERER_GENERIC_ZIG"
+fi

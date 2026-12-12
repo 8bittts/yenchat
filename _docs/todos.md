@@ -23,29 +23,29 @@ Routine releases and vendor updates run through `/update-yen`.
 
 ### Build YEN directly on libghostty
 
-The target is one tracked YEN macOS app that consumes the released `libghostty-vt` C API and has one owner for each behavior.
-That API provides terminal state, render state, input encoding, selection, search and snapshots.
-It has no PTY, window, renderer, font shaping, configuration file or keybinding layer, so the host owns those. [Upstream reference host](https://github.com/ghostty-org/ghostling)
-The current `YENKit` uses Ghostty’s internal macOS surface API for rendering, input composition and process integration.
-The target stays a hypothesis until the Phase 1 single-pane result; the fallback is the tracked host on the pinned engine.
-Upstream plans public rendering and terminal-view libraries and has released neither, so prefer the pinned engine to a renderer YEN writes. [Upstream roadmap](https://mitchellh.com/writing/libghostty-is-coming)
-Keep the shipping build available as the reference while proving each replacement. [Public API](https://lib.ghostty.org/vt/index.html) · [Stability promise](https://lib.ghostty.org/vt/stability.html) · [Current build](../yen-terminal/overlays/build.zig)
-
-Use the approach the released documentation describes wherever it differs from the approach YEN used before.
-At the start of each phase, read the release notes for the latest release and the guides in the documentation archive of the pinned release, so the text matches the headers YEN compiles against.
-Record the reason in the owner doc when YEN keeps its own approach. [Guides](https://lib.ghostty.org/vt/guides.html) · [Release notes](https://lib.ghostty.org/vt/release-notes.html) · [Examples](https://lib.ghostty.org/vt/example-programs.html)
+The target is one tracked YEN macOS app on the pinned engine that has one owner for each behavior.
+The engine's `YENKit` uses Ghostty’s internal macOS surface API for rendering, input composition and process integration.
+This version keeps it, and a backend on the released `libghostty-vt` C API waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
+Keep the shipping build available as the reference while proving each replacement. [Current build](../yen-terminal/overlays/build.zig)
 
 Three rules hold in every phase.
 Ghostty is the feature baseline: YEN keeps every user-facing Ghostty feature unless the baseline table records an opt-out. [Feature baseline](04-security.md#ghostty-feature-baseline)
-The tracked host starts empty and admits code one matrix row at a time: move code that has a keep disposition and a passing test, and rewrite only what the public library replaces.
+The tracked host starts empty and admits code one matrix row at a time: move code that has a keep disposition and a passing test.
 Nothing with a retire disposition crosses over, and no shim, fallback or wrapper enters without a row that names the user contract it protects.
 
 Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
 The rebuild ships as the next major release; until then the current line gets routine updates and fixes only.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
+The sessions-off capture needs a new run from the consolidated tracked host.
+Its normalized shell fields differ from the original capture while the raw manifest still identifies the earlier files.
+The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
+Keep external browser and mail-handler delivery open until a test observes the receiving handler.
+Repeat candidate parity and host-exit checks after building the exact source under review.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
+The operator agreed to those lanes and to the on-screen verify copy.
+They run after the runtime budgets, because both need the screen.
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
 The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
@@ -91,18 +91,24 @@ The counter is an inventory that starts from the built bundle and from a pristin
   A delivered notification, a saved Shortcuts entity and a colorized icon record without a version wait for the Phase 2 capture.
   State that only a running 1.313 can produce, such as saved windows, a live session, the keychain item and system grants, has capture steps instead and waits for the Phase 2 disposable user.
   Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly. [Entry points](16-rebuild.md#entry-points) · [Native test record](16-rebuild.md#native-test-record) · [Upgrade data](16-rebuild.md#upgrade-from-1313)
-- [ ] Set acceptance budgets and the rollback observation window before changing the engine.
+- [x] Set acceptance budgets before changing the engine.
   Record cold and warm builds, a one-file UI edit, an upstream bump, patch interventions, app and DMG sizes, launch, key latency, scrolling, memory and idle CPU.
   Add owned lines of non-product code and upstream commits triaged per bump.
   Count the zmx build, its toolchain and its upstream source pin inside every total.
   Define repeatable workloads, host load, run counts, ranges and tolerated regressions.
-  Give each budget an owner and a numeric stop threshold.
+  Give each measured budget an owner and a numeric stop threshold.
+  A waived budget has an owner and no numeric stop.
   Report bundled tools separately from the engine.
-  The budget record is at stage `partial` with 51 rows: 44 measured, 1 inconclusive and 6 pending (`bun scripts/rebuild/89-budget-record.ts --check`).
-  The 10 build rows, the size rows and the history counts are measured, each with an owner and a numeric stop threshold.
-  The 6 runtime rows wait for the operator at an unlocked, idle Mac, who runs `bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/validate.ts` from the repository root.
-  `BUD-bump-zmx-upstream-commits` has 1 run of the 5 required, because history holds only one zmx bump, and needs an operator decision on its threshold.
-  The rollback observation window is a proposal the operator confirms or changes before Phase 6.
+  The budget record is at stage `measured` with 51 rows: 47 measured, 4 waived and 0 pending (`bun scripts/rebuild/89-budget-record.ts --check`).
+  The 10 build rows and the size rows are measured, each with an owner and a numeric stop threshold.
+  The history rows are measured except `BUD-bump-zmx-upstream-commits`, which is waived.
+  The 6 runtime rows have run.
+  `BUD-launch-first-window`, `BUD-launch-open-to-window` and `BUD-memory-after-workload` are measured.
+  `BUD-key-latency-send-key`, `BUD-scroll-throughput` and `BUD-idle-cpu` are waived, because each range is wider than its tolerated regression, and none of the three has a stop threshold.
+  `BUD-bump-zmx-upstream-commits` is `waived`: history holds one zmx pin bump, and the operator set no numeric limit.
+  There is no observation window.
+  Update everyone when the release is ready.
+  The previous artifact stays available so a bad release can be replaced.
   Details are in [Acceptance budgets](16-rebuild.md#acceptance-budgets).
 - [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
   Mark baseline defects and manual prerequisites explicitly.
@@ -112,11 +118,13 @@ The counter is an inventory that starts from the built bundle and from a pristin
   Record the pane’s owned code, missing capabilities and budget results.
   Stop at the extracted host when a threshold fails, and record the decision here.
   The pane is built and recorded: it passes its 42 headless checks on `libghostty-vt` 1.0.2 with 1,101 owned lines, and 30 of its 47 capability rows work. [Pane record](16-rebuild.md#throwaway-pane)
-  Compared with the 51 budgets, none of the pane's 9 measurements is comparable, because each uses another workload, method or unit, and the 6 runtime budgets are `pending-operator` (`bun scripts/rebuild/74-pane-budget-comparison.ts --check`).
-  The stop decision is `undecided`: the 6 pending runtime rows and the absence of any comparable threshold hold it; the two partial effect rows, `PAN-effect-program-status` and `PAN-effect-render-hold`, are named by `CAP-app-lifecycle` and `CAP-renderer` (`bun scripts/rebuild/75-phase1-decision.ts --check`). [Decision record](16-rebuild.md#phase-1-exit-decision)
+  Compared with the 51 budgets, none of the pane's 9 measurements is comparable, because each uses another workload, method or unit (`bun scripts/rebuild/74-pane-budget-comparison.ts --check`).
+  The comparison has 60 rows, all `not-comparable`, and no row is `pending-operator`.
+  The stop decision is `undecided`: no pane measurement is comparable with a budget, so no threshold can pass or fail; the two partial effect rows, `PAN-effect-program-status` and `PAN-effect-render-hold`, are named by `CAP-app-lifecycle` and `CAP-renderer` (`bun scripts/rebuild/75-phase1-decision.ts --check`). [Decision record](16-rebuild.md#phase-1-exit-decision)
+  The operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
   Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
   The owner docs agree with the Phase 1 records, and `tests/214-rebuild-phase1-decision.test.ts` pins each corrected fact to the tracked source that proves it. [Decision record](16-rebuild.md#phase-1-exit-decision)
-  Remaining: the operator runs the runtime budgets with the command in `rebuild/exit/decision/comparison.json`, the operator decides whether this exit may close with no comparable threshold, and the operator words the public license sentences that `BDF-app.gplv3-shell-integration-no-notice` contradicts.
+  Remaining: the stop decision stays `undecided` because no pane measurement is comparable with a budget.
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
@@ -130,23 +138,23 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Verify `SHA256SUMS` with minisign against upstream’s published key, then verify each file against `SHA256SUMS`, and fail closed when the signature tool is missing.
   Use the release XCFramework and the release source tarball: never a tip build, and never the archive GitHub generates for a tag.
   Pin the dependency tarball as well, so the library rebuilds with no network.
-  Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.
+  Compare the header version with the version the linked library reports in the build audit, and fail on a difference.
   List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
   The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
-  The offline rebuild from the dependency tarball passes with the network denied; the version comparison at app start is a pending `OFD` row.
-  The direct pane app makes that comparison at start and its mismatch build refuses to start in the guest (`VDA-start.version-match`, `VDA-start.version-mismatch`); the row waits for the candidate app, which does not link the library yet ([Direct pane app](16-rebuild.md#direct-pane-app)).
+  The offline rebuild from the dependency tarball passes with the network denied.
   Every generated-tree predicate found by `11-gate-predicates.ts` has a `GTP` row, including paths relative to `yen-terminal/` and the mirror; a predicate whose path is absent never passes or skips silently.
   A `fails` or `fails-unless-opt-out` row fails at the predicate, or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
+  Each one, or the shared helper it calls, has run with its path gone (`47-path-gates.ts`, `tests/203`, `tests/255`), except the two that check the products of a budget build.
   A `guarded` row names the later check that fails instead, often a `GHOSTTY_REQUIRED_PATHS` entry; an `absence-required` row fails when a retired path is present; `records`, `skips-recorded`, `not-a-gate` and `not-tree` rows state why the predicate is not a pass.
   Two clean roots of the reference built one at a time from the declared inputs, with their own home, temp folder, Zig, Xcode and Swift package caches, and only the five traced host tools on `PATH`; each tool named its folders inside the root, and neither wrote a file holding its path to the operator's caches or the checkouts.
   Each root's audit found no absolute checkout, home or other-root path, no symlink out of the root, no path argument or Zig input outside its allowed folders, no undeclared link, Mach-O file, copied-binary UUID or resource, and no stale output; the `DLM` rows hold its dependency and link maps.
   The two bundles match in 266 of 270 files without signatures: the app and Dock tile executables embed their own root path in debug symbol entries, `Assets.car` holds its build time, and the App Intents metadata differs only in list order.
   The two zmx builds differ too, although neither holds its root's path (`CRB-difference.zmx`).
   `libghostty-vt` 1.0.2 rebuilds from the two signed tarballs with the network denied, with the official headers and public symbols, so `OFD-deps.offline-rebuild` passes; its bytes differ from the official slice and between rebuilds. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
-  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library is admitted by its 278 members and 71,773 symbol lines, its section sizes differ from the declared library's in two debug sections only (`88 --check` fails on any other), and its code bytes are not compared.
+  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library is admitted by its 278 members and 71,773 symbol lines, its section sizes differ from the declared library's in two debug sections only (`88 --check` fails on any other), and its code bytes are not compared; `86-candidate-root.ts` compares them at the next build.
   Its audit finds no checkout, home or reference-root path, symlink out of the root, outside search path or Zig input, undeclared link, Mach-O file or resource, stale output, or source the admission plan does not admit; four negative controls each fail for their stated reasons. [Candidate root](16-rebuild.md#candidate-root)
-  The candidate bundle holds the same 484 paths as the checkout-built host bundle: 457 are equal, and each of the 27 others has one shown cause (ad hoc signatures, signature records, each root's debug map, the catalog build time, App Intents list order and `YENCommit`).
-  In clones of the guest baseline the candidate app runs the home, repo, docked-sidebar, shell and reply probes to the end with no dialog and no crash record, with the release's terminal identity and variable names and all 27 replies equal to 1.313's with sessions off and on. [Candidate parity](16-rebuild.md#candidate-parity)
+  The candidate bundle holds the same 1,710 paths as the checkout-built host bundle, the release's 484 and 1,226 engine themes: 1,683 are equal, and each of the 27 others has one shown cause (ad hoc signatures, signature records, each root's debug map, the catalog build time, App Intents list order and `YENCommit`).
+  In clones of the guest baseline the candidate, signed with the release identity and not notarized, runs the home, repo, docked-sidebar, shell and reply probes to the end with no dialog and no crash record, with the release's terminal identity and variable names and all 27 replies equal to 1.313's with sessions off and on; each of the 15 differing facts of 198 has a shown cause. [Candidate parity](16-rebuild.md#candidate-parity)
 - [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
   Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
   The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
@@ -166,10 +174,12 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   A Lima `macos-27` guest on the second Mac is evaluated: with 3 CPUs, 4 GiB and no host mounts it uses about 52 GiB of host disk with the image cache, and boots to a shell in 30 seconds.
   An agent turns on auto-login from inside the guest with the guest's own password, which never leaves it; the guest then downloads, verifies, installs and launches the signed 1.313 app, which shows a window and writes its state without a person.
   A clone of a stopped baseline instance resets the guest in about a second with no host disk; the baseline must be made before any YEN install.
-  A person is still needed: Setup Assistant covers every window at each login, YEN's first launch shows the Accessibility prompt, and the guest cannot capture its own screen without a grant.
+  The baseline stays on Setup Assistant.
+  YEN's first launch shows the Accessibility prompt, and the guest cannot capture its own screen without a grant.
   A run shows a window on the host screen, and the 8 GiB host idles at the warning memory-pressure level while the guest is logged in. [Guest evaluation](16-rebuild.md#disposable-macos-guest)
   Every harness run on a shared Mac goes through the run guards: a plan check refuses two backends writing one PTY, session socket or session folder, a provider log in the operator's home and a fixture config without `auto-update = off`; the target guard refuses any pid but the recorded copy; and the write and leftover guards compare the control fixture, the canaries, the record's fixed and temporary class paths and the operator roots and inspect processes and sockets after the run; `04-capture-runtime.ts` and `83-budget-runtime.ts` both run through them. [Run guards](16-rebuild.md#run-guards)
-  `04-capture-runtime.ts` cannot launch without the guards' `before` or write its capture without a passing `after`; no harness run has used them against a real app yet.
+  `04-capture-runtime.ts` cannot launch without the guards' `before` or write its capture without a passing `after`.
+  `83-budget-runtime.ts` has run the same guards against the verify copy, and the recorded run finished with `operator_changed=0` and `stranded=0`.
   The guest harness `28-guest-run.ts` uses no run guard: each run is a clone of a stopped baseline, deleted afterwards.
   The 1.313 reference runs in clones of a clean guest baseline without a person: fresh and synthetic homes, persistent sessions off and on, and a repeat, each recorded with its written state, process tree, sockets and logs.
   Every file, preference key and keychain item those runs wrote matches an `upgrade-state` row, a new `RWS` row or an exemption, and `29-guest-reconcile.ts` fails on an unmatched one; the `phase2` and `partial` fixture entries carry what the runs captured and why the rest stays unwritten.
@@ -182,6 +192,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Use fresh and incremental builds to catch stale files after a source is removed.
   The harness side has a negative control per guard rule in `tests/207`, each an `RGD` row: automation aimed at a decoy bundle, another process and a reused pid; script text that keys the frontmost app, names an app by a variable or escapes to a shell; one byte written to the control fixture and one to a canary; a file added under a stand-in operator root; a stray socket in the fixed LSP folder and a stray image in the clipboard-image folder; cleanup aimed at a foreign folder, a symlink or another session's canary; a stub, a socket and a reparented daemon left behind; and plans that share a writer or link into the operator's home. [Run guards](16-rebuild.md#run-guards)
   Each `ISO-rule` row takes the evidence of the `RGD` rows that cite it and says what they do not prove yet. [Run guards](16-rebuild.md#run-guards)
+  The runtime budget run through `83-budget-runtime.ts` has used the guards against the verify copy.
   `15-run-guard.ts mutate` makes the same byte-write mistake inside a real run, so a later harness run can fail for the expected reason.
   On a built root, a stale Sparkle binary, the `libghostty-vt` header in place of the engine's, an undeclared resource, a symlink into the other root, a build setting naming the other root and a removed overlay source each fail the whole audit for the stated reason.
   A removed overlay source stays in the generated mirror and is still compiled by the next incremental build; only a clean root drops it. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
@@ -190,10 +201,12 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   Align [infrastructure](05-infrastructure.md) and [security](04-security.md), check public contracts, and run the declared gates.
   Guest runs back 9 of the 11 facts of the Phase 1 runtime capture with sessions off and on (`rebuild/guest/runtime-backing.json`, `bun scripts/rebuild/29-guest-reconcile.ts --check --forbid <ssh-user>,<host>`): launch, window, process tree, sockets, written state, and the pane shell's variable names and identity. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
   The release's pane shell has the capture's `TERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `COLORTERM` and bundle `TERMINFO`, and each name difference has a cause: the capture harness's `open --env` variables, the SSH session's variables `open` passes on, and zmx's variables with sessions on.
-  The provisional mark stays: the front app needs an `open -g` run after a person clears Setup Assistant, and window contents and the Accessibility answer need a Screen Recording grant or host pixels and a person, because the guest's window list gives no titles, `screencapture` fails and both privacy databases refuse a read.
+  The provisional mark stays.
+  A disposable clone showed that `open -g` of the signed release app brings it to the front, and that launch does not back the verify-copy fact. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
   `_docs/05-infrastructure.md` and `_docs/04-security.md` cite the Phase 2 facts their readers need: the fail-closed signature check of the official artifact, the guest as the place an app under test launches, the guest password rule, and what a shared Mac does not isolate.
-  No public contract changes: `public/llms.txt`, the manual, the privacy and terms pages and `README.md` state nothing about the rebuild, its guest or its isolation.
-  The tracked host rebuilds in a clean root from declared inputs (`rebuild/build/candidate/root.json`), and its `CLM` maps match the reference `DLM` maps except the two executables' UUIDs, which follow each root's path, and the zmx packages the candidate does not fetch; the bundle has the 484 paths of the checkout-built host bundle (`rebuild/tracked/bundle-snapshot.json`) and 244 of its 276 files are byte-equal, `Assets.car` and the App Intents action data differ, and the 18 Mach-O files, 6 `Info.plist` files and 6 signature records are not compared, because no comparison without signatures has been run. [Candidate root](16-rebuild.md#candidate-root)
+  No public contract changes: `58-host-exit.ts --check` fails when `README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the homepage, the manual, the docs page or the legal page names the rebuild.
+  The tracked host rebuilds in a clean root from declared inputs (`rebuild/build/candidate/root.json`), and its `CLM` maps match the reference `DLM` maps except the two executables' UUIDs, which follow each root's path, and the zmx packages the candidate does not fetch; the bundle has the 1,710 paths of the checkout-built host bundle, 1,683 of them equal, and each of the 27 others has one shown cause. [Candidate root](16-rebuild.md#candidate-root) · [Candidate parity](16-rebuild.md#candidate-parity)
+  In the shared folders no file that a root wrote holds its path, and YEN's one Swift package is unchanged in the operator's package cache since before the candidate was built.
 
 #### Phase 3 — Give the native app one source tree
 
@@ -207,16 +220,12 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Preserve useful upstream fixes and document who reviews subsequent changes.
   Pin the upstream hash of every inherited file, as the replacement manifest does for replaced files, and fail a vendor bump until each changed file has a recorded disposition.
   Keep the Swift module name, executable name, restored class names and nib module references identical to the reference, or add a tested migration.
-  Share product code between candidate backends and keep the pinned reference artifact independent.
-  Update the project’s source-editing rule when the tracked host becomes authoritative.
+  Keep the pinned reference artifact independent.
   Evidence so far: `rebuild/rows/host-inherited.jsonl` pins 325 inherited files by upstream path, revision, blob and license, `rebuild/rows/host-admission.jsonl` orders 649 admitted files into 67 steps, and `35-inherited-bump.ts` fails a bump on any undisposed change ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
   Evidence so far: `yen-app/YEN.xcodeproj` builds from tracked sources at every admission step (`rebuild/tracked/admission-builds.json`), and the full builds pass: Debug with 400 app and 10 plug-in Swift files, the test build with 401 app, 11 plug-in, 155 unit-test and 8 UI-test files, and ReleaseLocal with 401 app and 11 plug-in files (`rebuild/tracked/host-build.json`); `56-tracked-ledger.ts --check` fails on any unexplained difference from the reference build ([16-rebuild.md](16-rebuild.md#tracked-host)).
-- [ ] Initially link the exact same arm64 engine as the reference.
-  Confine its internal calls to a terminal adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
-  Keep product features outside the adapter.
+- [ ] Link the exact same arm64 engine as the reference.
   Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
-  `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
-  8 product files outside `macos/Sources/YEN/` call the engine directly, and `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; two are unverified until a run settles them.
+  `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; `main-thread-calls` and `userdata-outlives-surface` are unverified until a run settles them ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
   Evidence so far: the tracked host links the reference engine artifact in place, and `54-tracked-build.ts` refuses to build when any file of it differs from `yen-app/engine.json` by size or SHA-256 ([16-rebuild.md](16-rebuild.md#engine)).
 - [ ] Transfer build responsibilities explicitly.
   Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
@@ -228,10 +237,10 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Fail a bump on an addition with no disposition, and prove it with one added key.
   Evidence so far: `36-upstream-surface.ts` lists 699 surface items at the pin, its `--to` gate fails on a one-key fixture until a disposition exists (`tests/209`), and `verify-audit-layers.sh` requires both receipts ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
   Evidence for the transfer: `46-build-duties.ts` claims all 484 bundle paths in 31 responsibility rows exactly once, and every row has a check; the shaders row cites the `zig build` exit check, because no bundle path holds them ([16-rebuild.md](16-rebuild.md#build-responsibilities)).
-  `47-path-gates.ts` lists 394 path-dependent predicates and 37 reader files and runs 236 predicates with their path present and removed; each of the 130 moving rows has a negative test (12 by name, 110 executed on its own lines with the input present and absent, 3 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
+  `47-path-gates.ts` lists 395 path-dependent predicates and 47 reader files and runs 236 predicates with their path present and removed; each of the 130 moving rows has a negative test (118 executed on its own lines with the input present and absent, 7 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
   `48-two-pipelines.ts` records that the reference pipeline ships until cutover, and all six input classes hold: it fails when a patch pipeline input or a patched copy changes without the other since the patch lock, and when the host project would stamp another version or build than `02-sync-versions.sh` writes ([16-rebuild.md](16-rebuild.md#two-pipelines)).
-  Evidence for the host bundle: the tracked host's ReleaseLocal build produces all 484 bundle paths from tracked sources, the vendored tools and the pinned engine artifact, with the reference's Resources phases and one script phase that runs the unchanged bundle driver through a view of declared inputs ([16-rebuild.md](16-rebuild.md#bundle)).
-  `57-host-bundle.ts --check` compares it with the reference bundle path by path: 453 paths equal, 25 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 6 recorded differences, each a file or key whose source changed after the reference build; the app executable is one of them, and its cause names the six strings it gained from a Swift file that changed after the reference commit; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
+  Evidence for the host bundle: the tracked host's ReleaseLocal build produces all 484 bundle paths of the release from tracked sources, the vendored tools and the pinned engine artifact, with the reference's Resources phases and one script phase that runs the unchanged bundle driver through a view of declared inputs ([16-rebuild.md](16-rebuild.md#bundle)).
+  `57-host-bundle.ts --check` compares it with the reference bundle path by path: 450 paths equal, 25 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 1,235 recorded differences: the 1,226 engine themes and 9 paths whose source changed after the reference build; the app executable is one of them, and its cause names each string it gained; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
   `56-tracked-ledger.ts --check` reports no difference from the reference build, so its three exceptions are gone, and every `BRS` row records what the host does and its check (five stay release-only).
   A fresh and an incremental host build each drop a removed overlay source (`rebuild/tracked/drop-builds.json`).
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
@@ -241,68 +250,17 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Removing one test file from the target, or one `Info.plist` key, must fail this exit.
   Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
   Align architecture, build instructions and affected public docs, then run the declared gates.
-  Evidence so far: `58-host-exit.ts --check` proves 14 of its 15 `HEX` rows from committed records: the bundle diff of `Info.plist` keys, resource paths, App Intents metadata and linked libraries, and of the entitlements, designated requirements and signing identity of all 18 code items, each difference with a cause, from a host build of the tree's current host inputs; the admission count (647 host files, 614 keep rows each with a file, the one retire row with none); and both removal controls, each recorded failing on a real build and replayed offline by `tests/225` ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
-  The menu edit built incrementally through `54` in one run of about 15 seconds with the generated tree and the engine artifact unchanged, and the source removal is the recorded drop build.
-  The running verify copy is the guest observation in `verify_copy` of `rebuild/tracked/host-exit-runs.json`: the menu-edit copy showed the new title with Settings enabled, and the drop copy showed the old title with Settings disabled; the disposable guest was deleted and the baseline was left stopped ([16-rebuild.md](16-rebuild.md#phase-3-exit-check)).
-  `HEX-matrix-non-vt-rows` stays open for the remaining signed-app, human, and hardware rows in the verify copy: 391 of 1,684 rows do not depend on the VT backend; offline tests of 130 rows and six record-judged rows are current in `rebuild/tracked/offline-matrix.json` through `100-offline-matrix.ts --check`; the three reference native lanes pass `52-compare-native-lane.ts` against the committed record; the tracked-host Debug suite passed on the tip (`54` `build-for-testing`, then full `test-without-building`, 1,707 tests); all 18 `entry-identity` signed-app rows and nineteen more judged signed-app rows (`ESS-default-off-in-other-identities`, `ESS-marker-never-reaches-shell`, `ESS-login-shell-under-zmx`, `ESS-surface-id-is-uuid`, `ECA-shell-entry-zsh`, `ECA-feature-path`, `ECA-feature-cursor`, `ECA-feature-title`, `ECA-feature-sudo`, `ECA-hook-osc133`, `ECA-hook-report-pwd`, `ECA-pane-report-applied`, `ECA-reload`, `ECA-web-open`, `ECA-web-open-split`, `ECA-web-stateful-targets`, `ECA-web-status`, `ECA-welcome-once`, `ECA-y-cd-on-quit`) pass through `13-runtime-capture-rows.ts --check`, which judges all eighteen `entry-identity` rows and those shell slices against the off or on capture for drift against `rebuild/captures/candidate-runtime.json` and `rebuild/captures/candidate-runtime-sessions-on.json` from `04-capture-runtime.ts --app` (and `--sessions on` for the sessions-on file) on a `54` ReleaseLocal bundle re-signed through `18-make-verify-copy.sh` ([16-rebuild.md](16-rebuild.md#native-test-record)).
-  The architecture, build and quality docs cite the tracked host facts they rely on, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
+  The current host-exit check proves six of fifteen rows and leaves nine open because the build inputs changed. [Phase 3 exit check](16-rebuild.md#phase-3-exit-check)
+  The previous build records cover the menu edit, source removal and guest checks. Repeat the comparisons and native lanes against a candidate built from the current inputs.
+  The architecture, build and quality docs cite the tracked host facts they rely on, no public surface names the rebuild, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
 
 #### Phase 4 — Prove the direct VT backend
 
 This phase makes YEN worse if YEN owns a renderer, font stack or configuration layer that falls behind Ghostty.
 The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.
+The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
+The exit rule gives the same result, `keep-extracted-host`, so the phase has no open box and holds no later phase. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
 
-- [ ] Assign one implementation to each capability the Phase 1 classification marks as host-owned.
-  Define the terminal adapter from what product code calls, and recreate no embedder function or action tag the product does not use.
-  Prefer existing maintained components or licensed upstream code with a documented update path.
-  Upstream’s renderer, font and process code import engine internals, so record their reuse as the extracted host, not as direct VT.
-  Evaluate renderer, font shaping and accessibility reuse against a real pane before committing to their long-term maintenance.
-  Assign config parsing, defaults, aliases, keybindings, reload and error reporting explicitly.
-  Record the tradeoff if direct VT requires more owned code than the extracted host.
-  `rebuild/rows/capability-assignments.jsonl` proposes one implementation for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
-  `rebuild/adapter/tradeoff.json` counts 94,553 upstream lines for macOS that direct VT replaces and the extracted host keeps as upstream code, against the 97,163 lines YEN owns for the extracted host: 66,943 in capabilities whose recommended option is YEN-owned code and 27,610 in capabilities that build on a maintained component.
-  The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, and the Phase 4 exit decides.
-- [ ] Build one real interactive pane using the pinned public library.
-  Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
-  Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
-  Keep parser, cell state, scrollback and protocol encoding in libghostty.
-  `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs with strict libdispatch and one thread-sanitizer run in which every declared test passed, and the negative control of each ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
-  `rebuild/rows/vt-pane-wiring.jsonl` proves three of this checkbox's four sentences; the run in a shown window with a person typing is still open.
-  `rebuild/vt-direct/guest-run.json` shows the pane in a real window of the direct app in a guest clone, its self-test passing all ten steps; the window never became key there, and no person typed into it ([Direct pane app](16-rebuild.md#direct-pane-app)).
-- [ ] Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
-  **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
-  **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
-  A callback runs inside the write call on the calling thread: never write to the same terminal from one, never block, copy borrowed data, and move UI work to the main actor.
-  Set the XTVERSION, device-attribute and terminfo answers to the Phase 1 identity rows, because the library defaults differ.
-  **Rendering.** Draw from a render state in the order update, draw, clean.
-  Hold the terminal lock only for `ghostty_render_state_begin_update()`, and call `ghostty_render_state_end_update()` outside it.
-  Honor synchronized output through the render-hold callback with a host timeout, not by polling the mode.
-  Key the shaped-text cache on row identity and dirty flags, and the texture cache on image generation.
-  Read image placements from the render state only, and install the PNG decoder once at startup before another thread uses the library.
-  **Input.** Sync the key and mouse encoders from the terminal before each encode, and set the option-as-alt option again after every sync.
-  Give the mouse encoder the real surface geometry and button state, and send focus reports only while the program has enabled them.
-  Paste through `ghostty_terminal_paste()` with its reject, confirm and retry flow, and use the selection gesture API for click counts and drags.
-  **Memory and search.** Set the scrollback limits explicitly, because the default keeps about one page.
-  Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.
-  Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.
-  Tick search off the terminal lock and take the lock only to feed it. [Conventions](https://lib.ghostty.org/vt/conventions.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Rendering](https://lib.ghostty.org/vt/guide-rendering.html) · [Input](https://lib.ghostty.org/vt/guide-input.html) · [Selection](https://lib.ghostty.org/vt/guide-selection.html) · [Scrollback](https://lib.ghostty.org/vt/guide-scrollback.html) · [Images](https://lib.ghostty.org/vt/guide-images.html)
-  `rebuild/rows/vt-pane-wiring.jsonl` proves fourteen of the seventeen wiring sentences, and `rebuild/rows/vt-effect-decisions.jsonl` decides all 19 effects ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
-  Of the three open rows in `rebuild/rows/vt-pane-wiring.jsonl`, the paste and selection sentence needs a person in a shown window, the memory budget sentence needs `BUD-memory-after-workload` measured with its own method, and the checkbox sentence stays open while either does ([Direct VT pane](16-rebuild.md#direct-vt-pane)).
-- [ ] Compare the same workloads on both backends.
-  Cover alternate screen, reflow, cursor and selection, search, links, colors, graphics, font fallback, ligatures, wide and combining characters, emoji, display scale and theme changes.
-  Exercise real shell and full-screen TUI input, mouse capture, bracketed paste, keyboard layouts, dead keys, IME marked text and VoiceOver.
-  Replay identical synthetic byte streams at varying chunk boundaries and compare screen, scrollback, outbound bytes and exit status.
-  Verify the comparison fails on a deliberately changed cell or missing reply.
-  Replay exercises the same parser on both sides, so add host comparisons.
-  Compare captured frames at a fixed font and scale, and fail when ligatures are disabled.
-  Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
-  Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
-  Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
-  Evidence (executed): `scripts/rebuild/76-vt-replay.ts` replays 39 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 36 streams are equal, and the three differences map to `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics ([16-rebuild](16-rebuild.md#vt-core-replay)).
-  Evidence (executed): `tests/226-rebuild-vt-replay.test.ts` fails on one changed cell, a style-only change, a missing reply, an extra reply byte, a dropped scrollback line and a chunking that differs inside a core, each by stream, position and kind, and on a change of each other field the comparison reads.
-  The generator fails on a record of another driver, release or reference commit, a difference with no cause, a cause of another count, and a compared field or mode that no stream leaves away from its default.
-  Evidence (executed): the key encoders agree on all 672 cells and the option-as-alt flip changes the legacy bytes; frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies stay open as `VRO` rows.
-  Evidence (executed): `scripts/rebuild/96-app-replies.ts` compares 27 query replies of 1.313 in the guest, with sessions off and on, with the direct `yen-vt` pane's; sessions on changes no reply, 23 queries are equal, and the 4 differences have causes, none of them a finding (the DA3 reply, the window grid, the system appearance), and the candidate app, which links the engine through YENKit, gives 1.313's 27 replies, so the reply comparison of an app that links `yen-vt` stays open as `VRO-app-stream-handler` ([16-rebuild](16-rebuild.md#app-query-replies)).
 - [x] Close the reply gaps of the direct pane.
   Set mode 2027 and the blinking-cursor mode when the pane creates its terminal, and pass the theme's foreground, background, cursor color and palette.
   Exit: after a new `96 --direct` run, `scripts/rebuild/96-app-replies.ts --check` reports `findings=0` ([App query replies](16-rebuild.md#app-query-replies)).
@@ -311,30 +269,6 @@ The counter is the stop rule: a host-owned capability ships only with an owner, 
   `78-direct-app.ts` records the digest of the staged `yen-vt` and `yen-direct` sources, and `78 --check` fails when the tree's differ.
   Exit: a change to a Swift source of either package fails `78 --check` until `78` runs again, and the new receipt fails `79 --check` until `79` runs again ([Direct pane app](16-rebuild.md#direct-pane-app)).
   Evidence: `rebuild/vt-direct/build.json` names the digest of each staged package copy, `78 --check` fails with one message per package whose tree digest differs (`tests/233`), and `79 --check` fails on a new receipt until `79` runs again, because the archive digests differ ([Direct pane app](16-rebuild.md#direct-pane-app)).
-- [ ] Verify which library each final executable links.
-  The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
-  Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
-  Reject duplicate terminal engines in the app or accidental private imports.
-  Trace the zmx build from its branded Zig module and engine input digest to the bundled binary.
-  Choose a supported dependency for that separate process, preserve its PTY and replay fixes, and reconcile its VT behavior with the app. [zmx build recipe](../scripts/48-vendor-zmx.sh)
-  Build zmx from the signed release source tarball at the app’s library version.
-  The stability promise covers the C ABI only, so record the Zig module and the Zig toolchain as unstable inputs with an owner.
-  A session daemon outlives the app that started it: never pass snapshot bytes between a daemon and an app unless both check the snapshot format version and fall back to replay. [Snapshots](https://lib.ghostty.org/vt/guide-snapshots.html)
-  Build zmx without the generated app tree and test replay against the app’s pinned VT release.
-  Exercise an upstream library update without editing product features.
-  `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable ([zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)).
-  `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
-  `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
-  `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx.
-  `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and 370 of 390 replay runs leave equal states: both releases panic on the reflow fixture, and 1.0.1 answers OSC 72 where 1.0.2 does not ([Library update rehearsal](16-rebuild.md#library-update-rehearsal)).
-  `rebuild/vt-direct/build.json` builds the direct app from `yen-vt` and the verified release with no checkout, overlay or generated tree; `68 --direct` finds one static release engine and no framework, and a build on a header naming 1.0.3 refuses to start in the guest with exit 3 ([Direct pane app](16-rebuild.md#direct-pane-app)).
-  Still open: the recipe's name check that rejects a release-module zmx.
-- [ ] **Phase exit.** Compare correctness, maintenance work and the Phase 1 budgets.
-  Proceed only when every needed capability has an owner and tested implementation.
-  If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
-  Align architecture, security and public contracts, then run the declared gates.
-  Unresolved decision: `scripts/rebuild/97-phase4-exit.ts` computes `keep-extracted-host` from 272 `PFE` rows, with 79 met, 2 not met and 191 pending, so the rule does not allow proceed and the phase's stop rule holds ([Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)).
-  Both rows not met are the panic of `libghostty-vt` 1.0.2 on a widening reflow (`VTC-9f5ca91112c9`): the app stays on the extracted host and the pinned engine until a release carries the fix or the operator decides otherwise.
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
@@ -354,22 +288,41 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exercise local and remote failures, mixed tabs and host discovery only on request.
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
-  Evidence: `39-guest-survival.ts` keeps one 1.313 session alive in a guest clone across 1.313 to the ad hoc candidate and back, by handled quit and by `SIGKILL`, with the same daemon and shell PID and start, the same trap digest from the same PID and an unbroken counter (`SSV` rows, [Session survival in the guest](16-rebuild.md#session-survival-in-the-guest)).
-  Ending the daemon before the relaunch fails that session's check by its daemon, shell, trap, counter and client facts (`sv-killed`).
+  Evidence: `39-guest-survival.ts` keeps one 1.313 session alive in a guest clone across 1.313 to the signed copy of the candidate and back, by handled quit and by `SIGKILL`, with the same daemon and shell PID and start, the same trap digest from the same PID and an unbroken counter (`SSV` rows, [Session survival in the guest](16-rebuild.md#session-survival-in-the-guest)).
+  Ending the daemon before the relaunch fails that session's check by its daemon, shell, trap and counter facts (`sv-killed`).
+  `99-guest-sessions.ts` runs the login shell, the inherited environment, the folder, the pane UUIDs, an explicit command, an intentional end, two windows with splits across a quit, damaged client records, a stale socket, an interrupted recovery and eleven sessions past the adoption limit, on 1.313, on the signed copy and on an upgrade; every fact holds for the candidate (`SCF` rows, [Session contracts and faults in the guest](16-rebuild.md#session-contracts-and-faults-in-the-guest)).
+  Evidence: `13-guest-automation.ts` runs 1.313 and the signed candidate in guest clones, three times for the shell family (`GAU` rows, [Shells, AppleScript and cycles in the guest](16-rebuild.md#shells-applescript-and-cycles-in-the-guest)).
+  In every record a pane attaches over loopback through the peer copy that `YEN_REMOTE_APP` names, keeps the same shell across five cuts, and each remote failure case ends with its stated exit status.
+  Undo in time brings back the split, the tab and the window, and a late undo leaves the pane closed and ends its session.
+  The late undo still answers true (`BDF-app.undo-answers-with-none-due`), and the undone window comes back as a tab (`BDF-app.undone-window-joins-tabs`), in both apps.
+  Password detection, mixed tabs, host discovery in the running app and a second Mac need a person.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
 - [ ] **Shell, CLI and automation.** Test installed bundle paths, bash and zsh integration, external shell initialization, prompts, PATH, terminfo, clipboard, CLI exit codes and output, IDE commands, helper launches, AppleScript event codes and Shortcuts grants.
   Verify allowed, denied and disabled actions.
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
-  Evidence: `98-guest-cli.ts` gives 1.313 and the ad hoc candidate the same 52 commands, 20 config fixtures and 21 launches in a guest clone, once in each order, and finds the same exit status and output for every command and fixture and no crash (`GCL` rows, [Config and CLI parity in the guest](16-rebuild.md#config-and-cli-parity-in-the-guest)).
+  Evidence: `98-guest-cli.ts` gives 1.313 and the signed copy of the candidate the same 52 commands, 22 config fixtures and 23 launches in a guest clone, once in each order, and finds no crash and the same exit status and output for every command and fixture, except for the themes that the candidate adds on purpose (`GCL` rows, [Config and CLI parity in the guest](16-rebuild.md#config-and-cli-parity-in-the-guest)).
   The fixtures cover older config keys, the older file name, themes, keybindings, malformed bytes, a cut line, a leftover temporary file and older preference keys.
-  The bundled shell integration, terminfo and scripting definition are byte-identical in both bundles.
-  Bash panes, the clipboard, AppleScript and Shortcuts at run time, saved window state and the `ide` commands that need a project or a pane stay open.
+  The bundled terminfo and scripting definition are byte-identical in both bundles, and the shell integration differs only in the two files that name the detect file.
+  Evidence: in every `13` record of both apps, bash with the bundled integration and with `yen init bash`, zsh with `yen init zsh` and the default zsh get their wrappers, terminfo and tools and report their folder (`GAU`).
+  The `yen ide` trust gate and environment load in a project, `yen pane cwd --dry-run` inside and outside a pane, every AppleScript event code and the allowed, blocked and unlisted actions give the stated results in both apps.
+  The event script with `macos-applescript = false` is refused, and saved window state comes back as saved after a quit and a relaunch.
+  Automatic bash integration, `send key` and mouse events that take effect, Shortcuts grants, the clipboard and malformed saved window state need a person.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
   Check for lost input, leaks, hangs, crashes and stranded processes.
+  Evidence: `12-guest-privacy.ts` runs the offline launch, the host-key cases, the file snapshot and 20 restarts under load on 1.313 and the signed copy, once in each order (`GPV` rows, [Privacy and reliability in the guest](16-rebuild.md#privacy-and-reliability-in-the-guest)).
+  Both apps give the same host-key results, add no crash record and expose no snapshot file to another user.
+  The launch samples record no listener and no remote end.
+  The only differences are the detect-file name and a detect file left after a restart.
+  Evidence: in every `13` shell record both apps open and end 20 panes under load, keep every session across six restarts by quit and by `SIGKILL`, take each of 12 resize requests and reattach the remote pane after each cut (`GAU`).
+  In both apps 2,000 lines sent through `input text` arrive all and in order while another pane prints.
+  In two of three shell records of each app the count before the cycles finds one terminal that the app alone keeps, and the quit after the cycles times out (`BDF-app.kept-latest-pane`).
+  In one record of 1.313 the count after the cycles finds two kept terminals at a time, and no cause names it.
+  The memory graphs of one `au-holders` run of each app show the kept pane's view still as its window's first responder, and after one more pane as `TerminalController.focusedSurface`; which reference keeps it alive stays open ([Who keeps a closed pane](16-rebuild.md#who-keeps-a-closed-pane)).
+  Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -384,11 +337,12 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Confirm the major version number with the operator before building it.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
   Prove the replacement vendor and license checks fail on missing inputs, bad hashes or undeclared binaries.
-  Use upstream modules under their published names.
   Verify approved dependency identifiers against the existing artifact fingerprint policy while retaining checks for user-facing branding, paths and secret values.
   Keep engine attribution and the upstream MIT notices intact.
-  Evidence: the ad hoc candidate passes every release gate that can read it, and 29 single changes to it or its inputs each fail for exactly their own reason (`CGT`). [Candidate gates](16-rebuild.md#candidate-gates)
+  Evidence: the ad hoc candidate passes every release gate that can read it, and 35 single changes to it or its inputs each fail for exactly their own reason (`CGT`). [Candidate gates](16-rebuild.md#candidate-gates)
   Entitlements, nested signatures, the hardened runtime and notarization need a signed build, and four changes that no gate sees are recorded as gaps.
+  `09-signed-candidate.ts --rehearse` runs the release's signing phase on the stripped candidate with no certificate: 18 code items signed from the inside out, entitlements and hardened runtime equal to 1.313's, every other file byte-equal, and a valid signature on an HFS+ image and after a copy from it. [Signed copy](16-rebuild.md#signed-copy)
+  The copy that the release identity signs is for the guest runs only: it has no secure timestamp and no ticket, so it is not the release candidate.
 - [ ] Rehearse fresh install, in-place upgrade from supported releases, Sparkle full and delta updates, interrupted update and rollback on a disposable system.
   A supported release is the upgrade floor or later.
   Update an install older than the floor straight to the candidate as well, and require a tested outcome: a step through a supported release, or a recovery that ends no live session without telling the user.
@@ -402,10 +356,13 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Prove the older app can reopen user state and reattach to the same live shell.
   Install the rollback build from the candidate, then repeat the Phase 5 survival proof.
   Use a reversible schema or a tested recovery path before shipping a state change.
-  Hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions until the observation window ends, because an older app rejects a newer version.
-  Evidence: an in-place replacement of 1.313 by the ad hoc candidate and back keeps a live session, and 1.313 reattaches after the candidate wrote its owner record, zmx copy and preferences (`sv-upgrade`, `sv-upgrade-kill`).
-  The ad hoc candidate restores no saved window state and holds a client only at the orphan reaper's first sweep, about 30 s after launch; the cause is not established, and a candidate signed with the release identity must repeat `sv-upgrade` before this box closes.
+  Do not hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions for a waiting period.
+  An older app rejects a newer version, so a bad release is replaced by shipping the previous artifact again.
+  Evidence: an in-place replacement of 1.313 by the signed copy of the candidate and back keeps a live session, and 1.313 reattaches after the candidate wrote its owner record, zmx copy and preferences (`sv-upgrade`, `sv-upgrade-kill`).
+  The signed copy restores 1.313's saved window state and holds a client at the second one-second poll, as 1.313 does. [Session survival](16-rebuild.md#session-survival-in-the-guest)
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
+  The operator will make that decision when the remaining matrix and gates pass.
+  No release is cut before then, and there is no observation window.
   The operator starts the release by typing `/update-yen`, and that run is the first of the updated skill.
   Treat it as a test: stop on a skipped step, an empty receipt or a warning with no explanation, and confirm it asked every open baseline decision.
   Follow the existing desktop release process for signing, notarization, DMG, appcast and download checks.
@@ -414,13 +371,16 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   For Sparkle recovery, rehearse shipping the last known-good code with a higher build number through the staging feed.
   Halt rollout on data loss, failed reattach, permission drift or a missed acceptance budget.
   Name the recovery owner and verify the restored app and state.
-  Use voluntary support reports and local diagnostics to assess the observation window without adding desktop telemetry.
+  Use voluntary support reports and local diagnostics.
+  Add no desktop telemetry.
   Evidence: an archive outside the repository holds the signed 1.313 DMG, the vendored zmx and the build inputs, each accepted by its pin; it only names Xcode, its SDK and the host tools. [Rollback archive](16-rebuild.md#rollback-archive)
   1.313 and zmx build once from that archive with the network denied, and each byte that differs between the rebuilt and the released executables has a decoded cause.
   The rebuilt app has an ad hoc signature and is not launched, and the archive has one copy on one Mac.
-- [ ] Retire the old app-generation pipeline after the agreed observation window and recovery sign-off.
+- [ ] Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.
   Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
   Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
+  The engine still builds from the generated mirror, so first correct `INV-overlay-pipeline` and `INV-branding-steps`, which say retire, to keep the overlay, patch and brand-rewrite steps that the engine or zmx reads.
+  Update the project’s source-editing rule when the tracked host becomes authoritative.
   Migrate the release workflow, native test discovery, vendor audit and fingerprint checks before deleting the inputs they inspect.
   Replace obsolete checks with checks on the new build.
   Verify clean and incremental rebuilds, run one more upstream update, and retain only dependencies with a demonstrated consumer.
@@ -433,7 +393,7 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
 This phase makes YEN worse if a public page or a document describes an app that no longer exists.
 Run this phase last.
 Phases 1 to 6 align the document each change touches; this phase reads every surface end to end for a statement no change flagged.
-It applies to the architecture that shipped, direct VT or the extracted host.
+It applies to the architecture that shipped, the extracted host.
 
 - [ ] **Homepage and manual.** Read `app/home-client.tsx`, the manual at `/#guide`, `public/llms.txt`, `app/manifest.ts` and the social previews against the shipped build.
   Correct every engine, renderer, build, toolchain and performance statement, including "Ghostty engine · Metal renderer" and "Ghostty renders the terminal with Metal" if the renderer changed owner.
@@ -446,7 +406,8 @@ It applies to the architecture that shipped, direct VT or the extracted host.
   Keep the update minimal: edit only a sentence the comparison proves wrong, and add no new clause.
   Keep the operator’s recorded legal decisions.
 - [ ] **Documentation.** Run `/docs` across `_docs/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, the script, test and CLI readmes, and the skill and command procedures.
-  Remove or rewrite every statement about a retired input: the generated mirror, overlay phases, brand rewrite, patch plan, vendor steps, toolchain rules and each rule-enforcement row whose guard is gone.
+  Remove or rewrite every statement about a retired input: each overlay phase, brand rewrite, patch, vendor step and toolchain rule that only the old app build read, and each rule-enforcement row whose guard is gone.
+  Keep the statements about the generated mirror and the steps that the engine or zmx still reads.
   Search every tracked file for each retired path, script name, environment variable and identifier, and require zero references.
   Review Claude project memory for entries about the retired pipeline.
 - [ ] **SEO.** Update `lib/seo.ts`, the layout metadata and structured data, `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts`, the social preview images, and the blog sitemap, feed and post descriptions.
@@ -475,10 +436,16 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The shipped app still gets the 5-second default from the engine, so the gap is the check and not the behavior.
   The patch plan is an input of the zmx engine id, so the change lands with a zmx re-vendor. [Patch plan](../scripts/lib/overlay-patch-plan.json) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
 - [ ] Remove the build paths from the shipped executables.
-  The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17, and no gate reads a symbol table.
-  `strip -S` before signing removes them and keeps the UUID and the function names; file and line numbers in a crash report then need the dSYM of that release, which no script keeps.
-  After the strip, make `13-scan-artifact-fingerprints.sh` read symbol tables, so that a home folder path or a forbidden name there fails. [Candidate gates](16-rebuild.md#candidate-gates)
+  The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17.
+  The signing phase archives the dSYMs and strips both files before the first signature, and `13-scan-artifact-fingerprints.sh` reads the symbol tables of YEN's own executables before anything is uploaded.
+  The scan refuses the published 1.313 and the candidate as built, and passes a stripped copy of each.
+  The next signed release must show the three `RAN|` lines of the step before its first signature, the archive folder of its app's UUID, and a pass of `05-detect-failures.sh` on the signed app and the DMG. [Signing and notarization](05-infrastructure.md#signing-and-notarization) · [Candidate gates](16-rebuild.md#candidate-gates)
 - [ ] Close the two other gaps the candidate gates record: the upstream name in a text file other than the bundled shell CLI, and a changed byte in a Sparkle executable, which no gate pins. [Candidate gates](16-rebuild.md#candidate-gates)
+  `13-scan-artifact-fingerprints.sh` reads every file of the app and refuses the name outside the exact texts of `scripts/release/text-allowances.json`; 14 files have an entry.
+  `12-verify-vendor-audit.sh --app` compares both slices of Sparkle's five executables with pins that `scripts/gen-sparkle-pins.ts` derives from the resolved Swift package.
+  `08` runs `name-in-text` and `changed-sparkle` as controls, each gate refuses its change for its own reason, and the unchanged candidate passes.
+  The pins also match the signed 1.313; the text scan refuses 1.313 for a notice and an IDE file that differ from the current sources.
+  The next signed release must show `text_files=` and `sparkle_files=5 sparkle_slices=10` in the receipts of both scripts. [Upstream name in text files](04-security.md#upstream-name-in-text-files) · [Sparkle executable pins](04-security.md#sparkle-executable-pins)
 - [x] Check every bundled resource class in a release gate.
   `05-detect-failures.sh` runs `verify_bundle_required_resources` (`scripts/lib/bundle-required-resources.sh`), which fails on each missing path of `scripts/lib/bundle-required-resources.txt`: terminfo, the 10 nibs, the engine share files and man folder, the icons, `PkgInfo`, `YEN.sdef`, the CLI resources and the locale catalogs.
   The fingerprint scan records a `locale:missing` finding, which fails `enforce` mode, for an app bundle with no `locale` folder or no catalog.
@@ -508,10 +475,37 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `GitDrawerShellClient.run` now checks `DeveloperToolAvailability.gitIsInstalled` first, and `tests/221-app-developer-tool-shims.test.ts` fails when an automatic shim start skips the check; the tracked host build of `main` with the check opened no dialog in the guest with the docked sidebar or without it, while 1.313 opened it in the same sitting ([probe record](../rebuild/guest/probes/sg-built-repo-sidebar.json)).
   The split labels start git only through the same `GitDrawerShellClient.run`, so the same check covers them; no guest probe opens a split, so that path ran in no app. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
 
+The next four items change a host input, so they go into the next build and not into the candidate of the guest runs.
+
+- [x] Ignore the hang-up while the exit hook removes the first prompt's detect file, in zsh and bash.
+  A second hang-up can end zsh before the hook is done, in 1.313 and in the candidate, and the file stays in the user's temporary folder with mode 0600 (`BDF-app.detect-file-left-at-hang-up`).
+  Measure bash first, because only zsh was measured.
+  Write the failing test first, with a session leader between the terminal and the shell, as `login` is; a shell that leads its own session does not show the defect.
+  Files lost before the hook starts remain: with the hang-up ignored in the hook, zsh still lost 10 of 600 for each app. [Privacy runs](16-rebuild.md#privacy-and-reliability-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
+  Evidence: the source has the fix for both shells, and `tests/254-detect-file-hang-up.test.ts` sends the hang-up at fixed points of the exit and checks the user's hang-up trap, exit hooks and exit status.
+  bash had the defect at almost every close, because bash-preexec ran the preexec functions before the exit hook.
+  Of 1,600 interleaved ends for each version, zsh left 70 files with 1.313, 60 with the candidate and none with the fix, and bash left 1,575, 1,578 and 74.
+  The 74 remain when the hang-up comes before the bash hook ignores it, and no app with the fix has run.
+  With the detect fix of the next item as well, bash left the file in 42 of 800 interleaved ends and in 37 of 800 without it, so about 5% of bash closes remain. [Privacy runs](16-rebuild.md#privacy-and-reliability-in-the-guest)
+- [ ] End a detect that still runs when its shell exits or changes the folder, in zsh and bash.
+  The hook signals the background subshell and not the CLI it started, so the CLI lives on, in 1.313 and in the candidate (`BDF-app.detect-left-at-exit`).
+  Exit: the two tests marked as failing in `tests/259-shell-integration-contracts.test.ts` pass without the marker. [Defect row](../rebuild/rows/baseline-defects.jsonl)
+  Evidence: the detect subshell becomes the CLI with `exec`, so the exit hooks and a newer detect signal the CLI itself, in zsh and bash.
+  The two tests pass without the marker, beside a test of a change of folder and a test that the user's traps, exit hooks and exit status stay: 30 of 30 in five runs of the six tests.
+  Programs that the CLI starts get no signal, and no app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
+- [ ] Correct three answers of `yen ide` that are wrong in 1.313 and in the candidate.
+  `lint run --changed` fails when the linter reads none of the changed files (`BDF-app.changed-files-no-match`), `test status` and `verify` break without python3 and do not name it (`BDF-app.ide-needs-python3`), and `debug status` calls a running debugger stale (`BDF-app.debug-start-reads-stale`).
+  Exit: the three tests marked as failing in `tests/265-ide-project-contracts.test.ts` pass without the marker. [Defect rows](../rebuild/rows/baseline-defects.jsonl)
+  Evidence: the three tests pass without the marker, beside tests that `verify` records the skipped pytest step, that a watch interval needs no python3, and that `debug stop` ends a debugger in the foreground.
+  The other `yen ide` commands still use python3 for their own work, and no app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
+- [ ] Correct the comment in `third-party-notices.sh` that says the fingerprint gate does not read text resources.
+  The gate now reads every text file of the app, and `text-allowances.json` names the text it allows. [Notice checks](../scripts/lib/third-party-notices.sh) · [Allowed text](../scripts/release/text-allowances.json)
+  Evidence: the comment in the source says so.
+
 ### Ghostty feature baseline decisions
 
 Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty; `/update-yen` asks the operator to adopt or opt out of an open one, and the opt-outs are in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)
-The ports change host inputs, so they go into the next candidate build, after the guest runs that are pinned to the present one.
+The five ports are in the candidate, and tests cover each one without a window; a line stays open until a person has seen or heard its feature in a running app.
 `tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each row whose decision is `open` or `adopt`, so record an answer in the row in the same change ([Rebuild data](16-rebuild.md#ghostty-feature-baseline)).
 
 - [ ] Built-in themes: YEN bundles 20 of Ghostty's 1,243, so `theme = <name>` fails for the rest. Decision: adopt. `GFB-theme.*`
@@ -524,13 +518,133 @@ The ports change host inputs, so they go into the next candidate build, after th
 ## WATCH
 
 - Check on occasion whether Ghostty has left GitHub (https://mitchellh.com/writing/ghostty-leaving-github); the `/update-yen` vendor phase breaks when it does, and `scripts/lib/upstream.sh` holds the forge plumbing.
-- Check each new `libghostty-vt` release for a renderer, font or configuration library with a stability promise; one reopens direct VT if the migration stopped at the extracted host.
+- Check each new `libghostty-vt` release for the conditions that reopen the direct backend: the reflow fix, or a renderer, font or configuration library with a stability promise. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
 
 ---
 ## POSSIBLE LATER
 
 A change here is not active work, has no checkbox and holds no phase of the rebuild.
 The operator moves it to ACTIVE or removes it.
+
+### Direct `libghostty-vt` backend
+
+This version ships on the extracted host: the tracked app on the pinned engine.
+A direct backend links the released `libghostty-vt` C API instead.
+That API provides terminal state, render state, input encoding, selection, search and snapshots.
+It has no PTY, window, renderer, font shaping, configuration file or keybinding layer, so the host owns those. [Public API](https://lib.ghostty.org/vt/index.html) · [Stability promise](https://lib.ghostty.org/vt/stability.html) · [Upstream reference host](https://github.com/ghostty-org/ghostling)
+
+What is proven:
+
+- **The pane.** `yen-vt/` runs a real `zsh` on a real PTY through the verified pinned release and draws it offscreen; `rebuild/vt-pane/report.json` records three runs with strict libdispatch and one thread-sanitizer run in which every declared test passed, and the negative control of each. [Direct VT pane](16-rebuild.md#direct-vt-pane)
+- **Its wiring.** `rebuild/rows/vt-pane-wiring.jsonl` proves three of the four pane sentences and fourteen of the seventeen wiring sentences below, and `rebuild/rows/vt-effect-decisions.jsonl` decides all 19 effects. [Direct VT pane](16-rebuild.md#direct-vt-pane)
+- **The direct app.** `rebuild/vt-direct/build.json` builds it from `yen-vt` and the verified release with no checkout, overlay or generated tree; `68 --direct` finds one static release engine and no framework, and a build on a header naming 1.0.3 refuses to start in the guest with exit 3.
+  `rebuild/vt-direct/guest-run.json` shows the pane in a real window in a guest clone, its self-test passing all ten steps; the window never became key there, and no person typed into it. [Direct pane app](16-rebuild.md#direct-pane-app)
+- **Byte replay.** `scripts/rebuild/76-vt-replay.ts` replays 39 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 36 streams are equal, and the three differences map to `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics.
+  `tests/226-rebuild-vt-replay.test.ts` fails on one changed cell, a style-only change, a missing reply, an extra reply byte, a dropped scrollback line and a chunking that differs inside a core, each by stream, position and kind, and on a change of each other field the comparison reads.
+  The generator fails on a record of another driver, release or reference commit, a difference with no cause, a cause of another count, and a compared field or mode that no stream leaves away from its default.
+  The key encoders agree on all 672 cells, and the option-as-alt flip changes the legacy bytes. [VT core replay](16-rebuild.md#vt-core-replay)
+- **Query replies.** `scripts/rebuild/96-app-replies.ts` compares 27 query replies of 1.313 in the guest, with sessions off and on, with the direct pane's; sessions on changes no reply, 23 queries are equal, and the 4 differences have causes, none of them a finding (the DA3 reply, the window grid, the system appearance). [App query replies](16-rebuild.md#app-query-replies)
+- **Linked engines.** `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
+- **zmx.** `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
+  `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
+  `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
+- **A library update.** `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and 370 of 390 replay runs leave equal states: both releases panic on the reflow fixture, and 1.0.1 answers OSC 72 where 1.0.2 does not. [Library update rehearsal](16-rebuild.md#library-update-rehearsal)
+
+Why it waits:
+
+- `libghostty-vt` 1.0.2 panics on a widening reflow that the 1.313 engine completes (`VTC-9f5ca91112c9`), and the panic ends the process that links the library.
+- The exit rule does not allow proceed: `scripts/rebuild/97-phase4-exit.ts` computes `keep-extracted-host` from 272 `PFE` rows, with 79 met, 2 not met and 191 pending, and both rows not met are that panic. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
+
+Reasons to do it:
+
+- The C API has a stability promise, and the internal surface API that `YENKit` uses has none.
+- The direct app needs no generated tree, so the engine's share of the mirror, the patches and the brand rewrite could go.
+- The rehearsed library update edits only two pin files.
+
+Reasons not to do it:
+
+- YEN would own a renderer, font stack and configuration layer that can fall behind Ghostty.
+- Upstream plans public rendering and terminal-view libraries and has released neither, so prefer the pinned engine to a renderer YEN writes. [Upstream roadmap](https://mitchellh.com/writing/libghostty-is-coming)
+- `rebuild/adapter/tradeoff.json` counts 94,553 upstream lines for macOS that direct VT replaces and the extracted host keeps as upstream code, against the 97,163 lines YEN owns for the extracted host: 66,943 in capabilities whose recommended option is YEN-owned code and 27,610 in capabilities that build on a maintained component.
+  The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host.
+- `yen-vt` does not provide 78 of the 98 adapter operations.
+
+Reopen it when one of these is true:
+
+- A `libghostty-vt` release passes `VTC-9f5ca91112c9`.
+- Upstream releases a renderer, font or configuration library with a stability promise.
+- An upstream change removes the internal surface API that `YENKit` uses.
+
+What remains to be done is every clause below that no record above proves.
+Use the approach the released documentation describes wherever it differs from the approach YEN used before, and record the reason in the owner doc when YEN keeps its own approach.
+Before the work starts, read the release notes for the latest release and the guides in the documentation archive of the pinned release, so the text matches the headers YEN compiles against.
+Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/vt/guides.html) · [Release notes](https://lib.ghostty.org/vt/release-notes.html) · [Examples](https://lib.ghostty.org/vt/example-programs.html)
+
+- Assign one implementation to each capability the Phase 1 classification marks as host-owned.
+  Define the terminal adapter from what product code calls, and recreate no embedder function or action tag the product does not use.
+  Confine the engine's internal calls to that adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
+  Keep product features outside the adapter, and share product code between candidate backends.
+  Prefer existing maintained components or licensed upstream code with a documented update path.
+  Upstream’s renderer, font and process code import engine internals, so record their reuse as the extracted host, not as direct VT.
+  Evaluate renderer, font shaping and accessibility reuse against a real pane before committing to their long-term maintenance.
+  Assign config parsing, defaults, aliases, keybindings, reload and error reporting explicitly.
+  Record the tradeoff if direct VT requires more owned code than the extracted host.
+  Open: 8 product files outside `macos/Sources/YEN/` call the engine directly, which costs work at each engine update and not only at a change of backend, because each update has to check every one of them.
+  `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason.
+  Open: the 19 assignments in `rebuild/rows/capability-assignments.jsonl` are proposals, one for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each. [The adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)
+- Build one real interactive pane using the pinned public library.
+  Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
+  Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
+  Keep parser, cell state, scrollback and protocol encoding in libghostty.
+  Open in `rebuild/rows/vt-pane-wiring.jsonl`: the run in a shown window with a person typing.
+- Wire that pane as the released guides describe, and port no engine-internal pattern where the library documents one.
+  **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
+  **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
+  A callback runs inside the write call on the calling thread: never write to the same terminal from one, never block, copy borrowed data, and move UI work to the main actor.
+  Set the XTVERSION, device-attribute and terminfo answers to the Phase 1 identity rows, because the library defaults differ.
+  **Rendering.** Draw from a render state in the order update, draw, clean.
+  Hold the terminal lock only for `ghostty_render_state_begin_update()`, and call `ghostty_render_state_end_update()` outside it.
+  Honor synchronized output through the render-hold callback with a host timeout, not by polling the mode.
+  Key the shaped-text cache on row identity and dirty flags, and the texture cache on image generation.
+  Read image placements from the render state only, and install the PNG decoder once at startup before another thread uses the library.
+  **Input.** Sync the key and mouse encoders from the terminal before each encode, and set the option-as-alt option again after every sync.
+  Give the mouse encoder the real surface geometry and button state, and send focus reports only while the program has enabled them.
+  Paste through `ghostty_terminal_paste()` with its reject, confirm and retry flow, and use the selection gesture API for click counts and drags.
+  **Memory and search.** Set the scrollback limits explicitly, because the default keeps about one page.
+  Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.
+  Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.
+  Tick search off the terminal lock and take the lock only to feed it. [Conventions](https://lib.ghostty.org/vt/conventions.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Rendering](https://lib.ghostty.org/vt/guide-rendering.html) · [Input](https://lib.ghostty.org/vt/guide-input.html) · [Selection](https://lib.ghostty.org/vt/guide-selection.html) · [Scrollback](https://lib.ghostty.org/vt/guide-scrollback.html) · [Images](https://lib.ghostty.org/vt/guide-images.html)
+  Open in `rebuild/rows/vt-pane-wiring.jsonl`: the paste and selection sentence needs a person in a shown window, the memory budget sentence needs `BUD-memory-after-workload` measured with its own method, and the first sentence stays open while either does.
+- Compare the same workloads on both backends.
+  Cover alternate screen, reflow, cursor and selection, search, links, colors, graphics, font fallback, ligatures, wide and combining characters, emoji, display scale and theme changes.
+  Exercise real shell and full-screen TUI input, mouse capture, bracketed paste, keyboard layouts, dead keys, IME marked text and VoiceOver.
+  Replay identical synthetic byte streams at varying chunk boundaries and compare screen, scrollback, outbound bytes and exit status.
+  Verify the comparison fails on a deliberately changed cell or missing reply.
+  Replay exercises the same parser on both sides, so add host comparisons.
+  Compare captured frames at a fixed font and scale, and fail when ligatures are disabled.
+  Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
+  Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
+  Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
+  Open as `VRO` rows: frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies; the candidate links the engine through `YENKit` and gives 1.313's 27 replies, so `VRO-app-stream-handler` needs an app that links `yen-vt`.
+- Verify which library each final executable links.
+  The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
+  Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
+  Reject duplicate terminal engines in the app or accidental private imports.
+  Compare the header version with the version the linked library reports at app start, and fail on a difference.
+  Trace the zmx build from its branded Zig module and engine input digest to the bundled binary.
+  Choose a supported dependency for that separate process, preserve its PTY and replay fixes, and reconcile its VT behavior with the app. [zmx build recipe](../scripts/48-vendor-zmx.sh)
+  Build zmx from the signed release source tarball at the app’s library version.
+  The stability promise covers the C ABI only, so record the Zig module and the Zig toolchain as unstable inputs with an owner.
+  A session daemon outlives the app that started it: never pass snapshot bytes between a daemon and an app unless both check the snapshot format version and fall back to replay. [Snapshots](https://lib.ghostty.org/vt/guide-snapshots.html)
+  Build zmx without the generated app tree and test replay against the app’s pinned VT release.
+  Exercise an upstream library update without editing product features.
+  Use upstream modules under their published names.
+  Open: the zmx recipe's name check rejects a release-module zmx.
+  Open as `OFD-version.app-start`: the start comparison in an app that replaces this version; the direct pane app makes it, and its mismatch build refuses to start in the guest (`VDA-start.version-match`, `VDA-start.version-mismatch`). [Direct pane app](16-rebuild.md#direct-pane-app)
+- **Exit.** Compare correctness, maintenance work and the Phase 1 budgets.
+  Proceed only when every needed capability has an owner and tested implementation.
+  If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
+  Align architecture, security and public contracts, then run the declared gates.
 
 ### `xterm-ghostty` as `TERM`
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -10,6 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { addOwnExecutables } from "./fixtures/own-executables";
+
+// Each scan starts strings, nm and otool for every file, which takes seconds on a busy Mac.
+setDefaultTimeout(30_000);
 
 type ProcResult = {
 	status: number | null;
@@ -98,13 +102,12 @@ function createAppFixture(root: string) {
 		"utf8",
 	);
 
-	writeFileSync(
-		join(appPath, "Contents", "MacOS", "yen"),
+	addOwnExecutables(
+		appPath,
 		[
 			"https://github.com/ghostty-org/ghostty/edit/main/src/input/Binding.zig",
 			"cache: .zig-global-cache/build-artifacts",
 		].join("\n"),
-		"utf8",
 	);
 	addCleanLocaleCatalog(appPath);
 
@@ -254,11 +257,7 @@ function createRenamedAppFixture(root: string) {
 		].join("\n"),
 		"utf8",
 	);
-	writeFileSync(
-		join(appPath, "Contents", "MacOS", "yen"),
-		"binary without residue",
-		"utf8",
-	);
+	addOwnExecutables(appPath, "binary without residue");
 	addCleanLocaleCatalog(appPath);
 
 	return appPath;
@@ -379,13 +378,12 @@ describe("artifact fingerprint scanner", () => {
 	test("yen provenance markers do not trigger ghostty/zcache binary patterns", () => {
 		withTempDir((dir) => {
 			const appPath = createRenamedAppFixture(dir);
-			writeFileSync(
-				join(appPath, "Contents", "MacOS", "yen"),
+			addOwnExecutables(
+				appPath,
 				[
 					"https://github.com/8bittts/yenchat/commit/abcd1234",
 					"build cache: .yen-zig-global-cache/p/cache",
 				].join("\n"),
-				"utf8",
 			);
 
 			const res = runScanner(["--app", appPath, "--gate-mode", "enforce"]);
@@ -425,9 +423,9 @@ describe("artifact fingerprint scanner", () => {
 	test("missing CodeResources does not abort codesign scanning", () => {
 		withTempDir((dir) => {
 			const appPath = join(dir, "YEN.app");
-			mkdirSync(join(appPath, "Contents", "MacOS"), { recursive: true });
-			writeFileSync(join(appPath, "Contents", "MacOS", "yen"), "ok", "utf8");
+			addOwnExecutables(appPath);
 			addCleanLocaleCatalog(appPath);
+			writeFileSync(join(appPath, "Contents", "Info.plist"), "<plist/>");
 
 			const res = runScanner(["--app", appPath, "--gate-mode", "enforce"]);
 			expect(res.status).toBe(0);
@@ -588,10 +586,9 @@ describe("artifact fingerprint scanner", () => {
 				"zz",
 				"LC_MESSAGES",
 			);
-			mkdirSync(join(appPath, "Contents", "MacOS"), { recursive: true });
 			mkdirSync(moDir, { recursive: true });
-			// Minimal, residue-free main binary so the app is otherwise clean.
-			writeFileSync(join(appPath, "Contents", "MacOS", "yen"), "ok", "utf8");
+			// Residue-free executables, so the app is otherwise clean.
+			addOwnExecutables(appPath);
 
 			const moPath = join(moDir, "messages.mo");
 			writeFileSync(moPath, "GETTEXT-fixture", "utf8");

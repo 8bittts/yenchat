@@ -335,7 +335,8 @@ function lookFindings(
 function lengthFindings(stage: string, w: Watch): string[] {
 	const at = (word: string) =>
 		Number(w.events.find((e) => e.startsWith(`${word} `))?.split(" ")[1]);
-	const length = at("end") - at("begin");
+	// The stamps have two decimals, so compare whole hundredths.
+	const length = Math.round((at("end") - at("begin")) * 100) / 100;
 	const sessions = Object.values(watched(w.events));
 	const back = sessions.filter((s) => s.ended === null);
 	const early =
@@ -599,6 +600,19 @@ function attachedText(
 		: "from the first sweep";
 }
 
+/**
+ * The name under which a watch's session is compared. The reaper brings the
+ * sessions back by UUID, and a UUID is random, so the interrupted runs compare
+ * the first of one run with the first of the other and not label with label.
+ */
+function watchedAs(r: SessionCaseRecord, plan: SessionPlan) {
+	if (plan.family !== "interrupt") return (label: string) => label;
+	const order = [...r.panes]
+		.sort((a, b) => ((a.session ?? "") < (b.session ?? "") ? -1 : 1))
+		.map((p) => p.label);
+	return (label: string) => `uuid-${order.indexOf(label) + 1}`;
+}
+
 /** What the two apps are compared by: no PID, time, UUID or build name. */
 export function traits(
 	r: SessionCaseRecord,
@@ -611,6 +625,7 @@ export function traits(
 	const who = (label: string) =>
 		plan.family === "limit" && label !== "run" ? "*" : label;
 	const want = new Replay(plan, r);
+	const inWatch = watchedAs(r, plan);
 	for (const f of judge(r, plan))
 		add(
 			`fact.${who(f.session)}.${f.stage}.${f.fact}`,
@@ -631,7 +646,7 @@ export function traits(
 		const events = watched(r.watches[w.stage]?.events ?? []);
 		for (const [label, s] of Object.entries(events))
 			add(
-				`attached.${w.stage}.${who(label)}`,
+				`attached.${w.stage}.${who(inWatch(label))}`,
 				attachedText(s.client, launched, plan),
 			);
 	}

@@ -394,7 +394,7 @@ function toolLocations(ctx: BuildCtx): ToolLocations {
 	return t;
 }
 
-function packagesOf(tree: string): string[] {
+export function packagesOf(tree: string): string[] {
 	const dir = join(tree, "zig-pkg");
 	if (!existsSync(dir)) throw new Error("the build unpacked no Zig package");
 	return readdirSync(dir)

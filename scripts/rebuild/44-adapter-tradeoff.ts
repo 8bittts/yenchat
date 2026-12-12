@@ -28,7 +28,7 @@ export const PANE_FACTS = [
 		fact: "A Metal renderer on render state meets the frame comparison and the scroll, memory and idle budgets with several panes.",
 		capability: "CAP-renderer",
 		settled_by:
-			"PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the fourth Phase 4 checkbox passing",
+			"PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the direct backend plan passing",
 	},
 	{
 		fact: "CoreText shaping with YEN's atlas reproduces ligatures, fallback, emoji and wide and combining characters at a fixed font and scale.",
@@ -40,7 +40,7 @@ export const PANE_FACTS = [
 		fact: "VoiceOver reads the screen text, the cursor and the selection through NSAccessibility built on the released formatter.",
 		capability: "CAP-accessibility",
 		settled_by:
-			"A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the fourth Phase 4 checkbox",
+			"A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the direct backend plan",
 	},
 	{
 		fact: "An IO thread and a render thread share one terminal with the render-state lock without a data race or a dropped frame.",
@@ -155,7 +155,7 @@ export function buildTradeoff(root: string = REPO_ROOT): string {
 			macos_estimate_by_recommended_source: bySource,
 			macos_estimate_total: macos,
 		},
-		direction: `Direct VT replaces ${macos} upstream lines for macOS (${upper} with other platforms' files) that the extracted host keeps as upstream code: ${bySource["yen-owned"] ?? 0} in capabilities whose recommended option is YEN-owned code and ${bySource["maintained-component"] ?? 0} in capabilities that build on a maintained component. YEN owns ${extractedTotal} lines for the extracted host, so the replaced code is ${pct(macos)}% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.`,
+		direction: `Direct VT replaces ${macos} upstream lines for macOS (${upper} with other platforms' files) that the extracted host keeps as upstream code: ${bySource["yen-owned"] ?? 0} in capabilities whose recommended option is YEN-owned code and ${bySource["maintained-component"] ?? 0} in capabilities that build on a maintained component. YEN owns ${extractedTotal} lines for the extracted host, so the replaced code is ${pct(macos)}% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.`,
 		evidence: "source-inspected",
 		extracted_host: {
 			app_swift_lines: { ...swift, total: swiftTotal },

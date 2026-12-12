@@ -69,6 +69,9 @@ Review the output and add it to the matching startup file; neither init output d
 - Cursor hooks reset to the terminal default (`CSI 0 q`) so the Settings cursor wins.
 - `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the bundled `version.json`, so tools report the release, not a build hash.
 - `YEN_IDE_AUTO_CONTEXT=1` runs `yen ide detect --format env` at startup and on `cd` to keep `YEN_PROJECT_*` current; keep that path on the minimal export snapshot so new splits stay fast.
+  The shell evaluates the detect's result file, so both shells create it with a random name that only its owner can read, and never open a file that is already there.
+  Each shell's exit hook removes that file, also when a closed pane sends a second hang-up during the exit, and leaves the user's hang-up trap, exit hooks and exit status alone (`tests/254-detect-file-hang-up.test.ts`).
+  bash can still leave the file when that hang-up comes before its hook has started.
   `YEN_IDE_AUTO_HISTORY` and `YEN_IDE_AUTO_ENV` are opt-in.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
@@ -159,7 +162,7 @@ They probe read-only over `ssh` plus remote `python3`, report `executionLocation
 
 | Command | Contract |
 |---------|----------|
-| `yen ide detect [path\|ssh://user@host/abs/path] [--format text\|env\|json] [--cached]` | Project root, types, runtime and tooling. `--cached` reuses the env snapshot only for the same local path, env-trust state and root mtime |
+| `yen ide detect [path\|ssh://user@host/abs/path] [--format text\|env\|json] [--cached]` | Project root, types, runtime and tooling. `--cached` reuses the env snapshot only for the same local path, env-trust state and root mtime. A folder with no project marker is searched downward for one project, but never from the home folder, a folder above it, `~/Library`, `/Volumes`, `/System`, `/System/Volumes` or `/System/Volumes/Data`, because macOS asks the user before a program reads Desktop, Documents, Downloads, another app's data or a removable or network volume |
 | `yen ide doctor [path\|ssh://user@host/abs/path] [--format text\|env\|json] [--strict]` | Aggregates detect, env, debug, LSP, devcontainer and verify state |
 | `yen ide trust status [path\|ssh://user@host/abs/path]`, `yen ide trust revoke <surface\|all>`, `yen ide trust reset <surface\|all>` | Workspace Trust Center (`yen ide trust`): one read-only view of env, LSP, debug, devcontainer, share and workflow trust; revoke and reset go through each capability's own command |
 | `yen ide env status\|trust\|untrust\|list\|load` | Trusted `.env` workflows |

@@ -2095,7 +2095,7 @@
 		},
 		{
 			"admitted_order": 65,
-			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift",
+			"cause": "reads AppDelegate,setAsDefaultTerminal,validateMenuItem@macos/Sources/App/AppDelegate.swift; validateMenuItem@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Settings/SettingsMenuShortcutTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"

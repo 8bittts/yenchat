@@ -4,7 +4,7 @@
 // committed files differ from the derivation.
 //
 // Usage: bun scripts/rebuild/89-budget-record.ts [--check]
-// Prints RAN|budget-record|stage=<harness|partial|incomplete|measured> rows=<n> measured=<n> inconclusive=<n> blocked=<n> pending=<n> findings=0,
+// Prints RAN|budget-record|stage=<harness|partial|incomplete|measured> rows=<n> measured=<n> inconclusive=<n> blocked=<n> pending=<n> waived=<n> findings=0,
 // or one FAIL line per finding and exit 1.
 
 import { RECORD_PATH } from "./lib/budget-model";
@@ -27,7 +27,7 @@ function main(): void {
 		counts: Record<string, number>;
 	};
 	const c = record.counts;
-	const receipt = `stage=${record.stage} rows=${derived.rows.length} measured=${c.measured} inconclusive=${c.inconclusive} blocked=${c.blocked} pending=${c.pending} findings=${findings.length}`;
+	const receipt = `stage=${record.stage} rows=${derived.rows.length} measured=${c.measured} inconclusive=${c.inconclusive} blocked=${c.blocked} pending=${c.pending} waived=${c.waived} findings=${findings.length}`;
 	if (findings.length > 0) {
 		console.error(`FAIL|budget-record|${receipt}`);
 		process.exit(1);

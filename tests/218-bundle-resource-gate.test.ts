@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { addOwnExecutables } from "./fixtures/own-executables";
 
 const repoRoot = process.cwd();
 const LIB = join(repoRoot, "scripts/lib/bundle-required-resources.sh");
@@ -365,11 +366,12 @@ describe("the fingerprint scan requires locale catalogs in an app bundle", () =>
 		stdout: string;
 	} {
 		const app = join(dir, "YEN.app");
-		mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
-		writeFileSync(join(app, "Contents/MacOS/yen"), "ok");
+		addOwnExecutables(app);
 		const lc = join(app, "Contents/Resources/locale/de/LC_MESSAGES");
 		mkdirSync(lc, { recursive: true });
 		writeFileSync(join(lc, "com.yenchat.yen.mo"), "Project-Id-Version: YEN");
+		// The scan also fails an app bundle with no text file to read.
+		writeFileSync(join(app, "Contents/Info.plist"), "<plist/>");
 		edit(app);
 		const res = spawnSync(
 			"bash",

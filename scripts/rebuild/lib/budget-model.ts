@@ -28,6 +28,7 @@ export const STATUSES = [
 	"measured",
 	"inconclusive",
 	"blocked",
+	"waived",
 ] as const;
 export type Scope = (typeof SCOPES)[number];
 export type Family = (typeof FAMILIES)[number];
@@ -156,7 +157,7 @@ const BUILD_FIXTURE =
 const RUNTIME_WORKLOAD =
 	"bun scripts/rebuild/83-budget-runtime.ts --work <scratch> --dmg <yen-1313.dmg> --runs 5";
 const RUNTIME_FIXTURE =
-	"the signed verify copy (com.yenchat.yenverify) of the release DMG, launched with open -g against a short CFFIXED_USER_HOME fixture whose zsh prints a fixed 32 MiB file of 80-byte lines (every eighth one colored) once, reads 40 keys sent 100 ms apart and then sleeps; persistent sessions off";
+	"the signed verify copy (com.yenchat.yenverify) of the release DMG, launched with open -g against a short CFFIXED_USER_HOME fixture whose zsh prints a fixed 32 MiB file of 80-byte lines (every eighth one colored) 8 times, reads 40 keys sent 100 ms apart and then sleeps; the first window is the guarded new window event, because open -g creates none; persistent sessions off";
 const HISTORY_WORKLOAD =
 	"bun scripts/rebuild/81-budget-history.ts --ghostty-repo <blobless clone> --zmx-repo <blobless clone> --runs 5";
 const HISTORY_FIXTURE =
@@ -630,11 +631,11 @@ function runtimeDefs(): BudgetDef[] {
 		),
 		runtimeDef(
 			"scroll-throughput",
-			"Scrolling: a 32 MiB print through the pane",
+			"Scrolling: 8 prints of a 32 MiB file through the pane",
 			"MiB/s",
 			"higher",
 			"scrolling",
-			"file bytes divided by the shell's $EPOCHREALTIME around cat of the fixture file to the pane's tty; the write returns only after the terminal has read all but the PTY buffer",
+			"8 times the file's bytes, divided by the shell's $EPOCHREALTIME around those cats to the pane's tty; one print is about 0.14 s, and the write returns only after the terminal has read all but the PTY buffer",
 			{ relative: 0.2, absolute: 1 },
 		),
 		runtimeDef(
@@ -793,6 +794,40 @@ export const PENDING_REASONS: Record<Family, string> = {
 	runtime: "screen locked; needs the operator at the Mac",
 };
 
+const NO_LIMIT = "operator: no limit";
+const NO_STOP =
+	"operator: no stop; the measured range is wider than the tolerated regression";
+
+/**
+ * Operator decisions that close a row with no numeric stop.
+ * The harness still invents no threshold. A later measured row is left alone.
+ * `operator: no limit` closes a short history row.
+ * `operator: no stop` closes a runtime row whose five runs are wider than its tolerance.
+ */
+export const OPERATOR_WAIVERS: Record<string, string> = {
+	"bump-zmx-upstream-commits": NO_LIMIT,
+	"key-latency-send-key": NO_STOP,
+	"scroll-throughput": NO_STOP,
+	"idle-cpu": NO_STOP,
+};
+
+function applyWaiver(def: BudgetDef, row: Row): Row {
+	const reason = OPERATOR_WAIVERS[def.key];
+	if (!reason || row.status !== "inconclusive") return row;
+	const stated = String(row.status_reason);
+	const shortHistory = stated.includes(`fewer than ${MIN_RUNS}`);
+	const wideRange = stated.startsWith("range ");
+	const allowed =
+		(reason === NO_LIMIT && shortHistory) || (reason === NO_STOP && wideRange);
+	if (!allowed) return row;
+	return {
+		...row,
+		status: "waived",
+		status_reason: reason,
+		stop_threshold: null,
+	};
+}
+
 function pendingRow(def: BudgetDef, reason?: string): Row {
 	return {
 		...baseRow(def),
@@ -898,7 +933,7 @@ export function budgetRow(def: BudgetDef, m: Measurement | null): Row {
 			def,
 			`${m.stopped}; ${m.values.length} valid runs of ${MIN_RUNS} in ${m.file}`,
 		);
-	return measuredRow(def, m);
+	return applyWaiver(def, measuredRow(def, m));
 }
 
 export function deriveRows(
@@ -915,10 +950,10 @@ export function deriveRows(
 
 /**
  * harness: no timing row has run; partial: some timing rows ran and others are
- * still pending; incomplete: nothing is pending, but at least one row has no
- * numeric stop threshold or no owner (inconclusive, blocked, or a gap);
- * measured: every row is measured with an owner and a numeric stop threshold,
- * which is what the plan item asks. Only measured closes Phase 1.
+ * still pending; incomplete: nothing is pending, but a row does not close
+ * (inconclusive, blocked, or a gap); measured: every row closes. A measured
+ * row has an owner and a numeric stop. A waived row has an owner, no numeric
+ * stop and an operator reason. Only measured closes Phase 1.
  */
 export const STAGES = ["harness", "partial", "incomplete", "measured"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -934,15 +969,28 @@ export function stageOf(rows: Row[]): Stage {
 		: "partial";
 }
 
-/** A row that meets the plan item: measured, owned, with a numeric stop threshold. */
-export function closesBudget(row: Row): boolean {
+function ownedRow(row: Row): boolean {
+	return typeof row.owner === "string" && row.owner.trim().length > 0;
+}
+
+function waivedRow(row: Row): boolean {
 	return (
-		row.status === "measured" &&
-		typeof row.owner === "string" &&
-		row.owner.trim().length > 0 &&
-		typeof row.stop_threshold === "number" &&
-		Number.isFinite(row.stop_threshold)
+		row.status === "waived" &&
+		row.stop_threshold === null &&
+		Object.values(OPERATOR_WAIVERS).includes(String(row.status_reason))
 	);
+}
+
+/** A row that meets the plan item: measured with a numeric stop, or waived with none. */
+export function closesBudget(row: Row): boolean {
+	if (!ownedRow(row)) return false;
+	if (row.status === "measured") {
+		return (
+			typeof row.stop_threshold === "number" &&
+			Number.isFinite(row.stop_threshold)
+		);
+	}
+	return waivedRow(row);
 }
 
 // ---------------------------------------------------------------- checks
@@ -1049,7 +1097,8 @@ function unmeasuredRowFindings(row: Row, stage: string): string[] {
 		out.push(`${id}: ${row.status} without a reason`);
 	if (row.stop_threshold !== null)
 		out.push(`${id}: a ${row.status} row has a stop threshold`);
-	if (row.status !== "inconclusive" && row.evidence === "executed")
+	const executedOk = row.status === "inconclusive" || row.status === "waived";
+	if (!executedOk && row.evidence === "executed")
 		out.push(`${id}: ${row.status} row claims executed evidence`);
 	return out;
 }

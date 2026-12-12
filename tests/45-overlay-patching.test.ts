@@ -980,6 +980,12 @@ ${patchBlock}`;
 			expect(controller).toContain(
 				"PersistentSessions.panesLeftClosingWindow(surfaceTree.map(\\.id), undoExpiration: undoExpiration)",
 			);
+			expect(controller).toContain(
+				"closingUndo?.removeAllActions(withTarget: self)",
+			);
+			expect(controller).not.toContain(
+				"window.undoManager?.removeAllActions(withTarget: self)",
+			);
 			const exec = readFileSync(execPath, "utf8");
 			// execCommand must receive the wrapped command, not the raw shell command.
 			expect(exec).toContain('@import("yen_session.zig").wrapFromEnv(');
@@ -2289,6 +2295,7 @@ ${patchBlock}`;
 		const current = block("CURRENT_BLOCK");
 		const allowlist = block("ALLOWLIST_BLOCK");
 		const legacy = block("LEGACY_BLOCK");
+		const quitOld = block("QUIT_OLD");
 
 		for (const [name, source] of [
 			["current", current],
@@ -2302,7 +2309,7 @@ ${patchBlock}`;
 				);
 				writeFileSync(
 					appDelegatePath,
-					["func perform() {", source, "}"].join("\n"),
+					["func perform() {", source, "}", quitOld].join("\n"),
 					"utf8",
 				);
 				const firstRun = run("python3", [
@@ -2317,6 +2324,13 @@ ${patchBlock}`;
 				expect(patched).toContain("isAppleScriptActionAllowed(action)");
 				expect(patched).toContain("resolveAutomationCommand(action)");
 				expect(patched).toContain("resolvedCommand.action");
+				expect(patched).toContain(
+					"func handleQuitScriptCommand(_: NSScriptCommand)",
+				);
+				expect(patched).not.toContain(
+					"guard validateScript(command: command) else { return }",
+				);
+				expect(output(firstRun)).toContain("Quit event always terminates");
 
 				const secondRun = run("python3", [
 					appleScriptPolicyHelperPath,
@@ -4858,9 +4872,11 @@ describe("pbxproj synchronized groups", () => {
 			"no synchronized root groups found — the regex or the pbxproj format changed",
 		).toBeGreaterThan(0);
 
-		const missing = groups.filter(
-			(folder) => !existsSync(join(macosDir, folder)),
-		);
+		const missingIn = (dir: string) =>
+			groups.filter((folder) => !existsSync(join(dir, folder)));
+		// A folder that is not there must be named, not passed over.
+		expect(missingIn(join(macosDir, "no-such-folder"))).toEqual(groups);
+		const missing = missingIn(macosDir);
 		expect(
 			missing,
 			`synchronized group folders missing on disk: ${missing.join(", ")}`,

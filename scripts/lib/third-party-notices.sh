@@ -10,8 +10,9 @@
 # The vendor baselines are the list of components: one notice per
 # yen-terminal/.<name>-baseline, named <name>.txt. The engine's notice is named
 # TerminalEngine.txt, because the fingerprint gate rejects the upstream name in
-# a bundle path. The notice text names the copyright holder, as the license
-# requires; that gate reads paths and binaries, not text resources.
+# a bundle path. That gate also reads every text file of the app. The notice
+# text names the copyright holder, as the license requires, so
+# scripts/release/text-allowances.json allows it there.
 #
 # Each function prints one line per issue and returns 1 when it printed any.
 

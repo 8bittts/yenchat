@@ -3,7 +3,9 @@
 //
 // `--run --work <empty dir> --tar <tar>` unpacks the candidate archive into
 // `<dir>`, requires the archive and bundle digests of `lib/candidate-gates.ts`,
-// and runs each gate on the unchanged bundle and on a copy of the inputs. It
+// strips the copy as a release does before it signs, and runs each gate on
+// that bundle and on a copy of the inputs. The signature gate and one scan read
+// the bundle as it was built, because the strip ends an ad hoc signature. It
 // then makes each change of `lib/candidate-gates-controls.ts`, runs every
 // gate of that subject, and undoes the change. It writes
 // `rebuild/build/gates/candidate-gates.json` and the `candidate-gates` rows
@@ -51,15 +53,18 @@ import {
 import { CONTROLS, type Control } from "./lib/candidate-gates-controls";
 import {
 	type GateContext,
+	type GateRun,
 	runGates,
 	sandboxed,
 	VENDORS,
 } from "./lib/candidate-gates-run";
+import { stripCopy } from "./lib/candidate-gates-strip";
 import { bundleManifest } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 
-const DISK_FLOOR_KB = 16 * 1024 * 1024;
+/** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
+const DISK_FLOOR_KB = 12 * 1024 * 1024;
 const ENGINE = "yen-terminal/ghostty";
 const ARTIFACT = "macos/YENKit.xcframework";
 
@@ -184,8 +189,9 @@ function runControl(control: Control, stage: Stage): ControlRun {
 function observe(work: string, tar: string): GatesRecord {
 	const scratch = join(work, "gates");
 	mkdirSync(join(scratch, "tmp"), { recursive: true });
+	const unpacked = unpack(tar, join(work, "unpacked"));
 	const pristine = {
-		bundle: unpack(tar, join(work, "pristine-app")),
+		bundle: join(work, "pristine-app/YEN.app"),
 		inputs: join(work, "pristine-inputs"),
 	};
 	stageInputs(pristine.inputs);
@@ -193,21 +199,29 @@ function observe(work: string, tar: string): GatesRecord {
 		root: REPO_ROOT,
 		scratch,
 		app: join(scratch, "YEN.app"),
+		built: join(scratch, "as-built/YEN.app"),
 		inputs: join(scratch, "inputs"),
 		allowlist: join(REPO_ROOT, "scripts/lib/fingerprint-allowlist.txt"),
 	};
-	clone(pristine.bundle, ctx.app);
+	clone(unpacked, ctx.built);
+	clone(unpacked, ctx.app);
 	clone(pristine.inputs, ctx.inputs);
+	const sources = sourceDigests(REPO_ROOT);
+	const asBuilt = { ...ctx, app: ctx.built };
+	const strip = {
+		...stripCopy(REPO_ROOT, scratch, ctx.app),
+		as_built: runGates(asBuilt, "bundle").fingerprints as GateRun,
+	};
+	clone(ctx.app, pristine.bundle);
 	const digest = {
 		bundle: digestOf(ctx.app),
 		inputs: digestOf(ctx.inputs),
 	};
-	const sources = sourceDigests(REPO_ROOT);
 	const sandbox = probeSandbox(work, scratch);
 	const unchanged = {
 		...runGates(ctx, "bundle"),
 		...runGates(ctx, "inputs"),
-		...runGates(ctx, "signature"),
+		...runGates(asBuilt, "signature"),
 	};
 	const controls = CONTROLS.map((c) =>
 		runControl(c, { ctx, pristine, digest }),
@@ -219,6 +233,7 @@ function observe(work: string, tar: string): GatesRecord {
 		archive: { ...ARCHIVE },
 		host_inputs: namedInputs(tar),
 		sources,
+		strip,
 		unchanged,
 		controls,
 		sandbox,
@@ -232,7 +247,7 @@ function runMode(): GatesRecord {
 	if (!tar) throw new Error("--run needs --tar <the candidate archive>");
 	if (readdirSync(work).length > 0) throw new Error("--work is not empty");
 	if (diskFreeKb(work) < DISK_FLOOR_KB)
-		throw new Error("less than 16 GiB is free");
+		throw new Error("less than 12 GiB is free");
 	let record: GatesRecord;
 	let unregistered = 0;
 	try {

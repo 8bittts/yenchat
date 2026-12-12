@@ -1003,7 +1003,8 @@
 					"blocked",
 					"inconclusive",
 					"measured",
-					"pending"
+					"pending",
+					"waived"
 				]
 			},
 			"fields": [
@@ -1165,7 +1166,7 @@
 			"name": "adapter-operations"
 		},
 		{
-			"description": "One row per host-owned capability of the engine classification, per configuration facet the Phase 4 plan names and for accessibility: the options with license, update path and whether their upstream files import engine internals, the recommended direct VT implementation, the extracted-host fallback, the measured upstream comparator, the pane rows, budgets, the Phase 4 workloads and the owner role, all proposed (scripts/rebuild/43-capability-assignments.ts).",
+			"description": "One row per host-owned capability of the engine classification, per configuration facet the direct backend plan names and for accessibility: the options with license, update path and whether their upstream files import engine internals, the recommended direct VT implementation, the extracted-host fallback, the measured upstream comparator, the pane rows, budgets, the workloads of the direct backend plan and the owner role, all proposed (scripts/rebuild/43-capability-assignments.ts).",
 			"enums": {
 				"kind": [
 					"capability",
@@ -1540,7 +1541,7 @@
 			"name": "vt-effect-decisions"
 		},
 		{
-			"description": "One row per requirement sentence of the Phase 4 pane checkboxes and per pane capability the throwaway pane did not make work: the yen-vt state, its checks and negative controls, and the run that would close a gap (scripts/rebuild/95-vt-pane-ledger.ts).",
+			"description": "One row per requirement sentence of the two pane items of the direct backend plan and per pane capability the throwaway pane did not make work: the yen-vt state, its checks and negative controls, and the run that would close a gap (scripts/rebuild/95-vt-pane-ledger.ts).",
 			"enums": {
 				"state": [
 					"missing",
@@ -1648,7 +1649,7 @@
 			"name": "vt-replay"
 		},
 		{
-			"description": "One row per comparison of Phase 4 that byte replay cannot settle: settled at library level by the replay run where the library alone can, or open with the run it needs (scripts/rebuild/76-vt-replay.ts).",
+			"description": "One row per comparison of the direct backend plan that byte replay cannot settle: settled at library level by the replay run where the library alone can, or open with the run it needs (scripts/rebuild/76-vt-replay.ts).",
 			"enums": {
 				"level": [
 					"host",
@@ -1897,6 +1898,76 @@
 			"name": "session-survival"
 		},
 		{
+			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt and limit runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
+			"enums": {
+				"cause": [
+					"inherited-marker",
+					"none"
+				],
+				"control": [
+					"no",
+					"yes"
+				],
+				"fact": [
+					"adopted",
+					"client",
+					"counter",
+					"daemon",
+					"environment",
+					"ephemeral-command",
+					"intentional-end",
+					"interrupted",
+					"layout",
+					"login-shell",
+					"own-session",
+					"pane-id",
+					"reattached",
+					"records",
+					"records-removed",
+					"repaired",
+					"scrollback",
+					"shell",
+					"split-windows",
+					"stale-cleared",
+					"timed-end",
+					"trap",
+					"waits",
+					"working-directory",
+					"wrapped-rows",
+					"xtversion"
+				],
+				"result": [
+					"fails",
+					"holds"
+				],
+				"stage": [
+					"ended",
+					"g2",
+					"gone",
+					"open",
+					"swept",
+					"t1",
+					"t2"
+				]
+			},
+			"fields": [
+				"apps",
+				"cause",
+				"control",
+				"fact",
+				"observed",
+				"record",
+				"result",
+				"run",
+				"session",
+				"stage"
+			],
+			"file": "rows/session-cases.jsonl",
+			"id_prefix": "SCF",
+			"kind": "record",
+			"name": "session-cases"
+		},
+		{
 			"description": "One row per command, config fixture and launch of the config and CLI parity run in the guest and app, and per bundle file of the Phase 5 box (scripts/rebuild/98-guest-cli.ts).",
 			"enums": {
 				"agrees": [
@@ -1929,6 +2000,51 @@
 			"id_prefix": "GCL",
 			"kind": "record",
 			"name": "guest-cli"
+		},
+		{
+			"description": "One row per launch, restart set, file set and host-key case of each app in the privacy runs (scripts/rebuild/12-guest-privacy.ts).",
+			"enums": {
+				"agrees": [
+					"no",
+					"yes"
+				],
+				"app": [
+					"candidate",
+					"release"
+				],
+				"kind": [
+					"cycles",
+					"files",
+					"launch",
+					"ssh"
+				],
+				"subject": [
+					"attach-changed",
+					"attach-unknown",
+					"default",
+					"detect",
+					"list-changed",
+					"list-trusted",
+					"list-unknown",
+					"offline",
+					"restart-under-load",
+					"sessions"
+				]
+			},
+			"fields": [
+				"agrees",
+				"app",
+				"cause",
+				"detail",
+				"kind",
+				"record",
+				"result",
+				"subject"
+			],
+			"file": "rows/guest-privacy.jsonl",
+			"id_prefix": "GPV",
+			"kind": "record",
+			"name": "guest-privacy"
 		},
 		{
 			"description": "One row per property of the Phase 6 release-candidate box, per change the gates must refuse or do not see, and per release check that is not run (scripts/rebuild/08-candidate-gates.ts).",
@@ -1966,6 +2082,41 @@
 			"id_prefix": "CGT",
 			"kind": "record",
 			"name": "candidate-gates"
+		},
+		{
+			"description": "One row per committed record and fact of the shell, AppleScript and cycle runs in the guest of the Phase 5 box (scripts/rebuild/13-guest-automation.ts).",
+			"enums": {
+				"app": [
+					"candidate",
+					"release"
+				],
+				"result": [
+					"fails",
+					"holds"
+				],
+				"run": [
+					"au-script-candidate",
+					"au-script-release",
+					"au-shell-candidate",
+					"au-shell-release"
+				]
+			},
+			"fields": [
+				"app",
+				"cause",
+				"control",
+				"expected",
+				"fact",
+				"observed",
+				"record",
+				"result",
+				"run",
+				"source"
+			],
+			"file": "rows/guest-automation.jsonl",
+			"id_prefix": "GAU",
+			"kind": "record",
+			"name": "guest-automation"
 		}
 	]
 }

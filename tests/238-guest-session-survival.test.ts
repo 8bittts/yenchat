@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport, restoredOf } from "../scripts/rebuild/39-guest-survival";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
@@ -47,6 +48,9 @@ import {
 	survivalRows,
 	type TransitionRecord,
 } from "../scripts/rebuild/lib/guest-survival-check";
+import { SIGNED_RECEIPT } from "../scripts/rebuild/lib/signed-candidate";
+import { copyPins } from "./fixtures/candidate-pair";
+import { standIn } from "./fixtures/signed-copy";
 
 // Session survival in the guest (`_docs/16-rebuild.md` → Session survival in
 // the guest): the records of `39-guest-survival.ts --run` and the rules
@@ -54,7 +58,7 @@ import {
 // one fact it guards.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = readPins(ROOT);
+const pins = copyPins(ROOT);
 const temp = mkdtempSync(join(tmpdir(), "yen-238-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -700,7 +704,7 @@ describe("the committed records", () => {
 	test("every declared run has one record and each stands under the rules", () => {
 		expect(countFindings(files)).toEqual([]);
 		for (const f of files)
-			expect(recordFindings(f.path, f.text, pins, [])).toEqual([]);
+			expect(recordFindings(f.path, f.text, readPins(ROOT), [])).toEqual([]);
 	});
 	test("the committed rows are the rows of the committed records", () => {
 		expect(readFileSync(join(ROOT, SURVIVAL_ROWS), "utf8")).toBe(
@@ -1267,13 +1271,16 @@ describe("the check of a tree names stale rows", () => {
 		"rebuild/captures/reference-artifact-files.jsonl",
 		"rebuild/build/candidate/root.json",
 		"rebuild/build/candidate/parity-bundle.json",
+		SIGNED_RECEIPT,
 		SURVIVAL_ROWS,
 	];
-	const tree = (name: string): string => {
+	const tree = (name: string, receipt?: string): string => {
 		const root = join(temp, name);
 		for (const path of INPUTS) {
 			mkdirSync(join(root, path, ".."), { recursive: true });
-			cpSync(join(ROOT, path), join(root, path));
+			if (receipt && path === SIGNED_RECEIPT)
+				writeFileSync(join(root, path), receipt);
+			else cpSync(join(ROOT, path), join(root, path));
 		}
 		mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
 		for (const f of readSurvivalRecords(ROOT))
@@ -1307,7 +1314,7 @@ describe("the check of a tree names stale rows", () => {
 		]);
 	});
 	test("a forbidden name in a committed record", () => {
-		const root = tree("private");
+		const root = tree("private", canonicalJson(standIn(ROOT)));
 		const path = join(root, "rebuild/guest/probes/sv-same.json");
 		writeFileSync(
 			path,
@@ -1328,6 +1335,7 @@ describe("the check's report of a tree", () => {
 		"rebuild/captures/reference-artifact-files.jsonl",
 		"rebuild/build/candidate/root.json",
 		"rebuild/build/candidate/parity-bundle.json",
+		SIGNED_RECEIPT,
 		SURVIVAL_ROWS,
 	];
 	const tree = (name: string, skip = ""): string => {

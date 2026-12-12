@@ -54,7 +54,15 @@ import {
 	structureDelta,
 	structureFindings,
 	structurePaths,
+	themeFindings,
+	writtenOut,
 } from "../scripts/rebuild/57-host-bundle";
+import {
+	addedThemes,
+	engineThemes,
+	RENAMED_THEME,
+	THEMES_DIR,
+} from "../scripts/rebuild/lib/bundled-themes";
 import {
 	DUTIES,
 	HOST_TRANSFER,
@@ -73,6 +81,10 @@ const recorded = (
 	JSON.parse(read(DIFFERENCES_FILE)) as { differences: Recorded[] }
 ).differences;
 const snap = JSON.parse(read(SNAPSHOT_FILE)) as Snapshot;
+const themes = addedThemes(
+	root,
+	snap.reference.map((e) => e.path),
+);
 const bnd = read("rebuild/rows/bundle-paths.jsonl")
 	.split("\n")
 	.filter(Boolean)
@@ -84,9 +96,10 @@ describe("committed host bundle comparison", () => {
 		expect(findings).toEqual([]);
 		expect(canonicalJsonl(rows)).toBe(read(ROWS_FILE));
 		expect(canonicalJson(record)).toBe(read(RECORD_FILE));
-		expect(snap.host.length).toBe(484);
+		expect(snap.host.length).toBe(484 + themes.length);
 		expect(snap.reference.length).toBe(484);
-		expect(record.differences).toBe(recorded.length);
+		// One entry names every engine theme.
+		expect(record.differences).toBe(recorded.length - 1 + themes.length);
 	});
 
 	test("the snapshot names the commit each bundle was built at", () => {
@@ -152,7 +165,7 @@ describe("committed host bundle comparison", () => {
 			const o = outcomes.get(r.path) as Outcome;
 			for (const k of o.keys) expect(keys.has(k)).toBe(true);
 		}
-		expect(outcomes.size).toBe(bnd.length);
+		expect(outcomes.size).toBe(bnd.length + themes.length);
 	});
 
 	test("the release list of required resources passes on the host bundle and fails on a copy without one class", () => {
@@ -255,8 +268,72 @@ describe("recorded differences", () => {
 		expect(findings.length).toBeGreaterThan(0);
 		for (const f of findings)
 			expect(f).toMatch(
-				/^recorded difference content:Contents\/MacOS\/yen: the literals\.\S+ strings it names are not the snapshot's/,
+				/^recorded difference content:Contents\/MacOS\/yen: the (imported|literals\.\S+) strings it names are not the snapshot's/,
 			);
+	});
+});
+
+describe("the engine themes that only the host bundles", () => {
+	const every = recorded.filter((r) => r.every);
+	const written = writtenOut(recorded, themes);
+	const added = new Set(themes.map((t) => t.path));
+	/** Every finding about the bundle's paths with another host list. */
+	const judge = (host: SnapEntry[]) => {
+		const outcomes = compareBundles(host, snap.reference);
+		return [
+			...differenceFindings(outcomes, written),
+			...themeFindings(themes, host),
+			...bndFindings(bnd, host, outcomes, added),
+		];
+	};
+	const zenburn = `${THEMES_DIR}/Zenburn`;
+
+	test("are the engine's 1,243 themes without the 17 that the reference holds", () => {
+		expect(every).toHaveLength(1);
+		expect(engineThemes(root)).toHaveLength(1243);
+		expect(themes).toHaveLength(1226);
+		expect(judge(snap.host)).toEqual([]);
+	});
+
+	test("need their recorded cause", () => {
+		const without = recorded.filter((r) => !r.every);
+		const findings = evaluate(root, without).findings;
+		expect(findings).toHaveLength(themes.length);
+		expect(findings).toContain(`unrecorded difference only-host:${zenburn}`);
+	});
+
+	test("are each there", () => {
+		expect(judge(snap.host.filter((e) => e.path !== zenburn))).toEqual([
+			`stale recorded difference only-host:${zenburn}`,
+		]);
+	});
+
+	test("hold the engine's bytes", () => {
+		expect(
+			judge(
+				snap.host.map((e) =>
+					e.path === zenburn ? { ...e, sha256: "0".repeat(64) } : e,
+				),
+			),
+		).toEqual([`${zenburn}: not the theme file the engine declares`]);
+	});
+
+	test("do not cover another file in their folder", () => {
+		const path = `${THEMES_DIR}/Undeclared`;
+		expect(
+			judge([...snap.host, { path, type: "file", sha256: "0".repeat(64) }]),
+		).toEqual([
+			`unrecorded difference only-host:${path}`,
+			`${path}: in a bundle but in no BND row`,
+		]);
+	});
+
+	test("ship under the name the theme gate expects", () => {
+		expect(read("scripts/lib/verify-bundled-themes.py")).toContain(
+			`SHIPPED_AS = {"${RENAMED_THEME.engine}": "${RENAMED_THEME.shipped}"}`,
+		);
+		expect(added.has(`${THEMES_DIR}/${RENAMED_THEME.shipped}`)).toBe(true);
+		expect(added.has(`${THEMES_DIR}/${RENAMED_THEME.engine}`)).toBe(false);
 	});
 });
 

@@ -1,0 +1,96 @@
+{
+	"allowances": [
+		{
+			"path": "Contents/Resources/Notices/TerminalEngine.txt",
+			"reason": "The engine's MIT license requires its copyright notice, which names the project.",
+			"same_as": "yen-terminal/customizations/notices/TerminalEngine.txt"
+		},
+		{
+			"path": "Contents/Resources/Notices/ThirdPartyComponents.txt",
+			"reason": "The license texts name the archive each component came from, and the engine's project hosts those archives.",
+			"same_as": "yen-terminal/customizations/notices/ThirdPartyComponents.txt"
+		},
+		{
+			"path": "Contents/Resources/commands/core/ide",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "-name ghostty -o", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/commands/core/web",
+			"reason": "The path of a local build in a YEN checkout.",
+			"holds": [
+				{
+					"text": "/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen\"",
+					"count": 1
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/ast.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [
+				{ "text": "\"dist\", \"ghostty\", \"node_modules\"", "count": 3 },
+				{ "text": "\"ghostty\": true,", "count": 1 }
+			]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/common.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [
+				{ "text": "    \"ghostty\",", "count": 1 },
+				{ "text": "-o -name ghostty -o", "count": 1 }
+			]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/lsp.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/quality.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/remote-planning-probe.py",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/search-history.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/verify-test.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "-o -name ghostty -o", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/lib/ide/workspace-summary.sh",
+			"reason": "The IDE skips a folder with this name when it searches a workspace.",
+			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
+			"reason": "A comment in third-party code marks the engine project's change to it.",
+			"holds": [
+				{
+					"text": "# GHOSTTY: Don't modify HISTCONTROL (#2269).",
+					"count": 1
+				}
+			]
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/zsh/.zshenv",
+			"reason": "The file reads the engine's variable when YEN's own is not set, and a comment names the variable it must not use.",
+			"holds": [
+				{
+					"text": "${YEN_RESOURCES_DIR:-${GHOSTTY_RESOURCES_DIR}}",
+					"count": 1
+				},
+				{ "text": "(YEN_ZSH_ZDOTDIR, not GHOSTTY_ZSH_ZDOTDIR)", "count": 1 }
+			]
+		}
+	]
+}

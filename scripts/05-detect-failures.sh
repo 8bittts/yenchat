@@ -855,9 +855,13 @@ NESTED_IDS
     if [ ! -d "$RESOURCES/yen/themes" ]; then
         fail "Themes directory missing at Resources/yen/themes/"
     else
-        THEME_COUNT=$(ls -1 "$RESOURCES/yen/themes" 2>/dev/null | wc -l | tr -d ' ')
-        [ "$THEME_COUNT" -lt 16 ] && fail "Only $THEME_COUNT curated themes bundled (expected 16-24)"
-        [ "$THEME_COUNT" -gt 24 ] && fail "$THEME_COUNT curated themes bundled (expected 16-24)"
+        # Every upstream theme and every YEN theme ships, and nothing else; only a
+        # curated copy may differ from the upstream file.
+        UPSTREAM_THEMES="$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/themes"
+        YEN_THEMES="$REPO_ROOT/yen-terminal/customizations/themes"
+        if ! THEME_CHECK=$(python3 "$REPO_ROOT/scripts/lib/verify-bundled-themes.py" "$RESOURCES/yen/themes" "$UPSTREAM_THEMES" "$YEN_THEMES" "$CURATED_THEME_MANIFEST" 2>&1); then
+            fail "Bundled themes do not match their sources: $THEME_CHECK"
+        fi
 
         [ ! -f "$CURATED_THEME_MANIFEST" ] && fail "Curated theme manifest missing at Resources/yen/theme-curated-manifest.txt"
         if [ -f "$CURATED_THEME_MANIFEST" ]; then
@@ -872,7 +876,6 @@ NESTED_IDS
             ' "$CURATED_THEME_MANIFEST" | wc -l | tr -d ' ')
             [ "$CURATED_THEME_COUNT" -lt 16 ] && fail "Curated theme manifest has too few entries ($CURATED_THEME_COUNT, expected 16-24)"
             [ "$CURATED_THEME_COUNT" -gt 24 ] && fail "Curated theme manifest has too many entries ($CURATED_THEME_COUNT, expected 16-24)"
-            [ "$THEME_COUNT" -ne "$CURATED_THEME_COUNT" ] && fail "Bundled theme count ($THEME_COUNT) does not match curated manifest entries ($CURATED_THEME_COUNT)"
 
             grep -Fxq "YEN" "$CURATED_THEME_MANIFEST" || fail "Curated theme manifest missing required theme: YEN"
             grep -Fxq "Retro Terminal" "$CURATED_THEME_MANIFEST" || fail "Curated theme manifest missing required theme: Retro Terminal"

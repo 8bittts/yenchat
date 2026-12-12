@@ -82,10 +82,13 @@ enum TerminalBackgroundImageStore {
         return URL(fileURLWithPath: normalizedPath).lastPathComponent
     }
 
-    static func appSupportRootURL(fileManager: FileManager = .default) -> URL {
+    static func appSupportRootURL(
+        fileManager: FileManager = .default,
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.yenchat.yen"
+    ) -> URL {
         let homeURL = fileManager.homeDirectoryForCurrentUser
         return homeURL.appendingPathComponent(
-            "Library/Application Support/com.yenchat.yen",
+            "Library/Application Support/\(bundleIdentifier)",
             isDirectory: true
         )
     }

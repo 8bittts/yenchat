@@ -33,6 +33,7 @@ import {
 	type DetectFacts,
 	FILE_CONTROL_PATH,
 	type FileFact,
+	LAUNCH_PREFS,
 	LAUNCHES,
 	type Launch,
 	type LaunchId,
@@ -152,7 +153,97 @@ export interface KnownBreak {
 	names: (b: Omit<Break, "known">) => boolean;
 }
 
-export const PRIVACY_CAUSES: Cause[] = [];
+const DETECT_VALUES: Record<string, Record<App, string>> = {
+	first_name: {
+		release: "yen-ide-detect-<n>-1.XXXXXX.env",
+		candidate: "yen-ide-detect-<n>-1.<r>",
+	},
+	second_name: {
+		release: "yen-ide-detect-<n>-2.env",
+		candidate: "yen-ide-detect-<n>-2.<r>",
+	},
+	second_mode: { release: "0644", candidate: "0600" },
+};
+
+/** The first prompt's detect file of each app, as the temporary folder holds it. */
+const FIRST_DETECT: Record<App, string> = {
+	release: "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+	candidate: "DARWIN/T/yen-ide-detect-<n>-1.<r>",
+};
+const OWNER_ONLY =
+	"file 0600 owner self group staff read false write false acl false";
+
+/** A temporary file list without one app's first detect files, and how many there were. */
+function withoutFirstDetect(list: string, app: App) {
+	const names = list.split(",");
+	const others = names.filter((name) => name !== FIRST_DETECT[app]);
+	return { left: names.length - others.length, others: lines(others) };
+}
+
+/** A cycle starts one pane, so at most one file can stay for each cycle so far; an equal number is the name's difference alone. */
+function leftDetectExplains(d: Omit<Difference, "cause">): boolean {
+	const cycle = Number(/^cycle:cycle-(\d+)$/.exec(d.subject)?.[1] ?? 0);
+	if (d.field !== "temp") return false;
+	const r = withoutFirstDetect(d.release, "release");
+	const c = withoutFirstDetect(d.candidate, "candidate");
+	return (
+		r.others === c.others &&
+		r.left !== c.left &&
+		Math.max(r.left, c.left) <= cycle
+	);
+}
+
+/** A temporary file list with each app's detect names written as one. */
+const sameDetectNames = (list: string, app: App) =>
+	lines(
+		list
+			.split(",")
+			.map((name) =>
+				name.replace(
+					app === "release"
+						? /(yen-ide-detect-<n>-\d+)\.(?:XXXXXX\.)?env$/
+						: /(yen-ide-detect-<n>-\d+)\.<r>$/,
+					"$1",
+				),
+			),
+	);
+
+function privateDetectExplains(d: Omit<Difference, "cause">): boolean {
+	if (d.subject === "detect") {
+		const want = DETECT_VALUES[d.field];
+		return d.release === want?.release && d.candidate === want?.candidate;
+	}
+	// The snapshot sees the file of the running pane under its app's own name.
+	if (d.subject === "files")
+		return (
+			(d.field === FIRST_DETECT.release &&
+				d.release === OWNER_ONLY &&
+				d.candidate === "absent") ||
+			(d.field === FIRST_DETECT.candidate &&
+				d.candidate === OWNER_ONLY &&
+				d.release === "absent")
+		);
+	// The same files stay, under each app's own name.
+	return (
+		/^(?:launch|cycle):/.test(d.subject) &&
+		d.field === "temp" &&
+		sameDetectNames(d.release, "release") ===
+			sameDetectNames(d.candidate, "candidate")
+	);
+}
+
+export const PRIVACY_CAUSES: Cause[] = [
+	{
+		id: "detect-file-private",
+		fact: "The candidate's zsh and bash integrations give the first prompt's detect file a random name that only its owner can read in every branch, where 1.313 keeps XXXXXX in the name and creates the fallback with the umask's mode (tests/247-ide-detect-private-file.test.ts).",
+		explains: privateDetectExplains,
+	},
+	{
+		id: "detect-file-left",
+		fact: "Both apps can leave the first prompt's detect file, with mode 0600 in the user's own temporary folder: when a pane's terminal closes while zsh waits at its prompt, a second hang-up can end zsh before its exit hook is done. Measured without YEN, with a stand-in for login: 1.313's integration left 73 of 3,200 files and the candidate's 115, more in each of four sets although no set alone shows a difference; with a trace in the hook they left 49 and 50 of 600. A hook that starts no program also leaves files.",
+		explains: leftDetectExplains,
+	},
+];
 export const KNOWN_BREAKS: KnownBreak[] = [];
 
 export interface Tables {
@@ -178,6 +269,28 @@ const cyclesOf = (record: PrivacyRecord, app: App): [string, Cycle][] =>
 
 const lines = (list: string[]) => [...list].sort().join(",");
 
+type Proc = Watch["processes"][number];
+
+/** A process that ran at the last sample; `ps` writes the name of one that has ended in parentheses. */
+const ranAtEnd = (p: Proc) => p.at_end > 0 && !/^\(.+\)$/.test(p.name);
+
+/**
+ * The processes at the end of a watch. The first prompt's detect runs the CLI,
+ * a bash script, in a subshell that `ps` also calls zsh. When the last sample
+ * shows that bash ended and nothing stayed after the app, the second zsh is
+ * this subshell at its last step, and the pane has one shell.
+ */
+function processesAtEnd(l: Launch): string {
+	const detectEnds =
+		l.left.length === 0 &&
+		l.processes.some((p) => p.name === "(bash)" && p.at_end === 1);
+	const count = (p: Proc) =>
+		detectEnds && p.name === "zsh" && p.at_end === 2 ? 1 : p.at_end;
+	return lines(
+		l.processes.filter(ranAtEnd).map((p) => `${p.name}|${p.owner}|${count(p)}`),
+	);
+}
+
 /** The value of each field the two apps' launches are compared by. */
 export function launchFields(l: Launch): Record<string, string> {
 	return {
@@ -187,11 +300,7 @@ export function launchFields(l: Launch): Record<string, string> {
 		crash_new: String(l.crash_new),
 		ips_new: String(l.ips_new),
 		installer_new: String(l.installer_new),
-		processes: lines(
-			l.processes
-				.filter((p) => p.at_end > 0)
-				.map((p) => `${p.name}|${p.owner}|${p.at_end}`),
-		),
+		processes: processesAtEnd(l),
 		listeners: lines(l.listeners.map((x) => `${x.name}|${x.proto}|${x.scope}`)),
 		remotes: lines(l.remotes.map((x) => `${x.name}|${x.proto}|${x.class}`)),
 		unix: lines(l.unix),
@@ -272,10 +381,25 @@ export function differencesOf(
 
 type Found = [rule: string, subject: string, value: string];
 
+const SESSIONS_KEY = "com.yenchat.yen.persistentSessions";
+
+/** Whether a launch with these preferences keeps sessions; with no preference the release identity does (`PersistentSessions.isEnabled`). */
+export const sessionsOn = (
+	prefs: readonly (readonly [string, boolean])[],
+): boolean => prefs.find(([key]) => key === SESSIONS_KEY)?.[1] ?? true;
+
+/** What one persistent pane keeps after its app ended: the session's daemon and its shell. */
+const KEPT_SESSION = "zmx-<hex>|1,zsh|1";
+
 /** The remote ends a launch with no opt-in feature on may have. */
 const ALLOWED_REMOTE = ["apple", "loopback", "update-host"];
 
-function launchBreaks(subject: string, l: Launch, end: string): Found[] {
+function launchBreaks(
+	subject: string,
+	l: Launch,
+	end: string,
+	prefs: readonly (readonly [string, boolean])[],
+): Found[] {
 	const out: Found[] = [];
 	for (const x of l.listeners)
 		out.push(["listener", subject, `${x.name} ${x.proto} ${x.scope}`]);
@@ -286,9 +410,9 @@ function launchBreaks(subject: string, l: Launch, end: string): Found[] {
 	if (crashes !== 0) out.push(["crash-record", subject, String(crashes)]);
 	if (l.prompt_seconds === null) out.push(["no-prompt", subject, "none"]);
 	if (l.ended_by !== end) out.push(["end", subject, l.ended_by]);
-	// With persistent sessions on, the daemon and its shell stay by design.
-	if (subject !== "launch:sessions" && l.left.length > 0)
-		out.push(["left-behind", subject, lines(l.left)]);
+	const left = lines(l.left);
+	if (left !== "" && !(sessionsOn(prefs) && left === KEPT_SESSION))
+		out.push(["left-behind", subject, left]);
 	return out;
 }
 
@@ -333,10 +457,15 @@ export function breaksOf(
 	return APPS.flatMap((app) => {
 		const found: Found[] = [
 			...LAUNCHES.flatMap((id) =>
-				launchBreaks(`launch:${id}`, record.launches[id][app], "term"),
+				launchBreaks(
+					`launch:${id}`,
+					record.launches[id][app],
+					"term",
+					LAUNCH_PREFS[id],
+				),
 			),
 			...cyclesOf(record, app).flatMap(([name, c], i) => [
-				...launchBreaks(name, c, cycleEnd(i + 1)),
+				...launchBreaks(name, c, cycleEnd(i + 1), LAUNCH_PREFS.cycle),
 				...loadBreaks(name, c),
 			]),
 			...record.files[app].flatMap(fileBreaks),
@@ -463,7 +592,7 @@ function launchFindings(
 	min: { seconds: number; samples: number },
 ): string[] {
 	const blind = l.processes.filter(
-		(p) => p.at_end > 0 && p.owner === "self" && !p.sampled,
+		(p) => ranAtEnd(p) && p.owner === "self" && !p.sampled,
 	);
 	const checks: [boolean, string][] = [
 		[l.pid_found, "no app process"],

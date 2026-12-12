@@ -380,7 +380,7 @@ export function runtimeBacking(
 	const unbacked = [
 		[
 			"launch.front_app_before and front_app_after",
-			"the ui block of the shell probes reads the front app through NSWorkspace (lsappinfo front answers nothing over SSH): Setup Assistant before the launch and UserNotificationCenter at the end; the capture's fact is an open -g launch that leaves the front app unchanged, which needs an open -g run after a person clears Setup Assistant",
+			"the ui block of the shell probes reads the front app through NSWorkspace (lsappinfo front answers nothing over SSH): Setup Assistant before the launch and UserNotificationCenter at the end; the capture's fact is an open -g launch of the verify copy that leaves the front app unchanged, and a disposable clone showed that open -g of the signed release app brings com.yenchat.yen to the front with its welcome window, which does not back this fact",
 		],
 		[
 			"window contents and the Accessibility prompt answer",

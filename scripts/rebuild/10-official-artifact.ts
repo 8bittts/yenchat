@@ -144,7 +144,9 @@ const PLAN_RELEASE =
 const PLAN_DEPS =
 	"Pin the dependency tarball as well, so the library rebuilds with no network.";
 const PLAN_VERSION =
-	"Compare the header version with the version the linked library reports, in the build audit and at app start, and fail on a difference.";
+	"Compare the header version with the version the linked library reports in the build audit, and fail on a difference.";
+const PLAN_START =
+	"Compare the header version with the version the linked library reports at app start, and fail on a difference.";
 
 export const REQUIREMENTS: Requirement[] = [
 	{
@@ -271,11 +273,12 @@ export const REQUIREMENTS: Requirement[] = [
 	},
 	{
 		key: "version.app-start",
-		requirement: PLAN_VERSION,
+		requirement: PLAN_START,
 		expected:
 			"The candidate app compares the GHOSTTY_VT_VERSION it compiled against with ghostty_version() at start and stops on a difference; a native test drives the comparison with a differing library version.",
 		check: "automated",
-		pending: "The candidate app does not exist yet.",
+		pending:
+			"This version ships on the extracted host and does not link the library; the comparison waits with the direct backend.",
 		evidence: "",
 	},
 ];

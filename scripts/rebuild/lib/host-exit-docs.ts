@@ -2,13 +2,24 @@
 // (`_docs/16-rebuild.md` → Phase 3 exit check): the architecture, build and
 // quality docs cite the tracked host facts they rely on, every cited anchor
 // of the owner doc exists and names one heading, every rebuild path they name exists, and none of
-// them states that the tracked host ships. It reads text and tests paths
-// only, so it runs offline.
+// them states that the tracked host ships. The public surfaces describe the
+// app that ships, so before the release none of them names the rebuild. It
+// reads text and tests paths only, so it runs offline.
 
 export const ALIGN_DOCS = [
 	"_docs/01-architecture.md",
 	"_docs/05-infrastructure.md",
 	"_docs/09-quality.md",
+] as const;
+/** What the public reads: the repository pages, the model index, the homepage, the manual, the docs page and the legal page. */
+export const PUBLIC_SURFACES = [
+	"README.md",
+	"CONTRIBUTING.md",
+	"public/llms.txt",
+	"app/home-client.tsx",
+	"components/home/operator-guide.tsx",
+	"app/docs/docs-client.tsx",
+	"app/terms/terms-client.tsx",
 ] as const;
 export const OWNER_DOC = "_docs/16-rebuild.md";
 const OWNER_LINK = "16-rebuild.md";
@@ -91,6 +102,8 @@ export interface DocCheck {
 	cites: number;
 	links: number;
 	paths: number;
+	/** Public surfaces read. */
+	surfaces: number;
 }
 
 /** How many headings give each GitHub slug: lowercase, punctuation dropped, spaces as hyphens; a heading in a code fence is none. */
@@ -180,7 +193,7 @@ function anchorFindings(texts: Record<string, string | undefined>): {
 }
 
 const REBUILD_PATH = /^(scripts\/rebuild\/|rebuild\/|yen-app\/|yen-vt\/)/;
-const BARE_SCRIPT = /^\d\d-[a-z0-9-]+\.ts$/;
+const BARE_SCRIPT = /^\d{2,3}-[a-z0-9-]+\.ts$/;
 
 /** The rebuild paths a doc names in code and the relative files it links, each as a repository path. */
 export function namedPaths(doc: string, text: string): string[] {
@@ -260,13 +273,27 @@ function shipFindings(texts: Record<string, string | undefined>): string[] {
 	return out;
 }
 
+const REBUILD_NAME =
+	/\byen-(?:app|vt|direct)\b|\blibghostty-vt\b|\b(?:tracked|extracted) host\b|\bscripts\/rebuild\b/i;
+
+function surfaceFindings(texts: Record<string, string | undefined>): string[] {
+	return PUBLIC_SURFACES.flatMap((doc) =>
+		(texts[doc] ?? "")
+			.split("\n")
+			.filter((l) => REBUILD_NAME.test(l))
+			.map(
+				(l) => `${doc}: names the rebuild before its release: "${l.trim()}"`,
+			),
+	);
+}
+
 export function docFindings(
 	texts: Record<string, string | undefined>,
 	exists: (path: string) => boolean,
 ): DocCheck {
-	const missing = ALIGN_DOCS.filter((d) => texts[d] === undefined).map(
-		(d) => `${d}: missing`,
-	);
+	const missing = [...ALIGN_DOCS, ...PUBLIC_SURFACES]
+		.filter((d) => texts[d] === undefined)
+		.map((d) => `${d}: missing`);
 	const anchors = anchorFindings(texts);
 	const paths = pathFindings(texts, exists);
 	const findings = [
@@ -275,6 +302,7 @@ export function docFindings(
 		...anchors.findings,
 		...paths.findings,
 		...shipFindings(texts),
+		...surfaceFindings(texts),
 	];
 	if (anchors.links === 0) findings.push("no link into the owner doc was read");
 	if (paths.paths === 0) findings.push("no named path was read");
@@ -283,5 +311,6 @@ export function docFindings(
 		cites: CITES.length,
 		links: anchors.links,
 		paths: paths.paths,
+		surfaces: PUBLIC_SURFACES.filter((d) => texts[d] !== undefined).length,
 	};
 }

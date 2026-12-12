@@ -48,7 +48,8 @@ final class SettingsController: PermissionRefreshing {
     // every release build.
     nonisolated static func resolveConfigPath(
         environment: [String: String],
-        homeDirectory: String
+        homeDirectory: String,
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.yenchat.yen"
     ) -> String {
         if let envPath = environment["YEN_CONFIG_PATH"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -56,7 +57,7 @@ final class SettingsController: PermissionRefreshing {
         {
             return envPath
         }
-        return "\(homeDirectory)/Library/Application Support/com.yenchat.yen/config.yen"
+        return "\(homeDirectory)/Library/Application Support/\(bundleIdentifier)/config.yen"
     }
     nonisolated private static func wholeWindowBackgroundRuntimeConfigPath(
         for configPath: String

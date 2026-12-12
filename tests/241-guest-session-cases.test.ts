@@ -56,6 +56,8 @@ import {
 	paneRecord,
 } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
+	ADOPTION_LIMIT,
+	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
 	expectedHistory,
@@ -69,7 +71,7 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
+import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
 
 // Session contracts and faults in the guest (`_docs/16-rebuild.md`): the rules
@@ -77,7 +79,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // records that keep the contract except for the one fact the rule guards.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = readPins(ROOT);
+const pins = pairPins(ROOT);
 const good = new Map(
 	Object.keys(SESSION_RUNS).map((n) => [
 		n,
@@ -703,6 +705,63 @@ describe("what needs a cause", () => {
 	});
 });
 
+describe("the marker 1.313 leaves in its process environment", () => {
+	/** What the guest run of 1.313 saw of the pane with an explicit command. */
+	const inherited: Change = (r) => {
+		Object.assign(must(r.ephemeral), {
+			session: PLANTED_SESSION,
+			under_zmx: true,
+			alive_after_app: true,
+		});
+	};
+	const judged = (run: string, change: Change) =>
+		findings(changed(run, change), CAUSES);
+	const fact = "e.gone.ephemeral-command";
+
+	test("is the one named cause, and 1.313's result and the candidate's stand with it", () => {
+		expect(CAUSES.map((c) => c.id)).toEqual(["inherited-marker"]);
+		expect(judged("se-contracts-release", inherited)).toEqual([]);
+	});
+
+	test("does not excuse the candidate", () => {
+		expect(judged("se-contracts-candidate", inherited)).toContain(
+			`${SESSIONS_DIR}/se-contracts-candidate.json: ${fact} fails with no cause: session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
+		);
+	});
+
+	const others: [
+		string,
+		Partial<NonNullable<SessionCaseRecord["ephemeral"]>>,
+	][] = [
+		["another session", { session: "22222222-2222-4333-8444-555555555555" }],
+		["a socket", { socket: "socket" }],
+		["a pane outside the app", { under_app: false }],
+		["a pane that ended with the app", { alive_after_app: false }],
+		["a pane that was not found", { found: false }],
+	];
+	for (const [name, over] of others)
+		test(`does not cover ${name}`, () => {
+			const got = judged("se-contracts-release", (r) => {
+				inherited(r);
+				Object.assign(must(r.ephemeral), over);
+			});
+			expect(got.join("\n")).toContain(`${fact} fails with no cause`);
+			expect(got.join("\n")).toContain("cause inherited-marker is unused");
+		});
+
+	test("is refused once 1.313 no longer shows it", () => {
+		expect(
+			findings(
+				changed("", () => undefined),
+				CAUSES,
+			),
+		).toEqual([
+			`cause inherited-marker is unused: se-contracts-release ${fact}`,
+			`cause inherited-marker is unused: se-contracts-candidate fact.${fact}`,
+		]);
+	});
+});
+
 describe("causes", () => {
 	const noReply: Change = (r) => {
 		answer(r, "t1", "b").screen = { alt: "none", xtversion: "none" };
@@ -936,13 +995,14 @@ describe("a tree", () => {
 			mkdirSync(dirname(join(root, path)), { recursive: true });
 			writeFileSync(join(root, path), text);
 		};
-		for (const path of [
-			"rebuild/reference.json",
-			"rebuild/captures/reference-artifact-files.jsonl",
-			"rebuild/build/candidate/root.json",
-			"rebuild/build/candidate/parity-bundle.json",
-		])
-			put(path, readFileSync(join(ROOT, path), "utf8"));
+		for (const [from, path] of [
+			[ROOT, "rebuild/reference.json"],
+			[ROOT, "rebuild/captures/reference-artifact-files.jsonl"],
+			[PAIR_ROOT, "rebuild/build/candidate/root.json"],
+			[PAIR_ROOT, "rebuild/build/candidate/parity-bundle.json"],
+			[PAIR_ROOT, "rebuild/build/candidate/signed.json"],
+		] as const)
+			put(path, readFileSync(join(from, path), "utf8"));
 		for (const f of files) put(f.path, f.text);
 		if (rows !== null) put(SESSIONS_ROWS, rows);
 		return checkCases(root, [], []);
@@ -1824,6 +1884,55 @@ describe("each condition of each fact", () => {
 	});
 });
 
+describe("the order of a recovery", () => {
+	const PAIR = ["se-interrupt-release", "se-interrupt-candidate"] as const;
+	/** Give the sessions other UUIDs, so that the one at `at` in UUID order comes back first. */
+	const firstBack =
+		(label: string, at: number): Change =>
+		(r) => {
+			const w = watch(r, "interrupt");
+			const was = w.events.find((e) => / client=1$/.test(e))?.split(" ")[1];
+			w.events = w.events.map((e) =>
+				/ client=1$/.test(e) ? e.replace(` ${was} `, ` ${label} `) : e,
+			);
+			const ids = r.panes.map((p) => must(p.session)).sort();
+			const mine = ids.splice(at, 1);
+			r.panes = r.panes.map((p) => ({
+				...p,
+				session: p.label === label ? must(mine[0]) : must(ids.shift()),
+			}));
+		};
+	const order = (run: string, change: Change) =>
+		findings(changed(run, change)).filter((f) => f.includes("attached."));
+
+	test("the session with the lowest UUID is compared with the lowest of the other run, whatever its label", () => {
+		for (const run of PAIR)
+			for (const label of ["r1", "r4", "r7"])
+				expect(order(run, firstBack(label, 0))).toEqual([]);
+	});
+
+	test("an app that brings another session back first differs", () => {
+		expect(order(PAIR[1], firstBack("r1", 3))).toEqual([
+			`${PAIR[1]}: attached.interrupt.uuid-1 differs with no cause: from the first sweep in ${PAIR[0]}, never here`,
+			`${PAIR[1]}: attached.interrupt.uuid-4 differs with no cause: never in ${PAIR[0]}, from the first sweep here`,
+		]);
+	});
+});
+
+describe("the interrupted recovery", () => {
+	// With `window-save-state = never` the interrupted launch opens a window of
+	// its own, and that session is an orphan of the next launch too. One session
+	// past the limit waits by design, so the plan stays below it.
+	test.each(["release", "candidate", "upgrade", "control"])(
+		"se-interrupt-%s leaves room for the session of the interrupted launch",
+		(name) => {
+			const plan = planOf(`se-interrupt-${name}`);
+			expect(plan.panes.length).toBeGreaterThan(2);
+			expect(plan.panes.length + 1).toBeLessThanOrEqual(ADOPTION_LIMIT);
+		},
+	);
+});
+
 describe("the guest scripts", () => {
 	const UUID = "ABCDEF01-2222-4333-8444-555555555555";
 	const parses = (shell: string, args: string[], text: string) => {
@@ -1862,6 +1971,18 @@ describe("the guest scripts", () => {
 	test("parse as sh, and the fragment as zsh", () => {
 		for (const text of Object.values(scripts)) parses("/bin/sh", ["-n"], text);
 		parses("/bin/zsh", ["-n"], sessionsRcFragment());
+	});
+
+	// macOS names the daemon's process `-/…/zmx-<hex>`, as for a login shell.
+	test("take no process name as an option", () => {
+		for (const text of Object.values(scripts))
+			expect(text).not.toMatch(/\bbasename (?!-- )/);
+		const r = spawnSync(
+			"/bin/sh",
+			["-c", 'basename -- "-/state/zmx/bin/zmx-a712610bc4cd166f"'],
+			{ encoding: "utf8" },
+		);
+		expect(r.stdout).toBe("zmx-a712610bc4cd166f\n");
 	});
 
 	test("the perl programs compile", () => {

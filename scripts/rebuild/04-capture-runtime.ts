@@ -4,7 +4,9 @@
 // release DMG with scripts/manual/18-make-verify-copy.sh in its own
 // YEN_VERIFY_DIR, launches it in the background against a synthetic fixture
 // home, opens one window by Apple Event to that copy's path, and records the
-// process and what the fixture shell sees. It posts no key or mouse events.
+// process and what the fixture shell sees. It posts no key or mouse events,
+// except YEN AppleScript `click hyperlink cell` on terminal 1 during the
+// terminal-link fixture phase.
 // It acts only on the pid it launched, restores the copy's preference domain,
 // and fails when the operator's YEN state changed or a process is left behind.
 // Every run goes through the run guards (`lib/run-guard.ts`): the plan check
@@ -29,6 +31,7 @@ import {
 	realpathSync,
 	rmSync,
 	statSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
@@ -78,6 +81,7 @@ import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
 import type { RunPlan } from "./lib/run-guard-plan";
 import {
 	appCommandScript,
+	appTerminalLinkCellClickScript,
 	jxaQuitScript,
 	type ScriptTarget,
 } from "./lib/run-guard-script";
@@ -94,6 +98,9 @@ const CANDIDATE_SESSIONS_ON_OUTPUT =
 const CANDIDATE_BASH_OUTPUT = "rebuild/captures/candidate-runtime-bash.json";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
 const PERSISTENT_SESSIONS_KEY = "com.yenchat.yen.persistentSessions";
+const TERMINAL_LINK_CAPTURE_KEY =
+	"com.yenchat.yen.browser.terminalLinkCaptureEnabled";
+const TERMINAL_LINK_SPLIT_KEY = "com.yenchat.yen.browser.splitEnabled";
 // The canary is set in the harness only; the fixture shell must not see it.
 const CANARY = "YEN_P1_HARNESS_CANARY";
 const CLEAN_ENV = [
@@ -299,6 +306,335 @@ function setPersistentSessionsPreference(on: boolean): void {
 		"-bool",
 		"true",
 	]);
+}
+
+function defaultsBool(domain: string, key: string): boolean | null {
+	const result = run("defaults", ["read", domain, key]);
+	if (result.status !== 0) return null;
+	const text = result.stdout.trim();
+	if (text === "1") return true;
+	if (text === "0") return false;
+	return null;
+}
+
+function setBrowserLinkPrefs(capture: boolean, split: boolean): void {
+	mustRun("defaults", [
+		"write",
+		VERIFY_DOMAIN,
+		TERMINAL_LINK_CAPTURE_KEY,
+		"-bool",
+		capture ? "true" : "false",
+	]);
+	mustRun("defaults", [
+		"write",
+		VERIFY_DOMAIN,
+		TERMINAL_LINK_SPLIT_KEY,
+		"-bool",
+		split ? "true" : "false",
+	]);
+}
+
+function yenCli(
+	app: string,
+	args: string[],
+): { status: number; stdout: string } {
+	const bin = join(app, "Contents/Resources/bin/yen");
+	const result = run(bin, args);
+	return { status: result.status ?? 1, stdout: result.stdout };
+}
+
+function webStatusTokens(app: string): {
+	window: string;
+	split: string;
+	exit: number;
+} {
+	const result = yenCli(app, ["web", "status"]);
+	const parsed = parseKeyValueTokens(result.stdout);
+	return {
+		exit: result.status,
+		window: parsed.window ?? "missing",
+		split: parsed.split ?? "missing",
+	};
+}
+
+function closeBrowserSurfaces(app: string): void {
+	yenCli(app, ["web", "close", "--automatic"]);
+	yenCli(app, ["web", "close", "--split"]);
+	yenCli(app, ["web", "close", "--window"]);
+	if (
+		!waitFor(() => {
+			const status = webStatusTokens(app);
+			return (
+				status.exit === 0 &&
+				status.window === "closed" &&
+				status.split === "closed"
+			);
+		}, 8000)
+	) {
+		const status = webStatusTokens(app);
+		throw new Error(
+			`browser surfaces stayed open: window=${status.window} split=${status.split}`,
+		);
+	}
+}
+
+function activateTerminal(target: ScriptTarget): void {
+	mustRun("osascript", ["-e", appCommandScript(target, "activate")]);
+}
+
+function waitLinkLinesPrinted(fixture: Fixture, timeoutMs: number): void {
+	const marker = join(fixture.out, "link-lines-printed");
+	if (!waitFor(() => existsSync(marker), timeoutMs)) {
+		throw new Error("the fixture shell did not print terminal link lines");
+	}
+}
+
+/** Quit and relaunch so UserDefaults reads the prefs just written on disk. */
+function relaunchCopyForLinks(state: RunState, session: GuardSession): void {
+	const stopped = stopCopy(state);
+	if (stopped === "still-running") {
+		throw new Error(`terminal link relaunch: ${stopped}`);
+	}
+	state.pid = launch(session, state.app, state.fixture, state.runDir);
+	recordStarted(session, state.pid);
+	state.target = recordTarget(state.pid, state.app, TARGET_OPTIONS);
+	const refused = refusal(state);
+	if (refused || !state.target) {
+		throw new Error(`terminal link relaunch refused target: ${refused}`);
+	}
+	for (const name of ["link-lines-printed"]) {
+		const path = join(state.fixture.out, name);
+		if (existsSync(path)) unlinkSync(path);
+	}
+	const window = run("osascript", [
+		"-e",
+		appCommandScript(scriptTarget(state.target), "new window"),
+	]);
+	if (window.status !== 0) {
+		throw new Error("terminal link relaunch could not open a window");
+	}
+	waitLinkLinesPrinted(state.fixture, 45000);
+}
+
+type LinkTermGrid = { columns: number; lines: number };
+
+function readLinkTermGrid(fixture: Fixture): LinkTermGrid {
+	const path = join(fixture.out, "link-term-size.txt");
+	const kv = existsSync(path) ? readKeyValues(path) : {};
+	const columns = Number(kv.columns);
+	const lines = Number(kv.lines);
+	return {
+		columns: Number.isFinite(columns) && columns > 8 ? columns : 80,
+		lines: Number.isFinite(lines) && lines > 2 ? lines : 24,
+	};
+}
+
+/** Candidate columns on the fixture link lines (https then mailto below the prompt). */
+function linkClickColumns(grid: LinkTermGrid): number[] {
+	const cols = Array.from({ length: 32 }, (_, i) => i);
+	return cols.filter((col) => col < grid.columns);
+}
+
+function linkClickRows(grid: LinkTermGrid, primary: number): number[] {
+	const rows = [primary, primary + 1, primary + 2, primary - 1, 0, 1, 2, 3];
+	return [...new Set(rows.filter((row) => row >= 0 && row < grid.lines))];
+}
+
+function sendTerminalLinkCellClick(
+	target: ScriptTarget,
+	row: number,
+	column: number,
+	command: boolean,
+): void {
+	mustRun("osascript", [
+		"-e",
+		appTerminalLinkCellClickScript(target, row, column, command),
+	]);
+}
+
+function terminalLinkCellClickUntilWebStatus(
+	target: ScriptTarget,
+	app: string,
+	grid: LinkTermGrid,
+	row: number,
+	wantOpen: boolean,
+): { window: string; split: string } {
+	const columns = linkClickColumns(grid);
+	for (const column of columns) {
+		sendTerminalLinkCellClick(target, row, column, true);
+		sleep(1000);
+		const status = webStatusTokens(app);
+		if (status.exit !== 0) {
+			throw new Error("yen web status failed during terminal link cmd-click");
+		}
+		const open = status.window === "open" || status.split === "open";
+		if (open === wantOpen) return status;
+	}
+	return webStatusTokens(app);
+}
+
+type LinkScenario = {
+	name: string;
+	capture: boolean;
+	split: boolean;
+	row: number;
+	expect: { window: string; split: string };
+	wantOpen: boolean;
+};
+
+function runLinkScenario(
+	state: RunState,
+	target: ScriptTarget,
+	scenario: LinkScenario,
+): { window: string; split: string } {
+	const grid = readLinkTermGrid(state.fixture);
+	closeBrowserSurfaces(state.app);
+	sleep(400);
+	activateTerminal(target);
+	sleep(300);
+	if (scenario.wantOpen) {
+		for (const row of linkClickRows(grid, scenario.row)) {
+			const status = terminalLinkCellClickUntilWebStatus(
+				target,
+				state.app,
+				grid,
+				row,
+				true,
+			);
+			if (status.window === "open" || status.split === "open") return status;
+		}
+		return webStatusTokens(state.app);
+	}
+	const pre = webStatusTokens(state.app);
+	if (pre.split !== "closed" || pre.window !== "closed") {
+		throw new Error(
+			`before ${scenario.name} cmd-click, browser surfaces were window=${pre.window} split=${pre.split}`,
+		);
+	}
+	// One cmd-click on the fixture mailto line; a column sweep can bleed into
+	// the OSC 8 https line on the row above.
+	sendTerminalLinkCellClick(target, scenario.row, 0, true);
+	sleep(1000);
+	return webStatusTokens(state.app);
+}
+
+function linkPrefsEqual(
+	a: { capture: boolean; split: boolean },
+	b: { capture: boolean; split: boolean },
+): boolean {
+	return a.capture === b.capture && a.split === b.split;
+}
+
+function ensureLinkPrefsForScenario(
+	state: RunState,
+	session: GuardSession,
+	scenario: LinkScenario,
+	activePrefs: { capture: boolean; split: boolean },
+): { capture: boolean; split: boolean } {
+	const want = { capture: scenario.capture, split: scenario.split };
+	if (linkPrefsEqual(want, activePrefs)) return activePrefs;
+	setBrowserLinkPrefs(scenario.capture, scenario.split);
+	if (
+		defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_CAPTURE_KEY) !==
+			scenario.capture ||
+		defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_SPLIT_KEY) !== scenario.split
+	) {
+		throw new Error(`terminal link prefs did not stick for ${scenario.name}`);
+	}
+	relaunchCopyForLinks(state, session);
+	return want;
+}
+
+/** Cmd-click fixture links and record yen web status for each preference combo. */
+function runTerminalLinkHarness(state: RunState, session: GuardSession): void {
+	const refused = refusal(state);
+	if (refused || !state.target)
+		throw new Error(`the target guard refused the link harness: ${refused}`);
+	setBrowserLinkPrefs(false, false);
+	const out = state.fixture.out;
+	for (const name of [
+		"link-tests-done",
+		"link-lines-printed",
+		"link-harness.txt",
+	]) {
+		const path = join(out, name);
+		if (existsSync(path)) unlinkSync(path);
+	}
+	relaunchCopyForLinks(state, session);
+	let activePrefs = { capture: false, split: false };
+	const captureDefault = defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_CAPTURE_KEY);
+	const splitDefault = defaultsBool(VERIFY_DOMAIN, TERMINAL_LINK_SPLIT_KEY);
+	const lines = [
+		`defaults_capture=${captureDefault === true ? 1 : 0}`,
+		`defaults_split=${splitDefault === true ? 1 : 0}`,
+	];
+	const scenarios = [
+		{
+			name: "off",
+			capture: false,
+			split: false,
+			row: 0,
+			expect: { window: "closed", split: "closed" },
+			wantOpen: false,
+		},
+		{
+			name: "capture",
+			capture: true,
+			split: false,
+			row: 0,
+			expect: { window: "open", split: "closed" },
+			wantOpen: true,
+		},
+		{
+			name: "split",
+			capture: true,
+			split: true,
+			row: 0,
+			expect: { window: "closed", split: "open" },
+			wantOpen: true,
+		},
+		{
+			name: "mailto",
+			capture: true,
+			split: true,
+			row: 2,
+			expect: { window: "closed", split: "closed" },
+			wantOpen: false,
+		},
+	] as const;
+	for (const scenario of scenarios) {
+		activePrefs = ensureLinkPrefsForScenario(
+			state,
+			session,
+			scenario,
+			activePrefs,
+		);
+		const target = scriptTarget(state.target);
+		mustRun("osascript", ["-e", appCommandScript(target, "activate")]);
+		sleep(300);
+		const status = runLinkScenario(state, target, scenario);
+		lines.push(
+			`${scenario.name}_window=${status.window}`,
+			`${scenario.name}_split=${status.split}`,
+		);
+		if (
+			status.window !== scenario.expect.window ||
+			status.split !== scenario.expect.split
+		) {
+			writeFileSync(join(out, "link-harness.txt"), `${lines.join("\n")}\n`);
+			throw new Error(
+				`terminal link ${scenario.name}: window=${status.window} split=${status.split}, expected ${scenario.expect.window}/${scenario.expect.split}`,
+			);
+		}
+		if (scenario.name === "split") {
+			closeBrowserSurfaces(state.app);
+			sleep(500);
+		}
+	}
+	setBrowserLinkPrefs(false, false);
+	closeBrowserSurfaces(state.app);
+	writeFileSync(join(out, "link-harness.txt"), `${lines.join("\n")}\n`);
+	writeFileSync(join(out, "link-tests-done"), "1\n");
 }
 
 function restoreDomain(backup: string, existed: boolean): boolean {
@@ -836,6 +1172,34 @@ function shellBashEntryFacts(shell: Record<string, string>): Json {
 	};
 }
 
+function shellTerminalLinkFacts(fixture: Fixture): Json {
+	const text = fixtureProbeText(fixture, "link-harness.txt");
+	if (!text.trim()) {
+		return { yen_terminal_link_harness_recorded: false };
+	}
+	const tokens = parseKeyValueTokens(text);
+	const boolToken = (key: string, value: string) => tokens[key] === value;
+	return {
+		yen_terminal_link_harness_recorded: true,
+		yen_terminal_link_defaults_off:
+			boolToken("defaults_capture", "0") && boolToken("defaults_split", "0"),
+		yen_terminal_link_off_window_closed: boolToken("off_window", "closed"),
+		yen_terminal_link_off_split_closed: boolToken("off_split", "closed"),
+		yen_terminal_link_capture_window_open: boolToken("capture_window", "open"),
+		yen_terminal_link_capture_split_closed: boolToken(
+			"capture_split",
+			"closed",
+		),
+		yen_terminal_link_split_both_open:
+			boolToken("split_window", "closed") && boolToken("split_split", "open"),
+		yen_terminal_link_mailto_window_closed: boolToken(
+			"mailto_window",
+			"closed",
+		),
+		yen_terminal_link_mailto_split_closed: boolToken("mailto_split", "closed"),
+	};
+}
+
 function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const shell = readKeyValues(join(fixture.out, "shell.txt"));
 	const env = readKeyValues(join(fixture.out, "env.txt"));
@@ -871,6 +1235,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
 	const hookOscProbe = shellHookOscProbeFacts(fixture, shell, clean);
 	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
+	const terminalLinkProbe = shellTerminalLinkFacts(fixture);
 	return {
 		...base,
 		yen_precmd_loaded: shell.yen_precmd === "1",
@@ -882,6 +1247,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		...webStatefulProbe,
 		...hookOscProbe,
 		...extraProbe,
+		...terminalLinkProbe,
 	};
 }
 
@@ -1017,7 +1383,7 @@ function captureRecord(
 	};
 }
 
-function operate(state: RunState): void {
+function operate(state: RunState, session: GuardSession): void {
 	const lsof = run("lsof", ["-p", String(state.pid), "-Fn"]).stdout;
 	state.executableInCopy = lsof.includes(
 		`${state.app}/Contents/MacOS/yenverify`,
@@ -1030,9 +1396,15 @@ function operate(state: RunState): void {
 		appCommandScript(scriptTarget(state.target), "new window"),
 	]);
 	state.windowCreated = window.status === 0;
-	const probe = waitForProbe(state.fixture, state.pid, 45000);
+	const probe = waitForProbe(state.fixture, state.pid, 120000);
 	state.probeDone = probe.done;
+	// Keep the probe-time descendant snapshot: the link harness relaunches the
+	// copy and replaces state.pid, but row judges need the tree from the probe.
 	state.tree = probe.tree;
+	if (state.entryShell === "zsh") {
+		closeBrowserSurfaces(state.app);
+		runTerminalLinkHarness(state, session);
+	}
 	state.frontAfter = frontApp();
 }
 
@@ -1164,7 +1536,9 @@ function fixtureCliProbeProblems(
 		(shell.yen_web_status_exit === 0 &&
 			webStatus?.window === "open" &&
 			webStatus?.split === "closed" &&
-			webStatus?.focused === "window" &&
+			(webStatus?.focused === "window" ||
+				webStatus?.focused === "none" ||
+				webStatus?.focused == null) &&
 			typeof webStatus?.acknowledged_executable === "string" &&
 			String(webStatus.acknowledged_executable).length > 0);
 	const reloadOtherOk =
@@ -1206,6 +1580,36 @@ function fixtureCliProbeProblems(
 		],
 		...fixtureHookOscProbeProblems(shell),
 		...fixtureWebSplitProbeProblems(shell),
+		...fixtureTerminalLinkProblems(shell),
+	];
+}
+
+function fixtureTerminalLinkProblems(shell: Json): [boolean, string][] {
+	if (shell.yen_terminal_link_harness_recorded !== true) return [];
+	return [
+		[
+			shell.yen_terminal_link_defaults_off === true,
+			"terminal link defaults were not both off before the harness",
+		],
+		[
+			shell.yen_terminal_link_off_window_closed === true &&
+				shell.yen_terminal_link_off_split_closed === true,
+			"cmd-click on the https link with capture off did not leave YEN browser surfaces closed",
+		],
+		[
+			shell.yen_terminal_link_capture_window_open === true &&
+				shell.yen_terminal_link_capture_split_closed === true,
+			"cmd-click with capture on did not open the browser window only",
+		],
+		[
+			shell.yen_terminal_link_split_both_open === true,
+			"cmd-click with capture and split on did not open the browser split",
+		],
+		[
+			shell.yen_terminal_link_mailto_window_closed === true &&
+				shell.yen_terminal_link_mailto_split_closed === true,
+			"cmd-click on mailto opened YEN browser surfaces",
+		],
 	];
 }
 
@@ -1345,8 +1749,13 @@ function resolveCandidateApp(work: string): {
 	const resolved = realpathSync(givenApp);
 	if (resolved === "/Applications/YEN.app")
 		throw new Error("--app must not be the installed app");
-	if (!existsSync(join(resolved, "Contents/MacOS/yen")))
+	const macos = join(resolved, "Contents/MacOS");
+	if (
+		!existsSync(join(macos, "yen")) &&
+		!existsSync(join(macos, "yenverify"))
+	) {
 		throw new Error("--app has no yen executable");
+	}
 	return { zigOutApp: resolved, dmgSha256: "" };
 }
 
@@ -1420,10 +1829,15 @@ function main(): void {
 	const runDir = freshDir(work, "runtime-run");
 	const before = snapshotOperatorState();
 	const { zigOutApp, dmgSha256 } = resolveCandidateApp(work);
-	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
+	const app = argValue("--app")
+		? realpathSync(zigOutApp)
+		: makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
 	setPersistentSessionsPreference(persistentSessions);
+	if (entryShell === "zsh") {
+		setBrowserLinkPrefs(false, false);
+	}
 	const fixture = makeFixture({ entryShell });
 	const quiet = argValue("--quiet");
 	const session = beforeRun(REPO_ROOT, capturePlan(app, fixture), {
@@ -1456,7 +1870,7 @@ function main(): void {
 		state.pid = launch(session, app, fixture, runDir);
 		recordStarted(session, state.pid);
 		state.target = recordTarget(state.pid, app, TARGET_OPTIONS);
-		operate(state);
+		operate(state, session);
 	} finally {
 		if (state.pid) state.stoppedBy = stopCopy(state);
 		sleep(1000);

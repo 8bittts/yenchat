@@ -219,13 +219,10 @@ enum SettingsThemeCatalog {
             if Task.isCancelled { return foundThemes }
             guard !file.hasPrefix(".") else { continue }
             let name = file.hasSuffix(".yen") ? String(file.dropLast(4)) : file
-            if bundled,
-               let allowedBundledThemes,
-               !allowedBundledThemes.contains(normalizedThemeLookupKey(name)) {
-                continue
-            }
-
             let lookupKey = normalizedThemeLookupKey(name)
+            // The bundle holds every Ghostty theme. One outside the curated list
+            // resolves when a config names it, and the picker does not show it.
+            let isListed = allowedBundledThemes?.contains(lookupKey) ?? true
             let entry = ThemeCatalogEntry(
                 name: name,
                 fileName: file,
@@ -240,7 +237,7 @@ enum SettingsThemeCatalog {
                 resolvedEntriesByLookupKey[lookupKey] = entry
             }
 
-            if includeInVisibleThemes, visibleSeen.insert(name).inserted {
+            if includeInVisibleThemes, isListed, visibleSeen.insert(name).inserted {
                 visibleEntries.append(entry)
             }
         }

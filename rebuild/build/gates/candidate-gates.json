@@ -1,7 +1,7 @@
 {
 	"archive": {
-		"manifest_sha256": "0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
-		"sha256": "d54fe25808c571ef682e15bb571f64a3460272d3889ed59cdce8abfbca9eb63e"
+		"manifest_sha256": "f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
+		"sha256": "6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd"
 	},
 	"controls": [
 		{
@@ -20,6 +20,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -30,6 +31,9 @@
 			"failed": {
 				"bundled-notices": [
 					"bundled license notice differs from its source: Contents/Resources/Notices/ThirdPartyComponents.txt"
+				],
+				"fingerprints": [
+					"text:allowance|app:Contents/Resources/Notices/ThirdPartyComponents.txt|differs from yen-terminal/customizations/notices/ThirdPartyComponents.txt"
 				]
 			},
 			"id": "notice-other-pin",
@@ -42,6 +46,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -52,6 +57,9 @@
 			"failed": {
 				"bundled-notices": [
 					"bundled license notice differs from its source: Contents/Resources/Notices/TerminalEngine.txt"
+				],
+				"fingerprints": [
+					"text:allowance|app:Contents/Resources/Notices/TerminalEngine.txt|differs from yen-terminal/customizations/notices/TerminalEngine.txt"
 				]
 			},
 			"id": "engine-attribution",
@@ -64,6 +72,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -86,6 +95,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -108,6 +118,30 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"vendor-audit": [
+					"Sparkle's Versions/B/Autoupdate differs from its package pin (arm64)"
+				]
+			},
+			"id": "changed-sparkle",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -133,6 +167,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -155,6 +190,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -180,6 +216,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -203,6 +240,30 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"path-names": [
+					"1 composed path names; a copy from the release image would break the signature"
+				]
+			},
+			"id": "composed-name",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -225,6 +286,53 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"text:ghostty|app:Contents/Resources/lib/common.sh|# Ghostty"
+				]
+			},
+			"id": "name-in-text",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"text:ghostty|app:Contents/Resources/lib/ide/common.sh|# Ghostty"
+				]
+			},
+			"id": "name-in-allowed-text",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -247,6 +355,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -270,6 +379,126 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"symbols:com_mitchellh_ghostty|app:Contents/Resources/bin/yen-vidthumb|count=1",
+					"symbols:ghostty|app:Contents/Resources/bin/yen-vidthumb|count=1"
+				]
+			},
+			"id": "name-in-symbols",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"build-path:home_folder|app:Contents/Resources/bin/yen-vidthumb|count=1"
+				]
+			},
+			"id": "home-path-in-binary",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"build-path:symbol_table|app:Contents/MacOS/yen|count=1067",
+					"symbols:ghostty|app:Contents/MacOS/yen|count=194",
+					"symbols:release_local|app:Contents/MacOS/yen|count=535"
+				]
+			},
+			"id": "unstripped-app",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"build-path:symbol_table|app:Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin|count=17",
+					"symbols:release_local|app:Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin|count=10"
+				]
+			},
+			"id": "unstripped-dock-tile",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
+				"plist-urls",
+				"required-resources",
+				"vendor-audit"
+			],
+			"restored": true
+		},
+		{
+			"failed": {
+				"fingerprints": [
+					"build-path:dsym|app:Contents/Resources/YEN.app.dSYM|debug symbols in the app"
+				]
+			},
+			"id": "debug-symbols",
+			"ran": [
+				"bin-inventory",
+				"bundle-arch",
+				"bundle-credentials",
+				"bundle-identifiers",
+				"bundled-cli",
+				"bundled-notices",
+				"fingerprints",
+				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -292,6 +521,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -314,6 +544,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -336,6 +567,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -358,6 +590,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -380,6 +613,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -402,6 +636,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -428,6 +663,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -453,6 +689,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -475,6 +712,7 @@
 				"bundled-notices",
 				"fingerprints",
 				"macos-floor",
+				"path-names",
 				"plist-urls",
 				"required-resources",
 				"vendor-audit"
@@ -600,82 +838,10 @@
 				"vendored-inputs"
 			],
 			"restored": true
-		},
-		{
-			"failed": {},
-			"id": "name-in-text",
-			"ran": [
-				"bin-inventory",
-				"bundle-arch",
-				"bundle-credentials",
-				"bundle-identifiers",
-				"bundled-cli",
-				"bundled-notices",
-				"fingerprints",
-				"macos-floor",
-				"plist-urls",
-				"required-resources",
-				"vendor-audit"
-			],
-			"restored": true
-		},
-		{
-			"failed": {},
-			"id": "name-in-symbols",
-			"ran": [
-				"bin-inventory",
-				"bundle-arch",
-				"bundle-credentials",
-				"bundle-identifiers",
-				"bundled-cli",
-				"bundled-notices",
-				"fingerprints",
-				"macos-floor",
-				"plist-urls",
-				"required-resources",
-				"vendor-audit"
-			],
-			"restored": true
-		},
-		{
-			"failed": {},
-			"id": "home-path-in-binary",
-			"ran": [
-				"bin-inventory",
-				"bundle-arch",
-				"bundle-credentials",
-				"bundle-identifiers",
-				"bundled-cli",
-				"bundled-notices",
-				"fingerprints",
-				"macos-floor",
-				"plist-urls",
-				"required-resources",
-				"vendor-audit"
-			],
-			"restored": true
-		},
-		{
-			"failed": {},
-			"id": "changed-sparkle",
-			"ran": [
-				"bin-inventory",
-				"bundle-arch",
-				"bundle-credentials",
-				"bundle-identifiers",
-				"bundled-cli",
-				"bundled-notices",
-				"fingerprints",
-				"macos-floor",
-				"plist-urls",
-				"required-resources",
-				"vendor-audit"
-			],
-			"restored": true
 		}
 	],
 	"evidence": "executed",
-	"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6",
+	"host_inputs": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f",
 	"launch_services": {
 		"remaining": 0,
 		"unregistered": 0
@@ -687,10 +853,11 @@
 	},
 	"sources": {
 		"rebuild/build/declared-inputs.json": "sha256:fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
-		"scripts/05-detect-failures.sh": "sha256:250a417ace7787a6815d35562d5a66532aad0e7d2e18ba811d75300ae363722f",
-		"scripts/12-verify-vendor-audit.sh": "sha256:4d948b6b7c4c0efd2f93935ff0f950a8306f77afbb7d46e3118786e355cfda54",
-		"scripts/13-scan-artifact-fingerprints.sh": "sha256:6c9f31eeec14bee4b1634455625584d730b0dc022802b19e3e917d7df779a9f9",
+		"scripts/05-detect-failures.sh": "sha256:1367fea2c3121a98ca0ea1f0d43d3bc4fe0fc7f72d13a9ca7072037528b80f36",
+		"scripts/12-verify-vendor-audit.sh": "sha256:098e5e409b10e93ec9b71a95618e6696327db2bbb38acd4b72cb881e8926ce92",
+		"scripts/13-scan-artifact-fingerprints.sh": "sha256:98d65c5ce855b085a4784cd1763bd55ba51490d26a4d48d6a645f57457a3dcc3",
 		"scripts/lib/artifact-url-domain-allowlist.txt": "sha256:56cbf5c62dd7bb9ea12dad445bb29f2cb731ca63d817fc5ebb1aee4048c32712",
+		"scripts/lib/build-paths.sh": "sha256:c28e515810b6c80a2295a63ad8a154df3856c940b39bad306f0b25dbf2010d71",
 		"scripts/lib/bundle-arch-policy.sh": "sha256:798d15834950c1becdffd7695bdb9449c6a5e8fe265581ba7090feb94773e78b",
 		"scripts/lib/bundle-required-resources.sh": "sha256:9e40f0a8ca26c461a5ca6c87c88acc0d6782d63351828615366b7d85f50694e9",
 		"scripts/lib/bundle-required-resources.txt": "sha256:76357dc80bb849711cac6e8a72f997fb0400b24143c67a2f8a8827ea47d073c4",
@@ -704,13 +871,19 @@
 		"scripts/lib/units/13-scan-artifact-fingerprints.units": "sha256:6939200791fd54eeb5eb0580429e23c2b757c5ddb4d8bd1532e36ad935465147",
 		"scripts/lib/upstream.sh": "sha256:cb44e87171d5d06c99db462994c76ec665f091dbe23d3a479932d7d732ac8e69",
 		"scripts/lib/vendor-manifest.sh": "sha256:72187a0acc4e200c4d40637e9b38c5afaf5314596f436377535cf32b78f34988",
+		"scripts/lib/verify-decomposed-paths.py": "sha256:af59521f92c39baa12c557f96210ff3053c2d60010db284f1ee3ced216206be1",
 		"scripts/lib/verify-macos-floor.sh": "sha256:dd7d1770caf93c0533eb92176bcc43fe369d216d8ef03c1a6ff4fff93b39b8b8",
 		"scripts/lib/version-utils.sh": "sha256:52e11b4199fb8463016b0017084e3cf13b400e2a3f173c789746e11715d31597",
 		"scripts/rebuild/lib/build-root.ts": "sha256:e431c0f2b16ca6532560cf09d2fe3dffb2e68905c0c068dc8e8e95d6136a867c",
-		"scripts/rebuild/lib/candidate-gates-controls.ts": "sha256:323337f7b31079d6bbdcf8031213a7e939148c441839797a5b997f4ab4d60583",
-		"scripts/rebuild/lib/candidate-gates-run.ts": "sha256:94f285ce9fa0fb296614fb39d33df703c0085b57db5aa054c7f2056272a80695",
+		"scripts/rebuild/lib/candidate-gates-controls.ts": "sha256:36de7dd975467618bd92309aa190962552132811e9e9d382eb27ebf851a140c8",
+		"scripts/rebuild/lib/candidate-gates-run.ts": "sha256:d8b3a3a6d9b5360fd5ff04bd2a14c9c31ae46bd259b8dcf12f919f6c0145f08d",
+		"scripts/rebuild/lib/candidate-gates-strip.ts": "sha256:8b140c1a2ed80d9afd82c79f4de035f72e8f8145977ca799fb31be69b06421d2",
 		"scripts/rebuild/lib/tracked-host.ts": "sha256:37e227dbe477dfb5061f7acce83fe3f3b06039876b3af7e1e77cd78e973a1872",
-		"tests/171-third-party-notices.test.ts": "sha256:ba70d3313cece67e3dab5926ddab1dce6839f2b9f2645d7a3b5fbaf5bba1f445",
+		"scripts/release/macho-code.py": "sha256:e0c5758e9bd06483e3a0608b363133a2350f654f9ced7a57bf8cfab61141769e",
+		"scripts/release/scan-text.py": "sha256:f19203358f7cfa3abb5f65e939aff60b1950c860e461651daba217e1ac3f9913",
+		"scripts/release/sparkle-pins.json": "sha256:cab0a59a5869333e2d71d84267555ff66a76d6361b3bc1773da799affbeb5161",
+		"scripts/release/text-allowances.json": "sha256:6f610b91a9e92d77ae46a1c645cff9f6b3b7e66560527d597b5e25b645a37960",
+		"tests/171-third-party-notices.test.ts": "sha256:8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a",
 		"yen-app/engine.json": "sha256:e8e022e59ebe0bb6f5628e51046cc31ad7914a5ae46bcf576f9385a72fbafbd5",
 		"yen-cli/lib/macos-version.sh": "sha256:494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
 		"yen-terminal/.btop-baseline": "sha256:53d466265b0d5dd23d12606b79ea46349f535e95855359db3e747e97eff5fd70",
@@ -722,6 +895,54 @@
 		"yen-terminal/.yazi-baseline": "sha256:eeb71e61b76d2464f4536deb7a51422ec948b187e8dc8889ab00eba2d9b07709",
 		"yen-terminal/.zmx-baseline": "sha256:5924e00322e89b9ffdaf1f3309f399bdf06d25ae643460ef513a0f22bf73b14e",
 		"yen-terminal/customizations/third-party-components.json": "sha256:3930c4d09f1d57e08deb868c991b250ce383f714795e2be8178cded0a9c3f5d8"
+	},
+	"strip": {
+		"as_built": {
+			"issues": [
+				"build-path:symbol_table|app:Contents/MacOS/yen|count=1067",
+				"build-path:symbol_table|app:Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin|count=17",
+				"symbols:ghostty|app:Contents/MacOS/yen|count=194",
+				"symbols:release_local|app:Contents/MacOS/yen|count=535",
+				"symbols:release_local|app:Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin|count=10"
+			],
+			"passed": false
+		},
+		"changed": [
+			"Contents/MacOS/yen",
+			"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+		],
+		"files": [
+			{
+				"after": {
+					"functions": 34429,
+					"paths": 0,
+					"sha256": "3ba0d0cad9c97669610d52da1c42747fe9903327b4719f886445bf397fe59601",
+					"uuid": "294FED92-D50B-3720-809E-640FF8652F37"
+				},
+				"before": {
+					"functions": 34429,
+					"paths": 1067,
+					"sha256": "0b4e197a96564fc5c5d7b164fc9757ba0ec4ad053d8ca54a8c1ef62411bad983",
+					"uuid": "294FED92-D50B-3720-809E-640FF8652F37"
+				},
+				"path": "Contents/MacOS/yen"
+			},
+			{
+				"after": {
+					"functions": 330,
+					"paths": 0,
+					"sha256": "b29d23906f8c9fac45f0371a1bd65d1087065a2b8190b0483b61e2531cca140c",
+					"uuid": "6D29D462-99A8-3A9E-A84C-B1CA01B55374"
+				},
+				"before": {
+					"functions": 330,
+					"paths": 17,
+					"sha256": "142ae86a1860b599d183cc6950810d42cda43b2abe1d86b0541e9a0bbb50d221",
+					"uuid": "6D29D462-99A8-3A9E-A84C-B1CA01B55374"
+				},
+				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
+			}
+		]
 	},
 	"unchanged": {
 		"bin-inventory": {
@@ -761,6 +982,10 @@
 			"passed": true
 		},
 		"notice-pins": {
+			"issues": [],
+			"passed": true
+		},
+		"path-names": {
 			"issues": [],
 			"passed": true
 		},

@@ -1,0 +1,2 @@
+    cursor_pos: apprt.CursorPos,
+    inspector: ?*Inspector = null,

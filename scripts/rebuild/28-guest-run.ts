@@ -22,7 +22,7 @@
 // `--built` (app probes only) installs the ReleaseLocal bundle of a
 // `54-tracked-build.ts` work folder in place of the release
 // (`lib/guest-built.ts`); the folder's stamp must be this tree's host inputs.
-// `--built <tar>` installs the candidate clean root's bundle (`builtFromTar`),
+// `--built <tar>` installs the candidate's signed copy (`builtFromTar`),
 // and the shell and reply probes accept it too.
 
 import { spawnSync } from "node:child_process";

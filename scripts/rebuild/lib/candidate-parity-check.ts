@@ -1,8 +1,9 @@
 // The offline judgment of candidate parity (`49-candidate-parity.ts`): the
 // committed candidate side against root.json, the tree's host inputs and the
 // host snapshot, each later build against the same and against the first
-// build (`candidate-builds.ts`), and the candidate's guest probe records against the
-// release's and the checkout-built host's (`candidate-parity-guest.ts`).
+// build (`candidate-builds.ts`), and the guest probe records of the candidate's
+// signed copy (`signed-candidate.ts`) against the release's and the
+// checkout-built host's (`candidate-parity-guest.ts`).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,6 +44,7 @@ import {
 	guestJudgment,
 } from "./candidate-parity-guest";
 import { type HostInputs, hostInputs } from "./host-inputs";
+import { copyOfBuilds } from "./signed-candidate";
 import { rowId } from "./tree";
 
 const OWNER = "_docs/16-rebuild.md";
@@ -199,8 +201,14 @@ export function evaluateParity(
 	const b = bundleJudgment({ receipt, current, bundle, snapshot });
 	const later = laterJudgment(root, first, { current, snapshot });
 	const builds = [identityOf(first), ...later.admitted];
+	const copy = copyOfBuilds(root, [
+		first,
+		...readLaterBuilds(root).filter((b) =>
+			later.admitted.some((a) => a.tar_sha256 === b.bundle.tar_sha256),
+		),
+	]);
 	const g = guestJudgment({
-		builds,
+		builds: [copy],
 		records: readProbeRecords(root),
 		forbid,
 	});
@@ -220,6 +228,7 @@ export function evaluateParity(
 			host_inputs: bundle.host_inputs.sha256,
 			manifest_sha256: bundle.manifest_sha256,
 			signature: bundle.facts.signatures["."] ?? null,
+			signed_copy_tar_sha256: copy.tar_sha256,
 			tar_sha256: bundle.tar_sha256,
 		},
 		evidence: "executed",

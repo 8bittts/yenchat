@@ -12,6 +12,7 @@ ghostty/macos/Sources/Features/Terminal/Window Styles/HiddenTitlebarTerminalWind
 ghostty/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift
 ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift
 ghostty/src/Surface.zig
+ghostty/src/apprt/embedded.zig
 ghostty/src/config/Config.zig
 ghostty/src/termio/Exec.zig
 ghostty/src/termio/stream_handler.zig

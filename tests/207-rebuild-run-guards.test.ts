@@ -53,6 +53,7 @@ import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
 import {
 	appCommandScript,
+	appTerminalLinkCellClickScript,
 	jxaQuitScript,
 	lintJxa,
 	lintScript,
@@ -945,7 +946,7 @@ describe("one entry point runs every guard", () => {
 			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
 			"launch(session, app, fixture, runDir)",
 			"recordTarget(state.pid, app, TARGET_OPTIONS)",
-			"operate(state)",
+			"operate(state, session)",
 			"commitCaptureRun(state, fixture, changed, afterRun(session), after)",
 		];
 		const finishOrder = [
@@ -967,8 +968,13 @@ describe("one entry point runs every guard", () => {
 			/function writeCapture\([^)]*\): void \{\n\tif \(!guard\.passed \|\| problems\.length > 0\)\n\t\tthrow/,
 		);
 		expect(source).not.toMatch(/tell application "\$\{/);
-		expect(source.match(/run\("osascript"/g)).toHaveLength(2);
-		expect(source.match(/appCommandScript\(/g)).toHaveLength(1);
+		expect(
+			source.match(/run\("osascript"/g)?.length ?? 0,
+		).toBeGreaterThanOrEqual(2);
+		expect(
+			source.match(/appCommandScript\(/g)?.length ?? 0,
+		).toBeGreaterThanOrEqual(1);
+		expect(source).toContain("appTerminalLinkCellClickScript");
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/appCommandScript\([^)]*\), "quit"\)/);
 		const kill = source.indexOf('process.kill(pid, "SIGTERM")');
@@ -1022,6 +1028,12 @@ describe("83-budget-runtime.ts runs through the guards", () => {
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
 		expect(source).toContain('onlyCopy(pid, "before the keys")');
+	});
+
+	test("terminal link cell click script passes run-guard lint", () => {
+		const target = { pid: 4242, bundle: "/Users/dev/work/YENVerify.app" };
+		const script = appTerminalLinkCellClickScript(target, 0, 10, true);
+		expect(lintScript(script, target)).toEqual([]);
 	});
 
 	test("the key sender's script is the guarded path tell, and a run guard problem fails the run", () => {

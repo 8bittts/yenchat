@@ -1,15 +1,15 @@
 {
 	"apps": {
 		"candidate": {
-			"archive_sha256": "999ce0f919cd06d62c5ae65af5d229b9c17c4066cd5625776382bc6555c8a08e",
+			"archive_sha256": "bd93e571baf35cd5b687da15baa6dd8fb10c77327225d6cfa88c6e9c09511759",
 			"codesign": "verified",
-			"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
-			"executable_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
-			"gatekeeper": "rejected",
-			"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
+			"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+			"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"gatekeeper": "accepted",
+			"manifest_sha256": "5d919ec5cc4ee5c7c32bd739a58163c0d5d0b80817ade623624e04018817d3ca",
 			"quarantine": 0,
-			"signature": "adhoc",
-			"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+			"signature": "other",
+			"tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -19,7 +19,7 @@
 	},
 	"boot": {
 		"kickstart": true,
-		"ready_seconds": 122,
+		"ready_seconds": 123,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -33,19 +33,19 @@
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 78,
-			"memory_free_percent": 67,
+			"disk_free_gib": 76,
+			"memory_free_percent": 62,
 			"pressure_level": 1
 		},
-		"stop_seconds": 11
+		"stop_seconds": 12
 	},
 	"counter_gap_seconds": 5,
 	"evidence": "executed",
 	"finished": true,
 	"generator": "scripts/rebuild/39-guest-survival.ts --run",
 	"host_before": {
-		"disk_free_gib": 78,
-		"memory_free_percent": 67,
+		"disk_free_gib": 76,
+		"memory_free_percent": 66,
 		"pressure_level": 1
 	},
 	"id": "sv-upgrade-kill",
@@ -54,17 +54,17 @@
 	"launches": [
 		{
 			"app": "release",
-			"pid": 1439,
+			"pid": 1398,
 			"restored_state": false
 		},
 		{
 			"app": "candidate",
-			"pid": 1847,
-			"restored_state": false
+			"pid": 1890,
+			"restored_state": true
 		},
 		{
 			"app": "release",
-			"pid": 2399,
+			"pid": 2211,
 			"restored_state": true
 		}
 	],
@@ -75,9 +75,9 @@
 		"release"
 	],
 	"set": {
-		"digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
+		"digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
 		"nonce_type": "scalar",
-		"pid": 1466,
+		"pid": 1426,
 		"session": "present"
 	},
 	"state": [
@@ -105,7 +105,7 @@
 			"files": [
 				{
 					"path": "Library/Preferences/com.yenchat.yen.plist",
-					"sha256": "5deccc22ec4f525dbae015d64907aab41cb3fa4471cd6a1ca3ef12ea1027fcb1",
+					"sha256": "765e14402128c3a951a661eac11eec057dd147794740c0726c832012f314abab",
 					"size": 409
 				},
 				{
@@ -114,17 +114,17 @@
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					"sha256": "2883f721fcfa4d02398e8b561a70b5df8e2f5895254cad4098f0aabbe0deecfd",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					"sha256": "d3a5cdbf579b94dd4b0cf4e792d0e1f33c4c9854dd865ca7b50183494de184eb",
 					"size": 43
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.tty",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.tty",
 					"sha256": "0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4",
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.zmx",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.zmx",
 					"sha256": "457053771395232c50dea8de350e8aafdd5bdf8022d85bcf912a53383a46be72",
 					"size": 61
 				},
@@ -134,13 +134,13 @@
 					"size": 2191824
 				},
 				{
-					"path": ".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
-					"sha256": "206d12fd52ab94b142879214278d9bf86315f3f7f1307a68eec70364e07fa962",
-					"size": 1020
+					"path": ".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
+					"sha256": "80c5cd30f48cfabd350c739c90f8fabc7580ffdf4babb69a1bb7125b45270a23",
+					"size": 1075
 				},
 				{
 					"path": ".local/state/yen/zmx/logs/zmx.log",
-					"sha256": "ee370753076bd3859d66042e1a18198bca9f7b063ef9b54c08c68a17127fd7a9",
+					"sha256": "4171488dba2d313d63832264d99418f352ca2ce0c25ded4f014fdda2c9549682",
 					"size": 666
 				}
 			],
@@ -172,7 +172,7 @@
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessionReaperLastSweep",
-					"value_sha256": "9f4908fec8652bab1c27a383914cce660960f777b1688f529cf30ee5aa019eb3"
+					"value_sha256": "f6e74b1ba92846b6a1a32af334f5efe326740e85397c5fd7d55df5d3eeb56860"
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessions",
@@ -180,7 +180,7 @@
 				}
 			],
 			"prefs_export": {
-				"sha256": "5deccc22ec4f525dbae015d64907aab41cb3fa4471cd6a1ca3ef12ea1027fcb1",
+				"sha256": "765e14402128c3a951a661eac11eec057dd147794740c0726c832012f314abab",
 				"size": 409
 			}
 		},
@@ -188,7 +188,7 @@
 			"files": [
 				{
 					"path": "Library/Preferences/com.yenchat.yen.plist",
-					"sha256": "699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280",
+					"sha256": "6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d",
 					"size": 487
 				},
 				{
@@ -197,24 +197,19 @@
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					"sha256": "8828e8ff2a73857193818b918c24affaa4b6d9c00bbf19102789d653f761180b",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					"sha256": "9c240af65a23bbb6c42d953518eeb3b7f31387a6dae9a09effd4a5fab9c104e8",
 					"size": 43
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.tty",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.tty",
 					"sha256": "0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4",
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.zmx",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.zmx",
 					"sha256": "457053771395232c50dea8de350e8aafdd5bdf8022d85bcf912a53383a46be72",
 					"size": 61
-				},
-				{
-					"path": ".local/state/yen/zmx/bin/zmx-5f723d38874010f9",
-					"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
-					"size": 2173552
 				},
 				{
 					"path": ".local/state/yen/zmx/bin/zmx-a712610bc4cd166f",
@@ -222,13 +217,18 @@
 					"size": 2191824
 				},
 				{
-					"path": ".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
-					"sha256": "caf0b57f2105bad49316e89e66d66795d01651cbe3deee95ab3b9492c878ac02",
+					"path": ".local/state/yen/zmx/bin/zmx-a79f9cc47e690535",
+					"sha256": "a79f9cc47e6905359b83c3c54ed8255baf8364083d5a49ba2736c9466e341441",
+					"size": 2191824
+				},
+				{
+					"path": ".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
+					"sha256": "f627bdcfdca61d994ef3e3ca8de75e9b4e74f288f150684d60de24de89af72ba",
 					"size": 2195
 				},
 				{
 					"path": ".local/state/yen/zmx/logs/zmx.log",
-					"sha256": "469c77ecc1da17c8c925de97e6d5e29a1b59973d609a25f3e43925a556763dc6",
+					"sha256": "a1e47bfb71f5c1a8b3f1ff185adf9b7b0560936f532bee5bf85503a5699d5c41",
 					"size": 1083
 				}
 			],
@@ -248,7 +248,7 @@
 				},
 				{
 					"key": "NSWindowLastPosition",
-					"value_sha256": "c854fa964841fd0b60fc49f180f4e562a5faa3485c64ab949d56a809e66099c6"
+					"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
 				},
 				{
 					"key": "SUHasLaunchedBefore",
@@ -264,7 +264,7 @@
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessionReaperLastSweep",
-					"value_sha256": "f71bdd05fc80bac704850dd5ace8ab7244a745bb92999b6c02eaafcb8adb4f64"
+					"value_sha256": "54254c760c7de6b7323bfe2468d2ab1337fa9f2d8c6fb4e22ca66e67267e0081"
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessions",
@@ -272,7 +272,7 @@
 				}
 			],
 			"prefs_export": {
-				"sha256": "699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280",
+				"sha256": "6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d",
 				"size": 487
 			}
 		},
@@ -280,7 +280,7 @@
 			"files": [
 				{
 					"path": "Library/Preferences/com.yenchat.yen.plist",
-					"sha256": "699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280",
+					"sha256": "6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d",
 					"size": 487
 				},
 				{
@@ -289,24 +289,19 @@
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					"sha256": "2eaa7b64a8a658ef47fc9fd78eb808702334e75a67e56d811adc128fa8e1632c",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					"sha256": "4d89607bd0949c006445fb26d50f776471225bed91963c6192eb1e54eb41b0ed",
 					"size": 43
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.tty",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.tty",
 					"sha256": "0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4",
 					"size": 12
 				},
 				{
-					"path": ".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.zmx",
+					"path": ".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.zmx",
 					"sha256": "457053771395232c50dea8de350e8aafdd5bdf8022d85bcf912a53383a46be72",
 					"size": 61
-				},
-				{
-					"path": ".local/state/yen/zmx/bin/zmx-5f723d38874010f9",
-					"sha256": "5f723d38874010f9ab15952cfb4e5553023477e0b7191793ca679eabe75e485c",
-					"size": 2173552
 				},
 				{
 					"path": ".local/state/yen/zmx/bin/zmx-a712610bc4cd166f",
@@ -314,13 +309,18 @@
 					"size": 2191824
 				},
 				{
-					"path": ".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
-					"sha256": "9322772ead211a4228e8f2f5fc25c77b4bb1aa371116a86346527224bfc664f2",
-					"size": 3186
+					"path": ".local/state/yen/zmx/bin/zmx-a79f9cc47e690535",
+					"sha256": "a79f9cc47e6905359b83c3c54ed8255baf8364083d5a49ba2736c9466e341441",
+					"size": 2191824
+				},
+				{
+					"path": ".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
+					"sha256": "1c67653467f77837241d2bd5fbb6f84d8386d77c27fce4fb929df1ae4604ee00",
+					"size": 3182
 				},
 				{
 					"path": ".local/state/yen/zmx/logs/zmx.log",
-					"sha256": "0a0044f279124f62118125039cab6ca46e5da648223134acabb115ce6ac67a97",
+					"sha256": "7427bc5b377ebbaa53634308776ef3634b04b8ae5d8594787d71c28577ebf08b",
 					"size": 1500
 				}
 			],
@@ -340,7 +340,7 @@
 				},
 				{
 					"key": "NSWindowLastPosition",
-					"value_sha256": "c854fa964841fd0b60fc49f180f4e562a5faa3485c64ab949d56a809e66099c6"
+					"value_sha256": "41579b0abe2efdf6002ac0ef097aa6661fc5d954131a72811a293c75b5c8b18c"
 				},
 				{
 					"key": "SUHasLaunchedBefore",
@@ -356,7 +356,7 @@
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessionReaperLastSweep",
-					"value_sha256": "f71bdd05fc80bac704850dd5ace8ab7244a745bb92999b6c02eaafcb8adb4f64"
+					"value_sha256": "54254c760c7de6b7323bfe2468d2ab1337fa9f2d8c6fb4e22ca66e67267e0081"
 				},
 				{
 					"key": "com.yenchat.yen.persistentSessions",
@@ -364,7 +364,7 @@
 				}
 			],
 			"prefs_export": {
-				"sha256": "699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280",
+				"sha256": "6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d",
 				"size": 487
 			}
 		}
@@ -377,11 +377,11 @@
 			],
 			"files": {
 				"added": [
-					".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.tty",
-					".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.zmx",
+					".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.tty",
+					".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.zmx",
 					".local/state/yen/zmx/bin/zmx-a712610bc4cd166f",
-					".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
+					".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
 					".local/state/yen/zmx/logs/zmx.log",
 					"Library/Application Support/com.yenchat.yen/config.yen"
 				],
@@ -412,11 +412,11 @@
 			],
 			"files": {
 				"added": [
-					".local/state/yen/zmx/bin/zmx-5f723d38874010f9"
+					".local/state/yen/zmx/bin/zmx-a79f9cc47e690535"
 				],
 				"changed": [
-					".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
+					".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
 					".local/state/yen/zmx/logs/zmx.log",
 					"Library/Preferences/com.yenchat.yen.plist"
 				],
@@ -441,8 +441,8 @@
 			"files": {
 				"added": [],
 				"changed": [
-					".local/state/yen/zmx/76A7774C-1B63-4629-BE0B-669996D06F30.owner",
-					".local/state/yen/zmx/logs/76A7774C-1B63-4629-BE0B-669996D06F30.log",
+					".local/state/yen/zmx/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.owner",
+					".local/state/yen/zmx/logs/347DE997-4C1C-4EAB-AEFB-E9DF2C905DBB.log",
 					".local/state/yen/zmx/logs/zmx.log"
 				],
 				"removed": []
@@ -488,7 +488,7 @@
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 12
+			"seconds": 9
 		},
 		{
 			"markers": {
@@ -506,15 +506,15 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "c03b9b8",
-				"executable_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
-				"gatekeeper": "rejected",
+				"commit": "ec610d4",
+				"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"gatekeeper": "accepted",
 				"marker": "sv-stage-candidate",
-				"signature": "adhoc",
+				"signature": "other",
 				"version": "1.313"
 			},
 			"name": "sv-stage-candidate",
-			"seconds": 2
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -525,7 +525,7 @@
 				"marker": "cli"
 			},
 			"name": "cli",
-			"seconds": 1
+			"seconds": 2
 		},
 		{
 			"markers": {
@@ -534,7 +534,7 @@
 				"zshrc_before": "no"
 			},
 			"name": "sv-home",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -543,7 +543,7 @@
 				"sessions_value": "1"
 			},
 			"name": "sessions",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -553,27 +553,27 @@
 				"prefs_export": "84|1a2b2749b660d084298275c626b9489166042546116ec5b7d623045d44d6087f"
 			},
 			"name": "sv-state-s0",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "1439",
+				"app_pid": "1398",
 				"marker": "sv-launch-1",
 				"open_exit": "0"
 			},
 			"name": "sv-launch-1",
-			"seconds": 1
+			"seconds": 2
 		},
 		{
 			"markers": {
 				"marker": "sv-ready",
 				"nonce_type": "scalar",
 				"ready_seconds": "6",
-				"set_digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-				"set_pid": "1466",
+				"set_digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+				"set_pid": "1426",
 				"set_session": "present"
 			},
 			"name": "sv-ready",
@@ -584,27 +584,27 @@
 				"app_alive": "yes",
 				"app_exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"app_name": "yen",
-				"app_pid": "1439",
-				"app_start": "0",
+				"app_pid": "1398",
+				"app_start": "1",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "1462",
+				"client_pid": "1422",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "3|8.54",
-				"counter_lines": "3",
+				"counter_last": "4|10.25",
+				"counter_lines": "4",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-start",
 				"other_shells": "0",
-				"sample_t": "9.31",
+				"sample_t": "11.22",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-start",
 			"seconds": 1
@@ -621,27 +621,27 @@
 				"app_alive": "yes",
 				"app_exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"app_name": "yen",
-				"app_pid": "1439",
-				"app_start": "0",
+				"app_pid": "1398",
+				"app_start": "1",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "1462",
+				"client_pid": "1422",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "44|49.75",
-				"counter_lines": "44",
+				"counter_last": "45|51.46",
+				"counter_lines": "45",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-before-upgrade-kill",
 				"other_shells": "0",
-				"sample_t": "50.28",
+				"sample_t": "52.46",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-before-upgrade-kill",
 			"seconds": 1
@@ -650,9 +650,9 @@
 			"markers": {
 				"marker": "sv-trap-before-upgrade-kill",
 				"trap_answered": "yes",
-				"trap_digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-				"trap_pid": "1466",
-				"trap_t": "50.69"
+				"trap_digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+				"trap_pid": "1426",
+				"trap_t": "52.86"
 			},
 			"name": "sv-trap-before-upgrade-kill",
 			"seconds": 1
@@ -671,7 +671,7 @@
 				"app_alive": "no",
 				"app_exe_sha256": "none",
 				"app_name": "none",
-				"app_pid": "1439",
+				"app_pid": "1398",
 				"app_start": "none",
 				"client_count": "0",
 				"client_name": "none",
@@ -679,29 +679,29 @@
 				"client_same_build": "no",
 				"client_under_app": "no",
 				"clients_under_app": "0",
-				"counter_last": "49|54.77",
-				"counter_lines": "49",
+				"counter_last": "51|57.48",
+				"counter_lines": "51",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-gone-upgrade-kill",
 				"other_shells": "0",
-				"sample_t": "55.14",
+				"sample_t": "57.59",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-gone-upgrade-kill",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"file_count": "8",
 				"marker": "sv-state-s1",
 				"pref_count": "8",
-				"prefs_export": "409|5deccc22ec4f525dbae015d64907aab41cb3fa4471cd6a1ca3ef12ea1027fcb1"
+				"prefs_export": "409|765e14402128c3a951a661eac11eec057dd147794740c0726c832012f314abab"
 			},
 			"name": "sv-state-s1",
 			"seconds": 1
@@ -710,7 +710,7 @@
 			"markers": {
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"installed_exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+				"installed_exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 				"marker": "sv-replace-candidate",
 				"version": "1.313"
 			},
@@ -722,7 +722,7 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "1847",
+				"app_pid": "1890",
 				"marker": "sv-launch-2",
 				"open_exit": "0"
 			},
@@ -732,38 +732,38 @@
 		{
 			"markers": {
 				"client_found": "yes",
-				"client_wait_seconds": "31",
+				"client_wait_seconds": "2",
 				"marker": "sv-wait-upgrade-kill"
 			},
 			"name": "sv-wait-upgrade-kill",
-			"seconds": 34
+			"seconds": 3
 		},
 		{
 			"markers": {
 				"app_alive": "yes",
-				"app_exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+				"app_exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 				"app_name": "yen",
-				"app_pid": "1847",
-				"app_start": "57",
+				"app_pid": "1890",
+				"app_start": "60",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "2073",
+				"client_pid": "1913",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "86|91.98",
-				"counter_lines": "86",
+				"counter_last": "58|64.51",
+				"counter_lines": "58",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-after-upgrade-kill",
 				"other_shells": "0",
-				"sample_t": "92.41",
+				"sample_t": "64.69",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-after-upgrade-kill",
 			"seconds": 1
@@ -772,9 +772,9 @@
 			"markers": {
 				"marker": "sv-trap-after-upgrade-kill",
 				"trap_answered": "yes",
-				"trap_digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-				"trap_pid": "1466",
-				"trap_t": "93.15"
+				"trap_digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+				"trap_pid": "1426",
+				"trap_t": "65.14"
 			},
 			"name": "sv-trap-after-upgrade-kill",
 			"seconds": 1
@@ -789,29 +789,29 @@
 		{
 			"markers": {
 				"app_alive": "yes",
-				"app_exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+				"app_exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 				"app_name": "yen",
-				"app_pid": "1847",
-				"app_start": "57",
+				"app_pid": "1890",
+				"app_start": "60",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "2073",
+				"client_pid": "1913",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "128|134.22",
-				"counter_lines": "128",
+				"counter_last": "99|105.70",
+				"counter_lines": "99",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-before-rollback-kill",
 				"other_shells": "0",
-				"sample_t": "134.68",
+				"sample_t": "106.64",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-before-rollback-kill",
 			"seconds": 1
@@ -820,12 +820,12 @@
 			"markers": {
 				"marker": "sv-trap-before-rollback-kill",
 				"trap_answered": "yes",
-				"trap_digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-				"trap_pid": "1466",
-				"trap_t": "135.16"
+				"trap_digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+				"trap_pid": "1426",
+				"trap_t": "107.03"
 			},
 			"name": "sv-trap-before-rollback-kill",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -841,7 +841,7 @@
 				"app_alive": "no",
 				"app_exe_sha256": "none",
 				"app_name": "none",
-				"app_pid": "1847",
+				"app_pid": "1890",
 				"app_start": "none",
 				"client_count": "0",
 				"client_name": "none",
@@ -849,29 +849,29 @@
 				"client_same_build": "no",
 				"client_under_app": "no",
 				"clients_under_app": "0",
-				"counter_last": "133|139.24",
-				"counter_lines": "133",
+				"counter_last": "104|110.72",
+				"counter_lines": "104",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-gone-rollback-kill",
 				"other_shells": "0",
-				"sample_t": "139.89",
+				"sample_t": "111.62",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-gone-rollback-kill",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"file_count": "9",
 				"marker": "sv-state-s2",
 				"pref_count": "9",
-				"prefs_export": "487|699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280"
+				"prefs_export": "487|6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d"
 			},
 			"name": "sv-state-s2",
 			"seconds": 1
@@ -892,7 +892,7 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "2399",
+				"app_pid": "2211",
 				"marker": "sv-launch-3",
 				"open_exit": "0"
 			},
@@ -902,38 +902,38 @@
 		{
 			"markers": {
 				"client_found": "yes",
-				"client_wait_seconds": "2",
+				"client_wait_seconds": "1",
 				"marker": "sv-wait-rollback-kill"
 			},
 			"name": "sv-wait-rollback-kill",
-			"seconds": 3
+			"seconds": 2
 		},
 		{
 			"markers": {
 				"app_alive": "yes",
 				"app_exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"app_name": "yen",
-				"app_pid": "2399",
-				"app_start": "142",
+				"app_pid": "2211",
+				"app_start": "114",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "2422",
+				"client_pid": "2231",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "139|145.26",
-				"counter_lines": "139",
+				"counter_last": "110|116.74",
+				"counter_lines": "110",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1465",
-				"daemon_start": "4",
+				"daemon_pid": "1425",
+				"daemon_start": "5",
 				"marker": "sv-sample-after-rollback-kill",
 				"other_shells": "0",
-				"sample_t": "145.93",
+				"sample_t": "116.99",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1465",
-				"shell_start": "4"
+				"shell_ppid": "1425",
+				"shell_start": "5"
 			},
 			"name": "sv-sample-after-rollback-kill",
 			"seconds": 1
@@ -942,9 +942,9 @@
 			"markers": {
 				"marker": "sv-trap-after-rollback-kill",
 				"trap_answered": "yes",
-				"trap_digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-				"trap_pid": "1466",
-				"trap_t": "146.35"
+				"trap_digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+				"trap_pid": "1426",
+				"trap_t": "117.49"
 			},
 			"name": "sv-trap-after-rollback-kill",
 			"seconds": 1
@@ -956,14 +956,14 @@
 				"marker": "sv-end-final"
 			},
 			"name": "sv-end-final",
-			"seconds": 3
+			"seconds": 4
 		},
 		{
 			"markers": {
 				"file_count": "9",
 				"marker": "sv-state-s3",
 				"pref_count": "9",
-				"prefs_export": "487|699324dab09e2ce057f2af5691c98af48f5f2990f43fbf5b76e539b5a58f4280"
+				"prefs_export": "487|6f910f1db1a469a439c5181ccec1eacaf14796a950c396840696988b1ca0e91d"
 			},
 			"name": "sv-state-s3",
 			"seconds": 1
@@ -975,47 +975,47 @@
 				"sample": {
 					"app": {
 						"alive": true,
-						"exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+						"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 						"name": "yen",
-						"pid": 1847,
-						"start": 57
+						"pid": 1890,
+						"start": 60
 					},
 					"client": {
 						"count": 1,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 2073,
+						"pid": 1913,
 						"same_build": true,
 						"under_app": true,
 						"under_app_count": 1
 					},
 					"counter": {
-						"last_n": 86,
-						"last_t": 91.98,
-						"lines": 86
+						"last_n": 58,
+						"last_t": 64.51,
+						"lines": 58
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "after-upgrade-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 92.41
+					"t": 64.69
 				},
 				"trap": {
 					"answered": true,
-					"digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-					"pid": 1466,
+					"digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+					"pid": 1426,
 					"reason": null,
-					"t": 93.15
+					"t": 65.14
 				}
 			},
 			"before": {
@@ -1024,223 +1024,107 @@
 						"alive": true,
 						"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 						"name": "yen",
-						"pid": 1439,
-						"start": 0
+						"pid": 1398,
+						"start": 1
 					},
 					"client": {
 						"count": 1,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1462,
+						"pid": 1422,
 						"same_build": true,
 						"under_app": true,
 						"under_app_count": 1
 					},
 					"counter": {
-						"last_n": 44,
-						"last_t": 49.75,
-						"lines": 44
+						"last_n": 45,
+						"last_t": 51.46,
+						"lines": 45
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "before-upgrade-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 50.28
+					"t": 52.46
 				},
 				"trap": {
 					"answered": true,
-					"digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-					"pid": 1466,
+					"digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+					"pid": 1426,
 					"reason": null,
-					"t": 50.69
+					"t": 52.86
 				}
 			},
 			"client_wait": {
 				"found": true,
-				"seconds": 31
+				"seconds": 2
 			},
 			"counter": [
 				[
-					44,
-					49.75
-				],
-				[
 					45,
-					50.75
+					51.46
 				],
 				[
 					46,
-					51.76
+					52.46
 				],
 				[
 					47,
-					52.76
+					53.46
 				],
 				[
 					48,
-					53.77
+					54.47
 				],
 				[
 					49,
-					54.77
+					55.47
 				],
 				[
 					50,
-					55.78
+					56.47
 				],
 				[
 					51,
-					56.78
+					57.48
 				],
 				[
 					52,
-					57.8
+					58.48
 				],
 				[
 					53,
-					58.8
+					59.49
 				],
 				[
 					54,
-					59.81
+					60.49
 				],
 				[
 					55,
-					60.81
+					61.5
 				],
 				[
 					56,
-					61.82
+					62.5
 				],
 				[
 					57,
-					62.82
+					63.5
 				],
 				[
 					58,
-					63.83
-				],
-				[
-					59,
-					64.84
-				],
-				[
-					60,
-					65.84
-				],
-				[
-					61,
-					66.85
-				],
-				[
-					62,
-					67.86
-				],
-				[
-					63,
-					68.87
-				],
-				[
-					64,
-					69.87
-				],
-				[
-					65,
-					70.88
-				],
-				[
-					66,
-					71.88
-				],
-				[
-					67,
-					72.88
-				],
-				[
-					68,
-					73.88
-				],
-				[
-					69,
-					74.89
-				],
-				[
-					70,
-					75.9
-				],
-				[
-					71,
-					76.9
-				],
-				[
-					72,
-					77.91
-				],
-				[
-					73,
-					78.91
-				],
-				[
-					74,
-					79.92
-				],
-				[
-					75,
-					80.92
-				],
-				[
-					76,
-					81.92
-				],
-				[
-					77,
-					82.93
-				],
-				[
-					78,
-					83.93
-				],
-				[
-					79,
-					84.94
-				],
-				[
-					80,
-					85.94
-				],
-				[
-					81,
-					86.95
-				],
-				[
-					82,
-					87.95
-				],
-				[
-					83,
-					88.96
-				],
-				[
-					84,
-					89.96
-				],
-				[
-					85,
-					90.97
-				],
-				[
-					86,
-					91.98
+					64.51
 				]
 			],
 			"daemon_end": null,
@@ -1258,7 +1142,7 @@
 						"alive": false,
 						"exe_sha256": null,
 						"name": null,
-						"pid": 1439,
+						"pid": 1398,
 						"start": null
 					},
 					"client": {
@@ -1270,26 +1154,26 @@
 						"under_app_count": 0
 					},
 					"counter": {
-						"last_n": 49,
-						"last_t": 54.77,
-						"lines": 49
+						"last_n": 51,
+						"last_t": 57.48,
+						"lines": 51
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "gone-upgrade-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 55.14
+					"t": 57.59
 				}
 			},
 			"id": "upgrade-kill",
@@ -1304,146 +1188,146 @@
 						"alive": true,
 						"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 						"name": "yen",
-						"pid": 2399,
-						"start": 142
+						"pid": 2211,
+						"start": 114
 					},
 					"client": {
 						"count": 1,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 2422,
+						"pid": 2231,
 						"same_build": true,
 						"under_app": true,
 						"under_app_count": 1
 					},
 					"counter": {
-						"last_n": 139,
-						"last_t": 145.26,
-						"lines": 139
+						"last_n": 110,
+						"last_t": 116.74,
+						"lines": 110
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "after-rollback-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 145.93
+					"t": 116.99
 				},
 				"trap": {
 					"answered": true,
-					"digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-					"pid": 1466,
+					"digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+					"pid": 1426,
 					"reason": null,
-					"t": 146.35
+					"t": 117.49
 				}
 			},
 			"before": {
 				"sample": {
 					"app": {
 						"alive": true,
-						"exe_sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+						"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
 						"name": "yen",
-						"pid": 1847,
-						"start": 57
+						"pid": 1890,
+						"start": 60
 					},
 					"client": {
 						"count": 1,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 2073,
+						"pid": 1913,
 						"same_build": true,
 						"under_app": true,
 						"under_app_count": 1
 					},
 					"counter": {
-						"last_n": 128,
-						"last_t": 134.22,
-						"lines": 128
+						"last_n": 99,
+						"last_t": 105.7,
+						"lines": 99
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "before-rollback-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 134.68
+					"t": 106.64
 				},
 				"trap": {
 					"answered": true,
-					"digest": "5ea0a0c3953b7607c66757af25fdb4af06579d3737735244b2c5d8b1b0ec1f6c",
-					"pid": 1466,
+					"digest": "e30e5a76bb6a4fbb6ce133eb02043e94586d5106322262b8bead6eac16632032",
+					"pid": 1426,
 					"reason": null,
-					"t": 135.16
+					"t": 107.03
 				}
 			},
 			"client_wait": {
 				"found": true,
-				"seconds": 2
+				"seconds": 1
 			},
 			"counter": [
 				[
-					128,
-					134.22
+					99,
+					105.7
 				],
 				[
-					129,
-					135.22
+					100,
+					106.71
 				],
 				[
-					130,
-					136.22
+					101,
+					107.71
 				],
 				[
-					131,
-					137.23
+					102,
+					108.71
 				],
 				[
-					132,
-					138.23
+					103,
+					109.71
 				],
 				[
-					133,
-					139.24
+					104,
+					110.72
 				],
 				[
-					134,
-					140.24
+					105,
+					111.72
 				],
 				[
-					135,
-					141.25
+					106,
+					112.73
 				],
 				[
-					136,
-					142.25
+					107,
+					113.74
 				],
 				[
-					137,
-					143.26
+					108,
+					114.74
 				],
 				[
-					138,
-					144.26
+					109,
+					115.74
 				],
 				[
-					139,
-					145.26
+					110,
+					116.74
 				]
 			],
 			"daemon_end": null,
@@ -1461,7 +1345,7 @@
 						"alive": false,
 						"exe_sha256": null,
 						"name": null,
-						"pid": 1847,
+						"pid": 1890,
 						"start": null
 					},
 					"client": {
@@ -1473,26 +1357,26 @@
 						"under_app_count": 0
 					},
 					"counter": {
-						"last_n": 133,
-						"last_t": 139.24,
-						"lines": 133
+						"last_n": 104,
+						"last_t": 110.72,
+						"lines": 104
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx-a712610bc4cd166f",
-						"pid": 1465,
-						"start": 4
+						"pid": 1425,
+						"start": 5
 					},
 					"label": "gone-rollback-kill",
 					"other_shells": 0,
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1466,
-						"ppid": 1465,
-						"start": 4
+						"pid": 1426,
+						"ppid": 1425,
+						"start": 5
 					},
-					"t": 139.89
+					"t": 111.62
 				}
 			},
 			"id": "rollback-kill",

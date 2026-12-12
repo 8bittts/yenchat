@@ -19,6 +19,7 @@ import {
 	headingCounts,
 	namedPaths,
 	OWNER_DOC,
+	PUBLIC_SURFACES,
 	shipClaims,
 } from "../scripts/rebuild/lib/host-exit-docs";
 
@@ -30,7 +31,7 @@ const QUALITY = "_docs/09-quality.md";
 
 function committedTexts(): Record<string, string> {
 	const out: Record<string, string> = {};
-	for (const p of [...ALIGN_DOCS, OWNER_DOC])
+	for (const p of [...ALIGN_DOCS, ...PUBLIC_SURFACES, OWNER_DOC])
 		out[p] = readFileSync(join(root, p), "utf8");
 	return out;
 }
@@ -240,6 +241,12 @@ describe("a named script or path that does not exist fails", () => {
 		expect(f.some((x) => x.includes("53-tracked-hosts.ts"))).toBe(true);
 	});
 
+	test("a bare script name with three digits is read as one with two", () => {
+		expect(
+			namedPaths(INFRA, "Run `100-offline-matrix.ts --check` and `99-x.ts`."),
+		).toEqual(["100-offline-matrix.ts", "99-x.ts"]);
+	});
+
 	test("a relative link to a file that is not in the tree fails", () => {
 		const f = findingsOf(
 			broken(
@@ -289,6 +296,39 @@ describe("a doc that states the tracked host ships fails", () => {
 			"The tracked host never replaces the release scripts.",
 		])
 			expect(shipClaims(line)).toEqual([]);
+	});
+});
+
+describe("a public surface that names the rebuild fails", () => {
+	test("the committed surfaces name none of it, and every one was read", () => {
+		const r = docFindings(committedTexts(), exists);
+		expect(r.findings).toEqual([]);
+		expect(r.surfaces).toBe(PUBLIC_SURFACES.length);
+		expect(PUBLIC_SURFACES).toContain("README.md");
+		expect(PUBLIC_SURFACES).toContain("public/llms.txt");
+	});
+
+	for (const word of [
+		"`yen-app/` holds the project",
+		"YEN links libghostty-vt",
+		"the tracked host",
+		"the extracted host",
+		"scripts/rebuild/54-tracked-build.ts",
+	])
+		test(`each surface fails on: ${word}`, () => {
+			for (const doc of PUBLIC_SURFACES) {
+				const texts = committedTexts();
+				texts[doc] = `${texts[doc]}\n${word}\n`;
+				expect(findingsOf(texts)).toEqual([
+					`${doc}: names the rebuild before its release: "${word}"`,
+				]);
+			}
+		});
+
+	test("a surface that is missing fails instead of passing on nothing", () => {
+		const texts: Record<string, string | undefined> = committedTexts();
+		texts["README.md"] = undefined;
+		expect(findingsOf(texts)).toEqual(["README.md: missing"]);
 	});
 });
 

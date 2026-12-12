@@ -164,86 +164,90 @@ describe("Swift suite allowlist drift", () => {
 		}
 	});
 
+	/** The release slice on a fixture repository with a stand-in xcodebuild that prints what the real one prints for each outcome. */
+	function sliceFixture(dir: string) {
+		const root = join(dir, "repo");
+		const put = (rel: string, body = "") => {
+			mkdirSync(dirname(join(root, rel)), { recursive: true });
+			writeFileSync(join(root, rel), body);
+		};
+		mkdirSync(join(root, "scripts/lib"), { recursive: true });
+		copyFileSync(
+			join(repoRoot, "scripts/lib/native-component-paths.sh"),
+			join(root, "scripts/lib/native-component-paths.sh"),
+		);
+		for (const suite of [
+			"SettingsCommandPaletteDeepLinkTests",
+			"SettingsPaneTests",
+			"SettingsShortcutsCatalogTests",
+			"TerminalCommandPalettePresentationTests",
+			"TerminalCommandPaletteJumpTargetsModelTests",
+			"TerminalCommandPaletteAuditEdgeCaseTests",
+		]) {
+			put(`yen-terminal/overlays/macos/Tests/Settings/${suite}.swift`);
+		}
+		const framework = "yen-terminal/ghostty/macos/YENKit.xcframework";
+		put(`${framework}/Info.plist`);
+		put(`${framework}/macos-arm64/libyen.a`);
+
+		const bin = join(dir, "bin");
+		mkdirSync(bin);
+		writeFileSync(
+			join(bin, "xcodebuild"),
+			[
+				"#!/bin/bash",
+				'case "$*" in *build-for-testing*) exit 0 ;; esac',
+				'case "$*" in',
+				"  *WebPreviewRepresentableTests*)",
+				'    case "$STUB_ISOLATION" in',
+				'      pass) echo "Test run with 6 tests in 1 suite passed after 0.2 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				'      zero) echo "Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds"; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				'      fail) echo "Failing tests:"; echo "** TEST EXECUTE FAILED **"; exit 65 ;;',
+				"    esac ;;",
+				'  *) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				"esac",
+				"",
+			].join("\n"),
+		);
+		chmodSync(join(bin, "xcodebuild"), 0o755);
+
+		const run = (isolation: string, mode = "always") =>
+			spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					[
+						'REPO_ROOT="$1"; DETAILS=""; FAILS=""',
+						'fail() { FAILS="$FAILS|$1"; }',
+						'gate_unit_ran() { echo "RAN $1 $2"; }',
+						'gate_unit_skipped() { echo "SKIPPED $1 $2"; }',
+						'source "$2"',
+						"run_component_xcode_regression",
+						'echo "FAILS=$FAILS"',
+					].join("\n"),
+					"bash",
+					root,
+					join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
+				],
+				{
+					encoding: "utf8",
+					env: {
+						NODE_ENV: "test",
+						PATH: `${bin}:/usr/bin:/bin`,
+						YEN_COMPONENT_XCODE_REGRESSION_MODE: mode,
+						STUB_ISOLATION: isolation,
+					},
+				},
+			).stdout;
+		return { framework: join(root, framework), run };
+	}
+
 	test("the release slice fails when the isolation suite fails or runs zero tests", () => {
 		// xcodebuild exits 0 with "Executed 0 tests" when an -only-testing name
-		// resolves to nothing, so the guard must count its own tests. The slice
-		// runs here against a fixture repository with a stand-in xcodebuild that
-		// prints what the real one prints for each outcome.
+		// resolves to nothing, so the guard must count its own tests.
 		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
 		try {
-			const root = join(dir, "repo");
-			const put = (rel: string, body = "") => {
-				mkdirSync(dirname(join(root, rel)), { recursive: true });
-				writeFileSync(join(root, rel), body);
-			};
-			mkdirSync(join(root, "scripts/lib"), { recursive: true });
-			copyFileSync(
-				join(repoRoot, "scripts/lib/native-component-paths.sh"),
-				join(root, "scripts/lib/native-component-paths.sh"),
-			);
-			for (const suite of [
-				"SettingsCommandPaletteDeepLinkTests",
-				"SettingsPaneTests",
-				"SettingsShortcutsCatalogTests",
-				"TerminalCommandPalettePresentationTests",
-				"TerminalCommandPaletteJumpTargetsModelTests",
-				"TerminalCommandPaletteAuditEdgeCaseTests",
-			]) {
-				put(`yen-terminal/overlays/macos/Tests/Settings/${suite}.swift`);
-			}
-			const framework = "yen-terminal/ghostty/macos/YENKit.xcframework";
-			put(`${framework}/Info.plist`);
-			put(`${framework}/macos-arm64/libyen.a`);
-
-			const bin = join(dir, "bin");
-			mkdirSync(bin);
-			writeFileSync(
-				join(bin, "xcodebuild"),
-				[
-					"#!/bin/bash",
-					'case "$*" in *build-for-testing*) exit 0 ;; esac',
-					'case "$*" in',
-					"  *WebPreviewRepresentableTests*)",
-					'    case "$STUB_ISOLATION" in',
-					'      pass) echo "Test run with 6 tests in 1 suite passed after 0.2 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
-					'      zero) echo "Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds"; echo "** TEST EXECUTE SUCCEEDED **" ;;',
-					'      fail) echo "Failing tests:"; echo "** TEST EXECUTE FAILED **"; exit 65 ;;',
-					"    esac ;;",
-					'  *) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
-					"esac",
-					"",
-				].join("\n"),
-			);
-			chmodSync(join(bin, "xcodebuild"), 0o755);
-
-			const run = (isolation: string) =>
-				spawnSync(
-					"/bin/bash",
-					[
-						"-c",
-						[
-							'REPO_ROOT="$1"; DETAILS=""; FAILS=""',
-							'fail() { FAILS="$FAILS|$1"; }',
-							'gate_unit_ran() { echo "RAN $1 $2"; }',
-							'gate_unit_skipped() { echo "SKIPPED $1 $2"; }',
-							'source "$2"',
-							"run_component_xcode_regression",
-							'echo "FAILS=$FAILS"',
-						].join("\n"),
-						"bash",
-						root,
-						join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
-					],
-					{
-						encoding: "utf8",
-						env: {
-							NODE_ENV: "test",
-							PATH: `${bin}:/usr/bin:/bin`,
-							YEN_COMPONENT_XCODE_REGRESSION_MODE: "always",
-							STUB_ISOLATION: isolation,
-						},
-					},
-				).stdout;
+			const { run } = sliceFixture(dir);
 
 			// Two batched invocations of 10 tests in 2 suites, then the guard's 6
 			// tests in 1 suite.
@@ -257,6 +261,24 @@ describe("Swift suite allowlist drift", () => {
 			expect(run("zero")).toContain(
 				"|Browser isolation suite executed zero tests",
 			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("the release slice without the engine framework fails when forced and records the skip otherwise", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
+		try {
+			const { framework, run } = sliceFixture(dir);
+			expect(run("pass")).toContain("FAILS=\n");
+			rmSync(framework, { force: true, recursive: true });
+			const forced = run("pass");
+			expect(forced).toContain("YENKit.xcframework is missing/incomplete");
+			expect(forced).not.toContain("RAN xcode-regression");
+			const auto = run("pass", "auto");
+			expect(auto).toContain("FAILS=\n");
+			expect(auto).toContain("SKIPPED xcode-regression");
+			expect(auto).not.toContain("RAN xcode-regression");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

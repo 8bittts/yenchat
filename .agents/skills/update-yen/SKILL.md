@@ -26,7 +26,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 - Every hard gate must pass before the next phase begins
 - Eval checks run after each phase; any FAIL stops the workflow
 - `verify-agent-work.sh` confirms the staged release set and the published, clean result
-- Artifact fingerprint coverage includes paths, code-signature metadata, Mach-O strings, the bundled shell CLI (`Contents/Resources/bin/yen`), and locale catalogs
+- Artifact fingerprint coverage includes paths, code-signature metadata, Mach-O strings, the symbol tables of YEN's own executables, the bundled shell CLI (`Contents/Resources/bin/yen`), and locale catalogs
 
 **Style:**
 - Commit message format: `deps: <summary>` for the deps phase, `vendor: ...` for the vendor phase, `v<version>: <description> [deploy]` for the release

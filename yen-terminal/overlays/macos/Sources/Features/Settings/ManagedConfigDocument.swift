@@ -140,8 +140,6 @@ struct ManagedConfigDocument: Equatable {
             if writtenKeys.contains(key) && !Self.repeatableKeys.contains(key) { continue }
             if key == "theme" && !hasSelectedTheme { continue }
             if key == "tab-sidebar-enabled" { continue }
-            // Legacy key from removed dedicated split-opacity settings UI.
-            if key == "unfocused-split-opacity" { continue }
             if Self.backgroundImageManagedKeys.contains(key) && !hasBackgroundImage { continue }
             if hasSelectedTheme && Self.themeColorKeys.contains(key) { continue }
 

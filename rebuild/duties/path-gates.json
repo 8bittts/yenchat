@@ -6,17 +6,17 @@
 		"passes-guarded": 195,
 		"records": 4,
 		"skips": 1,
-		"unverified": 39
+		"unverified": 48
 	},
 	"by_negative_basis": {
-		"cited": 3,
-		"executed": 110,
-		"name-match": 54,
+		"cited": 7,
+		"executed": 118,
+		"name-match": 42,
 		"reason": 5
 	},
 	"by_target": {
 		"engine": 117,
-		"overlay-source": 52,
+		"overlay-source": 61,
 		"product": 107,
 		"project": 130,
 		"vendor": 28
@@ -29,8 +29,8 @@
 	"needs_negative_test": 0,
 	"proven": 236,
 	"proven_passes_or_skips": 165,
-	"rows": 434,
-	"set_sha256": "6330cae83c035aae5b8c75632a59d672b2876f3508545142ebcf5f2480de0e63",
+	"rows": 443,
+	"set_sha256": "321d63ffc0d4e23e7c81519712484f9992c975c2651c60faa9b8b59e10ed9c87",
 	"unproven_passes_or_skips": 93,
 	"with_negative_test": 167
 }

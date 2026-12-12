@@ -316,6 +316,79 @@ export function appCommandScript(
 	);
 }
 
+/** Focus the first terminal surface through the guarded bundle's dictionary. */
+export function appTerminalFocusScript(target: ScriptTarget): string {
+	if (target.bundle.includes('"'))
+		throw new Error("a bundle path with a quote cannot be addressed");
+	return mustLint(
+		`tell application "${target.bundle}" to if it is running then focus terminal 1 of window 1`,
+		target,
+	);
+}
+
+/** Paste text into terminal 1 through the guarded bundle's dictionary. */
+export function appTerminalInputTextScript(
+	target: ScriptTarget,
+	text: string,
+): string {
+	if (target.bundle.includes('"'))
+		throw new Error("a bundle path with a quote cannot be addressed");
+	const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+	return mustLint(
+		`tell application "${target.bundle}" to if it is running then input text "${escaped}" to terminal 1 of window 1`,
+		target,
+	);
+}
+
+/** Cmd-click a terminal grid cell through the guarded bundle's dictionary. */
+export function appTerminalLinkCellClickScript(
+	target: ScriptTarget,
+	row: number,
+	column: number,
+	command: boolean,
+): string {
+	if (target.bundle.includes('"'))
+		throw new Error("a bundle path with a quote cannot be addressed");
+	if (!Number.isInteger(row) || row < 0 || row > 512)
+		throw new Error(`bad link row ${row}`);
+	if (!Number.isInteger(column) || column < 0 || column > 512)
+		throw new Error(`bad link column ${column}`);
+	const mods = command ? ' modifiers "command"' : "";
+	const dest = "terminal 1 of window 1";
+	return mustLint(
+		`tell application "${target.bundle}" to if it is running then click hyperlink cell row ${row} column ${column}${mods} to ${dest}`,
+		target,
+	);
+}
+
+/** Cmd-click a terminal surface pixel through the guarded bundle's dictionary. */
+export function appTerminalLinkClickScripts(
+	target: ScriptTarget,
+	x: number,
+	y: number,
+	command: boolean,
+): [string, string, string] {
+	if (target.bundle.includes('"'))
+		throw new Error("a bundle path with a quote cannot be addressed");
+	const mods = command ? ' modifiers "command"' : "";
+	const dest = "terminal 1 of window 1";
+	const prefix = `tell application "${target.bundle}" to if it is running then `;
+	return [
+		mustLint(
+			`${prefix}send mouse position x ${x} y ${y}${mods} to ${dest}`,
+			target,
+		),
+		mustLint(
+			`${prefix}send mouse button left button action press${mods} to ${dest}`,
+			target,
+		),
+		mustLint(
+			`${prefix}send mouse button left button action release${mods} to ${dest}`,
+			target,
+		),
+	];
+}
+
 /**
  * A quit sent to the recorded pid with JavaScript for Automation
  * (`osascript -l JavaScript -e <text>`). `_docs/05-infrastructure.md` prefers

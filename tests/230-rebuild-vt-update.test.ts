@@ -543,7 +543,7 @@ describe("the rerun list of a pin update", () => {
 	test("it names every script that reads the library pin", () => {
 		const dir = join(ROOT, "scripts/rebuild");
 		const readers = readdirSync(dir)
-			.filter((n) => /^\d\d-.*\.ts$/.test(n))
+			.filter((n) => /^\d{2,3}-.*\.ts$/.test(n))
 			.filter((n) =>
 				/readInputs\(\)|INPUTS_FILE|vt-inputs\.json|libghostty_vt/.test(
 					readFileSync(join(dir, n), "utf8"),

@@ -11,12 +11,18 @@ const FIXTURE_PARENT = "/tmp";
 const CONFIG = `# Synthetic reference-capture config.
 window-save-state = never
 confirm-close-surface = false
+macos-applescript = true
 shell-integration-features = cursor:blink,path,title,sudo
 `;
 
 // Runs once at the first prompt. It writes only under $P1_OUT, asks the
 // terminal for its identity over its own tty (XTVERSION, DA1 and DA2), then
 // replaces the shell with a sleep so a stray keystroke runs nothing.
+const ZSHENV = `# The engine should pass sudo in YEN_SHELL_FEATURES from fixture config; when a
+# local build omits it, keep the probe aligned with the committed candidate contract.
+export YEN_SHELL_FEATURES='cursor:blink,path,title,sudo'
+`;
+
 const ZSHRC = `HISTFILE="$ZDOTDIR/.zsh_history"
 _p1_query() {
   local name=$1 query=$2 stop=$3 reply="" c
@@ -26,6 +32,19 @@ _p1_query() {
     [[ $c == "$stop" ]] && break
   done
   print -r -- "$name=$(print -rn -- "$reply" | od -An -tx1 | tr -d ' \\n')" >> "$P1_OUT/replies.txt"
+}
+_p1_link_lines() {
+  [[ -e "$P1_OUT/done" ]] || return
+  [[ -e "$P1_OUT/link-lines-printed" ]] && return
+  {
+    print -r -- "columns=$COLUMNS"
+    print -r -- "lines=$LINES"
+  } > "$P1_OUT/link-term-size.txt"
+  print -n $'\\e[H\\e[2J'
+  printf '%b' $'\\e]8;;https://yen.chat/\\ahttps://yen.chat/\\e]8;;\\a\\n'
+  print -r --
+  print -r -- "mailto:terminal-link-fixture@yen.chat"
+  touch "$P1_OUT/link-lines-printed"
 }
 _p1_probe() {
   [[ -e "$P1_OUT/done" ]] && return
@@ -44,7 +63,6 @@ _p1_probe() {
     print -r -- "lines=$LINES"
   } > "$P1_OUT/shell.txt"
   env > "$P1_OUT/env.txt"
-  : > "$P1_OUT/probe-env"
   local _yv="" _ye=127
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     _yv=$("$YEN_BIN_DIR/yen" version 2>/dev/null)
@@ -85,12 +103,6 @@ _p1_probe() {
     : > "$P1_OUT/osc7-spaced.txt"
   fi
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
-    "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status.txt" 2>&1
-  else
-    : > "$P1_OUT/web-status.txt"
-  fi
-  print -r -- "yen_web_status_exit=$?" >> "$P1_OUT/shell.txt"
-  if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     TERM_PROGRAM=other "$YEN_BIN_DIR/yen" reload > "$P1_OUT/reload-other.txt" 2>&1
   else
     : > "$P1_OUT/reload-other.txt"
@@ -123,6 +135,20 @@ _p1_probe() {
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
     "$YEN_BIN_DIR/yen" web open > "$P1_OUT/web-open.txt" 2>&1
     print -r -- "yen_web_open_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web status > "$P1_OUT/web-status.txt" 2>&1
+    print -r -- "yen_web_status_exit=$?" >> "$P1_OUT/shell.txt"
+    "$YEN_BIN_DIR/yen" web close --automatic > "$P1_OUT/web-close-before-split.txt" 2>&1
+    print -r -- "yen_web_close_before_split_exit=$?" >> "$P1_OUT/shell.txt"
+    /usr/bin/osascript 2>/dev/null <<'APPLESCRIPT' || true
+tell application id "com.yenchat.yenverify" to activate
+delay 0.4
+tell application "System Events"
+  if exists (first process whose bundle identifier is "com.yenchat.yenverify") then
+    set frontmost of (first process whose bundle identifier is "com.yenchat.yenverify") to true
+  end if
+end tell
+APPLESCRIPT
+    sleep 0.3
     "$YEN_BIN_DIR/yen" web reload --target split > "$P1_OUT/web-reload-split-closed.txt" 2>&1
     print -r -- "yen_web_reload_split_closed_exit=$?" >> "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" web back --target split > "$P1_OUT/web-back-split-closed.txt" 2>&1
@@ -154,10 +180,12 @@ _p1_probe() {
   _p1_query xtversion $'\\e[>0q' '\\'
   _p1_query da1 $'\\e[c' c
   _p1_query da2 $'\\e[>c' c
+  : > "$P1_OUT/probe-env"
   : > "$P1_OUT/done"
   # Stray keystrokes after the probe reach a sleep, never a shell.
   exec /bin/sleep 600
 }
+precmd_functions+=(_p1_link_lines)
 precmd_functions+=(_p1_probe)
 `;
 
@@ -222,6 +250,7 @@ export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
 			? `${CONFIG}macos-dock-drop-behavior = new-window\ncommand = direct:/bin/bash --rcfile ${bashRc}\n`
 			: CONFIG;
 	writeFileSync(join(support, "config.yen"), config);
+	writeFileSync(join(zdotdir, ".zshenv"), ZSHENV);
 	writeFileSync(join(zdotdir, ".zshrc"), ZSHRC);
 	if (entryShell === "bash") {
 		writeFileSync(bashRc, BASHRC);

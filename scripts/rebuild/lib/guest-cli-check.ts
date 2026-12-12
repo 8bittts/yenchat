@@ -17,6 +17,7 @@ import {
 	type Row,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
+import { addedThemes, RENAMED_THEME, THEMES_DIR } from "./bundled-themes";
 import {
 	APPS,
 	type App,
@@ -32,8 +33,10 @@ import {
 	launchOutcome,
 	planSha256,
 } from "./guest-cli";
+import { APP_PATH } from "./guest-run";
 import type { StateSnapshot } from "./guest-survival";
 import { type Pins, pinsOfBuild, readPins } from "./guest-survival-check";
+import { REPO_ROOT } from "./host";
 import { rowId } from "./tree";
 
 export const CLI_RECORD = "rebuild/guest/cli/cli-parity.json";
@@ -47,6 +50,7 @@ export const CLI_RECORDS: Record<string, App> = {
 export const CLI_ROWS = "rebuild/rows/guest-cli.jsonl";
 export const FIXTURE_FOLDER = "rebuild/guest/cli/fixtures";
 export const OWNER = "_docs/16-rebuild.md";
+const REFERENCE_FILES = "rebuild/captures/reference-artifact-files.jsonl";
 
 export interface Difference {
 	/** `command:<id>`, `fixture:<id>:validate|show`, `launch:<id>` or `home-files`. */
@@ -111,6 +115,8 @@ export interface Cause {
 	fact: string;
 	/** The difference follows the run order, so each committed run must show it on the app it put first. */
 	order?: true;
+	/** The apps that show the cause in a difference; the committed runs must show it on each app. */
+	shownBy?: (d: Difference) => App[];
 	explains: (d: Difference, first: App | null) => boolean;
 }
 
@@ -133,21 +139,109 @@ export function firstApp(record: CliRecord): App | null {
 	);
 }
 
-/** The first prompt's detect file, which the zsh integration removes at the next prompt or at the shell's exit. */
-const DETECT_FILE = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
+/** The first prompt's detect file of each app, which the zsh integration removes at the next prompt or at the shell's exit. */
+export const DETECT_FILE: Record<App, string> = {
+	release: "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
+	candidate: "DARWIN/T/yen-ide-detect-<n>-1.<r>",
+};
 
-function onlyDetectFile(d: Difference, first: App | null): boolean {
-	if (first === null || d.field !== "outside") return false;
-	if (!d.subject.startsWith("launch:")) return false;
-	const split = (v: string) => v.split(",").filter(Boolean);
-	const r = split(d.release);
-	const c = split(d.candidate);
-	const mine = first === "release" ? r : c;
-	const other = first === "release" ? c : r;
+const listed = (v: string) => v.split(",").filter(Boolean);
+
+/** The apps whose own detect file stayed. */
+const detectLeftBy = (d: Pick<Difference, App>): App[] =>
+	APPS.filter((a) => listed(d[a]).includes(DETECT_FILE[a]));
+
+/** The two lists are the same once each app's own detect file is out. */
+function onlyDetectFiles(d: Difference): boolean {
+	if (d.field !== "outside" || !d.subject.startsWith("launch:")) return false;
+	const rest = (a: App) =>
+		listed(d[a])
+			.filter((f) => f !== DETECT_FILE[a])
+			.join();
+	return detectLeftBy(d).length > 0 && rest("release") === rest("candidate");
+}
+
+const POSITION_KEY = "NSWindowLastPosition";
+
+/** In the run's first launch, the app that ran first lacks the saved window position and nothing else. */
+function onlyFirstPosition(d: Difference, first: App | null): boolean {
+	if (first === null || d.subject !== `launch:${LAUNCHES[0]}`) return false;
+	if (!["pref_keys_after", "pref_values_after"].includes(d.field)) return false;
+	const isPosition = (v: string) => v.split("=")[0] === POSITION_KEY;
+	const mine = listed(d[first]);
+	const other = listed(d[first === "release" ? "candidate" : "release"]);
 	return (
-		mine.filter((f) => !other.includes(f)).join() === DETECT_FILE &&
-		other.every((f) => mine.includes(f))
+		!mine.some(isPosition) &&
+		other.some(isPosition) &&
+		other.filter((v) => !isPosition(v)).join() === mine.join()
 	);
+}
+
+// ---- the engine themes ----
+
+const APP_THEMES = `${APP_PATH}/${THEMES_DIR}`;
+const asciiLower = (name: string) =>
+	Buffer.from(name.replace(/[A-Z]/g, (c) => c.toLowerCase()));
+
+/** What `+list-themes --plain` prints for a bundle's themes: the engine sorts the names without regard to ASCII case. */
+export function themeList(names: string[], withPath: boolean): string {
+	return [...names]
+		.sort((a, b) => Buffer.compare(asciiLower(a), asciiLower(b)))
+		.map((n) => `${n} (resources)${withPath ? ` ${APP_THEMES}/${n}` : ""}\n`)
+		.join("");
+}
+
+/** The theme names of each app: the files of the released bundle, and those with every engine theme. */
+export function bundledThemeNames(root: string): Record<App, string[]> {
+	const held = readJsonl<ManifestEntry>(join(root, REFERENCE_FILES))
+		.map((e) => e.path)
+		.filter((p) => p.startsWith(`${THEMES_DIR}/`));
+	const release = held.map((p) => p.slice(THEMES_DIR.length + 1));
+	const added = addedThemes(root, held).map((t) => t.name);
+	return { release, candidate: [...release, ...added] };
+}
+
+const configOf = (theme: string) => `theme = ${theme}\nfont-size = 13\n`;
+const GHOSTTY_THEME = "Adventure";
+const notFound = (theme: string) =>
+	["$HOME/.config/yen/themes", APP_THEMES]
+		.map((dir) => `theme "${theme}" not found, tried path "${dir}/${theme}"\n`)
+		.join("");
+const COLOR_LINE =
+	/^(?:(?:background|foreground|cursor-color|cursor-text|selection-background|selection-foreground) = |palette = \d+=)#[0-9a-f]{6}$/;
+
+/** The value each app must give where the engine themes change a fact, by subject and field. */
+function themeValues(): Record<string, Record<App, string>> {
+	const names = bundledThemeNames(REPO_ROOT);
+	const list = (withPath: boolean) => ({
+		release: sha256(themeList(names.release, withPath)),
+		candidate: sha256(themeList(names.candidate, withPath)),
+	});
+	return {
+		"command:app-list-themes/stdout": list(false),
+		"command:app-list-themes-path/stdout": list(true),
+		"fixture:ghostty-theme:validate/exit": { release: "1", candidate: "0" },
+		"fixture:ghostty-theme:validate/stdout": {
+			release: sha256(notFound(GHOSTTY_THEME)),
+			candidate: sha256(""),
+		},
+		"launch:ghostty-theme/config_after": {
+			release: sha256(configOf("YEN")),
+			candidate: sha256(configOf(GHOSTTY_THEME)),
+		},
+	};
+}
+
+function engineThemeExplains(d: Difference): boolean {
+	// `+show-config` prints the colors of the theme it found, and nothing else changes.
+	if (key(d) === "fixture:ghostty-theme:show/stdout")
+		return (
+			d.release_only?.length === 0 &&
+			(d.candidate_only ?? []).length > 0 &&
+			(d.candidate_only ?? []).every((l) => COLOR_LINE.test(l))
+		);
+	const want = themeValues()[key(d)];
+	return d.release === want?.release && d.candidate === want?.candidate;
 }
 
 /**
@@ -157,10 +251,29 @@ function onlyDetectFile(d: Difference, first: App | null): boolean {
  */
 export const CLI_CAUSES: Cause[] = [
 	{
-		id: "detect-file-first-app",
-		fact: "The first prompt's detect file stays in the temporary folder after some launches of the app that ran first in the clone, and after none of the app that ran second: cli-parity.json shows it on 1.313 and cli-reverse.json on the candidate. Why the first app's launches leave it is not established.",
+		id: "detect-file-left",
+		fact: "Both apps can leave the first prompt's detect file in the temporary folder when the app ends, each under its own file name: a second hang-up can end zsh before its exit hook is done (BDF-app.detect-file-left-at-hang-up). The runs show it on both apps and in both orders.",
+		shownBy: detectLeftBy,
+		explains: onlyDetectFiles,
+	},
+	{
+		id: "first-launch-position",
+		fact: "The first launch in a clone ends with no saved window position, and the same launch of the app that runs second saves one: cli-parity.json shows it on 1.313 and cli-reverse.json on the candidate. Every other launch with the same config saves the same position in both apps, or none in both. Why the first launch saves none is not established.",
 		order: true,
-		explains: onlyDetectFile,
+		explains: onlyFirstPosition,
+	},
+	{
+		id: "engine-themes",
+		fact: "The candidate bundles every theme of the engine and 1.313 the curated themes only (_docs/02-design-system.md, Bundling): +list-themes prints the names of each bundle, and `theme = Adventure` gives its colors in the candidate, while 1.313 reports that the file is missing and writes `theme = YEN` at launch.",
+		explains: engineThemeExplains,
+	},
+	{
+		id: "renamed-theme",
+		fact: "The candidate bundles Ghostty Default Style Dark as YEN Default Style Dark and points a config with the Ghostty name at it at launch (ThemeConfigRepair.renamedBundledThemes); 1.313 bundles neither and writes `theme = YEN`.",
+		explains: (d) =>
+			key(d) === "launch:renamed-theme/config_after" &&
+			d.release === sha256(configOf("YEN")) &&
+			d.candidate === sha256(configOf(RENAMED_THEME.shipped)),
 	},
 ];
 
@@ -597,7 +710,15 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 			"Contents/Resources/lib/ide/common.sh",
 			"Contents/Resources/lib/ide/workspace-identity.sh",
 		],
-		fact: "yen-cli/lib/ide changed between the release commit and the candidate commit: the developer-tools fix of the first-prompt detect (BDF-app.first-prompt-developer-tools-dialog)",
+		fact: "yen-cli/lib/ide changed between the release commit and the candidate commit: the developer-tools fix of the first-prompt detect (BDF-app.first-prompt-developer-tools-dialog), and in common.sh the search that stays out of the home folder (BDF-app.first-prompt-folder-access)",
+	},
+	{
+		id: "detect-file-private",
+		paths: [
+			"Contents/Resources/yen/shell-integration/bash/yen.bash",
+			"Contents/Resources/yen/shell-integration/zsh/yen-integration",
+		],
+		fact: "yen-terminal/customizations/shell-integration changed between the release commit and the candidate commit: the first prompt's detect file has a random name that only its owner can read (tests/247-ide-detect-private-file.test.ts)",
 	},
 ];
 
@@ -637,9 +758,10 @@ function judgingRows(root: string): Map<string, string> {
 /** The box's bundle files, release against candidate, from the committed manifests. */
 export function staticTable(root: string): StaticEntry[] {
 	const ref = new Map(
-		readJsonl<ManifestEntry>(
-			join(root, "rebuild/captures/reference-artifact-files.jsonl"),
-		).map((e) => [e.path, e]),
+		readJsonl<ManifestEntry>(join(root, REFERENCE_FILES)).map((e) => [
+			e.path,
+			e,
+		]),
 	);
 	const candRoot = JSON.parse(
 		readFileSync(join(root, "rebuild/build/candidate/root.json"), "utf8"),
@@ -902,7 +1024,7 @@ function causeFindings(
 ): string[] {
 	const out: string[] = [];
 	const held = Object.entries(records).flatMap(([path, r]) =>
-		r ? [{ path, used: usedCauses(r, causes) }] : [],
+		r ? [{ path, record: r, used: usedCauses(r, causes) }] : [],
 	);
 	for (const c of causes) {
 		const idle = held.filter((h) => !h.used.has(c.id));
@@ -913,6 +1035,16 @@ function causeFindings(
 				out.push(
 					`${h.path}: cause ${c.id} follows the run order, and this run does not show it`,
 				);
+		else if (c.shownBy) {
+			const { shownBy } = c;
+			const seen = held.flatMap((h) =>
+				h.record.differences
+					.filter((d) => causeOf(d, firstApp(h.record), causes) === c.id)
+					.flatMap(shownBy),
+			);
+			for (const app of APPS.filter((a) => !seen.includes(a)))
+				out.push(`cause ${c.id}: no run shows it on the ${app}`);
+		}
 	}
 	return out;
 }

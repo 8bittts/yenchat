@@ -46,8 +46,8 @@ import {
 import { builtFromTar, FIX_LITERALS } from "../scripts/rebuild/lib/guest-built";
 import { recordFindings as cliFindings } from "../scripts/rebuild/lib/guest-cli-check";
 import {
+	type CandidatePin,
 	pinsOfBuild,
-	readPins,
 	recordFindings as survivalFindings,
 } from "../scripts/rebuild/lib/guest-survival-check";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
@@ -55,13 +55,14 @@ import {
 	ENGINE_FILE,
 	type EngineDecl,
 } from "../scripts/rebuild/lib/tracked-host";
+import { PAIR_ROOT, pairPins, pinOf } from "./fixtures/candidate-pair";
 
 // A second build of the candidate commit (`_docs/16-rebuild.md` → Clean-root
 // builds and maps → Candidate root → Second build): it is the candidate only
 // when its receipt and every differing file are proven equal to the first
 // build's, and a guest record or an archive counts only when all its digests
 // belong to one admitted build. Each rule is broken one fact at a time on a
-// copy of the committed records.
+// copy of the pair of builds in `tests/fixtures/candidate-pair`.
 
 // builtFromTar reads the whole LaunchServices database, which takes seconds.
 setDefaultTimeout(30_000);
@@ -84,8 +85,10 @@ const D = (n: number) => n.toString(16).padStart(64, "0");
 /** Remove a field, as a record that never held it. */
 const drop = (value: object, key: string) => Reflect.deleteProperty(value, key);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const FIRST = readFirstBuild(ROOT);
-const SECOND = readLaterBuilds(ROOT)[0] as LaterBuild;
+const FIRST = readFirstBuild(PAIR_ROOT);
+const SECOND = readLaterBuilds(PAIR_ROOT)[0] as LaterBuild;
+/** The host inputs both builds of the pair were made from. */
+const PAIR_INPUTS = FIRST.receipt.host_inputs;
 
 interface Pair {
 	first: CandidateBuild;
@@ -117,7 +120,7 @@ function seal(b: LaterBuild): SealRecord {
 	return found;
 }
 
-describe("the committed second build is the candidate", () => {
+describe("the second build of the pair is the candidate", () => {
 	test("the rule has no finding, over the four files that differ", () => {
 		expect(judge()).toEqual([]);
 		const differing = FIRST.receipt.bundle_manifest
@@ -128,7 +131,7 @@ describe("the committed second build is the candidate", () => {
 	});
 
 	test("both builds are admitted, each with its own digests", () => {
-		const builds = admittedBuilds(ROOT);
+		const builds = admittedBuilds(PAIR_ROOT);
 		expect(builds.map((b) => b.tar_sha256)).toEqual([FIRST_TAR, SECOND_TAR]);
 		expect(new Set(builds.map((b) => b.manifest_sha256)).size).toBe(2);
 		expect(new Set(builds.map((b) => b.executable_sha256)).size).toBe(2);
@@ -623,6 +626,7 @@ describe("the seal facts come from the bundle's bytes", () => {
 const FILES = [
 	"rebuild/build/candidate/root.json",
 	"rebuild/build/candidate/parity-bundle.json",
+	"rebuild/build/candidate/signed.json",
 	...Object.values(buildFiles("2")),
 ].filter((f): f is string => f !== null);
 
@@ -632,7 +636,7 @@ function tree(path?: string, edit?: (value: never) => void): string {
 	const root = join(temp, `tree-${trees++}`);
 	for (const f of FILES) {
 		mkdirSync(dirname(join(root, f)), { recursive: true });
-		cpSync(join(ROOT, f), join(root, f));
+		cpSync(join(PAIR_ROOT, f), join(root, f));
 	}
 	if (path && edit) {
 		const value = JSON.parse(readFileSync(join(root, path), "utf8")) as never;
@@ -719,9 +723,39 @@ describe("a build is admitted only from records that agree", () => {
 
 // ------------------------------------------------------------- guest records
 
+/** The candidate digests a survival, CLI or app probe record names, by field. */
+function candidateOf(r: {
+	apps?: { candidate: CandidatePin };
+	built?: { candidate: Partial<CandidatePin> };
+}): [keyof CandidatePin, string][] {
+	const named = r.apps?.candidate ?? r.built?.candidate;
+	const fields = (
+		["tar_sha256", "manifest_sha256", "commit", "executable_sha256"] as const
+	).flatMap((k): [keyof CandidatePin, string][] =>
+		named?.[k] ? [[k, named[k]]] : [],
+	);
+	if (fields.length < 3) throw new Error("the record names no candidate");
+	return fields;
+}
+
 describe("a guest record counts only when its digests belong to one build", () => {
-	const pins = readPins(ROOT);
-	const [one, two] = admittedBuilds(ROOT) as [AdmittedBuild, AdmittedBuild];
+	const [one, two] = admittedBuilds(PAIR_ROOT) as [
+		AdmittedBuild,
+		AdmittedBuild,
+	];
+	const pins = {
+		...pairPins(ROOT),
+		candidate: pinOf(one),
+		builds: [pinOf(one), pinOf(two)],
+	};
+	/** A committed record with the digests of the candidate it ran written as the pair's first build. */
+	const ofFirst = (path: string): string => {
+		const text = readFileSync(join(ROOT, path), "utf8");
+		return candidateOf(JSON.parse(text)).reduce(
+			(t, [k, held]) => t.replaceAll(held, one[k]),
+			text,
+		);
+	};
 	const swap = (text: string): string =>
 		text
 			.replaceAll(one.tar_sha256, two.tar_sha256)
@@ -740,29 +774,18 @@ describe("a guest record counts only when its digests belong to one build", () =
 	] as const;
 
 	test("the pins hold the first build, and the build a tar digest names", () => {
-		const four = ({
-			tar_sha256,
-			manifest_sha256,
-			commit,
-			executable_sha256,
-		}: AdmittedBuild) => ({
-			tar_sha256,
-			manifest_sha256,
-			commit,
-			executable_sha256,
-		});
-		expect(pins.candidate).toEqual(four(one));
-		expect(pinsOfBuild(pins, one.tar_sha256).candidate).toEqual(four(one));
-		expect(pinsOfBuild(pins, two.tar_sha256).candidate).toEqual(four(two));
+		expect(pins.candidate).toEqual(pinOf(one));
+		expect(pinsOfBuild(pins, one.tar_sha256).candidate).toEqual(pinOf(one));
+		expect(pinsOfBuild(pins, two.tar_sha256).candidate).toEqual(pinOf(two));
 		expect(pinsOfBuild(pins, two.tar_sha256).release).toEqual(pins.release);
 		// A digest of no build keeps the first build's pins, which then refuse the record.
-		expect(pinsOfBuild(pins, D(1)).candidate).toEqual(four(one));
-		expect(pinsOfBuild(pins, undefined).candidate).toEqual(four(one));
+		expect(pinsOfBuild(pins, D(1)).candidate).toEqual(pinOf(one));
+		expect(pinsOfBuild(pins, undefined).candidate).toEqual(pinOf(one));
 	});
 
 	describe("a session-survival record", () => {
 		const path = "rebuild/guest/probes/sv-upgrade.json";
-		const text = readFileSync(join(ROOT, path), "utf8");
+		const text = ofFirst(path);
 		const find = (t: string) => survivalFindings(path, t, pins, []);
 		test("of either build stands", () => {
 			expect(find(text)).toEqual([]);
@@ -786,7 +809,7 @@ describe("a guest record counts only when its digests belong to one build", () =
 
 	describe("a config and CLI record", () => {
 		const path = "rebuild/guest/cli/cli-parity.json";
-		const text = readFileSync(join(ROOT, path), "utf8");
+		const text = ofFirst(path);
 		const find = (t: string) =>
 			cliFindings(t, { path, first: "release" }, pins, []);
 		test("of either build stands", () => {
@@ -813,7 +836,12 @@ describe("a guest record counts only when its digests belong to one build", () =
 
 	describe("an app probe record", () => {
 		const path = "rebuild/guest/probes/cp-app-home.json";
-		const text = readFileSync(join(ROOT, path), "utf8");
+		// A probe also names the host inputs and the commit that the bundle carries.
+		const r = JSON.parse(ofFirst(path));
+		r.built.host_inputs = one.host_inputs;
+		for (const s of r.steps)
+			if (s.name === "install") s.markers.commit = one.info_commit;
+		const text = JSON.stringify(r);
 		const find = (t: string, builds = [one, two]) => {
 			const g: GuestRecord = {
 				name: "cp-app-home",
@@ -892,12 +920,12 @@ describe("an archive is installed only as one admitted build", () => {
 		const scratch = join(temp, "s-none");
 		expect(() =>
 			builtFromTar(ROOT, b.tar, scratch, [identity(a)], NOW),
-		).toThrow(/the tar is not the archive of an admitted candidate build/);
+		).toThrow(/the tar is not the signed copy of the candidate/);
 		expect(existsSync(scratch)).toBe(false);
-		// The committed builds refuse it too: no argument stands in for them.
-		expect(() => builtFromTar(ROOT, b.tar, scratch)).toThrow(
-			/the tar is not the archive of an admitted candidate build/,
-		);
+		// The committed receipt refuses it too: no argument stands in for it.
+		expect(() =>
+			builtFromTar(PAIR_ROOT, b.tar, scratch, undefined, NOW),
+		).toThrow(/the tar is not the signed copy of the candidate/);
 	});
 
 	test("an archive of one build with the manifest of another is refused", () => {
@@ -928,7 +956,7 @@ describe("the pack step says that the archive must be kept", () => {
 		const lines = packBundle(app, keep, receipt);
 		const digest = sha256(readFileSync(join(keep, "YEN-candidate.tar")));
 		expect(lines).toEqual([
-			"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: later guest runs install this archive, and a rebuild does not give the same bytes",
+			"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: the guest runs install the signed copy made of this archive, and a rebuild does not give the same bytes",
 			`RAN|candidate-root|packed sha256=${digest}`,
 		]);
 		expect(readFileSync(join(keep, "YEN-candidate.txt"), "utf8")).toBe(
@@ -946,7 +974,7 @@ describe("the later build's receipt must be evidence for the tree as the first's
 	const decl = JSON.parse(
 		readFileSync(join(ROOT, ENGINE_FILE), "utf8"),
 	) as EngineDecl;
-	const current = hostInputs(ROOT);
+	const current = PAIR_INPUTS;
 	type Receipt = {
 		host_inputs: { files: number };
 		engine: { admission: { library: string } };
@@ -956,12 +984,12 @@ describe("the later build's receipt must be evidence for the tree as the first's
 	};
 	const find = (edit?: (r: Receipt) => void) =>
 		laterReceiptFindings(
-			edit ? tree(buildFiles("2").receipt, edit as never) : ROOT,
+			edit ? tree(buildFiles("2").receipt, edit as never) : PAIR_ROOT,
 			current,
 			decl,
 		);
 
-	test("the committed receipt is", () => {
+	test("the pair's second receipt is", () => {
 		expect(find()).toEqual([]);
 	});
 
@@ -993,18 +1021,44 @@ describe("the later build's receipt must be evidence for the tree as the first's
 });
 
 describe("the offline check judges the second build", () => {
-	const current = hostInputs(ROOT);
+	const current = PAIR_INPUTS;
 	const snapshot = JSON.parse(
-		readFileSync(join(ROOT, SNAPSHOT_FILE), "utf8"),
+		readFileSync(join(PAIR_ROOT, "snapshot.json"), "utf8"),
 	) as Snapshot;
 	const later = buildFiles("2");
 	const judgeTree = (root: string) =>
 		laterJudgment(root, FIRST, { current, snapshot });
 
-	test("the committed tree counts both builds", () => {
-		const result = evaluateParity(ROOT, ["fixtureuser"]);
-		expect(result.findings).toEqual([]);
-		expect(result.summary).toContain("builds=2");
+	/** The result of a whole tree with the pair's records, its host list and no guest probe. */
+	const whole = (root: string) => {
+		mkdirSync(dirname(join(root, SNAPSHOT_FILE)), { recursive: true });
+		cpSync(join(PAIR_ROOT, "snapshot.json"), join(root, SNAPSHOT_FILE));
+		mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
+		const { findings, summary } = evaluateParity(
+			root,
+			["fixtureuser"],
+			current,
+		);
+		return {
+			builds: /builds=\d+/.exec(summary)?.[0],
+			// The guest side has no probe here, so it names each one and each cause.
+			findings: findings.filter(
+				(f) =>
+					!/no (?:candidate )?record/.test(f) &&
+					!/^(?:gatekeeper-signed-copy|developer-tools-check|first-prompt-folders): /.test(
+						f,
+					),
+			),
+		};
+	};
+
+	test("a tree with the pair counts both builds", () => {
+		expect(whole(tree())).toEqual({ builds: "builds=2", findings: [] });
+	});
+
+	test("the committed tree counts one build and holds no file of a later one", () => {
+		expect(admittedBuilds(ROOT)).toHaveLength(1);
+		expect(readLaterBuilds(ROOT)).toEqual([]);
 	});
 
 	test("a build that is not equal to the first has a finding and is not admitted", () => {
@@ -1036,14 +1090,9 @@ describe("the offline check judges the second build", () => {
 		const root = tree(later.receipt, (r: { toolchain: { zig: string } }) => {
 			r.toolchain.zig = "0.16.0";
 		});
-		for (const path of [SNAPSHOT_FILE, "rebuild/guest/probes"]) {
-			mkdirSync(dirname(join(root, path)), { recursive: true });
-			cpSync(join(ROOT, path), join(root, path), { recursive: true });
-		}
-		const result = evaluateParity(root, ["fixtureuser"], current);
-		expect(result.findings).toEqual([
-			"build 2: the receipts do not name one toolchain",
-		]);
-		expect(result.summary).toContain("builds=1");
+		expect(whole(root)).toEqual({
+			builds: "builds=1",
+			findings: ["build 2: the receipts do not name one toolchain"],
+		});
 	});
 });

@@ -1,10 +1,11 @@
 // The negative test of each moving path gate (`_docs/16-rebuild.md` → Build
 // responsibilities → Negative tests of moving gates). A row whose gate must
-// move with the tracked host needs one of: a test that names the gate file
-// and the path and removes something (a name match), an executed run of
-// the gate's own lines with the input present and absent (`runUnits`), an
-// authored citation of a test the generator finds by file and name, or an
-// authored reason why no test can run before the input moves. A run whose
+// move with the tracked host needs one of: an executed run of the gate's own
+// lines with the input present and absent (`runUnits`), an authored citation
+// of a test the generator finds by file and name, or an authored reason why
+// no test can run before the input moves. A test that only names the gate
+// file and the path (a name match) proves neither, so it is recorded only
+// for a gate that does not move. A run whose
 // outcome contradicts the row's behavior is a finding; so is an authored
 // entry that matches no row or more than one, or a citation that no longer
 // resolves.
@@ -208,8 +209,9 @@ function authored(
 }
 
 /**
- * The negative test of each input. Runs the units of every moving row with
- * no name-matched test; an authored rule overrides a run that holds.
+ * The negative test of each input. Runs the units of every moving shell
+ * row; an authored rule overrides a run that holds. A name match is recorded
+ * only for a row that does not move.
  */
 export function negatives(
 	inputs: NegativeInput[],
@@ -217,26 +219,28 @@ export function negatives(
 	fatal: string[],
 ): Map<string, Negative> {
 	const out = new Map<string, Negative>();
-	const open = inputs.filter(
-		(i) => i.moving && i.nameMatch === null && i.file.endsWith(".sh"),
-	);
+	const open = inputs.filter((i) => i.moving && i.file.endsWith(".sh"));
 	const { cases, guards } = unitCases(open, ctx.read);
 	const runs = runUnits(cases);
 	const used = new Map<number, number>();
 	for (const input of inputs) {
-		if (input.nameMatch !== null) {
-			out.set(input.key, {
-				...NONE,
-				negative_test: input.nameMatch,
-				negative_test_basis: "name-match",
-			});
-			continue;
-		}
-		if (!open.includes(input)) {
-			out.set(input.key, NONE);
-			continue;
-		}
-		out.set(input.key, judged(input, runs, guards, ctx, used, fatal));
+		const found = open.includes(input)
+			? judged(input, runs, guards, ctx, used, fatal)
+			: NONE;
+		const named =
+			found.negative_test_basis === null &&
+			input.nameMatch !== null &&
+			!input.moving;
+		out.set(
+			input.key,
+			named
+				? {
+						...found,
+						negative_test: input.nameMatch,
+						negative_test_basis: "name-match",
+					}
+				: found,
+		);
 	}
 	for (const [i, r] of ctx.rules.entries()) {
 		const rows = used.get(i) ?? 0;

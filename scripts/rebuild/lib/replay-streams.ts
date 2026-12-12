@@ -1,7 +1,7 @@
 // The synthetic byte streams of the VT core replay (`_docs/16-rebuild.md` →
 // VT core replay). Each stream is a list of operations on one terminal: bytes
 // to write, a resize, or the Kitty image storage limit. `covers` names the plan
-// words of `_docs/todos.md` → Phase 4 the stream exercises. The seven streams
+// words of `_docs/todos.md` → Direct `libghostty-vt` backend the stream exercises. The seven streams
 // of the zmx replay (`lib/zmx-replay.ts`) are included as `zmx-<name>`.
 // No stream holds a path, a name or a time.
 

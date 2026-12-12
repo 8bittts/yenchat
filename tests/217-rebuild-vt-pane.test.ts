@@ -42,11 +42,11 @@ import {
 import {
 	ADAPTER_COVERAGE,
 	type AdapterCoverage,
-	CHECKBOXES,
 	controlFindings,
 	coverageFindings,
 	identityFindings,
 	PAN_STATES,
+	PLAN_ITEMS,
 	panUnexecutedFindings,
 	REQUIREMENTS,
 	requirementFindings,
@@ -94,17 +94,23 @@ describe("generated sets", () => {
 
 describe("requirement sentences", () => {
 	const todos = read("_docs/todos.md");
-	const sentences = CHECKBOXES.flatMap((c) => requirementSentences(todos, c));
+	const sentences = PLAN_ITEMS.flatMap((c) => requirementSentences(todos, c));
 
-	test("each sentence of both checkboxes has exactly one row", () => {
-		// The two checkboxes hold 4 and 17 requirement sentences.
-		expect(requirementSentences(todos, CHECKBOXES[0] as string)).toHaveLength(
+	test("each sentence of both plan items has exactly one row", () => {
+		// The two items hold 4 and 17 requirement sentences.
+		expect(requirementSentences(todos, PLAN_ITEMS[0] as string)).toHaveLength(
 			4,
 		);
-		expect(requirementSentences(todos, CHECKBOXES[1] as string)).toHaveLength(
+		expect(requirementSentences(todos, PLAN_ITEMS[1] as string)).toHaveLength(
 			17,
 		);
 		expect(coverageFindings(sentences, REQUIREMENTS)).toEqual([]);
+	});
+
+	test("an item outside the direct backend entry is not read", () => {
+		const item = PLAN_ITEMS[0] as string;
+		const outside = `- ${item}\n  Feed the pane.\n\n${todos.replace(`- ${item}`, "- Moved.")}`;
+		expect(requirementSentences(outside, item)).toEqual([]);
 	});
 
 	test("a missing or doubled row is a finding", () => {
@@ -122,10 +128,10 @@ describe("requirement sentences", () => {
 			"Tick search off the terminal lock",
 			"Tick search on the terminal lock",
 		);
-		const moved = CHECKBOXES.flatMap((c) => requirementSentences(edited, c));
+		const moved = PLAN_ITEMS.flatMap((c) => requirementSentences(edited, c));
 		expect(
 			coverageFindings(moved, REQUIREMENTS).map((f) => f.problem),
-		).toContain("row for a sentence the checkboxes do not hold");
+		).toContain("row for a sentence the plan items do not hold");
 	});
 
 	test("a proven row without a check fails", () => {

@@ -227,11 +227,15 @@ describe("inherited-file manifest (34)", () => {
 				row.use === "unchanged" && !String(row.path).startsWith("Contents/"),
 		);
 		expect(unchanged.length).toBeGreaterThan(100);
+		// A row the generated tree cannot back with a regular file is wrong.
+		const isRegular = (file: string) =>
+			existsSync(file) && !lstatSync(file).isSymbolicLink();
+		expect(isRegular(join(mirror, "no-such-file"))).toBe(false);
 		for (const row of unchanged) {
 			const file = join(mirror, String(row.path));
-			// A row the generated tree cannot back with a regular file is wrong.
-			const regular = existsSync(file) && !lstatSync(file).isSymbolicLink();
-			expect(`${row.path} regular=${regular}`).toBe(`${row.path} regular=true`);
+			expect(`${row.path} regular=${isRegular(file)}`).toBe(
+				`${row.path} regular=true`,
+			);
 			expect(`${row.path} ${sha256(readFileSync(file))}`).toBe(
 				`${row.path} ${row.upstream_sha256}`,
 			);

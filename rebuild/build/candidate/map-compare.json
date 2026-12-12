@@ -1,7 +1,7 @@
 {
 	"causes": [
 		{
-			"cause": "The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the current GitDrawerSnapshotService.swift, one of the six declared bundle differences (rebuild/tracked/bundle-differences.json).",
+			"cause": "The linker derives the UUID from the executable's content, and each root's executable holds that root's path in its debug symbol entries, as the two reference roots' executables do (26-root-compare.ts); the host also compiles the five overlay sources that changed after the reference commit, which rebuild/tracked/bundle-differences.json names with the strings they add.",
 			"field": "uuids",
 			"group": "macho",
 			"subject": "Contents/MacOS/yen"

@@ -412,6 +412,49 @@ describe("authored citations and reasons", () => {
 	});
 });
 
+describe("a test that only shares names with the gate", () => {
+	const named = "tests/x.test.ts :: names the gate and the path";
+
+	test("gives way to a run of the gate's own lines", () => {
+		const line = '[ -f "$APP/x" ] || fail "no x"';
+		const { out, fatal } = judge(line, [
+			{ ...input(1, line, "fails"), nameMatch: named },
+		]);
+		expect(fatal).toEqual([]);
+		expect(out.get("k1")?.negative_test_basis).toBe("executed");
+	});
+
+	test("is no negative test of a moving gate whose lines cannot run", () => {
+		const line = 'codesign --verify "$APP/x" || fail "no x"';
+		const gate = { ...input(1, line, "fails"), nameMatch: named };
+		expect(judge(line, [gate]).out.get("k1")?.negative_test_basis).toBeNull();
+		const still = judge(line, [{ ...gate, moving: false }]).out.get("k1");
+		expect(still?.negative_test_basis).toBe("name-match");
+	});
+
+	test("a line that is only part of a command gets no run, and the others still run", () => {
+		const text = [
+			'done < <(find "$APP" -name x)',
+			'[ -f "$APP/x" ] || fail "no x"',
+		];
+		const { out, fatal } = judge(text.join("\n"), [
+			input(1, text[0] as string, "fails"),
+			input(2, text[1] as string, "fails"),
+		]);
+		expect(fatal).toEqual([]);
+		expect(out.get("k1")?.negative_test_basis).toBeNull();
+		expect(out.get("k2")?.negative_test_basis).toBe("executed");
+	});
+
+	test("a run that contradicts the row fails, also beside a matching name", () => {
+		const line = 'if [ ! -f "$APP/x" ]; then echo "no x"; fi';
+		const { fatal } = judge(line, [
+			{ ...input(1, line, "fails"), nameMatch: named },
+		]);
+		expect(fatal.join()).toContain("recorded as fails, but");
+	});
+});
+
 describe("the committed generator", () => {
 	const { rows, fatal, summary } = build(ROOT);
 

@@ -121,7 +121,7 @@
 		},
 		"macos_estimate_total": 94553
 	},
-	"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.",
+	"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.",
 	"evidence": "source-inspected",
 	"extracted_host": {
 		"app_swift_lines": {
@@ -152,7 +152,7 @@
 		{
 			"capability": "CAP-renderer",
 			"fact": "A Metal renderer on render state meets the frame comparison and the scroll, memory and idle budgets with several panes.",
-			"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the fourth Phase 4 checkbox passing"
+			"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the direct backend plan passing"
 		},
 		{
 			"capability": "CAP-font",
@@ -162,7 +162,7 @@
 		{
 			"capability": "CAP-accessibility",
 			"fact": "VoiceOver reads the screen text, the cursor and the selection through NSAccessibility built on the released formatter.",
-			"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the fourth Phase 4 checkbox"
+			"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the direct backend plan"
 		},
 		{
 			"capability": "CAP-pty-process",

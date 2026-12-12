@@ -3,7 +3,7 @@
 // Session survival in the guest).
 //
 // One run is one clone: it installs the pinned 1.313 release, stages it and,
-// when the plan needs it, the candidate clean root's bundle, prepares a pane
+// when the plan needs it, the candidate's signed copy, prepares a pane
 // shell that proves itself (`lib/guest-survival.ts`), launches the app with
 // persistent sessions on, and then for each planned transition ends the app
 // (a quit the app handles, or SIGKILL to the recorded pid), replaces the

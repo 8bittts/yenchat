@@ -1,0 +1,189 @@
+{
+	"blocked": {},
+	"cores": 18,
+	"evidence": "executed",
+	"family": "runtime",
+	"harness": {
+		"script": "scripts/rebuild/83-budget-runtime.ts",
+		"sha256": "9fcd38f096af10aa92ff5bf820f0384ee6b17df1300b55ea9dc10ffe51f84c78"
+	},
+	"label": "measured",
+	"limiters": {
+		"idle-cpu": {
+			"evidence": "probe run, not reported: 28 samples over 40 s; host CPU mean 73.3% peak 112.4% of 1800%; top 10 other processes 56%; disk mean 3 MB/s peak 35.6 MB/s",
+			"limiter": "serial work and waiting: host 4% used, busiest own process none in the top 10 at 0%"
+		},
+		"key-latency-send-key": {
+			"evidence": "probe run, not reported: 5 samples over 15.1 s; host CPU mean 90.7% peak 148.4% of 1800%; top budget-probe 3%, 9 other processes 72%; disk mean 1.8 MB/s peak 5 MB/s",
+			"limiter": "serial work and waiting: host 5% used, busiest own process budget-probe at 3%"
+		},
+		"launch-first-window": {
+			"evidence": "probe run printed the file 8 times so the sampler spans it; probe run, not reported: 2 samples over 11.7 s; host CPU mean 269.9% peak 448% of 1800%; top yenverify 118.3%, 9 other processes 97%; disk mean 5.6 MB/s peak 11 MB/s",
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used"
+		},
+		"launch-open-to-window": {
+			"evidence": "probe run printed the file 8 times so the sampler spans it; probe run, not reported: 2 samples over 11.7 s; host CPU mean 269.9% peak 448% of 1800%; top yenverify 118.3%, 9 other processes 97%; disk mean 5.6 MB/s peak 11 MB/s",
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used"
+		},
+		"memory-after-workload": {
+			"evidence": "read with footprint once per run after the print and the keys; probe run, not reported: 28 samples over 40 s; host CPU mean 73.3% peak 112.4% of 1800%; top 10 other processes 56%; disk mean 3 MB/s peak 35.6 MB/s",
+			"limiter": "none: a footprint reading after a fixed workload, not a timing"
+		},
+		"scroll-throughput": {
+			"evidence": "probe run printed the file 8 times so the sampler spans it; probe run, not reported: 2 samples over 11.7 s; host CPU mean 269.9% peak 448% of 1800%; top yenverify 118.3%, 9 other processes 97%; disk mean 5.6 MB/s peak 11 MB/s",
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used"
+		}
+	},
+	"notes": [
+		"Operator state digest before 4f6e43eda14c0e0276b3f271916662b82195e644356bfea09d6ccead0169d18d and after 4f6e43eda14c0e0276b3f271916662b82195e644356bfea09d6ccead0169d18d, 5564 entries.",
+		"Every run prints the 32 MiB file 8 times, so one scheduling gap stays inside the tolerated regression.",
+		"Persistent sessions are off in the verify copy, so no zmx daemon runs and the runtime rows cover the engine and app only.",
+		"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo."
+	],
+	"runs": [
+		{
+			"errors": 0,
+			"index": 0,
+			"load_after": [
+				2.78,
+				3.05,
+				3.08
+			],
+			"load_before": [
+				3.42,
+				3.17,
+				3.13
+			],
+			"receipt": "RAN|budget-runtime-run|index=0 reported=false scroll_repeat=8 window=2018x648 grid=49x17 keys=40 ae_round_trip_ms_median=17.95 scroll_s=0.859 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": false,
+			"values": {
+				"idle-cpu": 0.16666666666666607,
+				"key-latency-send-key": 9.2650146484375,
+				"launch-first-window": 722.749,
+				"launch-open-to-window": 781.49658203125,
+				"memory-after-workload": 160.65748596191406,
+				"scroll-throughput": 298.03064402865556
+			}
+		},
+		{
+			"errors": 0,
+			"index": 1,
+			"load_after": [
+				2.78,
+				3.02,
+				3.07
+			],
+			"load_before": [
+				2.78,
+				3.05,
+				3.08
+			],
+			"receipt": "RAN|budget-runtime-run|index=1 reported=true scroll_repeat=8 window=2018x648 grid=49x17 keys=40 ae_round_trip_ms_median=20.22 scroll_s=0.859 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": true,
+			"values": {
+				"idle-cpu": 0.20000000000000018,
+				"key-latency-send-key": 9.70654296875,
+				"launch-first-window": 414.36,
+				"launch-open-to-window": 459.7509765625,
+				"memory-after-workload": 168.53253173828125,
+				"scroll-throughput": 298.0685356041586
+			}
+		},
+		{
+			"errors": 0,
+			"index": 2,
+			"load_after": [
+				3.15,
+				3.09,
+				3.09
+			],
+			"load_before": [
+				2.78,
+				3.02,
+				3.07
+			],
+			"receipt": "RAN|budget-runtime-run|index=2 reported=true scroll_repeat=8 window=2018x648 grid=49x17 keys=40 ae_round_trip_ms_median=18.59 scroll_s=0.852 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": true,
+			"values": {
+				"idle-cpu": 0.9666666666666667,
+				"key-latency-send-key": 9.7301025390625,
+				"launch-first-window": 402.353,
+				"launch-open-to-window": 456.3134765625,
+				"memory-after-workload": 171.20442962646484,
+				"scroll-throughput": 300.3020870419816
+			}
+		},
+		{
+			"errors": 0,
+			"index": 3,
+			"load_after": [
+				3.61,
+				3.25,
+				3.15
+			],
+			"load_before": [
+				3.15,
+				3.09,
+				3.09
+			],
+			"receipt": "RAN|budget-runtime-run|index=3 reported=true scroll_repeat=8 window=2016x648 grid=49x17 keys=40 ae_round_trip_ms_median=16.7 scroll_s=1.049 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": true,
+			"values": {
+				"idle-cpu": 0.16666666666666607,
+				"key-latency-send-key": 5.8785400390625,
+				"launch-first-window": 419.957,
+				"launch-open-to-window": 465.676025390625,
+				"memory-after-workload": 168.89186096191406,
+				"scroll-throughput": 244.01958807589062
+			}
+		},
+		{
+			"errors": 0,
+			"index": 4,
+			"load_after": [
+				3,
+				3.13,
+				3.11
+			],
+			"load_before": [
+				3.61,
+				3.25,
+				3.15
+			],
+			"receipt": "RAN|budget-runtime-run|index=4 reported=true scroll_repeat=8 window=2016x648 grid=49x17 keys=40 ae_round_trip_ms_median=17.61 scroll_s=1.134 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": true,
+			"values": {
+				"idle-cpu": 0.39999999999999886,
+				"key-latency-send-key": 7.9320068359375,
+				"launch-first-window": 417.338,
+				"launch-open-to-window": 455.2626953125,
+				"memory-after-workload": 170.93871307373047,
+				"scroll-throughput": 225.78875768449893
+			}
+		},
+		{
+			"errors": 0,
+			"index": 5,
+			"load_after": [
+				1.85,
+				2.81,
+				2.99
+			],
+			"load_before": [
+				3,
+				3.13,
+				3.11
+			],
+			"receipt": "RAN|budget-runtime-run|index=5 reported=true scroll_repeat=8 window=2018x648 grid=49x17 keys=40 ae_round_trip_ms_median=19.66 scroll_s=0.869 stopped_by=apple-event-quit-by-pid operator_before=4f6e43eda14c0e02 operator_after=4f6e43eda14c0e02 operator_changed=0 stranded=0",
+			"reported": true,
+			"values": {
+				"idle-cpu": 0.23333333333333278,
+				"key-latency-send-key": 9.7745361328125,
+				"launch-first-window": 387.811,
+				"launch-open-to-window": 434.44287109375,
+				"memory-after-workload": 168.32942962646484,
+				"scroll-throughput": 294.58058784878403
+			}
+		}
+	]
+}

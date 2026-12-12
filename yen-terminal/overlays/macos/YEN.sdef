@@ -276,6 +276,22 @@
       </parameter>
     </command>
 
+    <command name="click hyperlink cell" code="GhstHyCl" description="Click a terminal grid cell using live surface metrics (for hyperlinks and URL detection).">
+      <cocoa class="YENScriptTerminalLinkClickCommand"/>
+      <parameter name="row" code="CTLr" type="integer" description="Zero-based row from the top of the terminal grid.">
+        <cocoa key="row"/>
+      </parameter>
+      <parameter name="column" code="CTLc" type="integer" description="Zero-based column from the left of the terminal grid.">
+        <cocoa key="column"/>
+      </parameter>
+      <parameter name="modifiers" code="CTLm" type="text" optional="yes" description="Comma-separated modifier keys: shift, control, option, command.">
+        <cocoa key="modifiers"/>
+      </parameter>
+      <parameter name="to" code="CTLt" type="terminal" description="The terminal to click.">
+        <cocoa key="terminal"/>
+      </parameter>
+    </command>
+
     <command name="send mouse scroll" code="GhstSMSc" description="Send a mouse scroll event to a terminal.">
       <cocoa class="YENScriptMouseScrollCommand"/>
       <parameter name="x" code="GMsX" type="real" description="Horizontal scroll delta.">

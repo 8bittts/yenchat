@@ -20,6 +20,7 @@ import {
 	resourceNoticeIssues,
 	thirdPartyResourceFiles,
 } from "../scripts/lib/third-party-components";
+import { addOwnExecutables } from "./fixtures/own-executables";
 
 // MIT and Apache-2.0 require their notice in every copy of the software, so
 // YEN.app carries one notice per bundled third-party component. The vendor
@@ -329,7 +330,7 @@ describe("third-party notices and the fingerprint gate", () => {
 
 	function appWithNotices(root: string): string {
 		const appPath = join(root, "YEN.app");
-		write(join(appPath, "Contents/MacOS/yen"), "launcher fixture\n");
+		addOwnExecutables(appPath, "launcher fixture");
 		// The scan fails an app bundle with no locale catalog, as YEN.app has one.
 		write(
 			join(

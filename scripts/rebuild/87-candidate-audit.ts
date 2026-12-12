@@ -7,8 +7,8 @@
 // generated headers, the Xcode build description or Zig cache manifests; no
 // symlink out of the root; no path argument outside the root and the
 // declared toolchain; every Mach-O file and linked library in the reference
-// release's link map; every bundle path in its resource list; no output older
-// than its inputs; no compiled source outside the admission plan; and every
+// release's link map; every bundle path in its resource list or an engine
+// theme that `yen-app/engine-share.json` declares; no output older than its inputs; no compiled source outside the admission plan; and every
 // engine header copy a byte copy of the engine's `include/` file.
 //
 // Usage:
@@ -66,6 +66,7 @@ import {
 } from "./lib/build-maps";
 import { DECLARED_INPUTS, type DeclaredInputs } from "./lib/build-root";
 import { guardedStep } from "./lib/build-steps";
+import { addedThemes } from "./lib/bundled-themes";
 import {
 	CANDIDATE_AUDIT,
 	CANDIDATE_CONTROLS,
@@ -153,12 +154,16 @@ function checksOf(
 	const artifact = readJson<{ app: { macho: [] } }>(
 		"rebuild/captures/reference-artifact.json",
 	);
-	const resources = declaredResources(
+	const released = declaredResources(
 		readFileSync(
 			join(REPO_ROOT, "rebuild/captures/reference-artifact-files.jsonl"),
 			"utf8",
 		),
 	);
+	const resources = [
+		...released,
+		...addedThemes(REPO_ROOT, released).map((t) => t.path),
+	];
 	const plan = loadPlan(join(root, "src"));
 	return {
 		machos,

@@ -37,7 +37,7 @@ cleanup_objects() {
 trap cleanup_objects EXIT
 
 # Link the same direct-launch check as the app, compiled for the same minimum.
-xcrun clang -arch arm64 "-mmacosx-version-min=$YEN_MIN_MACOS" -c \
+xcrun clang -arch arm64 "-mmacosx-version-min=$YEN_MIN_MACOS" -DYEN_HELPER=1 -c \
     ../yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m -o "$SYSTEM_CHECK"
 
 swiftc -O -parse-as-library -target "arm64-apple-macos${YEN_MIN_MACOS}" \

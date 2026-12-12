@@ -61,6 +61,7 @@
                 <outlet property="menuHideFindBar" destination="xzC-AG-HAc" id="YEN-HideFindBar-Out"/>
                 <outlet property="menuSelectionForFind" destination="TDN-42-Bu7" id="zya-wG-CDo"/>
                 <outlet property="menuScrollToSelection" destination="1rN-4k-Dz3" id="aRr-aT-oe3"/>
+                <outlet property="menuSetAsDefaultTerminal" destination="b1t-oB-7MI" id="6Eu-5G-OPo"/>
                 <outlet property="menuSelectSplitParent" destination="dos-9S-LXC" id="YEN-SelectSplit-Out"/>
                 <outlet property="menuResizeSplitParent" destination="BJO-3W-fkO" id="YEN-ResizeSplit-Out"/>
                 <outlet property="menuSelectSplitAbove" destination="0yU-hC-8xF" id="aPc-lS-own"/>
@@ -119,10 +120,16 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="YEN-Settings-Sep"/>
-                            <menuItem title="Encrypted Keyboard Entry" id="oC6-w4-qI7">
+                            <menuItem title="Secure Keyboard Entry" id="oC6-w4-qI7">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="toggleSecureInput:" target="bbz-4X-AYv" id="vWx-z8-5Sy"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Make YEN the Default Terminal" id="b1t-oB-7MI" userLabel="Set YEN as Default Terminal App">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="setAsDefaultTerminal:" target="bbz-4X-AYv" id="QHh-CA-Qho"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="4je-JR-u6R"/>

@@ -123,14 +123,17 @@ const BRANDING_RULES: Rule[] = [
 		reason: `Runs the AppleScript checks when any AppleScript path exists; the folder is required. ${RELEASE_REASON}`,
 		manifest: [APPLESCRIPT_DIR],
 	},
-	text(
-		B04,
-		"04.applescript-sdef",
-		/^if \[ -f "\$APPLE_SCRIPT_(?:OVERLAY_)?SDEF" \] && \[/,
-		"Compares or parses YEN.sdef only when it exists; the same block raises an issue when it is absent.",
-		B04,
-		'[ ! -f "$APPLE_SCRIPT_SDEF" ] && add_issue',
-	),
+	{
+		...text(
+			B04,
+			"04.applescript-sdef",
+			/^if \[ -f "\$APPLE_SCRIPT_(?:OVERLAY_)?SDEF" \] && \[/,
+			"Compares or parses YEN.sdef only when it exists; the same block raises an issue when it is absent.",
+			B04,
+			'[ ! -f "$APPLE_SCRIPT_SDEF" ] && add_issue',
+		),
+		evidence: "executed",
+	},
 	{
 		id: "04.pbxproj-fallback",
 		file: B04,
@@ -139,14 +142,17 @@ const BRANDING_RULES: Rule[] = [
 		reason: `Falls back to the pre-rename project name; the renamed project is required. ${RELEASE_REASON}`,
 		manifest: ["ghostty/macos/YEN.xcodeproj/project.pbxproj"],
 	},
-	text(
-		B04,
-		"04.lazygit",
-		/LAZYGIT_VENDOR_BIN/,
-		"Checks the vendored lazygit binary; its else branch raises an issue when the binary is absent.",
-		B04,
-		'add_issue "Lazygit vendor binary missing',
-	),
+	{
+		...text(
+			B04,
+			"04.lazygit",
+			/LAZYGIT_VENDOR_BIN/,
+			"Checks the vendored lazygit binary; its else branch raises an issue when the binary is absent.",
+			B04,
+			'add_issue "Lazygit vendor binary missing',
+		),
+		evidence: "executed",
+	},
 ];
 
 const RENAME_RULES: Rule[] = [
@@ -357,13 +363,16 @@ const PIPELINE_RULES: Rule[] = [
 		"fails",
 		"Exits 1.",
 	),
-	plain(
-		VERIFY,
-		"verify.hooks",
-		/^verify_overlay_required_hooks "\$/,
-		"fails",
-		"grep on an absent target fails, so the function returns 1 and the phase stops under set -e.",
-	),
+	{
+		...plain(
+			VERIFY,
+			"verify.hooks",
+			/^verify_overlay_required_hooks "\$/,
+			"fails",
+			"grep on an absent target fails, so the function returns 1 and the phase stops under set -e.",
+		),
+		evidence: "executed",
+	},
 	required(
 		VERIFY,
 		"verify.native-geometry",
@@ -395,14 +404,17 @@ const BUILD_RULES: Rule[] = [
 		"not-a-gate",
 		"Informational: lists paired overlays the manifest does not name.",
 	),
-	text(
-		"scripts/10-update-ghostty.sh",
-		"10.buildzig-drift",
-		/ghostty\/build\.zig/,
-		"Compares the overlay build.zig with the downloaded one only when both exist; the release build exits 1 without ghostty/build.zig.",
-		"scripts/lib/build-release-phases/02-prepare.sh",
-		'if [ ! -f "ghostty/build.zig" ]; then',
-	),
+	{
+		...text(
+			"scripts/10-update-ghostty.sh",
+			"10.buildzig-drift",
+			/ghostty\/build\.zig/,
+			"Compares the overlay build.zig with the downloaded one only when both exist; the release build exits 1 without ghostty/build.zig.",
+			"scripts/lib/build-release-phases/02-prepare.sh",
+			'if [ ! -f "ghostty/build.zig" ]; then',
+		),
+		evidence: "executed",
+	},
 	plain(
 		"scripts/lib/build-release-phases/02-prepare.sh",
 		"prepare.mirror",

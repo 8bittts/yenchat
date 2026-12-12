@@ -3,13 +3,14 @@
 // answers one of its three questions (correctness and coverage, maintenance
 // work, budgets) with the record field that gives its state, and the outcome
 // computed from the rows: proceed, keep-extracted-host, or undecided with the
-// exact rows that hold it. The operator makes the decision.
+// exact rows that hold it. The operator's decision stands beside the outcome.
 //
 // It fails closed: on a record that says proceed while a row is pending or
 // not met, a record that differs from what the rows give, an input record of
 // another pin or other sources than the tree's (each input generator's own
 // exported rules), a row that cites a record or row that does not exist, an
-// input file that is missing, and a plan whose exit box no longer says the rule.
+// input file that is missing, and a plan that no longer says the rule, the
+// stop rule or the operator's decision.
 //
 // Usage: bun scripts/rebuild/97-phase4-exit.ts [--check]
 // Prints RAN|phase4-exit|outcome=<proceed|keep-extracted-host|undecided> rows=<n> met=<n> not_met=<n> pending=<n> agent=<n> operator=<n> person=<n> generators_checked=<n> findings=0 stale=0.
@@ -25,6 +26,7 @@ import { writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import {
 	counts,
+	DECISION,
 	DEFINITIONS,
 	decide,
 	decisionFindings,
@@ -66,7 +68,12 @@ export function exitOutput(root: string): ExitOutput {
 		held_by: decision.held_by,
 		inputs_sha256: inputDigests(root),
 		operator:
-			"This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision and stop_rule holds.",
+			"The outcome states what the rows give, and operator_decision what the operator decided; no row computes the decision, and the decision changes no row. While the outcome is undecided or keep-extracted-host, stop_rule holds.",
+		operator_decision: {
+			made_by: "operator",
+			source: `${PLAN_FILE} → Phase 4`,
+			statement: DECISION,
+		},
 		outcome: decision.outcome,
 		owned_code: {
 			...inputs.owned,
@@ -75,7 +82,7 @@ export function exitOutput(root: string): ExitOutput {
 		},
 		questions: QUESTIONS,
 		rule: RULE,
-		rule_source: `${PLAN_FILE} → Phase 4 → Phase exit`,
+		rule_source: `${PLAN_FILE} → POSSIBLE LATER → Direct libghostty-vt backend`,
 		stop_rule: STOP_RULE,
 		unanswered: decision.unanswered,
 	};

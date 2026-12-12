@@ -27,7 +27,7 @@ Homepage copy is locked: the hero and every tagline in `app/home-client.tsx` cha
 - The header links to Docs at `/#guide`, GitHub, and @yenFTW.
 - The footer links to Blog, Email, and Terms and displays the YEN copyright.
 - Downloads are GitHub Release assets; `/download` redirects to the current DMG and records nothing.
-- Public counts come from manifests or scripts (the curated theme manifest for themes), never from old copy; never advertise retired custom sounds or sound packs.
+- Public counts come from manifests or scripts (the curated theme manifest for themes), never from old copy; never advertise retired custom notification sounds or sound packs.
 - Historical public assets such as `public/skills.md` may stay reachable but are labeled historical.
 - Performance claims: the upstream engine's "about 100x faster than Terminal.app" is its own qualitative claim with no published method; the measured comparison is one workload in its devlog 006 (73 ms versus iTerm2's 470 ms).
   Never present either as YEN's benchmark, and never call YEN "fastest".

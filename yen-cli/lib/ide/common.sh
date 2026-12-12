@@ -128,21 +128,8 @@ watch_state_branch_for_root() {
 
 ide_watch_validate_interval() {
     local interval="$1"
-    if ! printf "%s" "${interval}" | grep -Eq '^[0-9]+([.][0-9]+)?$'; then
-        yen_error "Invalid watch interval '${interval}'. Use a positive number of seconds."
-        return 1
-    fi
-
-    python3 - "${interval}" <<'PY'
-import sys
-
-try:
-    value = float(sys.argv[1])
-except Exception:
-    raise SystemExit(1)
-raise SystemExit(0 if value > 0 else 1)
-PY
-    if [[ "$?" -ne 0 ]]; then
+    # A decimal number with a nonzero digit is above zero.
+    if ! printf "%s" "${interval}" | grep -Eq '^[0-9]+([.][0-9]+)?$' || [[ ! "${interval}" =~ [1-9] ]]; then
         yen_error "Invalid watch interval '${interval}'. Use a positive number of seconds."
         return 1
     fi
@@ -433,6 +420,26 @@ ide_detect_max_dirs() {
     printf "%s\n" "$((10#${raw}))"
 }
 
+# True when the project search must not start at the folder: the home folder and
+# every folder above it, its Library, and the system folders that lead to the
+# homes by their other path or to the mounted volumes. A folder below one of them
+# keeps its search. -ef compares the folders themselves, so a symlinked or
+# differently cased path still matches.
+ide_detect_skips_folder() {
+    local dir=""
+    for dir in / /System /System/Volumes /System/Volumes/Data /Volumes; do
+        [[ "$1" -ef "${dir}" ]] && return 0
+    done
+    [[ -n "${HOME:-}" && -d "${HOME}" ]] || return 1
+    dir=$(cd "${HOME}" 2>/dev/null && pwd -P) || return 1
+    [[ "$1" -ef "${dir}/Library" ]] && return 0
+    while [[ -n "${dir}" ]]; do
+        [[ "$1" -ef "${dir}" ]] && return 0
+        dir="${dir%/*}"
+    done
+    return 1
+}
+
 # Print the one project root below start_dir, or fail when there is none or
 # more than one. This runs on the prompt path, so it must start no
 # developer-tool shim: on a Mac without the Command Line Tools,
@@ -440,9 +447,14 @@ ide_detect_max_dirs() {
 # part of the base system and lists the folders in one pass; a shell loop over
 # every entry costs seconds in a folder with many files.
 #
+# The scan starts at none of the folders of ide_detect_skips_folder: macOS asks
+# the user before a program may read Desktop, Documents, Downloads, another app's
+# data or a removable or network volume, and find waits for the answer. The first
+# prompt of a pane must not open that question.
+#
 # The scan goes at most 5 levels down, skips ignored and symlinked folders,
 # and stops at the first folder with a marker. It is bounded so that a cold
-# detect in a huge or markerless folder (such as $HOME) stays cheap: past the
+# detect in a huge or markerless folder stays cheap: past the
 # folder budget the result is indeterminate, and the caller falls back to the
 # upward marker walk instead of guessing a possibly wrong root. A folder that
 # can be read but not searched (mode 0600) is skipped and not counted against
@@ -453,6 +465,7 @@ find_unique_descendant_project_root() {
     local root=""
     root=$(cd "${start_dir}" 2>/dev/null && pwd -P) || return 1
     [[ -n "${root}" ]] || return 1
+    ide_detect_skips_folder "${root}" && return 1
 
     local max_depth=5
     local max_dirs=""

@@ -26,6 +26,11 @@ const FLOOR =
 export const NEGATIVE_RULES: NegativeRule[] = [
 	{
 		file: "scripts/02-sync-versions.sh",
+		match: 'if [ -f "$XCODE_PROJECT" ]; then',
+		cite: "tests/203-rebuild-official-artifact.test.ts :: 02-sync-versions fails without the generated project and prints the opt-out",
+	},
+	{
+		file: "scripts/02-sync-versions.sh",
 		match: 'if [ -f "$INFO_PLIST" ]; then',
 		cite: "tests/203-rebuild-official-artifact.test.ts :: 02-sync-versions fails without the generated project and prints the opt-out",
 	},
@@ -68,5 +73,20 @@ export const NEGATIVE_RULES: NegativeRule[] = [
 		file: "scripts/lib/finalize-build-phases/03-sign.sh",
 		match: 'if [ -d "$PLUGINS_DIR" ]; then',
 		reason: FLOOR,
+	},
+	{
+		file: "scripts/lib/component-xcode-regression.sh",
+		match: 'if [ -d "$XCFRAMEWORK_PATH" ]; then',
+		cite: "tests/139-swift-suite-allowlist.test.ts :: the release slice without the engine framework fails when forced and records the skip otherwise",
+	},
+	{
+		file: "scripts/lib/component-xcode-regression.sh",
+		match: 'if [ ! -d "$XCFRAMEWORK_PATH" ]',
+		cite: "tests/139-swift-suite-allowlist.test.ts :: the release slice without the engine framework fails when forced and records the skip otherwise",
+	},
+	{
+		file: "scripts/lib/bundle-resource-phases/01-themes.sh",
+		match: '[ -d "$base" ] || continue',
+		cite: "tests/246-bundled-themes.test.ts :: fails when the engine's theme folder is missing or lacks a curated theme",
 	},
 ];

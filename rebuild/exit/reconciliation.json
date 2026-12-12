@@ -19,8 +19,8 @@
 	"features": {
 		"documented": {
 			"covered": 188,
-			"exempt": 43,
-			"items": 231,
+			"exempt": 45,
+			"items": 233,
 			"uncovered": 0
 		},
 		"ghostty": {

@@ -50,26 +50,32 @@ function y() {
 
 # Route app commands through the YEN CLI so they work even when PATH order
 # prefers system binaries over the bundled YEN command set.
+# Sets REPLY to the YEN CLI and fails when there is none.
+_yen_app_bin() {
+    builtin emulate -L zsh
+    REPLY=""
+    if [[ -n "$YEN_BIN_DIR" ]] && [[ -x "$YEN_BIN_DIR/yen" ]]; then
+        REPLY="$YEN_BIN_DIR/yen"
+    else
+        local resources="${YEN_RESOURCES_DIR}"
+        if [[ -n "$resources" ]]; then
+            REPLY="$resources/bin/yen"
+            if [[ ! -x "$REPLY" ]]; then
+                REPLY="${resources%/*}/bin/yen"
+            fi
+        fi
+    fi
+    [[ -x "$REPLY" ]]
+}
+
 _yen_run_app_command() {
     builtin emulate -L zsh
     local app_cmd="$1"
     shift
 
-    local yen_bin=""
-    if [[ -n "$YEN_BIN_DIR" ]] && [[ -x "$YEN_BIN_DIR/yen" ]]; then
-        yen_bin="$YEN_BIN_DIR/yen"
-    else
-        local resources="${YEN_RESOURCES_DIR}"
-        if [[ -n "$resources" ]]; then
-            yen_bin="$resources/bin/yen"
-            if [[ ! -x "$yen_bin" ]]; then
-                yen_bin="${resources%/*}/bin/yen"
-            fi
-        fi
-    fi
-
-    if [[ -x "$yen_bin" ]]; then
-        "$yen_bin" "$app_cmd" "$@"
+    local REPLY
+    if _yen_app_bin; then
+        "$REPLY" "$app_cmd" "$@"
     else
         builtin echo "${app_cmd}: YEN CLI not found (YEN_BIN_DIR/YEN_RESOURCES_DIR unavailable)" >&2
         return 127
@@ -194,7 +200,7 @@ _yen_deferred_init() {
     _yen_ide_cleanup_detect_files() {
         builtin emulate -L zsh -o no_warn_create_global -o no_aliases
         builtin setopt local_options nonomatch
-        command rm -f -- "${_YEN_IDE_DETECT_PREFIX}"-*.env 2>/dev/null || true
+        command rm -f -- "${_YEN_IDE_DETECT_PREFIX}"-* 2>/dev/null || true
     }
     _yen_ide_cleanup_detect_files
 
@@ -234,15 +240,31 @@ _yen_deferred_init() {
         [[ -n "$stale_file" ]] && command rm -f -- "$stale_file" 2>/dev/null
 
         _YEN_IDE_DETECT_SEQ=$((_YEN_IDE_DETECT_SEQ + 1))
-        _YEN_IDE_DETECT_FILE="$(mktemp "${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.XXXXXX.env" 2>/dev/null)"
+        _YEN_IDE_DETECT_PID=""
+        # The shell evaluates this file, so nobody else may guess its name, create
+        # it first or read it. The X run stays last: macOS fills no other one.
+        _YEN_IDE_DETECT_FILE="$(mktemp "${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.XXXXXXXX" 2>/dev/null)"
         if [[ -z "$_YEN_IDE_DETECT_FILE" ]]; then
-            _YEN_IDE_DETECT_FILE="${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.env"
-            : > "$_YEN_IDE_DETECT_FILE" || builtin return 0
+            _YEN_IDE_DETECT_FILE="${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.${(l:5::0:)RANDOM}${(l:5::0:)RANDOM}${(l:5::0:)RANDOM}"
+            # no_clobber creates the file and refuses one that is already there,
+            # but it opens a pipe or a device, so the name must be free before and
+            # the shell user's own plain file after.
+            if ! (
+                builtin umask 077
+                builtin setopt no_clobber
+                [[ ! -e "$_YEN_IDE_DETECT_FILE" && ! -L "$_YEN_IDE_DETECT_FILE" ]] &&
+                    builtin : > "$_YEN_IDE_DETECT_FILE" &&
+                    [[ -f "$_YEN_IDE_DETECT_FILE" && ! -L "$_YEN_IDE_DETECT_FILE" && -O "$_YEN_IDE_DETECT_FILE" ]]
+            ) 2>/dev/null; then
+                _YEN_IDE_DETECT_FILE=""
+                builtin return 0
+            fi
         fi
 
         # Launch detect in background; use a per-run file so a canceled detect
-        # cannot overwrite newer cwd context after the next prompt.
-        ( _yen_run_app_command ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" ) &!
+        # cannot overwrite newer cwd context after the next prompt. The subshell
+        # becomes the CLI, so the process the hooks signal is the CLI.
+        ( _yen_app_bin && exec "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" ) &!
         _YEN_IDE_DETECT_PID=$!
     }
 
@@ -296,15 +318,28 @@ _yen_deferred_init() {
         _yen_ide_start_detect
     }
 
+    # A closed terminal sends a second hang-up when login, the session leader,
+    # ends. Only a subshell ignores it, so the user's HUP trap still runs here.
     _yen_ide_cleanup() {
-        if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
-            kill "$_YEN_IDE_DETECT_PID" 2>/dev/null || true
-        fi
-        _yen_ide_cleanup_detect_files
+        (
+            builtin trap '' HUP
+            if [[ -n "$_YEN_IDE_DETECT_PID" ]] && kill -0 "$_YEN_IDE_DETECT_PID" 2>/dev/null; then
+                kill "$_YEN_IDE_DETECT_PID" 2>/dev/null || true
+            fi
+            _yen_ide_cleanup_detect_files
+        )
+    }
+    # zsh skips the rest of a hook when a hang-up comes, and the whole first hook
+    # when it came just before. The next hook still runs, so it looks again.
+    _yen_ide_cleanup_again() {
+        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
+        local -a left
+        left=("${_YEN_IDE_DETECT_PREFIX}"-*(N))
+        if (( $#left )); then _yen_ide_cleanup; fi
     }
     # Use zshexit hook array to avoid clobbering user EXIT traps
     builtin typeset -ag zshexit_functions
-    zshexit_functions+=(_yen_ide_cleanup)
+    zshexit_functions+=(_yen_ide_cleanup _yen_ide_cleanup_again)
 
     # Enable semantic markup with OSC 133.
     _yen_precmd() {

@@ -21,8 +21,20 @@
 		{
 			"fixture": "missing-theme",
 			"name": "config.yen",
+			"sha256": "1da73bdf74b1c815c41b965c4cae99f7242dd291c148bc955dc8dd03dfc5c407",
+			"size": 37
+		},
+		{
+			"fixture": "ghostty-theme",
+			"name": "config.yen",
 			"sha256": "cbe7dcd1190c7b6218261ebc12196a189604cccfd30faf3fc74137fe1140ce0c",
 			"size": 33
+		},
+		{
+			"fixture": "renamed-theme",
+			"name": "config.yen",
+			"sha256": "ced0fa8caab1d48932548d6981483df718887695c61c81efce808095f93c4dcf",
+			"size": 50
 		},
 		{
 			"fixture": "unknown-key",
@@ -150,7 +162,19 @@
 			"id": "missing-theme",
 			"main": "config.yen",
 			"mode": "644",
-			"source": "a theme the bundle lacks; the release notes say such a config opens with YEN"
+			"source": "a theme neither bundle holds; the release notes say such a config opens with YEN"
+		},
+		{
+			"id": "ghostty-theme",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "a theme Ghostty bundles and 1.313 does not"
+		},
+		{
+			"id": "renamed-theme",
+			"main": "config.yen",
+			"mode": "644",
+			"source": "the Ghostty name of the theme that YEN bundles under another name, which 1.313 does not bundle"
 		},
 		{
 			"id": "unknown-key",
@@ -250,5 +274,5 @@
 		}
 	],
 	"note": "Binary and generated files (invalid-utf8, nul-byte, long-line) are listed here only; lib/guest-cli.ts holds their bytes.",
-	"plan_sha256": "4290bef494e10f946781be380addda556aae6f28354252f178f71185cde7b9ac"
+	"plan_sha256": "9855d046606e41707ef9e8c69521565be6ed44f87e6f50a3aaf40464646c600d"
 }

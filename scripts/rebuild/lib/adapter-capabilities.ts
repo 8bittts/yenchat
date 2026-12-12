@@ -1,9 +1,9 @@
 // One proposed implementation per host-owned capability of the Phase 1
 // classification (`scripts/rebuild/lib/engine-classes.ts`), plus the six
-// configuration facets the Phase 4 plan names and accessibility, which the
+// configuration facets the direct backend plan names and accessibility, which the
 // plan names but the classification has no capability for
 // (`_docs/16-rebuild.md` → Terminal adapter and capability assignment).
-// Every row is a proposal: the Phase 4 exit decides.
+// Every row is a proposal.
 //
 // `recommended` is the implementation for the direct VT backend and
 // `fallback` the extracted-host option the stop rule falls back to. An option
@@ -38,7 +38,7 @@ export interface Assignment {
 	comparator: string[];
 	pane: string[];
 	budgets: string[];
-	/** Workload sentences quoted from the fourth Phase 4 checkbox. */
+	/** Workload sentences quoted from the direct backend plan. */
 	comparison: string[];
 	owner_role: string;
 }

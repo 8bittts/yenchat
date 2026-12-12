@@ -51,6 +51,22 @@ struct ThemeConfigRepairTests {
         #expect(repaired("theme = YEN") == nil)
     }
 
+    @Test func theGhosttyNameOfARenamedThemeIsPointedAtTheShippedFile() {
+        let shipped: Set<String> = ["YEN", "Nord", "YEN Default Style Dark"]
+        #expect(
+            repaired("theme = Ghostty Default Style Dark\ntitle = x", shipped: shipped)
+                == "theme = YEN Default Style Dark\ntitle = x"
+        )
+        #expect(
+            repaired("theme = light:Nord,dark:Ghostty Default Style Dark", shipped: shipped)
+                == "theme = light:Nord,dark:YEN Default Style Dark"
+        )
+        // A user theme file with that name is the user's own.
+        #expect(
+            repaired("theme = Ghostty Default Style Dark", shipped: shipped.union(["Ghostty Default Style Dark"])) == nil
+        )
+    }
+
     @Test func themesTheEngineResolvesAnotherWayAreLeftAlone() {
         #expect(repaired("theme = light:Gone Light,dark:Gone Dark") == nil)
         #expect(repaired("theme = /Users/me/themes/Gone") == nil)
@@ -117,7 +133,8 @@ struct ThemeConfigRepairTests {
         let defaults = ThemeConfigRepair.Environment.live(
             processEnvironment: [:],
             homeDirectory: "/Users/tester",
-            resourcePath: "/Apps/YEN.app/Contents/Resources"
+            resourcePath: "/Apps/YEN.app/Contents/Resources",
+            bundleIdentifier: "com.yenchat.yen"
         )
         #expect(defaults.configPath == "/Users/tester/Library/Application Support/com.yenchat.yen/config.yen")
         #expect(defaults.userThemesDirectory == "/Users/tester/.config/yen/themes")

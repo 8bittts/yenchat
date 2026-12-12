@@ -52,7 +52,7 @@ import { itemSites } from "../scripts/rebuild/lib/adapter-sites";
 import { USED_SET_FILE } from "../scripts/rebuild/lib/engine-used";
 
 // The terminal adapter definition and the capability assignment of the
-// rebuild plan (_docs/todos.md, Phase 3 second and Phase 4 first checkbox;
+// rebuild plan (_docs/todos.md, Phase 3 second checkbox and the direct backend;
 // _docs/16-rebuild.md → Terminal adapter and capability assignment). Every
 // committed file must regenerate offline from its generator, each used engine
 // item must sit in exactly one adapter operation, each host-owned capability

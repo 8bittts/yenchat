@@ -1,0 +1,30 @@
+{
+	"version": "2.9.6",
+	"revision": "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a",
+	"artifact": {
+		"url": "https://github.com/sparkle-project/Sparkle/releases/download/2.9.6/Sparkle-for-Swift-Package-Manager.zip",
+		"sha256": "8d5fb41d960b43f4a68aa14126bf62b098544ec8d191cdcc73eb14e63a8e7606"
+	},
+	"files": {
+		"Versions/B/Autoupdate": {
+			"arm64": "82b12316cbdda4b77c6810c9ad29a553460d5752499f9a762e8bfb54e6225cd6",
+			"x86_64": "56d33f00ca74f15525469b9750119cd9bbd10888a93f21f1204050bfa4494778"
+		},
+		"Versions/B/Sparkle": {
+			"arm64": "36a382f29651f3568534c8653caf331b2771e65d9bd3c28a0ca43d50f6b67451",
+			"x86_64": "3e83e50596aa201efda78ee4bddb791bfb08ea879b4549bdb4de6a3267901b5c"
+		},
+		"Versions/B/Updater.app/Contents/MacOS/Updater": {
+			"arm64": "d092a2c54bbb905e7fb470ab50d17d08c545cc235adba5cbbb13161e3f9a234a",
+			"x86_64": "f2138b590cdc11706485a80da6f221d1b8a51708ad5c449f70b90d5b62321cec"
+		},
+		"Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+			"arm64": "71e7b4ee69f31b1da3122a9c3ce0f130cfee981726da6dae262212f4ddfd04c1",
+			"x86_64": "a84479698fb64f4a9f2fc4f52f05ee5a80207d3371cc482dc3b18ccc4f9c72eb"
+		},
+		"Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+			"arm64": "9243037d61d1d19318ef70ceaac37b0f36bb559be583f97f025ff89cbdc2147a",
+			"x86_64": "3b84640452f48cab6c7888f310a060a3a95400d80b83368af7e3ea8d7257f8a6"
+		}
+	}
+}

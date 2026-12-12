@@ -1,7 +1,7 @@
 // The Phase 1 stop decision as data (`_docs/16-rebuild.md` → Phase 1 exit
 // decision): the plan's rule, every row it reads, and the outcome computed
-// from those rows. The record is a statement of evidence; the operator makes
-// the release decision at the Phase 4 exit.
+// from those rows. The record is a statement of evidence; the operator's
+// decision on the route is in the Phase 4 exit record.
 
 import type { Finding, Row } from "../../lib/rebuild-data";
 

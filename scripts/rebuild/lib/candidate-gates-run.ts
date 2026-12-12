@@ -33,6 +33,8 @@ export interface GateContext {
 	/** The scratch folder: it holds the bundle, the inputs and the temp folder. */
 	scratch: string;
 	app: string;
+	/** The candidate as it was built: the release strips `app` before it signs it. */
+	built: string;
 	/** A folder with the notices, baselines, vendored tools and engine artifact at their repository paths. */
 	inputs: string;
 	/** The allowlist the fingerprint scan reads. */
@@ -174,6 +176,7 @@ export function detectProgram(
 export function neutral(line: string, ctx: GateContext): string {
 	const names: [string, string][] = [
 		[ctx.app, "<app>"],
+		[ctx.built, "<built app>"],
 		[ctx.inputs, "<inputs>"],
 		[ctx.scratch, "<scratch>"],
 		[ctx.root, "<repo>"],
@@ -350,6 +353,7 @@ function engineArtifact(ctx: GateContext): GateRun {
 // ------------------------------------------------------------------- gates
 
 const LIB = "scripts/lib";
+const RELEASE = "scripts/release";
 const RECEIPT = `${LIB}/gate-receipt.sh`;
 const BINS = `${LIB}/required-app-bins.sh`;
 const ARCH = `${LIB}/bundle-arch-policy.sh`;
@@ -400,6 +404,17 @@ export const GATES: Gate[] = [
 		),
 	},
 	{
+		id: "path-names",
+		subject: "bundle",
+		file: `${LIB}/verify-decomposed-paths.py`,
+		unit: "the script",
+		reads: [],
+		run: shell(
+			'python3 "$ROOT/scripts/lib/verify-decomposed-paths.py" "$APP"',
+			ERROR,
+		),
+	},
+	{
 		id: "bundled-notices",
 		subject: "bundle",
 		file: NOTICES,
@@ -422,6 +437,8 @@ export const GATES: Gate[] = [
 			SIGNATURE,
 			BINS,
 			ARCH,
+			`${RELEASE}/macho-code.py`,
+			`${RELEASE}/sparkle-pins.json`,
 			...BASELINES,
 		],
 		run: shell(
@@ -437,10 +454,13 @@ export const GATES: Gate[] = [
 		unit: "--app, enforce mode",
 		reads: [
 			RECEIPT,
+			`${LIB}/build-paths.sh`,
 			`${LIB}/units/13-scan-artifact-fingerprints.units`,
 			`${LIB}/version-utils.sh`,
 			`${LIB}/upstream.sh`,
 			`${LIB}/fingerprint-allowlist.txt`,
+			`${RELEASE}/scan-text.py`,
+			`${RELEASE}/text-allowances.json`,
 		],
 		run: fingerprints,
 	},

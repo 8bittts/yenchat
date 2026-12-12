@@ -33,6 +33,7 @@ describe("runtime capture judges", () => {
 			"ECA-pane-report-applied",
 			"ECA-reload",
 			"ECA-shell-entry-zsh",
+			"ECA-terminal-links",
 			"ECA-web-open",
 			"ECA-web-open-split",
 			"ECA-web-stateful-targets",
@@ -107,6 +108,37 @@ describe("runtime capture judges", () => {
 			expect(RUNTIME_CAPTURE_EVIDENCE[id]).toBeString();
 			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeString();
 		}
+	});
+
+	test("the committed capture satisfies the terminal links judge", () => {
+		const row = runtimeCaptureFindings(captureOff, ["ECA-terminal-links"]).find(
+			(r) => r.id === "ECA-terminal-links",
+		);
+		expect(row?.findings).toEqual([]);
+	});
+
+	test("ECA-terminal-links fails when capture on does not open the window", () => {
+		const bad: RuntimeCapture = {
+			...captureOff,
+			shell: {
+				...captureOff.shell,
+				yen_terminal_link_harness_recorded: true,
+				yen_terminal_link_defaults_off: true,
+				yen_terminal_link_off_window_closed: true,
+				yen_terminal_link_off_split_closed: true,
+				yen_terminal_link_capture_window_open: false,
+				yen_terminal_link_capture_split_closed: true,
+				yen_terminal_link_split_both_open: true,
+				yen_terminal_link_mailto_window_closed: true,
+				yen_terminal_link_mailto_split_closed: true,
+			},
+		};
+		const row = runtimeCaptureFindings(bad, ["ECA-terminal-links"]).find(
+			(r) => r.id === "ECA-terminal-links",
+		);
+		expect(row?.findings).toContain(
+			"with capture on, cmd-click on https did not open the browser window",
+		);
 	});
 
 	test("ECA-shell-entry-zsh fails when deferred init remains after precmd", () => {

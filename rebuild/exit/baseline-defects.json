@@ -2,21 +2,21 @@
 	"app_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
 	"counts": {
 		"by_action": {
-			"fix": 9,
+			"fix": 20,
 			"keep": 3,
-			"operator": 6
+			"operator": 5
 		},
 		"by_evidence": {
-			"executed": 12,
-			"source-inspected": 6
+			"executed": 21,
+			"source-inspected": 7
 		},
 		"by_subject": {
-			"app": 10,
+			"app": 20,
 			"library": 1,
 			"release-pipeline": 3,
 			"test-record": 4
 		},
-		"rows": 18
+		"rows": 28
 	},
-	"set_digest": "616641b4608cda5cce0758a107ec59418962d863654a24fefe02348cee36c13f"
+	"set_digest": "e0a3b49ff508739861997d1e47233b71831d5599c1c54e067b0b69238462e396"
 }

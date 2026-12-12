@@ -441,7 +441,7 @@ while read -r label uuid shell daemon; do
   echo "$label.rec_zmx=$(state "$Z/$uuid.zmx")"
   echo "$label.rec_owner=$(state "$Z/$uuid.owner")"
   echo "$label.rec_tty=$(state "$Z/$uuid.tty")"
-  echo "$label.zmx_copy=$(basename "$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
+  echo "$label.zmx_copy=$(basename -- "$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
   echo "$label.owner_id=$(sed -n 1p "$Z/$uuid.owner" 2> /dev/null | grep -x '${DOMAIN}' || echo none)"
   echo "$label.owner_path=$(sed -n 2p "$Z/$uuid.owner" 2> /dev/null | grep -x '${APP_PATH}' || echo none)"
   echo "$label.owner_pid=$(sed -n 3p "$Z/$uuid.owner" 2> /dev/null | grep -Ex '[0-9]+' || echo none)"
@@ -487,7 +487,7 @@ echo "fault_state=$([ -e "$Z/$uuid.zmx" ] && echo present || echo absent)"`,
 echo "fault_state=$([ -r "$Z/$uuid.zmx" ] && echo readable || echo unreadable)"`,
 	"malformed-record": `printf 'not a client path\\n' > "$Z/$uuid.zmx"
 echo "fault_state=$(head -1 "$Z/$uuid.zmx" | grep -q '^/' && echo path || echo malformed)"`,
-	"stale-socket": `case "$(basename "$(ps -o comm= -p "$daemon")")" in zmx|zmx-????????????????) ;; *) exit 1 ;; esac
+	"stale-socket": `case "$(basename -- "$(ps -o comm= -p "$daemon")")" in zmx|zmx-????????????????) ;; *) exit 1 ;; esac
 test "$(ps -o ppid= -p "$shell" | tr -d ' ')" = "$daemon"
 kill -KILL "$daemon"
 i=0
@@ -545,7 +545,7 @@ ${lineOf(label)}
 ${IN_PLACE}
 Z="$HOME/${ZMX_STATE}"
 B=$(head -1 "$Z/$uuid.zmx" 2> /dev/null || true)
-echo "history_client=$(basename "$B" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
+echo "history_client=$(basename -- "$B" | grep -Ex 'zmx-[0-9a-f]{16}' || echo none)"
 F="${SE_DIR}/history-${tag}-${label}.txt"
 if [ -x "$B" ] && [ -S "$Z/$uuid" ] && kill -0 "$daemon" 2> /dev/null; then
   { rc=0; env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV or exit 127' "$B" history "$uuid" 2> /dev/null < /dev/null || rc=$?; echo "$rc" > "$F.exit"; } | cat > "$F"

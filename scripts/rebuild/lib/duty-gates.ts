@@ -65,7 +65,7 @@ export function onMove(target: Target, file: string): string {
 	if (target === "vendor")
 		return "Nothing: both pipelines read the same vendored path.";
 	if (target === "engine")
-		return "Nothing in Phase 3: the engine still builds from the mirror; repoint or retire it when Phase 4 links the pinned library.";
+		return "Nothing in Phase 3: the engine still builds from the mirror; repoint or retire it when a direct backend links the pinned library.";
 	if (target === "product")
 		return "Repoint the path to the tracked host's product and keep the predicate and its failure.";
 	if (target === "overlay-source")

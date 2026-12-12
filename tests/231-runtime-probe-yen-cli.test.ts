@@ -3,7 +3,19 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 
+const repoRoot = join(import.meta.dir, "..");
+
 describe("runtime capture fixture probe", () => {
+	test("yen web status treats the signed verify copy as a running YEN app", () => {
+		const web = readFileSync(
+			join(repoRoot, "yen-cli/commands/core/web"),
+			"utf8",
+		);
+		expect(web).toContain("pgrep -x yenverify");
+		expect(web).toContain("/YENVerify.app/Contents/MacOS/yenverify");
+		expect(web).toContain("*/YENVerify.app/Contents/Resources)");
+	});
+
 	test("the probe shell records $YEN_BIN_DIR/yen version", () => {
 		const fixture = makeFixture();
 		try {
@@ -44,6 +56,11 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain("yen_web_back_split_closed_exit=");
 			expect(zshrc).toContain("yen_web_close_automatic_exit=");
 			expect(zshrc).toContain("pane cwd");
+			expect(zshrc).toContain("_p1_link_lines");
+			expect(zshrc).toContain("link-lines-printed");
+			expect(zshrc).toContain("link-term-size.txt");
+			expect(zshrc).toContain("https://yen.chat/");
+			expect(zshrc).toContain("mailto:terminal-link-fixture@yen.chat");
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

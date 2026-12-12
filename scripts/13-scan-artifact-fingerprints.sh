@@ -8,6 +8,10 @@
 # - build path leakage (.zig-global-cache)
 # - ReleaseLocal build markers
 # - locale catalog string branding residues (.mo payloads)
+# - in YEN's own executables, also in their symbol tables: a home folder or
+#   build root path and each token above (scripts/lib/build-paths.sh)
+# - each token above in every other file of the app, except where
+#   scripts/release/text-allowances.json names the exact text
 #
 # Usage:
 #   ./scripts/13-scan-artifact-fingerprints.sh
@@ -23,9 +27,12 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib/gate-receipt.sh"
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
 source "$REPO_ROOT/scripts/lib/upstream.sh"
+source "$REPO_ROOT/scripts/lib/build-paths.sh"
 
 DEFAULT_APP_PATH="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
 DEFAULT_ALLOWLIST="$REPO_ROOT/scripts/lib/fingerprint-allowlist.txt"
+TEXT_SCAN_TOOL="$REPO_ROOT/scripts/release/scan-text.py"
+TEXT_ALLOWANCES="$REPO_ROOT/scripts/release/text-allowances.json"
 DEFAULT_DMG_PATH=""
 
 VERSION_JSON="$REPO_ROOT/public/stable/version.json"
@@ -48,6 +55,10 @@ GATE_MODE="enforce"
 # read as a clean result — reproduced: a bundle containing one text file
 # returned `RESULT total=0 ... mode=enforce` with exit 0.
 SCANNED_PAYLOADS=0
+# YEN's own executables whose symbol table was searched.
+SYMBOL_TABLES=0
+# Files the text scan read: each file of the app that no other scan reads.
+TEXT_FILES=0
 APP_TARGET_SET=0
 DMG_TARGET_SET=0
 SCAN_CODESIG=1
@@ -166,6 +177,8 @@ PATTERN_REGEX=(
 FINDINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/yen-fingerprint-findings.XXXXXX")"
 FILTERED_FILE="$(mktemp "${TMPDIR:-/tmp}/yen-fingerprint-filtered.XXXXXX")"
 ALLOWED_FILE="$(mktemp "${TMPDIR:-/tmp}/yen-fingerprint-allowed.XXXXXX")"
+# The files of one app that the other scans read, each path ended by a NUL.
+OTHER_SCANS_FILE="$(mktemp "${TMPDIR:-/tmp}/yen-fingerprint-read.XXXXXX")"
 DMG_MOUNT_PATH=""
 FINGERPRINT_WORKER_DIR=""
 
@@ -180,7 +193,7 @@ esac
 
 cleanup() {
     [ -n "$FINGERPRINT_WORKER_DIR" ] && [ -d "$FINGERPRINT_WORKER_DIR" ] && rm -rf "$FINGERPRINT_WORKER_DIR"
-    rm -f "$FINDINGS_FILE" "$FILTERED_FILE" "$ALLOWED_FILE"
+    rm -f "$FINDINGS_FILE" "$FILTERED_FILE" "$ALLOWED_FILE" "$OTHER_SCANS_FILE"
     if [ -n "$DMG_MOUNT_PATH" ] && [ -d "$DMG_MOUNT_PATH" ]; then
         hdiutil detach "$DMG_MOUNT_PATH" -force >/dev/null 2>&1 || true
     fi
@@ -376,6 +389,7 @@ scan_binary_tokens() {
     n=$(tr -cd '\0' < "$payload_list" | wc -c | tr -d ' ')
     SCANNED_PAYLOADS=$((SCANNED_PAYLOADS + n))
 
+    cat "$payload_list" >> "$OTHER_SCANS_FILE"
     parallel_strings_scan "$app_root" "$scope" "binary" < "$payload_list"
     rm -f "$payload_list"
 }
@@ -398,20 +412,78 @@ scan_locale_tokens() {
         return 0
     fi
     SCANNED_PAYLOADS=$((SCANNED_PAYLOADS + locale_count))
+    find "$locale_root" -type f -name '*.mo' -print0 >> "$OTHER_SCANS_FILE"
     parallel_strings_scan "$app_root" "$scope" "locale" \
         < <(find "$locale_root" -type f -name "*.mo" -print0)
+}
+
+# `strings -a` reads the sections of a Mach-O file and not its symbol table,
+# where a debug map keeps the build machine's paths. Read both for the files
+# YEN links itself. A finding names the file and a count, never the path.
+scan_own_executables() {
+    local app_root="$1" scope="$2" findings category rel detail idx=0 total unread
+    local patterns=()
+
+    while [ "$idx" -lt "${#PATTERN_NAMES[@]}" ]; do
+        patterns+=("${PATTERN_NAMES[$idx]}" "${PATTERN_REGEX[$idx]}")
+        idx=$((idx + 1))
+    done
+    if ! total=$(own_executables | wc -l | tr -d ' ') ||
+        ! findings=$(own_executable_findings "$app_root" "$REPO_ROOT" "${patterns[@]}"); then
+        add_finding "symbols:scan_error" "$scope" "YEN's own executables could not be scanned"
+        return 0
+    fi
+    while IFS='|' read -r category rel detail; do
+        [ -n "$category" ] || continue
+        add_finding "$category" "$scope:$rel" "$detail"
+    done <<< "$findings"
+    unread=$(awk -F'|' '$1 ~ /^symbols:(missing|unreadable)$/ && !seen[$2]++ { n++ } END { print n + 0 }' <<< "$findings")
+    SYMBOL_TABLES=$((SYMBOL_TABLES + total - unread))
+}
+
+# Read every file that no scan above reads, whatever its type, so no file of
+# the app is left out. The files of OTHER_SCANS_FILE have their own rules.
+scan_text_tokens() {
+    local app_root="$1" scope="$2" findings category place sample idx=0 count=""
+    local patterns=()
+
+    while [ "$idx" -lt "${#PATTERN_NAMES[@]}" ]; do
+        patterns+=("${PATTERN_NAMES[$idx]}" "${PATTERN_REGEX[$idx]}")
+        idx=$((idx + 1))
+    done
+    if ! findings=$(python3 -I "$TEXT_SCAN_TOOL" "$app_root" "$REPO_ROOT" "$TEXT_ALLOWANCES" \
+        "$OTHER_SCANS_FILE" "${patterns[@]}"); then
+        add_finding "text:scan_error" "$scope" "the text files could not be scanned"
+        return 0
+    fi
+    while IFS=$'\t' read -r category place sample; do
+        if [ "$category" = "END" ]; then
+            count="$place"
+        else
+            add_finding "$category" "$scope:$place" "$sample"
+        fi
+    done <<< "$findings"
+    case "$count" in
+        ""|*[!0-9]*) add_finding "text:scan_error" "$scope" "the text scan did not reach its end" ;;
+        0) add_finding "text:missing" "$scope" "no text file to scan" ;;
+        *) TEXT_FILES=$((TEXT_FILES + count)) ;;
+    esac
 }
 
 scan_app() {
     local app_root="$1"
     local scope="$2"
 
+    # The code-signature list has its own scan, which --skip-codesig turns off.
+    printf '%s\0' "$app_root/Contents/_CodeSignature/CodeResources" > "$OTHER_SCANS_FILE"
     scan_path_tokens "$app_root" "$scope"
     if [ "$SCAN_CODESIG" -eq 1 ]; then
         scan_codesign_tokens "$app_root" "$scope"
     fi
     scan_binary_tokens "$app_root" "$scope"
+    scan_own_executables "$app_root" "$scope"
     scan_locale_tokens "$app_root" "$scope"
+    scan_text_tokens "$app_root" "$scope"
 }
 
 scan_dmg() {
@@ -526,7 +598,7 @@ if [ "$SCANNED_PAYLOADS" -eq 0 ]; then
     gate_end 0
 fi
 
-gate_unit_ran payload-scan "scanned=$SCANNED_PAYLOADS findings=$TOTAL_FINDINGS"
+gate_unit_ran payload-scan "scanned=$SCANNED_PAYLOADS symbol_tables=$SYMBOL_TABLES text_files=$TEXT_FILES findings=$TOTAL_FINDINGS"
 gate_unit_ran allowlist-filter "allowlisted=$ALLOWED_FINDINGS remaining=$REMAINING_FINDINGS mode=$GATE_MODE"
 
 if [ "$REMAINING_FINDINGS" -gt 0 ] && [ "$GATE_MODE" = "enforce" ]; then

@@ -1,0 +1,8 @@
+            // OSC8 terminal browser link routing
+            if action.kind == .osc8 {
+                if let url = URL(string: action.url),
+                   TerminalBrowserLinkRouter.open(url) {
+                    return true
+                }
+                return openUntrustedURL(action.url)
+            }

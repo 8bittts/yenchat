@@ -19,11 +19,13 @@ import {
 	LAUNCHES,
 	type LaunchResult,
 	launchOutcome,
+	normalizePath,
 	outsideOf,
 	planSha256,
 	prepareLaunchScript,
 } from "../scripts/rebuild/lib/guest-cli";
 import {
+	bundledThemeNames,
 	type Cause,
 	CLI_CAUSES,
 	CLI_RECORD,
@@ -40,9 +42,12 @@ import {
 	type StaticEntry,
 	staticFindings,
 	staticTable,
+	themeList,
 } from "../scripts/rebuild/lib/guest-cli-check";
 import type { StateSnapshot } from "../scripts/rebuild/lib/guest-survival";
-import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
+import { SIGNED_RECEIPT } from "../scripts/rebuild/lib/signed-candidate";
+import { copyPins } from "./fixtures/candidate-pair";
+import { standIn } from "./fixtures/signed-copy";
 
 type RunStep = { name: string; markers: Record<string, string> };
 
@@ -52,7 +57,8 @@ type RunStep = { name: string; markers: Record<string, string> };
 // with a fixture that breaks the one fact it guards.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = readPins(ROOT);
+const pins = copyPins(ROOT);
+const RECEIPT = canonicalJson(standIn(ROOT));
 const temp = mkdtempSync(join(tmpdir(), "yen-240-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -168,10 +174,10 @@ function record(first: App = "release"): CliRecord {
 				codesign: "verified",
 				commit: pins.candidate.commit,
 				executable_sha256: pins.candidate.executable_sha256,
-				gatekeeper: "rejected",
+				gatekeeper: "accepted",
 				manifest_sha256: pins.candidate.manifest_sha256,
 				quarantine: 0,
-				signature: "adhoc",
+				signature: "other",
 				tar_sha256: pins.candidate.tar_sha256,
 			},
 		},
@@ -224,6 +230,7 @@ function tree(
 		mkdirSync(dirname(join(root, f)), { recursive: true });
 		cpSync(join(ROOT, f), join(root, f));
 	}
+	writeFileSync(join(root, SIGNED_RECEIPT), RECEIPT);
 	for (const f of fixtureFolderFiles()) {
 		const p = join(root, FIXTURE_FOLDER, f.path);
 		mkdirSync(dirname(p), { recursive: true });
@@ -649,23 +656,66 @@ describe("each fact the two apps are compared by is a difference of its own", ()
 	});
 });
 
-describe("a difference that follows the run order needs a run in each order", () => {
+describe("the detect file can stay after a launch of either app", () => {
 	const DETECT = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
-	/** A record in which `app`'s valid launch left `files` outside the snapshot roots. */
-	const left = (first: App, app: App, files: string[]): CliRecord => {
+	const RANDOM = "DARWIN/T/yen-ide-detect-<n>-1.<r>";
+	const LEFT = CLI_CAUSES.filter((c) => c.id === "detect-file-left");
+	/** A record in which the valid launch of each app left these files outside the snapshot roots. */
+	const left = (
+		first: App,
+		files: Partial<Record<App, string[]>>,
+	): CliRecord => {
 		const r = record(first);
 		const e = r.launches.valid as Record<App, { result: LaunchResult }>;
-		e[app].result = launch({ outside: files });
-		r.differences = differencesOf(r, () => null, CLI_CAUSES);
+		for (const app of APPS)
+			e[app].result = launch({ outside: files[app] ?? [] });
+		r.differences = differencesOf(r, () => null, LEFT);
 		return r;
 	};
 	const judge = (forward: CliRecord, reverse: CliRecord | null) =>
-		findings(forward, CLI_CAUSES, [], reverse);
-	const forward = () => left("release", "release", [DETECT]);
-	const reversed = () => left("candidate", "candidate", [DETECT]);
+		findings(forward, LEFT, [], reverse);
+	const forward = () => left("release", { release: [DETECT] });
+	const reversed = () => left("candidate", { candidate: [RANDOM] });
+	const UNNAMED = "launch:valid/outside: a difference with no named cause";
 
-	test("the detect file on the first app of each run stands", () => {
+	test("on the app that ran first, on the one that ran second, and on both", () => {
 		expect(judge(forward(), reversed())).toEqual([]);
+		expect(
+			judge(
+				left("release", { candidate: [RANDOM] }),
+				left("candidate", { release: [DETECT] }),
+			),
+		).toEqual([]);
+		const both = { candidate: [RANDOM], release: [DETECT] };
+		expect(judge(left("release", both), left("candidate", both))).toEqual([]);
+	});
+	test("but not when only one of the apps ever leaves it", () => {
+		expect(judge(forward(), record("candidate"))).toEqual([
+			"cause detect-file-left: no run shows it on the candidate",
+		]);
+		expect(judge(record("release"), reversed())).toEqual([
+			"cause detect-file-left: no run shows it on the release",
+		]);
+	});
+	test("the candidate under 1.313's file name, or 1.313 under the candidate's", () => {
+		expect(
+			judge(forward(), left("candidate", { candidate: [DETECT] })),
+		).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+		expect(judge(left("release", { release: [RANDOM] }), reversed())).toContain(
+			`${CLI_RECORD}: ${UNNAMED}`,
+		);
+	});
+	test("a random name becomes general, and a run of X that nothing filled does not", () => {
+		for (const part of ["aB3dE6gH", "a1234567", "012345678901234"])
+			expect(normalizePath(`DARWIN/T/yen-ide-detect-1755-1.${part}`)).toBe(
+				RANDOM,
+			);
+		expect(normalizePath("DARWIN/T/yen-ide-detect-1755-1.XXXXXX.env")).toBe(
+			DETECT,
+		);
+		expect(normalizePath("DARWIN/T/yen-ide-detect-1755-1.XXXXXXXX")).toBe(
+			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXXXX",
+		);
 	});
 	test("no reversed record", () => {
 		expect(judge(forward(), null)).toContain(
@@ -684,20 +734,20 @@ describe("a difference that follows the run order needs a run in each order", ()
 			`${CLI_RECORD}: the run did not put the release first`,
 		);
 	});
-	test("the detect file on the app that ran second", () => {
-		expect(judge(forward(), left("candidate", "release", [DETECT]))).toContain(
-			`${CLI_REVERSE}: launch:valid/outside: a difference with no named cause`,
-		);
-	});
 	test("another file beside the detect file", () => {
-		expect(
-			judge(
-				left("release", "release", [DETECT, "HOME/.cache/yen/new"]),
-				reversed(),
-			),
-		).toContain(
-			`${CLI_RECORD}: launch:valid/outside: a difference with no named cause`,
-		);
+		for (const other of APPS)
+			expect(
+				judge(
+					left("release", {
+						release: [DETECT],
+						[other]: [
+							...(other === "release" ? [DETECT] : []),
+							"HOME/.cache/yen/new",
+						],
+					}),
+					reversed(),
+				),
+			).toContain(`${CLI_RECORD}: ${UNNAMED}`);
 	});
 	for (const app of APPS)
 		test(`a file the ${app} wrote that the stated difference leaves out`, () => {
@@ -708,14 +758,9 @@ describe("a difference that follows the run order needs a run in each order", ()
 				`${CLI_RECORD}: launch:valid/outside: the stated values are not the facts'`,
 			);
 		});
-	test("the detect file on the second app of the first run", () => {
-		expect(judge(left("release", "candidate", [DETECT]), reversed())).toContain(
-			`${CLI_RECORD}: launch:valid/outside: a difference with no named cause`,
-		);
-	});
-	test("the cause names nothing beside a file only the second app wrote, in another field or outside a launch", () => {
-		const explains = (over: Partial<Difference>, first: App | null) =>
-			CLI_CAUSES[0]?.explains(
+	test("in no other field and outside no launch", () => {
+		const explains = (over: Partial<Difference>) =>
+			LEFT[0]?.explains(
 				{
 					subject: "launch:valid",
 					field: "outside",
@@ -724,20 +769,180 @@ describe("a difference that follows the run order needs a run in each order", ()
 					cause: null,
 					...over,
 				},
-				first,
+				"release",
 			);
-		expect(explains({}, "release")).toBe(true);
-		expect(explains({ candidate: "HOME/.cache/yen/new" }, "release")).toBe(
-			false,
-		);
-		expect(explains({ field: "state_files_after" }, "release")).toBe(false);
-		expect(explains({ subject: "home-files" }, "release")).toBe(false);
-		expect(explains({ release: "", candidate: DETECT }, null)).toBe(false);
+		expect(explains({})).toBe(true);
+		expect(explains({ field: "state_files_after" })).toBe(false);
+		expect(explains({ subject: "home-files" })).toBe(false);
 	});
-	test("the detect file in one order only", () => {
-		expect(judge(forward(), record("candidate"))).toEqual([
-			`${CLI_REVERSE}: cause detect-file-first-app follows the run order, and this run does not show it`,
+});
+
+describe("the first launch in a clone saves no window position", () => {
+	const ORDER = CLI_CAUSES.filter((c) => c.order);
+	const KEY = "NSWindowLastPosition";
+	/** A record in which `app` has no saved position after the launch `id`. */
+	const without = (
+		first: App,
+		app: App | null,
+		id = "none",
+		extra: string[] = [],
+	): CliRecord => {
+		const r = record(first);
+		const e = r.launches[id] as Record<App, { after: StateSnapshot }>;
+		for (const a of APPS)
+			e[a].after = {
+				...e[a].after,
+				pref_keys: [
+					...e[a].after.pref_keys,
+					...(a === app ? extra : [KEY]).map((key) => ({
+						key,
+						value_sha256: D(4),
+					})),
+				],
+			};
+		r.differences = differencesOf(r, () => null, ORDER);
+		return r;
+	};
+	const judge = (f: CliRecord, r: CliRecord) => findings(f, ORDER, [], r);
+	const forward = () => without("release", "release");
+	const reversed = () => without("candidate", "candidate");
+
+	test("of whichever app ran first", () => {
+		expect(judge(forward(), reversed())).toEqual([]);
+	});
+	test("but not of the app that ran second", () => {
+		expect(judge(without("release", "candidate"), reversed())).toContain(
+			`${CLI_RECORD}: launch:none/pref_keys_after: a difference with no named cause`,
+		);
+	});
+	test("and not in one order only", () => {
+		expect(judge(forward(), without("candidate", null))).toEqual([
+			`${CLI_REVERSE}: cause first-launch-position follows the run order, and this run does not show it`,
 		]);
+	});
+	test("and in no later launch", () => {
+		expect(judge(without("release", "release", "valid"), reversed())).toContain(
+			`${CLI_RECORD}: launch:valid/pref_keys_after: a difference with no named cause`,
+		);
+	});
+	test("and with no other key beside it", () => {
+		expect(
+			judge(without("release", "release", "none", ["Other"]), reversed()),
+		).toContain(
+			`${CLI_RECORD}: launch:none/pref_keys_after: a difference with no named cause`,
+		);
+	});
+});
+
+describe("the engine themes are the cause of exactly the facts they change", () => {
+	const names = bundledThemeNames(ROOT);
+	const digest = (text: string) =>
+		createHash("sha256").update(text).digest("hex");
+	const config = (theme: string) =>
+		digest(`theme = ${theme}\nfont-size = 13\n`);
+	const causesOf = (
+		at: string,
+		release: string,
+		candidate: string,
+		lines: Partial<Difference> = {},
+	) => {
+		const cut = at.lastIndexOf("/");
+		const d: Difference = {
+			subject: at.slice(0, cut),
+			field: at.slice(cut + 1),
+			release,
+			candidate,
+			cause: null,
+			...lines,
+		};
+		return CLI_CAUSES.filter((c) => c.explains(d, "release")).map((c) => c.id);
+	};
+
+	test("1.313 lists its 20 themes, by the digests its committed run gave", () => {
+		// From the run of 1.313 in the guest, so the list's form and order are the engine's.
+		expect(names.release).toHaveLength(20);
+		expect(digest(themeList(names.release, false))).toBe(
+			"f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509",
+		);
+		expect(digest(themeList(names.release, true))).toBe(
+			"0ae84e00d09a4ad4887dc039aaf3c8d4432f1d5f575c7b498af9ee017720ee19",
+		);
+		expect(names.candidate).toHaveLength(1246);
+	});
+
+	test("the list of every bundled theme, and no other list", () => {
+		for (const [at, path] of [
+			["command:app-list-themes/stdout", false],
+			["command:app-list-themes-path/stdout", true],
+		] as const) {
+			const list = (n: string[]) => digest(themeList(n, path));
+			const release = list(names.release);
+			expect(causesOf(at, release, list(names.candidate))).toEqual([
+				"engine-themes",
+			]);
+			expect(causesOf(at, release, list(names.candidate.slice(1)))).toEqual([]);
+			expect(causesOf(at, list([]), list(names.candidate))).toEqual([]);
+		}
+	});
+
+	test("a Ghostty theme that 1.313 reports as missing", () => {
+		const at = "fixture:ghostty-theme:validate";
+		// The text 1.313 printed for this theme in its committed run.
+		const missing =
+			"a44df3ea55aabeb737e0b71d6589e1d339713edd25b19f6a7549d20491b975f0";
+		expect(causesOf(`${at}/exit`, "1", "0")).toEqual(["engine-themes"]);
+		expect(causesOf(`${at}/exit`, "0", "1")).toEqual([]);
+		expect(causesOf(`${at}/stdout`, missing, digest(""))).toEqual([
+			"engine-themes",
+		]);
+		expect(causesOf(`${at}/stdout`, missing, digest("x"))).toEqual([]);
+		expect(causesOf("fixture:missing-theme:validate/exit", "1", "0")).toEqual(
+			[],
+		);
+	});
+
+	test("its colors in the shown config, and no other line", () => {
+		const at = "fixture:ghostty-theme:show/stdout";
+		const colors = ["background = #040404", "palette = 0=#040404"];
+		const shown = (release_only: string[], candidate_only: string[]) =>
+			causesOf(at, D(1), D(2), { release_only, candidate_only });
+		expect(shown([], colors)).toEqual(["engine-themes"]);
+		expect(shown([], [])).toEqual([]);
+		expect(shown([], [...colors, "font-size = 14"])).toEqual([]);
+		expect(shown(["font-size = 13"], colors)).toEqual([]);
+		expect(causesOf(at, D(1), D(2))).toEqual([]);
+	});
+
+	test("the config each app leaves after a launch", () => {
+		const own = "launch:ghostty-theme/config_after";
+		expect(causesOf(own, config("YEN"), config("Adventure"))).toEqual([
+			"engine-themes",
+		]);
+		expect(causesOf(own, config("YEN"), config("Zenburn"))).toEqual([]);
+		const renamed = "launch:renamed-theme/config_after";
+		const shipped = config("YEN Default Style Dark");
+		expect(causesOf(renamed, config("YEN"), shipped)).toEqual([
+			"renamed-theme",
+		]);
+		expect(
+			causesOf(renamed, config("YEN"), config("Ghostty Default Style Dark")),
+		).toEqual([]);
+		expect(causesOf(renamed, shipped, config("YEN"))).toEqual([]);
+		expect(
+			causesOf("launch:missing-theme/config_after", config("YEN"), shipped),
+		).toEqual([]);
+	});
+
+	test("the fixtures hold the configs the causes name, and the missing theme is in neither bundle", () => {
+		const text = (id: string) =>
+			CONFIG_FIXTURES.find((f) => f.id === id)?.files[0]?.text ?? "";
+		expect(digest(text("ghostty-theme"))).toBe(config("Adventure"));
+		expect(digest(text("renamed-theme"))).toBe(
+			config("Ghostty Default Style Dark"),
+		);
+		const missing = /^theme = (.+)$/m.exec(text("missing-theme"))?.[1];
+		expect(missing).toBeDefined();
+		expect(names.candidate).not.toContain(missing);
 	});
 });
 
@@ -924,9 +1129,17 @@ describe("the static part judges every box file once", () => {
 		cause: null,
 		...over,
 	});
-	test("the committed manifests: the bundled CLI, shell integration, terminfo and scripting definition are equal", () => {
+	test("the committed manifests: the bundled CLI, terminfo and scripting definition are equal, and the shell integration but for the detect file", () => {
 		const t = staticTable(ROOT);
-		for (const g of ["shell-integration", "terminfo", "scripting"] as const) {
+		expect(
+			t
+				.filter((e) => e.group === "shell-integration" && e.result !== "equal")
+				.map((e) => [e.path.split("/").at(-1), e.result, e.cause]),
+		).toEqual([
+			["yen.bash", "differs", "detect-file-private"],
+			["yen-integration", "differs", "detect-file-private"],
+		]);
+		for (const g of ["terminfo", "scripting"] as const) {
 			const of = t.filter((e) => e.group === g);
 			expect(of.length).toBeGreaterThan(0);
 			expect(of.every((e) => e.result === "equal")).toBe(true);

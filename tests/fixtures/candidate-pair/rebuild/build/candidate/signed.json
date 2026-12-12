@@ -1,0 +1,400 @@
+{
+	"archive": {
+		"manifest_sha256": "efa66da27c00edc21c002cef5f1d5fa8a49dc962586684fb4f42fe07d8319ce9",
+		"tar_sha256": "562ddb1427d37ef5e0d1536e1bd28357e518922bc57c154fde559397a7727b8a"
+	},
+	"changed": [
+		{
+			"kind": "macho",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"sha256": "5497736df1d2fccf371d31272e49052c20e1c41343e97986bf52d3a9659d7869",
+			"size": 7,
+			"unsigned_masked_sha256": "a73263ce6720a2271fd25f1bac7c87677590a3861fc0b105edbcb7b0ea7368f5"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+			"sha256": "d5c1b51230dfaecd6b29b62ebefcc65b3064389115d9b17d5fcc8524efb944ed",
+			"size": 7,
+			"unsigned_masked_sha256": "e4443f38c0b04f7164098767dc0ae5b688c53b14e30163dc5ba4fe4668fedf0d"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+			"sha256": "e9050de9b6ab07063d19f23b813fcc1a80f3bd7ce8f3792dc36d603b670c5246",
+			"size": 7,
+			"unsigned_masked_sha256": "bbf8ff9ac3854102f2a1c54c167fa0b8c32bd53ecd2b061ed2ea8566889203b7"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+			"sha256": "bb1fda707c28b3db28958f3de6d8dcc7e5566f8442ab24dd719820a7d1b12bef",
+			"size": 7,
+			"unsigned_masked_sha256": "187469a2ec0903e1a1dbbc1c5c767cfc7d4ceceb5b000e99018dfac7b37b1d27"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+			"sha256": "415ffb2382b47368ddaa58770aaf9869a70cca602a2f25bd07378992177162dd",
+			"size": 7,
+			"unsigned_masked_sha256": "b7063e673dcaf6879db5998a2d90368d609b520f6004206d68898a6471333381"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/MacOS/yen",
+			"sha256": "233b98c0ce31c49063627987c724f0eaba0ffefebd53d0ad9d42cf734c1c3d92",
+			"size": 7,
+			"unsigned_masked_sha256": "455a710dd70b1a8aa4c88489448657f95f2f9d7212e63cdcb657f5c110e2aa38"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+			"sha256": "76768ee007f5245d29fd856239a985f7c5ba0a7b26465bb8352a442d6b0b4e8d",
+			"size": 7,
+			"unsigned_masked_sha256": "bac9c3658f7aa2a45dd2b9fbd8f6a4226747f6cd6a4a3792521d7525b854a157"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/btop",
+			"sha256": "86e9a5bb28c5877dbe9a1c03ebd8caf9ab9fa4934d992d8faccc99d882201553",
+			"size": 7,
+			"unsigned_masked_sha256": "da9e693e2bfa5f9f4d48f30262d37e44ae8e08282576a67631e582ed6ff4f748"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/fastfetch",
+			"sha256": "80d589c33d9d46362e2fee26e3d4650cd5ccb3ac12c85a8b0b4872a2f4ffd3bc",
+			"size": 7,
+			"unsigned_masked_sha256": "4fd56aca63f11426d952f913803526e48fff9350e481b08c6b6729a5a32086ff"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/fd",
+			"sha256": "75decfcc7b227bff0ae75d717fd99e2742a692324abb444d6abb39c4a91d343f",
+			"size": 7,
+			"unsigned_masked_sha256": "053da581b6b6e639027164250fb0f7914b782d8c426dcebff678a6ebfde3d50d"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/lazygit",
+			"sha256": "7a7c645ea4b8228b39fe78d2f7e7cef9e9e249aed750acedc471880fee3931ee",
+			"size": 7,
+			"unsigned_masked_sha256": "7c42e061a3dd05e951ef11831e9dd102b92716c61bc10de543c8d3e1d78fe157"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/rg",
+			"sha256": "ad870448665d26ee83069d37100c74fe6dbffc3fdafbf491b81811233f5376fe",
+			"size": 7,
+			"unsigned_masked_sha256": "02f653942f2a253ab77f9c0c31f2a6977ed2b56ac4c455cf3b5c672440035745"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/ya",
+			"sha256": "15bf064ecc1c3d2c80d8578ac48e29b993eb8b672e8023a5af93be8743897b87",
+			"size": 7,
+			"unsigned_masked_sha256": "37037c96eb9b0cb2fe910567b1316d92bb1765cda300a4b8f6788f7733e3f2f8"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/yazi",
+			"sha256": "4bcc4c5f763c7a08acec102bcee84a58087cbd1e717a74e13e64bbe76fdb4189",
+			"size": 7,
+			"unsigned_masked_sha256": "884610a5e31bad763af9e08a77e499ceaeacf687f7ba47c83b9c4bb1654e8010"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/yen-pdfthumb",
+			"sha256": "bf527b35cb3df50ae6e0e87ba2bc1a4b2b318d58d7c7137cb15befd19677c7ed",
+			"size": 7,
+			"unsigned_masked_sha256": "e752fdf225be7c1ed1ce791890d59e0b81af4700212a8363beecd43dc3e6a6c8"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/yen-svgthumb",
+			"sha256": "0d4095684b5c816319ef8d98715ffb067cbe2363ec2754f8ebedd4050614e3b9",
+			"size": 7,
+			"unsigned_masked_sha256": "95969e6f68311ff3bac9e9102e1d9499f65eeea5ca9b646f2594668de4d37f42"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/yen-vidthumb",
+			"sha256": "f0e85eee3cf204dc0da72bcc87d7fe3245c8854d8648b8f181f33a33e5ebaca8",
+			"size": 7,
+			"unsigned_masked_sha256": "1714848a59afa351d843c71bf75a334fd61a15f9cc831f3939a8a2aa5044efbf"
+		},
+		{
+			"kind": "macho",
+			"path": "Contents/Resources/bin/zmx",
+			"sha256": "a1f86d5d582b0c2d34aad90da56fa9cfbb4e03cf625d2b55b0979c0aa37d324f",
+			"size": 7,
+			"unsigned_masked_sha256": "69dab1d9264a11a2c2d5b516e9f7b269b481d799a29899075f274266aa9307db"
+		},
+		{
+			"kind": "signature",
+			"path": "Contents/_CodeSignature/CodeResources",
+			"sha256": "50b53672f1461601771f994df2a06980955b16163358ba0a239cb050eacadd14",
+			"size": 7
+		}
+	],
+	"codesign": {
+		"calls": 45,
+		"limit_seconds": 60,
+		"signatures": 18
+	},
+	"evidence": "executed",
+	"items": [
+		{
+			"entitlements": {
+				"com.apple.security.automation.apple-events": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.device.audio-input": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.personal-information.photos-library": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.personal-information.speech-recognition": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74"
+			},
+			"flags": "runtime",
+			"identifier": "com.yenchat.yen",
+			"path": "",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.Sparkle",
+			"path": "Contents/Frameworks/Sparkle.framework",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "Autoupdate",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.Sparkle.Updater",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.DownloaderService",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.InstallerLauncher",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "com.yenchat.yen-dock-tile",
+			"path": "Contents/PlugIns/DockTilePlugin.plugin",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "btop",
+			"path": "Contents/Resources/bin/btop",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "com.apple.fastfetch",
+			"path": "Contents/Resources/bin/fastfetch",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "fd",
+			"path": "Contents/Resources/bin/fd",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "lazygit",
+			"path": "Contents/Resources/bin/lazygit",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "rg",
+			"path": "Contents/Resources/bin/rg",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "ya",
+			"path": "Contents/Resources/bin/ya",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yazi",
+			"path": "Contents/Resources/bin/yazi",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-pdfthumb",
+			"path": "Contents/Resources/bin/yen-pdfthumb",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-svgthumb",
+			"path": "Contents/Resources/bin/yen-svgthumb",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-vidthumb",
+			"path": "Contents/Resources/bin/yen-vidthumb",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "zmx",
+			"path": "Contents/Resources/bin/zmx",
+			"requirement": "release",
+			"signature": "developer-id",
+			"team": "release"
+		}
+	],
+	"launch_services": {
+		"remaining": 0,
+		"unregistered": 0
+	},
+	"modes": {
+		"archive": "00c25d6301a77f95f74139a93ae1ef46d07c0cb9db87cf24798778ec9e5ac8a9",
+		"source": "00c25d6301a77f95f74139a93ae1ef46d07c0cb9db87cf24798778ec9e5ac8a9"
+	},
+	"order": [
+		"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+		"Contents/Resources/bin/btop",
+		"Contents/Resources/bin/fastfetch",
+		"Contents/Resources/bin/fd",
+		"Contents/Resources/bin/lazygit",
+		"Contents/Resources/bin/rg",
+		"Contents/Resources/bin/ya",
+		"Contents/Resources/bin/yazi",
+		"Contents/Resources/bin/yen-pdfthumb",
+		"Contents/Resources/bin/yen-svgthumb",
+		"Contents/Resources/bin/yen-vidthumb",
+		"Contents/Resources/bin/zmx",
+		"Contents/Frameworks/Sparkle.framework",
+		"Contents/PlugIns/DockTilePlugin.plugin",
+		""
+	],
+	"sandbox": {
+		"apple_tools_refused": true,
+		"network_refused": true,
+		"write_refused": true
+	},
+	"signature": {
+		"kind": "Developer ID",
+		"secure_timestamps": 0
+	},
+	"source": {
+		"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
+		"host_inputs": {
+			"files": 1216,
+			"sha256": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
+		},
+		"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
+		"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+	},
+	"strip": [
+		{
+			"after": {
+				"functions": 9,
+				"paths": 0,
+				"sha256": "522b7800ca9e9fab16376a4417b1d0cfd91d84ae8e4d64f9fa983f50bd967d1e",
+				"uuid": "U"
+			},
+			"before": {
+				"functions": 9,
+				"paths": 3,
+				"sha256": "f352e23bfe5cee4d6dcd64d4d208c56c858dbc507beecade4054c0fd688a98b7",
+				"uuid": "U"
+			},
+			"path": "Contents/MacOS/yen",
+			"unsigned_masked_sha256": "455a710dd70b1a8aa4c88489448657f95f2f9d7212e63cdcb657f5c110e2aa38"
+		},
+		{
+			"after": {
+				"functions": 9,
+				"paths": 0,
+				"sha256": "d40223669bece2602df3e8b4a6030c3276bde177a79fe16d7166576e46373760",
+				"uuid": "U"
+			},
+			"before": {
+				"functions": 9,
+				"paths": 3,
+				"sha256": "764b2a12b59667df195a502fef6226b42333e6267eeeefb91a2c9e34149fdb05",
+				"uuid": "U"
+			},
+			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+			"unsigned_masked_sha256": "bac9c3658f7aa2a45dd2b9fbd8f6a4226747f6cd6a4a3792521d7525b854a157"
+		}
+	],
+	"verified": {
+		"copied_from_image": true,
+		"hfs_image": true,
+		"unpacked": true
+	}
+}

@@ -140,8 +140,9 @@ const NOW = `perl -MTime::HiRes=time -e 'printf "%.2f", time'`;
  * The pane shell's fragment. Its precmd function runs once per shell: it
  * writes the first prompt (`<label> <pid> <epoch>`) and, while the load flag
  * exists, runs the load in the foreground. `SIGUSR1` makes the shell itself
- * take the detect step of the app's integration again with the next
- * `mktemp` name already taken (`detectProbe`).
+ * take the detect step of the app's integration again with 1.313's next
+ * `mktemp` name already taken (`detectProbe`); a build with random names asks
+ * for another name.
  */
 export function privacyRcFragment(dir = PV_DIR): string {
 	need(/^\/[A-Za-z0-9._/-]+$/.test(dir), "folder");
@@ -164,6 +165,7 @@ TRAPUSR1() {
     print -r -- "taken_name=\${taken:t}"
     print -r -- "second_name=\${_YEN_IDE_DETECT_FILE:t}"
     print -r -- "second_mode=$(/usr/bin/stat -f %04Lp "$_YEN_IDE_DETECT_FILE" 2> /dev/null)"
+    command rm -f -- "$taken"
     print -r -- "done=yes"
   } > "$out"
   return 0

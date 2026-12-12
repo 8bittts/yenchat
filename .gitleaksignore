@@ -42,3 +42,9 @@ ba31bceeca14b768e6afb68bcac1ab3a58f81fff:rebuild/tracked/bundle-snapshot.json:ge
 
 # Phase 4 exit rule: the row-name field of a stub commit, renamed to slug in a later commit; the value is a row name
 85003c531927bd1b69956eb10f92f22c7d46e04d:scripts/rebuild/lib/phase4-exit-rows.ts:generic-api-key:536
+
+# IDE metric names in a test: the value is a spelling of key-to-echo-p95-ms
+83005f3a7543f8ed92872eaaa9f72eb81ed56216:tests/263-ide-command-contracts.test.ts:generic-api-key:285
+
+# Session UUID of a disposable guest clone
+193a4c2c26af153ed9c48a9df4d1fa53efb5dbf1:rebuild/guest/sessions/se-interrupt-control.json:square-access-token:2066

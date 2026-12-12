@@ -118,7 +118,8 @@ EOF
 
     if [[ -f "${root}/pyproject.toml" || -f "${root}/requirements.txt" || -f "${root}/setup.py" ]]; then
         local py_source="pyproject.toml"
-        local py_cmd=""
+        # The row's fields are read with a tab IFS, which drops an empty field.
+        local py_cmd="python3 -m pytest -q"
         local py_runnable="no"
         local py_reason="missing-python"
         if [[ ! -f "${root}/${py_source}" ]]; then
@@ -129,7 +130,6 @@ EOF
             fi
         fi
         if command -v python3 >/dev/null 2>&1; then
-            py_cmd="python3 -m pytest -q"
             py_runnable="yes"
             py_reason=""
         elif command -v python >/dev/null 2>&1; then
@@ -1040,6 +1040,13 @@ cmd_verify_status() {
     esac
 }
 
+# Prints runner reasons when python3 cannot format the status.
+# `read` collapses an empty tab field, so the reason would move left.
+test_status_reasons_without_python() {
+    local runners="$1"
+    printf '%s\n' "${runners}" | awk -F '\t' '$9 != "" { print $9 }'
+}
+
 cmd_test_status() {
     local target=""
     local format="text"
@@ -1074,12 +1081,22 @@ cmd_test_status() {
         shift
     done
 
+    if ! command -v python3 >/dev/null 2>&1; then
+        yen_error "python3 is required to show the test status (missing-python)."
+        return 1
+    fi
+
     root=$(find_project_root "${target}")
     verify_snapshot=$(verify_snapshot_for_root "${root}")
     test_snapshot=$(test_snapshot_for_root "${root}")
     latest_snapshot=$(latest_test_failure_source_snapshot_for_root "${root}")
     debug_handoffs=$(debug_handoff_rows_from_semantic_report "${root}" "$(doctor_snapshot_value "${latest_snapshot}" "latest_semantic")")
     runners=$(verify_test_runner_rows_for_root "${root}")
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        test_status_reasons_without_python "${runners}"
+        return 0
+    fi
 
     case "${format}" in
         text|json)

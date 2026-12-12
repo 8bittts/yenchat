@@ -250,7 +250,10 @@ import re
 import sys
 
 sdef_path = pathlib.Path(sys.argv[1])
-applescript_dir = pathlib.Path(sys.argv[2])
+applescript_dirs = [pathlib.Path(sys.argv[2])]
+overlay_dir = pathlib.Path("overlays/macos/Sources/Features/AppleScript")
+if overlay_dir.is_dir():
+    applescript_dirs.append(overlay_dir)
 sdef = sdef_path.read_text()
 
 if "Ghostty" in sdef:
@@ -263,12 +266,13 @@ sdef_classes = {
 }
 
 swift_classes = set()
-for path in applescript_dir.glob("*.swift"):
-    swift_classes.update(
-        token
-        for token in re.findall(r'(?m)^\s*@objc\(([^)]+)\)', path.read_text())
-        if token.startswith("YEN")
-    )
+for applescript_dir in applescript_dirs:
+    for path in applescript_dir.glob("*.swift"):
+        swift_classes.update(
+            token
+            for token in re.findall(r'(?m)^\s*@objc\(([^)]+)\)', path.read_text())
+            if token.startswith("YEN")
+        )
 
 required_classes = {
     "YENScriptInputTextCommand",
@@ -276,6 +280,7 @@ required_classes = {
     "YENScriptMouseButtonCommand",
     "YENScriptMousePosCommand",
     "YENScriptMouseScrollCommand",
+    "YENScriptTerminalLinkClickCommand",
     "YENScriptTab",
     "YENScriptTerminal",
     "YENScriptWindow",

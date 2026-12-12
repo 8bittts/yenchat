@@ -641,4 +641,78 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         return nil
     }
 }
+
+/// Plays the file `bell-audio-path` names when a pane rings and
+/// `bell-features` holds `audio`.
+///
+/// Ghostty loads that file on the main thread. The path is the user's, so it can
+/// name a pipe, a device or a file on a volume that stopped answering, and a
+/// read of one would freeze every window. The file is read on its own queue
+/// instead, one read at a time: a bell that rings during a read plays nothing.
+@MainActor
+final class BellAudioPlayer {
+    static let shared = BellAudioPlayer()
+    /// The largest file that plays: three minutes of CD-quality sound without
+    /// compression. A bell holds its file in memory while it plays.
+    nonisolated static let maximumBytes: off_t = 32 * 1024 * 1024
+    /// The engine passes on up to ten bells a second, so a program that rings
+    /// all the time would otherwise add sounds until the first one ends.
+    static let maximumPlaying = 8
+
+    private let read: @Sendable (String) -> Data?
+    private let sound: (Data) -> NSSound?
+    private let queue = DispatchQueue(label: "com.yenchat.yen.bell-audio", qos: .userInitiated)
+    private var isReading = false
+    /// Sounds that still play; a sound nothing holds may stop early.
+    private var playing: [NSSound] = []
+
+    init(
+        read: @escaping @Sendable (String) -> Data? = { BellAudioPlayer.soundData(atPath: $0) },
+        sound: @escaping (Data) -> NSSound? = { NSSound(data: $0) }
+    ) {
+        self.read = read
+        self.sound = sound
+    }
+
+    func play(path: String, volume: Float) {
+        playing.removeAll { !$0.isPlaying }
+        guard !isReading, playing.count < Self.maximumPlaying else { return }
+        isReading = true
+        let read = self.read
+        queue.async {
+            let data = read(path)
+            Task { @MainActor in
+                self.isReading = false
+                self.start(data, volume: volume)
+            }
+        }
+    }
+
+    private func start(_ data: Data?, volume: Float) {
+        guard let data, let sound = sound(data) else { return }
+        sound.volume = Self.playbackVolume(volume)
+        if sound.play() {
+            playing.append(sound)
+        }
+    }
+
+    /// The bytes of a regular file of at most `maximumBytes`, or nil for anything else. `O_NONBLOCK` keeps
+    /// the open of a pipe from waiting for a writer, and the read ends at the
+    /// file's size, because a device has no end.
+    nonisolated static func soundData(atPath path: String) -> Data? {
+        let descriptor = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size <= maximumBytes else { return nil }
+        return try? file.read(upToCount: Int(info.st_size))
+    }
+
+    /// `bell-audio-volume` within the range `NSSound` takes; the engine passes
+    /// any number through. A value that is no number gets the option's default.
+    nonisolated static func playbackVolume(_ configured: Float) -> Float {
+        configured.isNaN ? 0.5 : min(max(configured, 0), 1)
+    }
+}
 #endif // os(macOS)

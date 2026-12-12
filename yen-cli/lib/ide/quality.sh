@@ -438,8 +438,6 @@ def files_for_candidate(workdir_value, suffixes=None, names=None):
 
 
 def append_step(steps, label, command, files, derivation):
-    if not files:
-        return
     quoted = " ".join(shlex.quote(item) for item in files)
     steps.append(
         {
@@ -460,6 +458,7 @@ def derive_changed_steps(candidate_obj):
         ]
     ).lower()
     steps = []
+    scoped = False
     workdir = candidate_obj.get("workdir") or str(root)
     js_like_suffixes = [
         ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts",
@@ -471,6 +470,7 @@ def derive_changed_steps(candidate_obj):
     zig_suffixes = [".zig", ".zig.zon", ".zon"]
 
     if "biome check" in blob and action in {"lint", "fix"}:
+        scoped = True
         command = "biome check --write" if action == "fix" or "--write" in blob else "biome check"
         append_step(
             steps,
@@ -480,6 +480,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native biome check definition",
         )
     if "biome format" in blob and action in {"format", "fix"}:
+        scoped = True
         append_step(
             steps,
             "biome-format",
@@ -488,6 +489,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native biome format definition",
         )
     if "prettier" in blob and action in {"format", "fix"}:
+        scoped = True
         append_step(
             steps,
             "prettier",
@@ -496,6 +498,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native prettier definition",
         )
     if "eslint" in blob and action in {"lint", "fix"}:
+        scoped = True
         command = "eslint --fix" if action == "fix" or "--fix" in blob else "eslint"
         append_step(
             steps,
@@ -505,6 +508,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native eslint definition",
         )
     if "ruff check" in blob and action in {"lint", "fix"}:
+        scoped = True
         command = "ruff check --fix" if action == "fix" or "--fix" in blob else "ruff check"
         append_step(
             steps,
@@ -514,6 +518,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native ruff check definition",
         )
     if "ruff format" in blob and action in {"format", "fix"}:
+        scoped = True
         append_step(
             steps,
             "ruff-format",
@@ -522,6 +527,7 @@ def derive_changed_steps(candidate_obj):
             "derived from repo-native ruff format definition",
         )
     if "gofmt" in blob and action in {"format", "fix"}:
+        scoped = True
         append_step(
             steps,
             "gofmt",
@@ -530,6 +536,7 @@ def derive_changed_steps(candidate_obj):
             "derived from gofmt-compatible definition",
         )
     if "zig fmt" in blob and action in {"format", "fix"}:
+        scoped = True
         append_step(
             steps,
             "zig-fmt",
@@ -537,6 +544,7 @@ def derive_changed_steps(candidate_obj):
             files_for_candidate(workdir, suffixes=zig_suffixes, names=["build.zig", "build.zig.zon"]),
             "derived from zig fmt-compatible definition",
         )
+    derive_changed_steps.scoped = scoped
     return steps
 
 
@@ -658,9 +666,16 @@ else:
         for execution_candidate in execution_candidates:
             derived_steps = derive_changed_steps(execution_candidate)
             if not derived_steps:
+                # The tool is known and none of the changed files are its kind.
+                # An empty step list is not a scope the plan cannot build.
+                if derive_changed_steps.scoped:
+                    continue
                 scope_supported = False
                 break
             for step in derived_steps:
+                # A step without files would run on the whole workspace.
+                if not step.get("eligibleFiles"):
+                    continue
                 append_preview_command(
                     steps,
                     execution_candidate,

@@ -69,6 +69,11 @@ const NATIVE = "rebuild/native-tests.json";
 const FAST = ["lanes", 0];
 const PANE_FINDING = ["measurements", "finding_reset_osc133_resize"];
 const PROBES = "rebuild/guest/probes";
+const AUTOMATION = "rebuild/guest/automation";
+const ZSH_INTEGRATION =
+	"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh";
+const BASH_INTEGRATION =
+	"yen-terminal/customizations/shell-integration/bash/yen-integration.bash";
 /** The CLI files of the first-prompt fix that the fixed guest probes ran. */
 const FIXED_COMMON_SHA256 =
 	"fc8341d039141d70a37d6e6135c3f78db0411b3cdeeb9a0784c54a41f4881143";
@@ -85,7 +90,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.icon-cache-key-removed",
 		links: ["UPF-pref.custom-icon-v1"],
 		notes:
-			"The repeated NSWorkspace.setIcon on the bundle is read from source, not observed; whether it changes the signed bundle's seal is unverified.",
+			"The cache key is now CustomYENIconApplied, which the plug-in does not delete. The repeated setIcon is read from the 1.313 source, not observed. No build with the new key has run.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -101,6 +106,13 @@ export const DEFECTS: Row[] = [
 				path: `${OVERLAY}/App/AppDelegate.swift`,
 				line: 1332,
 				text: 'UserDefaults.standard.set(appIconName, forKey: "CustomYENIcon")',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 1356,
+				text: 'UserDefaults.standard.set(appIconName, forKey: "CustomYENIconApplied")',
 			},
 			{
 				kind: "line",
@@ -148,7 +160,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.dock-tile-record-never-written",
 		links: ["UPF-icon.colorized-v0"],
 		notes:
-			"Whether the Dock still shows the custom icon after quit, through the bundle icon AppDelegate sets, is unverified.",
+			"updateAppIcon now calls AppIconUpdater.update, which writes CustomYENIcon2. Whether the Dock shows that icon after quit is unverified. No build with the call has run.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -163,7 +175,10 @@ export const DEFECTS: Row[] = [
 				root: "mirror",
 				dir: "macos/Sources",
 				text: "AppIconUpdater",
-				matches: [`${APP_ICON}/AppIcon.swift:90`],
+				matches: [
+					"macos/Sources/App/AppDelegate.swift:1349",
+					`${APP_ICON}/AppIcon.swift:90`,
+				],
 			},
 		],
 		subject: "app",
@@ -177,7 +192,7 @@ export const DEFECTS: Row[] = [
 	{
 		action: "operator",
 		defect:
-			"Every Settings write deletes an unfocused-split-opacity line from config.yen, including one the user wrote by hand, although the engine still accepts the key.",
+			"1.313 deletes an unfocused-split-opacity line from config.yen on every Settings write, including one the user wrote by hand, although the engine still accepts the key. The working source keeps the line. No build with that change has run.",
 		evidence: "source-inspected",
 		id: "BDF-app.split-opacity-line-dropped",
 		links: ["UPF-config.split-opacity-drop"],
@@ -190,6 +205,13 @@ export const DEFECTS: Row[] = [
 				line: 144,
 				text: 'if key == "unfocused-split-opacity" { continue }',
 			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-terminal/overlays/macos/Tests/Settings/SettingsConfigMergeTests.swift",
+				line: 1967,
+				text: '"unfocused-split-opacity = 0.7",',
+			},
 		],
 		subject: "app",
 		touches: [
@@ -201,12 +223,12 @@ export const DEFECTS: Row[] = [
 	{
 		action: "operator",
 		defect:
-			"A Debug or verify copy reads and writes the release copy's files: the scratchpad folder, Settings' config path and the engine's bundle_id are all the fixed com.yenchat.yen, not the running bundle's identifier. So such a copy edits the installed release's scratchpad.txt and config.yen.",
+			"The engine's other Application Support files still use the compiled bundle id com.yenchat.yen. A Debug or verify copy therefore still shares those files with the release app. The scratchpad, the Settings config path and the background-image folder now follow the running bundle's identifier. No build with that change has run.",
 		evidence: "source-inspected",
 		id: "BDF-app.copies-share-release-folder",
 		links: ["UPS-config.app-support", "UPS-app-support.scratchpad"],
 		notes:
-			"Preferences stay per copy, because UserDefaults follows the running bundle's identifier. _docs/09-quality.md already warns about the scratchpad.",
+			"Preferences stay per copy, because UserDefaults follows the running bundle's identifier. The compiled bundle id still names the engine's other files.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -218,10 +240,24 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/Scratchpad/ScratchpadStorage.swift`,
+				line: 10,
+				text: 'Bundle.main.bundleIdentifier ?? "com.yenchat.yen"',
+			},
+			{
+				kind: "line",
 				root: "app",
 				path: `${OVERLAY}/Features/Settings/SettingsController.swift`,
 				line: 59,
 				text: "/Library/Application Support/com.yenchat.yen/config.yen",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/Settings/SettingsController.swift`,
+				line: 60,
+				text: "Library/Application Support/\\(bundleIdentifier)/config.yen",
 			},
 			{
 				kind: "line",
@@ -298,7 +334,7 @@ export const DEFECTS: Row[] = [
 	{
 		action: "fix",
 		defect:
-			"libghostty-vt 1.0.2: after a full reset (ESC c) and then OSC 133;A, resizing the terminal from 80x24 to 100x30 loses a scrollback search match that the same output without the reset keeps. This is a library defect for Phase 4, not a YEN defect.",
+			"libghostty-vt 1.0.2: after a full reset (ESC c) and then OSC 133;A, resizing the terminal from 80x24 to 100x30 loses a scrollback search match that the same output without the reset keeps. This is a library defect for the direct backend, not a YEN defect.",
 		evidence: "executed",
 		id: "BDF-library.reset-osc133-resize-search",
 		links: ["PAN-search"],
@@ -598,14 +634,14 @@ export const DEFECTS: Row[] = [
 		touches: ["UIF-d710c577d297", "BND-84df73ac7f1f"],
 	},
 	{
-		action: "operator",
+		action: "fix",
 		defect:
-			"1.313 ships three YEN-owned shell-integration files that state they are distributed under GPLv3, because they derive from Kitty's integration scripts: zsh/.zshenv, zsh/yen-integration and bash/yen.bash. No notice file, notice manifest entry or LICENSE line names them, the app's license is MIT, and the bundle holds the GPLv3 text only inside another component's section of ThirdPartyComponents.txt. Whether the files need a notice entry of their own, a rewrite or no change is a licensing decision.",
+			"1.313 ships three YEN-owned shell-integration files that state they are distributed under GPLv3, because they derive from Kitty's integration scripts: zsh/.zshenv, zsh/yen-integration and bash/yen.bash. No notice file, notice manifest entry or LICENSE line names them, the app's license is MIT, and the bundle holds the GPLv3 text only inside another component's section of ThirdPartyComponents.txt.",
 		evidence: "executed",
 		id: "BDF-app.gplv3-shell-integration-no-notice",
 		links: ["BND-d6b517d0a24a", "BND-65112696f737", "BND-e5a6ead945b7"],
 		notes:
-			"The engine's own scripts carry the same statement upstream (src/shell-integration/bash/ghostty.bash, zsh/.zshenv and zsh/ghostty-integration), and YEN's files replace them in the bundle. The third-party resource scan asks no entry of a file whose header states a license and does not read YEN-owned resources, so no check covers these files.",
+			"Decided: three shell files derived from Kitty are GPLv3, and the rest of YEN is MIT. LICENSE, the terms and the public license lines carry that sentence. The shell headers stay. The GPLv3 text is not copied into ThirdPartyComponents.txt. The scan still gives a self-licensed header no entry. The candidate must ship the sentence.",
 		owner: "_docs/04-security.md",
 		shown_by: [
 			{
@@ -674,15 +710,15 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.bad-background-no-pane",
 		links: [],
 		notes:
-			"Seen in a guest reference run whose synthetic home held a PNG with a bad IDAT checksum; the window opened with no pane and no shell started. The fixture image is now valid (tests/208), so the runs no longer show it.",
+			"Seen in a guest reference run whose synthetic home held a PNG with a bad IDAT checksum; the window opened with no pane and no shell started. The fixture image is now valid (tests/208), so the runs no longer show it. A decode error now warns and is skipped, as an unreadable file is, so renderer setup continues. No build with that change has run.",
 		owner: "_docs/16-rebuild.md",
 		shown_by: [
 			{
 				kind: "line",
 				root: "mirror",
 				path: "src/renderer/generic.zig",
-				line: 2117,
-				text: ".png => try wuffs.png.decode(self.alloc, contents),",
+				line: 2119,
+				text: "error decoding background image file",
 			},
 			{
 				kind: "line",
@@ -794,7 +830,7 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: "yen-cli/lib/ide/common.sh",
-				line: 494,
+				line: 507,
 				text: 'done < <(/usr/bin/find "${root}" -mindepth 1',
 			},
 			{
@@ -839,6 +875,323 @@ export const DEFECTS: Row[] = [
 			"ECA-ide-auto-context",
 			"ECA-ide-detect",
 		],
+	},
+	{
+		action: "fix",
+		defect:
+			"The first prompt's project search goes down from the home folder: in a folder with no project marker, `yen ide detect` walks up to five levels of folders, the home folder's Desktop, Documents and Downloads among them, which macOS lets a program read only after the user agrees.",
+		evidence: "source-inspected",
+		id: "BDF-app.first-prompt-folder-access",
+		links: ["BDF-app.first-prompt-developer-tools-dialog"],
+		notes:
+			"For the CLI that 1.313 bundles the evidence is source only: its Python os.walk covers the same folders, and it was not run on a Mac that has the Command Line Tools. The question itself was seen in the guest with 1.313 and this repository's CLI before the fix, which lists the folders with /usr/bin/find. The fix starts the search at neither the home folder nor a folder above it, and, with no run that showed a question there, at neither ~/Library, /Volumes nor the /System folders that lead to the homes (ide_detect_skips_folder), and tests/215-ide-detect-no-developer-tools.test.ts fails when the search starts there.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 539,
+				text: 'descendant=$(find_unique_descendant_project_root "${path}" || true)',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 491,
+				text: "for current_root, dirnames, filenames in os.walk(str(root)):",
+			},
+			{
+				kind: "command",
+				command:
+					"a fresh guest, 35 s after the launch of 1.313 with this repository's CLI before the fix: the processes named find, the TCC prompts in the unified log, the dialog processes, and find again after the app ended",
+				output:
+					"find_running=1 prompt subject=com.yenchat.yen service=kTCCServiceSystemPolicyDesktopFolder dialog=1 find_after=1",
+			},
+			{
+				kind: "command",
+				command: "the same run with the fixed CLI",
+				output: "find_running=0 no prompt dialog=0 find_after=0",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 468,
+				text: 'ide_detect_skips_folder "${root}" && return 1',
+			},
+		],
+		subject: "app",
+		touches: ["ECA-ide-auto-context", "ECA-ide-detect"],
+	},
+	{
+		action: "fix",
+		defect:
+			"The zsh and bash exit hooks do not end a detect that still runs. The shell starts the detect in a background subshell and records that subshell's process ID; the hook signals only that process, and the CLI that it started lives on after the shell. The candidate has the same defect.",
+		evidence: "executed",
+		id: "BDF-app.detect-left-at-exit",
+		links: [
+			"BDF-app.detect-file-left-at-hang-up",
+			"BDF-app.first-prompt-folder-access",
+		],
+		notes:
+			"Shown with a stand-in for the CLI that sleeps, in an interactive zsh and bash with the integration loaded. A detect ends by itself, so the defect shows only when one hangs or is slow: in the guest runs of BDF-app.first-prompt-folder-access the search still ran after 1.313 had ended. A change of folder stops an older detect with the same signal. Fixed in the source after the candidate of the guest runs: the detect subshell becomes the CLI with exec, so the process that the exit hooks and a newer detect signal is the CLI. Programs that the CLI starts get no signal. tests/259-shell-integration-contracts.test.ts checks the exit and the change of folder in zsh and bash, and that the user's traps, exit hooks and exit status stay. No app with the fix has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: ZSH_INTEGRATION,
+				line: 245,
+				text: "( _yen_run_app_command ide detect --cached --format env",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: ZSH_INTEGRATION,
+				line: 267,
+				text: '( _yen_app_bin && exec "$REPLY" ide detect --cached --format env',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: BASH_INTEGRATION,
+				line: 408,
+				text: '( _yen_app_bin && exec "$REPLY" ide detect --cached --format env',
+			},
+			{
+				kind: "command",
+				command:
+					"an interactive zsh, then bash, that starts a detect whose CLI sleeps 30 s and exits: the CLI's process after the shell has ended",
+				output: "zsh=alive bash=alive",
+			},
+			{
+				kind: "command",
+				command:
+					"the six detect tests of tests/259-shell-integration-contracts.test.ts with the fix, five runs",
+				output: "30 pass 0 fail",
+			},
+		],
+		subject: "app",
+		touches: ["ECA-ide-auto-context", "ECA-ide-cleanup-on-exit"],
+	},
+	{
+		action: "fix",
+		defect:
+			"`yen ide lint run --changed` fails when none of the changed files is one that the linter reads. The plan drops a step that has no file before it counts the files, so `no-matching-changed-files`, which succeeds, is never reached, and the run is blocked with `scope-unavailable`. `fmt` and `fix` use the same plan. The candidate has the same defect.",
+		evidence: "executed",
+		id: "BDF-app.changed-files-no-match",
+		links: [],
+		notes:
+			"Fixed in the source after the candidate of the guest runs: the plan keeps a step that it recognizes when the step has no file, and leaves that step out of the commands. tests/265-ide-project-contracts.test.ts checks it. No app with the fix has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/quality.sh",
+				line: 441,
+				text: "if not files:",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/quality.sh",
+				line: 686,
+				text: 'preview["planStatus"] = "no-matching-changed-files"',
+			},
+			{
+				kind: "command",
+				command:
+					"yen ide lint run --changed --format json in a project whose lint script is `eslint .` and whose only change is a text file",
+				output: "planStatus=scope-unavailable exit=1",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/quality.sh",
+				line: 663,
+				text: 'if not step.get("eligibleFiles"):',
+			},
+			{
+				kind: "command",
+				command: "the same with the fix",
+				output: "planStatus=no-matching-changed-files exit=0",
+			},
+		],
+		subject: "app",
+		touches: ["EIF-quality-run.untested"],
+	},
+	{
+		action: "fix",
+		defect:
+			"Without python3, `yen ide test status` ends with `python3: command not found` and `yen ide verify` with `Invalid watch interval '1'`. Both use python3 for their own work before they look at the project, so neither prints `missing-python`. The candidate has the same defect.",
+		evidence: "executed",
+		id: "BDF-app.ide-needs-python3",
+		links: [],
+		notes:
+			"Shown on a PATH without python3 and python. A Mac without the developer tools has a python3 that only offers to install them, and that case was not run. verify also lost the reason in its row: the pytest row had an empty command field, and the tab IFS that reads the row drops an empty field. Fixed in the source after the candidate of the guest runs: test status says that it needs python3 and names missing-python, the watch interval check uses the shell, and the pytest row keeps its command, so verify records the pytest step as skipped because python is missing. The other `yen ide` commands still use python3 for their own work. tests/265-ide-project-contracts.test.ts checks both commands and the interval. No app with the fix has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/verify-test.sh",
+				line: 123,
+				text: 'local py_reason="missing-python"',
+			},
+			{
+				kind: "command",
+				command:
+					"yen ide test status, then yen ide verify --no-build --no-security, in a Python project on a PATH without python3 and python",
+				output:
+					"test=127 python3: command not found verify=1 Invalid watch interval '1'",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/verify-test.sh",
+				line: 1078,
+				text: 'yen_error "python3 is required to show the test status (missing-python)."',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/verify-test.sh",
+				line: 122,
+				text: 'local py_cmd="python3 -m pytest -q"',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/common.sh",
+				line: 132,
+				text: '[[ ! "${interval}" =~ [1-9] ]]',
+			},
+			{
+				kind: "command",
+				command:
+					"the same with the fix, and the pytest row of the verify summary",
+				output:
+					"test=1 python3 is required to show the test status (missing-python) verify=0 pytest 127 python missing",
+			},
+		],
+		subject: "app",
+		touches: ["EIF-verify-test.untested"],
+	},
+	{
+		action: "fix",
+		defect:
+			"While `yen ide debug start` runs a debugger in the foreground, `yen ide debug status` in a second shell calls it stale. The start records an empty process ID, and the status needs one to call the debugger running. The candidate has the same defect.",
+		evidence: "executed",
+		id: "BDF-app.debug-start-reads-stale",
+		links: [],
+		notes:
+			"A managed session records its process and is not affected. Fixed in the source after the candidate of the guest runs: the debugger replaces the subshell that writes the launching state with the subshell's process ID, so debug status reads it as running, and debug stop ends the debugger and not the CLI, which then records the end. tests/265-ide-project-contracts.test.ts checks both. No app with the fix has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/debugger.sh",
+				line: 912,
+				text: '"status=launching" \\',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/lib/ide/debug-targets.sh",
+				line: 93,
+				text: "running|launching)",
+			},
+			{
+				kind: "command",
+				command:
+					"yen ide debug status --format json, called by a stand-in for pdb that `yen ide debug start a.py:1` runs",
+				output: "state=stale",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/ide/debugger.sh",
+				line: 928,
+				text: '"pid=$(exec /bin/sh -c \'echo "$PPID"\')"',
+			},
+			{
+				kind: "command",
+				command: "the same with the fix",
+				output: "state=running",
+			},
+		],
+		subject: "app",
+		touches: ["EIF-debug-targets.untested"],
+	},
+	{
+		action: "fix",
+		defect:
+			"The first prompt's detect file can stay after its pane when the terminal closes while the shell waits at its prompt. A second hang-up comes when login, the session leader, ends. In zsh it can interrupt the exit hook or make zsh skip it. In bash it ends the shell before the hook starts, at almost every close: bash-preexec takes the first command of the EXIT trap for a typed one and runs the preexec functions first. A user's own EXIT trap in bash is lost the same way. The candidate has the same defect.",
+		evidence: "executed",
+		id: "BDF-app.detect-file-left-at-hang-up",
+		links: ["BDF-app.first-prompt-folder-access"],
+		notes:
+			"Measured without YEN: each app's zsh integration, zsh idle at its prompt, the master side closed, and a stand-in for login as the session leader. That is the one case that lost a file at this rate: a SIGHUP alone, or zsh as the session leader, lost none, and the output load of the guest lost 2 (1.313) and 1 (candidate) of 400. The candidate lost more in each of the four sets (25 and 37 of 400, 10 and 16 of 400, 25 and 38 of 1,200, 13 and 24 of 1,200), and the reason is not found; the new file name is not the reason. In the guest runs of scripts/rebuild/98-guest-cli.ts it was the other way: the file stayed after 14 of 46 launches of 1.313 and 7 of 46 of the candidate. In the traced runs the hook had started and not finished in 80 of the 99 losses, and in 19 it had finished and the file stayed. With the hang-up ignored from the start of the hook, every loss came before the hook started. The file has mode 0600 in the user's own temporary folder. A later interleaved set did not repeat the difference (1.313 70 and the candidate 60 of 1,600), and with a leader that outlives the hang-up both remove the file in the same time (600 ends for each app, median 2.5 ms, difference -0.06 to 0.05 ms at 95%). Fixed in the source after the candidate of the guest runs, which keeps the defect as a known limit (detect-file-left in scripts/rebuild/lib/guest-privacy-check.ts): both shells remove the file in a subshell that ignores the hang-up, zsh looks again in a second hook, and bash keeps bash-preexec out of its EXIT trap. tests/254-detect-file-hang-up.test.ts sends the hang-up at fixed points and checks the user's traps, hooks and exit status. What remains is in bash, when the hang-up comes before the hook ignores it; a user's own EXIT trap runs before the hook and makes that more frequent. With the detect fix of BDF-app.detect-left-at-exit as well, bash still left the file in 42 of 800 interleaved ends, against 37 of 800 without it, so about 5% of bash closes remain and no small change removes them. No app with the fix has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: ZSH_INTEGRATION,
+				line: 197,
+				text: 'command rm -f -- "${_YEN_IDE_DETECT_PREFIX}"-*.env',
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: ZSH_INTEGRATION,
+				line: 307,
+				text: "zshexit_functions+=(_yen_ide_cleanup)",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: BASH_INTEGRATION,
+				line: 453,
+				text: "builtin trap '__yen_ide_cleanup' EXIT",
+			},
+			{
+				kind: "command",
+				command:
+					"3,200 ends of an idle zsh for each app, with a stand-in for login as the session leader: the detect files that stayed",
+				output: "release=73/3200 candidate=115/3200",
+			},
+			{
+				kind: "command",
+				command:
+					"the same with a trace in the exit hook, 600 ends for each app: the files that stayed, and those whose hook started and did not finish",
+				output: "release=49/600 candidate=50/600 started_not_finished=80/99",
+			},
+			{
+				kind: "command",
+				command:
+					"the same with SIGHUP ignored from the start of the exit hook, 600 ends for each app",
+				output: "release=10/600 candidate=10/600",
+			},
+			{
+				kind: "command",
+				command:
+					"1,600 interleaved ends of an idle zsh and of an idle bash for each version, with the same stand-in: the detect files that stayed",
+				output:
+					"zsh release=70/1600 candidate=60/1600 fixed=0/1600; bash release=1575/1600 candidate=1578/1600 fixed=74/1600",
+			},
+			{
+				kind: "command",
+				command:
+					"800 interleaved ends of an idle bash for the hang-up fix alone and for the tree that also has the detect fix, with the same stand-in",
+				output: "bash hang-up-fix=37/800 both=42/800",
+			},
+		],
+		subject: "app",
+		touches: ["ECA-ide-auto-context", "ECA-ide-detect"],
 	},
 	{
 		action: "fix",
@@ -969,6 +1322,256 @@ export const DEFECTS: Row[] = [
 			"EWS-worktree-naming",
 			"EPR-defaults.com.yenchat.yen.tabSidebarPresentationMode",
 		],
+	},
+	{
+		action: "fix",
+		defect:
+			"Undo does not bring a closed window back as a window: while another terminal window is open, it comes back as a tab of that window, and a custom tab name is gone. The shells are the same ones.",
+		evidence: "executed",
+		id: "BDF-app.undone-window-joins-tabs",
+		links: [],
+		notes:
+			"Seen in two guest clones, where the app is never active. A command-line program with the tabbing preference in full screen joins a second window to the first when the second is ordered front while its tabbing mode is .preferred, and leaves it a window when the mode is .automatic. Undo showed the window on the turn the mode was still .preferred. The source now shows it on the next turn, and UndoState keeps the typed tab title. No build with that change has run.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "command",
+				command:
+					"bun scripts/rebuild/13-guest-automation.ts --run au-script-release",
+				output:
+					"opened: -(me quit late pane) -(tab) + au-tab(window); after the closed window was undone: -(me quit late pane) -(tab) -(window)",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 1049,
+				text: "let titleOverride: String?",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 1061,
+				text: "scheduleInitialPresentation {",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift",
+				line: 101,
+				text: "tabbingMode = .preferred",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 287,
+				text: "AppKit will tab this window",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 1042,
+				text: "struct UndoState",
+			},
+		],
+		subject: "app",
+		touches: ["ESS-undo-close-keeps-session"],
+	},
+	{
+		action: "fix",
+		defect:
+			"After a window or tab closes within undo-timeout of its opening, undo claims to work for good: with nothing to undo it answers true and does nothing, the Undo menu item stays enabled, and the undo keys are taken from the program in the pane, which the engine promises to leave them to.",
+		evidence: "executed",
+		id: "BDF-app.undo-answers-with-none-due",
+		links: ["BDF-app.undone-window-joins-tabs"],
+		notes:
+			"The close registers its undo and calls window.close() in one event, and windowWillClose then removed the window's own New Window or New Tab undo while the event's undo group was open. A command-line program with UndoManager and no window shows it: removal inside the group leaves canUndo true, and removal after the group leaves it false. In the guest each later undo with none due answered true. The source now removes the actions on the next turn. No build with that change has run.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "command",
+				command:
+					"bun scripts/rebuild/13-guest-automation.ts --run au-script-release",
+				output:
+					"undo_idle=true, undo_late=true, undo_again=true, with the same windows, tabs and panes before and after",
+			},
+			{
+				kind: "command",
+				command:
+					"swiftc with ExpiringUndoManager.swift and a program that registers New Window, then Close Window with removeAllActions(withTarget:) in one event",
+				output:
+					"canUndo=true, late undos that answer true=40 of at most 40, ran=0; with the removal one event later: canUndo=false, 0",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+				line: 1270,
+				text: "closingUndo?.removeAllActions(withTarget: self)",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 903,
+				text: 'undoManager.setActionName("Close Window")',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/TerminalController.swift",
+				line: 736,
+				text: 'undoManager.setActionName("Close Tab")',
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/YEN/Ghostty.App.swift",
+				line: 902,
+				text: "guard let undoManager, undoManager.canUndo else { return false }",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/Surface.zig",
+				line: 3209,
+				text: "if (leaf.flags.performable and !performed) {",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/input/Binding.zig",
+				line: 925,
+				text: "for terminal applications to use.",
+			},
+		],
+		subject: "app",
+		touches: ["ESS-undo-close-keeps-session"],
+	},
+	{
+		action: "fix",
+		defect:
+			"With macos-applescript = false the app ignores the request to quit that another program sends through macOS: it stays open, with no question and no message.",
+		evidence: "executed",
+		id: "BDF-app.quit-request-without-applescript",
+		links: [],
+		notes:
+			"NSRunningApplication.terminate sends the quit Apple event. The dictionary gives that event to handleQuitScriptCommand, which returned before terminate when AppleScript was off. In two guest clones the app still ran 30 s after the request, and the two launches before it, with AppleScript on, quit at once. The Dock's Quit, log out and restart use the same event. The menu's Quit does not go through the handler. The source now terminates for the event. No build with that change has run.",
+		owner: "_docs/12-commands.md",
+		shown_by: [
+			{
+				kind: "command",
+				command:
+					"bun scripts/rebuild/13-guest-automation.ts --run au-script-release",
+				output:
+					"au-end-2 and au-end-3: ended_by=quit; au-end-4, with macos-applescript = false: ended_by=quit-timeout",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
+				line: 238,
+				text: "func handleQuitScriptCommand(_: NSScriptCommand)",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/YEN.sdef",
+				line: 28,
+				text: '<responds-to command="quit">',
+			},
+		],
+		subject: "app",
+		touches: [],
+	},
+	{
+		action: "fix",
+		defect:
+			"After a pane closes and can no longer be undone, the app can keep that pane's terminal open, with nothing on its other end, until it opens the next pane. In the same launches the next pane opens up to minutes late, and the app does not end within 30 s of a request to quit.",
+		evidence: "executed",
+		id: "BDF-app.kept-latest-pane",
+		links: [],
+		notes:
+			"Seen in two of three guest clones of each app, in the count before the cycles: the kept terminal is the one of the pane the remote case ended last, held by the app process alone, and it is gone once the first cycle pane opens. In those four launches the first pane after a count, also after a count that kept nothing, opened 7.7 to 294.9 s after the request, and the quit after the cycles timed out; in the two launches that kept no terminal every pane opened within 4.3 s and the quit ended the app. The engine closes a pane's terminal only when it frees the pane's process, so something in the app still holds the closed surface. The memory graphs of the au-holders runs, which stay in scratch, show in every kept count of both apps the closed pane's view still as its window's first responder, and after one more pane also as TerminalController.focusedSurface, a strong property; which reference keeps it alive, and why the open and the quit wait, they do not show. The candidate shows it as often as 1.313.",
+		owner: "_docs/13-desktop-features.md",
+		shown_by: [
+			{
+				kind: "command",
+				command: "bun scripts/rebuild/13-guest-automation.ts --check",
+				output:
+					"KEPT|au-shell-candidate-1|before=1 middle=0 after=0, KEPT|au-shell-candidate-2|before=1 middle=0 after=0, KEPT|au-shell-candidate-3|before=0 middle=0 after=0, KEPT|au-shell-release-1|before=0 middle=0 after=0, KEPT|au-shell-release-2|before=1 middle=0 after=0, KEPT|au-shell-release-3|before=1 middle=0 after=2",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-candidate-1.json`,
+				keys: ["seen", "au-cycles", "before.kept"],
+				equals:
+					"8: pane doomed, session 6A0013C4-98DD-4950-ACA3-31A44B400DA2, opened earlier, closed earlier, held by yen 3084 41u, used by none",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-release-2.json`,
+				keys: ["seen", "au-cycles", "before.kept"],
+				equals:
+					"8: pane doomed, session 3813BB11-7163-48BC-AD69-1EB3883F385C, opened earlier, closed earlier, held by yen 3057 45u, used by none",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-candidate-2.json`,
+				keys: ["seen", "au-cycles", "cycle_1"],
+				equals: "220.5|gone|absent",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-release-2.json`,
+				keys: ["seen", "au-end-2", "ended_by"],
+				equals: "quit-timeout",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-candidate-3.json`,
+				keys: ["seen", "au-cycles", "before.kept"],
+				equals: "none",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-candidate-3.json`,
+				keys: ["seen", "au-cycles", "cycle_1"],
+				equals: "2.8|gone|absent",
+			},
+			{
+				kind: "field",
+				path: `${AUTOMATION}/au-shell-release-1.json`,
+				keys: ["seen", "au-end-2", "ended_by"],
+				equals: "quit",
+			},
+			{
+				kind: "command",
+				command:
+					"bun scripts/rebuild/13-guest-automation.ts --run au-holders-candidate --tar <signed copy>",
+				output:
+					"before-1, before-2, after-1, after-2, next-1, next-2: kept, panes 5, surfaces 6, kept terminals 1 and 1; middle-1: let go; owners in both graphs: TitlebarTabsTahoeTerminalWindow._firstResponder, and in next-1 and next-2 TerminalController.focusedSurface",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "src/termio/Exec.zig",
+				line: 939,
+				text: "if (self.pty) |*pty| pty.deinit();",
+			},
+			{
+				kind: "line",
+				root: "mirror",
+				path: "macos/Sources/Features/Terminal/BaseTerminalController.swift",
+				line: 44,
+				text: "var focusedSurface: YEN.SurfaceView? {",
+			},
+		],
+		subject: "app",
+		touches: ["ESC-function.ghostty-surface-free", "ESS-close-ends-session"],
 	},
 ];
 

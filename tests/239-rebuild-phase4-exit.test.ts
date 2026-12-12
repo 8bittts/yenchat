@@ -13,7 +13,9 @@ import { join } from "node:path";
 import { ARCHIVE_PROBLEM } from "../scripts/rebuild/95-vt-pane-ledger";
 import { exitFindings, exitOutput } from "../scripts/rebuild/97-phase4-exit";
 import { sourcesFinding } from "../scripts/rebuild/lib/direct-app";
+import { directBackendEntry } from "../scripts/rebuild/lib/direct-backend-plan";
 import {
+	DECISION,
 	decide,
 	decisionFindings,
 	EXIT_RECORD,
@@ -285,12 +287,35 @@ describe("the record rules", () => {
 		expect(JSON.parse(exitOutput(root).recordText).stop_rule).toBe(STOP_RULE);
 	});
 
-	test("a plan whose exit box lost a rule sentence fails", () => {
+	test("a plan whose Phase 4 lost the operator's decision fails, and the record states the decision beside the outcome", () => {
+		const plan = committed("_docs/todos.md");
+		const cut = plan.replace(DECISION, "The phase is open.");
+		expect(problems(ruleFindings(cut))).toEqual([
+			`_docs/todos.md: Phase 4 no longer states the operator's decision: ${DECISION}`,
+		]);
+		const record = JSON.parse(exitOutput(root).recordText);
+		expect(record.operator_decision).toEqual({
+			made_by: "operator",
+			source: "_docs/todos.md → Phase 4",
+			statement: DECISION,
+		});
+	});
+
+	test("the direct backend waits with no checkbox, and Phase 4 has no open box", () => {
+		const plan = committed("_docs/todos.md");
+		const between = (from: string, to: string) =>
+			plan.slice(plan.indexOf(from), plan.indexOf(to));
+		expect(between("#### Phase 4", "#### Phase 5")).not.toContain("- [ ]");
+		expect(directBackendEntry(plan)).not.toMatch(/- \[[ x]\]/);
+		expect(directBackendEntry(plan)).toContain(RULE[0]);
+	});
+
+	test("a plan whose direct backend entry lost a rule sentence fails", () => {
 		const plan = committed("_docs/todos.md");
 		expect(ruleFindings(plan)).toEqual([]);
 		const cut = plan.replace(RULE[1], "Proceed when it feels right.");
 		expect(problems(ruleFindings(cut))).toEqual([
-			`_docs/todos.md: the Phase 4 exit box no longer says: ${RULE[1]}`,
+			`_docs/todos.md: the direct backend entry no longer says: ${RULE[1]}`,
 		]);
 	});
 });
@@ -682,12 +707,12 @@ function rowEdited(
 }
 
 describe("the rule's place in the plan", () => {
-	test("a sentence that stands outside Phase 4 does not count", () => {
+	test("a sentence that stands outside its section does not count", () => {
 		const plan = committed("_docs/todos.md");
 		const moved = (sentence: string) =>
-			`${plan.replace(sentence, "Moved.")}\n${sentence}\n`;
+			`${sentence}\n${plan.replace(sentence, "Moved.")}`;
 		expect(problems(ruleFindings(moved(RULE[1])))).toEqual([
-			`_docs/todos.md: the Phase 4 exit box no longer says: ${RULE[1]}`,
+			`_docs/todos.md: the direct backend entry no longer says: ${RULE[1]}`,
 		]);
 		expect(problems(ruleFindings(moved(STOP_RULE)))).toEqual([
 			`_docs/todos.md: Phase 4 no longer states its stop rule: ${STOP_RULE}`,
@@ -1077,7 +1102,7 @@ describe("the generator's findings", () => {
 			"_docs/todos.md": plan.replace(RULE[1], "Proceed when ready."),
 		});
 		expect(problems(exitFindings(cut, exitOutput(cut), false))).toContain(
-			`_docs/todos.md: the Phase 4 exit box no longer says: ${RULE[1]}`,
+			`_docs/todos.md: the direct backend entry no longer says: ${RULE[1]}`,
 		);
 		const gone = fixture({ [ZMX_EXPERIMENT]: null });
 		const found = problems(exitFindings(gone, exitOutput(gone), false));

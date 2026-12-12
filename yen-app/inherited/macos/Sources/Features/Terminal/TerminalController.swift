@@ -1046,12 +1046,26 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         let tabIndex: Int?
         weak var tabGroup: NSWindowTabGroup?
         let tabColor: TerminalTabColor
+        let titleOverride: String?
     }
 
     convenience init(_ yen: YEN.App, with undoState: UndoState) {
         self.init(yen, withSurfaceTree: undoState.surfaceTree)
+        queueUndoneWindow(undoState)
+    }
 
-        // Show the window and restore its frame
+    /// Show on the next turn. This window's tabbing mode is `.preferred` until
+    /// the turn `awakeFromNib` queued, and showing it now makes AppKit tab it
+    /// onto another terminal window. `newWindow` waits for the same reason.
+    private func queueUndoneWindow(_ undoState: UndoState) {
+        scheduleInitialPresentation {
+            self.finishUndoneWindow(undoState)
+        }
+    }
+
+    /// Show a window restored by undo once AppKit will leave it as a window.
+    private func finishUndoneWindow(_ undoState: UndoState) {
+        titleOverride = undoState.titleOverride
         showWindow(nil)
         if let window {
             window.setFrame(undoState.frame, display: true)
@@ -1101,7 +1115,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             focusedSurface: focusedSurface?.id,
             tabIndex: window.tabGroup?.windows.firstIndex(of: window),
             tabGroup: window.tabGroup,
-            tabColor: (window as? TerminalWindow)?.tabColor ?? .none)
+            tabColor: (window as? TerminalWindow)?.tabColor ?? .none,
+            titleOverride: titleOverride)
     }
 
     // MARK: - NSWindowController

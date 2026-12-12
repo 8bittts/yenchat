@@ -1,0 +1,1658 @@
+{
+	"answers": {},
+	"apple_events": {
+		"prompts": 0,
+		"requests": 11
+	},
+	"apps": {
+		"candidate": {
+			"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+			"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"manifest_sha256": "5d919ec5cc4ee5c7c32bd739a58163c0d5d0b80817ade623624e04018817d3ca",
+			"tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671"
+		},
+		"release": {
+			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+			"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+			"version": "1.313"
+		}
+	},
+	"boot": {
+		"kickstart": true,
+		"ready_seconds": 122,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 1,
+		"start_seconds": 120
+	},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 77,
+			"memory_free_percent": 65,
+			"pressure_level": 1
+		},
+		"stop_seconds": 12
+	},
+	"commands": [],
+	"counters": {
+		"intact": {
+			"breaks": 0,
+			"n": 1,
+			"t": 6.93,
+			"ticks": "101 103 102 100 101 101 100 101 100 101 100 101 103 100 101 100 101 101 100 101 100 100 101 100 100 101 100 101 101 100 100 101 100 101 100 101 100 100 100 101 101 100 100 101 100 100 100 101 101 100 101 100 101 100 100 101 100 101 100 100 100 101 100 101 101 100 100 101 100 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 100 100 101 101 100 100 101 100 101 101 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 101 100 100 101 101 100 101 100 101 100 101 100 101 100 100 101 100"
+		},
+		"malformed": {
+			"breaks": 0,
+			"n": 1,
+			"t": 18.15,
+			"ticks": "101 100 101 100 100 101 100 100 100 101 100 101 100 101 100 100 101 100 101 100 100 101 100 101 101 100 101 100 100 101 100 101 100 101 100 100 101 100 101 100 101 100 101 100 101 100 100 101 100 101 100 100 101 101 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 100 101 100 100 101 101 100 100 100 101 100 100 101 100 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 100 100 101 100 101 100 101 100 101 100 101 101 100 101 100 101 100 100 101 101 100 101 100 101 100 101 100 101 100 101 101 101 100 100 101 100 101 101 100 100 100"
+		},
+		"missing": {
+			"breaks": 0,
+			"n": 1,
+			"t": 11.19,
+			"ticks": "101 101 101 100 100 100 101 100 101 100 101 100 101 101 100 100 101 100 101 101 104 100 101 100 100 100 100 101 100 100 101 100 100 100 101 100 100 101 100 101 100 101 100 101 100 100 101 101 100 101 100 100 101 100 101 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 100 101 100 101 101 100 101 100 100 100 100 101 100 101 101 100 101 100 101 100 100 101 100 101 100 100 101 100 101 101 100 100 101 100 100 101 100 101 100 101 100 100 101 100 101 100 101 100 101 100 101 101 100 100 101 100 100 101 100 101 101 100 101 100 100 101"
+		},
+		"stale": {
+			"breaks": 0,
+			"n": 1,
+			"t": 21.41,
+			"ticks": "100 100 101 100 101 100 101 100"
+		},
+		"unreadable": {
+			"breaks": 0,
+			"n": 1,
+			"t": 14.72,
+			"ticks": "100 108 101 100 101 100 100 101 100 101 100 100 101 100 101 100 101 100 101 100 101 100 100 101 101 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 100 100 101 100 101 100 100 101 100 100 101 100 101 100 101 100 100 101 101 100 101 100 100 101 100 101 102 100 101 100 100 101 100 101 100 101 100 101 100 101 100 101 100 100 101 100 100 101 100 101 101 101 100 101 100 101 101 101 100 101 100 100 101 100 101 100 101 100 101 100 101 100 100 101 100 101 100 101 101 100 101 100 101 101 100 100 101 100 100 101 100 101 100 101 100 100 101 100 100 101 101 100 101 100 101"
+		}
+	},
+	"ends": [
+		{
+			"ended_by": "kill",
+			"method": "kill"
+		},
+		{
+			"ended_by": "kill",
+			"method": "kill"
+		},
+		{
+			"ended_by": "kill",
+			"method": "kill"
+		}
+	],
+	"environment": {},
+	"ephemeral": null,
+	"evidence": "executed",
+	"facts": [
+		{
+			"fact": "daemon",
+			"holds": true,
+			"observed": "pid 1452 alive start 4, then pid 1452 alive start 4",
+			"session": "intact",
+			"stage": "t2"
+		},
+		{
+			"fact": "shell",
+			"holds": true,
+			"observed": "pid 1453 alive start 4, then pid 1453 alive start 4",
+			"session": "intact",
+			"stage": "t2"
+		},
+		{
+			"fact": "trap",
+			"holds": true,
+			"observed": "digest 4f7d50cd2071 pid 1453",
+			"session": "intact",
+			"stage": "t2"
+		},
+		{
+			"fact": "counter",
+			"holds": true,
+			"observed": "17 at 23.08 s, then 146 at 152.66 s",
+			"session": "intact",
+			"stage": "t2"
+		},
+		{
+			"fact": "reattached",
+			"holds": true,
+			"observed": "1 client under the app, contract reattaches",
+			"session": "intact",
+			"stage": "t1"
+		},
+		{
+			"fact": "repaired",
+			"holds": true,
+			"observed": "1 client under the app after the repair",
+			"session": "intact",
+			"stage": "t2"
+		},
+		{
+			"fact": "daemon",
+			"holds": true,
+			"observed": "pid 1664 alive start 9, then pid 1664 alive start 9",
+			"session": "missing",
+			"stage": "t2"
+		},
+		{
+			"fact": "shell",
+			"holds": true,
+			"observed": "pid 1665 alive start 9, then pid 1665 alive start 9",
+			"session": "missing",
+			"stage": "t2"
+		},
+		{
+			"fact": "trap",
+			"holds": true,
+			"observed": "digest 57aa08eb465b pid 1665",
+			"session": "missing",
+			"stage": "t2"
+		},
+		{
+			"fact": "counter",
+			"holds": true,
+			"observed": "13 at 23.25 s, then 142 at 152.84 s",
+			"session": "missing",
+			"stage": "t2"
+		},
+		{
+			"fact": "reattached",
+			"holds": true,
+			"observed": "1 client under the app, contract reattaches",
+			"session": "missing",
+			"stage": "t1"
+		},
+		{
+			"fact": "repaired",
+			"holds": true,
+			"observed": "1 client under the app after the repair",
+			"session": "missing",
+			"stage": "t2"
+		},
+		{
+			"fact": "daemon",
+			"holds": true,
+			"observed": "pid 1876 alive start 13, then pid 1876 alive start 13",
+			"session": "unreadable",
+			"stage": "t2"
+		},
+		{
+			"fact": "shell",
+			"holds": true,
+			"observed": "pid 1877 alive start 13, then pid 1877 alive start 13",
+			"session": "unreadable",
+			"stage": "t2"
+		},
+		{
+			"fact": "trap",
+			"holds": true,
+			"observed": "digest 41beb04c1d64 pid 1877",
+			"session": "unreadable",
+			"stage": "t2"
+		},
+		{
+			"fact": "counter",
+			"holds": true,
+			"observed": "10 at 23.83 s, then 139 at 153.44 s",
+			"session": "unreadable",
+			"stage": "t2"
+		},
+		{
+			"fact": "reattached",
+			"holds": true,
+			"observed": "0 client under the app, contract leaves it detached",
+			"session": "unreadable",
+			"stage": "t1"
+		},
+		{
+			"fact": "repaired",
+			"holds": true,
+			"observed": "1 client under the app after the repair",
+			"session": "unreadable",
+			"stage": "t2"
+		},
+		{
+			"fact": "daemon",
+			"holds": true,
+			"observed": "pid 2119 alive start 16, then pid 2119 alive start 16",
+			"session": "malformed",
+			"stage": "t2"
+		},
+		{
+			"fact": "shell",
+			"holds": true,
+			"observed": "pid 2120 alive start 16, then pid 2120 alive start 16",
+			"session": "malformed",
+			"stage": "t2"
+		},
+		{
+			"fact": "trap",
+			"holds": true,
+			"observed": "digest 86a1bd72e7c0 pid 2120",
+			"session": "malformed",
+			"stage": "t2"
+		},
+		{
+			"fact": "counter",
+			"holds": true,
+			"observed": "6 at 23.17 s, then 136 at 153.77 s",
+			"session": "malformed",
+			"stage": "t2"
+		},
+		{
+			"fact": "reattached",
+			"holds": true,
+			"observed": "0 client under the app, contract leaves it detached",
+			"session": "malformed",
+			"stage": "t1"
+		},
+		{
+			"fact": "repaired",
+			"holds": true,
+			"observed": "1 client under the app after the repair",
+			"session": "malformed",
+			"stage": "t2"
+		},
+		{
+			"fact": "stale-cleared",
+			"holds": true,
+			"observed": "socket absent, pid 2363 gone start none, app alive",
+			"session": "stale",
+			"stage": "t1"
+		}
+	],
+	"faults": [
+		{
+			"fault": "missing-record",
+			"label": "missing",
+			"state": "absent"
+		},
+		{
+			"fault": "unreadable-record",
+			"label": "unreadable",
+			"state": "unreadable"
+		},
+		{
+			"fault": "malformed-record",
+			"label": "malformed",
+			"state": "malformed"
+		},
+		{
+			"fault": "stale-socket",
+			"label": "stale",
+			"state": "stale"
+		}
+	],
+	"finished": true,
+	"generator": "scripts/rebuild/99-guest-sessions.ts --run",
+	"host_before": {
+		"disk_free_gib": 77,
+		"memory_free_percent": 66,
+		"pressure_level": 1
+	},
+	"id": "se-faults-candidate",
+	"idle_wait_seconds": 0,
+	"kind": "session-cases",
+	"launches": [
+		{
+			"app": "candidate",
+			"pid": 1408,
+			"restored_state": false,
+			"t": 0.5
+		},
+		{
+			"app": "candidate",
+			"pid": 3171,
+			"restored_state": true,
+			"t": 32.19
+		},
+		{
+			"app": "candidate",
+			"pid": 4262,
+			"restored_state": true,
+			"t": 121.58
+		}
+	],
+	"layouts": {},
+	"looks": {
+		"g1": {
+			"app": {
+				"alive": false,
+				"exe_sha256": null,
+				"pid": 1408,
+				"start": null
+			},
+			"crashes": {
+				"ips": 0,
+				"yencrash": 0
+			},
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"modes": {
+				"bin": "700",
+				"dir": "700",
+				"logs": "700"
+			},
+			"sessions": {
+				"intact": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 24,
+						"t": 30.12
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1452,
+						"start": 4
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1453,
+						"ppid": 1452,
+						"start": 4
+					},
+					"socket": "socket",
+					"t": 31.05,
+					"trap": {
+						"answered": true,
+						"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+						"pid": 1453,
+						"t": 30.94
+					},
+					"tty_path": "/dev/ttys001",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"malformed": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 14,
+						"t": 31.2
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2119,
+						"start": 16
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2120,
+						"ppid": 2119,
+						"start": 16
+					},
+					"socket": "socket",
+					"t": 31.63,
+					"trap": {
+						"answered": true,
+						"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+						"pid": 2120,
+						"t": 31.49
+					},
+					"tty_path": "/dev/ttys007",
+					"zmx_copy": null
+				},
+				"missing": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 20,
+						"t": 30.29
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1664,
+						"start": 9
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "absent"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1665,
+						"ppid": 1664,
+						"start": 9
+					},
+					"socket": "socket",
+					"t": 31.27,
+					"trap": {
+						"answered": true,
+						"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+						"pid": 1665,
+						"t": 31.15
+					},
+					"tty_path": "/dev/ttys003",
+					"zmx_copy": null
+				},
+				"stale": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 9,
+						"t": 29.44
+					},
+					"daemon": {
+						"alive": false,
+						"name": null,
+						"pid": 2363,
+						"start": null
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": false,
+						"name": null,
+						"pid": 2364,
+						"ppid": null,
+						"start": null
+					},
+					"socket": "socket",
+					"t": 31.71,
+					"trap": {
+						"answered": false,
+						"digest": null,
+						"pid": null,
+						"t": null
+					},
+					"tty_path": "/dev/ttys009",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"unreadable": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 17,
+						"t": 30.86
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1876,
+						"start": 13
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "unreadable"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1877,
+						"ppid": 1876,
+						"start": 13
+					},
+					"socket": "socket",
+					"t": 31.44,
+					"trap": {
+						"answered": true,
+						"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+						"pid": 1877,
+						"t": 31.33
+					},
+					"tty_path": "/dev/ttys005",
+					"zmx_copy": null
+				}
+			},
+			"sockets": 5,
+			"t": 30.68
+		},
+		"g2": {
+			"app": {
+				"alive": false,
+				"exe_sha256": null,
+				"pid": 3171,
+				"start": null
+			},
+			"crashes": {
+				"ips": 0,
+				"yencrash": 0
+			},
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"modes": {
+				"bin": "700",
+				"dir": "700",
+				"logs": "700"
+			},
+			"sessions": {
+				"intact": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 114,
+						"t": 120.5
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1452,
+						"start": 4
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 3171
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1453,
+						"ppid": 1452,
+						"start": 4
+					},
+					"socket": "socket",
+					"t": 120.55,
+					"trap": {
+						"answered": true,
+						"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+						"pid": 1453,
+						"t": 120.43
+					},
+					"tty_path": "/dev/ttys001",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"malformed": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 103,
+						"t": 120.6
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2119,
+						"start": 16
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2120,
+						"ppid": 2119,
+						"start": 16
+					},
+					"socket": "socket",
+					"t": 121.07,
+					"trap": {
+						"answered": true,
+						"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+						"pid": 2120,
+						"t": 120.94
+					},
+					"tty_path": "/dev/ttys007",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"missing": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 110,
+						"t": 120.69
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1664,
+						"start": 9
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 3171
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1665,
+						"ppid": 1664,
+						"start": 9
+					},
+					"socket": "socket",
+					"t": 120.72,
+					"trap": {
+						"answered": true,
+						"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+						"pid": 1665,
+						"t": 120.6
+					},
+					"tty_path": "/dev/ttys003",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"stale": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 9,
+						"t": 29.44
+					},
+					"daemon": {
+						"alive": false,
+						"name": null,
+						"pid": 2363,
+						"start": null
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": false,
+						"name": null,
+						"pid": 2364,
+						"ppid": null,
+						"start": null
+					},
+					"socket": "absent",
+					"t": 121.11,
+					"trap": {
+						"answered": false,
+						"digest": null,
+						"pid": null,
+						"t": null
+					},
+					"tty_path": "/dev/ttys009",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"unreadable": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 106,
+						"t": 120.29
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1876,
+						"start": 13
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1877,
+						"ppid": 1876,
+						"start": 13
+					},
+					"socket": "socket",
+					"t": 120.89,
+					"trap": {
+						"answered": true,
+						"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+						"pid": 1877,
+						"t": 120.77
+					},
+					"tty_path": "/dev/ttys005",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				}
+			},
+			"sockets": 5,
+			"t": 120.23
+		},
+		"t0": {
+			"app": {
+				"alive": true,
+				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"pid": 1408,
+				"start": 0
+			},
+			"crashes": {
+				"ips": 0,
+				"yencrash": 0
+			},
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"modes": {
+				"bin": "700",
+				"dir": "700",
+				"logs": "700"
+			},
+			"sessions": {
+				"intact": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 17,
+						"t": 23.08
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1452,
+						"start": 4
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1453,
+						"ppid": 1452,
+						"start": 4
+					},
+					"socket": "socket",
+					"t": 23.6,
+					"trap": {
+						"answered": true,
+						"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+						"pid": 1453,
+						"t": 23.48
+					},
+					"tty_path": "/dev/ttys001",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"malformed": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 6,
+						"t": 23.17
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2119,
+						"start": 16
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2120,
+						"ppid": 2119,
+						"start": 16
+					},
+					"socket": "socket",
+					"t": 24.15,
+					"trap": {
+						"answered": true,
+						"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+						"pid": 2120,
+						"t": 24.03
+					},
+					"tty_path": "/dev/ttys007",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"missing": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 13,
+						"t": 23.25
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1664,
+						"start": 9
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1665,
+						"ppid": 1664,
+						"start": 9
+					},
+					"socket": "socket",
+					"t": 23.77,
+					"trap": {
+						"answered": true,
+						"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+						"pid": 1665,
+						"t": 23.65
+					},
+					"tty_path": "/dev/ttys003",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"stale": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 3,
+						"t": 23.41
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2363,
+						"start": 20
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2364,
+						"ppid": 2363,
+						"start": 20
+					},
+					"socket": "socket",
+					"t": 24.32,
+					"trap": {
+						"answered": true,
+						"digest": "64b819396b691edb0ed2d98d6f59735e223d548fea0b4ca0b9538f054b3dd08b",
+						"pid": 2364,
+						"t": 24.2
+					},
+					"tty_path": "/dev/ttys009",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"unreadable": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 10,
+						"t": 23.83
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1876,
+						"start": 13
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1877,
+						"ppid": 1876,
+						"start": 13
+					},
+					"socket": "socket",
+					"t": 23.94,
+					"trap": {
+						"answered": true,
+						"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+						"pid": 1877,
+						"t": 23.82
+					},
+					"tty_path": "/dev/ttys005",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				}
+			},
+			"sockets": 5,
+			"t": 23.14
+		},
+		"t1": {
+			"app": {
+				"alive": true,
+				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"pid": 3171,
+				"start": 32
+			},
+			"crashes": {
+				"ips": 0,
+				"yencrash": 0
+			},
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"modes": {
+				"bin": "700",
+				"dir": "700",
+				"logs": "700"
+			},
+			"sessions": {
+				"intact": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 107,
+						"t": 113.47
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1452,
+						"start": 4
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 3171
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1453,
+						"ppid": 1452,
+						"start": 4
+					},
+					"socket": "socket",
+					"t": 114.13,
+					"trap": {
+						"answered": true,
+						"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+						"pid": 1453,
+						"t": 114.01
+					},
+					"tty_path": "/dev/ttys001",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"malformed": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 97,
+						"t": 114.58
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2119,
+						"start": 16
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2120,
+						"ppid": 2119,
+						"start": 16
+					},
+					"socket": "socket",
+					"t": 114.65,
+					"trap": {
+						"answered": true,
+						"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+						"pid": 2120,
+						"t": 114.53
+					},
+					"tty_path": "/dev/ttys007",
+					"zmx_copy": null
+				},
+				"missing": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 103,
+						"t": 113.67
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1664,
+						"start": 9
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 3171
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "absent"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1665,
+						"ppid": 1664,
+						"start": 9
+					},
+					"socket": "socket",
+					"t": 114.3,
+					"trap": {
+						"answered": true,
+						"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+						"pid": 1665,
+						"t": 114.19
+					},
+					"tty_path": "/dev/ttys003",
+					"zmx_copy": null
+				},
+				"stale": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 9,
+						"t": 29.44
+					},
+					"daemon": {
+						"alive": false,
+						"name": null,
+						"pid": 2363,
+						"start": null
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": false,
+						"name": null,
+						"pid": 2364,
+						"ppid": null,
+						"start": null
+					},
+					"socket": "absent",
+					"t": 114.7,
+					"trap": {
+						"answered": false,
+						"digest": null,
+						"pid": null,
+						"t": null
+					},
+					"tty_path": "/dev/ttys009",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"unreadable": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 100,
+						"t": 114.26
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1876,
+						"start": 13
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "unreadable"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1877,
+						"ppid": 1876,
+						"start": 13
+					},
+					"socket": "socket",
+					"t": 114.48,
+					"trap": {
+						"answered": true,
+						"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+						"pid": 1877,
+						"t": 114.36
+					},
+					"tty_path": "/dev/ttys005",
+					"zmx_copy": null
+				}
+			},
+			"sockets": 5,
+			"t": 113.7
+		},
+		"t2": {
+			"app": {
+				"alive": true,
+				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"pid": 4262,
+				"start": 121
+			},
+			"crashes": {
+				"ips": 0,
+				"yencrash": 0
+			},
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"modes": {
+				"bin": "700",
+				"dir": "700",
+				"logs": "700"
+			},
+			"sessions": {
+				"intact": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 146,
+						"t": 152.66
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1452,
+						"start": 4
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 4262
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1453,
+						"ppid": 1452,
+						"start": 4
+					},
+					"socket": "socket",
+					"t": 153.49,
+					"trap": {
+						"answered": true,
+						"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+						"pid": 1453,
+						"t": 153.38
+					},
+					"tty_path": "/dev/ttys001",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"malformed": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 136,
+						"t": 153.77
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 2119,
+						"start": 16
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 4262
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 2120,
+						"ppid": 2119,
+						"start": 16
+					},
+					"socket": "socket",
+					"t": 153.99,
+					"trap": {
+						"answered": true,
+						"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+						"pid": 2120,
+						"t": 153.88
+					},
+					"tty_path": "/dev/ttys007",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"missing": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 142,
+						"t": 152.84
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1664,
+						"start": 9
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 4262
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1665,
+						"ppid": 1664,
+						"start": 9
+					},
+					"socket": "socket",
+					"t": 153.66,
+					"trap": {
+						"answered": true,
+						"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+						"pid": 1665,
+						"t": 153.54
+					},
+					"tty_path": "/dev/ttys003",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"stale": {
+					"client": {
+						"count": 0,
+						"name": null,
+						"under_app": 0
+					},
+					"counter": {
+						"n": 9,
+						"t": 29.44
+					},
+					"daemon": {
+						"alive": false,
+						"name": null,
+						"pid": 2363,
+						"start": null
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 1408
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": false,
+						"name": null,
+						"pid": 2364,
+						"ppid": null,
+						"start": null
+					},
+					"socket": "absent",
+					"t": 154.03,
+					"trap": {
+						"answered": false,
+						"digest": null,
+						"pid": null,
+						"t": null
+					},
+					"tty_path": "/dev/ttys009",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				},
+				"unreadable": {
+					"client": {
+						"count": 1,
+						"name": "zmx-a79f9cc47e690535",
+						"under_app": 1
+					},
+					"counter": {
+						"n": 139,
+						"t": 153.44
+					},
+					"daemon": {
+						"alive": true,
+						"name": "zmx-a79f9cc47e690535",
+						"pid": 1876,
+						"start": 13
+					},
+					"owner": {
+						"id": true,
+						"path": true,
+						"pid": 4262
+					},
+					"records": {
+						"owner": "file",
+						"tty": "file",
+						"zmx": "file"
+					},
+					"shell": {
+						"alive": true,
+						"name": "zsh",
+						"pid": 1877,
+						"ppid": 1876,
+						"start": 13
+					},
+					"socket": "socket",
+					"t": 153.82,
+					"trap": {
+						"answered": true,
+						"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+						"pid": 1877,
+						"t": 153.71
+					},
+					"tty_path": "/dev/ttys005",
+					"zmx_copy": "zmx-a79f9cc47e690535"
+				}
+			},
+			"sockets": 6,
+			"t": 153.06
+		}
+	},
+	"panes": [
+		{
+			"daemon_pid": 1452,
+			"digest": "4f7d50cd20717eefca4d24a852ffb37ba5a84f10b34ad072603e09774e389409",
+			"label": "intact",
+			"nonce_type": "scalar",
+			"pid": 1453,
+			"session": "924AA54E-7630-466F-A322-2A656710A49C"
+		},
+		{
+			"daemon_pid": 1664,
+			"digest": "57aa08eb465b76f7f9c833bf9b44f6be742fb28d8dcfe010088e5f662a59ed17",
+			"label": "missing",
+			"nonce_type": "scalar",
+			"pid": 1665,
+			"session": "48243376-5ABC-4FF1-AAFE-4D85EAD7061C"
+		},
+		{
+			"daemon_pid": 1876,
+			"digest": "41beb04c1d649fe9654f2856102a0bafcac4dc0a94882ba6b816e0e066ba9e83",
+			"label": "unreadable",
+			"nonce_type": "scalar",
+			"pid": 1877,
+			"session": "D8FAA0B0-F829-4E2A-828C-D6B7E5B85CE5"
+		},
+		{
+			"daemon_pid": 2119,
+			"digest": "86a1bd72e7c0ee068512037c1cefffb4b06adbec4f4801be396e4edee24b7f61",
+			"label": "malformed",
+			"nonce_type": "scalar",
+			"pid": 2120,
+			"session": "010F4B97-6F94-4B89-9D92-FD8D6BFEFFF4"
+		},
+		{
+			"daemon_pid": 2363,
+			"digest": "64b819396b691edb0ed2d98d6f59735e223d548fea0b4ca0b9538f054b3dd08b",
+			"label": "stale",
+			"nonce_type": "scalar",
+			"pid": 2364,
+			"session": "42784B66-FCF5-4AE1-AF0B-7D6EB2E6FFF9"
+		}
+	],
+	"plan_sha256": "8bcef8f55b1e0636da097a8b4d99ed8195c83e3db47f134cafdfb902ca5912d0",
+	"steps": [
+		"clone 0",
+		"identify 1",
+		"sv-tools 0",
+		"install 12",
+		"sv-stage-release 1",
+		"sv-stage-candidate 2",
+		"cli 2",
+		"se-tools 0",
+		"se-scripts 0",
+		"se-home 0",
+		"sessions 0",
+		"sv-replace-candidate 1",
+		"se-launch-1 1",
+		"se-open-intact 8",
+		"se-open-missing 4",
+		"se-open-unreadable 3",
+		"se-open-malformed 4",
+		"se-open-stale 3",
+		"se-sample-t0 2",
+		"sv-end-n1 4",
+		"se-backup 0",
+		"se-fault-missing 0",
+		"se-fault-unreadable 0",
+		"se-fault-malformed 0",
+		"se-fault-stale 1",
+		"se-sample-g1 1",
+		"se-launch-2 0",
+		"se-watch-t1 81",
+		"se-sample-t1 2",
+		"sv-end-n2 4",
+		"se-repair-missing 0",
+		"se-repair-unreadable 0",
+		"se-repair-malformed 0",
+		"se-sample-g2 1",
+		"se-launch-3 0",
+		"se-watch-t2 31",
+		"se-sample-t2 1",
+		"sv-end-n3 4",
+		"se-apple-events 2"
+	],
+	"watches": {
+		"t1": {
+			"events": [
+				"begin 32.88",
+				"33.05 app 1",
+				"33.05 intact daemon=1 client=0",
+				"33.05 missing daemon=1 client=0",
+				"33.05 unreadable daemon=1 client=0",
+				"33.05 malformed daemon=1 client=0",
+				"33.05 stale daemon=0 client=0",
+				"43.68 missing daemon=1 client=1",
+				"44.24 intact daemon=1 client=1",
+				"end 112.97"
+			],
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"mode": "watch",
+			"running_pid": 3171,
+			"seconds": 80
+		},
+		"t2": {
+			"events": [
+				"begin 122.55",
+				"122.63 app 1",
+				"122.63 intact daemon=1 client=0",
+				"122.63 missing daemon=1 client=0",
+				"122.63 unreadable daemon=1 client=0",
+				"122.63 malformed daemon=1 client=0",
+				"122.63 stale daemon=0 client=0",
+				"132.90 malformed daemon=1 client=1",
+				"133.46 intact daemon=1 client=1",
+				"133.46 missing daemon=1 client=1",
+				"133.46 unreadable daemon=1 client=1",
+				"end 152.60"
+			],
+			"installed_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"mode": "watch",
+			"running_pid": 4262,
+			"seconds": 30
+		}
+	}
+}

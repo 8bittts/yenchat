@@ -266,4 +266,28 @@ struct ConfigTests {
         let gotoToNextSplit = try #require(config.keyboardShortcut(for: "goto_split:next"))
         #expect(gotoToNextSplit == .init("]", modifiers: [.command]))
     }
+
+    @Test func bellSoundOptionsAreOffByDefault() throws {
+        let config = try TemporaryConfig("")
+        #expect(!config.bellFeatures.contains(.system))
+        #expect(!config.bellFeatures.contains(.audio))
+        #expect(config.bellFeatures.contains(.attention))
+        #expect(config.bellAudioPath == nil)
+        #expect(config.bellAudioVolume == 0.5)
+    }
+
+    @Test func bellSoundOptionsReachTheApp() throws {
+        let config = try TemporaryConfig("""
+        bell-features = system,audio
+        bell-audio-path = /System/Library/Sounds/Ping.aiff
+        bell-audio-volume = 0.25
+        """)
+        #expect(config.bellFeatures.contains(.system))
+        #expect(config.bellFeatures.contains(.audio))
+        #expect(config.bellAudioVolume == 0.25)
+
+        let path = try #require(config.bellAudioPath?.path)
+        let data = try #require(BellAudioPlayer.soundData(atPath: path))
+        #expect(NSSound(data: data) != nil)
+    }
 }

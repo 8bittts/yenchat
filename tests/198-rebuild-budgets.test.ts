@@ -33,6 +33,7 @@ import {
 	BUDGETS,
 	type BudgetRun,
 	budgetRow,
+	closesBudget,
 	coverageFindings,
 	measuredRowFindings,
 	measurementFor,
@@ -118,6 +119,7 @@ function record(): {
 	row_set: { sha256: string; rows: number };
 	harness: Record<string, string>;
 	runs: Record<string, { sha256: string; path: string }>;
+	rollback_window: { status: string; duration: string; signals: unknown[] };
 } {
 	return JSON.parse(readFileSync(join(repoRoot, RECORD_PATH), "utf8"));
 }
@@ -227,15 +229,40 @@ describe("rebuild acceptance budgets: committed data", () => {
 		const count = (status: string) =>
 			rows.filter((r) => r.status === status).length;
 		const pending = rows.filter((r) => r.status === "pending");
-		if (rec.stage === "measured") expect(pending).toEqual([]);
+		// partial and harness still have a row with no measurement.
+		// incomplete has none pending, and a measured or waived row does not close.
+		if (rec.stage === "measured" || rec.stage === "incomplete")
+			expect(pending).toEqual([]);
 		else {
-			// Not a closed budget set: some rows still have no measurement.
 			expect(pending.length).toBeGreaterThan(0);
 			for (const r of pending) expect(String(r.status_reason)).not.toBe("");
 		}
+		if (rec.stage === "incomplete")
+			expect(rows.some((row) => !closesBudget(row))).toBe(true);
 		process.stdout.write(
-			`RAN|budgets|stage=${rec.stage} rows=${rows.length} measured=${count("measured")} blocked=${count("blocked")} inconclusive=${count("inconclusive")} pending=${pending.length}${rec.stage === "measured" ? "" : " (measurements incomplete; the Phase 1 checkbox stays open)"}\n`,
+			`RAN|budgets|stage=${rec.stage} rows=${rows.length} measured=${count("measured")} blocked=${count("blocked")} inconclusive=${count("inconclusive")} pending=${pending.length} waived=${count("waived")}${rec.stage === "measured" ? "" : " (measurements incomplete; the Phase 1 checkbox stays open)"}\n`,
 		);
+	});
+
+	test("the zmx pin bump is waived and the rollback window is closed", () => {
+		const row = committedRows().find(
+			(r) => r.id === "BUD-bump-zmx-upstream-commits",
+		);
+		expect(row?.status).toBe("waived");
+		expect(row?.status_reason).toBe("operator: no limit");
+		expect(row?.stop_threshold).toBeNull();
+		expect(row?.runs).toBe(1);
+		expect(closesBudget(row as Row)).toBe(true);
+		expect(closesBudget({ ...row, status_reason: "invented" } as Row)).toBe(
+			false,
+		);
+		expect(closesBudget({ ...row, stop_threshold: 18 } as Row)).toBe(false);
+		const window = record().rollback_window;
+		expect(window.status).toBe("decided: no observation window");
+		expect(window.duration).toBe(
+			"none; update everyone when the release is ready",
+		);
+		expect(window.signals).toEqual([]);
 	});
 
 	test("the stage names what ran: harness, partial, incomplete or measured", () => {
@@ -253,17 +280,15 @@ describe("rebuild acceptance budgets: committed data", () => {
 					: r,
 		);
 		expect(stageOf(runtimePending)).toBe("partial");
-		const none = rows.map((r) =>
-			r.status === "pending" ? { ...r, status: "blocked" } : r,
+		const none = rows.map((r, index) =>
+			index === 0 ? { ...r, status: "blocked", stop_threshold: null } : r,
 		);
-		// Nothing pending is not enough: blocked rows have no threshold.
+		// Nothing pending is not enough: a blocked row has no threshold.
 		expect(stageOf(none)).toBe("incomplete");
-		// The reviewer's forgery: every pending row turned inconclusive with no
+		// The reviewer's forgery: one closed row turned inconclusive with no
 		// threshold. It must not read as measured, and claiming so must fail.
-		const forged = rows.map((r) =>
-			r.status === "pending"
-				? { ...r, status: "inconclusive", stop_threshold: null }
-				: r,
+		const forged = rows.map((r, index) =>
+			index === 0 ? { ...r, status: "inconclusive", stop_threshold: null } : r,
 		);
 		expect(stageOf(forged)).toBe("incomplete");
 		const claimed = rowFindings(forged, "measured");
@@ -434,6 +459,61 @@ describe("rebuild acceptance budgets: negative controls", () => {
 			),
 		);
 		expect(noLimiter.status).toBe("inconclusive");
+	});
+
+	test("a wide runtime range is waived only for the keys the operator named", () => {
+		const keyDef = BUDGETS.find((d) => d.key === "key-latency-send-key");
+		if (!keyDef) throw new Error("no key budget");
+		const fileFor = (key: string, values: number[]): RunFile => ({
+			family: "runtime",
+			label: "measured",
+			evidence: "executed",
+			harness: { script: "scripts/rebuild/83-budget-runtime.ts", sha256: "x" },
+			cores: 18,
+			runs: values.map((value, index) => run(index, value)),
+			limiters: { [key]: { limiter: "CPU", evidence: "probe" } },
+			blocked: {},
+			notes: [],
+		});
+		const withKey = (key: string, values: number[]): RunFile => {
+			const file = fileFor(key, values);
+			file.runs = file.runs.map((sample, index) => ({
+				...sample,
+				values: { [key]: values[index] ?? 0 },
+			}));
+			return file;
+		};
+		const wide = budgetRow(
+			keyDef,
+			measurementFor(keyDef, withKey(keyDef.key, [6, 6, 6, 10, 10]), "f"),
+		);
+		expect(wide.status).toBe("waived");
+		expect(wide.stop_threshold).toBeNull();
+		expect(wide.values).toEqual([6, 6, 6, 10, 10]);
+		expect(wide.status_reason).toBe(
+			"operator: no stop; the measured range is wider than the tolerated regression",
+		);
+		expect(closesBudget(wide)).toBe(true);
+		const tight = budgetRow(
+			keyDef,
+			measurementFor(keyDef, withKey(keyDef.key, [9, 9.1, 9.2, 9.2, 9.3]), "f"),
+		);
+		expect(tight.status).toBe("measured");
+		expect(tight.stop_threshold).not.toBeNull();
+		const short = budgetRow(
+			keyDef,
+			measurementFor(keyDef, withKey(keyDef.key, [6, 6, 6, 6]), "f"),
+		);
+		expect(short.status).toBe("inconclusive");
+		const launchWide = budgetRow(
+			launchDef,
+			measurementFor(
+				launchDef,
+				runFile([100, 100, 100, 400, 400].map((v, i) => run(i, v))),
+				"f",
+			),
+		);
+		expect(launchWide.status).toBe("inconclusive");
 	});
 
 	test("five clean runs give the threshold the stated rule computes", () => {

@@ -576,7 +576,7 @@ export const DUTIES: DutyDef[] = [
 		in_generated_tree: true,
 		proposal: "keep",
 		proposal_reason:
-			"Phase 3 links the exact reference engine; the tracked project consumes the same framework until Phase 4 replaces it with the pinned library.",
+			"Phase 3 links the exact reference engine; the tracked project consumes the same framework until a direct backend replaces it with the pinned library.",
 		depends_on_tracked_host: true,
 	},
 	{
@@ -933,7 +933,8 @@ export const DUTIES: DutyDef[] = [
 	{
 		key: "themes",
 		area: "resources",
-		responsibility: "Bundle the curated themes with their manifest and tags",
+		responsibility:
+			"Bundle every upstream theme, the curated copies and the curated manifest and tags",
 		steps: [
 			ZIG_BUILD,
 			{
@@ -964,9 +965,9 @@ export const DUTIES: DutyDef[] = [
 			{
 				file: DETECT,
 				anchor:
-					'fail "Bundled theme count ($THEME_COUNT) does not match curated manifest entries ($CURATED_THEME_COUNT)"',
+					'fail "Bundled themes do not match their sources: $THEME_CHECK"',
 				absent: "fails",
-				what: "Fails when the bundle and the manifest disagree.",
+				what: "Fails when the bundle lacks a theme of either source, holds another file, or changes a theme outside the curated set.",
 			},
 			{
 				file: "tests/153-release-phase-fixtures.test.ts",

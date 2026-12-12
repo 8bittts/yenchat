@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
+	"candidate_commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -245,6 +245,54 @@
 				"skipped": []
 			},
 			"sha256": "09c82095107e067225c48acc8157080ebf2fae5adee6b8375ad0e934d5046deb"
+		},
+		"tests/112-ide-s3x-managed-debug-sessions.integration.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S3X managed debug sessions > managed node sessions use an ephemeral inspector port instead of 9229",
+					"IDE S3X managed debug sessions > managed python sessions use a short socket path, normalize breakpoint columns, and expose transcripts"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "a985839477feda80e02d1330a7aebeb1222a94563cf27b5295510c305e89295e"
+		},
+		"tests/115-ide-s4a-debugger-tui.integration.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"IDE S4A debugger TUI parity > debug tui keeps remote devcontainer source rendering honest while preserving the shared control commands",
+					"IDE S4A debugger TUI parity > debug tui renders active managed-session source, transcript, breakpoints, watches, and live controls"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "c8d5e8405c2e826a193db7317e9e05eedc63e134ddc9d1aaad352eeff0054208"
 		},
 		"tests/116-ide-s4b-ports.test.ts": {
 			"candidate": {
@@ -532,7 +580,7 @@
 				"passed": 10,
 				"skipped": []
 			},
-			"sha256": "ba70d3313cece67e3dab5926ddab1dce6839f2b9f2645d7a3b5fbaf5bba1f445"
+			"sha256": "8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a"
 		},
 		"tests/172-cli-sessions-remote.test.ts": {
 			"candidate": {
@@ -997,6 +1045,301 @@
 			},
 			"sha256": "accd23ab80ea9f54b12810ffa6accdc2a843a8f5a374aad307f9f097b568470f"
 		},
+		"tests/258-cli-command-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 25,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"the bundled tools > run from the app with the user's arguments, never from PATH",
+					"the bundled tools > with no bundled copy a PATH copy runs only with the fallback set to 1",
+					"version, help and unknown commands > an entry script that finds no resources fails with three solutions",
+					"version, help and unknown commands > an unknown command fails and points to help",
+					"version, help and unknown commands > below the supported macOS nothing but the requirement is printed",
+					"version, help and unknown commands > help <command> prints that command's own usage, and names an unknown one",
+					"version, help and unknown commands > version, --version and -v print the version of the bundled version.json",
+					"yen bios > passes the 7-line logo with two blank rows on each side and YEN's layout",
+					"yen bios > with a config or structure flag keeps the logo and drops the layout",
+					"yen bios > with a logo source of the user's passes exactly the user's arguments",
+					"yen config > and its aliases print the Settings shortcut and the file",
+					"yen config > reset keeps the file on any answer but yes",
+					"yen config > reset on yes removes that file only, reloads, and touches no preference",
+					"yen config > reset with no file says that the defaults are in use",
+					"yen init > fish gets a PATH line and no wrapper, and another shell is refused",
+					"yen suggest > completes the start or a part of a command name and nothing else",
+					"yen suggest > is not in the help",
+					"yen suggest > knows every builtin of the release surface baseline",
+					"yen usage > --here counts the current folder and the folders inside it, not a name that starts the same",
+					"yen usage > --json prints the report byte for byte",
+					"yen usage > prints each tool's tokens, its plan reading and the top folders",
+					"yen usage > without a report names the switch and fails, and a bad option is a usage error",
+					"yen web > is never reached through a file browser name",
+					"yen web > refuses bad input before it looks for YEN or sends anything",
+					"yen web > sends nothing and fails when YEN does not run"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 25,
+				"skipped": []
+			},
+			"sha256": "bbb7071aa99f043d41af4172ecdda3c1c35a03f2291ff0d54fdd7e24e495a022"
+		},
+		"tests/259-shell-integration-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 19,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"bash > a ?? alias of the user's stays",
+					"bash > has no ssh function without an ssh feature",
+					"bash > ssh-env sends the terminal's names and falls back to xterm-256color",
+					"bash > ssh-terminfo installs the entry once, remembers the host and removes its socket folder",
+					"bash > ssh-terminfo uses a host it knows without a second install",
+					"bash > ssh-terminfo warns and falls back when the host cannot compile the entry",
+					"bash > takes the CLI from the resource root, not from PATH",
+					"bash > yenide, yenwhy and ?? reach the IDE commands",
+					"the welcome banner > comes from the resource root, not from a copy on PATH",
+					"zsh > a ?? alias of the user's stays",
+					"zsh > has no ssh function without an ssh feature",
+					"zsh > ssh-env sends the terminal's names and falls back to xterm-256color",
+					"zsh > ssh-terminfo installs the entry once, remembers the host and removes its socket folder",
+					"zsh > ssh-terminfo uses a host it knows without a second install",
+					"zsh > ssh-terminfo warns and falls back when the host cannot compile the entry",
+					"zsh > takes the CLI from the resource root, not from PATH",
+					"zsh > yenide, yenwhy and ?? reach the IDE commands"
+				],
+				"passed": 2,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 19,
+				"skipped": []
+			},
+			"sha256": "6b636a7fcb5710e65444462c8f14f736d9baa5cba5cf312029be133e45d9deb9"
+		},
+		"tests/261-thumbnail-helpers.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"(unnamed)"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 6,
+				"skipped": []
+			},
+			"sha256": "7b76bbfa5048165d3ca67023abc7ed3782bf061a220eac83b88a55b0a1d57b52"
+		},
+		"tests/262-cli-app-boundary.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"a session socket with no daemon > is listed once as unreachable, then is gone"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 3,
+				"skipped": []
+			},
+			"sha256": "508fa0fa56bdff352cdc35694f6565bb4a2a0d03fe1c5c1dd4bc6136eb8da520"
+		},
+		"tests/263-ide-command-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 20,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"--project and --path > act on the named project from another folder",
+					"env load > --force skips the trust check and --report lists each line it refused",
+					"env load > on a terminal o and once load one time, a and always trust, and another answer blocks",
+					"gate > --risk-override replaces the level and refuses another word",
+					"gate > an allowlisted command and -y run without a question, and a dry run starts nothing",
+					"gate > asks for the risks that the policy mode names, from --policy and from the project",
+					"gate > on a terminal y and yes approve and any other answer denies",
+					"help, detect and explain > detect --quiet and -q resolve the project and print nothing",
+					"help, detect and explain > explain names the --status and the files that the captured --output names",
+					"help, detect and explain > help, --help and -h print one usage text that names every command",
+					"history and replay > replay last prints the newest entry, --exec runs one, and clear empties the project's list",
+					"non-interference > every spelling of a metric records one name against that metric's limit",
+					"non-interference > freezes when breaches spend the error budget, and by hand",
+					"non-interference > unfreeze ends a freeze made by hand",
+					"open > gives each editor its own way to name a line, and waits only where the editor can",
+					"ports > --yes ends the process and says success, error or info",
+					"ports > the table and the detail of a port show what lsof reports, and --all adds other programs",
+					"search > a singular source name selects what its plural does, and an unknown one is refused",
+					"workflow > ls, native and exec are list, discover and run, and discovery runs nothing"
+				],
+				"passed": 1,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 20,
+				"skipped": []
+			},
+			"sha256": "aa9521551a63debca654d18a0e84c0026899e37bf71a786d8c15ad476bbc9659"
+		},
+		"tests/264-ide-review-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 11,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"pr-notify > --once asks one time, names each request and notifies only of a new one",
+					"pr-notify > --quiet notifies and prints nothing",
+					"pr-notify > a watch ends after --max-polls and sends at most --max-notify for each poll",
+					"pr-review --loop > a key does what its word does, and q or quit ends the loop",
+					"pr-review --loop > e or evidence writes the bundle, and a, r, request and c write their decision",
+					"pr-review comments on a line > with --inline-body or --comment-body, to the line's own place and only with --post",
+					"pr-review shows a part of the change > --pick shows the file that the user's picker returns, and fails on none",
+					"pr-review shows a part of the change > one file, the list of its hunks, or one hunk",
+					"pr-review shows a part of the change > refuses flags that contradict each other",
+					"pr-review writes a decision > and posts it only with --post",
+					"pr-review writes a decision > with its note, posts nothing, and takes request_changes for request-changes"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 11,
+				"skipped": []
+			},
+			"sha256": "cde9832cd2b4a83de93c93d5d2f6378312fee227db65a3255c0ae72507b93398"
+		},
+		"tests/265-ide-project-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 17,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"benchmark run > --suites runs the named suites with the given samples and no other",
+					"debug start > picks the debugger from the file's extension and rejects the others",
+					"debug start > records launching before the debugger runs and its end after it",
+					"doctor > follows the last verify run from never run to its missing report",
+					"doctor > shows the versions of node and python3 and asks for cargo and rustc",
+					"doctor > sums up the toolchain and the security steps of the last run",
+					"fmt, lint and fix say why nothing ran > a workflow that needs trust runs only with it, and trust_required is true or false",
+					"fmt, lint and fix say why nothing ran > each reason has its name, and only a run with nothing to do succeeds",
+					"language servers > a project names its server, and ast says which languages it can read",
+					"language servers > an alias selects its language, its owner and nothing else",
+					"language servers > install and update run the manager's command, and --dry-run only prints it",
+					"verify and test > --security scans for secrets and --no-security does not",
+					"verify and test > name a toolchain that the Mac does not have",
+					"verify and test > run the tests with the package manager of the lockfile"
+				],
+				"passed": 3,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 17,
+				"skipped": []
+			},
+			"sha256": "298a59988b56cf748a113c95196b2621fa3c7368ab036e223fc3178b4a0bc44d"
+		},
+		"tests/266-ide-debug-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"a managed debug session > a short verb does what its long verb does",
+					"a managed debug session > inspect, breakpoints and watches act on the live program",
+					"a managed debug session > the named actions are the only ones a session takes",
+					"a managed debug session > transcript --tail, the dashboard and the list of trusted roots",
+					"debug status --devcontainer > a container on another host says what failed: the link, the command or the spec",
+					"debug status --devcontainer > a container that runs no command is unhealthy and takes no debugger",
+					"debug status --devcontainer > the target is the workspace unless the user names the container"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 7,
+				"skipped": []
+			},
+			"sha256": "b8a388da0565cb7fceaee6e37f383db2838308e3621c0e8909f833449cf5aeb3"
+		},
+		"tests/267-ide-server-contracts.test.ts": {
+			"candidate": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"none": {
+				"broken": false,
+				"failed": [
+					"a language server > gets the position that the user gives, in each form",
+					"a language server > goes from starting to ready to stopped, and says how it was found"
+				],
+				"passed": 0,
+				"skipped": []
+			},
+			"release": {
+				"broken": false,
+				"failed": [],
+				"passed": 2,
+				"skipped": []
+			},
+			"sha256": "8146b976b83ee13f09f750a16523f0f7b4c7b4c1051e5c736cf3b246c0903503"
+		},
 		"tests/35-yazi-config.test.ts": {
 			"candidate": {
 				"broken": false,
@@ -1065,27 +1408,6 @@
 			},
 			"sha256": "9e2fb59b5dc2616771a0151f6fdc4cfd88249a8ad710be5f7a14faf5596415e0"
 		},
-		"tests/46-artifact-fingerprint-gate.test.ts": {
-			"candidate": {
-				"broken": false,
-				"failed": [],
-				"passed": 14,
-				"skipped": []
-			},
-			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 14,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 14,
-				"skipped": []
-			},
-			"sha256": "269be3918c693b89c1809d49e4d58fc605944c8a1c6f0cf5799f202ee21bb3ad"
-		},
 		"tests/47-update-signature-gate.test.ts": {
 			"candidate": {
 				"broken": false,
@@ -1146,27 +1468,6 @@
 				"skipped": []
 			},
 			"sha256": "8a3a7191b63ff7bc6d79485cadb4e064d23e287b4159c98e6217df3400845e37"
-		},
-		"tests/52-lazygit-vendor-wrapper.test.ts": {
-			"candidate": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
-				"skipped": []
-			},
-			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
-				"skipped": []
-			},
-			"sha256": "d97e0e538404b704ab7f67754d298015e35643e153bd6e450026544e339d0a47"
 		},
 		"tests/75-ide-s2-controls.test.ts": {
 			"candidate": {
@@ -1561,27 +1862,6 @@
 			},
 			"sha256": "16ca290795ecada2b50e55322f39ad7236ab9aa6b887c9a0bc89125e62d85b7e"
 		},
-		"tests/90-release-versioning.test.ts": {
-			"candidate": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
-			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
-			"sha256": "a10e975597c6f043c6428c1e81f05b74fde4c8aaf6aa6e0f51bc56096399be3b"
-		},
 		"tests/92-ide-s3f-doctor.test.ts": {
 			"candidate": {
 				"broken": false,
@@ -1781,11 +2061,11 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:b5064ae507aa2ebd0ace046cff46d3f695cf0c7d2b4913f9ef6f146e1ce4774c",
+	"host_inputs": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f",
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "8b0814110291c5da5a886ba785d0ce1f91ddfc4e24405d78c173ef6321cc0148"
+			"sha256": "bb846997de3f403a80a9f3fd6736da0fc922bb05cd0e90530a39f8df1c9dc179"
 		},
 		"release": {
 			"files": 114,

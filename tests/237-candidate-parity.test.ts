@@ -14,10 +14,7 @@ import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import type { SnapEntry, Snapshot } from "../scripts/rebuild/57-host-bundle";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
-import {
-	type AdmittedBuild,
-	admittedBuilds,
-} from "../scripts/rebuild/lib/candidate-builds";
+import type { AdmittedBuild } from "../scripts/rebuild/lib/candidate-builds";
 import {
 	catalogOf,
 	debugMapOf,
@@ -35,6 +32,7 @@ import {
 	readProbeRecords,
 } from "../scripts/rebuild/lib/candidate-parity-check";
 import {
+	FOLDER_FIX_SHA256,
 	GUEST_CAUSES,
 	GUEST_REFERENCES,
 	type GuestRecord,
@@ -48,6 +46,7 @@ import {
 import { readShellProbes } from "../scripts/rebuild/lib/guest-backing";
 import { builtFromTar, FIX_LITERALS } from "../scripts/rebuild/lib/guest-built";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
+import { probeOfCopy, standInCopy } from "./fixtures/signed-copy";
 
 // Candidate parity (`_docs/16-rebuild.md` → Clean-root builds and maps →
 // Candidate root → Candidate parity): the candidate clean root's bundle,
@@ -63,6 +62,18 @@ const ROOT = join(import.meta.dir, "..");
 const temp = mkdtempSync(join(tmpdir(), "yen-237-"));
 /** The tree's host inputs, read once: each read hashes every host input. */
 const NOW = hostInputs(ROOT);
+/** The committed probes, with each candidate probe as a run of the stand-in signed copy. */
+/** The causes that explain a difference of one probe; a cause that explains none is a finding. */
+const CAUSE_IDS: Record<string, string[]> = {
+	"app-home": ["first-prompt-folders", "gatekeeper-signed-copy"],
+	"app-repo": ["gatekeeper-signed-copy"],
+	"app-repo-sidebar": ["developer-tools-check", "gatekeeper-signed-copy"],
+};
+const causesOf = (probe: string) =>
+	GUEST_CAUSES.filter((c) =>
+		(CAUSE_IDS[probe] ?? ["first-prompt-folders"]).includes(c.id),
+	);
+const COPY_PROBES = readProbeRecords(ROOT).map((g) => probeOfCopy(g, ROOT));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 /** A small app bundle with the keys the built-app path reads, packed as a plain tar. */
@@ -271,7 +282,7 @@ describe("the reply probes take the candidate's tar", () => {
 		expect(folder.stderr).toContain("--built applies to an app probe only");
 	});
 
-	test("an app probe hands a tar to the tar path, which refuses an archive of no admitted build", () => {
+	test("an app probe hands a tar to the tar path, which refuses an archive that is not the signed copy", () => {
 		const { tar } = fakeTar("dispatch");
 		const work = join(temp, "dispatch-work");
 		mkdirSync(work, { recursive: true });
@@ -299,8 +310,9 @@ describe("the reply probes take the candidate's tar", () => {
 			},
 		);
 		expect(result.status).not.toBe(0);
-		expect(result.stderr).toContain(
-			"the tar is not the archive of an admitted candidate build",
+		// Without a receipt the same path refuses every archive.
+		expect(result.stderr).toMatch(
+			/the tar is not the signed copy|signed\.json is missing/,
 		);
 	});
 
@@ -368,7 +380,8 @@ describe("the bundle comparison holds only for the receipt's bundle and shown ca
 	test("the committed records compare with no finding, and every difference has a cause", () => {
 		const j = bundleJudgment(bundleInput());
 		expect(j.findings).toEqual([]);
-		expect(j.paths).toBe(484);
+		// The release's 484 paths and the 1,226 engine themes outside the curated set.
+		expect(j.paths).toBe(484 + 1226);
 		expect(j.assigned.length).toBeGreaterThan(0);
 	});
 
@@ -486,9 +499,9 @@ describe("the bundle comparison holds only for the receipt's bundle and shown ca
 });
 
 describe("the guest comparison holds only for finished candidate probes with shown causes", () => {
-	const all = readProbeRecords(ROOT);
-	const builds = admittedBuilds(ROOT);
-	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
+	const all = COPY_PROBES;
+	const builds = [standInCopy(ROOT)];
+	const home = causesOf("app-home");
 	/** These fixtures hold the home probe alone. */
 	const HOME: GuestReferences = Object.fromEntries(
 		Object.entries(GUEST_REFERENCES).filter(([probe]) => probe === "app-home"),
@@ -509,7 +522,7 @@ describe("the guest comparison holds only for finished candidate probes with sho
 		return picked;
 	}
 
-	function judge(rs: GuestRecord[], causes = gatekeeper): string[] {
+	function judge(rs: GuestRecord[], causes = home): string[] {
 		return guestJudgment({
 			builds,
 			records: rs,
@@ -586,12 +599,12 @@ describe("the guest comparison holds only for finished candidate probes with sho
 		expect(judge(windows)).toEqual([
 			"app-home windows against the built: a difference with no cause",
 		]);
-		const signed = records((r) => {
-			(r.app as { signature: string }).signature = "other";
+		const adHoc = records((r) => {
+			(r.app as { signature: string }).signature = "adhoc";
 		});
-		expect(judge(signed)).toEqual([
-			"app-home gatekeeper against the release: cause gatekeeper-ad-hoc does not hold: the candidate is not an ad hoc bundle without quarantine that Gatekeeper rejects",
-			"gatekeeper-ad-hoc: explains no difference",
+		expect(judge(adHoc)).toEqual([
+			"app-home gatekeeper against the built: cause gatekeeper-signed-copy does not hold: the candidate is not a signed bundle without quarantine that spctl accepts beside an ad hoc host that it rejects",
+			"gatekeeper-signed-copy: explains no difference",
 		]);
 	});
 
@@ -626,7 +639,8 @@ describe("the guest comparison holds only for finished candidate probes with sho
 	});
 
 	test("a missing reference or another guest system fails", () => {
-		expect(judge(records().filter((g) => g.name !== "sg-built-home"))).toEqual([
+		const noBuilt = records().filter((g) => g.name !== "sg-built-home");
+		expect(judge(noBuilt, [])).toEqual([
 			"app-home: the built record sg-built-home is missing",
 		]);
 		const other = records((r) => {
@@ -712,8 +726,8 @@ describe("the shell probes take the candidate's tar, and the release readers kee
 });
 
 describe("every declared probe has one candidate record that holds its reference's facts", () => {
-	const all = readProbeRecords(ROOT);
-	const builds = admittedBuilds(ROOT);
+	const all = COPY_PROBES;
+	const builds = [standInCopy(ROOT)];
 
 	/** Every committed record, with an edit to one candidate record. */
 	function committed(
@@ -1148,9 +1162,9 @@ describe("the offline judgment reads the committed records whole", () => {
 });
 
 describe("each guest cause and probe rule holds by its own fact", () => {
-	const all = readProbeRecords(ROOT);
-	const builds = admittedBuilds(ROOT);
-	const gatekeeper = GUEST_CAUSES.filter((c) => c.id === "gatekeeper-ad-hoc");
+	const all = COPY_PROBES;
+	const builds = [standInCopy(ROOT)];
+	const home = causesOf("app-home");
 	type Rec = Record<string, unknown>;
 	const part = (r: Rec, key: string): Rec => r[key] as Rec;
 	const markers = (r: Rec, step: string): Rec => {
@@ -1165,7 +1179,7 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 	function judge(
 		probe: string,
 		edit?: (s: { cand: Rec; release: Rec; built: Rec }) => void,
-		causes = gatekeeper,
+		causes = home,
 	): string[] {
 		const spec = GUEST_REFERENCES[probe];
 		const pick = (test: (g: GuestRecord) => boolean): GuestRecord => {
@@ -1195,19 +1209,13 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 	}
 
 	const REFUTED_GATEKEEPER =
-		"app-home gatekeeper against the release: cause gatekeeper-ad-hoc does not hold: the candidate is not an ad hoc bundle without quarantine that Gatekeeper rejects";
+		"app-home gatekeeper against the built: cause gatekeeper-signed-copy does not hold: the candidate is not a signed bundle without quarantine that spctl accepts beside an ad hoc host that it rejects";
 	const REFUTED_TOOLS =
 		"cause developer-tools-check does not hold: the release showed no dialog here, or the candidate lacks the check";
 
 	test("each committed probe compares with no finding", () => {
 		for (const probe of Object.keys(GUEST_REFERENCES))
-			expect(
-				judge(
-					probe,
-					undefined,
-					probe === "app-repo-sidebar" ? GUEST_CAUSES : gatekeeper,
-				),
-			).toEqual([]);
+			expect(judge(probe, undefined, causesOf(probe))).toEqual([]);
 	});
 
 	test("a crash report or a process tree with no zmx daemon is a difference", () => {
@@ -1230,15 +1238,19 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 		]);
 	});
 
-	test("the Gatekeeper cause explains only a rejected ad hoc candidate beside an accepted release", () => {
-		// An accepted candidate equals the release and differs from the built host, which the cause does not cover.
+	test("the Gatekeeper cause explains only an accepted signed candidate beside a rejected ad hoc host", () => {
+		const refused = [
+			REFUTED_GATEKEEPER,
+			"gatekeeper-signed-copy: explains no difference",
+		];
+		// A rejected candidate equals the built host and differs from the release, which the cause does not cover.
 		expect(
 			judge("app-home", ({ cand }) => {
-				part(cand, "app").gatekeeper = "accepted";
+				part(cand, "app").gatekeeper = "rejected";
 			}),
 		).toEqual([
-			"app-home gatekeeper against the built: a difference with no cause",
-			"gatekeeper-ad-hoc: explains no difference",
+			"app-home gatekeeper against the release: a difference with no cause",
+			"gatekeeper-signed-copy: explains no difference",
 		]);
 		expect(
 			judge("app-home", ({ cand }) => {
@@ -1246,28 +1258,29 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 			}),
 		).toContain(REFUTED_GATEKEEPER);
 		expect(
-			judge("app-home", ({ release }) => {
-				part(release, "app").gatekeeper = "unknown";
+			judge("app-home", ({ built }) => {
+				part(built, "app").gatekeeper = "unknown";
 			}),
-		).toEqual([
-			REFUTED_GATEKEEPER,
-			"gatekeeper-ad-hoc: explains no difference",
-		]);
+		).toEqual(refused);
+		expect(
+			judge("app-home", ({ built }) => {
+				part(built, "app").signature = "other";
+			}),
+		).toEqual(refused);
 		expect(
 			judge("app-home", ({ cand }) => {
 				part(cand, "app").quarantine = 1;
 			}),
-		).toEqual([
-			REFUTED_GATEKEEPER,
-			"gatekeeper-ad-hoc: explains no difference",
-		]);
+		).toEqual(refused);
 	});
 
 	test("two causes for one guest difference fail", () => {
-		const twin = gatekeeper.map((c) => ({ ...c, id: "twin" }));
-		expect(judge("app-home", undefined, [...gatekeeper, ...twin])).toEqual([
-			"app-home gatekeeper against the release: two causes",
-			"gatekeeper-ad-hoc: explains no difference",
+		const twin = home
+			.filter((c) => c.id === "gatekeeper-signed-copy")
+			.map((c) => ({ ...c, id: "twin" }));
+		expect(judge("app-home", undefined, [...home, ...twin])).toEqual([
+			"app-home gatekeeper against the built: two causes",
+			"gatekeeper-signed-copy: explains no difference",
 			"twin: explains no difference",
 		]);
 	});
@@ -1275,7 +1288,8 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 	test("the developer-tools cause explains only the release's dialog beside a candidate with the check", () => {
 		const sidebar = (
 			edit: (s: { cand: Rec; release: Rec; built: Rec }) => void,
-		): string[] => judge("app-repo-sidebar", edit, GUEST_CAUSES);
+		): string[] =>
+			judge("app-repo-sidebar", edit, causesOf("app-repo-sidebar"));
 		// A dialog in the candidate is a difference from the built host, which the cause does not cover.
 		const shown = sidebar(({ cand }) => {
 			cand.installer_seen = true;
@@ -1307,6 +1321,50 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 		).toContain(
 			`app-repo-sidebar dialog against the release: ${REFUTED_TOOLS}`,
 		);
+	});
+
+	test("the first-prompt cause explains only a search that 1.313 still runs and a fixed candidate has ended", () => {
+		const shell = (
+			edit?: (s: { cand: Rec; release: Rec; built: Rec }) => void,
+		): string[] => judge("app-shell-off", edit, causesOf("app-shell-off"));
+		const REFUTED =
+			"cause first-prompt-folders does not hold: the reference did not end with the home folder's search running, or the candidate lacks the fix or still runs it";
+		expect(shell()).toEqual([]);
+		// The search or the question in the candidate equals 1.313, so the other fact stands alone.
+		expect(
+			shell(({ cand }) => {
+				part(cand, "app").tree = "login,zsh,zsh,bash,find";
+			}),
+		).toContain(
+			`app-shell-off front_app_at_end against the release: ${REFUTED}`,
+		);
+		expect(
+			shell(({ cand }) => {
+				part(cand, "ui").front_ws_after = "com.example.other";
+			}),
+		).toContain(
+			`app-shell-off front_app_at_end against the release: ${REFUTED}`,
+		);
+		expect(
+			shell(({ cand }) => {
+				part(part(cand, "cli"), "files")["lib/ide/common.sh"] = ZERO;
+			}),
+		).toContain(
+			`app-shell-off detect_running_at_end against the release: ${REFUTED}`,
+		);
+		expect(
+			shell(({ release }) => {
+				part(release, "app").tree = "login,zsh";
+			}),
+		).toContain(
+			`app-shell-off front_app_at_end against the release: ${REFUTED}`,
+		);
+	});
+
+	test("the CLI file that the first-prompt cause names holds the fix and is this tree's", () => {
+		const text = readFileSync(join(ROOT, "yen-cli/lib/ide/common.sh"), "utf8");
+		expect(sha256(text)).toBe(FOLDER_FIX_SHA256);
+		expect(text).toContain("ide_detect_skips_folder");
 	});
 
 	test("a record that differs from the candidate in any bound field is not its probe", () => {

@@ -171,8 +171,8 @@
 		"by_verdict": {
 			"fails": 0,
 			"inconclusive": 0,
-			"not-comparable": 54,
-			"pending-operator": 6,
+			"not-comparable": 60,
+			"pending-operator": 0,
 			"within": 0
 		},
 		"fails": [],
@@ -186,11 +186,11 @@
 	"inputs_sha256": {
 		"assignments": "358e1ad6eeb4d22444e60685f31ffe72750b77045798429e0a88139af01568ba",
 		"capabilities": "a26a4d90d7ad9d6881e610598b419771252e9fe3e7eed5d602acb47c8825db9b",
-		"comparison": "fa90380317c7a2563caaf363a081b2d4a0f40f24a102d21122148ee333435ac0",
+		"comparison": "5fa93bfeab780153d1609fbf5a3dc4cf5a0b7d4fd33a0a428ccea9d4820fdea7",
 		"pane": "f60ded14f3849af6ee185e517cdfb024cc2c27d7475eb09915190e5d7b0a0e2f",
-		"tradeoff": "005aa74f286a4cf3bebadcd10b25b80e9fdc785aa2cf462c8393d8c13368bdce"
+		"tradeoff": "d328539fe5fa3ab7c2a4a1914080933ae2904015683d1b36e3e4d3f5881e14bc"
 	},
-	"operator": "This record states the evidence the rows give. The operator makes the release decision at the Phase 4 exit, and decides whether a Phase 1 exit may close while the rows leave the rule undecided.",
+	"operator": "This record states the evidence the rows give. The operator decided at the Phase 4 exit to ship on the extracted host (rebuild/exit/phase4.json, operator_decision), which answers the threshold question: the pane budgets served only the direct backend. The reference runtime budgets stay open.",
 	"outcome": "undecided",
 	"rule": "Stop at the extracted host when a threshold fails, and record the decision here.",
 	"stop_by": [],
@@ -205,13 +205,13 @@
 			"yen-owned": 66943
 		},
 		"direct_vt_replaces_macos_lines": 94553,
-		"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, only the real-pane facts below can change the estimate, and the Phase 4 exit decides.",
+		"direction": "Direct VT replaces 94553 upstream lines for macOS (101753 with other platforms' files) that the extracted host keeps as upstream code: 66943 in capabilities whose recommended option is YEN-owned code and 27610 in capabilities that build on a maintained component. YEN owns 97163 lines for the extracted host, so the replaced code is 97.3% of that. The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host, and only the real-pane facts below can change the estimate.",
 		"evidence": "source-inspected",
 		"extracted_host_owned_lines": 97163,
 		"pane_facts": [
 			{
 				"capability": "CAP-renderer",
-				"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the fourth Phase 4 checkbox passing"
+				"settled_by": "PAN-draw-cells and PAN-threading at works, BUD-scroll-throughput, BUD-memory-after-workload and BUD-idle-cpu met, and the frame and synchronized-output comparisons of the direct backend plan passing"
 			},
 			{
 				"capability": "CAP-font",
@@ -219,7 +219,7 @@
 			},
 			{
 				"capability": "CAP-accessibility",
-				"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the fourth Phase 4 checkbox"
+				"settled_by": "A pane row for accessibility, which the throwaway pane does not have, and the VoiceOver step of the direct backend plan"
 			},
 			{
 				"capability": "CAP-pty-process",
@@ -233,17 +233,6 @@
 		"role": "context: the tradeoff counts code size, not a budget, so the rule does not read it as a threshold"
 	},
 	"undecided_by": [
-		{
-			"reason": "a reference budget is pending and needs the operator",
-			"rows": [
-				"PXD-budget.idle-cpu",
-				"PXD-budget.key-latency-send-key",
-				"PXD-budget.launch-first-window",
-				"PXD-budget.launch-open-to-window",
-				"PXD-budget.memory-after-workload",
-				"PXD-budget.scroll-throughput"
-			]
-		},
 		{
 			"reason": "no pane measurement is comparable with a budget, so no threshold can pass or fail",
 			"rows": [

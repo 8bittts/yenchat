@@ -875,6 +875,15 @@ function SettingsSection() {
 				Reset All Settings in General restores every setting and shortcut;
 				Restore Default Shortcuts in Shortcuts restores only shortcuts.
 			</p>
+			<p className="text-body">
+				To stop other apps from reading the keys you type in YEN, choose YEN
+				&gt; Secure Keyboard Entry. Choose it again to turn it off.
+			</p>
+			<p className="text-body">
+				To open Unix executables from Finder in YEN, choose YEN &gt; Make YEN
+				the Default Terminal. The item is dimmed while YEN is the default, and
+				YEN asks before it runs a file.
+			</p>
 			<details>
 				<summary className="text-body cursor-pointer focus-ring">
 					Advanced configuration
@@ -884,10 +893,31 @@ function SettingsSection() {
 					wrap
 					code="~/Library/Application Support/com.yenchat.yen/config.yen"
 				/>
-				<p className="text-body">
+				<p className="text-body my-3">
 					This file does not hold every Settings preference. Window border,
 					workspace, notification, and dictation choices are stored in macOS
 					preferences for YEN.
+				</p>
+				<p className="text-body my-3">
+					The theme dock shows a curated set. Every other bundled theme works by
+					name: <code className="inline-code-brand">theme = Zenburn</code>. Run{" "}
+					<code className="inline-code-brand">yen +list-themes</code> for the
+					names.
+				</p>
+				<p className="text-body my-3">
+					To hear the macOS alert sound when a program rings the terminal bell,
+					add <code className="inline-code-brand">bell-features = system</code>.
+					To hear your own audio file, add these lines:
+				</p>
+				<TerminalCodeBlock
+					title="config.yen"
+					code={`bell-features = audio
+bell-audio-path = ~/Music/bell.wav
+bell-audio-volume = 0.5`}
+				/>
+				<p className="text-body my-3">
+					The volume goes from 0 to 1. YEN stays silent when it cannot read the
+					file or the file is larger than 32 MB.
 				</p>
 			</details>
 		</DocSection>
@@ -1914,7 +1944,7 @@ function CommandsSection() {
 								<code className="inline-code-brand">yen +list-themes</code>
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
-								List curated bundled themes
+								List every bundled theme
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">

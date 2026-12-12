@@ -196,6 +196,9 @@ const BIN = `${RES}/bin`;
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B";
 const DOCK = "Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist";
 const PLIST = "Contents/Info.plist";
+const APP_FILE = "Contents/MacOS/yen";
+const DOCK_FILE =
+	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
 const HELPER = `${BIN}/yen-vidthumb`;
 const COMPONENTS = "ThirdPartyComponents.txt";
 const SOURCE_NOTICES = "yen-terminal/customizations/notices";
@@ -210,6 +213,10 @@ const UPSTREAM_ID = "com.mitchellh.ghostty";
 const CACHE_PATH = "/src/.zig-global-cache/p/x";
 const listFailure = (failed: number): string =>
 	`${failed} of 37 required resource entries failed; the list is <repo>/scripts/lib/bundle-required-resources.txt`;
+
+/** The name may stand in a notice only while the notice is the tracked file. */
+const noticeAllowance = (name: string): string =>
+	`text:allowance|app:${RES}/Notices/${name}|differs from ${SOURCE_NOTICES}/${name}`;
 
 const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
@@ -230,6 +237,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 			"bundled-notices": [
 				`bundled license notice differs from its source: ${RES}/Notices/${COMPONENTS}`,
 			],
+			fingerprints: [noticeAllowance(COMPONENTS)],
 		},
 	},
 	{
@@ -242,6 +250,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 			"bundled-notices": [
 				`bundled license notice differs from its source: ${RES}/Notices/TerminalEngine.txt`,
 			],
+			fingerprints: [noticeAllowance("TerminalEngine.txt")],
 		},
 	},
 	{
@@ -256,6 +265,16 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		...on(`${BIN}/fd`, flipCode),
 		expect: {
 			"vendor-audit": ["Bundled binary differs from its baseline pin: fd"],
+		},
+	},
+	{
+		id: "changed-sparkle",
+		change: "change one byte of the code of Sparkle's Autoupdate",
+		...on(`${SPARKLE}/Autoupdate`, flipCode),
+		expect: {
+			"vendor-audit": [
+				"Sparkle's Versions/B/Autoupdate differs from its package pin (arm64)",
+			],
 		},
 	},
 	{
@@ -304,11 +323,38 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		},
 	},
 	{
+		id: "composed-name",
+		change: "add a file with a composed accented name",
+		...on(`${RES}/${"é".normalize("NFC")}.txt`, (f) => writeFileSync(f, "x\n")),
+		expect: {
+			"path-names": [
+				"1 composed path names; a copy from the release image would break the signature",
+			],
+		},
+	},
+	{
 		id: "name-in-cli",
 		change: "add a comment with the upstream name to the bundled shell CLI",
 		...on(`${BIN}/yen`, (f) => appendFileSync(f, "# Ghostty\n")),
 		expect: {
 			fingerprints: [`binary:ghostty|app:${BIN}/yen|# Ghostty`],
+		},
+	},
+	{
+		id: "name-in-text",
+		change: "add a comment with the upstream name to a bundled shell library",
+		...on(`${RES}/lib/common.sh`, (f) => appendFileSync(f, "# Ghostty\n")),
+		expect: {
+			fingerprints: [`text:ghostty|app:${RES}/lib/common.sh|# Ghostty`],
+		},
+	},
+	{
+		id: "name-in-allowed-text",
+		change:
+			"add a comment with the upstream name to a file that has an allowance",
+		...on(`${RES}/lib/ide/common.sh`, (f) => appendFileSync(f, "# Ghostty\n")),
+		expect: {
+			fingerprints: [`text:ghostty|app:${RES}/lib/ide/common.sh|# Ghostty`],
 		},
 	},
 	{
@@ -327,6 +373,60 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 			fingerprints: [
 				`binary:com_mitchellh_ghostty|app:${HELPER}|${UPSTREAM_ID}`,
 				`binary:ghostty|app:${HELPER}|${UPSTREAM_ID}`,
+			],
+		},
+	},
+	{
+		id: "name-in-symbols",
+		change: "put the upstream identifier in a helper's symbol table",
+		...on(HELPER, (f) => overwriteString(f, "symbols", UPSTREAM_ID)),
+		expect: {
+			fingerprints: [
+				`symbols:com_mitchellh_ghostty|app:${HELPER}|count=1`,
+				`symbols:ghostty|app:${HELPER}|count=1`,
+			],
+		},
+	},
+	{
+		id: "home-path-in-binary",
+		change: "put a home folder path in a helper's string section",
+		...on(HELPER, (f) =>
+			overwriteString(f, "__cstring", ["", "Users", "dev", "src"].join("/")),
+		),
+		expect: {
+			fingerprints: [`build-path:home_folder|app:${HELPER}|count=1`],
+		},
+	},
+	{
+		id: "unstripped-app",
+		change: "put back the app executable as it was built",
+		...on(APP_FILE, (f, _dir, ctx) => copyTo(join(ctx.built, APP_FILE), f)),
+		expect: {
+			fingerprints: [
+				`build-path:symbol_table|app:${APP_FILE}|count=1067`,
+				`symbols:ghostty|app:${APP_FILE}|count=194`,
+				`symbols:release_local|app:${APP_FILE}|count=535`,
+			],
+		},
+	},
+	{
+		id: "unstripped-dock-tile",
+		change: "put back the Dock tile plug-in as it was built",
+		...on(DOCK_FILE, (f, _dir, ctx) => copyTo(join(ctx.built, DOCK_FILE), f)),
+		expect: {
+			fingerprints: [
+				`build-path:symbol_table|app:${DOCK_FILE}|count=17`,
+				`symbols:release_local|app:${DOCK_FILE}|count=10`,
+			],
+		},
+	},
+	{
+		id: "debug-symbols",
+		change: "add an entry with a dSYM's name to the app",
+		...on(`${RES}/YEN.app.dSYM`, (f) => writeFileSync(f, "x\n")),
+		expect: {
+			fingerprints: [
+				`build-path:dsym|app:${RES}/YEN.app.dSYM|debug symbols in the app`,
 			],
 		},
 	},
@@ -502,38 +602,8 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 ];
 
-const GAPS: Omit<Control, "kind" | "subject" | "expect">[] = [
-	{
-		id: "name-in-text",
-		change: "add a comment with the upstream name to a bundled shell library",
-		...on(`${RES}/lib/common.sh`, (f) => appendFileSync(f, "# Ghostty\n")),
-		needs:
-			"The fingerprint scan reads paths, Mach-O files, the bundled shell CLI and locale catalogs. Two notices must hold the name, and 12 more text files of the candidate hold it, so a text scan needs an allowance for each or a change of those files.",
-	},
-	{
-		id: "name-in-symbols",
-		change: "put the upstream identifier in a helper's symbol table",
-		...on(HELPER, (f) => overwriteString(f, "symbols", UPSTREAM_ID)),
-		needs:
-			"The scan runs strings -a, which reads sections and not the symbol table. The unchanged app and Dock tile executables hold a forbidden build marker there, so a full read needs stripped debug maps or an allowance.",
-	},
-	{
-		id: "home-path-in-binary",
-		change: "put a home folder path in a helper's string section",
-		...on(HELPER, (f) =>
-			overwriteString(f, "__cstring", ["", "Users", "dev", "src"].join("/")),
-		),
-		needs:
-			"No pattern of the scan is a home folder. The upstream builds of fd and rg hold their builder's, so a pattern needs an allowance for both.",
-	},
-	{
-		id: "changed-sparkle",
-		change: "change one byte of the code of Sparkle's Autoupdate",
-		...on(`${SPARKLE}/Autoupdate`, flipCode),
-		needs:
-			"No gate pins a Sparkle file in the app. Swift Package Manager checks the archive when it fetches it, and a digest of the five files needs a pin that follows the package version.",
-	},
-];
+/** Every change a gate must see and none sees; empty when each has its gate. */
+const GAPS: Omit<Control, "kind" | "subject" | "expect">[] = [];
 
 export const CONTROLS: Control[] = [
 	...BUNDLE_CONTROLS.map(

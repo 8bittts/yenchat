@@ -82,6 +82,10 @@ function replyFacts(r: Rec): Record<string, string | undefined> {
 	);
 }
 
+/** Whether a program of the first prompt's detect still runs under the app at the end of the watch. */
+const detectRuns = (r: Rec): boolean =>
+	/(^|,)(?:bash|find)(,|$)/.test(String(obj(r.app).tree));
+
 /** The facts a probe record holds, by name; an absent fact is undefined. */
 export function guestFacts(r: Rec): Record<string, string | undefined> {
 	const app = obj(r.app);
@@ -107,6 +111,9 @@ export function guestFacts(r: Rec): Record<string, string | undefined> {
 			typeof app.tree === "string"
 				? text(/(^|,)zmx/.test(app.tree))
 				: undefined,
+		detect_running_at_end:
+			typeof app.tree === "string" ? text(detectRuns(r)) : undefined,
+		front_app_at_end: text(obj(r.ui).front_ws_after),
 		gatekeeper: text(app.gatekeeper),
 		sessions: text(obj(r.sessions).value),
 	};
@@ -129,22 +136,55 @@ export interface GuestCause {
 	refuted: (d: GuestDifference, cand: Rec, ref: Rec) => string | null;
 }
 
+/** The candidate's `lib/ide/common.sh`, whose detect does not search down from the home folder. */
+export const FOLDER_FIX_SHA256 =
+	"fdf2225328f387f2690b14473b655ad0fc184a57be7a8a3f0f10ec9530b4fc6f";
+const DETECT_FILE = "lib/ide/common.sh";
+const SETUP = "com.apple.SetupAssistant";
+const QUESTION = "com.apple.UserNotificationCenter";
+
+/** The reference ended with the home folder's search running, and with UserNotificationCenter in front where it names the front app; the candidate has the fix and ended with neither. */
+function foldersHold(cand: Rec, ref: Rec): boolean {
+	const front = obj(ref.ui).front_ws_after;
+	return (
+		detectRuns(ref) &&
+		(front === undefined || front === QUESTION) &&
+		marker(ref, "app-watch", "prompt_folders") === "home," &&
+		!detectRuns(cand) &&
+		obj(cand.ui).front_ws_after === SETUP &&
+		obj(obj(cand.cli).files)[DETECT_FILE] === FOLDER_FIX_SHA256 &&
+		obj(obj(ref.cli).files)[DETECT_FILE] !== FOLDER_FIX_SHA256
+	);
+}
+
 const isRelease = (d: GuestDifference) => d.against === "release";
 
 /** The declared causes of a guest difference. */
 export const GUEST_CAUSES: GuestCause[] = [
 	{
-		id: "gatekeeper-ad-hoc",
-		matches: (d) => d.fact === "gatekeeper" && isRelease(d),
+		id: "gatekeeper-signed-copy",
+		matches: (d) => d.fact === "gatekeeper" && !isRelease(d),
 		explanation:
-			"The release is signed with the Developer ID and notarized, so Gatekeeper accepts it; the candidate is signed ad hoc, so Gatekeeper rejects it, and the harness launches it by path from an archive with no quarantine attribute, as it does the checkout-built host.",
-		refuted: (d, cand) =>
-			d.candidate === "rejected" &&
-			d.reference === "accepted" &&
-			obj(cand.app).signature === "adhoc" &&
+			"`accepted` means that `spctl -a -t exec` exited 0 in the guest, and `rejected` that it did not; the record holds no rule and no source. It accepts the copy that the release's Developer ID signs, as it accepts the release, and rejects the ad hoc signed checkout-built host. Which rule accepts the copy is not recorded, so the reason is open. It is no proof of notarization: the copy was not sent to Apple and has no ticket.",
+		refuted: (d, cand, ref) =>
+			d.candidate === "accepted" &&
+			d.reference === "rejected" &&
+			obj(cand.app).signature === "other" &&
+			obj(ref.app).signature === "adhoc" &&
 			Number(obj(cand.app).quarantine) === 0
 				? null
-				: "the candidate is not an ad hoc bundle without quarantine that Gatekeeper rejects",
+				: "the candidate is not a signed bundle without quarantine that spctl accepts beside an ad hoc host that it rejects",
+	},
+	{
+		id: "first-prompt-folders",
+		matches: (d) =>
+			["detect_running_at_end", "front_app_at_end"].includes(d.fact),
+		explanation:
+			"Before the fix of BDF-app.first-prompt-folder-access, the first prompt's detect searches down from the home folder and waits at the Desktop folder, for which macOS asks the user: the search still runs at the end of the watch, and UserNotificationCenter, which shows such questions, is the front app. The probe does not name the question; the guest runs in that defect row show it with the search, and neither with the fixed CLI. The candidate's detect does not search there, so Setup Assistant stays in front. The probes of 1.313 and of the checkout-built host ran this repository's CLI before that fix.",
+		refuted: (_d, cand, ref) =>
+			foldersHold(cand, ref)
+				? null
+				: "the reference did not end with the home folder's search running, or the candidate lacks the fix or still runs it",
 	},
 	{
 		id: "developer-tools-check",
@@ -201,7 +241,7 @@ export function factDifferences(
 	return { compared, unrecorded, missing, differences };
 }
 
-/** Why a record is not a probe of one admitted build: every digest it states must be the same build's. */
+/** Why a record is not a probe of one of `builds`: every digest it states must be the same build's. */
 export function candidateFindings(
 	g: GuestRecord,
 	builds: AdmittedBuild[],
@@ -393,7 +433,7 @@ function judgeProbe(
 
 /** The guest side: every declared probe has one candidate record, each is the candidate's, finished, private-token free and holds its reference's facts, and each difference has its one cause. */
 export function guestJudgment(input: {
-	/** The admitted builds; a candidate record must be of one of them. */
+	/** What a candidate record may have run: the signed copy (`signed-candidate.ts`). */
 	builds: AdmittedBuild[];
 	records: GuestRecord[];
 	forbid: string[];

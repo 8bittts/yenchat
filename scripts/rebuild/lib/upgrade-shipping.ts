@@ -60,6 +60,48 @@ const IDE_DETECT_SAME_RESULT =
 const GIT_AVAILABILITY_CHECK =
 	"Tests files for a real git before GitDrawerShellClient starts /usr/bin/git, so the tab sidebar and the split labels start no developer-tools shim; it reads and writes no persisted state, config or session data, so no upgrade contract moves.";
 
+const DETECT_FILE_PRIVATE =
+	"Changes the name and the mode of the first prompt's result file in the temporary folder, which the next prompt removes; no launch reads an older one, so no persisted state, config or session contract moves.";
+
+const MENU_ITEMS =
+	"Renames one menu item and adds one that asks macOS to open Unix executables with YEN only when the user picks it; the stored Secure Keyboard Entry choice keeps its key, so no persisted state, config or session contract moves.";
+
+const BELL_SOUNDS =
+	"Acts on bell-features values that 1.313 parses and ignores; both are off by default and no file or preference is written, so a config keeps its bytes and its parsed values.";
+
+const ENGINE_THEMES =
+	"Bundles every engine theme. 1.313 writes `theme = YEN` at launch over a name it does not bundle, so an upgraded managed config never holds one and keeps its bytes; a name in another config file starts to resolve. After a downgrade 1.313 writes `theme = YEN` over such a name again and a `light:,dark:` pair keeps its names (_docs/02-design-system.md).";
+
+const THEME_NAME_BYTES =
+	"Writes 13 accented theme file names decomposed in the app bundle, so the signature holds after a copy from the release image; a config opens a theme by either spelling, so no persisted state, config or session contract moves.";
+
+const RELEASE_STRIP =
+	"Changes the signing phase and its library: the debug map leaves two executables and the dSYMs go to a private archive. No code the shipped app runs changes, so no persisted state, config or session contract moves.";
+
+const PATH_NAME_CHECK =
+	"Stops the signing phase on a composed path name and lets the theme gate take either spelling; no code the shipped app runs, so no persisted state, config or session contract moves.";
+
+const INHERITED_MARKER =
+	"Removes two variables from the app's own environment before main. A pane's own session marker is set later and sessions keep their names and records, so a session that 1.313 started attaches as before; only a pane with an explicit command no longer joins a session that the launch named.";
+
+const DETECT_START_FOLDERS =
+	"The project search no longer starts at the home folder, a folder above it, ~/Library, /Volumes or three /System folders. In such a folder the detect now names the folder itself where it could name one project below it; each record keeps its key and is found again from inside the project, so no persisted state, config or session contract moves.";
+
+const DETECT_HANGUP_FILE =
+	"Removes the first prompt's result file when a hang-up arrives during the exit. The file is in the temporary folder and the next prompt removes it; no launch reads an older one, so no persisted state, config or session contract moves.";
+
+const DETECT_EXIT_SIGNAL =
+	"The detect subshell becomes the CLI, so the exit hook and a newer detect signal the CLI. No file, preference or session record changes, so no upgrade contract moves.";
+
+const QUALITY_EMPTY_STEPS =
+	"Leaves empty lint steps in the plan and does not run them. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
+
+const MISSING_PYTHON_STATUS =
+	"Names a missing python3 in test status and in the verify command. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
+
+const DEBUGGER_FOREGROUND_PID =
+	"Records the process ID of a debugger that debug start runs in the foreground. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
+
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
 	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
@@ -88,6 +130,83 @@ export const DECISIONS: Record<string, Decision> = {
 	"81388719fe327845e2ac0a364ebb1e2a60aabb33": {
 		upg: [],
 		reason: GIT_AVAILABILITY_CHECK,
+	},
+	d71db8180c5d302a2698f1bb23c66d41660dacc0: {
+		upg: [],
+		reason: DETECT_FILE_PRIVATE,
+	},
+	eca57f6f34745482f225d6477380c7ffbebe0a4d: { upg: [], reason: MENU_ITEMS },
+	bab838ca76b0e7952f90c3f8d66600c1adf9d89d: { upg: [], reason: MENU_ITEMS },
+	"5f1e5674b78e5aa73b42ab22b90747aa37c43e73": { upg: [], reason: BELL_SOUNDS },
+	"4faa8ce9ddd6317325999e9ff2f1ec7c097316fa": { upg: [], reason: BELL_SOUNDS },
+	c9073c72af47b7e0886e9ba7aaf10a2e26746d25: { upg: [], reason: BELL_SOUNDS },
+	"779b306fae33ca9790b568255732ab3e9a0ab8ee": { upg: [], reason: BELL_SOUNDS },
+	fb1ac12244993408f9d478e25364cda8a5f312bf: {
+		upg: ["UPG-downgrade"],
+		reason: ENGINE_THEMES,
+	},
+	"6eb23734d8fa139dbfdba425c30f48aa98437158": {
+		upg: [],
+		reason: RELEASE_STRIP,
+	},
+	"98731b3c970437d0b33884154418af2f7e53ba64": {
+		upg: [],
+		reason: RELEASE_STRIP,
+	},
+	a3f1a6cf45d8c9ce581ee1c7df6e3d9a19c69b12: {
+		upg: [],
+		reason: DETECT_FILE_PRIVATE,
+	},
+	"1d2260cf148f4a4082b4f5657e4151fcaccc5d9e": { upg: [], reason: BELL_SOUNDS },
+	"08e4f485b3e1d84d76cae179b56858d08980880a": { upg: [], reason: BELL_SOUNDS },
+	"86fdf98f9b5d4e3df9f352282b1d1cdf4a7a31c2": {
+		upg: [],
+		reason: THEME_NAME_BYTES,
+	},
+	"27f5c9aa8aa1e2fb2e4f50bdc733b77d38a80660": {
+		upg: [],
+		reason: PATH_NAME_CHECK,
+	},
+	"6bf5d26d0807fe75dcf67329a243ecf63f0f6aee": {
+		upg: [],
+		reason: INHERITED_MARKER,
+	},
+	"6e8169af631cd8bea34e6e6911a2056be7cfb9a1": {
+		upg: [],
+		reason: DETECT_START_FOLDERS,
+	},
+	acff4b02eb96b806a0b8e877676a575c79ed8009: {
+		upg: [],
+		reason: DETECT_START_FOLDERS,
+	},
+	"6991309dca7c15de1c0e2bede1c716eb3a835439": {
+		upg: [],
+		reason: DETECT_START_FOLDERS,
+	},
+	"476210be603ca94f5c44dfdcc3904faf462b6230": {
+		upg: [],
+		reason: DETECT_HANGUP_FILE,
+	},
+	"00cb329b4f25c8f46cb67caaaa4618a093f19215": { upg: [], reason: GATE_ONLY },
+	"4614ebcb9091e833a0e5cefdcb4b6e1218a1c0f3": {
+		upg: [],
+		reason: DETECT_HANGUP_FILE,
+	},
+	dd273c289133d923cadb9428f35886bf6de62f81: {
+		upg: [],
+		reason: DETECT_EXIT_SIGNAL,
+	},
+	"7130cea097aca02fdd0fd0783a0327501fb330c4": {
+		upg: [],
+		reason: QUALITY_EMPTY_STEPS,
+	},
+	"07b42d865a3e5af2991450f6878bce58e9091b22": {
+		upg: [],
+		reason: MISSING_PYTHON_STATUS,
+	},
+	d1cebbc703003e33874725e82dd02c67196d84c4: {
+		upg: [],
+		reason: DEBUGGER_FOREGROUND_PID,
 	},
 };
 

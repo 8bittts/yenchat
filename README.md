@@ -105,6 +105,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 ## License
 
 YEN is released under the [MIT License](LICENSE).
+Three shell files derived from Kitty are GPLv3.
+The rest of YEN is MIT.
 YEN is built on Ghostty, which is also MIT licensed; its notice is included in [LICENSE](LICENSE).
 Persistent sessions use [zmx](https://github.com/neurosnap/zmx), which is MIT licensed.
 Bundled third-party tools keep their own licenses.

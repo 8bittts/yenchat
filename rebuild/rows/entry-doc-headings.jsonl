@@ -40,6 +40,7 @@
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Snapshot Metadata (Script-Validated)","id":"EDH-04-security.snapshot-metadata-script-validated","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Source Patches (apply-overlays.sh anchors)","id":"EDH-04-security.source-patches-apply-overlays-sh-anchors","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-04-security.sources-of-truth","kind":"h2","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sparkle Executable Pins","id":"EDH-04-security.sparkle-executable-pins","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Swift Overlay Features vs Upstream","id":"EDH-04-security.swift-overlay-features-vs-upstream","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Third-Party License Notices","id":"EDH-04-security.third-party-license-notices","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Untrusted input","id":"EDH-04-security.untrusted-input","kind":"h3","owner":"_docs/04-security.md"}
@@ -47,6 +48,7 @@
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Upstream Branding Residues (Accepted)","id":"EDH-04-security.upstream-branding-residues-accepted","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Upstream Coordinates","id":"EDH-04-security.upstream-coordinates","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Upstream Ghostty Overlap Assessment","id":"EDH-04-security.upstream-ghostty-overlap-assessment","kind":"h2","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Upstream Name in Text Files","id":"EDH-04-security.upstream-name-in-text-files","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"What the session directory exposes","id":"EDH-04-security.what-the-session-directory-exposes","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"What YEN never does","id":"EDH-04-security.what-yen-never-does","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"When YEN starts a process","id":"EDH-04-security.when-yen-starts-a-process","kind":"h3","owner":"_docs/04-security.md"}

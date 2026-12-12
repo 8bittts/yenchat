@@ -6,7 +6,9 @@ enum ScratchpadStorageError: Error {
 }
 
 struct ScratchpadStorage: Sendable {
-    static let directoryName = "com.yenchat.yen"
+    static var directoryName: String {
+        Bundle.main.bundleIdentifier ?? "com.yenchat.yen"
+    }
     static let fileName = "scratchpad.txt"
     static let starterText = """
 This is my YENpad. There are many like it, but this one is mine.

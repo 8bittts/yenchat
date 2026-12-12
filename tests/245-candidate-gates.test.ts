@@ -4,7 +4,14 @@
 // field of a valid record at a time and expects `08 --check` to name it.
 // Offline: no native build beyond a C stub, no launch, no signing identity.
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -25,6 +32,7 @@ import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	type ControlRun,
 	checkFindings,
+	controlFindings,
 	type GatesRecord,
 	PROPERTIES,
 	type Property,
@@ -38,6 +46,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-gates";
 import {
 	CONTROLS,
+	type Control,
 	overwriteString,
 	regionOf,
 } from "../scripts/rebuild/lib/candidate-gates-controls";
@@ -49,7 +58,18 @@ import {
 	sandboxed,
 	verdict,
 } from "../scripts/rebuild/lib/candidate-gates-run";
+import {
+	changedPaths,
+	type StrippedFile,
+	type StripRecord,
+	stripCopy,
+	stripFindings,
+	stripList,
+} from "../scripts/rebuild/lib/candidate-gates-strip";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+
+// One audit starts lipo for every file, which takes seconds on a busy Mac.
+setDefaultTimeout(30_000);
 
 const temps: string[] = [];
 afterAll(() => {
@@ -78,6 +98,7 @@ function contextFor(scratch: string, app: string): GateContext {
 		root: REPO_ROOT,
 		scratch,
 		app,
+		built: join(scratch, "as-built/YEN.app"),
 		inputs: join(scratch, "inputs"),
 		allowlist: join(REPO_ROOT, "scripts/lib/fingerprint-allowlist.txt"),
 	};
@@ -152,6 +173,20 @@ class AuditFixture {
 		for (const name of HELPERS) this.copy(stub, join(this.bin, name));
 		for (const rel of OTHER_MACHO) this.copy(stub, join(this.app, rel));
 		put(join(this.app, "Contents/Resources/lib/common.sh"), "#!/bin/bash\n");
+		mkdirSync(join(this.dir, "scripts/release"));
+		const tool = "scripts/release/macho-code.py";
+		copyFileSync(join(REPO_ROOT, tool), join(this.dir, tool));
+		const framework = join(this.app, dirname(dirname(SPARKLE)));
+		const r = spawnSync("python3", [tool, "pins", framework], {
+			cwd: this.dir,
+			encoding: "utf8",
+		});
+		expect(r.status, r.stdout).toBe(0);
+		writeFileSync(this.sparklePins, `{"files": ${r.stdout}}`);
+	}
+
+	get sparklePins(): string {
+		return join(this.dir, "scripts/release/sparkle-pins.json");
 	}
 
 	copy(from: string, to: string): void {
@@ -223,7 +258,9 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		const r = new AuditFixture(stub).run();
 		expect(r.errors).toEqual([]);
 		expect(r.status).toBe(0);
-		expect(r.out).toContain("verified_bins=11/11 pinned_bins=8 macho=18");
+		expect(r.out).toContain(
+			"verified_bins=11/11 pinned_bins=8 macho=18 sparkle_files=5 sparkle_slices=5",
+		);
 	});
 
 	test("executes no tool of the bundle", () => {
@@ -309,6 +346,41 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(f.run().errors).toEqual([
 			"ERROR: Vendored binary is missing or differs from its baseline pin: fd",
 		]);
+	});
+
+	test("fails on one changed byte in each Sparkle executable", () => {
+		const f = new AuditFixture(stub);
+		const files = OTHER_MACHO.filter((p) => p.startsWith(SPARKLE));
+		for (const file of files) f.flip(join(f.app, file));
+		const r = f.run();
+		expect(r.errors).toEqual(
+			files.map(
+				(p) =>
+					`ERROR: Sparkle's ${p.slice(p.indexOf("Versions/"))} differs from its package pin (arm64)`,
+			),
+		);
+		expect(r.out).toContain("bun scripts/gen-sparkle-pins.ts");
+		expect(r.status).toBe(1);
+	});
+
+	test("passes a Sparkle executable the signer signed again", () => {
+		const f = new AuditFixture(stub);
+		const file = join(f.app, SPARKLE, "Autoupdate");
+		must("codesign", ["--force", "--options", "runtime", "-s", "-", file]);
+		expect(sha256(readFileSync(file))).not.toBe(sha256(readFileSync(stub)));
+		expect(f.run().errors).toEqual([]);
+	});
+
+	test("fails when the Sparkle pins are gone or empty", () => {
+		const f = new AuditFixture(stub);
+		writeFileSync(f.sparklePins, '{"files": {}}');
+		expect(f.run().errors).toEqual([
+			"ERROR: Refused: no Sparkle executable is pinned",
+		]);
+		rmSync(f.sparklePins);
+		const r = f.run();
+		expect(r.errors).toEqual([expect.stringContaining("sparkle-pins.json")]);
+		expect(r.status).toBe(1);
 	});
 
 	test("fails when a baseline pins no digest", () => {
@@ -523,6 +595,69 @@ describe("the gate runner", () => {
 	);
 });
 
+// --------------------------------------------------------------- the strip
+
+describe.skipIf(process.platform !== "darwin")("the strip of the copy", () => {
+	test("reads the release's own list", () => {
+		expect(stripList(REPO_ROOT)).toEqual(STRIPPED);
+	});
+
+	/** A bundle of the two files, linked with a debug map or without one. */
+	function copyWith(flags: string[]): { dir: string; app: string } {
+		const dir = tempDir("strip");
+		const app = join(dir, "YEN.app");
+		for (const rel of STRIPPED) {
+			const object = join(dir, "main.o");
+			const code =
+				"int f(int c) { return c; } int main(int c) { return f(c); }";
+			must("clang", [...flags, "-c", "-x", "c", "-", "-o", object], code);
+			mkdirSync(dirname(join(app, rel)), { recursive: true });
+			must("clang", [...flags, object, "-o", join(app, rel)]);
+		}
+		put(join(app, "Contents/Resources/other"), "x");
+		return { dir, app };
+	}
+
+	test("records the facts before and after, and the changed paths", () => {
+		const { dir, app } = copyWith(["-g"]);
+		const strip = stripCopy(REPO_ROOT, dir, app);
+		expect(strip.changed).toEqual(STRIPPED);
+		for (const f of strip.files) {
+			expect(f.before.paths).toBeGreaterThan(0);
+			expect(f.after.paths).toBe(0);
+			expect(f.before.functions).toBe(2);
+			expect(f.after.functions).toBe(2);
+			expect(f.after.uuid).toBe(f.before.uuid);
+			expect(f.after.sha256).toBe(sha256(readFileSync(join(app, f.path))));
+		}
+		expect(stripFindings({ ...validStrip(), ...strip }, REPO_ROOT)).toEqual([]);
+	});
+
+	test("throws when the release's function fails", () => {
+		const { dir, app } = copyWith(["-g"]);
+		// The slice of a system tool that a certificate signed.
+		must("lipo", [
+			"/usr/bin/true",
+			"-thin",
+			"arm64e",
+			"-output",
+			join(app, STRIPPED[1] as string),
+		]);
+		expect(() => stripCopy(REPO_ROOT, dir, app)).toThrow("the strip failed");
+	});
+
+	test("names a path that was added, removed or changed", () => {
+		const file = (path: string, sha: string) =>
+			({ path, type: "file", size: 1, sha256: sha }) as const;
+		expect(
+			changedPaths(
+				[file("a", "1"), file("b", "1"), file("c", "1")],
+				[file("a", "1"), file("b", "2"), file("d", "1")],
+			),
+		).toEqual(["b", "c", "d"]);
+	});
+});
+
 // -------------------------------------------------------------- the tables
 
 describe("the authored tables", () => {
@@ -631,6 +766,28 @@ describe("the authored tables", () => {
 const INPUTS = `sha256:${"7".repeat(64)}`;
 const PRIVACY = { userNames: ["fixtureuser"], hostNames: ["fixture-host"] };
 
+const STRIPPED = [
+	"Contents/MacOS/yen",
+	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
+];
+
+/** A strip that removed the paths of both files and kept all else. */
+function validStrip(): StripRecord {
+	const facts = { uuid: "U", functions: 3 };
+	return {
+		files: STRIPPED.map((path) => ({
+			path,
+			before: { ...facts, sha256: "a", paths: 2 },
+			after: { ...facts, sha256: "b", paths: 0 },
+		})),
+		changed: [...STRIPPED],
+		as_built: {
+			passed: false,
+			issues: STRIPPED.map((p) => `build-path:symbol_table|app:${p}|count=2`),
+		},
+	};
+}
+
 /** A record in which every gate and control did what the tables ask. */
 function validRecord(): GatesRecord {
 	const pass = { passed: true, issues: [] };
@@ -638,12 +795,13 @@ function validRecord(): GatesRecord {
 		evidence: "executed",
 		archive: {
 			sha256:
-				"d54fe25808c571ef682e15bb571f64a3460272d3889ed59cdce8abfbca9eb63e",
+				"6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd",
 			manifest_sha256:
-				"0681a9f97bb88d2c124212ba76b04ea0665da4552a0f3c8627cf266e57c17187",
+				"f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
 		},
 		host_inputs: INPUTS,
 		sources: sourceDigests(REPO_ROOT),
+		strip: validStrip(),
 		unchanged: {
 			...Object.fromEntries(GATES.map((g) => [g.id, { ...pass }])),
 			signature: { passed: false, issues: ["No timestamp on signature"] },
@@ -719,12 +877,108 @@ describe("the record check", () => {
 		]);
 	});
 
+	const APP_FILE = STRIPPED[0] as string;
+	const STRIP_CASES: [string, (s: StripRecord) => void, string[]][] = [
+		[
+			"no path before it",
+			(s) => {
+				(s.files[0] as StrippedFile).before.paths = 0;
+			},
+			[`${APP_FILE}: the strip had no path to remove`],
+		],
+		[
+			"a path after it",
+			(s) => {
+				(s.files[0] as StrippedFile).after.paths = 1;
+			},
+			[`${APP_FILE}: a path is left after the strip`],
+		],
+		[
+			"another UUID",
+			(s) => {
+				(s.files[0] as StrippedFile).after.uuid = "V";
+			},
+			[`${APP_FILE}: the strip did not keep the UUID`],
+		],
+		[
+			"fewer function names",
+			(s) => {
+				(s.files[0] as StrippedFile).after.functions = 2;
+			},
+			[`${APP_FILE}: the strip did not keep the function names`],
+		],
+		[
+			"a file of the list left out",
+			(s) => {
+				s.files.pop();
+			},
+			["the stripped files are not the release's list"],
+		],
+		[
+			"another changed file",
+			(s) => {
+				s.changed.push("Contents/Resources/bin/fd");
+			},
+			["the strip changed other files than the release's list"],
+		],
+		[
+			"a scan that passed the candidate as built",
+			(s) => {
+				s.as_built = { passed: true, issues: [] };
+			},
+			STRIPPED.map((p) => `the scan did not refuse ${p} as it was built`),
+		],
+		[
+			"a scan that gave its reasons and passed",
+			(s) => {
+				s.as_built.passed = true;
+			},
+			STRIPPED.map((p) => `the scan did not refuse ${p} as it was built`),
+		],
+		[
+			"a scan that saw one of two files",
+			(s) => {
+				s.as_built.issues.pop();
+			},
+			[`the scan did not refuse ${STRIPPED[1]} as it was built`],
+		],
+	];
+
+	test.each(STRIP_CASES)("refuses a strip with %s", (_, edit, findings) => {
+		expect(findingsAfter((r) => edit(r.strip as StripRecord))).toEqual(
+			findings,
+		);
+	});
+
+	test("refuses a record made without the strip", () => {
+		expect(
+			findingsAfter((r) => {
+				r.strip = undefined;
+			}),
+		).toEqual([
+			"the record is of a candidate that was not stripped; run again",
+		]);
+	});
+
+	test("refuses a library that names no file to strip", () => {
+		const dir = tempDir("no-list");
+		const none = ["scripts/lib/build-paths.sh names no file to strip"];
+		expect(stripFindings(validStrip(), dir)).toEqual(none);
+		put(join(dir, "scripts/lib/build-paths.sh"), "X=()\n");
+		expect(stripFindings(validStrip(), dir)).toEqual(none);
+	});
+
 	test.each([
 		"scripts/05-detect-failures.sh",
 		"scripts/12-verify-vendor-audit.sh",
 		"scripts/13-scan-artifact-fingerprints.sh",
+		"scripts/lib/build-paths.sh",
 		"scripts/lib/third-party-notices.sh",
 		"scripts/lib/fingerprint-allowlist.txt",
+		"scripts/release/macho-code.py",
+		"scripts/release/scan-text.py",
+		"scripts/release/sparkle-pins.json",
+		"scripts/release/text-allowances.json",
 		"yen-terminal/.fd-baseline",
 		"scripts/rebuild/lib/candidate-gates-controls.ts",
 	])("is stale once %s changes", (path) => {
@@ -884,11 +1138,18 @@ describe("the record check", () => {
 	});
 
 	test("refuses a gap that a gate sees", () => {
-		expect(
-			findingsAfter((r) => {
-				controlRun(r, "name-in-text").failed = { fingerprints: ["why"] };
-			}),
-		).toEqual(["name-in-text: a gate now sees this gap; make it a control"]);
+		const gap: Control = {
+			...(CONTROLS.find((c) => c.id === "name-in-text") as Control),
+			kind: "gap",
+			expect: {},
+			needs: "a scan",
+		};
+		const seen = { ...controlRun(validRecord(), "name-in-text") };
+		expect(controlFindings(gap, [{ ...seen, failed: {} }])).toEqual([]);
+		seen.failed = { fingerprints: ["why"] };
+		expect(controlFindings(gap, [seen])).toEqual([
+			"name-in-text: a gate now sees this gap; make it a control",
+		]);
 	});
 
 	test.each([

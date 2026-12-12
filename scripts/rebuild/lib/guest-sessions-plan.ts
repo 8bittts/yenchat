@@ -144,7 +144,9 @@ const interrupt = (
 	control,
 	config: [NEW_WINDOW, NO_RESTORE],
 	interval: 10,
-	panes: Array.from({ length: ADOPTION_LIMIT }, (_, i) => ({
+	// One below the limit: the interrupted launch opens a window of its own, and
+	// the next launch reopens that session too.
+	panes: Array.from({ length: ADOPTION_LIMIT - 1 }, (_, i) => ({
 		label: `r${i + 1}`,
 		by: i === 0 ? ("launch" as const) : ("open" as const),
 	})),
@@ -417,4 +419,24 @@ export interface Cause {
 	}[];
 }
 
-export const CAUSES: Cause[] = [];
+export const CAUSES: Cause[] = [
+	{
+		id: "inherited-marker",
+		text: "1.313 removes a session marker from a pane's own variables and not from the app's process environment, so a pane with an explicit command runs in the session that the launch planted and outlives the app. The candidate removes the marker before main (YENMinimumSystemVersion.m, tests/250-inherited-session-marker.test.ts) and keeps the fact.",
+		fails: [
+			{
+				run: "se-contracts-release",
+				fact: "e.gone.ephemeral-command",
+				observed: `session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
+			},
+		],
+		differs: [
+			{
+				run: "se-contracts-candidate",
+				trait: "fact.e.gone.ephemeral-command",
+				release: "fails",
+				candidate: "holds",
+			},
+		],
+	},
+];

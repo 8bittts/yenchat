@@ -9,7 +9,7 @@ Web deploys follow Public Web Release Practice below and never need `/update-yen
 
 - `yen-terminal/customizations/build-release.sh`, `finalize-build.sh`, `generate-appcast.sh`, `bundle-yen-resources.sh`
 - `yen-terminal/apply-overlays.sh`
-- `scripts/lib/version-utils.sh`, `signing-constants.sh`, `release-constants.sh`, `sparkle-runtime-floor.sh`
+- `scripts/lib/build-paths.sh`, `version-utils.sh`, `signing-constants.sh`, `release-constants.sh`, `sparkle-runtime-floor.sh`
 - `public/stable/version.json`
 - `ghostty/macos/YEN-Info.plist` and `ghostty/macos/YEN*.entitlements`, both written by `apply-overlays.sh`
 
@@ -189,6 +189,52 @@ The Debug and ReleaseLocal files also carry `com.apple.security.cs.disable-libra
 
 **New machine.** Import Apple's `DeveloperIDG2CA.cer` into the login keychain, then `xcrun notarytool store-credentials "YEN-Notarization" --apple-id <id> --team-id GRNGR33Z8A --password <app-specific>`.
 
+**Build paths and symbol archive.** Xcode links the app and the Dock tile plug-in with a debug map, which names a folder of the build machine for each source and object file.
+A release ships no such path, and keeps the dSYMs of each build in a private archive.
+`scripts/lib/build-paths.sh` holds the one implementation, and it takes any app with its folder of dSYMs, so the tracked host's release uses it too.
+
+`finalize-build-phases/03-sign.sh` runs these steps, and each failure stops the release:
+1. Archive the dSYMs of the build, which lie in `ghostty/macos/build/ReleaseLocal`.
+2. Strip the app and the plug-in, and check every own executable for a build path.
+3. Check that no path name in the app is composed (`scripts/lib/verify-decomposed-paths.py`).
+4. Sign, from the tools to the app, and verify the signatures.
+5. Run `13-scan-artifact-fingerprints.sh` on the signed app.
+
+The notarization request, the upload and the deltas are in the later phases `04-dmg.sh`, `06-upload.sh` and `07-appcast.sh`, so nothing leaves the Mac before the scan passes.
+`05-detect-failures.sh` repeats the scan on the app and the DMG after the upload.
+`finalize-build.sh` can run again on the app it signed: the archive is checked, and an app with no build path is not stripped again.
+A build with `--local` or `--build-only` does not sign for release, so it keeps its debug map and needs no archive.
+
+**Path names.** The release image is HFS+, which stores an accented name decomposed (NFD), and a signature seals the bytes of each name.
+An app signed with a composed name verifies in the build folder and is invalid on the image and after a copy from it, so the phase stops on one; `tests/249-bundle-path-names.test.ts` shows both through a real image.
+
+**Strip.** `strip -S` removes the debug map from the files of `STRIPPED_EXECUTABLES` only, because the bytes of the vendored tools and Sparkle are pinned.
+It refuses a file that a certificate signed.
+After the strip it requires the same UUID, the same number of function names, and no home folder path, build root path or other absolute path in the symbol table.
+
+**Archive.** The dSYMs go to `~/Library/Application Support/YEN Release Symbols/<version>-<build>/<app UUID>/` with a `SHA256SUMS` file, and only the owner can read them.
+`YEN_SYMBOL_ARCHIVE_DIR` names another root.
+The step fails when a dSYM is missing, is of another build or holds no line table, and when the archive is in a git checkout or in temporary storage.
+A second build of one version gets its own folder, so no build replaces the symbols of another.
+A dSYM holds the same paths as the debug map: never upload one, and never attach one to a GitHub Release or an issue.
+No script copies the archive to another disk, so it needs its own backup.
+
+**Crash reports.** The strip takes nothing from the report a user sends, because file names and line numbers come from object files or dSYMs that are not on that Mac.
+- A `.yencrash` record holds a minidump and the path, load address and UUID of each loaded image, and no function name (`yen-terminal/ghostty/src/crash/sentry.zig` and its Breakpad backend).
+- An `.ips` report can take function names from the symbol table, which the strip keeps.
+
+Find the archive folder by the app's UUID in the report (`debug_id` in a `.yencrash`, `slice_uuid` in an `.ips`), then give `atos` the app's load address and the addresses of the frames:
+
+```bash
+xcrun atos -arch arm64 -l <load address> \
+  -o "$HOME/Library/Application Support/YEN Release Symbols/<version>-<build>/<UUID>/YEN.app.dSYM/Contents/Resources/DWARF/yen" \
+  <address> ...
+```
+
+`tests/248-release-build-paths.test.ts` runs the real signing phase on a compiled fixture with stand-ins for the signer and the scan.
+Only a signed release, which the operator starts, shows the whole path.
+Its log must hold `RAN|archive-symbols|`, `RAN|strip-build-paths|files=2` and `RAN|release-build-paths|executables=5 findings=0` before the first signature.
+
 ## DMG
 
 Frozen installer layout, enforced by `scripts/manual/14-verify-dmg-layout.sh`:
@@ -260,8 +306,8 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Confirm the process before the first observation: its start time, the `txt` mapping from `lsof -p`, and `lsappinfo info -app com.yenchat.yenverify`.
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
-- The copy still shares `~/Library/Application Support/com.yenchat.yen/` with the installed app, because `TerminalBackgroundImageStore.appSupportRootURL` and `ScratchpadStorage.directoryName` are fixed strings.
-  Never use Reset All Settings, the background image buttons or the Scratchpad in the copy; the reset path calls `cleanupManagedImages` on the operator's images.
+- The copy keeps its Scratchpad, Settings config and background images under `com.yenchat.yenverify`.
+  The engine's other Application Support files still use the compiled `com.yenchat.yen`.
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
 - Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.

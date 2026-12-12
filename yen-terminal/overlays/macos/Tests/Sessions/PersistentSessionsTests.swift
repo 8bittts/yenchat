@@ -2,6 +2,10 @@ import Foundation
 import Testing
 @testable import YEN
 
+/// The app's startup function (YENMinimumSystemVersion.m), which runs before main.
+@_silgen_name("YENRemoveInheritedSessionMarkers")
+private func removeInheritedSessionMarkers()
+
 // Serialized: the panes waiting for their undo window are process-wide state,
 // and a quit judges all of them at once.
 @Suite(.serialized)
@@ -52,6 +56,18 @@ struct PersistentSessionsTests {
             #expect(config.environmentVariables[PersistentSessions.environmentKey] == nil)
             #expect(owned == 0)
         }
+    }
+
+    @Test func theAppDropsAMarkerItWasStartedWith() {
+        let markers = [PersistentSessions.environmentKey, PersistentSessions.binaryEnvironmentKey]
+        for key in markers { setenv(key, parentID.uuidString, 1) }
+        setenv("YEN_SESSION_TEST_OTHER", "stays", 1)
+        defer { unsetenv("YEN_SESSION_TEST_OTHER") }
+
+        removeInheritedSessionMarkers()
+
+        for key in markers { #expect(getenv(key) == nil) }
+        #expect(getenv("YEN_SESSION_TEST_OTHER") != nil)
     }
 
     @Test func paneStartedForAnExplicitCommandStaysEphemeral() {

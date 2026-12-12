@@ -2562,9 +2562,7 @@
 				"size": 150956312
 			}
 		],
-		"files_differing": [
-			"macos-arm64/libyen-internal.a"
-		],
+		"files_differing": ["macos-arm64/libyen-internal.a"],
 		"library_difference": {
 			"path_strings": {
 				"declared": {

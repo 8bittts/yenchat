@@ -39,14 +39,14 @@
 			"change": "an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
 			"expected": "absolute-path,search-path",
 			"findings": [
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/04b1a13a52a4902e1348936b7ac5eb01",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/093ff3c9ae1a8aa0e817fe452c5d9c8b",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/attachments/945c4165a2976879a07606120212955a",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/build-request.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/manifest.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/task-store.msgpack",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/attachments/3d60ab8bb9dc76646cee2782a1127320",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/attachments/913605877d0e4403a0bb9784aebdca23",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/attachments/9e8a8b127c69e7ed14e81a7dad8e3dc7",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/build-request.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/manifest.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/task-store.msgpack",
 				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/build.db",
-				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/85a073f6af0415daa94e4bbfa71a5d4b.xcbuilddata/task-store.msgpack"
+				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/7a9fc169d7613da5071cea8015a1684e.xcbuilddata/task-store.msgpack"
 			],
 			"name": "build-setting-names-other-root",
 			"reasons": [

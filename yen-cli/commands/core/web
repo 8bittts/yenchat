@@ -24,8 +24,10 @@ EOF
 
 is_yen_running() {
     pgrep -x YEN >/dev/null 2>&1 && return 0
+    pgrep -x yenverify >/dev/null 2>&1 && return 0
     pgrep -f "/YEN.app/Contents/MacOS/YEN" >/dev/null 2>&1 && return 0
     pgrep -f "/YEN.app/Contents/MacOS/yen" >/dev/null 2>&1 && return 0
+    pgrep -f "/YENVerify.app/Contents/MacOS/yenverify" >/dev/null 2>&1 && return 0
     return 1
 }
 
@@ -80,6 +82,12 @@ resolve_target_executable_path() {
         */YEN.app/Contents/Resources)
             app_path="${root%/Contents/Resources}"
             candidate="${app_path}/Contents/MacOS/yen"
+            canonical_executable_path "${candidate}" && return 0
+            return 1
+            ;;
+        */YENVerify.app/Contents/Resources)
+            app_path="${root%/Contents/Resources}"
+            candidate="${app_path}/Contents/MacOS/yenverify"
             canonical_executable_path "${candidate}" && return 0
             return 1
             ;;

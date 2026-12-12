@@ -168,13 +168,14 @@ export const RWS_ENTRIES: RwsEntry[] = [
 	{
 		id: "RWS-temp.ide-detect-result",
 		kind: "file",
-		pattern: /^\$DARWIN_USER\/T\/yen-ide-detect-\d+-\d+\.XXXXXX\.env$/,
+		pattern:
+			/^\$DARWIN_USER\/T\/yen-ide-detect-\d+-\d+\.(?:XXXXXX\.env|(?!X+$)[A-Za-z0-9]{8}|\d{15})$/,
 		writer:
 			"_yen_ide_start_detect in the zsh and bash shell integration: one result file per detect, removed when the next prompt applies it",
 		carry: "may-rebuild",
 		related: "RWS-temp.ide-detect-cache",
 		notes:
-			"The mktemp template ends in .env, so macOS mktemp keeps XXXXXX literally and the name is fixed by shell pid and sequence; a pane whose shell outlives the app leaves it.",
+			"The mktemp template of 1.313 ends in .env, so macOS mktemp keeps XXXXXX literally and the name is fixed by shell pid and sequence; a later build ends the template in its run of X, or fills 15 digits when mktemp fails, so the name is random. A pane whose shell outlives the app leaves the file.",
 	},
 	{
 		id: "RWS-home.xdg-folders",

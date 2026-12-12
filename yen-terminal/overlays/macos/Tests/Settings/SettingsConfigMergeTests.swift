@@ -1613,9 +1613,9 @@ struct SettingsConfigMergeTests {
         let splitLines = lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("unfocused-split-opacity =") }
 
         #expect(backgroundLines.count == 1)
-        #expect(splitLines.isEmpty)
+        #expect(splitLines == ["unfocused-split-opacity = 0.88"])
         #expect(mergedTwice.contains("background-opacity = 0.60"))
-        #expect(!mergedTwice.contains("unfocused-split-opacity ="))
+        #expect(mergedTwice.contains("unfocused-split-opacity = 0.88"))
         #expect(mergedTwice.contains("custom-unknown = preserve"))
         #expect(mergedTwice.contains("# keep comment"))
     }
@@ -1952,7 +1952,7 @@ struct SettingsConfigMergeTests {
         #expect(doc.merged(intoExistingLines: existing) == existing)
     }
 
-    @Test func managedDocumentDropsLegacyTabSidebarAndSplitOpacityKeys() {
+    @Test func managedDocumentDropsLegacyTabSidebarAndKeepsSplitOpacity() {
         let doc = ManagedConfigDocument(
             settings: [],
             hasSelectedTheme: false,
@@ -1963,7 +1963,10 @@ struct SettingsConfigMergeTests {
             "unfocused-split-opacity = 0.7",
             "font-size = 12",
         ])
-        #expect(merged == ["font-size = 12"])
+        #expect(merged == [
+            "unfocused-split-opacity = 0.7",
+            "font-size = 12",
+        ])
     }
 
     // Every write emits the whole managed list. A hand-written value that the

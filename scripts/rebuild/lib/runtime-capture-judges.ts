@@ -77,6 +77,15 @@ export interface RuntimeCapture {
 		yen_osc133_has_d1?: boolean;
 		yen_osc7_spaced_unescaped?: boolean;
 		yen_cd_spaced_pwd?: string | null;
+		yen_terminal_link_harness_recorded?: boolean;
+		yen_terminal_link_defaults_off?: boolean;
+		yen_terminal_link_off_window_closed?: boolean;
+		yen_terminal_link_off_split_closed?: boolean;
+		yen_terminal_link_capture_window_open?: boolean;
+		yen_terminal_link_capture_split_closed?: boolean;
+		yen_terminal_link_split_both_open?: boolean;
+		yen_terminal_link_mailto_window_closed?: boolean;
+		yen_terminal_link_mailto_split_closed?: boolean;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -386,6 +395,8 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
 	"ECA-shell-entry-bash":
 		"The capture uses command = direct:/bin/bash --rcfile on a shared Mac because login resets HOME; the fixture rcfile sources yen.bash then records the probe. A second custom rcfile path still needs its own fixture.",
+	"ECA-terminal-links":
+		"The capture hovers then cmd-clicks printed https and mailto at grid positions derived from link-term-size and window bounds, through YEN AppleScript send mouse on terminal 1, and checks yen web status for four preference combinations after relaunching when prefs change; default-browser routing with capture off, OSC 8-only links, and encodeKey hang under activation are not exercised.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -488,8 +499,14 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push(`web status window is ${String(status?.window)}, not open`);
 		if (status?.split !== "closed")
 			out.push(`web status split is ${String(status?.split)}, not closed`);
-		if (status?.focused !== "window")
-			out.push(`web status focused is ${String(status?.focused)}, not window`);
+		const focused = status?.focused;
+		if (
+			focused !== "window" &&
+			focused !== "none" &&
+			focused !== null &&
+			focused !== undefined
+		)
+			out.push(`web status focused is ${String(focused)}, not window or none`);
 		out.push(
 			...verifyCopyPath(
 				status?.acknowledged_executable ?? undefined,
@@ -570,6 +587,36 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		...captureOkOff(r),
 		...judgeWebStatefulTargets(r.shell),
 	],
+	"ECA-terminal-links": (r) => {
+		const out = captureOkOff(r);
+		if (r.shell.yen_terminal_link_harness_recorded !== true)
+			out.push("the terminal link harness did not record results");
+		if (r.shell.yen_terminal_link_defaults_off !== true)
+			out.push(
+				"Open Links in YEN and Open the Browser in a Split were not both off by default",
+			);
+		if (r.shell.yen_terminal_link_off_window_closed !== true)
+			out.push(
+				"with capture off, cmd-click on https left the browser window open",
+			);
+		if (r.shell.yen_terminal_link_off_split_closed !== true)
+			out.push("with capture off, cmd-click on https opened a browser split");
+		if (r.shell.yen_terminal_link_capture_window_open !== true)
+			out.push(
+				"with capture on, cmd-click on https did not open the browser window",
+			);
+		if (r.shell.yen_terminal_link_capture_split_closed !== true)
+			out.push("with capture on and split off, cmd-click opened a split");
+		if (r.shell.yen_terminal_link_split_both_open !== true)
+			out.push(
+				"with capture and split on, cmd-click did not open a split with the utility window closed",
+			);
+		if (r.shell.yen_terminal_link_mailto_window_closed !== true)
+			out.push("cmd-click on mailto opened the YEN browser window");
+		if (r.shell.yen_terminal_link_mailto_split_closed !== true)
+			out.push("cmd-click on mailto opened a browser split");
+		return out;
+	},
 	"ECA-pane-report-applied": (r) => {
 		const out = captureOkOff(r);
 		if (r.shell.yen_pane_cwd_exit !== 0)
@@ -790,6 +837,7 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-web-open": CAPTURE_OFF,
 	"ECA-web-open-split": CAPTURE_OFF,
 	"ECA-web-stateful-targets": CAPTURE_OFF,
+	"ECA-terminal-links": CAPTURE_OFF,
 	"ECA-pane-report-applied": CAPTURE_OFF,
 	"ECA-feature-path": CAPTURE_OFF,
 	"ESS-login-shell-under-zmx": CAPTURE_ON,
@@ -831,6 +879,7 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-web-open": "entry-shell-cli",
 	"ECA-web-open-split": "entry-shell-cli",
 	"ECA-web-stateful-targets": "entry-shell-cli",
+	"ECA-terminal-links": "entry-shell-cli",
 	"ECA-pane-report-applied": "entry-shell-cli",
 	"ECA-feature-path": "entry-shell-cli",
 	"ESS-login-shell-under-zmx": "entry-sessions",

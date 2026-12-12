@@ -386,18 +386,26 @@
 +
 @@ -1236,0 +1247 @@
 +        PersistentSessions.panesLeftClosingWindow(surfaceTree.map(\.id), undoExpiration: undoExpiration)
-@@ -1264 +1275 @@
+@@ -1255 +1266,6 @@
+-        window.undoManager?.removeAllActions(withTarget: self)
++        // Removal inside this event's open undo group leaves canUndo true
++        // after the group ends. Remove on the next turn, once the group has closed.
++        let closingUndo = window.undoManager
++        DispatchQueue.main.async {
++            closingUndo?.removeAllActions(withTarget: self)
++        }
+@@ -1264 +1280 @@
 -                Ghostty.moveFocus(to: focusedSurface)
 +                YEN.moveFocus(to: focusedSurface)
-@@ -1278 +1289,3 @@
+@@ -1278 +1294,3 @@
 -        self.syncFocusToSurfaceTree()
 +        DispatchQueue.main.async { [weak self] in
 +            self?.syncFocusToSurfaceTree()
 +        }
-@@ -1289 +1302 @@
+@@ -1289 +1307 @@
 -                ghostty_surface_set_occlusion(surface, visible)
 +                yen_surface_set_occlusion(surface, visible)
-@@ -1294,0 +1308,9 @@
+@@ -1294,0 +1313,9 @@
 +    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
 +        guard !sender.yenIsEffectivelyFullscreen else { return frameSize }
 +        guard let screen = sender.screen ?? NSScreen.main else { return frameSize }
@@ -407,108 +415,108 @@
 +        )
 +    }
 +
-@@ -1312 +1334 @@
+@@ -1312 +1339 @@
 -        ghostty.requestClose(surface: surface)
 +        yen.requestClose(surface: surface)
-@@ -1337 +1359 @@
+@@ -1337 +1364 @@
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_RIGHT)
 +        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_RIGHT)
-@@ -1342 +1364 @@
+@@ -1342 +1369 @@
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_LEFT)
 +        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_LEFT)
-@@ -1347 +1369 @@
+@@ -1347 +1374 @@
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_DOWN)
 +        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_DOWN)
-@@ -1352 +1374 @@
+@@ -1352 +1379 @@
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_UP)
 +        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_UP)
-@@ -1357 +1379 @@
+@@ -1357 +1384 @@
 -        ghostty.splitToggleZoom(surface: surface)
 +        yen.splitToggleZoom(surface: surface)
-@@ -1386 +1408 @@
+@@ -1386 +1413 @@
 -        ghostty.splitEqualize(surface: surface)
 +        yen.splitEqualize(surface: surface)
-@@ -1391 +1413 @@
+@@ -1391 +1418 @@
 -        ghostty.splitResize(surface: surface, direction: .up, amount: 10)
 +        yen.splitResize(surface: surface, direction: .up, amount: 10)
-@@ -1396 +1418 @@
+@@ -1396 +1423 @@
 -        ghostty.splitResize(surface: surface, direction: .down, amount: 10)
 +        yen.splitResize(surface: surface, direction: .down, amount: 10)
-@@ -1401 +1423 @@
+@@ -1401 +1428 @@
 -        ghostty.splitResize(surface: surface, direction: .left, amount: 10)
 +        yen.splitResize(surface: surface, direction: .left, amount: 10)
-@@ -1406 +1428 @@
+@@ -1406 +1433 @@
 -        ghostty.splitResize(surface: surface, direction: .right, amount: 10)
 +        yen.splitResize(surface: surface, direction: .right, amount: 10)
-@@ -1409 +1431 @@
+@@ -1409 +1436 @@
 -    private func splitMoveFocus(direction: Ghostty.SplitFocusDirection) {
 +    private func splitMoveFocus(direction: YEN.SplitFocusDirection) {
-@@ -1411 +1433 @@
+@@ -1411 +1438 @@
 -        ghostty.splitMoveFocus(surface: surface, direction: direction)
 +        yen.splitMoveFocus(surface: surface, direction: direction)
-@@ -1416 +1438 @@
+@@ -1416 +1443 @@
 -        ghostty.changeFontSize(surface: surface, .increase(1))
 +        yen.changeFontSize(surface: surface, .increase(1))
-@@ -1421 +1443 @@
+@@ -1421 +1448 @@
 -        ghostty.changeFontSize(surface: surface, .decrease(1))
 +        yen.changeFontSize(surface: surface, .decrease(1))
-@@ -1426 +1448 @@
+@@ -1426 +1453 @@
 -        ghostty.changeFontSize(surface: surface, .reset)
 +        yen.changeFontSize(surface: surface, .reset)
-@@ -1474 +1496 @@
+@@ -1474 +1501 @@
 -        ghostty.resetTerminal(surface: surface)
 +        yen.resetTerminal(surface: surface)
-@@ -1478 +1500 @@
+@@ -1478 +1505 @@
 -        let macosTitlebarProxyIcon: Ghostty.MacOSTitlebarProxyIcon
 +        let macosTitlebarProxyIcon: YEN.MacOSTitlebarProxyIcon
-@@ -1481 +1503 @@
+@@ -1481 +1508 @@
 -        let splitPreserveZoom: Ghostty.Config.SplitPreserveZoom
 +        let splitPreserveZoom: YEN.Config.SplitPreserveZoom
-@@ -1490 +1512 @@
+@@ -1490 +1517 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -1514 +1536 @@
+@@ -1514 +1541 @@
 -    /// Calling ``ghostty_surface_set_color_scheme`` triggers
 +    /// Calling ``yen_surface_set_color_scheme`` triggers
-@@ -1524 +1546 @@
+@@ -1524 +1551 @@
 -        let scheme: ghostty_color_scheme_e
 +        let scheme: yen_color_scheme_e
-@@ -1526 +1548 @@
+@@ -1526 +1553 @@
 -            scheme = GHOSTTY_COLOR_SCHEME_DARK
 +            scheme = YEN_COLOR_SCHEME_DARK
-@@ -1528 +1550 @@
+@@ -1528 +1555 @@
 -            scheme = GHOSTTY_COLOR_SCHEME_LIGHT
 +            scheme = YEN_COLOR_SCHEME_LIGHT
-@@ -1535 +1557 @@
+@@ -1535 +1562 @@
 -                ghostty_surface_set_color_scheme(surface, scheme)
 +                yen_surface_set_color_scheme(surface, scheme)
-@@ -1564 +1586 @@
+@@ -1564 +1591 @@
 -            // Published emits synchronously from the libghostty callback. Hop
 +            // Published emits synchronously from the libyen callback. Hop
-@@ -1578,2 +1600,2 @@
+@@ -1578,2 +1605,2 @@
 -        _ request: Ghostty.ClipboardConfirmationRequest?,
 -        for target: Ghostty.SurfaceView
 +        _ request: YEN.ClipboardConfirmationRequest?,
 +        for target: YEN.SurfaceView
-@@ -1615 +1637 @@
+@@ -1615 +1642 @@
 -                    name: .ghosttyBellDidRing,
 +                    name: .yenBellDidRing,
-@@ -1631 +1653 @@
+@@ -1631 +1658 @@
 -        _ request: Ghostty.ClipboardConfirmationRequest
 +        _ request: YEN.ClipboardConfirmationRequest
-@@ -1653 +1675 @@
+@@ -1653 +1680 @@
 -    private func presentPendingClipboardConfirmation(for target: Ghostty.SurfaceView) {
 +    private func presentPendingClipboardConfirmation(for target: YEN.SurfaceView) {
-@@ -1660 +1682 @@
+@@ -1660 +1687 @@
 -    private func cancelPendingClipboardConfirmation(for target: Ghostty.SurfaceView) {
 +    private func cancelPendingClipboardConfirmation(for target: YEN.SurfaceView) {
-@@ -1715,3 +1737,3 @@
+@@ -1715,3 +1742,3 @@
 -        valueKeyPath: KeyPath<Ghostty.SurfaceView, Value>,
 -        publisherKeyPath: KeyPath<Ghostty.SurfaceView, Published<Value>.Publisher>
 -    ) -> AnyPublisher<[Ghostty.SurfaceView.ID: Value], Never> {
 +        valueKeyPath: KeyPath<YEN.SurfaceView, Value>,
 +        publisherKeyPath: KeyPath<YEN.SurfaceView, Published<Value>.Publisher>
 +    ) -> AnyPublisher<[YEN.SurfaceView.ID: Value], Never> {
-@@ -1739 +1761 @@
+@@ -1739 +1766 @@
 -    static let terminalWindowBellDidChangeNotification = Notification.Name("com.mitchellh.ghostty.terminalWindowBellDidChange")
 +    static let terminalWindowBellDidChangeNotification = Notification.Name("com.yenchat.yen.terminalWindowBellDidChange")

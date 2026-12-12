@@ -1,6 +1,6 @@
 {
 	"build_descriptions": 1,
-	"bundle_paths": 484,
+	"bundle_paths": 1710,
 	"compiled_swift_sources": 403,
 	"debug_map": {
 		"oso": 533,
@@ -358,7 +358,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "4A9FC3FF-94C8-39F5-9F69-021EBB984839"
+					"uuid": "294FED92-D50B-3720-809E-640FF8652F37"
 				}
 			]
 		},
@@ -397,7 +397,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "68D1B36F-40FA-378F-B6E0-D9ABE3BE2735"
+					"uuid": "6D29D462-99A8-3A9E-A84C-B1CA01B55374"
 				}
 			]
 		},
@@ -717,7 +717,7 @@
 		"dependency-file": 66,
 		"generated-header": 31,
 		"module-map": 11,
-		"product": 276,
+		"product": 1502,
 		"zig-manifest": 456
 	}
 }

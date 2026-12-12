@@ -15,7 +15,7 @@
 			"file": {
 				"app-intents-order": 1,
 				"asset-catalog-time": 1,
-				"equal": 244
+				"equal": 1470
 			},
 			"link": {
 				"equal": 6
@@ -196,31 +196,42 @@
 				"path": "Contents/_CodeSignature/CodeResources"
 			}
 		],
-		"paths": 484,
-		"snapshot_built_at": "04fab5d"
+		"paths": 1710,
+		"snapshot_built_at": "a176fc65"
 	},
 	"candidate": {
-		"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
-		"host_inputs": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6",
-		"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
+		"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+		"host_inputs": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f",
+		"manifest_sha256": "f3496736f53210c84049dcad873d5dd7824ee46a1cee3f2725e6656b3ee6d5e2",
 		"signature": "adhoc",
-		"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+		"signed_copy_tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671",
+		"tar_sha256": "6a358fdd99c240312aab2aef47a201ce2d6bd3a1fefce1afdf6242512b1c78cd"
 	},
 	"evidence": "executed",
 	"guest": {
 		"causes": {
 			"developer-tools-check": "1.313's docked tab sidebar runs the /usr/bin/git shim, which opens the developer-tools dialog in a guest without the tools; the candidate's GitDrawerShellClient tests the three developer-tools paths first and runs no git, as the checkout-built host does.",
-			"gatekeeper-ad-hoc": "The release is signed with the Developer ID and notarized, so Gatekeeper accepts it; the candidate is signed ad hoc, so Gatekeeper rejects it, and the harness launches it by path from an archive with no quarantine attribute, as it does the checkout-built host."
+			"first-prompt-folders": "Before the fix of BDF-app.first-prompt-folder-access, the first prompt's detect searches down from the home folder and waits at the Desktop folder, for which macOS asks the user: the search still runs at the end of the watch, and UserNotificationCenter, which shows such questions, is the front app. The probe does not name the question; the guest runs in that defect row show it with the search, and neither with the fixed CLI. The candidate's detect does not search there, so Setup Assistant stays in front. The probes of 1.313 and of the checkout-built host ran this repository's CLI before that fix.",
+			"gatekeeper-signed-copy": "`accepted` means that `spctl -a -t exec` exited 0 in the guest, and `rejected` that it did not; the record holds no rule and no source. It accepts the copy that the release's Developer ID signs, as it accepts the release, and rejects the ad hoc signed checkout-built host. Which rule accepts the copy is not recorded, so the reason is open. It is no proof of notarization: the copy was not sent to Apple and has no ticket."
 		},
 		"differences": [
 			{
-				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
+				"against": "built",
+				"candidate": "false",
+				"cause": "first-prompt-folders",
+				"fact": "detect_running_at_end",
+				"probe": "app-home",
+				"reference": "true",
+				"reference_record": "rebuild/guest/probes/sg-built-home.json"
+			},
+			{
+				"against": "built",
+				"candidate": "accepted",
+				"cause": "gatekeeper-signed-copy",
 				"fact": "gatekeeper",
 				"probe": "app-home",
-				"reference": "accepted",
-				"reference_record": "rebuild/guest/probes/gs-app-home.json"
+				"reference": "rejected",
+				"reference_record": "rebuild/guest/probes/sg-built-home.json"
 			},
 			{
 				"against": "release",
@@ -229,15 +240,6 @@
 				"fact": "dialog",
 				"probe": "app-repo-sidebar",
 				"reference": "true",
-				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
-			},
-			{
-				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
-				"fact": "gatekeeper",
-				"probe": "app-repo-sidebar",
-				"reference": "accepted",
 				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
 			},
 			{
@@ -259,62 +261,108 @@
 				"reference_record": "rebuild/guest/probes/sg-release-repo-sidebar.json"
 			},
 			{
-				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
+				"against": "built",
+				"candidate": "accepted",
+				"cause": "gatekeeper-signed-copy",
+				"fact": "gatekeeper",
+				"probe": "app-repo-sidebar",
+				"reference": "rejected",
+				"reference_record": "rebuild/guest/probes/sg-built-repo-sidebar.json"
+			},
+			{
+				"against": "built",
+				"candidate": "accepted",
+				"cause": "gatekeeper-signed-copy",
 				"fact": "gatekeeper",
 				"probe": "app-repo",
-				"reference": "accepted",
-				"reference_record": "rebuild/guest/probes/gs-app-repo.json"
+				"reference": "rejected",
+				"reference_record": "rebuild/guest/probes/sg-built-repo.json"
 			},
 			{
 				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
-				"fact": "gatekeeper",
+				"candidate": "false",
+				"cause": "first-prompt-folders",
+				"fact": "detect_running_at_end",
 				"probe": "app-replies-off",
-				"reference": "accepted",
+				"reference": "true",
 				"reference_record": "rebuild/guest/probes/ar-replies-off.json"
 			},
 			{
 				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
-				"fact": "gatekeeper",
+				"candidate": "com.apple.SetupAssistant",
+				"cause": "first-prompt-folders",
+				"fact": "front_app_at_end",
+				"probe": "app-replies-off",
+				"reference": "com.apple.UserNotificationCenter",
+				"reference_record": "rebuild/guest/probes/ar-replies-off.json"
+			},
+			{
+				"against": "release",
+				"candidate": "false",
+				"cause": "first-prompt-folders",
+				"fact": "detect_running_at_end",
 				"probe": "app-replies-on",
-				"reference": "accepted",
+				"reference": "true",
 				"reference_record": "rebuild/guest/probes/ar-replies-on.json"
 			},
 			{
 				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
-				"fact": "gatekeeper",
+				"candidate": "com.apple.SetupAssistant",
+				"cause": "first-prompt-folders",
+				"fact": "front_app_at_end",
+				"probe": "app-replies-on",
+				"reference": "com.apple.UserNotificationCenter",
+				"reference_record": "rebuild/guest/probes/ar-replies-on.json"
+			},
+			{
+				"against": "release",
+				"candidate": "false",
+				"cause": "first-prompt-folders",
+				"fact": "detect_running_at_end",
 				"probe": "app-shell-off",
-				"reference": "accepted",
+				"reference": "true",
 				"reference_record": "rebuild/guest/probes/sh-shell-off.json"
 			},
 			{
 				"against": "release",
-				"candidate": "rejected",
-				"cause": "gatekeeper-ad-hoc",
-				"fact": "gatekeeper",
+				"candidate": "com.apple.SetupAssistant",
+				"cause": "first-prompt-folders",
+				"fact": "front_app_at_end",
+				"probe": "app-shell-off",
+				"reference": "com.apple.UserNotificationCenter",
+				"reference_record": "rebuild/guest/probes/sh-shell-off.json"
+			},
+			{
+				"against": "release",
+				"candidate": "false",
+				"cause": "first-prompt-folders",
+				"fact": "detect_running_at_end",
 				"probe": "app-shell-on",
-				"reference": "accepted",
+				"reference": "true",
+				"reference_record": "rebuild/guest/probes/sh-shell-on.json"
+			},
+			{
+				"against": "release",
+				"candidate": "com.apple.SetupAssistant",
+				"cause": "first-prompt-folders",
+				"fact": "front_app_at_end",
+				"probe": "app-shell-on",
+				"reference": "com.apple.UserNotificationCenter",
 				"reference_record": "rebuild/guest/probes/sh-shell-on.json"
 			}
 		],
 		"probes": [
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"first-prompt-folders",
+					"gatekeeper-signed-copy"
 				],
-				"compared": 19,
+				"compared": 20,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-home",
 				"record": "rebuild/guest/probes/cp-app-home.json",
@@ -324,21 +372,21 @@
 				],
 				"results": {
 					"equal": 18,
-					"explained": 1,
-					"not_recorded": 7
+					"explained": 2,
+					"not_recorded": 10
 				}
 			},
 			{
 				"causes": [
 					"developer-tools-check",
-					"gatekeeper-ad-hoc"
+					"gatekeeper-signed-copy"
 				],
-				"compared": 24,
+				"compared": 26,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-repo-sidebar",
 				"record": "rebuild/guest/probes/cp-app-repo-sidebar.json",
@@ -347,21 +395,21 @@
 					"rebuild/guest/probes/sg-built-repo-sidebar.json"
 				],
 				"results": {
-					"equal": 20,
+					"equal": 22,
 					"explained": 4,
-					"not_recorded": 2
+					"not_recorded": 4
 				}
 			},
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"gatekeeper-signed-copy"
 				],
-				"compared": 19,
+				"compared": 20,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-repo",
 				"record": "rebuild/guest/probes/cp-app-repo.json",
@@ -370,21 +418,21 @@
 					"rebuild/guest/probes/sg-built-repo.json"
 				],
 				"results": {
-					"equal": 18,
+					"equal": 19,
 					"explained": 1,
-					"not_recorded": 7
+					"not_recorded": 10
 				}
 			},
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"first-prompt-folders"
 				],
-				"compared": 40,
+				"compared": 42,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-replies-off",
 				"record": "rebuild/guest/probes/cp-replies-off.json",
@@ -392,21 +440,21 @@
 					"rebuild/guest/probes/ar-replies-off.json"
 				],
 				"results": {
-					"equal": 39,
-					"explained": 1,
+					"equal": 40,
+					"explained": 2,
 					"not_recorded": 0
 				}
 			},
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"first-prompt-folders"
 				],
-				"compared": 40,
+				"compared": 42,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-replies-on",
 				"record": "rebuild/guest/probes/cp-replies-on.json",
@@ -414,21 +462,21 @@
 					"rebuild/guest/probes/ar-replies-on.json"
 				],
 				"results": {
-					"equal": 39,
-					"explained": 1,
+					"equal": 40,
+					"explained": 2,
 					"not_recorded": 0
 				}
 			},
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"first-prompt-folders"
 				],
-				"compared": 22,
+				"compared": 24,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-shell-off",
 				"record": "rebuild/guest/probes/cp-shell-off.json",
@@ -436,21 +484,21 @@
 					"rebuild/guest/probes/sh-shell-off.json"
 				],
 				"results": {
-					"equal": 21,
-					"explained": 1,
+					"equal": 22,
+					"explained": 2,
 					"not_recorded": 0
 				}
 			},
 			{
 				"causes": [
-					"gatekeeper-ad-hoc"
+					"first-prompt-folders"
 				],
-				"compared": 22,
+				"compared": 24,
 				"install": {
 					"codesign": "verified",
-					"gatekeeper": "rejected",
+					"gatekeeper": "accepted",
 					"quarantine": 0,
-					"signature": "adhoc"
+					"signature": "other"
 				},
 				"probe": "app-shell-on",
 				"record": "rebuild/guest/probes/cp-shell-on.json",
@@ -458,8 +506,8 @@
 					"rebuild/guest/probes/sh-shell-on.json"
 				],
 				"results": {
-					"equal": 21,
-					"explained": 1,
+					"equal": 22,
+					"explained": 2,
 					"not_recorded": 0
 				}
 			}

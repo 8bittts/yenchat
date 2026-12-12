@@ -6,22 +6,22 @@
 		"crash_ips": 0,
 		"crash_ips_all": 0,
 		"crash_yencrash": 0,
-		"descendants": 8,
+		"descendants": 4,
 		"ended_by": "term",
-		"gatekeeper": "rejected",
+		"gatekeeper": "accepted",
 		"instances": 1,
 		"open_failed": false,
 		"open_stderr_lines": 0,
 		"pane_shell": "yes",
 		"pid_recorded": "yes",
 		"quarantine": 0,
-		"sha256": "49f389b6cc3c7684189257d607e512acc862d2cbe0d3c24ef5e4f07ead22fa59",
-		"signature": "adhoc",
+		"sha256": "4784c94544c29f94ca9a50d593d6fa3fb5a915957b091092a2456614afdeb01c",
+		"signature": "other",
 		"source": "built",
-		"tree": "login,zmx-5f723d38874010f9,zmx-5f723d38874010f9,zsh,zsh,bash,bash,bash",
+		"tree": "login,zmx-a79f9cc47e690535,zmx-a79f9cc47e690535,zsh",
 		"version": "1.313",
 		"windows": 1,
-		"yen_log_lines": 1099
+		"yen_log_lines": 1100
 	},
 	"boot": {
 		"kickstart": true,
@@ -34,36 +34,36 @@
 			"locked": "no"
 		},
 		"start_exit": 1,
-		"start_seconds": 120
+		"start_seconds": 121
 	},
 	"built": {
-		"archive_sha256": "49f389b6cc3c7684189257d607e512acc862d2cbe0d3c24ef5e4f07ead22fa59",
+		"archive_sha256": "4784c94544c29f94ca9a50d593d6fa3fb5a915957b091092a2456614afdeb01c",
 		"bundle_id": "com.yenchat.yen",
 		"candidate": {
-			"commit": "c03b9b8dcfe57645b3f67cbfa6c168ca84c36d0b",
-			"manifest_sha256": "da8192741f598209d08d09c08db0c6d78887acdc9a5085d6047678c362793530",
-			"tar_sha256": "740c8426f01897e496bcb89bd64513df965445315f4e2e634c46c10be4b07147"
+			"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
+			"manifest_sha256": "5d919ec5cc4ee5c7c32bd739a58163c0d5d0b80817ade623624e04018817d3ca",
+			"tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671"
 		},
-		"commit": "c03b9b8",
+		"commit": "ec610d4",
 		"configuration": "ReleaseLocal",
 		"fix_literals": 3,
 		"host_inputs": {
-			"files": 1216,
-			"sha256": "sha256:7947eff7019a0bbf1cc034c763215ab68c93ac9bacba1c8281441d07787ad0e6"
+			"files": 1219,
+			"sha256": "sha256:eb34ad7adcd655bdab86619e84c1225a9b3faef6d15f6403bd173cf1980d9b0f"
 		},
 		"version": "1.313"
 	},
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 78,
+			"disk_free_gib": 77,
 			"memory_free_percent": 64,
 			"pressure_level": 1
 		},
-		"stop_seconds": 10
+		"stop_seconds": 12
 	},
 	"cli": {
-		"archive_sha256": "e8c2ba644a99ff01ac025ab8f8a0c61d6b9fbca317946a3ca84869fdbd7fc00a",
+		"archive_sha256": "249b52a9c6624d9680e168717d460dafc050f26e58b9fa8e9ba4a7d3ef23753f",
 		"files": {
 			"bin/yen": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
 			"commands/core/agents": "22fe0825694006ac9976d57888f4109433c309c2421e28880192b3c43f41df5e",
@@ -91,7 +91,7 @@
 			"lib/ide/ast.sh": "bfd1664eee89a80b4199eaa82ddb7775525af2c89753c374531513a8fb4b3b84",
 			"lib/ide/benchmark.sh": "50fd4c004aba82cd8bffbe05f62b988d2173be9c447de4359ef8b661bd1a9d3c",
 			"lib/ide/bootstrap.sh": "17d323da489f9dceec0fd5e21b81f2cc13c56a3bf3873b0cbd7afa2d8980a79e",
-			"lib/ide/common.sh": "fc8341d039141d70a37d6e6135c3f78db0411b3cdeeb9a0784c54a41f4881143",
+			"lib/ide/common.sh": "fdf2225328f387f2690b14473b655ad0fc184a57be7a8a3f0f10ec9530b4fc6f",
 			"lib/ide/debug-execution.sh": "1410cdd03a960f68a8209d65ee06418480b3f75d986788c8c95efdb48adfc805",
 			"lib/ide/debug-session-helper.py": "8186700d9b15e20f7c07751fa8b3f033ce360764b44b3c52bd989704e63b256d",
 			"lib/ide/debug-targets.sh": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
@@ -124,7 +124,7 @@
 			"lib/sessions-remote-watch.sh": "827f2dd6bbbdc9e9eadf75d0c88ec00548085014d26d9adc3f83b28d71da6049",
 			"lib/sessions-remote.sh": "7f0f00d4abf470cc1e03c968dd31cb97bf8cad422291224ee6026eb0ccf33f27"
 		},
-		"tree": "58cb7b7cd4d8636fed5aee0843d50981102ddb5b"
+		"tree": "1f33749a6b06f5df355695ccae85a8ae931a793a"
 	},
 	"cli_calls": 1,
 	"command": "open -a /Applications/YEN.app (app: tracked host build, pane folder: home, tab sidebar: default, first-prompt CLI: checkout)",
@@ -132,7 +132,7 @@
 	"generator": "scripts/rebuild/28-guest-run.ts --probe",
 	"host_before": {
 		"disk_free_gib": 78,
-		"memory_free_percent": 66,
+		"memory_free_percent": 61,
 		"pressure_level": 1
 	},
 	"id": "cp-app-home",
@@ -179,14 +179,14 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "c03b9b8",
-				"gatekeeper": "rejected",
+				"commit": "ec610d4",
+				"gatekeeper": "accepted",
 				"marker": "install",
-				"signature": "adhoc",
+				"signature": "other",
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 3
+			"seconds": 4
 		},
 		{
 			"markers": {
@@ -197,7 +197,7 @@
 				"shim_names": "DeRez,GetFileInfo,ResMerger,Rez,SetFile,SplitForks,ar,as,asa,bison,bm4,c++,c++filt,c89,c99,cc,clang,clang++,clangd,cmpdylib,codesign_allocate,cpp,ctags,ctf_insert,dsymutil,dwarfdump,dyld_info,flex,flex++,g++,gatherheaderdoc,gcc,gcov,git,git-receive-pack,git-shell,git-upload-archive,git-upload-pack,gm4,gnumake,gperf,hdxml2manxml,headerdoc2html,indent,install_name_tool,ld,lex,libtool,lipo,lldb,llvm-g++,llvm-gcc,lorder,m4,make,mig,nm,nmedit,objdump,otool,pagestuff,pip3,python3,ranlib,resolveLinks,rpcgen,segedit,size,sourcekit-lsp,strings,strip,swift,swiftc,unifdef,unifdefall,vtool,xml2man,yacc"
 			},
 			"name": "system-tools",
-			"seconds": 17
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -217,16 +217,16 @@
 				"zshrc_before": "no"
 			},
 			"name": "app-home",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"app_alive_at_end": "yes",
 				"app_count": "1",
-				"app_descendants": "8",
+				"app_descendants": "4",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
 				"app_pid_recorded": "yes",
-				"app_tree": "login,zmx-5f723d38874010f9,zmx-5f723d38874010f9,zsh,zsh,bash,bash,bash",
+				"app_tree": "login,zmx-a79f9cc47e690535,zmx-a79f9cc47e690535,zsh",
 				"app_window_titles": "0",
 				"app_windows": "1",
 				"ax_prompt_windows": "1",
@@ -236,10 +236,10 @@
 				"crash_yencrash": "0",
 				"ended_by": "term",
 				"front_after": "none",
-				"front_apps_after": "56",
-				"front_apps_before": "46",
+				"front_apps_after": "45",
+				"front_apps_before": "39",
 				"front_before": "none",
-				"front_ws_after": "com.apple.UserNotificationCenter",
+				"front_ws_after": "com.apple.SetupAssistant",
 				"front_ws_before": "com.apple.SetupAssistant",
 				"installer_before": "no",
 				"installer_seen": "no",
@@ -247,7 +247,7 @@
 				"marker": "app-watch",
 				"open_stderr_lines": "0",
 				"pane_shell": "yes",
-				"poll_samples": "582",
+				"poll_samples": "530",
 				"prompt_folders": "home,",
 				"prompts": "1",
 				"replies_complete": "no",
@@ -264,7 +264,7 @@
 				"triggers": "0",
 				"xcselect_from_app": "0",
 				"xcselect_requests": "0",
-				"yen_log_lines": "1099"
+				"yen_log_lines": "1100"
 			},
 			"name": "app-watch",
 			"seconds": 106
@@ -274,9 +274,9 @@
 		"app_window_titles": 0,
 		"ax_prompt_windows": 1,
 		"front_after": "none",
-		"front_apps_before": 46,
+		"front_apps_before": 39,
 		"front_before": "none",
-		"front_ws_after": "com.apple.UserNotificationCenter",
+		"front_ws_after": "com.apple.SetupAssistant",
 		"front_ws_before": "com.apple.SetupAssistant",
 		"privacy_db_read": {
 			"system_error": "denied",

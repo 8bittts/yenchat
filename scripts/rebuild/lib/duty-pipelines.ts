@@ -34,7 +34,7 @@ export const PUBLIC_RELEASES = {
 	statement:
 		"The reference pipeline produces every public release until cutover: /update-yen runs build-release.sh, which applies the overlays to the generated tree, builds, signs, notarizes and publishes from it. The tracked host builds candidates only and ships nothing before the Phase 6 release decision.",
 	cutover:
-		"Cutover is the Phase 6 release decision; the old pipeline is retired only after the observation window and recovery sign-off.",
+		"Cutover is the Phase 6 release decision. The old pipeline is retired when the release is ready, not after a waiting period.",
 	cites: [
 		{ file: ".agents/skills/update-yen/SKILL.md", anchor: "| build | 2-5 |" },
 		{
@@ -49,7 +49,7 @@ export const PUBLIC_RELEASES = {
 		{
 			file: "_docs/todos.md",
 			anchor:
-				"Retire the old app-generation pipeline after the agreed observation window and recovery sign-off.",
+				"Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.",
 		},
 	],
 };

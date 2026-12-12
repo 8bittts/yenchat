@@ -409,9 +409,33 @@ function toolFolder(scratch: string): string {
 	return bin;
 }
 
+/** Which texts are whole commands: bash reads each file and runs none (`-n`). */
+function wholeCommands(texts: string[], scratch: string): boolean[] {
+	const dir = join(scratch, "syntax");
+	mkdirSync(dir);
+	for (const [i, t] of texts.entries())
+		writeFileSync(join(dir, String(i)), `${t}\n`);
+	const res = spawnSync(
+		"/bin/bash",
+		[
+			"-c",
+			'for ((i = 0; i < $2; i++)); do /bin/bash -n "$1/$i" 2>/dev/null && echo "$i"; done; echo end',
+			"syntax",
+			dir,
+			String(texts.length),
+		],
+		{ encoding: "utf8", env: { NODE_ENV: "production" } },
+	);
+	const lines = res.stdout.trim().split("\n");
+	if (lines.pop() !== "end") throw new Error("the syntax pass did not finish");
+	const whole = new Set(lines);
+	return texts.map((_, i) => whole.has(String(i)));
+}
+
 /**
  * Run every unit in one bash process, each state in its own subshell and
- * scratch folder. A unit whose conditions are unsafe gets an empty run. The
+ * scratch folder. A unit whose conditions are unsafe, or whose text is only
+ * part of a command, gets an empty run. The
  * process finds only the linked tools. Each subshell may use `cpuSeconds` of
  * processor time; the system ends one that uses more, and the run then fails.
  * The wall-clock limit ends only the script itself, so it is the last resort.
@@ -423,9 +447,13 @@ export function runUnits(
 	if (cases.length === 0) return new Map();
 	const scratch = mkdtempSync(join(tmpdir(), "pdg-unit-"));
 	try {
+		const whole = wholeCommands(
+			cases.map((c) => runText(c.unit) ?? ""),
+			scratch,
+		);
 		const script = [
 			`ulimit -t ${cpuSeconds}`,
-			...cases.flatMap((c, i) => caseScript(i, c, scratch)),
+			...cases.flatMap((c, i) => (whole[i] ? caseScript(i, c, scratch) : [])),
 		];
 		const file = join(scratch, "units.sh");
 		writeFileSync(file, `${script.join("\n")}\n`);

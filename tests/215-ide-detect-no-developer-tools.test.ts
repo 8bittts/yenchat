@@ -239,6 +239,94 @@ describe("the first-prompt detect starts no developer-tool shim", () => {
 		expect(shimCalls(sandbox)).toEqual([]);
 	});
 
+	// macOS asks the user before a program may read Desktop, Documents and
+	// Downloads, so the search must not enter the home folder from above.
+	test("the descendant scan never starts at the home folder or above it", () => {
+		const sandbox = createSandbox("yen-ide-nodevtools-home-scan-");
+		const project = join(sandbox.home, "Documents", "app");
+		touch(join(project, "package.json"));
+		const link = join(sandbox.base, "home-link");
+		symlinkSync(sandbox.home, link);
+
+		const roots = {
+			home: detect(sandbox, sandbox.home).YEN_PROJECT_ROOT,
+			above: detect(sandbox, sandbox.base).YEN_PROJECT_ROOT,
+			linkedHome: detect(sandbox, sandbox.home, { HOME: link })
+				.YEN_PROJECT_ROOT,
+			below: detect(sandbox, join(sandbox.home, "Documents")).YEN_PROJECT_ROOT,
+			noHome: detect(sandbox, sandbox.home, {
+				HOME: join(sandbox.base, "absent"),
+				XDG_STATE_HOME: join(sandbox.base, "state"),
+			}).YEN_PROJECT_ROOT,
+		};
+
+		expect(roots).toEqual({
+			home: sandbox.home,
+			above: sandbox.base,
+			linkedHome: sandbox.home,
+			below: project,
+			noHome: project,
+		});
+	});
+
+	// ~/Library holds other apps' data, which macOS asks about too.
+	test("the descendant scan never starts at the Library folder of the home, and starts below it", () => {
+		const sandbox = createSandbox("yen-ide-nodevtools-library-scan-");
+		const library = join(sandbox.home, "Library");
+		const project = join(library, "Scripts", "app");
+		touch(join(project, "package.json"));
+		const link = join(sandbox.base, "library-link");
+		symlinkSync(library, link);
+		const elsewhere = join(sandbox.base, "other", "Library");
+		touch(join(elsewhere, "app", "package.json"));
+		const root = (folder: string) => detect(sandbox, folder).YEN_PROJECT_ROOT;
+
+		expect({
+			library: root(library),
+			linked: root(link),
+			below: root(join(library, "Scripts")),
+			elsewhere: root(elsewhere),
+		}).toEqual({
+			library,
+			linked: library,
+			below: project,
+			elsewhere: join(elsewhere, "app"),
+		});
+	});
+
+	// These folders lead to every home and every volume. The test asks the
+	// function alone, so nothing searches the Mac that runs it.
+	test("the descendant scan never starts at a system folder that leads to the homes or the volumes", () => {
+		const sandbox = createSandbox("yen-ide-nodevtools-system-scan-");
+		const volume = join(sandbox.base, "Volumes");
+		mkdirSync(volume);
+		const asked = [
+			...["/", "/System", "/System/Volumes", "/System/Volumes/Data"],
+			...["/Volumes", "/usr", "/System/Library", volume],
+		];
+		for (const home of [sandbox.home, join(sandbox.base, "absent"), ""]) {
+			const result = spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					'source "$1"; shift; for d in "$@"; do ide_detect_skips_folder "$d" && echo "$d"; done; echo asked',
+					"ask",
+					join(repoRoot, "yen-cli/lib/ide/common.sh"),
+					...asked,
+				],
+				{
+					encoding: "utf8",
+					env: { ...sandbox.env, HOME: home, NODE_ENV: "test" },
+					timeout: 20_000,
+				},
+			);
+			expect(result.stdout.trim().split("\n"), result.stderr).toEqual([
+				...asked.slice(0, 5),
+				"asked",
+			]);
+		}
+	});
+
 	test("in a folder with a project marker", () => {
 		const sandbox = createSandbox("yen-ide-nodevtools-marker-");
 		const project = join(sandbox.home, "app");

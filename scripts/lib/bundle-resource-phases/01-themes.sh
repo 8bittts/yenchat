@@ -14,12 +14,18 @@ rm -rf "$APP_PATH/Contents/Resources/yen/themes"
 rm -rf "$APP_PATH/Contents/Resources/yen/themes-full"
 mkdir -p "$APP_PATH/Contents/Resources/yen/themes"
 
-# Build output source + custom source. Curated manifest controls what ships.
+# Build output source + custom source. Every upstream theme ships, so
+# `theme = <name>` works for each name Ghostty bundles; the curated manifest
+# controls which themes Settings shows and which copies get the contrast floor.
 BUNDLED_THEMES_DIR="$YEN_TERMINAL_DIR/ghostty/zig-out/share/yen/themes"
 CUSTOM_THEMES_DIR="$CUSTOMIZATIONS_DIR/themes"
 CURATED_THEME_MANIFEST="$CUSTOMIZATIONS_DIR/theme-curated-manifest.txt"
 CURATED_THEME_TAGS="$CUSTOMIZATIONS_DIR/theme-curated-tags.txt"
 THEME_CONTRAST_SCRIPT="$PROJECT_ROOT/scripts/theme-contrast.js"
+if [ -z "$(ls -A "$BUNDLED_THEMES_DIR" 2>/dev/null)" ]; then
+    echo "ERROR: upstream themes missing: $BUNDLED_THEMES_DIR"
+    exit 1
+fi
 if [ ! -f "$CURATED_THEME_MANIFEST" ]; then
     echo "ERROR: curated theme manifest missing: $CURATED_THEME_MANIFEST"
     exit 1
@@ -204,18 +210,43 @@ if [ -s "$MANIFEST_MISSING_FILE" ]; then
     exit 1
 fi
 
+# The upstream collection first, byte for byte; the curated copies replace
+# their own files in it.
+cp -R "$BUNDLED_THEMES_DIR/." "$APP_PATH/Contents/Resources/yen/themes/"
 normalize_theme_copy_manifest "$CURATED_THEME_COPY_PLAN_FILE"
 
 # Rename upstream default theme to YEN branding so the shipped bundle
 # does not leak Ghostty lineage in file paths / code-signature entries.
+# ThemeConfigRepair points a config that holds the upstream name at this file.
 LEGACY_THEME_PATH="$APP_PATH/Contents/Resources/yen/themes/Ghostty Default Style Dark"
 RENAMED_THEME_PATH="$APP_PATH/Contents/Resources/yen/themes/YEN Default Style Dark"
 if [ -f "$LEGACY_THEME_PATH" ]; then
     mv -f "$LEGACY_THEME_PATH" "$RENAMED_THEME_PATH"
 fi
 
-chmod 644 "$APP_PATH/Contents/Resources/yen/themes/"*
-echo "    Bundled $THEME_COUNT curated themes ($CURATED_BUNDLED_COUNT bundled + $CURATED_CUSTOM_COUNT custom)"
+# The release image is HFS+, which stores an accented name decomposed, and so
+# does macOS tar. The signature seals the name's bytes, so a composed name makes
+# the copied app invalid. APFS opens a theme by either spelling.
+if ! python3 - "$APP_PATH/Contents/Resources/yen/themes" <<'PYEOF'; then
+import os
+import sys
+import unicodedata
+
+folder = sys.argv[1]
+moved = os.path.join(folder, ".renaming")
+for name in os.listdir(folder):
+    shipped = unicodedata.normalize("NFD", name)
+    if shipped != name:
+        os.rename(os.path.join(folder, name), moved)
+        os.rename(moved, os.path.join(folder, shipped))
+PYEOF
+    echo "ERROR: accented theme names could not be decomposed"
+    exit 1
+fi
+
+find "$APP_PATH/Contents/Resources/yen/themes" -type f -exec chmod 644 {} +
+BUNDLED_THEME_COUNT=$(find "$APP_PATH/Contents/Resources/yen/themes" -type f | wc -l | tr -d ' ')
+echo "    Bundled $BUNDLED_THEME_COUNT themes, $THEME_COUNT of them curated ($CURATED_BUNDLED_COUNT bundled + $CURATED_CUSTOM_COUNT custom)"
 cp -f "$CURATED_THEME_MANIFEST" "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"
 cp -f "$CURATED_THEME_TAGS" "$APP_PATH/Contents/Resources/yen/theme-curated-tags.txt"
 chmod 644 "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"

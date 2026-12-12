@@ -23,8 +23,8 @@
 			"pending": 191
 		},
 		"by_who": {
-			"agent": 171,
-			"operator": 15,
+			"agent": 177,
+			"operator": 9,
 			"person": 7
 		},
 		"rows": 272
@@ -51,10 +51,10 @@
 	"inputs_sha256": {
 		"adapter_coverage": "bc168cf19fccf40f80f75eab4ba4efa781c6f42cea0ae28a3ed428f8a18306be",
 		"app_query_replies": "4fbe6ca9d65125ba7b9230e05e66812fdc95661bb1c39bb8cc3692b18f524176",
-		"budgets": "2c69ff15902031f33da3fa53accd5b401dafd6a0089c4d43e4481018a925030d",
+		"budgets": "d0e5960b523c27fa9efe6649bea69568e660b9b07b41963355785f1e0c642f29",
 		"capability_assignments": "358e1ad6eeb4d22444e60685f31ffe72750b77045798429e0a88139af01568ba",
-		"pane_budget_comparison": "fa90380317c7a2563caaf363a081b2d4a0f40f24a102d21122148ee333435ac0",
-		"phase1_decision": "d993d847c5ff88c5e1e9ef79231bebefbc5cdbbe3537e4ae8f208e581476f632",
+		"pane_budget_comparison": "5fa93bfeab780153d1609fbf5a3dc4cf5a0b7d4fd33a0a428ccea9d4820fdea7",
+		"phase1_decision": "707a61bb581dd965224d68b719152152e73f300b8a7d6384afe5fe6f758e6767",
 		"pin": "355482487ac2f9902b158b1a1c37e43413d566ec3d97d8582adb410b88a2a345",
 		"rehearsal": "947442cbcd18a9a776616162d2807d46476615668ae005fdb785172e3288cc04",
 		"upstream_vt": "c4b398be9d9c88a8436f637838ea50a0ccea508a2059c2557cdd5a7b87a97fa8",
@@ -68,7 +68,12 @@
 		"zmx_options_rows": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",
 		"zmx_replay": "3b2f00118157622fe475c9eb68feaec215e2ab3bdceb9d74fc7ce43230e2a126"
 	},
-	"operator": "This record states what the rows give. The operator makes the Phase 4 exit decision; while the outcome is undecided or keep-extracted-host, the plan's exit box records the unresolved decision and stop_rule holds.",
+	"operator": "The outcome states what the rows give, and operator_decision what the operator decided; no row computes the decision, and the decision changes no row. While the outcome is undecided or keep-extracted-host, stop_rule holds.",
+	"operator_decision": {
+		"made_by": "operator",
+		"source": "_docs/todos.md → Phase 4",
+		"statement": "The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits."
+	},
 	"outcome": "keep-extracted-host",
 	"owned_code": {
 		"direct_by_dir": {
@@ -93,7 +98,7 @@
 		"If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.",
 		"Align architecture, security and public contracts, then run the declared gates."
 	],
-	"rule_source": "_docs/todos.md → Phase 4 → Phase exit",
+	"rule_source": "_docs/todos.md → POSSIBLE LATER → Direct libghostty-vt backend",
 	"stop_rule": "The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.",
 	"unanswered": []
 }

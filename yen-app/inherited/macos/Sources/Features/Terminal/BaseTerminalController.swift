@@ -1263,7 +1263,12 @@ class BaseTerminalController: NSWindowController,
         window.contentView = nil
 
         // Make sure we clean up all our undos
-        window.undoManager?.removeAllActions(withTarget: self)
+        // Removal inside this event's open undo group leaves canUndo true
+        // after the group ends. Remove on the next turn, once the group has closed.
+        let closingUndo = window.undoManager
+        DispatchQueue.main.async {
+            closingUndo?.removeAllActions(withTarget: self)
+        }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

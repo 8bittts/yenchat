@@ -13,6 +13,8 @@ Yazi runtime and plugin behavior live in `_docs/14-file-browser.md`.
 - `yen-terminal/apply-overlays.sh`, `scripts/lib/patch-file.py`, `scripts/lib/patches/` — source patches.
 - `yen-terminal/.overlay-upstream-pairs.txt` — upstream SHA-256 of every file a whole-file overlay replaces.
 - `scripts/lib/fingerprint-allowlist.txt` — accepted artifact residues.
+- `scripts/release/text-allowances.json` — where the upstream name may stand in an app file that is not Mach-O.
+- `scripts/release/sparkle-pins.json` — code digests of Sparkle's executables; written by `scripts/gen-sparkle-pins.ts`, never by hand.
 - `scripts/lib/gate-roster.txt` and `scripts/lib/units/` — the gate receipt roster.
 
 `scripts/11-sync-vendor-audit.sh` rewrites the snapshot block and the overlap commit sentence.
@@ -208,8 +210,10 @@ Internal engineering documentation and required artifact provenance are outside 
 
 ### Artifact Fingerprint Allowlist (Release Gate)
 
-`scripts/13-scan-artifact-fingerprints.sh` runs from `scripts/05-detect-failures.sh` in `enforce` mode.
+`scripts/13-scan-artifact-fingerprints.sh` runs in `enforce` mode from the signing phase, before anything is uploaded, and again from `scripts/05-detect-failures.sh`.
 Any non-allowlisted `ghostty`, `com.mitchellh.ghostty`, upstream URL or provenance residue fails the release.
+In YEN's five own executables the scan also reads the symbol table, and fails on such a name there, on a home folder or build root path anywhere in the file, and on an absolute path in the table.
+Those findings name the file and a count, never the path ([Signing and Notarization](05-infrastructure.md#signing-and-notarization)).
 Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so vendor bumps do not need edits.
 
 | Path | Category | Why allowed |
@@ -222,13 +226,34 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 
 A new Go binary built on `tcell` or Bubble Tea will need its own entry.
 
+### Upstream Name in Text Files
+
+The fingerprint scan reads every regular file of the app once.
+Mach-O files, the bundled shell CLI, the locale catalogs and the app's code-signature list have the scans above, and `scripts/release/scan-text.py` reads every other file, whatever its type, also as UTF-16 text.
+It does not unpack a compressed file.
+`scripts/release/text-allowances.json` names each file that may hold the name, with a reason, and no entry covers a folder or a whole file that can change:
+- `holds` lists the exact texts and how often each is in the file; another copy, a missing copy and the name outside these texts each fail.
+- `same_as` names a tracked file that the app's file must equal byte for byte.
+
+| Files | Why the name is there |
+|-------|-----------------------|
+| `Notices/TerminalEngine.txt`, `Notices/ThirdPartyComponents.txt` | The copyright notice and the archive URLs of the licenses; `same_as` the tracked notices |
+| `commands/core/ide` and eight files of `lib/ide` | The IDE skips a folder with this name when it searches a workspace |
+| `commands/core/web` | The path of a local build in a YEN checkout |
+| `bash-preexec.sh` | A comment in third-party code marks the engine project's change |
+| `zsh/.zshenv` | The engine's variable as a fallback, and a comment on the variable it must not use |
+
+An unreadable file, a missing, empty or malformed list, and an app with no such file fail the scan.
+`tests/251-release-app-contents.test.ts` scans the tracked sources of these files, so a new use of the name, or an entry that no source needs, fails before a build.
+Remove the name from a new file instead of adding an entry, unless a license, a file format or compatibility needs it.
+
 ### Third-Party License Notices
 
 MIT and Apache-2.0 require their notice in every copy, so `YEN.app` carries one text file per bundled third-party component in `Contents/Resources/Notices/`.
 The sources are `yen-terminal/customizations/notices/*.txt`, each the upstream license file at the vendored version under a name and URL header.
 The vendor baselines are the list of components: `yen-terminal/.<name>-baseline` requires `<name>.txt`, and a new vendored tool fails the build until its notice exists.
 The engine's notice is `TerminalEngine.txt`, because the fingerprint gate rejects the upstream name in a bundle path and in the code signature's resource list.
-Its text names the upstream project and copyright holder, as MIT requires; the gate reads paths, Mach-O payloads, the bundled shell CLI and locale catalogs, so a text notice passes without an allowlist entry.
+Its text names the upstream project and copyright holder, as MIT requires, and the gate allows that only while the bundled notice equals the tracked one ([Upstream Name in Text Files](#upstream-name-in-text-files)).
 `scripts/lib/third-party-notices.sh` owns both checks: `03-verify-components.sh` requires a notice for every baseline in its terminal structure unit, and `05-detect-failures.sh` requires each tracked notice in the built app, byte for byte.
 `tests/171-third-party-notices.test.ts` proves both checks fail closed and that a notice file named after the upstream engine still fails the scan.
 The vendored tools' notices do not cover the libraries those tools link.
@@ -238,7 +263,9 @@ The engine is different: it compiles libraries and fonts into the `yen` binary, 
 A third-party resource file is one in a folder the engine build installs unchanged into `share/` (read from `src/build/YENResources.zig`) whose header names another project or author and states no license; its entry pins the file's SHA-256, and the check and the generator fail when the file changes, so a vendor update that changes it needs its license and version checked again.
 The scan reads only file headers in those folders: it cannot see third-party code pasted into an engine-authored file, a generated resource, a folder a dependency provides (the themes, listed as their own entry), or a YEN-owned resource.
 A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan and gets no entry from this check.
-Whether the GPLv3 shell-integration files YEN ships need a notice is an open operator decision (`BDF-app.gplv3-shell-integration-no-notice` in `rebuild/rows/baseline-defects.jsonl`).
+Three shell files derived from Kitty are GPLv3, and the rest of YEN is MIT.
+`LICENSE` carries that sentence.
+`BDF-app.gplv3-shell-integration-no-notice` records the 1.313 gap.
 libintl is LGPL-2.1 and linked statically; its section points to the public YEN source, the pinned upstream engine commit (`yen-terminal/.ghostty-baseline`) and the libintl archive so a user can rebuild with a modified libintl, and that pointer must stay while YEN links libintl.
 
 ### High-Priority Watch Items
@@ -266,7 +293,7 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
   The [YEN deployment target](05-infrastructure.md#requirements-and-toolchain) applies independently of Ghostty’s minimum.
 - **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions.
   Command palette border actions do not switch scope.
-- **Theme discovery.** Runtime themes come from `~/.config/yen/themes` and bundled `Resources/yen/themes`; never restore migration from `~/.yen/themes`.
+- **Theme discovery.** Runtime themes come from `~/.config/yen/themes` and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling); never restore migration from `~/.yen/themes`.
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
 - **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape engine Zig sources (Zig overlays, engine-source patch blocks, the branding phases) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
@@ -302,8 +329,10 @@ Contracts the receipts do not cover by themselves:
 | `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
 | `05-detect-failures.sh` | Refuses non-`enforce` security modes unless `YEN_ALLOW_GATE_DOWNGRADE=1` | `tests/120` |
 | `05` bundle identifiers and credentials | Requires the identifiers of the app and its five nested bundles, and fails on a credential-shaped value in any app file, by path only, or on a file it cannot read | `tests/245` |
-| `12-verify-vendor-audit.sh --app` | Each vendored tool must be its baseline's pinned file, or hold the same code under a new signature, and every Mach-O file of the app must be on a list; comparing no tool fails | `tests/245` |
-| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set, a missing `file` binary, or an app bundle with no locale catalog | `tests/123`, `tests/218` |
+| `12-verify-vendor-audit.sh --app` | Each vendored tool must be its baseline's pinned file, or hold the same code under a new signature, and every Mach-O file of the app must be on a list; comparing no tool fails. Each Sparkle executable must hold the pinned code of its Swift package ([Sparkle Executable Pins](#sparkle-executable-pins)) | `tests/245`, `tests/251` |
+| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set, a missing `file` binary, or an app bundle with no locale catalog, and on an own executable that is missing or whose symbol table cannot be read. Fails on the upstream name in any other file without an exact allowance, and when it cannot read a file or the allowances | `tests/123`, `tests/218`, `tests/248`, `tests/251` |
+| `finalize-build-phases/03-sign.sh` | Signs nothing until the dSYMs are archived and the build paths are gone; fails on a missing or foreign dSYM, an empty list, a certificate signature on a file to strip, a changed UUID, lost function names or a path that is left | `tests/248` |
+| `scripts/lib/verify-decomposed-paths.py` | The signing phase stops before the first signature on a composed path name, an unreadable folder or an empty scan | `tests/248`, `tests/249` |
 | `scripts/lib/bundle-required-resources.sh` | `05` fails when a path in `bundle-required-resources.txt` is missing or a listed folder holds fewer files than its minimum, and on an empty or malformed list | `tests/218` |
 | `scripts/lib/third-party-notices.sh` | Fails when it finds no vendor baseline or no tracked notice, and when a notice is missing, empty or altered in the bundle | `tests/171` |
 | Appcast | `sparkle:edSignature` is verified against the DMG; a missing `Sparkle.framework` fails | `tests/123` |
@@ -368,6 +397,22 @@ Each exempt file must exist and hold an arm64 slice, so a stale entry fails the 
 - `Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater`
 - `Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader`
 - `Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer`
+
+### Sparkle Executable Pins
+
+`12-verify-vendor-audit.sh --app` compares both slices of these five files with `scripts/release/sparkle-pins.json`.
+It runs on the built app in `build-release.sh`, before anything is signed or uploaded, and on the signed app in `05-detect-failures.sh`.
+
+`bun scripts/gen-sparkle-pins.ts` derives the pins from the dependency and never from an app.
+The project's `Package.resolved` names the package revision, `Package.swift` at that revision names the binary artifact and its SHA-256, and the artifact must have that digest.
+
+A signature changes a Mach-O file, so a pin is the digest of what `codesign` leaves alone (`scripts/release/macho-code.py`): the slice without its signature and without the load-command fields that hold the sizes of the signature and of `__LINKEDIT`.
+The package's files, the ad hoc candidate and the Developer ID signed 1.313 have the same digests.
+The check fails on a changed byte, a missing slice, data between or after the slices, a missing file, an executable in the framework that no pin names, and missing or empty pins.
+The framework's other files, such as its nibs and translations, have no pin.
+
+When the project resolves another Sparkle, `tests/251-release-app-contents.test.ts` fails until `bun scripts/gen-sparkle-pins.ts` renews the pins in the same change; the audit's error names the same command.
+The tools in `tools/sparkle/` are a separate download, and these pins do not cover them.
 
 ## Remote Attach Threat Model
 

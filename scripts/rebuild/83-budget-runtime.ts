@@ -6,7 +6,9 @@
 // release DMG with scripts/manual/18-make-verify-copy.sh in its own
 // YEN_VERIFY_DIR, as scripts/rebuild/04-capture-runtime.ts does, and launches
 // it with open -g from an empty environment against a short synthetic fixture
-// home. The fixture zsh prints a fixed file, then reads keys that a compiled
+// home. That launch creates no window, so after the target guard the run
+// sends the same guarded `new window` event as 04-capture-runtime.ts. The
+// fixture zsh prints a fixed file 8 times, then reads keys that a compiled
 // NSAppleScript sends to the copy's path with `send key`, then sleeps. Nothing
 // posts key or mouse events to the desktop, and only the recorded pid is ever
 // signaled. The operator's YEN state is hashed before and after every run, and
@@ -593,6 +595,7 @@ async function observe(
 	state.pid = pid;
 	recordStarted(state.session, pid);
 	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
+	requestWindow(state, ctx.app);
 	await settle(probe.child, 30000);
 	const win = windowFields(probe.output());
 	if (Number(win.pid) !== pid)
@@ -648,6 +651,21 @@ async function observe(
 	};
 }
 
+/**
+ * Ask the recorded copy for its first window. `open -g` leaves it with none,
+ * so the probe would time out. The event is the same guarded `new window`
+ * 04-capture-runtime.ts sends, and it runs only after the target guard.
+ */
+function requestWindow(state: RunState, app: string): void {
+	const blocked = refusal(state, app);
+	if (blocked || !state.target)
+		throw new Error(`target guard before the window: ${blocked}`);
+	mustRun("osascript", [
+		"-e",
+		appCommandScript(scriptTarget(state.target), "new window"),
+	]);
+}
+
 /** The probe's `pid= window_us= start_us= w= h=` line. */
 function windowFields(text: string): Record<string, string> {
 	const line = text.split("\n").find((l) => l.startsWith("pid="));
@@ -678,7 +696,10 @@ async function oneRun(
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
-	const repeat = reported && !ctx.opts.smoke ? 1 : PROBE_SCROLL_REPEAT;
+	// One print lasts about 0.14 s, and a single scheduling gap then exceeds the
+	// 20% regression the row is allowed to call noise. Eight prints are the
+	// same file and the same rate over about a second.
+	const repeat = PROBE_SCROLL_REPEAT;
 	writeRuntimeConfig(sharedMacTemplate(REPO_ROOT), fixture.home);
 	const session = beforeRun(
 		REPO_ROOT,
@@ -906,7 +927,7 @@ async function main(): Promise<void> {
 				]
 			: []),
 		`Operator state digest before ${snapshotDigest(startState)} and after ${snapshotDigest(endState)}, ${startState.size} entries.`,
-		`Reported runs print the ${SCROLL_MIB} MiB file once; the probe run prints it ${PROBE_SCROLL_REPEAT} times.`,
+		`Every run prints the ${SCROLL_MIB} MiB file ${PROBE_SCROLL_REPEAT} times, so one scheduling gap stays inside the tolerated regression.`,
 		"Persistent sessions are off in the verify copy, so no zmx daemon runs and the runtime rows cover the engine and app only.",
 		"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
 	];

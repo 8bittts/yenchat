@@ -63,7 +63,7 @@
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
 			"path": "macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
-			"sha256": "e02152269f033ded80058923f777c17ac57ddd7fdeca02c69c87baccda62969d"
+			"sha256": "c018727ec3f7099ab765b66a1522ebdbe7886bb9056fac74165ac0eab8748d0e"
 		},
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/AppleScript/ScriptInputTextCommand.swift",
@@ -208,7 +208,7 @@
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift",
 			"path": "macos/Sources/Features/Terminal/BaseTerminalController.swift",
-			"sha256": "c86e706ee4e78815290654f0db63d2fcd5ca740c2bcacaf2c3798a37d0f2d94e"
+			"sha256": "2b9fb8c8e294da03b720f1d3fd4d362ba6bea1a8993fa479110031b7d10d59f4"
 		},
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/Terminal/ErrorView.swift",
@@ -218,7 +218,7 @@
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift",
 			"path": "macos/Sources/Features/Terminal/TerminalController.swift",
-			"sha256": "023c3105177c3666943d9b6480b1fab423a228459c6bee2b9a0aa5918fabbb49"
+			"sha256": "1fa4c3644656a0d8ab00a9d2f570815503320b132da05e12f0ce43af19926d5b"
 		},
 		{
 			"host": "yen-app/inherited/macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift",
@@ -630,7 +630,11 @@
 	"inputs": [
 		{
 			"path": "scripts/lib/apple-script-action-policy.py",
-			"sha256": "2577f72af637e28d59400aea8704c5935b9d2091a952b10d9739980a9a37927a"
+			"sha256": "67b08f4476dc71cfbb62d8cb1f2cf133ead3260fa7078f435def7efb6f0d24b5"
+		},
+		{
+			"path": "scripts/lib/background-image-decode.py",
+			"sha256": "3cac3ee4fb911b2a08de70b0d9926fcd3a3979469571958b2869609786211735"
 		},
 		{
 			"path": "scripts/lib/native-fullscreen-helper.py",
@@ -702,7 +706,7 @@
 		},
 		{
 			"path": "scripts/lib/overlay-phases/07-patches.sh",
-			"sha256": "c51fcc2fc92b860c002b891bf3e79bcb264a2506f39633dd75dfc988d25b71c4"
+			"sha256": "dbd661bfe2693195f3a6b2ad47801ded54337d3d2f18c8cdb0635766f1aeee6a"
 		},
 		{
 			"path": "scripts/lib/overlay-phases/08-verification.sh",
@@ -1082,11 +1086,11 @@
 		},
 		{
 			"path": "scripts/lib/patches/persistent-session-window-close.new",
-			"sha256": "bfe8f6256006daaa6a528e1ae45f44c5ff2dae2762d8b09a33b5d5739e3e5e0a"
+			"sha256": "125fd9bfc67ef69f9c9a8d5ef249f20d3015019d407c283d26e20548b123308c"
 		},
 		{
 			"path": "scripts/lib/patches/persistent-session-window-close.old",
-			"sha256": "25dfa5b4f1e1100f507058de67ed387ef02c6624cd2c9f9b6d9064a66e9a5d1e"
+			"sha256": "05eef4d215c40328c45422db8c5f27bdebc6e6bf78b931c248e09ea797af6332"
 		},
 		{
 			"path": "scripts/lib/patches/quick-terminal-doc.new",
@@ -1427,6 +1431,10 @@
 		{
 			"path": "scripts/lib/sparkle-runtime-floor.sh",
 			"sha256": "4d9f992d4e7d016dc3ba18ce16fdfdd5bd0422f12c67f4f933d4ea060cb79967"
+		},
+		{
+			"path": "scripts/lib/undo-window-restore.py",
+			"sha256": "e9995b23b30ba4f58564955a515d3fa4afdd55d25f09aa00a32b5376d080ee48"
 		},
 		{
 			"path": "yen-terminal/.ghostty-baseline",

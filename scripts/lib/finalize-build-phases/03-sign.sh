@@ -2,6 +2,27 @@
 # Sourced by finalize-build.sh; shares its working directory, state, and traps.
 
 # ============================================================================
+# ARCHIVE THE SYMBOLS AND REMOVE THE BUILD PATHS
+# (before the first signature, because a strip breaks one)
+# ============================================================================
+
+require_finalize_source "$REPO_ROOT/scripts/lib/build-paths.sh"
+source "$REPO_ROOT/scripts/lib/build-paths.sh"
+echo "  Archiving symbols and removing build paths..."
+if ! prepare_release_app "$BUILD_PATH" ghostty/macos/build/ReleaseLocal "$REPO_ROOT"; then
+    echo "  ERROR: The app is not ready to sign (symbol archive or build paths)"
+    exit 1
+fi
+
+# A signature seals the bytes of each path name, and the HFS+ image stores an
+# accented name decomposed: a composed name would break the installed app.
+require_finalize_source "$REPO_ROOT/scripts/lib/verify-decomposed-paths.py"
+if ! python3 "$REPO_ROOT/scripts/lib/verify-decomposed-paths.py" "$BUILD_PATH"; then
+    echo "  ERROR: The app is not ready to sign (path names)"
+    exit 1
+fi
+
+# ============================================================================
 # SIGN APP
 # ============================================================================
 
@@ -176,5 +197,12 @@ if [ -s "$VERIFY_FAIL_LOG" ]; then
 fi
 rm -f "$VERIFY_FAIL_LOG"
 echo "    All signatures verified (Developer ID, hardened runtime)"
+
+# Scan the signed app before a DMG is made of it, so a refused app is never
+# sent to Apple or GitHub. 05-detect-failures.sh repeats the scan on the DMG.
+if ! bash "$REPO_ROOT/scripts/13-scan-artifact-fingerprints.sh" --app "$BUILD_PATH" --gate-mode enforce; then
+    echo "  ERROR: Fingerprint scan refused the signed app"
+    exit 1
+fi
 echo "    App signed and verified"
 echo ""

@@ -88,7 +88,10 @@ struct SettingsThemeCatalogTests {
             SettingsThemeCatalog.resolveThemeInfo(named: "Shared Name", in: snapshot)?.path
                 == userOverridePath
         )
-        #expect(SettingsThemeCatalog.resolveThemeInfo(named: "Non Curated", in: snapshot) == nil)
+        // The bundle holds every Ghostty theme: the picker hides one outside the
+        // curated list, and a config that names it still gets its colors.
+        #expect(SettingsThemeCatalog.resolveThemeInfo(named: "Non Curated", in: snapshot)?.name == "Non Curated")
+        #expect(SettingsThemeCatalog.resolveThemeInfo(named: "Retired Full", in: snapshot) == nil)
         #expect(snapshot.visibleThemes.map(\.name) == ["Shared Name", "Curated Only"])
     }
 

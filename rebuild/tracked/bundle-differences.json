@@ -21,28 +21,78 @@
 			"key": "plist:Contents/Info.plist#YENCommit"
 		},
 		{
-			"cause": "The overlay source macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift changed after the commit the reference bundle was built at: it reads the developer-tools folder before it starts git. The host compiles the current file, so its executable holds that code's three paths, one selector and two reflection names; its symbols, libraries and sections are the reference's.",
+			"cause": "Five overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsThemeCatalog.swift adds no name. The linked libraries and the sections are the reference's.",
 			"key": "content:Contents/MacOS/yen",
 			"structure": {
+				"imported": {
+					"only_host": [
+						"_$s22UniformTypeIdentifiers6UTTypeV14unixExecutableACvgZ",
+						"_$s22UniformTypeIdentifiers6UTTypeV19_bridgeToObjectiveCSoABCyF",
+						"_$s8Dispatch0A3QoSV13userInitiatedACvgZ",
+						"_$sSy10FoundationE10components11separatedBySaySSGqd___tSyRd__lF"
+					]
+				},
 				"literals.__cstring": {
 					"only_host": [
 						"/Applications/Xcode.app/Contents/Developer",
 						"/Library/Developer/CommandLineTools",
-						"/var/db/xcode_select_link"
+						"/var/db/xcode_select_link",
+						"Failed to Set Default Terminal",
+						"Ghostty Default Style Dark",
+						"YEN Default Style Dark",
+						"YEN could not be set as the default terminal application.\n\nError: ",
+						"com.yenchat.yen.bell-audio"
+					]
+				},
+				"literals.__objc_classname": {
+					"only_host": [
+						"_TtC3YEN15BellAudioPlayer"
 					]
 				},
 				"literals.__objc_methname": {
 					"only_host": [
-						"destinationOfSymbolicLinkAtPath:error:"
+						"T@\"NSMenuItem\",N,&,VmenuSetAsDefaultTerminal",
+						"destinationOfSymbolicLinkAtPath:error:",
+						"isReading",
+						"menuSetAsDefaultTerminal",
+						"playing",
+						"queue",
+						"read",
+						"setAsDefaultTerminal:",
+						"setDefaultApplicationAtURL:toOpenContentType:completionHandler:",
+						"setMenuSetAsDefaultTerminal:",
+						"sound"
 					]
 				},
 				"literals.__swift5_reflstr": {
 					"only_host": [
 						"developerToolsInstalled",
-						"executableURL"
+						"executableURL",
+						"isReading",
+						"menuSetAsDefaultTerminal",
+						"playing",
+						"queue",
+						"sound"
 					]
 				}
 			}
+		},
+		{
+			"cause": "The bundle driver copies every theme file of the engine byte for byte, so `theme = <name>` works for each name Ghostty bundles (scripts/lib/bundle-resource-phases/01-themes.sh); the reference bundle holds the curated themes only.",
+			"every": "engine-theme",
+			"key": "only-host:Contents/Resources/yen/themes/*"
+		},
+		{
+			"cause": "The overlay source macos/Sources/App/MainMenu.xib changed after the commit the reference bundle was built at: the item Encrypted Keyboard Entry has the name Secure Keyboard Entry, and the item Make YEN the Default Terminal with its outlet and action follows it.",
+			"key": "content:Contents/Resources/MainMenu.nib"
+		},
+		{
+			"cause": "The shell integration source yen-terminal/customizations/shell-integration/bash/yen-integration.bash changed after the commit the reference bundle was built at: the first prompt's detect file has a random name that only its owner can read (scripts/lib/bundle-resource-phases/05-shell-integration.sh copies the file).",
+			"key": "content:Contents/Resources/yen/shell-integration/bash/yen.bash"
+		},
+		{
+			"cause": "The shell integration source yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh changed after the commit the reference bundle was built at: the first prompt's detect file has a random name that only its owner can read (scripts/lib/bundle-resource-phases/05-shell-integration.sh copies the file).",
+			"key": "content:Contents/Resources/yen/shell-integration/zsh/yen-integration"
 		}
 	]
 }
