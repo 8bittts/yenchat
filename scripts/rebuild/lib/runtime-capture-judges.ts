@@ -10,7 +10,7 @@ export interface RuntimeCapture {
 		yenverify_left: number;
 		preferences_restored: boolean;
 	};
-	fixture: { persistent_sessions: string };
+	fixture: { entry_shell?: string; persistent_sessions: string };
 	launch: { probe_completed: boolean };
 	operator_state: { changed_paths: number };
 	process: { descendants?: string[] };
@@ -82,12 +82,23 @@ export interface RuntimeCapture {
 		zmx_dir_mode?: string | null;
 		surface_id_matches_zmx_session?: boolean;
 		yen_variables?: Record<string, string>;
+		bash_version?: string | null;
+		bash_rcfile_marker?: string | null;
+		histfile_exported?: boolean;
+		yen_bash_integration_loaded?: boolean;
 	};
 }
 
 const VERIFY = "com.yenchat.yenverify";
 const CAPTURE_OFF = "rebuild/captures/candidate-runtime.json";
 const CAPTURE_ON = "rebuild/captures/candidate-runtime-sessions-on.json";
+const CAPTURE_BASH = "rebuild/captures/candidate-runtime-bash.json";
+const YEN_BASH_INJECT_VARS = [
+	"YEN_BASH_INJECT",
+	"YEN_BASH_ENV",
+	"YEN_BASH_RCFILE",
+	"YEN_BASH_UNEXPORT_HISTFILE",
+] as const;
 const MARKER_VARS = [
 	"YEN_PERSISTENT_SESSION",
 	"YEN_PERSISTENT_SESSION_ZMX",
@@ -128,6 +139,20 @@ function captureOkOff(r: RuntimeCapture): string[] {
 	if (!String(r.fixture.persistent_sessions).includes("off"))
 		out.push("persistent sessions were not off");
 	return out;
+}
+
+function captureOkBash(r: RuntimeCapture): string[] {
+	const out = captureOkOff(r);
+	if (!String(r.fixture.entry_shell ?? "").includes("bash"))
+		out.push("fixture entry_shell is not bash");
+	return out;
+}
+
+function yenBashInjectVarsAbsent(r: RuntimeCapture): string[] {
+	const names = new Set(r.shell.environment_names);
+	return YEN_BASH_INJECT_VARS.filter((name) => names.has(name)).map(
+		(name) => `${name} is still in the shell environment`,
+	);
 }
 
 function captureOkOn(r: RuntimeCapture): string[] {
@@ -359,6 +384,8 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture proves reload, back, forward, close, automatic, split, and window targets against empty history and closed surfaces; focused target routing and real navigation history on two fixture pages still need fixtures.",
 	"ECA-pane-report-applied":
 		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
+	"ECA-shell-entry-bash":
+		"The capture uses command = direct:/bin/bash --rcfile on a shared Mac because login resets HOME; the fixture rcfile sources yen.bash then records the probe. A second custom rcfile path still needs its own fixture.",
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -379,6 +406,27 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			if (r.shell.zmx_dir_mode !== "0700")
 				out.push(`ZMX_DIR_MODE is ${String(r.shell.zmx_dir_mode)}, not 0700`);
 		}
+		return out;
+	},
+	"ECA-shell-entry-bash": (r) => {
+		const out = captureOkBash(r);
+		if (r.shell.bash_rcfile_marker !== "1")
+			out.push(
+				`bash rcfile marker is ${String(r.shell.bash_rcfile_marker)}, not 1`,
+			);
+		out.push(...yenBashInjectVarsAbsent(r));
+		if (r.shell.histfile_exported !== false)
+			out.push(
+				`HISTFILE export state changed (histfile_exported is ${String(r.shell.histfile_exported)})`,
+			);
+		if (r.shell.yen_bash_integration_loaded !== true)
+			out.push("bash shell integration did not load");
+		if (r.shell.interactive !== true) out.push("shell is not interactive");
+		const tree = descendants(r);
+		if (!treeNames(tree, "login")) out.push("process tree has no login");
+		if (!treeNames(tree, "bash") && !treeNames(tree, "sleep"))
+			out.push("process tree has no bash");
+		if (treeNames(tree, "zmx")) out.push("process tree lists zmx");
 		return out;
 	},
 	"ECA-shell-entry-zsh": (r) => {
@@ -728,6 +776,7 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ESS-default-off-in-other-identities": CAPTURE_OFF,
 	"ESS-marker-never-reaches-shell": CAPTURE_ON,
+	"ECA-shell-entry-bash": CAPTURE_BASH,
 	"ECA-shell-entry-zsh": CAPTURE_OFF,
 	"ECA-feature-cursor": CAPTURE_OFF,
 	"ECA-feature-title": CAPTURE_OFF,
@@ -768,6 +817,7 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ESS-default-off-in-other-identities": "entry-sessions",
 	"ESS-marker-never-reaches-shell": "entry-sessions",
+	"ECA-shell-entry-bash": "entry-shell-cli",
 	"ECA-shell-entry-zsh": "entry-shell-cli",
 	"ECA-feature-cursor": "entry-shell-cli",
 	"ECA-feature-title": "entry-shell-cli",
@@ -827,3 +877,6 @@ export const PROVISIONAL_NOTE_OFF =
 
 export const PROVISIONAL_NOTE_ON =
 	"Provisional: the capture ran with persistent sessions on (rebuild/captures/candidate-runtime-sessions-on.json → fixture.persistent_sessions); repeat after the Phase 2 isolation proof before freezing.";
+
+export const PROVISIONAL_NOTE_BASH =
+	"Provisional: the capture ran with command = /bin/bash (rebuild/captures/candidate-runtime-bash.json → fixture.entry_shell); repeat after the Phase 2 isolation proof before freezing.";

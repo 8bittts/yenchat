@@ -28,6 +28,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
@@ -38,7 +39,11 @@ import {
 	privacyFindings,
 	sha256,
 } from "../lib/rebuild-data";
-import { type Fixture, makeFixture } from "./lib/fixture-shell";
+import {
+	type Fixture,
+	type FixtureEntryShell,
+	makeFixture,
+} from "./lib/fixture-shell";
 import {
 	argValue,
 	checkWorkDir,
@@ -86,6 +91,7 @@ const OUTPUT = "rebuild/captures/reference-runtime.json";
 const CANDIDATE_OUTPUT = "rebuild/captures/candidate-runtime.json";
 const CANDIDATE_SESSIONS_ON_OUTPUT =
 	"rebuild/captures/candidate-runtime-sessions-on.json";
+const CANDIDATE_BASH_OUTPUT = "rebuild/captures/candidate-runtime-bash.json";
 const VERIFY_DOMAIN = "com.yenchat.yenverify";
 const PERSISTENT_SESSIONS_KEY = "com.yenchat.yen.persistentSessions";
 // The canary is set in the harness only; the fixture shell must not see it.
@@ -268,6 +274,22 @@ function persistentSessionsOn(): boolean {
 	throw new Error("--sessions must be on or off");
 }
 
+function entryShellMode(): FixtureEntryShell {
+	const raw = argValue("--entry-shell");
+	if (raw === undefined) return "zsh";
+	if (raw === "zsh" || raw === "bash") return raw;
+	throw new Error("--entry-shell must be zsh or bash");
+}
+
+function candidateCapturePath(
+	persistentSessions: boolean,
+	entryShell: FixtureEntryShell,
+): string {
+	if (persistentSessions) return CANDIDATE_SESSIONS_ON_OUTPUT;
+	if (entryShell === "bash") return CANDIDATE_BASH_OUTPUT;
+	return CANDIDATE_OUTPUT;
+}
+
 function setPersistentSessionsPreference(on: boolean): void {
 	if (!on) return;
 	mustRun("defaults", [
@@ -319,15 +341,16 @@ function launch(
 	// The app gets every shared-Mac redirect of the isolation record, and the
 	// launch is refused unless each points inside the fixture home
 	// (_docs/16-rebuild.md → State isolation).
+	const launchExtra: Record<string, string> = {
+		P1_OUT: fixture.out,
+		[TOKEN_VARIABLE]: token,
+		YEN_P1_RUN: token,
+		ZDOTDIR: fixture.zdotdir,
+	};
 	const redirects = isolatedOpenEnv(
 		sharedMacTemplate(REPO_ROOT),
 		fixture.home,
-		{
-			P1_OUT: fixture.out,
-			[TOKEN_VARIABLE]: token,
-			YEN_P1_RUN: token,
-			ZDOTDIR: fixture.zdotdir,
-		},
+		launchExtra,
 	);
 	mustRun("/usr/bin/env", [
 		"-i",
@@ -801,6 +824,18 @@ function shellPathProbeFacts(
 	};
 }
 
+function shellBashEntryFacts(shell: Record<string, string>): Json {
+	return {
+		bash_version: shell.bash_version ?? null,
+		bash_rcfile_marker:
+			shell.bash_rcfile_marker === "1"
+				? "1"
+				: (shell.bash_rcfile_marker ?? null),
+		histfile_exported: shell.histfile_exported === "1",
+		yen_bash_integration_loaded: shell.yen_y_fn === "function",
+	};
+}
+
 function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const shell = readKeyValues(join(fixture.out, "shell.txt"));
 	const env = readKeyValues(join(fixture.out, "env.txt"));
@@ -810,11 +845,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		CAPTURE_EXTRA,
 	);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
-	const webProbe = shellWebProbeFacts(fixture, shell, clean);
-	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
-	const hookOscProbe = shellHookOscProbeFacts(fixture, shell, clean);
-	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
-	return {
+	const base = {
 		credential_names_seen: Object.keys(env).filter(
 			(n) => CREDENTIAL_NAME.test(n) && !injected.has(n),
 		).length,
@@ -826,13 +857,27 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 		replies: shellReplyFacts(replies),
 		size: { columns: Number(shell.columns), lines: Number(shell.lines) },
 		tty: clean(String(shell.tty ?? "")),
+		yen_variables: shellYenVariables(env, injected, clean),
+		...pathProbe,
+	};
+	if (fixture.entryShell === "bash") {
+		return {
+			...base,
+			...shellBashEntryFacts(shell),
+			yen_precmd_loaded: false,
+		};
+	}
+	const webProbe = shellWebProbeFacts(fixture, shell, clean);
+	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
+	const hookOscProbe = shellHookOscProbeFacts(fixture, shell, clean);
+	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
+	return {
+		...base,
 		yen_precmd_loaded: shell.yen_precmd === "1",
 		yen_preexec_loaded: shell.yen_preexec === "1",
 		yen_chpwd_loaded: shell.yen_chpwd === "1",
 		yen_deferred_init_gone: shell.yen_deferred_init === "0",
-		yen_variables: shellYenVariables(env, injected, clean),
 		zsh_version: shell.zsh_version ?? null,
-		...pathProbe,
 		...webProbe,
 		...webStatefulProbe,
 		...hookOscProbe,
@@ -843,8 +888,10 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 function rawManifest(dirs: string[]): Json[] {
 	const rows: Json[] = [];
 	for (const dir of dirs) {
+		if (!existsSync(dir)) continue;
 		for (const name of readdirSync(dir).sort()) {
 			const path = join(dir, name);
+			if (statSync(path).isDirectory()) continue;
 			const data = readFileSync(path);
 			rows.push({ name, bytes: data.length, sha256: sha256(data) });
 		}
@@ -869,6 +916,7 @@ interface RunState {
 	stoppedBy: string;
 	prefsRestored: boolean;
 	persistentSessions: boolean;
+	entryShell: FixtureEntryShell;
 }
 
 function captureRecord(
@@ -908,16 +956,39 @@ function captureRecord(
 			source_dmg_sha256: state.dmgSha256 || null,
 		},
 		fixture: {
-			config: [
-				"auto-update = off",
-				"confirm-close-surface = false",
-				"window-save-state = never",
-			],
+			config:
+				state.entryShell === "bash"
+					? [
+							"auto-update = off",
+							"confirm-close-surface = false",
+							"window-save-state = never",
+							"macos-dock-drop-behavior = new-window",
+							"command = direct:/bin/bash --rcfile <fixture-home>/.bashrc",
+							"shell-integration-features = cursor:blink,path,title,sudo",
+						]
+					: [
+							"auto-update = off",
+							"confirm-close-surface = false",
+							"window-save-state = never",
+						],
+			entry_shell:
+				state.entryShell === "bash"
+					? "bash: command = /bin/bash with a synthetic $HOME/.bashrc probe"
+					: "zsh: passwd login shell with ZDOTDIR probe .zshrc",
 			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
 			persistent_sessions: state.persistentSessions
 				? "on: defaults write com.yenchat.yenverify com.yenchat.yen.persistentSessions true before launch"
 				: "off: the verify copy keeps sessions only when its preference is set, and this run sets none",
-			zdotdir: "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc",
+			zdotdir:
+				state.entryShell === "bash"
+					? "ZDOTDIR=<fixture-home>/zdot (redirected; the pane runs bash, not zsh)"
+					: "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc",
+			...(state.entryShell === "bash"
+				? {
+						bash_rcfile:
+							"command passes --rcfile <fixture-home>/.bashrc (login keeps passwd HOME)",
+					}
+				: {}),
 		},
 		launch: {
 			executable_in_copy: state.executableInCopy,
@@ -1138,18 +1209,43 @@ function fixtureCliProbeProblems(
 	];
 }
 
+function runProblemsBash(shell: Json, tree: string[]): [boolean, string][] {
+	return [
+		[shell.interactive === true, "the fixture bash shell was not interactive"],
+		[
+			shell.bash_rcfile_marker === "1",
+			"the synthetic .bashrc marker was not written once",
+		],
+		[
+			shell.yen_bash_integration_loaded === true,
+			"bash shell integration did not load",
+		],
+		[
+			treeNames(tree, "login") &&
+				(treeNames(tree, "bash") || treeNames(tree, "sleep")),
+			"the process tree did not show login and bash (or sleep after the probe) under the app",
+		],
+		[
+			!treeNames(tree, "zmx"),
+			"the process tree listed zmx with persistent sessions off",
+		],
+	];
+}
+
 function runProblems(
 	record: Json,
 	changed: string[],
 	guard: AfterReport,
 	persistentSessions: boolean,
+	entryShell: FixtureEntryShell,
 ): string[] {
 	const launch = record.launch as Json;
 	const cleanup = record.cleanup as Json;
 	const shell = record.shell as Json;
 	const webStatus = shell.yen_web_status as Json | undefined;
 	const tree = descendantNames(record);
-	const checks: [boolean, string][] = [
+	const bashRun = entryShell === "bash";
+	const shared: [boolean, string][] = [
 		[changed.length === 0, `operator state changed: ${changed.join(", ")}`],
 		[
 			launch.executable_in_copy === true,
@@ -1170,37 +1266,42 @@ function runProblems(
 			shell.credential_names_seen === 0,
 			"the fixture shell saw credential-shaped variables",
 		],
-		...fixtureCliProbeProblems(shell, webStatus),
-		[
-			shell.login === true && shell.interactive === true,
-			"the fixture shell was not login and interactive",
-		],
-		[
-			shell.yen_precmd_loaded === true &&
-				shell.yen_preexec_loaded === true &&
-				shell.yen_chpwd_loaded === true &&
-				shell.yen_deferred_init_gone === true,
-			"shell integration hooks did not finish loading in the fixture shell",
-		],
-		[
-			persistentSessions
-				? treeNames(tree, "zmx") &&
-					shell.login === true &&
-					shell.interactive === true
-				: treeNames(tree, "login") && treeNames(tree, "zsh"),
-			persistentSessions
-				? "sessions on: the tree did not show zmx or the fixture shell was not login and interactive"
-				: "the process tree did not show login and zsh under the app",
-		],
-		[
-			!persistentSessions || treeNames(tree, "zmx"),
-			"the process tree did not show zmx with persistent sessions on",
-		],
-		[
-			persistentSessions || !treeNames(tree, "zmx"),
-			"the process tree listed zmx with persistent sessions off",
-		],
 	];
+	const checks: [boolean, string][] = bashRun
+		? [...shared, ...runProblemsBash(shell, tree)]
+		: [
+				...shared,
+				...fixtureCliProbeProblems(shell, webStatus),
+				[
+					shell.login === true && shell.interactive === true,
+					"the fixture shell was not login and interactive",
+				],
+				[
+					shell.yen_precmd_loaded === true &&
+						shell.yen_preexec_loaded === true &&
+						shell.yen_chpwd_loaded === true &&
+						shell.yen_deferred_init_gone === true,
+					"shell integration hooks did not finish loading in the fixture shell",
+				],
+				[
+					persistentSessions
+						? treeNames(tree, "zmx") &&
+							shell.login === true &&
+							shell.interactive === true
+						: treeNames(tree, "login") && treeNames(tree, "zsh"),
+					persistentSessions
+						? "sessions on: the tree did not show zmx or the fixture shell was not login and interactive"
+						: "the process tree did not show login and zsh under the app",
+				],
+				[
+					!persistentSessions || treeNames(tree, "zmx"),
+					"the process tree did not show zmx with persistent sessions on",
+				],
+				[
+					persistentSessions || !treeNames(tree, "zmx"),
+					"the process tree listed zmx with persistent sessions off",
+				],
+			];
 	return [
 		...checks.filter(([ok]) => !ok).map(([, problem]) => problem),
 		...guard.problems.map((problem) => `run guard: ${problem}`),
@@ -1213,13 +1314,12 @@ function writeCapture(
 	problems: string[],
 	text: string,
 	persistentSessions: boolean,
+	entryShell: FixtureEntryShell,
 ): void {
 	if (!guard.passed || problems.length > 0)
 		throw new Error("refusing to write the capture: the run did not pass");
 	if (process.argv.includes("--app")) {
-		const path = persistentSessions
-			? CANDIDATE_SESSIONS_ON_OUTPUT
-			: CANDIDATE_OUTPUT;
+		const path = candidateCapturePath(persistentSessions, entryShell);
 		writeFileSync(join(REPO_ROOT, path), text);
 		return;
 	}
@@ -1262,9 +1362,7 @@ function commitCaptureRun(
 	rmSync(fixture.home, { recursive: true, force: true });
 	const text = canonicalJson(record);
 	const output = process.argv.includes("--app")
-		? state.persistentSessions
-			? CANDIDATE_SESSIONS_ON_OUTPUT
-			: CANDIDATE_OUTPUT
+		? candidateCapturePath(state.persistentSessions, state.entryShell)
 		: OUTPUT;
 	const findings = privacyFindings(text, output, machinePrivacyContext());
 	if (findings.length > 0)
@@ -1277,6 +1375,7 @@ function commitCaptureRun(
 		changed,
 		guard,
 		state.persistentSessions,
+		state.entryShell,
 	);
 	if (problems.length > 0) {
 		console.error(
@@ -1285,9 +1384,15 @@ function commitCaptureRun(
 		process.exit(1);
 	}
 	console.log(afterReceipt(guard));
-	writeCapture(guard, problems, text, state.persistentSessions);
+	writeCapture(
+		guard,
+		problems,
+		text,
+		state.persistentSessions,
+		state.entryShell,
+	);
 	console.log(
-		`RAN|runtime-capture|pid=${state.pid} probe=1 sessions=${state.persistentSessions ? "on" : "off"} operator_changed=0 stranded=0`,
+		`RAN|runtime-capture|pid=${state.pid} probe=1 sessions=${state.persistentSessions ? "on" : "off"} shell=${state.entryShell} operator_changed=0 stranded=0`,
 	);
 }
 
@@ -1299,10 +1404,17 @@ function main(): void {
 	}
 	const work = checkWorkDir(argValue("--work"));
 	const persistentSessions = persistentSessionsOn();
+	const entryShell = entryShellMode();
 	if (persistentSessions && !process.argv.includes("--app")) {
 		throw new Error(
 			"--sessions on is supported only with --app (candidate capture)",
 		);
+	}
+	if (entryShell === "bash" && !process.argv.includes("--app")) {
+		throw new Error("--entry-shell bash requires --app (candidate capture)");
+	}
+	if (entryShell === "bash" && persistentSessions) {
+		throw new Error("--entry-shell bash does not support --sessions on");
 	}
 	preflight();
 	const runDir = freshDir(work, "runtime-run");
@@ -1312,7 +1424,7 @@ function main(): void {
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomain(backup);
 	setPersistentSessionsPreference(persistentSessions);
-	const fixture = makeFixture();
+	const fixture = makeFixture({ entryShell });
 	const quiet = argValue("--quiet");
 	const session = beforeRun(REPO_ROOT, capturePlan(app, fixture), {
 		harnessPid: process.pid,
@@ -1336,6 +1448,7 @@ function main(): void {
 		stoppedBy: "not-launched",
 		prefsRestored: false,
 		persistentSessions,
+		entryShell,
 	};
 	try {
 		process.env[CANARY] = "1";

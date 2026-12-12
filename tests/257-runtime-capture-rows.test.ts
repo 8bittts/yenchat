@@ -61,6 +61,19 @@ describe("runtime capture judges", () => {
 		]);
 	});
 
+	test("the committed bash entry capture satisfies the bash judge", () => {
+		const path = "rebuild/captures/candidate-runtime-bash.json";
+		if (!existsSync(join(root, path))) return;
+		const captureBash = JSON.parse(
+			readFileSync(join(root, path), "utf8"),
+		) as RuntimeCapture;
+		const ids = runtimeCaptureJudgeIdsForFile(path);
+		expect(ids.sort()).toEqual(["ECA-shell-entry-bash"]);
+		for (const { findings } of runtimeCaptureFindings(captureBash, ids)) {
+			expect(findings).toEqual([]);
+		}
+	});
+
 	test("the committed sessions-on capture satisfies every sessions-on judge", () => {
 		const path = "rebuild/captures/candidate-runtime-sessions-on.json";
 		if (!existsSync(join(root, path))) return;

@@ -17,6 +17,7 @@ import {
 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import {
+	PROVISIONAL_NOTE_BASH,
 	PROVISIONAL_NOTE_OFF,
 	PROVISIONAL_NOTE_ON,
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
@@ -31,6 +32,7 @@ import {
 const CAPTURE_FILES = [
 	"rebuild/captures/candidate-runtime.json",
 	"rebuild/captures/candidate-runtime-sessions-on.json",
+	"rebuild/captures/candidate-runtime-bash.json",
 ] as const;
 
 function loadCapture(root: string, path: string): RuntimeCapture {
@@ -90,14 +92,18 @@ function check(sets: Map<string, Row[]>, judged: JudgedRow[]): string[] {
 }
 
 function provisionalNote(evidencePath: string): string {
-	return evidencePath.endsWith("sessions-on.json")
-		? PROVISIONAL_NOTE_ON
-		: PROVISIONAL_NOTE_OFF;
+	if (evidencePath.endsWith("sessions-on.json")) return PROVISIONAL_NOTE_ON;
+	if (evidencePath.endsWith("runtime-bash.json")) return PROVISIONAL_NOTE_BASH;
+	return PROVISIONAL_NOTE_OFF;
 }
 
 function stripProvisionalNotes(notes: string): string {
 	let out = notes;
-	for (const fragment of [PROVISIONAL_NOTE_OFF, PROVISIONAL_NOTE_ON]) {
+	for (const fragment of [
+		PROVISIONAL_NOTE_OFF,
+		PROVISIONAL_NOTE_ON,
+		PROVISIONAL_NOTE_BASH,
+	]) {
 		out = out.split(fragment).join(" ");
 	}
 	return out.replace(/\s+/g, " ").trim();

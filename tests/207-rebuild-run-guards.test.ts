@@ -950,7 +950,7 @@ describe("one entry point runs every guard", () => {
 		];
 		const finishOrder = [
 			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
-			"writeCapture(guard, problems, text, state.persistentSessions)",
+			"writeCapture(\n\t\tguard,\n\t\tproblems,\n\t\ttext,\n\t\tstate.persistentSessions,\n\t\tstate.entryShell,\n\t)",
 		];
 		expect(main).toContain("afterRun(session)");
 		const launchPos = launchOrder.map((needle) => main.indexOf(needle));

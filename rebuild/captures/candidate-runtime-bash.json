@@ -1,0 +1,193 @@
+{
+	"capture": {
+		"evidence": "executed",
+		"isolation_proof": "pending: Phase 2 has not run, so this capture is provisional",
+		"kind": "runtime",
+		"provisional": true,
+		"script": "scripts/rebuild/04-capture-runtime.ts"
+	},
+	"cleanup": {
+		"descendants_left": 0,
+		"preferences_restored": true,
+		"stopped_by": "jxa-quit-by-pid",
+		"yenverify_left": 0
+	},
+	"copy": {
+		"built_by": "scripts/manual/18-make-verify-copy.sh",
+		"bundle_identifier": "com.yenchat.yenverify",
+		"executable": "yenverify",
+		"source_dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443"
+	},
+	"fixture": {
+		"bash_rcfile": "command passes --rcfile <fixture-home>/.bashrc (login keeps passwd HOME)",
+		"config": [
+			"auto-update = off",
+			"confirm-close-surface = false",
+			"window-save-state = never",
+			"macos-dock-drop-behavior = new-window",
+			"command = direct:/bin/bash --rcfile <fixture-home>/.bashrc",
+			"shell-integration-features = cursor:blink,path,title,sudo"
+		],
+		"entry_shell": "bash: command = /bin/bash with a synthetic $HOME/.bashrc probe",
+		"home": "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
+		"persistent_sessions": "off: the verify copy keeps sessions only when its preference is set, and this run sets none",
+		"zdotdir": "ZDOTDIR=<fixture-home>/zdot (redirected; the pane runs bash, not zsh)"
+	},
+	"launch": {
+		"executable_in_copy": true,
+		"front_app_after": "com.yenchat.yenverify",
+		"front_app_before": "com.google.Chrome",
+		"launched": true,
+		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
+		"probe_completed": true,
+		"window_created": true
+	},
+	"operator_state": {
+		"changed_paths": 0,
+		"digest_after": "0415b539f5a961ee3cbe9cd4e2ffa5fc129874977a8decd4642f9990b5d05a07",
+		"digest_before": "0415b539f5a961ee3cbe9cd4e2ffa5fc129874977a8decd4642f9990b5d05a07",
+		"entries": 5586,
+		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
+		"unchanged": true
+	},
+	"process": {
+		"descendants": [
+			"login",
+			"sleep",
+			"bash",
+			"bash",
+			"(bash)",
+			"(Python)"
+		],
+		"name": "yenverify"
+	},
+	"raw_manifest": [
+		{
+			"bytes": 0,
+			"name": "app-stderr.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 0,
+			"name": "app-stdout.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 3523,
+			"name": "verify-copy.log",
+			"sha256": "c7227f7ad9fe18918dc33e29960a44153cc00e3a18c0cda475bfa4b4cead40e1"
+		},
+		{
+			"bytes": 2,
+			"name": "bash-rcfile-marker.txt",
+			"sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+		},
+		{
+			"bytes": 0,
+			"name": "done",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 2273,
+			"name": "env.txt",
+			"sha256": "da5b2c79cef5f9d5fb7f1e9484f469b2e9c58b861f85ea2dce8c375596620ffa"
+		},
+		{
+			"bytes": 0,
+			"name": "probe-env",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 112,
+			"name": "shell.txt",
+			"sha256": "e90ff0000cd8d64dc7c14743622020a81988eeda7e399b45ad077ac77eb98bdf"
+		}
+	],
+	"shell": {
+		"bash_rcfile_marker": "1",
+		"bash_version": "3.2.57(1)-release",
+		"credential_names_seen": 0,
+		"environment_names": [
+			"CFFIXED_USER_HOME",
+			"COLORTERM",
+			"COMMAND_MODE",
+			"HOME",
+			"LANG",
+			"LOGNAME",
+			"MANPATH",
+			"OSLogRateLimit",
+			"P1_OUT",
+			"PATH",
+			"PWD",
+			"SHELL",
+			"SHLVL",
+			"SSH_AUTH_SOCK",
+			"TERM",
+			"TERMINFO",
+			"TERM_PROGRAM",
+			"TERM_PROGRAM_VERSION",
+			"TMPDIR",
+			"USER",
+			"XDG_CACHE_HOME",
+			"XDG_CONFIG_HOME",
+			"XDG_DATA_DIRS",
+			"XDG_STATE_HOME",
+			"XPC_FLAGS",
+			"XPC_SERVICE_NAME",
+			"YEN_AGENTS_STATE_DIR",
+			"YEN_BIN_DIR",
+			"YEN_CLAUDE_BIN",
+			"YEN_CONFIG_PATH",
+			"YEN_IDE_LSP_SOCKET_DIR",
+			"YEN_IDE_STATE_DIR",
+			"YEN_P1_RUN",
+			"YEN_RESOURCES_DIR",
+			"YEN_RUN_GUARD_TOKEN",
+			"YEN_SESSIONS_DIR",
+			"YEN_SHELL_FEATURES",
+			"YEN_SURFACE_ID",
+			"YEN_TOKEN_USAGE_REPORT",
+			"YEN_UPDATE_STATE_FILE",
+			"YEN_VERSION",
+			"YEN_WELCOME_SHOWN",
+			"ZDOTDIR",
+			"_",
+			"__CFBundleIdentifier",
+			"__CF_USER_TEXT_ENCODING"
+		],
+		"harness_canary_seen": false,
+		"histfile_exported": false,
+		"identity": {
+			"COLORTERM": "truecolor",
+			"TERM": "xterm-yen",
+			"TERMINFO": "<verify-copy>/Contents/Resources/terminfo",
+			"TERM_PROGRAM": "yen",
+			"TERM_PROGRAM_VERSION": "1.313"
+		},
+		"interactive": true,
+		"login": false,
+		"path_yen_bin_dir_entries": 1,
+		"replies": {},
+		"size": {
+			"columns": null,
+			"lines": null
+		},
+		"surface_id_matches_zmx_session": false,
+		"tty": "",
+		"yen_bash_integration_loaded": true,
+		"yen_bin_dir_seen": true,
+		"yen_cli_exit": null,
+		"yen_cli_version": null,
+		"yen_precmd_loaded": false,
+		"yen_variables": {
+			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
+			"YEN_RESOURCES_DIR": "<verify-copy>/Contents/Resources/yen",
+			"YEN_SHELL_FEATURES": "cursor:blink,path,title",
+			"YEN_SURFACE_ID": "<uuid>",
+			"YEN_VERSION": "1.313",
+			"YEN_WELCOME_SHOWN": "1"
+		},
+		"yen_which": null,
+		"zmx_dir_mode": null
+	}
+}

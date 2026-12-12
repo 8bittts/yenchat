@@ -48,4 +48,25 @@ describe("runtime capture fixture probe", () => {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}
 	});
+
+	test("the bash entry fixture writes an rcfile marker probe", () => {
+		const fixture = makeFixture({ entryShell: "bash" });
+		try {
+			const bashrc = readFileSync(join(fixture.home, ".bashrc"), "utf8");
+			expect(bashrc).toContain("bash-rcfile-marker.txt");
+			expect(bashrc).toContain("histfile_exported");
+			expect(bashrc).toContain("PROMPT_COMMAND=_p1_bash_probe");
+			const config = readFileSync(
+				join(
+					fixture.home,
+					"Library/Application Support/com.yenchat.yen/config.yen",
+				),
+				"utf8",
+			);
+			expect(config).toContain("command = direct:/bin/bash --rcfile");
+			expect(config).toContain("macos-dock-drop-behavior = new-window");
+		} finally {
+			rmSync(fixture.home, { recursive: true, force: true });
+		}
+	});
 });

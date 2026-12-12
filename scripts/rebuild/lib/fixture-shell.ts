@@ -161,20 +161,70 @@ _p1_probe() {
 precmd_functions+=(_p1_probe)
 `;
 
+// Runs once at the first prompt after bash integration and .bashrc finish.
+const BASHRC = `_yen_fixture_source_integration() {
+  local resources="\${YEN_RESOURCES_DIR:-}"
+  local script="$resources/shell-integration/bash/yen.bash"
+  [[ -n "$resources" && -r "$script" ]] && source "$script"
+}
+_yen_fixture_source_integration
+if [[ -z "\${__yen_fixture_rc_seen:-}" ]]; then
+  __yen_fixture_rc_seen=1
+  if [[ -n "\${P1_OUT:-}" ]]; then
+    echo 1 > "$P1_OUT/bash-rcfile-marker.txt"
+  fi
+fi
+_p1_histfile_exported() {
+  export -p | grep -q 'declare -x HISTFILE=' && echo 1 || echo 0
+}
+_p1_bash_probe() {
+  [[ -e "$P1_OUT/done" ]] && return
+  {
+    echo "bash_version=$BASH_VERSION"
+    echo "login=$(shopt -q login_shell && echo 1 || echo 0)"
+    echo "interactive=$([[ $- == *i* ]] && echo 1 || echo 0)"
+    echo "bash_rcfile_marker=$(cat "$P1_OUT/bash-rcfile-marker.txt" 2>/dev/null || echo 0)"
+    echo "histfile_exported=$(_p1_histfile_exported)"
+    echo "yen_y_fn=$(type -t y 2>/dev/null || echo missing)"
+  } > "$P1_OUT/shell.txt"
+  env > "$P1_OUT/env.txt"
+  : > "$P1_OUT/probe-env"
+  : > "$P1_OUT/done"
+  exec /bin/sleep 600
+}
+PROMPT_COMMAND=_p1_bash_probe
+`;
+
+export type FixtureEntryShell = "zsh" | "bash";
+
 export interface Fixture {
 	home: string;
 	zdotdir: string;
 	out: string;
+	entryShell: FixtureEntryShell;
 }
 
-export function makeFixture(): Fixture {
+export interface MakeFixtureOptions {
+	entryShell?: FixtureEntryShell;
+}
+
+export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
+	const entryShell = options.entryShell ?? "zsh";
 	const home = mkdtempSync(join(FIXTURE_PARENT, "yp1-"));
 	const support = join(home, "Library/Application Support/com.yenchat.yen");
 	const zdotdir = join(home, "zdot");
 	const out = join(home, "out");
+	const bashRc = join(home, ".bashrc");
 	for (const dir of [support, zdotdir, out])
 		mkdirSync(dir, { recursive: true });
-	writeFileSync(join(support, "config.yen"), CONFIG);
+	const config =
+		entryShell === "bash"
+			? `${CONFIG}macos-dock-drop-behavior = new-window\ncommand = direct:/bin/bash --rcfile ${bashRc}\n`
+			: CONFIG;
+	writeFileSync(join(support, "config.yen"), config);
 	writeFileSync(join(zdotdir, ".zshrc"), ZSHRC);
-	return { home, zdotdir, out };
+	if (entryShell === "bash") {
+		writeFileSync(bashRc, BASHRC);
+	}
+	return { home, zdotdir, out, entryShell };
 }
