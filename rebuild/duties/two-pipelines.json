@@ -2,7 +2,7 @@
 	"class_checks": {
 		"patched-file": {
 			"copies": 125,
-			"inputs": 225,
+			"inputs": 227,
 			"lock": "rebuild/duties/patch-lock.json"
 		},
 		"version-and-identity": {

@@ -678,7 +678,7 @@
 		},
 		{
 			"path": "scripts/lib/overlay-patch-targets.txt",
-			"sha256": "e09f3813df63e19604ca2371317ef66cc05fafd2815d07192c389962c5fff0cd"
+			"sha256": "fe6e2f399135e4f90ed6d2f9d2691bd065f1b60d3c4b199e161100077e46d9a8"
 		},
 		{
 			"path": "scripts/lib/overlay-phases/01-branding.sh",
@@ -706,7 +706,7 @@
 		},
 		{
 			"path": "scripts/lib/overlay-phases/07-patches.sh",
-			"sha256": "37a922be971c855a1879f232ce6226963a7da8ea5fe8969d65a2bbdcbc991791"
+			"sha256": "59311725362f6056736cf456c68c497bd2baf6c044976a0ed78338f0b1b1348f"
 		},
 		{
 			"path": "scripts/lib/overlay-phases/08-verification.sh",
@@ -727,6 +727,14 @@
 		{
 			"path": "scripts/lib/patch-file.py",
 			"sha256": "938bb673c00d963f4c8be359dfd379fbb1091afe0e66df3d587de322cd6b826c"
+		},
+		{
+			"path": "scripts/lib/patches/app-support-main-bundle.new",
+			"sha256": "b8f4d602574400a691196e581a4f433c576cf5dd971a3b7bf0cf6517ba754315"
+		},
+		{
+			"path": "scripts/lib/patches/app-support-main-bundle.old",
+			"sha256": "0fa83356c39136d7a0fefb91cec55d3b2be04d9f4ec893547be359939d58defa"
 		},
 		{
 			"path": "scripts/lib/patches/base-terminal-effective-fullscreen-resize.new",

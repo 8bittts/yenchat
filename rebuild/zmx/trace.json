@@ -59,8 +59,8 @@
 		}
 	],
 	"edits": 9,
-	"input_id": "engine-9564c9eda70c-44c0137c6b9414ce",
-	"inputs": 77,
+	"input_id": "engine-9564c9eda70c-a32afb5863c36118",
+	"inputs": 79,
 	"next_release_accepts": [
 		{
 			"because": [
@@ -100,7 +100,7 @@
 			"must": "If the recorded copy is gone, attach with a zmx whose wire tags match the old daemon's; a new zmx that changes a tag or adopts the library snapshot format needs its own migration."
 		}
 	],
-	"rows": 118,
-	"set_digest": "2a8d2648058ff3b574ff394c563eaf0909cccebedc058b6dc97e37ed6da229ed",
+	"rows": 120,
+	"set_digest": "28ef72da69e1561f0f6294f71c1126a634d652735f54f477d4b0aec9667a88ca",
 	"zmx_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"
 }
