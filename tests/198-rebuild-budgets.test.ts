@@ -664,6 +664,38 @@ describe("rebuild acceptance budgets: negative controls", () => {
 		for (const line of lines) expect(line).not.toContain("budget-own-busy:");
 	});
 
+	test("the watchdog keeps a child the step orphaned as the step's own", () => {
+		const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin:/bin" };
+		// The subshell that starts the busy child exits at once, so the child's
+		// parent is launchd while it stays in the step's process group. A step
+		// that ends leaves such a child for an instant, and a poll that lands
+		// then must not report the step's own work as other work.
+		const own = mkdtempSync(join(tmpdir(), "budget-orphan-"));
+		const yes = join(own, "budget-orphan-busy");
+		symlinkSync("/usr/bin/yes", yes);
+		const pidFile = join(own, "pid");
+		const busy = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				DISK_WATCHDOG,
+				"watchdog",
+				"1",
+				"/bin/sh",
+				"-c",
+				`( '${yes}' > /dev/null & echo $! > '${pidFile}' ); /bin/sleep 4; kill "$(/bin/cat '${pidFile}')"`,
+			],
+			{ env, encoding: "utf8" },
+		);
+		rmSync(own, { recursive: true, force: true });
+		expect(busy.status).toBe(0);
+		const lines = busy.stderr
+			.split("\n")
+			.filter((l) => l.startsWith("BUDGET_OTHER"));
+		expect(lines.length).toBeGreaterThanOrEqual(1);
+		for (const line of lines) expect(line).not.toContain("budget-orphan-busy:");
+	});
+
 	test("the load parsers read the highest sample and report none as NaN", () => {
 		const stderr =
 			"BUDGET_LOAD 3.1\nnoise\nBUDGET_LOAD 4.25\nBUDGET_OTHER 120 x:90\nBUDGET_OTHER 410\n";
