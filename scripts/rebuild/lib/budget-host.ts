@@ -300,7 +300,8 @@ export const DISK_FLOOR_EXIT = 75;
  * bash -c DISK_WATCHDOG watchdog <floor KiB> <cmd> [args...]: runs the command
  * in its own process group while a background watcher polls every 3 s. Each
  * poll prints `BUDGET_LOAD <1-minute load>`, `BUDGET_OTHER <percent>` (the
- * CPU of every process outside the command's tree) and `BUDGET_FREE_KB` on
+ * CPU of every process outside the command's process group and tree, so a
+ * child whose parent has exited is still the command's) and `BUDGET_FREE_KB` on
  * stderr and checks df; below the floor the watcher ends that group, the
  * only processes it started, and the script exits 75. The script returns as
  * soon as the command does, so the poll adds no time to a step, and a sysctl
@@ -317,12 +318,12 @@ set +m
   trap 'kill "$s" 2>/dev/null; exit 0' TERM
   while kill -0 "$pid" 2>/dev/null; do
     echo "BUDGET_LOAD $(/usr/sbin/sysctl -n vm.loadavg | /usr/bin/awk '{print $2}')" >&2
-    /bin/ps -A -o pid=,ppid=,%cpu=,comm= | /usr/bin/awk -v root="$pid" '
-      { p[$1] = $2; c[$1] = $3; n[$1] = $4 }
+    /bin/ps -A -o pid=,ppid=,pgid=,%cpu=,comm= | /usr/bin/awk -v root="$pid" '
+      { p[$1] = $2; g[$1] = $3; c[$1] = $4; n[$1] = $5 }
       END {
         for (k in p) {
-          x = k; own = 0
-          while (x > 1) { if (x == root) { own = 1; break }; x = p[x] }
+          x = k; own = (g[k] == root)
+          while (!own && x > 1) { if (x == root) { own = 1; break }; x = p[x] }
           if (!own) { t += c[k]; if (c[k] >= 20) top = top " " n[k] ":" c[k] }
         }
         printf "BUDGET_OTHER %.0f%s\\n", t, top

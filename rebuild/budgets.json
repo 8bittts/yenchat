@@ -30,7 +30,7 @@
 		"scripts/rebuild/85-budget-build-recount.ts": "5fbcbd321da89e711b069f182bf7ae0b59bad9a7274f323c44becc5381af833a",
 		"scripts/rebuild/89-budget-record.ts": "46c1ee86fdf18751244d269ba12e4591077e851b4183ad572b1278c2883111fb",
 		"scripts/rebuild/lib/budget-build-limiters.ts": "09b3ba39b1ea0d1051c86c0d8578cf2fa08aa93beb6ef2bd0bf62800403d95fe",
-		"scripts/rebuild/lib/budget-host.ts": "d94d911366ae3d15a2be4e322603454393347b6ca8af059d433b018ad3a20deb",
+		"scripts/rebuild/lib/budget-host.ts": "af782864108f0116c6abbd734de54a55eb5ceedb28e118de5b748da7fffbba8e",
 		"scripts/rebuild/lib/budget-model.ts": "eb11f649397c4edfc62bc0d0a4a6c3d455cc7dd6cca473dd757f8cdd4618682d",
 		"scripts/rebuild/lib/budget-probe.swift": "4bf88fd4a5e571fcbec56f367a8d77e652356b2f1463df9a9d7b370baf518357",
 		"scripts/rebuild/lib/budget-record.ts": "9bc974ef4b4efc8cf5935ab7c2c06cc1c1604dc5d31a24985a0739e468c6cf2c",
