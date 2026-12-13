@@ -1600,7 +1600,8 @@ The candidate's records are `rebuild/guest/probes/cp-*.json`, one clone of `yen-
 The seven probes compare 198 facts with their references: 183 are equal, and each of the 15 others has the cause in the table.
 `first-prompt-folders` is the fix of `BDF-app.first-prompt-folder-access`: 1.313's probes, which ran this repository's CLI before the fix, end with the search of the home folder running and UserNotificationCenter in front, and the candidate's end with no such process and Setup Assistant in front.
 The probes do not name the question that UserNotificationCenter shows; the guest runs in the defect row do.
-The cause holds only for a candidate record that names the fixed `lib/ide/common.sh`.
+The cause holds only when the candidate's bundled `lib/ide/common.sh` is the file at the commit in `root.json`, read from git objects, and that file holds the fix (`FOLDER_FIX_LINES`).
+No digest of the file is typed into the source, so an unrelated edit of the file does not stale the cause.
 
 Each candidate watch lives 90 seconds with a window, a pane shell and a prompt in the probe's folder, and leaves no crash record.
 The sessions-on records name the zmx daemon in the app's process tree and the sessions-off records name none.
@@ -1608,6 +1609,7 @@ In the guest the candidate installs with no quarantine attribute, `codesign --ve
 The guest shows Setup Assistant in front, no window title and no screen image, so no person and no picture has seen the candidate's window.
 
 `49 --check` reads the committed records offline.
+The default mode writes `parity.json` and the rows only when the judgment has no finding, because a record written with a finding would leave out the unexplained differences and its rows would read `equal`.
 On the bundle side it fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a bundle or Mach-O file whose recorded signature is not ad hoc, a difference with no cause or two, and a cause whose fact does not hold or that explains no difference.
 On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of the signed copy, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
 A fact only the candidate's record holds is counted as not recorded: the release's home and repo records hold no window, pane shell, crash or process-tree fact, so those facts compare with the checkout-built host's records alone.
@@ -1682,20 +1684,31 @@ All 92 launches live, and none leaves a crash record.
 Both apps reject the same 12 fixtures with exit 1, and 1.313 also rejects `theme = Adventure`; both accept invalid UTF-8, a NUL, a 1 MiB line and a `nan` font size with exit 0, which is 1.313's behavior and not a judgment that it is right.
 The older preference keys, the value of a wrong type and the unknown key end with the same keys and values in both apps.
 
-Two causes name a difference that belongs to neither app:
-- `detect-file-left`: the first prompt's `yen-ide-detect` file stays in the temporary folder after 14 of 46 launches of 1.313 and 7 of 46 of the candidate, in both run orders (`BDF-app.detect-file-left-at-hang-up`).
-  The cause holds only for each app's own file name, and only while the two runs show it on both apps.
+A cause explains a whole difference, or one item that only one app lists in a list-valued fact (the files left outside the roots, the preference keys and values, the state files and the command home's files).
+A list difference stands only when each of its items has exactly one cause, so a first launch that differs by the saved position and by the icon record names both causes, and an item no cause claims stays a finding.
+A cause can also state a fact of the whole record that `--check` reads in every run, whether or not the cause explains a difference there.
+
+- `detect-file-left`: 1.313's first prompt's `yen-ide-detect` file stays in the temporary folder after 12 of 46 launches (`BDF-app.detect-file-left-at-hang-up`).
+  The candidate has the fix (`tests/254-detect-file-hang-up.test.ts`), left no such file in any of its 46 launches, and one such file in any launch of either run is a finding.
 - `first-launch-position`: the first launch in a clone saves no `NSWindowLastPosition`, whichever app it is, and the same launch of the second app saves one.
   Each other launch saves the same position in both apps or none in both, so each app saves it in 29 of 46 launches.
   Why the first launch saves none is not established.
+- `crash-reporter-run-left`: in `cli-reverse.json` 1.313's command home keeps the crash reporter's session file of an unclosed run beside its lock, where the other three command homes keep the lock only.
+  Every launch of both apps, each ended with `SIGTERM`, lists such a file outside the roots, and none wrote a crash record, so the file marks a run the reporter did not close; why only this run kept it after its last command is not established.
+  The cause holds for 1.313 in that run only, for that exact path beside its lock.
 
-Two more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
+Three more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
+- `icon-record`: the candidate stores the Dock tile icon record `CustomYENIcon2` at each launch and 1.313 never does (`BDF-app.dock-tile-record-never-written`).
+  No fixture sets `macos-icon`, so the record is the JSON `null` of the official icon (`ICON_RECORD_READ`), and the cause fails when 1.313 stores the key, when a candidate launch that ran its icon update lacks it, or when the value differs.
+  1.313's Dock tile plug-in decodes `null` as no icon and shows the bundle's icon, as it does with no record.
 - `engine-themes`: `+list-themes` prints each bundle's own names, and `theme = Adventure`, which 1.313 does not bundle, gives its colors in the candidate, where 1.313 reports a missing file and writes `theme = YEN` at launch.
 - `renamed-theme`: a launch points `theme = Ghostty Default Style Dark` at `YEN Default Style Dark`, where 1.313 writes `theme = YEN`.
 
 The static part compares the bundled CLI, the shell integration, terminfo, the scripting definition, the intents metadata and the helper executables by the committed manifests, and cites the `CLM` or `CRB` row that already judges a file.
-Four files differ without such a row, and each has a cause in `STATIC_CAUSES`.
+Ten files differ without such a row, and each has exactly one cause in `STATIC_CAUSES`, whose fact names the change and the test that runs it.
 `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` hold the two detect fixes that landed after 1.313 (`BDF-app.first-prompt-folder-access`, `BDF-app.first-prompt-developer-tools-dialog`), and the zsh and bash integrations give the detect file a random name that only its owner can read (`detect-file-private`).
+The others are the LSP initialize limit (`lsp-init-timeout`), the debugger's process ID in the launching state (`debug-start-pid`), the changed-files plan (`changed-files-scope`), the missing-python reason (`missing-python-named`) and the signed verify copy in `yen web` (`web-verify-copy`).
+`--check` fails on a differing file with no cause, on a cause that names a file that does not differ, and on a file that two causes name.
 
 `98 --check` fails on each of these (`tests/240-guest-cli-parity.test.ts`):
 - another release or candidate than the pins, another plan, a run in the wrong order, an unfinished run or a clone left behind;
@@ -1739,7 +1752,10 @@ The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so o
 The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
 XTVERSION is asked by a full-screen program in the old session, and both apps give the same reply, so the reply does not tell which app answered.
 
-Every fact of the nine runs that hold the candidate holds, and every fact of 1.313's five runs holds but one:
+Every fact of the nine runs that hold the candidate holds but one, and every fact of 1.313's five runs holds but one:
+- `limit`, candidate: the counter of pane `s10` wrote one number three times within 0.03 s of its last look's `SIGUSR1` and then counted on (`counter-tick-at-look`).
+  The harness's own pane fragment in plain zsh, with no app and no guest, did the same once in 1,983 signals sent within 0.06 s of its `TMOUT` tick, so the break is the harness's and not the app's.
+  The cause holds only when each break of the pane's series is a tick of at most 5 centiseconds within 0.1 s of one of the pane's look times, and the count between the first and last look advanced by the elapsed seconds within 2.
 - `contracts`: a pane with an explicit command runs in the session that the launch planted in 1.313's environment and outlives the app (`inherited-marker`); the candidate keeps the contract.
 - `relaunch`: both apps restore the two windows with their splits, and all four sessions have a client within 2.1 s of the launch; `se-upgrade` does the same within 5.1 s in both directions, with the scrollback, the wrapped rows and the XTVERSION reply.
 - `faults`: the session with a missing client record reattaches at once, those with an unreadable or a malformed record live on detached and reattach after the record is put back, and the stale socket is cleared.
@@ -1754,6 +1770,7 @@ The expected values come from [Persistent sessions](01-architecture.md) or from 
 The reaper brings sessions back in the order of their random UUIDs, so the interrupted runs compare the sessions by that order and not by label: in each of the four runs the lowest UUID comes back first.
 A control breaks each fact of its family on purpose, and each must fail.
 `CAUSES` in `lib/guest-sessions-plan.ts` names one result of 1.313 that breaks the contract: a pane with an explicit command runs in the session that the launch planted in the app's environment and outlives the app; the candidate must keep that fact.
+It also names the counter break above; an entry of `CAUSES` can carry a fact of its own that `--check` reads in the record, and an entry whose fact does not hold explains nothing.
 `99 --check` replays each plan's steps, judges the facts again from the observations and fails on each of these (`tests/241-guest-session-cases.test.ts`):
 
 - a run with no record, an unfinished run, a clone left behind, another plan or another app than the pins;
@@ -1870,10 +1887,13 @@ Each shell run has three records, `<name>-1` to `<name>-3` from `--repeat <n>`, 
 
 All 8 records are committed, all from the same steps, and the `GAU` row set holds one row per record and fact (`executed`):
 
-- Both AppleScript runs hold 34 of 36 facts; `undo.answer.late` and `undo.layout` fail for both apps, and their causes name them.
-- `au-shell-release-1` and `au-shell-candidate-3` hold all 49 facts.
-- In two of three records of each app, `cycles.before` fails by one kept terminal and the quit after the cycles times out, and the cause `kept-latest-pane` names both.
-- In `au-shell-release-3`, `cycles.after` fails by two kept terminals at a time, and no cause names it, so `13 --check` fails on that fact and on the difference between the apps that follows from it.
+- `au-script-release` holds 34 of 36 facts: `undo.answer.late` and `undo.layout` fail, and their causes name them.
+- `au-script-candidate` holds 35 of 36: `saved.restored` reads `changed`, and the cause `launch-window-first-tab` names it.
+- `au-shell-release-1` holds all 49 facts.
+- In the other five shell records, `cycles.before` fails by one kept terminal and the quit after the cycles times out, and the cause `kept-latest-pane` names both.
+- In `au-shell-release-3`, `cycles.after` also fails by two kept terminals at a time, and the cause `release-kept-after-cycles` names it with no known reason.
+- In `au-shell-candidate-2`, `restarts.kept` is `some`: at the first restart, after the quit timed out and the run killed the app, the candidate reattached the `resize` session, and at the next look its shell and daemon were gone.
+  No cause names it, so `13 --check` fails on that fact and on the difference between the apps that follows from it.
 
 A pane whose folder has a job runs it in the foreground at its first prompt, so a program gets the pane's terminal and no key, mouse or clipboard event is sent.
 
@@ -1914,14 +1934,21 @@ The app keeps a closed pane until its undo time ends, so each count starts 12 s 
 The record has the terminals at each look and after each cycle by device number, and the terminal, the session and the times of each pane the cycles opened; `au-panes` records the terminal and the session of the panes that were open before.
 For a terminal that no child of the app runs on, it names the pane it belonged to, the user's processes that hold it and the processes on its other end; it cannot name the object inside the app that keeps it.
 `13 --check` prints `KEPT|<record>|before=<n> middle=<n> after=<n>` for each shell record: the terminals kept in each settled count, or `never` for a count that did not settle.
-`CAUSES` names four defects for both apps:
+`CAUSES` names seven causes.
+Four are defects of 1.313 that the candidate fixes, and a candidate run that shows one is a finding:
 
+- The detect, which `workflow list` also runs, starts python3 for the workspace identity and asks for the developer tools when they are missing (`BDF-app.first-prompt-developer-tools-dialog`).
 - An undone window comes back as a tab without its name (`BDF-app.undone-window-joins-tabs`).
 - Undo answers true with nothing to undo (`BDF-app.undo-answers-with-none-due`).
 - With `macos-applescript = false` the app ignores a request to quit from another program (`BDF-app.quit-request-without-applescript`).
-- The app keeps the terminal of the pane the remote case ended, held by the app alone, until it opens the next pane; in the same launches that open is late and the quit after the cycles does not end the app within 30 s (`BDF-app.kept-latest-pane`).
 
-None of them is accepted behavior: a build that fixes one fails the check until its cause is removed for that build.
+One is a defect of both apps.
+The app keeps the terminal of the pane the remote case ended, held by the app alone, until it opens more panes; in the same launches the quit after the cycles does not end the app within 30 s (`BDF-app.kept-latest-pane`).
+It is no accepted behavior: a build that fixes it fails the check until its cause is removed for that build.
+Two more causes name results that are no defect of the candidate:
+
+- One run of 1.313 keeps the terminals of the last cycle pane and of the pane after the cycles, for no known reason (`release-kept-after-cycles`); a candidate run that does is a finding.
+- Both apps bring back the window of the pane that sent the AppleScript and the quit with its first tab selected (`launch-window-first-tab`). The candidate's restore differs only because its fixed undo saved two windows, which `requires` reads from the candidate's own record. The `au-layout` runs below show the restore rule with no undo; they stay in scratch.
 A fact names the value it needs and where that value is stated, and its control is another value of the same run, taken where the fact is broken on purpose: a bare shell, a session that ended, a client that the run starts after the quit, a daemon that was killed, an undo that came too late, a chunk of text that was not sent.
 The tests give each control the markers of the fact, and each control then passes, so none of them fails by its form alone.
 The two apps are compared by every value over all the records of a run: a fact differs when the set of values one app shows is not the set the other shows.
@@ -1981,6 +2008,33 @@ One run of each app finished with no refusal, dialog or time limit, and every gr
 bun scripts/rebuild/13-guest-automation.ts --run au-holders-release --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
 bun scripts/rebuild/13-guest-automation.ts --run au-holders-candidate --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
 ```
+
+#### Why a session ends after a restart
+
+`13-guest-automation.ts --run au-restarts-release` and `--run au-restarts-candidate` look for what ends a session at a restart.
+Like `au-holders`, they answer a question and are no part of the judged runs: the record, the zmx logs and the polls stay in the scratch folder, and `--check` does not read them.
+A run takes the shell family's steps through the cycles, so a launch keeps a closed pane only as often as a judged run does, and then makes 12 restarts, by quit and by `SIGKILL` in turn, with no planned fault (`lib/guest-restarts.ts`).
+Its cycles step has a longer limit than the judged one: in some launches that kept a pane the first cycle pane opened minutes late.
+
+- Each pane shell writes how it ended: `exit status=<n>` from `zshexit`, and the signal before it for `SIGHUP` and `SIGTERM`, with zsh's own outcome kept. A shell that a signal no trap sees ends, or that exits inside a trap function, writes nothing.
+- Before each restart a poller writes the zsh, zmx, login and app processes every 0.1 s for 50 s, only when they change.
+- After each restart the run copies the zmx logs, each shell's exit file, a process list and any zsh crash report.
+
+The zmx log records a client's connect and disconnect, each resize, a state replay at reattach, a `kill` command and a shell that exited.
+It does not record the shell's exit status, the sender of a `kill` or a signal sent to the daemon.
+`--run au-rearm-release` and `--run au-rearm-candidate` add, before each restart by a quit, a pane on a new session that `yen sessions kill` ends while the app shows it, and a count of the terminals the app then keeps.
+`--run au-nohook-candidate` runs the restart steps with the poller and without the exit hook, to show whether the hook lengthens the candidate's cycles.
+`--run au-layout-release` and `--run au-layout-candidate` make two windows of two tabs with AppleScript's new window and new tab, with no undo, and read which tab each restored window selects (`lib/guest-layout.ts`).
+
+What the restart runs show:
+
+- Every lost session was lost at a restart after a `SIGKILL` end, by the run or after a quit that timed out.
+- The zmx logs and polls place the two diagnostic losses in the second of the reattach, after the state replay and the first resize.
+- One lost shell had a child zsh in the foreground that stayed: its counter stopped and it gave no answer to `SIGUSR1`.
+  A local repro of the pane fragment in a pty wedged the same way, with no app: a look that lands while the alarm tick's `print` holds a stdio lock runs the look's command substitution inside the signal handler, and the forked child waits for ever on the copied lock while the shell waits on the child.
+- Another shell exited in that second with no exit-hook line: a signal no trap sees ended it, or it exited inside a trap function.
+- The loss in the judged candidate record has the same shape: a reattach, then the shell and the daemon gone at the next look.
+- No run shows what ends a shell that exits, and the judged loss is such an exit, so `restarts.kept` has no cause and `13 --check` keeps its finding.
 
 #### Candidate gates
 

@@ -169,6 +169,18 @@ export interface ParityResult {
 	summary: string;
 }
 
+/**
+ * The outputs a run may write, or compare with `check`. A judgment with a
+ * finding writes nothing: its record would omit the unexplained differences
+ * and its rows would read `equal`, so a reader could take it as proven.
+ */
+export function parityWrites(
+	result: ParityResult,
+	check: boolean,
+): [string, string][] {
+	return check || result.findings.length === 0 ? result.outputs : [];
+}
+
 /** Each later build under the first build's own rules and the equality rule; only a build with no finding is admitted. */
 export function laterJudgment(
 	root: string,

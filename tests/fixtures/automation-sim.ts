@@ -163,6 +163,10 @@ function sample(restart: number): Markers {
 }
 
 /** In its second run each app still holds the doomed pane when the cycles start (BDF-app.kept-latest-pane). */
+/** Which runs still hold the doomed pane when the cycles start: every candidate run and 1.313's second and third, as committed (BDF-app.kept-latest-pane). */
+const keptBefore = (app: AppKind, repeat: number) =>
+	app === "candidate" || repeat >= 2;
+
 function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 	const zmx = hex(`zmx-${app}`);
 	const say = pane("served").digest.slice(0, 8);
@@ -220,7 +224,7 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 		},
 		"au-panes": { pane_doomed: `6|${uuid(41)}` },
 		"au-cycles": {
-			...looks("before", 5, repeat === 2 ? 1 : 0),
+			...looks("before", 5, keptBefore(app, repeat) ? 1 : 0),
 			...Object.fromEntries(
 				Array.from({ length: CYCLES }, (_, i) => [
 					[`cycle_${i + 1}`, "1.4|gone|absent"],
@@ -232,7 +236,7 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			cycle_open: "1.5|alive|socket",
 			pane_open: `7|300.0|302.0|${uuid(40)}`,
 			...census("open", 6),
-			...looks("after", 5),
+			...looks("after", 5, app === "release" && repeat === 3 ? 2 : 0),
 		},
 		...Object.fromEntries(
 			KEPT.map(pane).map((p) => [
@@ -333,8 +337,21 @@ const joined = (
 	],
 ];
 
-/** The event script closes a window just after it opened it, so each later undo answers true (BDF-app.undo-answers-with-none-due). */
-function undoMarkers(): Markers {
+/** The candidate's layouts with the fix of BDF-app.undone-window-joins-tabs: the undone window is a window again, with its name. */
+const separate = (
+	first: string[],
+	selected: boolean,
+): [string, boolean, string[]][][] => [
+	[
+		["", false, first],
+		["", selected, ["tab"]],
+	],
+	[["au-tab", true, ["window"]]],
+];
+
+/** The event script closes a window just after it opened it, so in 1.313 each later undo answers true (BDF-app.undo-answers-with-none-due); the candidate answers false. */
+function undoMarkers(app: AppKind): Markers {
+	const fixed = app === "candidate";
 	const line = (n: string) => `${800 + UNDO.indexOf(n)}|${hex(n)}|socket`;
 	const gone = (n: string) => `${800 + UNDO.indexOf(n)}|gone|absent`;
 	const kept = ["pane", "tab", "window"];
@@ -345,25 +362,35 @@ function undoMarkers(): Markers {
 		...all("id", UNDO, idOf),
 		named: "au-tab",
 		...all("before", [...kept, "late", "quit"], line),
-		undo_idle: "true",
+		undo_idle: String(!fixed),
 		...state("created", tree(["me", "quit", "late", "pane"])),
 		...state("opened", tree(["me", "quit", "late", "pane"])),
 		...all("close", [...kept, "late", "quit"], () => "closed"),
 		...all("undo", kept, () => "true"),
 		...all("after", kept, line),
-		...state("undone", joined(["me", "quit", "late", "pane"], "")),
-		undo_late: "true",
-		undo_again: "true",
+		...state(
+			"undone",
+			fixed
+				? tree(["me", "quit", "late", "pane"])
+				: joined(["me", "quit", "late", "pane"], ""),
+		),
+		undo_late: String(!fixed),
+		undo_again: String(!fixed),
 		renamed: "au-tab",
 		after_late: gone("late"),
-		...state("saved", joined(["me", "quit", "pane"], "au-tab")),
+		...state(
+			"saved",
+			fixed
+				? separate(["me", "quit", "pane"], true)
+				: joined(["me", "quit", "pane"], "au-tab"),
+		),
 		app_after_quit: "gone",
 		quit_quit: gone("quit"),
 		...all("quit", kept, line),
 	};
 }
 
-const scriptSeen = (): Seen => ({
+const scriptSeen = (app: AppKind): Seen => ({
 	"au-result-events": events(true),
 	"au-result-events-off": events(false),
 	"au-result-input": {
@@ -377,12 +404,24 @@ const scriptSeen = (): Seen => ({
 		"read-cut.sha256": sha256(inputText(7)),
 		"read-cut.ended": "end",
 	},
-	"au-result-undo": undoMarkers(),
-	// With AppleScript off the app ignores the quit request (BDF-app.quit-request-without-applescript).
-	"au-end-4": { ended_by: "quit-timeout" },
+	"au-result-undo": undoMarkers(app),
+	// With AppleScript off 1.313 ignores the quit request (BDF-app.quit-request-without-applescript).
+	"au-end-4": { ended_by: app === "candidate" ? "quit" : "quit-timeout" },
 	"au-result-probe": {
 		reach: "yes",
-		...state("seen", joined(["me", "pane"], "au-tab")),
+		// Both apps bring the window of the pane that quit back with its first tab selected (the au-layout probes).
+		...state(
+			"seen",
+			app === "candidate"
+				? [
+						[
+							["", true, ["me", "pane"]],
+							["", false, ["tab"]],
+						],
+						[["au-tab", true, ["window"]]],
+					]
+				: joined(["me", "pane"], "au-tab"),
+		),
 	},
 	"au-result-probe-never": {
 		reach: "yes",
@@ -403,10 +442,12 @@ function seenOf(
 		family === "shell"
 			? {
 					...shellSeen(app, exe, repeat),
-					// The run that keeps the doomed pane also cannot quit the app after the cycles (BDF-app.kept-latest-pane).
-					...(repeat === 2 ? { "au-end-2": { ended_by: "quit-timeout" } } : {}),
+					// A run that keeps the doomed pane also cannot quit the app after the cycles (BDF-app.kept-latest-pane).
+					...(keptBefore(app, repeat)
+						? { "au-end-2": { ended_by: "quit-timeout" } }
+						: {}),
 				}
-			: scriptSeen();
+			: scriptSeen(app);
 	const shared: Seen = {
 		"au-load-running": { load_points: "90", load_age: "0.4" },
 		"au-load-stopped": { load_points: "90", load_age: "6.2" },

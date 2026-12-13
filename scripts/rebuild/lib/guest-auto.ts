@@ -662,11 +662,15 @@ export const closing = (): GuestStep[] => [
 	s("au-closing", closingScript()),
 ];
 
-const restart = (method: EndMethod, i: number): GuestStep[] => {
-	const last = i === RESTARTS.length - 1;
+/** One restart: end the app, relaunch it and look at every session; `fault` ends the killed session's daemon first. */
+export const restartSteps = (
+	method: EndMethod,
+	i: number,
+	fault = i === RESTARTS.length - 1,
+): GuestStep[] => {
 	return [
 		end(i + 2, method),
-		...(last
+		...(fault
 			? [s(`se-fault-${KILLED}`, faultScript(KILLED, "stale-socket"))]
 			: []),
 		launch(i + 3, null),
@@ -714,7 +718,7 @@ const shellSteps = (): GuestStep[] => [
 	s("au-remote-exits", remoteExitsScript()),
 	s("pv-ssh-stop", sshStopScript()),
 	s("au-cycles", cyclesScript(), 1500),
-	...RESTARTS.flatMap(restart),
+	...RESTARTS.flatMap((method, i) => restartSteps(method, i)),
 	s("au-load-running", loadScript("running")),
 	s("au-load-stopped", loadScript("stopped", true)),
 	end(RESTARTS.length + 2, "quit"),

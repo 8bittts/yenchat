@@ -24,6 +24,12 @@ import {
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import {
+	candidateLeft,
+	DETECT_FILE,
+	DETECT_LEFT_FACT,
+	isDetectFile,
+} from "./detect-file-left";
+import {
 	APPS,
 	type App,
 	CYCLE_IDS,
@@ -145,12 +151,15 @@ export interface Cause {
 	/** The difference follows the run order, so each committed run must show it. */
 	order?: true;
 	explains: (d: Omit<Difference, "cause">, first: App | null) => boolean;
+	/** The facts of a record that show the cause is false, each with where; any one is a finding. */
+	refuted?: (record: PrivacyRecord) => string[];
 }
 
 export interface KnownBreak {
 	id: string;
 	fact: string;
-	names: (b: Omit<Break, "known">) => boolean;
+	/** `first` is the app whose launches ran first in the record's clone. */
+	names: (b: Omit<Break, "known">, first: App | null) => boolean;
 }
 
 const DETECT_VALUES: Record<string, Record<App, string>> = {
@@ -165,11 +174,7 @@ const DETECT_VALUES: Record<string, Record<App, string>> = {
 	second_mode: { release: "0644", candidate: "0600" },
 };
 
-/** The first prompt's detect file of each app, as the temporary folder holds it. */
-const FIRST_DETECT: Record<App, string> = {
-	release: "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-	candidate: "DARWIN/T/yen-ide-detect-<n>-1.<r>",
-};
+const FIRST_DETECT = DETECT_FILE;
 const OWNER_ONLY =
 	"file 0600 owner self group staff read false write false acl false";
 
@@ -180,18 +185,34 @@ function withoutFirstDetect(list: string, app: App) {
 	return { left: names.length - others.length, others: lines(others) };
 }
 
-/** A cycle starts one pane, so at most one file can stay for each cycle so far; an equal number is the name's difference alone. */
+/** A cycle starts one pane, so at most one of 1.313's files can stay for each cycle so far; the candidate's list holds none. */
 function leftDetectExplains(d: Omit<Difference, "cause">): boolean {
 	const cycle = Number(/^cycle:cycle-(\d+)$/.exec(d.subject)?.[1] ?? 0);
 	if (d.field !== "temp") return false;
 	const r = withoutFirstDetect(d.release, "release");
-	const c = withoutFirstDetect(d.candidate, "candidate");
+	const candidate = d.candidate.split(",");
 	return (
-		r.others === c.others &&
-		r.left !== c.left &&
-		Math.max(r.left, c.left) <= cycle
+		r.others === lines(candidate) &&
+		!candidate.some(isDetectFile) &&
+		r.left >= 1 &&
+		r.left <= cycle
 	);
 }
+
+/** Each cycle in which the candidate left a detect file; a cycle ends its shell, while a launch's kept session holds its shell alive. */
+const candidateDetectLeft = (record: PrivacyRecord): string[] =>
+	candidateLeft(
+		CYCLE_IDS.map(
+			(id) =>
+				[`cycle:${id}`, record.cycles[id]?.candidate?.temp ?? []] as const,
+		),
+	);
+
+/** The zsh that 1.313's cycle-02 left in privacy.json, the run that puts 1.313 first. */
+const RELEASE_ZSH = {
+	subject: "cycle:cycle-02",
+	value: "zsh|1",
+} as const;
 
 /** A temporary file list with each app's detect names written as one. */
 const sameDetectNames = (list: string, app: App) =>
@@ -240,11 +261,33 @@ export const PRIVACY_CAUSES: Cause[] = [
 	},
 	{
 		id: "detect-file-left",
-		fact: "Both apps can leave the first prompt's detect file, with mode 0600 in the user's own temporary folder: when a pane's terminal closes while zsh waits at its prompt, a second hang-up can end zsh before its exit hook is done. Measured without YEN, with a stand-in for login: 1.313's integration left 73 of 3,200 files and the candidate's 115, more in each of four sets although no set alone shows a difference; with a trace in the hook they left 49 and 50 of 600. A hook that starts no program also leaves files.",
+		fact: DETECT_LEFT_FACT,
 		explains: leftDetectExplains,
+		refuted: candidateDetectLeft,
+	},
+	{
+		id: "release-zsh-left-at-kill",
+		fact: "In privacy.json, the run that puts 1.313 first, 1.313's cycle-02, which ends the app by SIGKILL, left one zsh of the user's own after the app ended, and the candidate's cycle-02 left nothing. The reason is not known. No other cycle of either app in either run left a process.",
+		explains: (d, first) =>
+			first === "release" &&
+			d.subject === RELEASE_ZSH.subject &&
+			d.field === "left" &&
+			d.release === RELEASE_ZSH.value &&
+			d.candidate === "",
 	},
 ];
-export const KNOWN_BREAKS: KnownBreak[] = [];
+export const KNOWN_BREAKS: KnownBreak[] = [
+	{
+		id: "release-zsh-left-at-kill",
+		fact: "The same zsh as the cause of that name: 1.313 only, cycle-02 of the run that puts 1.313 first, one zsh. The reason is not known.",
+		names: (b, first) =>
+			first === "release" &&
+			b.app === "release" &&
+			b.rule === "left-behind" &&
+			b.subject === RELEASE_ZSH.subject &&
+			b.value === RELEASE_ZSH.value,
+	},
+];
 
 export interface Tables {
 	causes: Cause[];
@@ -454,6 +497,7 @@ export function breaksOf(
 	record: PrivacyRecord,
 	known: KnownBreak[] = KNOWN_BREAKS,
 ): Break[] {
+	const first = firstApp(record);
 	return APPS.flatMap((app) => {
 		const found: Found[] = [
 			...LAUNCHES.flatMap((id) =>
@@ -475,7 +519,7 @@ export function breaksOf(
 		];
 		return found.map(([rule, subject, value]) => {
 			const b = { app, rule, subject, value };
-			return { ...b, known: known.find((k) => k.names(b))?.id ?? null };
+			return { ...b, known: known.find((k) => k.names(b, first))?.id ?? null };
 		});
 	});
 }
@@ -529,6 +573,11 @@ export function differenceFindings(record: PrivacyRecord, t: Tables): string[] {
 		...facts
 			.filter((d) => d.cause === null)
 			.map((d) => `${name(d)}: a difference with no named cause`),
+		...t.causes.flatMap((c) =>
+			(c.refuted?.(record) ?? []).map(
+				(why) => `cause ${c.id} does not hold: ${why}`,
+			),
+		),
 	];
 }
 

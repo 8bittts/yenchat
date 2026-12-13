@@ -623,7 +623,10 @@ end run`;
 }
 
 /** The functions each script job starts with; `blocked` ends the job when macOS does not let the pane reach the app. */
-const scriptHead = (p: Places, label: string) => `A="${p.au}"; S="${p.se}"
+export const scriptHead = (
+	p: Places,
+	label: string,
+) => `A="${p.au}"; S="${p.se}"
 out="$A/out/${label}"; : > "$out.new"
 put() { echo "$1=$2" >> "$out.new"; }
 ask() {

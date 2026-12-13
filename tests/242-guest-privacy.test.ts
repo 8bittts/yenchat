@@ -17,6 +17,11 @@ import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport } from "../scripts/rebuild/12-guest-privacy";
 import {
+	DETECT_FILE,
+	DETECT_LEFT_FACT,
+} from "../scripts/rebuild/lib/detect-file-left";
+import { CLI_CAUSES } from "../scripts/rebuild/lib/guest-cli-check";
+import {
 	APPS,
 	type App,
 	CYCLE_IDS,
@@ -932,15 +937,16 @@ describe("a detect file that stays is named and nothing beside it", () => {
 	const times = (name: string, n: number) => Array<string>(n).fill(name);
 	const LEFT = ["detect-file-left"];
 
-	test("each app's own file in a cycle, at most one for each cycle so far", () => {
-		expect(temp("cycle-08", [], [OWN.candidate])).toEqual(LEFT);
+	test("1.313's own file in a cycle, at most one for each cycle so far, and never a candidate's", () => {
 		expect(temp("cycle-11", [OWN.release], [])).toEqual(LEFT);
-		expect(temp("cycle-18", [OWN.release], times(OWN.candidate, 4))).toEqual(
-			LEFT,
-		);
-		expect(temp("cycle-03", [], times(OWN.candidate, 3))).toEqual(LEFT);
-		expect(temp("cycle-03", [], times(OWN.candidate, 4))).toEqual([]);
+		expect(temp("cycle-03", times(OWN.release, 3), [])).toEqual(LEFT);
 		expect(temp("cycle-03", times(OWN.release, 4), [])).toEqual([]);
+		expect(temp("cycle-08", [], [OWN.candidate])).toEqual([]);
+		expect(temp("cycle-18", [OWN.release], times(OWN.candidate, 4))).toEqual(
+			[],
+		);
+		expect(temp("cycle-03", [], times(OWN.candidate, 3))).toEqual([]);
+		expect(temp("cycle-08", times(OWN.release, 2), [OWN.release])).toEqual([]);
 	});
 
 	test("not the other app's name, a later detect, another file or another launch", () => {
@@ -972,6 +978,107 @@ describe("a detect file that stays is named and nothing beside it", () => {
 			causes("files", OWN.release, PRIVATE.replace("0600", "0644"), "absent"),
 		).toEqual([]);
 		expect(causes("files", `${T}-1.new`, "absent", PRIVATE)).toEqual([]);
+	});
+});
+
+/** The tables with only the named causes and known breaks, so an entry the test is not about names nothing unused. */
+const some = (...ids: string[]): Tables => ({
+	causes: TABLES.causes.filter((c) => ids.includes(c.id)),
+	breaks: TABLES.breaks.filter((b) => ids.includes(b.id)),
+});
+
+describe("1.313's detect file is its defect, and the fixed candidate never leaves one", () => {
+	const OWN = DETECT_FILE;
+	const LEFT = some("detect-file-left");
+	const BOTH = some("detect-file-left", "detect-file-private");
+	const filed =
+		(app: App, cycles: string[], name = OWN[app]): Edit =>
+		(r) => {
+			for (const id of cycles) cycleAt(r, id, app).temp.push(name);
+		};
+	const refuted = (cycle: string) =>
+		`${PRIVACY_RECORD}: cause detect-file-left does not hold: cycle:${cycle}: the candidate left its detect file`;
+
+	test("a file 1.313 left stands, from its cycle on", () => {
+		expect(after(filed("release", CYCLE_IDS.slice(1)), LEFT)).toEqual([]);
+	});
+
+	test("a file the candidate left after its shell ended is a finding, under either name and beside 1.313's own", () => {
+		expect(after(filed("candidate", ["cycle-08"]), LEFT)).toContain(
+			refuted("cycle-08"),
+		);
+		expect(
+			after(filed("candidate", ["cycle-08"], OWN.release), LEFT),
+		).toContain(refuted("cycle-08"));
+		const both: Edit = (r) => {
+			filed("release", ["cycle-08"])(r);
+			filed("candidate", ["cycle-08"])(r);
+		};
+		expect(after(both, BOTH)).toContain(refuted("cycle-08"));
+	});
+
+	test("the file of a launch's live shell, which its kept session holds, is no finding", () => {
+		const live: Edit = (r) => {
+			for (const a of APPS) r.launches.default[a].temp.push(OWN[a]);
+			filed("release", ["cycle-20"])(r);
+		};
+		expect(after(live, BOTH)).toEqual([]);
+	});
+
+	test("the CLI records and the privacy records judge the fact by one definition", () => {
+		const fact = (causes: { id: string; fact: string }[]) =>
+			causes.find((c) => c.id === "detect-file-left")?.fact;
+		expect(fact(PRIVACY_CAUSES)).toBe(DETECT_LEFT_FACT);
+		expect(fact(CLI_CAUSES)).toBe(DETECT_LEFT_FACT);
+	});
+});
+
+describe("the zsh that one 1.313 cycle left at its kill end", () => {
+	const ZSH = some("release-zsh-left-at-kill");
+	const zsh =
+		(app: App, cycle = "cycle-02", value = "zsh|1"): Edit =>
+		(r) => {
+			cycleAt(r, cycle, app).left = [value];
+		};
+
+	test("stands for 1.313's cycle-02 of the run that puts 1.313 first, with its difference", () => {
+		expect(cycleEnd(2)).toBe("kill");
+		expect(after(zsh("release"), ZSH)).toEqual([]);
+	});
+
+	test("the same on the candidate stays a finding", () => {
+		expect(after(zsh("candidate"), ZSH)).toEqual([
+			...only(
+				"candidate cycle:cycle-02 left-behind: a broken rule no entry names (zsh|1)",
+			),
+			...only(
+				"candidate cycle:cycle-02 left-behind: the candidate breaks a rule 1.313 keeps",
+			),
+			...only("cycle:cycle-02 left: a difference with no named cause"),
+			"known break release-zsh-left-at-kill names no broken rule",
+			"cause release-zsh-left-at-kill explains no difference",
+		]);
+	});
+
+	test("another cycle, another value or the other run stays a finding", () => {
+		expect(after(zsh("release", "cycle-04"), ZSH)).toContain(
+			`${PRIVACY_RECORD}: release cycle:cycle-04 left-behind: a broken rule no entry names (zsh|1)`,
+		);
+		expect(after(zsh("release", "cycle-02", "zsh|2"), ZSH)).toContain(
+			`${PRIVACY_RECORD}: release cycle:cycle-02 left-behind: a broken rule no entry names (zsh|2)`,
+		);
+		expect(after(zsh("release", "cycle-02", "zsh|2"), ZSH)).toEqual(
+			expect.arrayContaining(
+				only("cycle:cycle-02 left: a difference with no named cause"),
+			),
+		);
+		const reverse = record("candidate");
+		zsh("release")(reverse);
+		expect(
+			findings(withNames(record(), ZSH), ZSH, withNames(reverse, ZSH)),
+		).toContain(
+			`${PRIVACY_REVERSE}: release cycle:cycle-02 left-behind: a broken rule no entry names (zsh|1)`,
+		);
 	});
 });
 
@@ -1007,13 +1114,14 @@ describe("the private detect file is the one named cause", () => {
 			second_name: "yen-ide-detect-<n>-2.<r>",
 			second_mode: "0600",
 		};
-		cycleAt(r, "cycle-08", "candidate").temp.push(
-			"DARWIN/T/yen-ide-detect-<n>-1.<r>",
+		cycleAt(r, "cycle-08", "release").temp.push(
+			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 		);
 		const other = record("candidate");
 		other.detect.candidate = { ...r.detect.candidate };
+		const DETECT = some("detect-file-private", "detect-file-left");
 		expect(
-			findings(withNames(r, TABLES), TABLES, withNames(other, TABLES)),
+			findings(withNames(r, DETECT), DETECT, withNames(other, DETECT)),
 		).toEqual([]);
 	});
 

@@ -41,6 +41,11 @@ import {
 	readPrereqData,
 } from "../scripts/rebuild/73-manual-prerequisites";
 import {
+	keptLatestPane,
+	keptLatestPaneProblems,
+	type ShellRun,
+} from "../scripts/rebuild/lib/kept-latest-pane";
+import {
 	REPLAY_CACHE_ENV,
 	REPLAY_PREPARE,
 } from "../scripts/rebuild/lib/reference-replay";
@@ -389,6 +394,129 @@ describe("baseline defects", () => {
 				if (saved === undefined) delete process.env[REPLAY_CACHE_ENV];
 				else process.env[REPLAY_CACHE_ENV] = saved;
 				rmSync(cache, { recursive: true, force: true });
+			}
+		});
+	});
+
+	describe("the kept latest pane is a rule over the committed shell records", () => {
+		const row = () =>
+			DEFECTS.find((d) => d.id === "BDF-app.kept-latest-pane") as Row;
+		type P = Parameters<typeof checkProof>[1];
+		const proofs = () => row().shown_by as P[];
+		const DOOMED =
+			"8: pane doomed, session 6A0013C4-98DD-4950-ACA3-31A44B400DA2, opened earlier, closed earlier, held by yen 3084 41u, used by none";
+		/** One shell run: what its count before the cycles kept, its cycle panes' open seconds, and how the quit after the cycles ended. */
+		const run = (
+			name: string,
+			app: "release" | "candidate",
+			before: string,
+			opened: number[],
+			end: string,
+			middle = "none",
+		): ShellRun => ({
+			name,
+			app,
+			seen: {
+				"au-cycles": {
+					"before.kept": before,
+					"middle.kept": middle,
+					...Object.fromEntries(
+						opened.map((t, i) => [`cycle_${i + 1}`, `${t}|gone|absent`]),
+					),
+				},
+				"au-end-2": { ended_by: end },
+			},
+		});
+		const keeps = [
+			run("r-kept", "release", DOOMED, [56.7, 3.0, 7.0], "quit-timeout"),
+			run("c-kept", "candidate", DOOMED, [53.4, 2.7], "quit-timeout"),
+			run("r-none", "release", "none", [2.6, 4.3], "quit"),
+		];
+
+		test("the row cites the rule and no value typed from a run", () => {
+			expect(proofs().filter((p) => p.kind === "rule")).toEqual([
+				{ kind: "rule", rule: "kept-latest-pane" },
+			]);
+			const typed = proofs().filter(
+				(p) =>
+					(p.kind === "field" &&
+						p.path.startsWith("rebuild/guest/automation/")) ||
+					(p.kind === "command" && p.output.includes("KEPT|")),
+			);
+			expect(typed).toEqual([]);
+		});
+
+		test("records that keep the claim pass, and say what they show", () => {
+			expect(keptLatestPane(keeps)).toEqual({
+				problems: [],
+				shows:
+					"kept before the cycles: release 1 of 2, candidate 1 of 1; the quit after the cycles timed out in 2 of 2 runs that kept it and ended the app in 1 of 1 that kept nothing",
+			});
+		});
+
+		test("a record that breaks any part of the claim fails it", () => {
+			const swap = (i: number, r: ShellRun) =>
+				keptLatestPane(keeps.map((x, j) => (j === i ? r : x))).problems;
+			expect(
+				swap(1, run("c-kept", "candidate", DOOMED, [53.4], "quit")),
+			).toEqual([
+				"c-kept: kept the pane, and the quit after the cycles ended by quit",
+			]);
+			expect(
+				swap(2, run("r-none", "release", "none", [2.6], "quit-timeout")),
+			).toEqual([
+				"r-none: kept nothing, and the quit after the cycles ended by quit-timeout",
+			]);
+			expect(
+				swap(
+					0,
+					run("r-kept", "release", DOOMED, [56.7], "quit-timeout", DOOMED),
+				),
+			).toEqual([`r-kept: the count after ten cycles kept ${DOOMED}`]);
+			expect(
+				swap(1, run("c-kept", "candidate", "none", [2.5], "quit")),
+			).toEqual(["no shell run of the candidate kept the remote case's pane"]);
+			const other = DOOMED.replace("pane doomed", "pane 20");
+			expect(
+				swap(1, run("c-kept", "candidate", other, [53.4], "quit-timeout")),
+			).toContain(
+				`c-kept: the count before the cycles kept ${other}, not the remote case's pane alone or nothing`,
+			);
+			expect(keptLatestPane(keeps.slice(0, 2)).problems).toEqual([
+				"no shell run kept nothing, so no quit shows what a launch that kept no pane does",
+			]);
+		});
+
+		test("how long a cycle pane took to open is no part of the claim", () => {
+			// A launch that kept the pane may open its first cycle pane sooner than
+			// one that kept nothing, so the rule and the row claim no open time.
+			const quick = run(
+				"c-kept",
+				"candidate",
+				DOOMED,
+				[4.0, 2.7],
+				"quit-timeout",
+			);
+			expect(
+				keptLatestPane(keeps.map((x, j) => (j === 1 ? quick : x))).problems,
+			).toEqual([]);
+			expect(String(row().defect)).not.toMatch(/late/);
+			expect(String(row().notes)).not.toMatch(/opens later|opened later/);
+		});
+
+		test("the proof reads the committed records, and a missing one fails it", () => {
+			const ctx = proofContext(root);
+			const rule = { kind: "rule", rule: "kept-latest-pane" } as P;
+			expect(checkProof(ctx, rule)).toBe(
+				keptLatestPaneProblems(root).join("; ") || null,
+			);
+			const empty = mkdtempSync(join(tmpdir(), "yen-202-kept-"));
+			try {
+				expect(checkProof({ ...ctx, root: empty }, rule)).toContain(
+					"the shell record au-shell-release-1 is missing",
+				);
+			} finally {
+				rmSync(empty, { recursive: true, force: true });
 			}
 		});
 	});

@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createIdeTemp } from "./fixtures/ide-temp";
 
@@ -45,23 +51,44 @@ function canonical(path: string) {
 	return realpathSync(path);
 }
 
+/**
+ * Stand-ins for editor launchers on a PATH the test builds, ahead of the
+ * host's, so a test neither needs nor reads an editor installed on the Mac.
+ * Each stand-in writes a line to `calls` if it runs.
+ */
+function fakeLaunchers(...names: string[]) {
+	const binRoot = ideTemp("yen-ide-open-launchers-");
+	const calls = join(binRoot, "calls.txt");
+	for (const name of names)
+		writeExecutable(
+			join(binRoot, name),
+			`#!/bin/sh\nprintf '%s\\n' "${name} $*" >> '${calls}'\n`,
+		);
+	return { PATH: `${binRoot}:${process.env.PATH ?? ""}`, calls };
+}
+
 describe("IDE editor handoff", () => {
 	test("dry-run resolves repo-relative semantic targets through the code-family goto contract", () => {
 		const project = createProject("yen-ide-open-code-");
-		const res = runYen([
-			"ide",
-			"open",
-			"src/app.ts:12:3",
-			"--project",
-			project,
-			"--editor",
-			"code --reuse-window",
-			"--dry-run",
-			"--format",
-			"json",
-		]);
+		const launcher = fakeLaunchers("code");
+		const res = runYen(
+			[
+				"ide",
+				"open",
+				"src/app.ts:12:3",
+				"--project",
+				project,
+				"--editor",
+				"code --reuse-window",
+				"--dry-run",
+				"--format",
+				"json",
+			],
+			{ PATH: launcher.PATH },
+		);
 
 		expect(res.status).toBe(0);
+		expect(existsSync(launcher.calls)).toBe(false);
 		const payload = JSON.parse(`${res.stdout ?? ""}`.trim());
 		expect(payload.target.path).toBe(canonical(join(project, "src", "app.ts")));
 		expect(payload.target.location).toBe(
@@ -79,20 +106,25 @@ describe("IDE editor handoff", () => {
 
 	test("dry-run keeps micro session flags while adding a line-aware cursor target", () => {
 		const project = createProject("yen-ide-open-micro-");
-		const res = runYen([
-			"ide",
-			"open",
-			"src/app.ts:4:2",
-			"--project",
-			project,
-			"--editor",
-			"micro",
-			"--dry-run",
-			"--format",
-			"json",
-		]);
+		const launcher = fakeLaunchers("micro");
+		const res = runYen(
+			[
+				"ide",
+				"open",
+				"src/app.ts:4:2",
+				"--project",
+				project,
+				"--editor",
+				"micro",
+				"--dry-run",
+				"--format",
+				"json",
+			],
+			{ PATH: launcher.PATH },
+		);
 
 		expect(res.status).toBe(0);
+		expect(existsSync(launcher.calls)).toBe(false);
 		const payload = JSON.parse(`${res.stdout ?? ""}`.trim());
 		expect(payload.editor.family).toBe("micro");
 		expect(payload.editor.lineAware).toBe(true);

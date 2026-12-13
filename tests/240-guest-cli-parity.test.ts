@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
@@ -38,7 +46,9 @@ import {
 	differencesOf,
 	FIXTURE_FOLDER,
 	fixtureFolderFiles,
+	ICON_RECORD_READ,
 	normalizeStatePath,
+	STATIC_CAUSES,
 	type StaticEntry,
 	staticFindings,
 	staticTable,
@@ -656,7 +666,7 @@ describe("each fact the two apps are compared by is a difference of its own", ()
 	});
 });
 
-describe("the detect file can stay after a launch of either app", () => {
+describe("1.313 can leave the detect file after a launch, and the fixed candidate never does", () => {
 	const DETECT = "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env";
 	const RANDOM = "DARWIN/T/yen-ide-detect-<n>-1.<r>";
 	const LEFT = CLI_CAUSES.filter((c) => c.id === "detect-file-left");
@@ -675,35 +685,44 @@ describe("the detect file can stay after a launch of either app", () => {
 	const judge = (forward: CliRecord, reverse: CliRecord | null) =>
 		findings(forward, LEFT, [], reverse);
 	const forward = () => left("release", { release: [DETECT] });
-	const reversed = () => left("candidate", { candidate: [RANDOM] });
+	const reversed = () => left("candidate", { release: [DETECT] });
 	const UNNAMED = "launch:valid/outside: a difference with no named cause";
+	const leftByCandidate = (path: string) =>
+		`${path}: cause detect-file-left does not hold: launch valid: the candidate left its detect file`;
 
-	test("on the app that ran first, on the one that ran second, and on both", () => {
+	test("1.313's file, in either order and in one run alone", () => {
 		expect(judge(forward(), reversed())).toEqual([]);
+		expect(judge(forward(), record("candidate"))).toEqual([]);
+		expect(judge(record("release"), reversed())).toEqual([]);
+	});
+	test("the candidate's file in one launch of one run, alone or beside 1.313's", () => {
+		expect(
+			judge(forward(), left("candidate", { candidate: [RANDOM] })),
+		).toEqual([`${CLI_REVERSE}: ${UNNAMED}`, leftByCandidate(CLI_REVERSE)]);
 		expect(
 			judge(
-				left("release", { candidate: [RANDOM] }),
-				left("candidate", { release: [DETECT] }),
+				left("release", { release: [DETECT], candidate: [RANDOM] }),
+				reversed(),
 			),
-		).toEqual([]);
-		const both = { candidate: [RANDOM], release: [DETECT] };
-		expect(judge(left("release", both), left("candidate", both))).toEqual([]);
+		).toEqual([`${CLI_RECORD}: ${UNNAMED}`, leftByCandidate(CLI_RECORD)]);
 	});
-	test("but not when only one of the apps ever leaves it", () => {
-		expect(judge(forward(), record("candidate"))).toEqual([
-			"cause detect-file-left: no run shows it on the candidate",
-		]);
-		expect(judge(record("release"), reversed())).toEqual([
-			"cause detect-file-left: no run shows it on the release",
-		]);
-	});
-	test("the candidate under 1.313's file name, or 1.313 under the candidate's", () => {
+	test("the candidate under 1.313's file name, even where both lists are the same and nothing differs", () => {
 		expect(
-			judge(forward(), left("candidate", { candidate: [DETECT] })),
-		).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+			judge(
+				left("release", { release: [DETECT], candidate: [DETECT] }),
+				reversed(),
+			),
+		).toEqual([leftByCandidate(CLI_RECORD)]);
+	});
+	test("1.313 under the candidate's file name", () => {
 		expect(judge(left("release", { release: [RANDOM] }), reversed())).toContain(
 			`${CLI_RECORD}: ${UNNAMED}`,
 		);
+	});
+	test("no run in which 1.313 left it", () => {
+		expect(judge(record("release"), record("candidate"))).toEqual([
+			"cause detect-file-left explains no difference",
+		]);
 	});
 	test("a random name becomes general, and a run of X that nothing filled does not", () => {
 		for (const part of ["aB3dE6gH", "a1234567", "012345678901234"])
@@ -758,9 +777,10 @@ describe("the detect file can stay after a launch of either app", () => {
 				`${CLI_RECORD}: launch:valid/outside: the stated values are not the facts'`,
 			);
 		});
-	test("in no other field and outside no launch", () => {
-		const explains = (over: Partial<Difference>) =>
-			LEFT[0]?.explains(
+	test("1.313's file only, in no other field and outside no launch", () => {
+		const claims = (app: App, over: Partial<Difference>) =>
+			LEFT[0]?.claims?.(
+				{ app, item: DETECT },
 				{
 					subject: "launch:valid",
 					field: "outside",
@@ -771,9 +791,10 @@ describe("the detect file can stay after a launch of either app", () => {
 				},
 				"release",
 			);
-		expect(explains({})).toBe(true);
-		expect(explains({ field: "state_files_after" })).toBe(false);
-		expect(explains({ subject: "home-files" })).toBe(false);
+		expect(claims("release", {})).toBe(true);
+		expect(claims("candidate", { release: "", candidate: DETECT })).toBe(false);
+		expect(claims("release", { field: "state_files_after" })).toBe(false);
+		expect(claims("release", { subject: "home-files" })).toBe(false);
 	});
 });
 
@@ -834,6 +855,224 @@ describe("the first launch in a clone saves no window position", () => {
 	});
 });
 
+describe("the candidate stores the official icon's Dock tile record and 1.313 stores none", () => {
+	const ICON = CLI_CAUSES.filter((c) => c.id === "icon-record");
+	const ORDER = CLI_CAUSES.filter((c) => c.id === "first-launch-position");
+	const KEY = "CustomYENIcon2";
+	const NULL_READ = createHash("sha256").update(ICON_RECORD_READ).digest("hex");
+	type Prefs = StateSnapshot["pref_keys"];
+	/** Both apps ran the icon update in every launch (CustomYENIconBuild); the candidate also stored the record, and `edit` changes one launch. */
+	const icons = (
+		first: App,
+		causes: Cause[] = ICON,
+		edit?: (id: string, app: App, prefs: Prefs) => Prefs,
+	): CliRecord => {
+		const r = record(first);
+		for (const [id, by] of Object.entries(r.launches))
+			for (const app of APPS) {
+				const after = (by as Record<App, { after: StateSnapshot }>)[app].after;
+				const prefs: Prefs = [
+					...after.pref_keys,
+					{ key: "CustomYENIconBuild", value_sha256: D(11) },
+					...(app === "candidate"
+						? [{ key: KEY, value_sha256: NULL_READ }]
+						: []),
+				];
+				after.pref_keys = edit ? edit(id, app, prefs) : prefs;
+			}
+		r.differences = differencesOf(r, () => null, causes);
+		return r;
+	};
+	const judge = (f: CliRecord, r: CliRecord, causes: Cause[] = ICON) =>
+		findings(f, causes, [], r);
+	const refutedIcon = (why: string) =>
+		`${CLI_RECORD}: cause icon-record does not hold: launch valid: ${why}`;
+
+	test("the expected value is what defaults read prints for the JSON of a nil AppIcon, the 4 bytes null", () => {
+		// Every fixture leaves macos-icon at official, for which AppIcon(config:) is nil.
+		expect(ICON_RECORD_READ).toBe(
+			`{length = 4, bytes = 0x${Buffer.from("null").toString("hex")}}\n`,
+		);
+		expect(NULL_READ.slice(0, 12)).toBe("859c3438fc75");
+	});
+	test("in every launch of both runs", () => {
+		expect(judge(icons("release"), icons("candidate"))).toEqual([]);
+	});
+	test("1.313 storing the record, with the same value or another", () => {
+		const both = (value: string) =>
+			icons("release", ICON, (id, app, prefs) =>
+				id === "valid" && app === "release"
+					? [...prefs, { key: KEY, value_sha256: value }]
+					: prefs,
+			);
+		expect(judge(both(NULL_READ), icons("candidate"))).toEqual([
+			refutedIcon("1.313 stored CustomYENIcon2"),
+		]);
+		expect(judge(both(D(12)), icons("candidate"))).toEqual([
+			`${CLI_RECORD}: launch:valid/pref_values_after: a difference with no named cause`,
+			refutedIcon("1.313 stored CustomYENIcon2"),
+		]);
+	});
+	test("a candidate launch that ran the icon update and stored no record", () => {
+		const r = icons("release", ICON, (id, app, prefs) =>
+			id === "valid" && app === "candidate"
+				? prefs.filter((p) => p.key !== KEY)
+				: prefs,
+		);
+		expect(judge(r, icons("candidate"))).toEqual([
+			refutedIcon(
+				"the candidate ran its icon update and stored no CustomYENIcon2",
+			),
+		]);
+	});
+	test("another value on the candidate", () => {
+		const r = icons("release", ICON, (id, app, prefs) =>
+			id === "valid" && app === "candidate"
+				? prefs.map((p) => (p.key === KEY ? { ...p, value_sha256: D(12) } : p))
+				: prefs,
+		);
+		expect(judge(r, icons("candidate"))).toEqual([
+			`${CLI_RECORD}: launch:valid/pref_values_after: a difference with no named cause`,
+			refutedIcon("the candidate stored another CustomYENIcon2"),
+		]);
+	});
+	test("a fixture config that sets macos-icon", () => {
+		const fixture = CONFIG_FIXTURES.find((f) => f.id === "valid");
+		const file = fixture?.files[0];
+		if (!file?.text) throw new Error("no valid fixture text");
+		const text = file.text;
+		file.text = `${text}macos-icon = glass\n`;
+		try {
+			expect(ICON[0]?.refuted?.(icons("release"))).toEqual([
+				"fixture valid sets macos-icon",
+			]);
+		} finally {
+			file.text = text;
+		}
+	});
+	test("a first launch whose difference holds the icon record and the window position: each item has its one cause", () => {
+		const both = [...ORDER, ...ICON];
+		/** The first launch of the app that ran first saved no position. */
+		const run = (first: App, causes: Cause[]) =>
+			icons(first, causes, (id, app, prefs) =>
+				id === "none" && app !== first
+					? [...prefs, { key: "NSWindowLastPosition", value_sha256: D(4) }]
+					: prefs,
+			);
+		expect(judge(run("release", both), run("candidate", both), both)).toEqual(
+			[],
+		);
+		const unnamed = (path: string) =>
+			`${path}: launch:none/pref_keys_after: a difference with no named cause`;
+		// The icon cause alone leaves the position, and the position cause alone leaves the icon.
+		expect(judge(run("release", ICON), run("candidate", ICON))).toContain(
+			unnamed(CLI_RECORD),
+		);
+		expect(
+			judge(run("release", ORDER), run("candidate", ORDER), ORDER),
+		).toContain(unnamed(CLI_RECORD));
+		// An item two causes claim has no one cause.
+		const twice = [...both, { ...(ICON[0] as Cause), id: "icon-record-again" }];
+		expect(
+			judge(run("release", twice), run("candidate", twice), twice),
+		).toContain(unnamed(CLI_RECORD));
+		// A third item that neither cause claims stays a finding.
+		const extra = (first: App) =>
+			icons(first, both, (id, app, prefs) =>
+				id === "none" && app !== first
+					? [
+							...prefs,
+							{ key: "NSWindowLastPosition", value_sha256: D(4) },
+							{ key: "Other", value_sha256: D(5) },
+						]
+					: prefs,
+			);
+		expect(judge(extra("release"), run("candidate", both), both)).toContain(
+			unnamed(CLI_RECORD),
+		);
+	});
+	test("the record on the candidate side only, in a launch's preference keys and values only", () => {
+		const claims = (app: App, field: string, item: string, release = "") =>
+			ICON[0]?.claims?.(
+				{ app, item },
+				{ subject: "launch:valid", field, release, candidate: "", cause: null },
+				"release",
+			);
+		const value = `${KEY}=${NULL_READ.slice(0, 12)}`;
+		expect(claims("candidate", "pref_keys_after", KEY)).toBe(true);
+		expect(claims("candidate", "pref_values_after", value)).toBe(true);
+		expect(claims("release", "pref_keys_after", KEY)).toBe(false);
+		expect(
+			claims("candidate", "pref_values_after", `${KEY}=${D(12).slice(0, 12)}`),
+		).toBe(false);
+		expect(claims("candidate", "pref_keys_after", KEY, KEY)).toBe(false);
+		expect(claims("candidate", "state_files_after", KEY)).toBe(false);
+	});
+});
+
+describe("1.313's command home kept the crash reporter's session file in the run that put the candidate first", () => {
+	const SENTRY = CLI_CAUSES.filter((c) => c.id === "crash-reporter-run-left");
+	const LOCK = ".cache/yen/sentry/<uuid>.run.lock";
+	const SESSION = ".cache/yen/sentry/<uuid>.run/session.json";
+	const homes = (first: App, files: Record<App, string[]>): CliRecord => {
+		const r = record(first);
+		r.home_files = files;
+		r.differences = differencesOf(r, () => null, SENTRY);
+		return r;
+	};
+	const judge = (f: CliRecord, r: CliRecord) => findings(f, SENTRY, [], r);
+	const lock = [LOCK];
+	const kept = [LOCK, SESSION];
+	const UNNAMED = "home-files/paths: a difference with no named cause";
+
+	test("on 1.313 in the reverse run", () => {
+		expect(
+			judge(
+				homes("release", { release: lock, candidate: lock }),
+				homes("candidate", { release: kept, candidate: lock }),
+			),
+		).toEqual([]);
+	});
+	test("on the candidate it is a finding", () => {
+		expect(
+			judge(
+				homes("release", { release: lock, candidate: lock }),
+				homes("candidate", { release: lock, candidate: kept }),
+			),
+		).toEqual([
+			`${CLI_REVERSE}: ${UNNAMED}`,
+			"cause crash-reporter-run-left explains no difference",
+		]);
+	});
+	test("not in the run that put 1.313 first", () => {
+		expect(
+			judge(
+				homes("release", { release: kept, candidate: lock }),
+				homes("candidate", { release: kept, candidate: lock }),
+			),
+		).toEqual([`${CLI_RECORD}: ${UNNAMED}`]);
+	});
+	test("not without its run's lock, and no other file of the run", () => {
+		for (const release of [
+			[SESSION],
+			[LOCK, ".cache/yen/sentry/<uuid>.run/other.json"],
+		])
+			expect(
+				judge(
+					homes("release", { release: lock, candidate: lock }),
+					homes("candidate", { release, candidate: lock }),
+				),
+			).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+		// The session file alone, where no command home kept a lock.
+		expect(
+			judge(
+				homes("release", { release: [], candidate: [] }),
+				homes("candidate", { release: [SESSION], candidate: [] }),
+			),
+		).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+	});
+});
+
 describe("the engine themes are the cause of exactly the facts they change", () => {
 	const names = bundledThemeNames(ROOT);
 	const digest = (text: string) =>
@@ -855,7 +1094,9 @@ describe("the engine themes are the cause of exactly the facts they change", () 
 			cause: null,
 			...lines,
 		};
-		return CLI_CAUSES.filter((c) => c.explains(d, "release")).map((c) => c.id);
+		return CLI_CAUSES.filter((c) => c.explains?.(d, "release")).map(
+			(c) => c.id,
+		);
 	};
 
 	test("1.313 lists its 20 themes, by the digests its committed run gave", () => {
@@ -1166,6 +1407,66 @@ describe("the static part judges every box file once", () => {
 	test("a static cause that names no difference", () => {
 		expect(staticFindings([entry({})])).toContain(
 			"static cause ide-detect-fix names no difference",
+		);
+	});
+	test("a static cause that names a path that does not differ, or that another cause names", () => {
+		const A = "Contents/Resources/lib/ide/a.sh";
+		const B = "Contents/Resources/lib/ide/b.sh";
+		const entries = [
+			entry({ path: A }),
+			entry({ path: B, result: "differs", cause: "x" }),
+		];
+		expect(staticFindings(entries, [{ id: "x", paths: [A, B] }])).toEqual([
+			`static cause x names ${A}, which is no unjudged difference`,
+		]);
+		expect(
+			staticFindings(entries, [
+				{ id: "x", paths: [B] },
+				{ id: "y", paths: [B] },
+			]),
+		).toEqual([
+			"static cause y names no difference",
+			`static ${B}: named by more than one cause`,
+		]);
+	});
+	test("the committed manifests: each CLI file that differs has its one cause, whose fact names a test that exists", () => {
+		const differing = staticTable(ROOT)
+			.filter((e) => e.group === "cli" && e.result !== "equal")
+			.map((e) => [e.path.replace("Contents/Resources/", ""), e.cause]);
+		expect(differing).toEqual([
+			["commands/core/web", "web-verify-copy"],
+			["lib/ide/common.sh", "ide-detect-fix"],
+			["lib/ide/debug-targets.sh", "debug-start-pid"],
+			["lib/ide/debugger.sh", "debug-start-pid"],
+			["lib/ide/lsp.sh", "lsp-init-timeout"],
+			["lib/ide/quality.sh", "changed-files-scope"],
+			["lib/ide/verify-test.sh", "missing-python-named"],
+			["lib/ide/workspace-identity.sh", "ide-detect-fix"],
+		]);
+		for (const c of STATIC_CAUSES)
+			for (const t of c.fact.match(/tests\/[\w.-]+\.test\.ts/g) ?? [])
+				expect([c.id, t, existsSync(join(ROOT, t))]).toEqual([c.id, t, true]);
+		for (const c of STATIC_CAUSES.filter((x) => x.id !== "ide-detect-fix"))
+			expect([c.id, /tests\/[\w.-]+\.test\.ts/.test(c.fact)]).toEqual([
+				c.id,
+				true,
+			]);
+	});
+	test("debug_state_set_pid, which the debug-start-pid cause says nothing calls, has no caller in yen-cli", () => {
+		const r = spawnSync(
+			"grep",
+			["-rn", "debug_state_set_pid", join(ROOT, "yen-cli")],
+			{
+				encoding: "utf8",
+			},
+		);
+		expect(r.status).toBe(0);
+		const lines = r.stdout.split("\n").filter(Boolean);
+		expect(lines.map((l) => l.replace(`${ROOT}/`, "").split(":")[0])).toEqual([
+			"yen-cli/lib/ide/debug-targets.sh",
+		]);
+		expect(lines.every((l) => l.includes("debug_state_set_pid() {"))).toBe(
+			true,
 		);
 	});
 	test("no box file at all", () => {

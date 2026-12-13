@@ -292,7 +292,7 @@ export function launchSessionsScript(
 	folder: string | null,
 	env: Record<string, string> = {},
 ): string {
-	need(Number.isInteger(index) && index >= 1 && index <= 9, "launch index");
+	need(Number.isInteger(index) && index >= 1 && index <= 99, "launch index");
 	if (folder !== null) need(LABEL.test(folder), "folder");
 	const flags = Object.entries(env).map(([k, v]) => {
 		need(/^[A-Z_]+$/.test(k) && /^[A-Za-z0-9._-]+$/.test(v), "variable");

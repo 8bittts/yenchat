@@ -379,6 +379,7 @@
 		"quit.kept": "same shell",
 		"saved.never": "changed",
 		"saved.restored": "as saved",
+		"saved.seen": "-(me pane) -(tab) au-tab*(window)",
 		"saved.windows": "-(me pane) -(tab) au-tab*(window)",
 		"undo.answer.again": "true",
 		"undo.answer.idle": "true",

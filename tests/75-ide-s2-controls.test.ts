@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
 	createIdeTemp,
@@ -988,7 +994,18 @@ describe("IDE S2 controls", () => {
 		() => {
 			const stateDir = ideTemp("yen-ide-smoke-state-");
 			const project = createIdeSmokeProject("yen-ide-smoke-project-");
-			const env = { YEN_IDE_STATE_DIR: stateDir };
+			// A stand-in `code` on a PATH the test builds, so the open case neither needs nor reads an editor on the Mac.
+			const binRoot = ideTemp("yen-ide-smoke-launchers-");
+			const calls = join(binRoot, "calls.txt");
+			writeFileSync(
+				join(binRoot, "code"),
+				`#!/bin/sh\nprintf '%s\\n' "code $*" >> '${calls}'\n`,
+			);
+			chmodSync(join(binRoot, "code"), 0o755);
+			const env = {
+				YEN_IDE_STATE_DIR: stateDir,
+				PATH: `${binRoot}:${process.env.PATH ?? ""}`,
+			};
 			const smokeCases = [
 				{
 					args: ["ide", "--help"],
@@ -1088,6 +1105,8 @@ describe("IDE S2 controls", () => {
 				expect(res.status).toBe(smokeCase.expectedStatus);
 				expect(output).toContain(smokeCase.expectedText);
 			}
+			// The open case is a dry run: it names the launcher and starts nothing.
+			expect(existsSync(calls)).toBe(false);
 		},
 		// Eleven separate CLI smoke invocations take ~14s on the supported macOS
 		// runner; keep a bounded budget while avoiding load-sensitive false failures.

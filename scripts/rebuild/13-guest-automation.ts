@@ -14,7 +14,7 @@
 //   bun scripts/rebuild/13-guest-automation.ts --run <name> --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> [--tar <signed copy>] [--baseline yen-ref-base] [--repeat <n>]
 //     A shell run writes `<name>-<n>.json` for its repeat n (1 to 3, default 1).
-//     The `au-holders` runs take the same arguments and write only to the scratch dir.
+//     The `au-holders`, `au-restarts`, `au-rearm` and `au-layout` runs take the same arguments and write only to the scratch dir.
 //   bun scripts/rebuild/13-guest-automation.ts           # write the values and rows
 //   bun scripts/rebuild/13-guest-automation.ts --check   # judge the committed records offline
 
@@ -54,6 +54,7 @@ import {
 	autoRows,
 	checkAuto,
 	factsOf,
+	keptBy,
 	readAuto,
 	recorded,
 	refreshed,
@@ -71,7 +72,21 @@ import {
 	TRACES,
 } from "./lib/guest-holders";
 import { graphsOf, holdings, windowsSeen } from "./lib/guest-holders-read";
+import { LAYOUT_RUNS, LAYOUT_STEPS, layoutDigest } from "./lib/guest-layout";
 import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
+import {
+	DIAGNOSTIC_RESTARTS,
+	NOHOOK_RUNS,
+	NOHOOK_STEPS,
+	nohookDigest,
+	REARM_RUNS,
+	REARM_STEPS,
+	RESTART_RUNS,
+	RESTART_STEPS,
+	rearmDigest,
+	restartsDigest,
+	ZLOGS,
+} from "./lib/guest-restarts";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import {
 	type AppKind,
@@ -291,6 +306,120 @@ function runHolders(name: string, forbid: string[]): void {
 	if (result.stopped) process.exitCode = 1;
 }
 
+/**
+ * Why a session ends after a restart: more restarts than a judged run, with the
+ * zmx logs after each. Everything stays in scratch: the logs hold working
+ * directories and environment values, and this run is no part of the judged set.
+ */
+function runRestarts(name: string, forbid: string[]): void {
+	const rearm = name in REARM_RUNS;
+	const nohook = name in NOHOOK_RUNS;
+	const app = (REARM_RUNS[name] ??
+		NOHOOK_RUNS[name] ??
+		RESTART_RUNS[name]) as AppKind;
+	const list = rearm ? REARM_STEPS : nohook ? NOHOOK_STEPS : RESTART_STEPS;
+	const { result, after, steps, scratch, apps, hostBefore, waited } = inClone(
+		name,
+		app,
+		(ctx, built, pins) => {
+			const r = guestPart(ctx, app, list, built, pins);
+			const read = r.seen["au-restarts-read"];
+			if (read) pull(ctx, ZLOGS, read.zlogs_sha256);
+			return r;
+		},
+	);
+	const kept = DIAGNOSTIC_RESTARTS.map((_, i) => keptBy(result.seen, i + 1));
+	const text = canonicalJson({
+		id: name,
+		kind: rearm ? "guest-rearm" : nohook ? "guest-nohook" : "guest-restarts",
+		evidence: "executed",
+		steps_sha256: rearm
+			? rearmDigest()
+			: nohook
+				? nohookDigest()
+				: restartsDigest(),
+		apps,
+		cleanup: after,
+		host_before: hostBefore,
+		idle_wait_seconds: waited,
+		steps: steps.map((s) => `${s.name} ${s.seconds}`),
+		kept,
+		seen: result.seen,
+	});
+	writePrivate(text, scratch, [...forbid, ...result.names], () =>
+		writeFileSync(join(scratch, `${name}.json`), text),
+	);
+	const ends = DIAGNOSTIC_RESTARTS.map(
+		(_, i) => result.seen[`au-end-${i + 2}`]?.ended_by ?? "none",
+	);
+	console.log(
+		`RAN|guest-restarts|run=${name} restarts=${kept.length} kept=${kept.join(",")} of=4 ends=${ends.join(",")} deleted=${after.deleted}`,
+	);
+}
+
+/** The windows of one look as `[name*](labels) ...`, one window per `+`; a pane the run did not open is `other`. */
+function layoutOf(
+	kv: Record<string, string>,
+	key: string,
+	ids: Map<string, string>,
+): string {
+	const rows = Object.entries(kv)
+		.filter(([k]) => k.startsWith(`${key}_`) && k !== `${key}_count`)
+		.sort(([a], [b]) => Number(a.split("_")[1]) - Number(b.split("_")[1]))
+		.map(([, v]) => v.split("|"));
+	const windows = new Map<string, string[]>();
+	for (const [w = "", , name = "", selected = "", panes = ""] of rows) {
+		const labels = panes
+			.trim()
+			.split(" ")
+			.map((x) => ids.get(x) ?? "other")
+			.join(" ");
+		const tab = `${name || "-"}${selected === "true" ? "*" : ""}(${labels})`;
+		windows.set(w, [...(windows.get(w) ?? []), tab]);
+	}
+	return [...windows.values()].map((t) => t.join(" ")).join(" + ");
+}
+
+/** Which tab a restored window selects, after a layout made with new window and new tab and no undo. Scratch only. */
+function runLayout(name: string, forbid: string[]): void {
+	const app = LAYOUT_RUNS[name] as AppKind;
+	const { result, after, steps, scratch, apps, hostBefore, waited } = inClone(
+		name,
+		app,
+		(ctx, built, pins) => guestPart(ctx, app, LAYOUT_STEPS, built, pins),
+	);
+	const made = result.seen["au-result-layout"] ?? {};
+	const ids = new Map(
+		Object.entries(made)
+			.filter(([k]) => k.startsWith("id_"))
+			.map(([k, v]) => [v, k.slice(3)]),
+	);
+	const saved = layoutOf(made, "saved", ids);
+	const restored = layoutOf(result.seen["au-result-lprobe"] ?? {}, "seen", ids);
+	const text = canonicalJson({
+		id: name,
+		kind: "guest-layout",
+		evidence: "executed",
+		steps_sha256: layoutDigest(),
+		apps,
+		cleanup: after,
+		host_before: hostBefore,
+		idle_wait_seconds: waited,
+		steps: steps.map((s) => `${s.name} ${s.seconds}`),
+		saved,
+		restored,
+		seen: result.seen,
+	});
+	writePrivate(text, scratch, [...forbid, ...result.names], () =>
+		writeFileSync(join(scratch, `${name}.json`), text),
+	);
+	console.log(`SAVED ${saved}`);
+	console.log(`RESTORED ${restored}`);
+	console.log(
+		`RAN|guest-layout|run=${name} quit=${made.app_after_quit ?? "none"} end=${result.seen["au-end-2"]?.ended_by ?? "none"} deleted=${after.deleted}`,
+	);
+}
+
 function runAuto(name: string, forbid: string[]): void {
 	const run = AUTO_RUNS[name] as (typeof AUTO_RUNS)[string];
 	const file = recordName(name, Number(argValue("--repeat") ?? "1"));
@@ -356,10 +485,13 @@ function main(): void {
 	if (forbid.length === 0)
 		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
 	if (name in HOLDER_RUNS) runHolders(name, forbid);
+	else if (name in RESTART_RUNS || name in REARM_RUNS || name in NOHOOK_RUNS)
+		runRestarts(name, forbid);
+	else if (name in LAYOUT_RUNS) runLayout(name, forbid);
 	else if (name in AUTO_RUNS) runAuto(name, forbid);
 	else
 		throw new Error(
-			`--run must be one of ${[...Object.keys(AUTO_RUNS), ...Object.keys(HOLDER_RUNS)].join(", ")}`,
+			`--run must be one of ${[...Object.keys(AUTO_RUNS), ...Object.keys(HOLDER_RUNS), ...Object.keys(RESTART_RUNS), ...Object.keys(REARM_RUNS), ...Object.keys(NOHOOK_RUNS), ...Object.keys(LAYOUT_RUNS)].join(", ")}`,
 		);
 }
 

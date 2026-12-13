@@ -291,7 +291,7 @@ function cycleValues(seen: Seen): Values {
 }
 
 /** How many shells one restart kept: the same process with the same nonce, its daemon alive, and a client below the new app. */
-function keptBy(seen: Seen, i: number): number {
+export function keptBy(seen: Seen, i: number): number {
 	const panes = KEPT.map((l) =>
 		paneRecord(l, new Map(Object.entries(seen[`se-open-${l}`] ?? {}))),
 	);
@@ -432,6 +432,7 @@ function undoValues(seen: Seen): Values {
 			...new Set(inTime.map((n) => fate(get(`before_${n}`), get(`quit_${n}`)))),
 		].join(", "),
 		"saved.windows": saved,
+		"saved.seen": tree("au-result-probe", "seen", kept, true),
 	};
 	for (const n of [...inTime, "late"] as const)
 		out[`undo.${n}`] =
@@ -663,7 +664,20 @@ export interface Cause {
 	fails: { run: string; value: string; got: string }[];
 	/** `release` and `candidate` are the two values; `*` stands for a text digest. */
 	differs: { value: string; release: string; candidate: string }[];
+	/** Values that each record of a run must show for the cause to hold, such as what a fix must keep. */
+	requires?: { run: string; value: string; want: string }[];
 }
+
+/** A count that holds one terminal, or two, more than its five panes use. */
+const KEPT_SIX = "app yes, terminals 6, zmx 10, login 5, sockets 5";
+const KEPT_SEVEN = "app yes, terminals 7, zmx 10, login 5, sockets 5";
+
+/** 1.313's two script layouts after the undo, which the fix of BDF-app.undone-window-joins-tabs changes. */
+const JOINED_UNDONE = "-(me quit late pane) -(tab) -(window)";
+const JOINED_SAVED = "-(me pane) -(tab) au-tab*(window)";
+const SEPARATE_SAVED = "-(me pane) -*(tab) + au-tab*(window)";
+/** The candidate's two windows as both apps restore the window of the pane that quit: its first tab selected. */
+const FIRST_TAB_SEEN = "-*(me pane) -(tab) + au-tab*(window)";
 
 export const CAUSES: Cause[] = [
 	{
@@ -683,45 +697,94 @@ export const CAUSES: Cause[] = [
 	},
 	{
 		id: "undone-window-joins-tabs",
-		text: "Undoing a closed window brings the same shells back as a tab of another window, without its custom tab name (BDF-app.undone-window-joins-tabs). Both apps have the same source.",
-		fails: ["au-script-release", "au-script-candidate"].map((run) => ({
-			run,
-			value: "undo.layout",
-			got: "-(me quit late pane) -(tab) -(window)",
-		})),
-		differs: [],
+		text: "In 1.313 undoing a closed window brings the same shells back as a tab of another window, without its custom tab name, so the saved layout holds one window of three tabs (BDF-app.undone-window-joins-tabs). The candidate has the fix: the undone window comes back as a window of its own with its name, as opened, and the saved layout holds two windows. A candidate run with 1.313's layout is a finding.",
+		fails: [
+			{ run: "au-script-release", value: "undo.layout", got: JOINED_UNDONE },
+		],
+		differs: [
+			{ value: "undo.layout", release: JOINED_UNDONE, candidate: "as opened" },
+			{
+				value: "saved.windows",
+				release: JOINED_SAVED,
+				candidate: SEPARATE_SAVED,
+			},
+		],
 	},
 	{
 		id: "undo-answers-with-none-due",
-		text: "After a window or tab closes within the undo time of its opening, undo answers true for good and undoes nothing (BDF-app.undo-answers-with-none-due). The event script closes one so. Both apps have the same source.",
-		fails: ["au-script-release", "au-script-candidate"].map((run) => ({
-			run,
-			value: "undo.answer.late",
-			got: "true",
+		text: "In 1.313, after a window or tab closes within the undo time of its opening, undo answers true for good and undoes nothing (BDF-app.undo-answers-with-none-due); the event script closes one so, and the late, repeated and idle undo answer true. The candidate has the fix: those three answer false, and the undo of a pane, a tab and a window still answers true and brings the same shell back. A candidate run that answers true with none due is a finding.",
+		fails: [
+			{ run: "au-script-release", value: "undo.answer.late", got: "true" },
+		],
+		differs: ["late", "again", "idle"].map((n) => ({
+			value: `undo.answer.${n}`,
+			release: "true",
+			candidate: "false",
 		})),
-		differs: [],
+		requires: ["pane", "tab", "window"].map((n) => ({
+			run: "au-script-candidate",
+			value: `undo.answer.${n}`,
+			want: "true",
+		})),
 	},
 	{
 		id: "kept-latest-pane",
-		text: "In two of three shell runs of each app the app keeps the terminal of the pane that the remote case ended, held by the app alone with nothing on its other end, until it opens the next pane; in the same runs it answers that open late and does not end within 30 s of the quit request after the cycles (BDF-app.kept-latest-pane).",
+		text: "In every shell run of the candidate and two of three of 1.313 the app keeps the terminal of the pane that the remote case ended, held by the app alone with nothing on its other end, until it opens more panes; in the same runs it does not end within 30 s of the quit request after the cycles (BDF-app.kept-latest-pane, whose rule proof judges both over the shell records). With three runs of each app the two counts are not told apart.",
 		fails: ["au-shell-release", "au-shell-candidate"].flatMap((run) => [
-			{
-				run,
-				value: "cycles.before",
-				got: "app yes, terminals 6, zmx 10, login 5, sockets 5",
-			},
+			{ run, value: "cycles.before", got: KEPT_SIX },
 			{ run, value: "end.au-end-2", got: "quit-timeout" },
 		]),
-		differs: [],
+		differs: [
+			{
+				value: "cycles.before",
+				release: `${KEPT_SIX} or one of each per pane`,
+				candidate: KEPT_SIX,
+			},
+		],
+	},
+	{
+		id: "release-kept-after-cycles",
+		text: "In one shell run of 1.313 the count after the cycles held two terminals more than its panes use: those of the last cycle pane and of the pane opened after the cycles, both closed, each held by the app alone and used by none, in all of the count's looks. The reason is not known; it has the shape of BDF-app.kept-latest-pane, which is not proven. No candidate run showed it, and a candidate run that does is a finding.",
+		fails: [
+			{ run: "au-shell-release", value: "cycles.after", got: KEPT_SEVEN },
+		],
+		differs: [
+			{
+				value: "cycles.after",
+				release: `${KEPT_SEVEN} or one of each per pane`,
+				candidate: "one of each per pane",
+			},
+		],
+	},
+	{
+		id: "launch-window-first-tab",
+		text: "Both apps bring a window back with its first tab selected when it is the window of the pane that sent the AppleScript and the quit, and keep the selected tab of a window that AppleScript's new window made. The au-layout probes, one run of each app in the guest with no undo, made two windows of two tabs with new window and new tab, each with its second tab selected; both apps saved -(l-w1) -*(l-t1) + -(layout) -*(l-ta) and restored -(l-w1) -*(l-t1) + -*(layout) -(l-ta). The candidate's saved layout here, two windows after the fixed undo, is one that 1.313's undo cannot make, because it joins the undone window to the pane's window as a tab. So the candidate's changed restore stands only with that saved layout, and 1.313's own restore is as saved.",
+		fails: [
+			{ run: "au-script-candidate", value: "saved.restored", got: "changed" },
+		],
+		differs: [
+			{ value: "saved.restored", release: "as saved", candidate: "changed" },
+			{ value: "saved.seen", release: JOINED_SAVED, candidate: FIRST_TAB_SEEN },
+		],
+		requires: [
+			{
+				run: "au-script-candidate",
+				value: "saved.windows",
+				want: SEPARATE_SAVED,
+			},
+			{
+				run: "au-script-candidate",
+				value: "saved.seen",
+				want: FIRST_TAB_SEEN,
+			},
+		],
 	},
 	{
 		id: "quit-request-without-applescript",
-		text: "With macos-applescript = false the app refuses the quit request that macOS sends as an Apple event, so the run ends it by SIGKILL (BDF-app.quit-request-without-applescript). Both apps have the same source.",
-		fails: ["au-script-release", "au-script-candidate"].map((run) => ({
-			run,
-			value: "end.au-end-4",
-			got: "quit-timeout",
-		})),
+		text: "With macos-applescript = false 1.313 refuses the quit request that macOS sends as an Apple event, so the run ends it by SIGKILL (BDF-app.quit-request-without-applescript). The candidate has the fix and quits; a candidate run that does not quit on that request is a finding.",
+		fails: [
+			{ run: "au-script-release", value: "end.au-end-4", got: "quit-timeout" },
+		],
 		differs: [],
 	},
 ];
@@ -761,6 +824,25 @@ class CauseTable {
 				e.value === value &&
 				is(e.release, release) &&
 				is(e.candidate, candidate),
+		);
+	}
+
+	/** A value that a cause requires and a record of its run does not show. */
+	required(records: { name: string; record: AutoRecord }[]): string[] {
+		return this.causes.flatMap((c) =>
+			(c.requires ?? []).flatMap((q) => {
+				const of = records.filter((x) => x.record.id === q.run);
+				if (of.length === 0)
+					return [`cause ${c.id} does not hold: no record of ${q.run}`];
+				return of.flatMap(({ name, record }) => {
+					const got = record.values?.[q.value] ?? "absent";
+					return got === q.want
+						? []
+						: [
+								`cause ${c.id} does not hold: ${name} shows ${q.value} ${got}, not ${q.want}`,
+							];
+				});
+			}),
 		);
 	}
 
@@ -1059,8 +1141,15 @@ export function autoFindings(
 				(x) => `${file.path}: ${x}`,
 			),
 		);
+	const records = files
+		.filter(declared)
+		.map((file) => ({ name: nameOf(file), record: parse(file) }));
 	out.push(
-		...pairFindings(files.filter(declared).map(parse), table),
+		...pairFindings(
+			records.map((x) => x.record),
+			table,
+		),
+		...table.required(records),
 		...table.unused(),
 	);
 	if (rows !== autoRows(files, causes)) out.push(`${AUTO_ROWS} is stale`);

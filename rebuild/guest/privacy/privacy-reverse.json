@@ -1,14 +1,14 @@
 {
 	"apps": {
 		"candidate": {
-			"archive_sha256": "e1b455ec444666c470688237014261c9525c2818e6f851bf273c0013d7e62abd",
+			"archive_sha256": "b32bbf412edc26bcf3f0cc202c156901c910465f2c40ad02e2fa408d095a9b34",
 			"codesign": "verified",
-			"commit": "ec610d439f51e14eac02fd675bfb0880097bfbc6",
-			"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
+			"executable_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 			"gatekeeper": "accepted",
-			"manifest_sha256": "5d919ec5cc4ee5c7c32bd739a58163c0d5d0b80817ade623624e04018817d3ca",
+			"manifest_sha256": "b190f3531a748af079bac3509dbd20fc8dd2542bbddec7f759282d6b84a6e047",
 			"signature": "other",
-			"tar_sha256": "2c3f208d3b24fe84d71259feebb7c4ed245e1e2aaaf458f28a38aa66a7e47671"
+			"tar_sha256": "2ab6bcf5e7b4a591a480a93ac2701ba49d53775120c7ef9bf88ab048ab8b3eca"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -33,8 +33,8 @@
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 76,
-			"memory_free_percent": 60,
+			"disk_free_gib": 72,
+			"memory_free_percent": 62,
 			"pressure_level": 1
 		},
 		"stop_seconds": 9
@@ -117,72 +117,11 @@
 		"cycle-01": {
 			"candidate": {
 				"alive_at_end": true,
-				"alive_seconds": 17,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 2000000,
-					"points": 32
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 2,
-				"remotes": [],
-				"rss_kib": 176272,
-				"samples": 3,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
 				"alive_seconds": 8,
 				"crash_new": 0,
 				"end": "term",
 				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -190,16 +129,22 @@
 				"left_after_end": 0,
 				"listeners": [],
 				"load": {
-					"age_seconds": 0.2,
-					"lines": 788600,
-					"points": 14
+					"age_seconds": 0,
+					"lines": 931000,
+					"points": 16
 				},
 				"own_before": 0,
 				"pid_found": true,
 				"processes": [
 					{
 						"at_end": 0,
-						"name": "(bash)",
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(rm)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -240,9 +185,88 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 1.7,
+				"prompt_seconds": 1,
 				"remotes": [],
-				"rss_kib": 185472,
+				"rss_kib": 179216,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.1,
+					"lines": 1156000,
+					"points": 17
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 203136,
 				"samples": 8,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env"
@@ -257,161 +281,7 @@
 				"crash_new": 0,
 				"end": "kill",
 				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 681000,
-					"points": 14
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 0,
-						"name": "sw_vers",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.8,
-				"remotes": [],
-				"rss_kib": 176816,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 917400,
-					"points": 14
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sw_vers)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.4,
-				"remotes": [],
-				"rss_kib": 182752,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-03": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -420,1294 +290,7 @@
 				"listeners": [],
 				"load": {
 					"age_seconds": 0.3,
-					"lines": 707800,
-					"points": 14
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(zsh)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.6,
-				"remotes": [],
-				"rss_kib": 179200,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0,
-					"lines": 828000,
-					"points": 14
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(head)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sw_vers)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.9,
-				"remotes": [],
-				"rss_kib": 172656,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-04": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 869200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.7,
-				"remotes": [],
-				"rss_kib": 176496,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0,
-					"lines": 791400,
-					"points": 14
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(awk)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.9,
-				"remotes": [],
-				"rss_kib": 181632,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-05": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 708000,
-					"points": 13
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(head)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(zsh)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 2,
-				"remotes": [],
-				"rss_kib": 173072,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 1027600,
-					"points": 15
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 0,
-						"name": "sw_vers",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.1,
-				"remotes": [],
-				"rss_kib": 183856,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-06": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 851400,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "awk",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 172976,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.2,
-					"lines": 1074000,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.8,
-				"remotes": [],
-				"rss_kib": 190944,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-07": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0,
-					"lines": 961200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1,
-				"remotes": [],
-				"rss_kib": 174704,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 1047800,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(sw_vers)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 185360,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-08": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.2,
-					"lines": 985400,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1,
-				"remotes": [],
-				"rss_kib": 183696,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 1143600,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 183664,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-09": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0,
-					"lines": 878600,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.2,
-				"remotes": [],
-				"rss_kib": 180448,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 1163600,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 193488,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-10": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 795400,
-					"points": 15
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(locale)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(stat)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 0,
-						"name": "sed",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1.1,
-				"remotes": [],
-				"rss_kib": 184736,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 1172200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(dirname)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 185808,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-11": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 869200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(sw_vers)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.7,
-				"remotes": [],
-				"rss_kib": 186064,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 1154000,
+					"lines": 1087200,
 					"points": 16
 				},
 				"own_before": 0,
@@ -1752,16 +335,14 @@
 					"DARWIN/T/yen-detect-<n>.env"
 				],
 				"unix": []
-			}
-		},
-		"cycle-12": {
-			"candidate": {
+			},
+			"release": {
 				"alive_at_end": true,
 				"alive_seconds": 8,
 				"crash_new": 0,
 				"end": "kill",
 				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -1769,13 +350,19 @@
 				"left_after_end": 0,
 				"listeners": [],
 				"load": {
-					"age_seconds": 0,
-					"lines": 841600,
+					"age_seconds": 0.3,
+					"lines": 1023600,
 					"points": 16
 				},
 				"own_before": 0,
 				"pid_found": true,
 				"processes": [
+					{
+						"at_end": 0,
+						"name": "(awk)",
+						"owner": "self",
+						"sampled": false
+					},
 					{
 						"at_end": 0,
 						"name": "(bash)",
@@ -1784,7 +371,7 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(sw_vers)",
+						"name": "(perl)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -1799,12 +386,6 @@
 						"name": "bash",
 						"owner": "self",
 						"sampled": true
-					},
-					{
-						"at_end": 0,
-						"name": "head",
-						"owner": "self",
-						"sampled": false
 					},
 					{
 						"at_end": 1,
@@ -1831,9 +412,232 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 0.9,
+				"prompt_seconds": 0.7,
 				"remotes": [],
-				"rss_kib": 182960,
+				"rss_kib": 192960,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-03": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1086200,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(head)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 192848,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1065200,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.7,
+				"remotes": [],
+				"rss_kib": 194512,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-04": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0,
+					"lines": 1141000,
+					"points": 17
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 193792,
 				"samples": 8,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env"
@@ -1854,8 +658,8 @@
 				"left_after_end": 0,
 				"listeners": [],
 				"load": {
-					"age_seconds": 0.1,
-					"lines": 1150200,
+					"age_seconds": 0.3,
+					"lines": 1092400,
 					"points": 16
 				},
 				"own_before": 0,
@@ -1867,6 +671,383 @@
 						"owner": "self",
 						"sampled": false
 					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "awk",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 194672,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-05": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1067800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194736,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1057000,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 194000,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-06": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1125000,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 195632,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1073400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(awk)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(head)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.7,
+				"remotes": [],
+				"rss_kib": 194768,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-07": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 1146400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
 					{
 						"at_end": 0,
 						"name": "<defunct>",
@@ -1910,84 +1091,9 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 0.7,
+				"prompt_seconds": 0.5,
 				"remotes": [],
-				"rss_kib": 184704,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-13": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 799200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 183168,
+				"rss_kib": 194528,
 				"samples": 8,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env"
@@ -2009,770 +1115,7 @@
 				"listeners": [],
 				"load": {
 					"age_seconds": 0.2,
-					"lines": 1176600,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sw_vers)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 183840,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-14": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.2,
-					"lines": 840800,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 183264,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.2,
-					"lines": 1107600,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 194016,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-15": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 827800,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1,
-				"remotes": [],
-				"rss_kib": 182896,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 1132800,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 193264,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-16": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0,
-					"lines": 917400,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(dirname)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.9,
-				"remotes": [],
-				"rss_kib": 183456,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.2,
-					"lines": 1139200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(mktemp)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(zsh)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.7,
-				"remotes": [],
-				"rss_kib": 194128,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-17": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.1,
-					"lines": 860200,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(zsh)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.8,
-				"remotes": [],
-				"rss_kib": 182720,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.3,
-					"lines": 1115000,
-					"points": 16
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "<defunct>",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.6,
-				"remotes": [],
-				"rss_kib": 191392,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-18": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.5,
-					"lines": 871800,
-					"points": 15
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
-						"name": "(locale)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 1,
-				"remotes": [],
-				"rss_kib": 183120,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.<r>"
-				],
-				"unix": []
-			},
-			"release": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "kill",
-				"ended_by": "kill",
-				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 1114400,
+					"lines": 619400,
 					"points": 16
 				},
 				"own_before": 0,
@@ -2792,83 +1135,13 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(sed)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "bash",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "login",
-						"owner": "root",
-						"sampled": false
-					},
-					{
-						"at_end": 1,
-						"name": "perl",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "yen",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 1,
-						"name": "zsh",
-						"owner": "self",
-						"sampled": true
-					}
-				],
-				"prompt_seconds": 0.7,
-				"remotes": [],
-				"rss_kib": 194112,
-				"samples": 8,
-				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
-				],
-				"unix": []
-			}
-		},
-		"cycle-19": {
-			"candidate": {
-				"alive_at_end": true,
-				"alive_seconds": 8,
-				"crash_new": 0,
-				"end": "term",
-				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
-				"from_installed": true,
-				"installer_new": 0,
-				"ips_new": 0,
-				"left": [],
-				"left_after_end": 0,
-				"listeners": [],
-				"load": {
-					"age_seconds": 0.4,
-					"lines": 833200,
-					"points": 15
-				},
-				"own_before": 0,
-				"pid_found": true,
-				"processes": [
-					{
-						"at_end": 0,
 						"name": "(stat)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sw_vers)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -2909,13 +1182,229 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 1,
+				"prompt_seconds": 0.7,
 				"remotes": [],
-				"rss_kib": 182272,
+				"rss_kib": 185616,
+				"samples": 7,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-08": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 1082200,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 185088,
 				"samples": 8,
 				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.<r>"
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 1179800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.9,
+				"remotes": [],
+				"rss_kib": 184160,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-09": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1133600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 0,
+						"name": "dirname",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194352,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
 				],
 				"unix": []
 			},
@@ -2934,7 +1423,76 @@
 				"listeners": [],
 				"load": {
 					"age_seconds": 0.2,
-					"lines": 1118600,
+					"lines": 1145800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194496,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-10": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1123600,
 					"points": 16
 				},
 				"own_before": 0,
@@ -2983,25 +1541,22 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 0.7,
+				"prompt_seconds": 0.6,
 				"remotes": [],
-				"rss_kib": 184560,
+				"rss_kib": 194256,
 				"samples": 8,
 				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
+					"DARWIN/T/yen-detect-<n>.env"
 				],
 				"unix": []
-			}
-		},
-		"cycle-20": {
-			"candidate": {
+			},
+			"release": {
 				"alive_at_end": true,
 				"alive_seconds": 8,
 				"crash_new": 0,
 				"end": "kill",
 				"ended_by": "kill",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -3009,8 +1564,71 @@
 				"left_after_end": 0,
 				"listeners": [],
 				"load": {
-					"age_seconds": 0.1,
-					"lines": 1010400,
+					"age_seconds": 0.4,
+					"lines": 1132800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.4,
+				"remotes": [],
+				"rss_kib": 193664,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-11": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1176600,
 					"points": 16
 				},
 				"own_before": 0,
@@ -3019,6 +1637,456 @@
 					{
 						"at_end": 0,
 						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 195328,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1155000,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 192960,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-12": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1003400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 194704,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 1173600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "awk",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.4,
+				"remotes": [],
+				"rss_kib": 194624,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-13": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1087800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 1,
+				"remotes": [],
+				"rss_kib": 194416,
+				"samples": 7,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1162400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194352,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-14": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.1,
+					"lines": 1126200,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -3065,13 +2133,12 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 0.9,
+				"prompt_seconds": 0.7,
 				"remotes": [],
-				"rss_kib": 182208,
+				"rss_kib": 185792,
 				"samples": 8,
 				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.<r>"
+					"DARWIN/T/yen-detect-<n>.env"
 				],
 				"unix": []
 			},
@@ -3089,8 +2156,8 @@
 				"left_after_end": 0,
 				"listeners": [],
 				"load": {
-					"age_seconds": 0.2,
-					"lines": 1117800,
+					"age_seconds": 0.3,
+					"lines": 1182400,
 					"points": 16
 				},
 				"own_before": 0,
@@ -3098,7 +2165,212 @@
 				"processes": [
 					{
 						"at_end": 0,
-						"name": "(bash)",
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194912,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-15": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1106800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sw_vers)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.4,
+				"remotes": [],
+				"rss_kib": 195296,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1205600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194688,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-16": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1105400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(awk)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -3139,13 +2411,689 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 0.7,
+				"prompt_seconds": 0.5,
 				"remotes": [],
-				"rss_kib": 193312,
+				"rss_kib": 194880,
 				"samples": 8,
 				"temp": [
-					"DARWIN/T/yen-detect-<n>.env",
-					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1179600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 193264,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-17": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 1091600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(dirname)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194496,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1084200,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.5,
+				"remotes": [],
+				"rss_kib": 194048,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-18": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1076400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 194704,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.2,
+					"lines": 900800,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(path_helper)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sed)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 1.2,
+				"remotes": [],
+				"rss_kib": 192704,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-19": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.4,
+					"lines": 1100400,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(awk)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(sw_vers)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(zsh)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.6,
+				"remotes": [],
+				"rss_kib": 199616,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "term",
+				"ended_by": "term",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1149600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 0,
+						"name": "sw_vers",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.7,
+				"remotes": [],
+				"rss_kib": 194048,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			}
+		},
+		"cycle-20": {
+			"candidate": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1159600,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "<defunct>",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.7,
+				"remotes": [],
+				"rss_kib": 194768,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
+				],
+				"unix": []
+			},
+			"release": {
+				"alive_at_end": true,
+				"alive_seconds": 8,
+				"crash_new": 0,
+				"end": "kill",
+				"ended_by": "kill",
+				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"from_installed": true,
+				"installer_new": 0,
+				"ips_new": 0,
+				"left": [],
+				"left_after_end": 0,
+				"listeners": [],
+				"load": {
+					"age_seconds": 0.3,
+					"lines": 1158000,
+					"points": 16
+				},
+				"own_before": 0,
+				"pid_found": true,
+				"processes": [
+					{
+						"at_end": 0,
+						"name": "(sw_vers)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "bash",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "login",
+						"owner": "root",
+						"sampled": false
+					},
+					{
+						"at_end": 1,
+						"name": "perl",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "yen",
+						"owner": "self",
+						"sampled": true
+					},
+					{
+						"at_end": 1,
+						"name": "zsh",
+						"owner": "self",
+						"sampled": true
+					}
+				],
+				"prompt_seconds": 0.4,
+				"remotes": [],
+				"rss_kib": 194880,
+				"samples": 8,
+				"temp": [
+					"DARWIN/T/yen-detect-<n>.env"
 				],
 				"unix": []
 			}
@@ -3188,55 +3136,6 @@
 			"field": "temp",
 			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 			"subject": "launch:offline"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env",
-			"cause": "detect-file-left",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-14"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env",
-			"cause": "detect-file-left",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-15"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env",
-			"cause": "detect-file-left",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-16"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env",
-			"cause": "detect-file-left",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-17"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.<r>",
-			"cause": "detect-file-private",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-18"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.<r>",
-			"cause": "detect-file-private",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-19"
-		},
-		{
-			"candidate": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.<r>",
-			"cause": "detect-file-private",
-			"field": "temp",
-			"release": "DARWIN/T/yen-detect-<n>.env,DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-			"subject": "cycle:cycle-20"
 		},
 		{
 			"candidate": "file 0600 owner self group staff read false write false acl false",
@@ -3786,8 +3685,8 @@
 	"finished": true,
 	"generator": "scripts/rebuild/12-guest-privacy.ts --run",
 	"host_before": {
-		"disk_free_gib": 77,
-		"memory_free_percent": 65,
+		"disk_free_gib": 73,
+		"memory_free_percent": 60,
 		"pressure_level": 1
 	},
 	"id": "privacy-reverse",
@@ -3800,7 +3699,7 @@
 				"alive_seconds": 60,
 				"crash_new": 0,
 				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -3813,6 +3712,30 @@
 				"own_before": 0,
 				"pid_found": true,
 				"processes": [
+					{
+						"at_end": 0,
+						"name": "(awk)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(bash)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(perl)",
+						"owner": "self",
+						"sampled": false
+					},
+					{
+						"at_end": 0,
+						"name": "(zmx-a34e79ad07d6)",
+						"owner": "self",
+						"sampled": false
+					},
 					{
 						"at_end": 0,
 						"name": "(zsh)",
@@ -3850,10 +3773,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 6.3,
+				"prompt_seconds": 8.1,
 				"remotes": [],
-				"rss_kib": 67632,
-				"samples": 55,
+				"rss_kib": 54912,
+				"samples": 51,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-1.<r>"
@@ -3882,19 +3805,7 @@
 				"processes": [
 					{
 						"at_end": 0,
-						"name": "(awk)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
 						"name": "(bash)",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 0,
-						"name": "(head)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -3906,15 +3817,9 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(zsh)",
-						"owner": "self",
-						"sampled": true
-					},
-					{
-						"at_end": 0,
 						"name": "bash",
 						"owner": "self",
-						"sampled": false
+						"sampled": true
 					},
 					{
 						"at_end": 1,
@@ -3941,10 +3846,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 2.3,
+				"prompt_seconds": 3.2,
 				"remotes": [],
-				"rss_kib": 130160,
-				"samples": 52,
+				"rss_kib": 132304,
+				"samples": 57,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
@@ -3960,7 +3865,7 @@
 				"alive_seconds": 60,
 				"crash_new": 0,
 				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -3975,19 +3880,7 @@
 				"processes": [
 					{
 						"at_end": 0,
-						"name": "(awk)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
 						"name": "(bash)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
-						"name": "(mv)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -3999,7 +3892,7 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(zsh)",
+						"name": "bash",
 						"owner": "self",
 						"sampled": false
 					},
@@ -4028,10 +3921,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 2.8,
+				"prompt_seconds": 1.7,
 				"remotes": [],
-				"rss_kib": 28272,
-				"samples": 55,
+				"rss_kib": 120592,
+				"samples": 56,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-1.<r>"
@@ -4066,15 +3959,9 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(perl)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
 						"name": "bash",
 						"owner": "self",
-						"sampled": true
+						"sampled": false
 					},
 					{
 						"at_end": 1,
@@ -4101,10 +3988,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 1.2,
+				"prompt_seconds": 0.8,
 				"remotes": [],
-				"rss_kib": 39376,
-				"samples": 53,
+				"rss_kib": 135024,
+				"samples": 57,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env"
@@ -4120,7 +4007,7 @@
 				"alive_seconds": 60,
 				"crash_new": 0,
 				"ended_by": "term",
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"from_installed": true,
 				"installer_new": 0,
 				"ips_new": 0,
@@ -4141,7 +4028,7 @@
 					},
 					{
 						"at_end": 0,
-						"name": "(sed)",
+						"name": "(rm)",
 						"owner": "self",
 						"sampled": false
 					},
@@ -4176,10 +4063,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 2.1,
+				"prompt_seconds": 1.8,
 				"remotes": [],
-				"rss_kib": 32272,
-				"samples": 55,
+				"rss_kib": 76688,
+				"samples": 54,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-2.<r>"
@@ -4208,25 +4095,19 @@
 				"processes": [
 					{
 						"at_end": 0,
-						"name": "(awk)",
-						"owner": "self",
-						"sampled": false
-					},
-					{
-						"at_end": 0,
 						"name": "(bash)",
 						"owner": "self",
 						"sampled": false
 					},
 					{
 						"at_end": 0,
-						"name": "(perl)",
+						"name": "(sed)",
 						"owner": "self",
 						"sampled": false
 					},
 					{
 						"at_end": 0,
-						"name": "(zsh)",
+						"name": "<defunct>",
 						"owner": "self",
 						"sampled": false
 					},
@@ -4261,10 +4142,10 @@
 						"sampled": true
 					}
 				],
-				"prompt_seconds": 1.1,
+				"prompt_seconds": 0.9,
 				"remotes": [],
-				"rss_kib": 91008,
-				"samples": 51,
+				"rss_kib": 128928,
+				"samples": 56,
 				"temp": [
 					"DARWIN/T/yen-detect-<n>.env",
 					"DARWIN/T/yen-ide-detect-<n>-2.env"
@@ -4382,7 +4263,7 @@
 					"sign_ins": 0
 				}
 			},
-			"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+			"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 			"terminal": "no"
 		},
 		"release": {
@@ -4483,8 +4364,8 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "ec610d4",
-				"executable_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"commit": "1c0a1a4",
+				"executable_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"gatekeeper": "accepted",
 				"marker": "sv-stage-candidate",
 				"signature": "other",
@@ -4522,13 +4403,13 @@
 				"server_owner": "self"
 			},
 			"name": "pv-ssh-server",
-			"seconds": 2
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"installed_exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"installed_exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"marker": "sv-replace-candidate",
 				"version": "1.313"
 			},
@@ -4549,7 +4430,7 @@
 				"temp_files": "0"
 			},
 			"name": "pv-reset-candidate-default",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4595,7 +4476,7 @@
 				"marker": "pv-launch-candidate-offline"
 			},
 			"name": "pv-launch-candidate-offline",
-			"seconds": 83
+			"seconds": 82
 		},
 		{
 			"markers": {
@@ -4611,14 +4492,14 @@
 				"marker": "pv-launch-candidate-cycle-01"
 			},
 			"name": "pv-launch-candidate-cycle-01",
-			"seconds": 27
+			"seconds": 18
 		},
 		{
 			"markers": {
 				"marker": "pv-launch-candidate-cycle-02"
 			},
 			"name": "pv-launch-candidate-cycle-02",
-			"seconds": 19
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -4632,7 +4513,7 @@
 				"marker": "pv-launch-candidate-cycle-04"
 			},
 			"name": "pv-launch-candidate-cycle-04",
-			"seconds": 19
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -4667,7 +4548,7 @@
 				"marker": "pv-launch-candidate-cycle-09"
 			},
 			"name": "pv-launch-candidate-cycle-09",
-			"seconds": 19
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -4702,7 +4583,7 @@
 				"marker": "pv-launch-candidate-cycle-14"
 			},
 			"name": "pv-launch-candidate-cycle-14",
-			"seconds": 19
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -4748,7 +4629,7 @@
 		},
 		{
 			"markers": {
-				"exe_sha256": "19b2f88bd45820280cd0bdf02971351ceb71ed15900b5235588f1544d587a9fc",
+				"exe_sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
 				"marker": "pv-ssh-candidate",
 				"ssh_attach_changed": "15|yes|1|0|no|changed",
 				"ssh_attach_unknown": "11|yes|1|0|no|unknown",
@@ -4808,7 +4689,7 @@
 				"marker": "pv-launch-release-sessions"
 			},
 			"name": "pv-launch-release-sessions",
-			"seconds": 70
+			"seconds": 71
 		},
 		{
 			"markers": {
@@ -4831,7 +4712,7 @@
 				"marker": "pv-launch-release-offline"
 			},
 			"name": "pv-launch-release-offline",
-			"seconds": 81
+			"seconds": 82
 		},
 		{
 			"markers": {
@@ -4868,7 +4749,7 @@
 				"marker": "pv-launch-release-cycle-04"
 			},
 			"name": "pv-launch-release-cycle-04",
-			"seconds": 19
+			"seconds": 18
 		},
 		{
 			"markers": {
@@ -4966,7 +4847,7 @@
 				"marker": "pv-launch-release-cycle-18"
 			},
 			"name": "pv-launch-release-cycle-18",
-			"seconds": 18
+			"seconds": 19
 		},
 		{
 			"markers": {

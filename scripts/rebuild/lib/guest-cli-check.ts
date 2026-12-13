@@ -19,6 +19,11 @@ import {
 import { privateTokenFindings } from "../17-guest-evaluation";
 import { addedThemes, RENAMED_THEME, THEMES_DIR } from "./bundled-themes";
 import {
+	candidateLeft,
+	DETECT_FILE,
+	DETECT_LEFT_FACT,
+} from "./detect-file-left";
+import {
 	APPS,
 	type App,
 	CLI_KIND,
@@ -115,10 +120,28 @@ export interface Cause {
 	fact: string;
 	/** The difference follows the run order, so each committed run must show it on the app it put first. */
 	order?: true;
-	/** The apps that show the cause in a difference; the committed runs must show it on each app. */
-	shownBy?: (d: Difference) => App[];
-	explains: (d: Difference, first: App | null) => boolean;
+	/** The cause explains the whole difference. */
+	explains?: (d: Difference, first: App | null) => boolean;
+	/** The cause explains one item that only one app lists in a list-valued fact; a difference stands when each of its items has exactly one such cause. */
+	claims?: (e: Element, d: Difference, first: App | null) => boolean;
+	/** Why the cause's fact does not hold in a record, one reason per launch or file; checked in every record whether or not the cause explains a difference there. */
+	refuted?: (record: CliRecord) => string[];
 }
+
+/** One item that only one app lists in a list-valued fact. */
+export interface Element {
+	app: App;
+	item: string;
+}
+
+/** The facts whose value is a comma-separated list, so that a cause can explain each item alone. */
+const LIST_FIELDS = new Set([
+	"outside",
+	"pref_keys_after",
+	"pref_values_after",
+	"state_files_after",
+	"paths",
+]);
 
 interface RunStep {
 	name?: string;
@@ -139,41 +162,126 @@ export function firstApp(record: CliRecord): App | null {
 	);
 }
 
-/** The first prompt's detect file of each app, which the zsh integration removes at the next prompt or at the shell's exit. */
-export const DETECT_FILE: Record<App, string> = {
-	release: "DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-	candidate: "DARWIN/T/yen-ide-detect-<n>-1.<r>",
-};
+export { DETECT_FILE };
 
 const listed = (v: string) => v.split(",").filter(Boolean);
 
-/** The apps whose own detect file stayed. */
-const detectLeftBy = (d: Pick<Difference, App>): App[] =>
-	APPS.filter((a) => listed(d[a]).includes(DETECT_FILE[a]));
-
-/** The two lists are the same once each app's own detect file is out. */
-function onlyDetectFiles(d: Difference): boolean {
-	if (d.field !== "outside" || !d.subject.startsWith("launch:")) return false;
-	const rest = (a: App) =>
-		listed(d[a])
-			.filter((f) => f !== DETECT_FILE[a])
-			.join();
-	return detectLeftBy(d).length > 0 && rest("release") === rest("candidate");
+/** The items each app lists and the other does not, counted as multisets. */
+export function elementsOf(d: Pick<Difference, "field" | App>): Element[] {
+	if (!LIST_FIELDS.has(d.field)) return [];
+	const r = listed(d.release);
+	const c = listed(d.candidate);
+	return [
+		...without(r, c).map((item): Element => ({ app: "release", item })),
+		...without(c, r).map((item): Element => ({ app: "candidate", item })),
+	];
 }
 
-const POSITION_KEY = "NSWindowLastPosition";
-
-/** In the run's first launch, the app that ran first lacks the saved window position and nothing else. */
-function onlyFirstPosition(d: Difference, first: App | null): boolean {
-	if (first === null || d.subject !== `launch:${LAUNCHES[0]}`) return false;
-	if (!["pref_keys_after", "pref_values_after"].includes(d.field)) return false;
-	const isPosition = (v: string) => v.split("=")[0] === POSITION_KEY;
-	const mine = listed(d[first]);
-	const other = listed(d[first === "release" ? "candidate" : "release"]);
+/** A launch's `outside` item that 1.313 lists and the candidate does not: 1.313's detect file. */
+function releaseDetectFile(e: Element, d: Difference): boolean {
 	return (
-		!mine.some(isPosition) &&
-		other.some(isPosition) &&
-		other.filter((v) => !isPosition(v)).join() === mine.join()
+		d.field === "outside" &&
+		d.subject.startsWith("launch:") &&
+		e.app === "release" &&
+		e.item === DETECT_FILE.release
+	);
+}
+
+/** Each launch in which the candidate left a detect file, under either app's name; every launch ends its shell. */
+const candidateDetectFiles = (record: CliRecord): string[] =>
+	candidateLeft(
+		Object.entries(record.launches ?? {}).map(
+			([id, by]) =>
+				[`launch ${id}`, by?.candidate?.result?.outside ?? []] as const,
+		),
+	);
+
+const POSITION_KEY = "NSWindowLastPosition";
+const PREF_FIELDS = ["pref_keys_after", "pref_values_after"];
+const keyOfPref = (v: string) => v.split("=")[0];
+
+/** In the run's first launch, a saved window position that only the app that ran second lists, while the app that ran first lists none. */
+function firstPosition(e: Element, d: Difference, first: App | null): boolean {
+	if (first === null || d.subject !== `launch:${LAUNCHES[0]}`) return false;
+	if (!PREF_FIELDS.includes(d.field) || e.app === first) return false;
+	return (
+		keyOfPref(e.item) === POSITION_KEY &&
+		!listed(d[first]).some((v) => keyOfPref(v) === POSITION_KEY)
+	);
+}
+
+// ---- the Dock tile icon record ----
+
+const ICON_KEY = "CustomYENIcon2";
+const ICON_BUILD_KEY = "CustomYENIconBuild";
+/**
+ * What `defaults read com.yenchat.yen CustomYENIcon2` prints for the record
+ * that AppIconUpdater.update writes when the config keeps the official icon:
+ * AppIcon(config:) is nil for `macos-icon = official`, the default, and
+ * JSONEncoder encodes a nil AppIcon as the 4 bytes `null`.
+ */
+export const ICON_RECORD_READ = "{length = 4, bytes = 0x6e756c6c}\n";
+const iconRecordSha256 = () =>
+	createHash("sha256").update(ICON_RECORD_READ).digest("hex");
+
+/** A launch's icon record that only the candidate lists, with the official icon's value, while 1.313 lists no icon record. */
+function candidateIconRecord(e: Element, d: Difference): boolean {
+	if (!d.subject.startsWith("launch:") || e.app !== "candidate") return false;
+	const item =
+		d.field === "pref_keys_after"
+			? ICON_KEY
+			: d.field === "pref_values_after"
+				? `${ICON_KEY}=${iconRecordSha256().slice(0, 12)}`
+				: null;
+	return (
+		item !== null &&
+		e.item === item &&
+		!listed(d.release).some((v) => keyOfPref(v) === ICON_KEY)
+	);
+}
+
+/** Why the icon record is not the one the candidate's icon update writes for the official icon and that 1.313 never writes. */
+function iconRecordRefuted(record: CliRecord): string[] {
+	const out = CONFIG_FIXTURES.flatMap((f) =>
+		f.files.some((file) =>
+			/^\s*macos-icon\s*=/m.test(fixtureBytes(file).toString("latin1")),
+		)
+			? [`fixture ${f.id} sets macos-icon`]
+			: [],
+	);
+	for (const [id, by] of Object.entries(record.launches ?? {})) {
+		const prefs = (app: App) => by?.[app]?.after?.pref_keys ?? [];
+		if (prefs("release").some((p) => p.key === ICON_KEY))
+			out.push(`launch ${id}: 1.313 stored ${ICON_KEY}`);
+		const cand = prefs("candidate");
+		const icon = cand.find((p) => p.key === ICON_KEY);
+		if (!icon && cand.some((p) => p.key === ICON_BUILD_KEY))
+			out.push(
+				`launch ${id}: the candidate ran its icon update and stored no ${ICON_KEY}`,
+			);
+		if (icon && icon.value_sha256 !== iconRecordSha256())
+			out.push(`launch ${id}: the candidate stored another ${ICON_KEY}`);
+	}
+	return out;
+}
+
+// ---- the crash reporter's run ----
+
+const SENTRY_RUN = ".cache/yen/sentry/<uuid>.run";
+
+/** The crash reporter's session file of an unclosed run in 1.313's command home, beside that run's lock, in the run that put the candidate first. */
+function releaseSentrySession(
+	e: Element,
+	d: Difference,
+	first: App | null,
+): boolean {
+	return (
+		first === "candidate" &&
+		d.subject === "home-files" &&
+		d.field === "paths" &&
+		e.app === "release" &&
+		e.item === `${SENTRY_RUN}/session.json` &&
+		listed(d.release).includes(`${SENTRY_RUN}.lock`)
 	);
 }
 
@@ -252,15 +360,26 @@ function engineThemeExplains(d: Difference): boolean {
 export const CLI_CAUSES: Cause[] = [
 	{
 		id: "detect-file-left",
-		fact: "Both apps can leave the first prompt's detect file in the temporary folder when the app ends, each under its own file name: a second hang-up can end zsh before its exit hook is done (BDF-app.detect-file-left-at-hang-up). The runs show it on both apps and in both orders.",
-		shownBy: detectLeftBy,
-		explains: onlyDetectFiles,
+		fact: DETECT_LEFT_FACT,
+		claims: releaseDetectFile,
+		refuted: candidateDetectFiles,
 	},
 	{
 		id: "first-launch-position",
 		fact: "The first launch in a clone ends with no saved window position, and the same launch of the app that runs second saves one: cli-parity.json shows it on 1.313 and cli-reverse.json on the candidate. Every other launch with the same config saves the same position in both apps, or none in both. Why the first launch saves none is not established.",
 		order: true,
-		explains: onlyFirstPosition,
+		claims: firstPosition,
+	},
+	{
+		id: "icon-record",
+		fact: "The candidate stores the Dock tile icon record CustomYENIcon2 at launch and 1.313 does not: 1.313's only writer, AppIconUpdater.update, has no caller (BDF-app.dock-tile-record-never-written), and the candidate's updateAppIcon calls it. No fixture config sets macos-icon, so the icon is the official one, AppIcon(config:) is nil, and the record is the JSON `null` (ICON_RECORD_READ). The cause explains that key and that value on the candidate only, and fails when 1.313 stores the key, when a candidate launch that stored CustomYENIconBuild, which the update writes after the record, lacks it, or when the value differs. The 1.313 Dock tile plug-in decodes `null` as no icon and shows the bundle's icon, as it does with no record.",
+		claims: candidateIconRecord,
+		refuted: iconRecordRefuted,
+	},
+	{
+		id: "crash-reporter-run-left",
+		fact: "In the run that put the candidate first, 1.313's command home holds the crash reporter's session file of an unclosed run beside that run's lock; the candidate's holds the lock only, and in the other run both hold the lock only. Every launch of both apps, each ended with SIGTERM, lists such a session file outside the snapshot roots (92 of 92), and no launch wrote a crash record, so the file marks a run the crash reporter did not close, not a crash. The engine's CLI actions exit without closing the reporter, which writes the file from its own start-up thread. Why only this run of 1.313 kept the file after its last command is not established.",
+		claims: releaseSentrySession,
 	},
 	{
 		id: "engine-themes",
@@ -324,8 +443,8 @@ export function normalizeStatePath(path: string): string {
 
 const TEXT_FIELDS = new Set(["stdout", "stderr"]);
 
-/** Lines in `a` and not in `b`, as multisets, at most 60. */
-function onlyIn(a: string[], b: string[]): string[] {
+/** Items in `a` and not in `b`, as multisets. */
+function without(a: string[], b: string[]): string[] {
 	const counts = new Map<string, number>();
 	for (const l of b) counts.set(l, (counts.get(l) ?? 0) + 1);
 	const out: string[] = [];
@@ -334,16 +453,37 @@ function onlyIn(a: string[], b: string[]): string[] {
 		if (n > 0) counts.set(l, n - 1);
 		else out.push(l);
 	}
-	return out.slice(0, 60);
+	return out;
 }
 
-/** The first cause that explains a difference, or null. */
+/** Lines in `a` and not in `b`, as multisets, at most 60. */
+const onlyIn = (a: string[], b: string[]) => without(a, b).slice(0, 60);
+
+/** The ids a difference's cause names: one, or several joined by `+` when causes explain its items one by one. */
+export const causeIds = (cause: string | null): string[] =>
+	cause ? cause.split("+") : [];
+
+/**
+ * The cause of a difference, or null: the first cause that explains it whole,
+ * else, for a list-valued fact, the causes that explain its items when each
+ * item has exactly one, joined by `+`.
+ */
 export function causeOf(
 	d: Difference,
 	first: App | null,
 	causes: Cause[] = CLI_CAUSES,
 ): string | null {
-	return causes.find((c) => c.explains(d, first))?.id ?? null;
+	const whole = causes.find((c) => c.explains?.(d, first));
+	if (whole) return whole.id;
+	const elements = elementsOf(d);
+	if (elements.length === 0) return null;
+	const ids = new Set<string>();
+	for (const e of elements) {
+		const by = causes.filter((c) => c.claims?.(e, d, first));
+		if (by.length !== 1) return null;
+		ids.add((by[0] as Cause).id);
+	}
+	return [...ids].sort().join("+");
 }
 
 function pairs(
@@ -720,6 +860,34 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 		],
 		fact: "yen-terminal/customizations/shell-integration changed between the release commit and the candidate commit: the first prompt's detect file has a random name that only its owner can read (tests/247-ide-detect-private-file.test.ts)",
 	},
+	{
+		id: "lsp-init-timeout",
+		paths: ["Contents/Resources/lib/ide/lsp.sh"],
+		fact: "yen-cli/lib/ide/lsp.sh changed between the release commit and the candidate commit: `lsp start` waits for the server's answer to initialize as long as YEN_IDE_LSP_INIT_TIMEOUT says, 8 s when it is unset or not a whole number of seconds from 1 to 3600 (lsp_init_timeout_seconds); tests/267-ide-server-contracts.test.ts runs a start that the limit lets finish and one that it fails",
+	},
+	{
+		id: "debug-start-pid",
+		paths: [
+			"Contents/Resources/lib/ide/debug-targets.sh",
+			"Contents/Resources/lib/ide/debugger.sh",
+		],
+		fact: "yen-cli/lib/ide/debugger.sh and debug-targets.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts). debug-targets.sh also gains debug_state_set_pid, which nothing in yen-cli calls",
+	},
+	{
+		id: "changed-files-scope",
+		paths: ["Contents/Resources/lib/ide/quality.sh"],
+		fact: "yen-cli/lib/ide/quality.sh changed between the release commit and the candidate commit: a changed-files plan in which no changed file is of a known tool's kind is nothing to do, and a step with no file is left out instead of running on the whole workspace (BDF-app.changed-files-no-match, tests/265-ide-project-contracts.test.ts)",
+	},
+	{
+		id: "missing-python-named",
+		paths: ["Contents/Resources/lib/ide/verify-test.sh"],
+		fact: "yen-cli/lib/ide/verify-test.sh changed between the release commit and the candidate commit: `yen ide test status` and `yen ide verify` name missing-python on a Mac without python3 (BDF-app.ide-needs-python3, tests/265-ide-project-contracts.test.ts)",
+	},
+	{
+		id: "web-verify-copy",
+		paths: ["Contents/Resources/commands/core/web"],
+		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` counts the signed verify copy (YENVerify.app, process yenverify) as a running YEN and finds that copy's executable from its Resources folder; tests/231-runtime-probe-yen-cli.test.ts checks the three lines and runs neither",
+	},
 ];
 
 interface ManifestEntry {
@@ -812,17 +980,42 @@ function staticEntry(
 	};
 }
 
-/** A static difference that no row judges and no cause names, and a cause that names no difference. */
-export function staticFindings(entries: StaticEntry[]): string[] {
+/** A static cause that names no difference, or a path that is no unjudged difference of its own. */
+function staticCauseFindings(
+	entries: StaticEntry[],
+	causes: { id: string; paths: string[] }[],
+): string[] {
+	const out: string[] = [];
+	for (const c of causes) {
+		if (!entries.some((e) => e.cause === c.id)) {
+			out.push(`static cause ${c.id} names no difference`);
+			continue;
+		}
+		for (const path of c.paths)
+			if (!entries.some((e) => e.path === path && e.cause === c.id))
+				out.push(
+					`static cause ${c.id} names ${path}, which is no unjudged difference`,
+				);
+	}
+	return out;
+}
+
+/** A static difference that no row judges and no cause names, a cause that names no difference or a path that is none, and a path two causes name. */
+export function staticFindings(
+	entries: StaticEntry[],
+	causes: { id: string; paths: string[] }[] = STATIC_CAUSES,
+): string[] {
 	const out: string[] = [];
 	for (const e of entries)
 		if (e.result !== "equal" && !e.judged_by && !e.cause)
 			out.push(
 				`static ${e.path}: ${e.result} with no judging row and no cause`,
 			);
-	for (const c of STATIC_CAUSES)
-		if (!entries.some((e) => e.cause === c.id))
-			out.push(`static cause ${c.id} names no difference`);
+	out.push(...staticCauseFindings(entries, causes));
+	const named = causes.flatMap((c) => c.paths);
+	for (const path of new Set(named))
+		if (named.filter((p) => p === path).length > 1)
+			out.push(`static ${path}: named by more than one cause`);
 	if (entries.length === 0)
 		out.push("static: no bundle file of the box in the manifests");
 	return out;
@@ -1035,27 +1228,20 @@ function causeFindings(
 				out.push(
 					`${h.path}: cause ${c.id} follows the run order, and this run does not show it`,
 				);
-		else if (c.shownBy) {
-			const { shownBy } = c;
-			const seen = held.flatMap((h) =>
-				h.record.differences
-					.filter((d) => causeOf(d, firstApp(h.record), causes) === c.id)
-					.flatMap(shownBy),
-			);
-			for (const app of APPS.filter((a) => !seen.includes(a)))
-				out.push(`cause ${c.id}: no run shows it on the ${app}`);
-		}
+		for (const h of held)
+			for (const why of c.refuted?.(h.record) ?? [])
+				out.push(`${h.path}: cause ${c.id} does not hold: ${why}`);
 	}
 	return out;
 }
 
-/** The causes that name a difference the record's facts show. */
-function usedCauses(record: CliRecord, causes: Cause[]): Set<string | null> {
+/** The ids of the causes that name a difference the record's facts show. */
+function usedCauses(record: CliRecord, causes: Cause[]): Set<string> {
 	const facts = new Set(differingFacts(record).map(key));
 	return new Set(
 		(record.differences ?? [])
 			.filter((d) => facts.has(key(d)))
-			.map((d) => causeOf(d, firstApp(record), causes)),
+			.flatMap((d) => causeIds(causeOf(d, firstApp(record), causes))),
 	);
 }
 

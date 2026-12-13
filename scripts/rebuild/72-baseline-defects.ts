@@ -15,7 +15,9 @@
 //   - `search`: a fixed-string search of the reference's compiled Swift
 //     files, in the replay, finds exactly the listed lines;
 //   - `rows`: a clause matches exactly `count` rows of a registered set;
-//   - `field`: a committed JSON file holds the value at the given keys.
+//   - `field`: a committed JSON file holds the value at the given keys;
+//   - `rule`: a claim stated as a rule over committed run records
+//     (`lib/kept-latest-pane.ts`), so a renewed record needs no source edit.
 // A `command` proof records a command and its output that cannot run offline.
 // A row with no proof, a failed proof, or a touched or linked ID that no set
 // holds fails the generator. The rows record; no fix lands here.
@@ -38,6 +40,7 @@ import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
 import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { gitShow, REPO_ROOT } from "./lib/host";
+import { keptLatestPaneProblems } from "./lib/kept-latest-pane";
 import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
@@ -60,7 +63,8 @@ export type Proof =
 	  }
 	| { kind: "rows"; set: string; where: Record<string, unknown>; count: number }
 	| { kind: "field"; path: string; keys: (string | number)[]; equals: unknown }
-	| { kind: "command"; command: string; output: string };
+	| { kind: "command"; command: string; output: string }
+	| { kind: "rule"; rule: "kept-latest-pane" };
 
 const APP_ICON = "macos/Sources/Features/Custom App Icon";
 /** The checkout's generated tree: a `checkout` citation under it proves a later patch, not 1.313. */
@@ -72,7 +76,6 @@ const NATIVE = "rebuild/native-tests.json";
 const FAST = ["lanes", 0];
 const PANE_FINDING = ["measurements", "finding_reset_osc133_resize"];
 const PROBES = "rebuild/guest/probes";
-const AUTOMATION = "rebuild/guest/automation";
 const ZSH_INTEGRATION =
 	"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh";
 const BASH_INTEGRATION =
@@ -163,7 +166,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.dock-tile-record-never-written",
 		links: ["UPF-icon.colorized-v0"],
 		notes:
-			"updateAppIcon now calls AppIconUpdater.update, which writes CustomYENIcon2. Whether the Dock shows that icon after quit is unverified. No build with the call has run.",
+			"updateAppIcon now calls AppIconUpdater.update, which writes CustomYENIcon2. In the guest the candidate with the call wrote CustomYENIcon2 in 46 of 46 launches, all with macos-icon = official, and 1.313 wrote it in none (rebuild/guest/cli, cause icon-record). The value is JSON null, 4 bytes, because AppIcon(config:) is nil for official; the records hold its digest 859c3438fc75. 1.313's DockTilePlugin decodes that record with try? JSONDecoder, which fails on null, so a rollback resets the tile to the bundle's icon, as with no record. No launch set another icon, so whether the Dock shows a custom icon after quit is unverified.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -1345,7 +1348,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.undone-window-joins-tabs",
 		links: [],
 		notes:
-			"Seen in two guest clones, where the app is never active. A command-line program with the tabbing preference in full screen joins a second window to the first when the second is ordered front while its tabbing mode is .preferred, and leaves it a window when the mode is .automatic. Undo showed the window on the turn the mode was still .preferred. The source now shows it on the next turn, and UndoState keeps the typed tab title. No build with that change has run.",
+			"Seen in two guest clones, where the app is never active. A command-line program with the tabbing preference in full screen joins a second window to the first when the second is ordered front while its tabbing mode is .preferred, and leaves it a window when the mode is .automatic. Undo showed the window on the turn the mode was still .preferred. The source now shows it on the next turn, and UndoState keeps the typed tab title. In one guest script run of each app with that source built, the candidate brought the undone window back as a window of its own with its custom tab name, as opened, and its saved layout held two windows; 1.313 joined it to another window as a tab without the name, and its saved layout held one window of three tabs (rebuild/guest/automation, cause undone-window-joins-tabs).",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -1402,7 +1405,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.undo-answers-with-none-due",
 		links: ["BDF-app.undone-window-joins-tabs"],
 		notes:
-			"The close registers its undo and calls window.close() in one event, and windowWillClose then removed the window's own New Window or New Tab undo while the event's undo group was open. A command-line program with UndoManager and no window shows it: removal inside the group leaves canUndo true, and removal after the group leaves it false. In the guest each later undo with none due answered true. The source now removes the actions on the next turn. No build with that change has run.",
+			"The close registers its undo and calls window.close() in one event, and windowWillClose then removed the window's own New Window or New Tab undo while the event's undo group was open. A command-line program with UndoManager and no window shows it: removal inside the group leaves canUndo true, and removal after the group leaves it false. In the guest each later undo with none due answered true. The source now removes the actions on the next turn. In one guest script run of each app with that source built, the candidate's late, repeated and idle undo answered false, and its undo of a pane, a tab and a window answered true and brought the same shell back; 1.313's late, repeated and idle undo answered true (rebuild/guest/automation, cause undo-answers-with-none-due).",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -1473,7 +1476,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.quit-request-without-applescript",
 		links: [],
 		notes:
-			"NSRunningApplication.terminate sends the quit Apple event. The dictionary gives that event to handleQuitScriptCommand, which returned before terminate when AppleScript was off. In two guest clones the app still ran 30 s after the request, and the two launches before it, with AppleScript on, quit at once. The Dock's Quit, log out and restart use the same event. The menu's Quit does not go through the handler. The source now terminates for the event. No build with that change has run.",
+			"NSRunningApplication.terminate sends the quit Apple event. The dictionary gives that event to handleQuitScriptCommand, which returned before terminate when AppleScript was off. In two guest clones the app still ran 30 s after the request, and the two launches before it, with AppleScript on, quit at once. The Dock's Quit, log out and restart use the same event. The menu's Quit does not go through the handler. The source now terminates for the event. In one guest script run of each app with that source built, the candidate quit on the request with AppleScript off, and 1.313 still ran 30 s after it and was ended by SIGKILL (rebuild/guest/automation, cause quit-request-without-applescript).",
 		owner: "_docs/12-commands.md",
 		shown_by: [
 			{
@@ -1504,64 +1507,15 @@ export const DEFECTS: Row[] = [
 	{
 		action: "fix",
 		defect:
-			"After a pane closes and can no longer be undone, the app can keep that pane's terminal open, with nothing on its other end, until it opens the next pane. In the same launches the next pane opens up to minutes late, and the app does not end within 30 s of a request to quit.",
+			"After a pane closes and can no longer be undone, the app can keep that pane's terminal open, with nothing on its other end, until it opens more panes. In the same launches the app does not end within 30 s of a request to quit.",
 		evidence: "executed",
 		id: "BDF-app.kept-latest-pane",
 		links: [],
 		notes:
-			"Seen in two of three guest clones of each app, in the count before the cycles: the kept terminal is the one of the pane the remote case ended last, held by the app process alone, and it is gone once the first cycle pane opens. In those four launches the first pane after a count, also after a count that kept nothing, opened 7.7 to 294.9 s after the request, and the quit after the cycles timed out; in the two launches that kept no terminal every pane opened within 4.3 s and the quit ended the app. The engine closes a pane's terminal only when it frees the pane's process, so something in the app still holds the closed surface. The memory graphs of the au-holders runs, which stay in scratch, show in every kept count of both apps the closed pane's view still as its window's first responder, and after one more pane also as TerminalController.focusedSurface, a strong property; which reference keeps it alive, and why the open and the quit wait, they do not show. The candidate shows it as often as 1.313.",
+			"Seen in guest shell runs of both apps, in the count before the cycles: the kept terminal is the one of the pane the remote case ended last, held by the app process alone, and the count after ten cycles keeps nothing. The rule proof states the rest of the claim over the committed shell records (lib/kept-latest-pane.ts): the quit after the cycles times out in each launch that kept it and ends the app in each launch that kept nothing. Whether the next pane opens late is not established: one launch that kept the pane opened its first cycle pane sooner than a launch that kept nothing. The engine closes a pane's terminal only when it frees the pane's process, so something in the app still holds the closed surface. The memory graphs of the au-holders runs, which stay in scratch, show in every kept count of both apps the closed pane's view still as its window's first responder, and after one more pane also as TerminalController.focusedSurface, a strong property; which reference keeps it alive, and why the quit waits, they do not show.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
-			{
-				kind: "command",
-				command: "bun scripts/rebuild/13-guest-automation.ts --check",
-				output:
-					"KEPT|au-shell-candidate-1|before=1 middle=0 after=0, KEPT|au-shell-candidate-2|before=1 middle=0 after=0, KEPT|au-shell-candidate-3|before=0 middle=0 after=0, KEPT|au-shell-release-1|before=0 middle=0 after=0, KEPT|au-shell-release-2|before=1 middle=0 after=0, KEPT|au-shell-release-3|before=1 middle=0 after=2",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-candidate-1.json`,
-				keys: ["seen", "au-cycles", "before.kept"],
-				equals:
-					"8: pane doomed, session 6A0013C4-98DD-4950-ACA3-31A44B400DA2, opened earlier, closed earlier, held by yen 3084 41u, used by none",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-release-2.json`,
-				keys: ["seen", "au-cycles", "before.kept"],
-				equals:
-					"8: pane doomed, session 3813BB11-7163-48BC-AD69-1EB3883F385C, opened earlier, closed earlier, held by yen 3057 45u, used by none",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-candidate-2.json`,
-				keys: ["seen", "au-cycles", "cycle_1"],
-				equals: "220.5|gone|absent",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-release-2.json`,
-				keys: ["seen", "au-end-2", "ended_by"],
-				equals: "quit-timeout",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-candidate-3.json`,
-				keys: ["seen", "au-cycles", "before.kept"],
-				equals: "none",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-candidate-3.json`,
-				keys: ["seen", "au-cycles", "cycle_1"],
-				equals: "2.8|gone|absent",
-			},
-			{
-				kind: "field",
-				path: `${AUTOMATION}/au-shell-release-1.json`,
-				keys: ["seen", "au-end-2", "ended_by"],
-				equals: "quit",
-			},
+			{ kind: "rule", rule: "kept-latest-pane" },
 			{
 				kind: "command",
 				command:
@@ -1720,12 +1674,14 @@ export function checkProof(ctx: ProofContext, proof: Proof): string | null {
 			return proof.command.trim() && proof.output.trim()
 				? null
 				: "command proof without a command or its output";
+		case "rule":
+			return keptLatestPaneProblems(ctx.root).join("; ") || null;
 		default:
 			return `unknown proof kind ${JSON.stringify((proof as { kind: unknown }).kind)}`;
 	}
 }
 
-const EXECUTED_KINDS = new Set(["rows", "field", "command"]);
+const EXECUTED_KINDS = new Set(["rows", "field", "command", "rule"]);
 
 function shapeFindings(row: Row, known: Set<string>): Finding[] {
 	const where = String(row.id);

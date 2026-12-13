@@ -6,6 +6,7 @@
 
 import { canonicalLine, sha256 } from "../../lib/rebuild-data";
 import type { Fault } from "./guest-sessions";
+import type { SessionCaseRecord } from "./guest-sessions-judge";
 import type { AppKind, EndMethod } from "./guest-survival";
 
 export const SESSIONS_KIND = "session-cases";
@@ -404,19 +405,72 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	],
 };
 
+/** Why the cause's fact does not hold in the record, or null when it does. */
+export type CauseRefutation = (r: SessionCaseRecord) => string | null;
+
 /** Why a fact of a run may fail, or a result may differ between the apps; each one must be used. */
 export interface Cause {
 	id: string;
 	text: string;
 	/** Each failing result it explains: the run, `<session or run>.<stage>.<fact>` and what was observed. */
-	fails: { run: string; fact: string; observed: string }[];
+	fails: {
+		run: string;
+		fact: string;
+		observed: string;
+		refuted?: CauseRefutation;
+	}[];
 	/** Each difference it explains: the candidate run of the pair, the trait and both apps' values. */
 	differs: {
 		run: string;
 		trait: string;
 		release: string;
 		candidate: string;
+		refuted?: CauseRefutation;
 	}[];
+}
+
+/** The most centiseconds between two counter lines that the counter cause counts as one tick written again. */
+const SHORT_TICK_CS = 5;
+
+/**
+ * Why a pane's counter series is not one the look's signal broke: each break
+ * must be a tick of at most 5 centiseconds within 0.1 s of one of the pane's
+ * look times, and the count between the first and last look must have
+ * advanced by the elapsed seconds within 2.
+ */
+export function counterBreaksAtLooks(
+	r: SessionCaseRecord,
+	label: string,
+): string | null {
+	const line = r.counters?.[label];
+	const seen = Object.values(r.looks ?? {})
+		.flatMap((l) => {
+			const s = l.sessions?.[label];
+			return s && s.counter.t !== null ? [s] : [];
+		})
+		.sort((a, b) => (a.counter.t ?? 0) - (b.counter.t ?? 0));
+	const [a, b] = [seen[0]?.counter, seen.at(-1)?.counter];
+	if (!line || !a || !b || a.n === null || b.n === null || seen.length < 2)
+		return "no counter series or fewer than two looks";
+	if (line.breaks === 0) return "the series has no break";
+	const ticks = line.ticks.split(" ").filter(Boolean).map(Number);
+	let at = line.t * 100;
+	const short: number[] = [];
+	for (const d of ticks) {
+		at += d;
+		if (d <= SHORT_TICK_CS) short.push(at / 100);
+	}
+	if (short.length !== line.breaks)
+		return `${line.breaks} breaks and ${short.length} ticks of at most ${SHORT_TICK_CS} cs`;
+	const looks = seen.flatMap((s) => (s.trap.t === null ? [] : [s.trap.t]));
+	const far = short.find((t) => !looks.some((l) => Math.abs(l - t) <= 0.1));
+	if (far !== undefined)
+		return `a short tick at ${far.toFixed(2)} s is 0.1 s or more from every look`;
+	const counted = b.n - a.n;
+	const elapsed = (b.t as number) - (a.t as number);
+	return Math.abs(counted - elapsed) <= 2
+		? null
+		: `the count advanced ${counted} in ${elapsed.toFixed(2)} s`;
 }
 
 export const CAUSES: Cause[] = [
@@ -436,6 +490,27 @@ export const CAUSES: Cause[] = [
 				trait: "fact.e.gone.ephemeral-command",
 				release: "fails",
 				candidate: "holds",
+			},
+		],
+	},
+	{
+		id: "counter-tick-at-look",
+		text: "The harness's counter, not the app, can write one number three times when the look's SIGUSR1 meets its TMOUT alarm. The harness's own pane fragment in plain zsh, with no app and no guest, did so once in 1,983 signals sent within 0.06 s of the alarm. In se-limit-candidate the pane s10 wrote one number three times within 0.03 s of its last look's signal and counted on. The cause holds only when each break of the pane's series is a tick of at most 5 centiseconds within 0.1 s of one of the pane's look times, and the count between the first and last look advanced by the elapsed seconds within 2.",
+		fails: [
+			{
+				run: "se-limit-candidate",
+				fact: "s10.t1.counter",
+				observed: "8 at 49.04 s, then 132 at 173.63 s",
+				refuted: (r) => counterBreaksAtLooks(r, "s10"),
+			},
+		],
+		differs: [
+			{
+				run: "se-limit-candidate",
+				trait: "fact.*.t1.counter",
+				release: "holds, holds, holds, holds, holds, holds, holds, holds",
+				candidate: "fails, holds, holds, holds, holds, holds, holds, holds",
+				refuted: (r) => counterBreaksAtLooks(r, "s10"),
 			},
 		],
 	},

@@ -29,10 +29,15 @@ import {
 	type BundleInput,
 	bundleJudgment,
 	evaluateParity,
+	parityWrites,
 	readProbeRecords,
 } from "../scripts/rebuild/lib/candidate-parity-check";
 import {
-	FOLDER_FIX_SHA256,
+	DETECT_SOURCE,
+	type FileAtCommit,
+	FOLDER_FIX_LINES,
+	fileAtCommit,
+	folderFixHolds,
 	GUEST_CAUSES,
 	GUEST_REFERENCES,
 	type GuestRecord,
@@ -1153,6 +1158,18 @@ describe("the offline judgment reads the committed records whole", () => {
 			expect(readFileSync(join(ROOT, path), "utf8")).toBe(body);
 	});
 
+	test("a judgment with a finding writes neither parity.json nor the rows, so no reader takes it as proven", () => {
+		const outputs: [string, string][] = [
+			["rebuild/build/candidate/parity.json", "{}\n"],
+			["rebuild/rows/candidate-parity.jsonl", ""],
+		];
+		const failed = { outputs, findings: ["a finding"], summary: "" };
+		expect(parityWrites(failed, false)).toEqual([]);
+		expect(parityWrites(failed, true)).toEqual(outputs);
+		const clean = { outputs, findings: [], summary: "" };
+		expect(parityWrites(clean, false)).toEqual(outputs);
+	});
+
 	test("a forbidden name in the parity record fails", () => {
 		// `actool` is a word of one cause's text, so only the parity record holds it.
 		expect(evaluateParity(ROOT, ["actool"]).findings).toEqual([
@@ -1180,6 +1197,7 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 		probe: string,
 		edit?: (s: { cand: Rec; release: Rec; built: Rec }) => void,
 		causes = home,
+		fileAt?: FileAtCommit,
 	): string[] {
 		const spec = GUEST_REFERENCES[probe];
 		const pick = (test: (g: GuestRecord) => boolean): GuestRecord => {
@@ -1205,6 +1223,7 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 			forbid: ["fixtureuser", "fixturehost"],
 			causes,
 			references: spec ? { [probe]: spec } : {},
+			...(fileAt && { fileAt }),
 		}).findings;
 	}
 
@@ -1361,10 +1380,75 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 		);
 	});
 
-	test("the CLI file that the first-prompt cause names holds the fix and is this tree's", () => {
-		const text = readFileSync(join(ROOT, "yen-cli/lib/ide/common.sh"), "utf8");
-		expect(sha256(text)).toBe(FOLDER_FIX_SHA256);
+	test("the first-prompt cause reads the fixed file at the candidate's commit, never a typed digest", () => {
+		const shell = (
+			edit?: (s: { cand: Rec; release: Rec; built: Rec }) => void,
+			fileAt?: FileAtCommit,
+		): string[] =>
+			judge("app-shell-off", edit, causesOf("app-shell-off"), fileAt);
+		const REFUTED =
+			"app-shell-off detect_running_at_end against the release: cause first-prompt-folders does not hold: the reference did not end with the home folder's search running, or the candidate lacks the fix or still runs it";
+		const commit = builds[0]?.commit as string;
+		const atCommit = fileAtCommit(ROOT, commit, DETECT_SOURCE) as Buffer;
+		// The current candidate: its bundled file is its commit's, which holds the fix.
+		expect(shell()).toEqual([]);
+		// A bundled file that differs from the file at the candidate's commit.
+		const other = Buffer.concat([atCommit, Buffer.from("# edited\n")]);
+		expect(
+			shell(({ cand }) => {
+				part(part(cand, "cli"), "files")["lib/ide/common.sh"] = sha256(other);
+			}),
+		).toContain(REFUTED);
+		// A commit whose file lacks the fix, bundled exactly as committed.
+		const unfixed = Buffer.from(
+			atCommit
+				.toString("utf8")
+				.split("\n")
+				.filter((line) => !line.includes("ide_detect_skips_folder"))
+				.join("\n"),
+		);
+		expect(folderFixHolds(unfixed.toString("utf8"))).toBe(false);
+		expect(
+			shell(
+				({ cand }) => {
+					part(part(cand, "cli"), "files")["lib/ide/common.sh"] =
+						sha256(unfixed);
+				},
+				(c, path) => (c === commit && path === DETECT_SOURCE ? unfixed : null),
+			),
+		).toContain(REFUTED);
+		// No file at that commit.
+		expect(shell(undefined, () => null)).toContain(REFUTED);
+		// A reference that ran the same fixed file is no contrast.
+		expect(
+			shell(({ release }) => {
+				part(part(release, "cli"), "files")["lib/ide/common.sh"] =
+					sha256(atCommit);
+			}),
+		).toContain(REFUTED);
+	});
+
+	test("the CLI file at the candidate's commit holds the fix and is the bundled file of every candidate probe", () => {
+		const commit = builds[0]?.commit as string;
+		const text = (fileAtCommit(ROOT, commit, DETECT_SOURCE) as Buffer).toString(
+			"utf8",
+		);
+		for (const line of FOLDER_FIX_LINES) expect(text).toContain(line);
+		expect(folderFixHolds(text)).toBe(true);
 		expect(text).toContain("ide_detect_skips_folder");
+		const digest = sha256(fileAtCommit(ROOT, commit, DETECT_SOURCE) as Buffer);
+		const probes = all.filter((g) => g.name.startsWith("cp-"));
+		expect(probes.length).toBe(Object.keys(GUEST_REFERENCES).length);
+		for (const g of probes)
+			expect(
+				(g.record.cli as { files: Record<string, string> }).files[
+					"lib/ide/common.sh"
+				],
+			).toBe(digest);
+		// The tree's own file still holds the fix.
+		expect(
+			folderFixHolds(readFileSync(join(ROOT, DETECT_SOURCE), "utf8")),
+		).toBe(true);
 	});
 
 	test("a record that differs from the candidate in any bound field is not its probe", () => {

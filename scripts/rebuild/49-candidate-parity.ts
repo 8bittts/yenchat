@@ -47,7 +47,7 @@ import {
 	parityDifferences,
 	SNAPSHOT_FILE,
 } from "./lib/candidate-parity";
-import { evaluateParity } from "./lib/candidate-parity-check";
+import { evaluateParity, parityWrites } from "./lib/candidate-parity-check";
 import { bundleManifest } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -146,7 +146,7 @@ function main(): void {
 	}
 	const check = process.argv.includes("--check");
 	const result = evaluateParity(REPO_ROOT, forbidFromArgs());
-	const stale = writeOrCheck(REPO_ROOT, result.outputs, check);
+	const stale = writeOrCheck(REPO_ROOT, parityWrites(result, check), check);
 	const failures = [
 		...result.findings,
 		...(check && stale > 0 ? [`stale=${stale}`] : []),

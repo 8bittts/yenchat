@@ -642,7 +642,7 @@
 			"path": "rebuild/guest/probes/cp-app-home.json",
 			"probe": "app-home",
 			"probe_exit": 0,
-			"sha256": "b4ebfec44aea4cb18eec3698617c84df5edc69bda40bc54a87131cb25bb59706"
+			"sha256": "f1ddcd2ed143312d931bb40d2490e83c0fcf6f9ea5e55d7d710d855c2b0ee270"
 		},
 		{
 			"installer_seen": false,
@@ -650,7 +650,7 @@
 			"path": "rebuild/guest/probes/cp-app-repo-sidebar.json",
 			"probe": "app-repo-sidebar",
 			"probe_exit": 0,
-			"sha256": "bfbe03bdaf8a7f7b2b5866964881493fe5502124248fbdc5636b9b8801e30c65"
+			"sha256": "2e525c1b401c3a6035c01ca70f33549ee5727363173f6bb9a371ee204ae14a73"
 		},
 		{
 			"installer_seen": false,
@@ -658,7 +658,7 @@
 			"path": "rebuild/guest/probes/cp-app-repo.json",
 			"probe": "app-repo",
 			"probe_exit": 0,
-			"sha256": "56a745365f79190f6b34876ae55f056c97b5923a3caf404bfedbc747c01f3da2"
+			"sha256": "e8b03add75de4ccd4bac89afa8694ab762595c5b10be3d581a50897a81b8637c"
 		},
 		{
 			"installer_seen": false,
@@ -666,7 +666,7 @@
 			"path": "rebuild/guest/probes/cp-replies-off.json",
 			"probe": "app-replies-off",
 			"probe_exit": 0,
-			"sha256": "2c95c764fec336c054bb4e3c2c0bb4f265743556b4afa0745392d5394e6cef50"
+			"sha256": "c9ad335d66c5eb2767d9be1a5d171b499611bbd6f7aea6745deac276b09e3a15"
 		},
 		{
 			"installer_seen": false,
@@ -674,7 +674,7 @@
 			"path": "rebuild/guest/probes/cp-replies-on.json",
 			"probe": "app-replies-on",
 			"probe_exit": 0,
-			"sha256": "c74038b25a29a8eab012e8fb4055445fd2152d4785c9144cbc7602d3fd4c8938"
+			"sha256": "17a2ab8673f98c52262414d627e5d0ad0297e08ec1c0fd7a6dae63047c03bc7e"
 		},
 		{
 			"installer_seen": false,
@@ -682,7 +682,7 @@
 			"path": "rebuild/guest/probes/cp-shell-off.json",
 			"probe": "app-shell-off",
 			"probe_exit": 0,
-			"sha256": "689643dce8fce9ed35e825a5d8b1a2077a31956183afab37e6f34fbe1cf6e834"
+			"sha256": "7abdc199445fe7f488334d0099ba80391d8932142915f92d3577b4620758b151"
 		},
 		{
 			"installer_seen": false,
@@ -690,7 +690,7 @@
 			"path": "rebuild/guest/probes/cp-shell-on.json",
 			"probe": "app-shell-on",
 			"probe_exit": 0,
-			"sha256": "e960d8477c87b139f5119d820b2593039b55017073c5fdf46faaabece2573196"
+			"sha256": "a68e2ad82fa30d8190d9a7229481389a7925b151d0c0195b656779ca4d7779bd"
 		},
 		{
 			"installer_seen": false,

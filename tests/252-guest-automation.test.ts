@@ -129,6 +129,29 @@ const SHELL_RUN = "au-shell-candidate";
 const SHELL = `${SHELL_RUN}-1`;
 const SCRIPT = "au-script-candidate";
 
+/** A look after a relaunch that shows the windows exactly as the undo case saved them. */
+const restoredAsSaved =
+	(step: string): Change =>
+	(r) => {
+		const saved = r.seen["au-result-undo"] ?? {};
+		r.seen[step] = {
+			reach: "yes",
+			...Object.fromEntries(
+				Object.entries(saved)
+					.filter(([k]) => k.startsWith("saved_"))
+					.map(([k, v]) => [k.replace("saved_", "seen_"), v]),
+			),
+		};
+	};
+
+describe("the committed records", () => {
+	test("stand under the rules: their judgment has no finding", () => {
+		const report = checkAuto(ROOT, []);
+		expect(report.errors).toEqual([]);
+		expect(report.status).toBe(0);
+	});
+});
+
 describe("records that keep the contract", () => {
 	test("have no finding and one row per fact", () => {
 		const files = changed("", () => undefined);
@@ -644,7 +667,7 @@ describe("the facts", () => {
 				const kv = r.seen["au-result-undo"] ?? {};
 				[kv.undone_1, kv.undone_2] = [kv.undone_2 ?? "", kv.undone_1 ?? ""];
 			},
-			"undo.layout is -(tab) -(me quit late pane) -(window), not as opened",
+			"undo.layout is -(tab) -(me quit late pane) + au-tab(window), not as opened",
 		],
 		[
 			"a pane closed before the quit that came back",
@@ -666,7 +689,7 @@ describe("the facts", () => {
 		],
 		[
 			"a tab name that was not restored",
-			SCRIPT,
+			"au-script-release",
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
 				kv.seen_3 = (kv.seen_3 ?? "").replace("au-tab", "");
@@ -675,7 +698,7 @@ describe("the facts", () => {
 		],
 		[
 			"another selected tab",
-			SCRIPT,
+			"au-script-release",
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
 				kv.seen_3 = (kv.seen_3 ?? "").replace("true", "false");
@@ -796,9 +819,7 @@ describe("the controls", () => {
 		[
 			"windows that come back with window-save-state = never",
 			SCRIPT,
-			(r) => {
-				r.seen["au-result-probe-never"] = { ...r.seen["au-result-probe"] };
-			},
+			restoredAsSaved("au-result-probe-never"),
 			"the control of saved.restored passed: as saved",
 		],
 	];
@@ -821,58 +842,174 @@ describe("what the first run of 1.313 showed", () => {
 		});
 	};
 
-	test("an undone window that comes back as a tab, without its name, is named as a defect of both apps", () => {
-		const tree = "-(me quit late pane) -(tab) -(window)";
-		const found = broken("au-script-release", recordedUndo);
-		expect(found).not.toContain(`undo.layout is ${tree}, not as opened`);
-		const files = changed(SCRIPT, recordedUndo);
-		expect(findings(files).join("\n")).not.toContain("undo.layout is");
-		expect(
-			CAUSES.flatMap((c) => c.fails).filter((x) => x.got === tree),
-		).toHaveLength(2);
-	});
+	const JOINED = "-(me quit late pane) -(tab) -(window)";
 
-	test("a late undo that answers true and opens nothing is named as a defect of both apps, and the pane stays closed", () => {
-		for (const run of ["au-script-release", SCRIPT]) {
-			const found = broken(run, recordedUndo).join("\n");
-			expect(found).not.toContain("undo.answer.late is");
-			expect(found).not.toContain("undo.late is");
-		}
+	test("1.313's undone window that comes back as a tab is its defect; the candidate brings it back as opened, and a candidate run like 1.313 is a finding", () => {
+		expect(broken("au-script-release", recordedUndo).join("\n")).not.toContain(
+			"undo.layout is",
+		);
+		expect(broken(SCRIPT, recordedUndo)).toContain(
+			`undo.layout is ${JOINED}, not as opened`,
+		);
+		const cause = CAUSES.find((c) => c.id === "undone-window-joins-tabs");
+		expect(cause?.fails).toEqual([
+			{ run: "au-script-release", value: "undo.layout", got: JOINED },
+		]);
 		expect(
-			CAUSES.flatMap((c) => c.fails)
-				.filter((x) => x.value === "undo.answer.late")
-				.map((x) => [x.run, x.got]),
+			cause?.differs.map((d) => [d.value, d.release, d.candidate]),
 		).toEqual([
-			["au-script-release", "true"],
-			[SCRIPT, "true"],
+			["undo.layout", JOINED, "as opened"],
+			[
+				"saved.windows",
+				"-(me pane) -(tab) au-tab*(window)",
+				"-(me pane) -*(tab) + au-tab*(window)",
+			],
 		]);
 	});
 
-	test("an app that ignores the quit request with AppleScript off is named as a defect of both apps, in that launch only", () => {
-		for (const run of ["au-script-release", SCRIPT]) {
-			expect(broken(run, set("au-end-4", "ended_by", "quit-timeout"))).toEqual(
-				[],
-			);
-			expect(
-				broken(run, set("au-end-3", "ended_by", "quit-timeout")),
-			).toContain("au-end-3 ended the app by quit-timeout, not by quit");
-			expect(broken(run, set("au-end-4", "ended_by", "died"))).toContain(
-				"au-end-4 ended the app by died, not by quit",
-			);
-			expect(broken(run, set("au-end-4", "ended_by", "quit"))).toContain(
-				"cause quit-request-without-applescript is unused: end.au-end-4",
-			);
-		}
+	test("a 1.313 run with the fixed layout makes the cause unused", () => {
+		const asOpened: Change = (r) => {
+			const kv = r.seen["au-result-undo"] ?? {};
+			for (const k of Object.keys(kv))
+				if (k.startsWith("undone_")) delete kv[k];
+			for (const [k, v] of Object.entries(kv))
+				if (k.startsWith("opened_")) kv[k.replace("opened", "undone")] = v;
+		};
+		expect(broken("au-script-release", asOpened)).toContain(
+			"cause undone-window-joins-tabs is unused: undo.layout",
+		);
 	});
 
-	test("a build without the defect makes its cause unused", () => {
-		const fixed: Change = (r) => {
-			for (const n of ["late", "again", "idle"])
-				set("au-result-undo", `undo_${n}`, "false")(r);
+	test("1.313's undo that answers true with none due is its defect; the candidate answers false, and a candidate true is a finding", () => {
+		expect(broken("au-script-release", () => undefined)).toEqual([]);
+		for (const n of ["late"])
+			expect(
+				broken(SCRIPT, set("au-result-undo", `undo_${n}`, "true")),
+			).toContain(`undo.answer.${n} is true, not false`);
+		for (const n of ["again", "idle"])
+			expect(
+				findings(changed(SCRIPT, set("au-result-undo", `undo_${n}`, "true"))),
+			).toContain(
+				`cause undo-answers-with-none-due is unused: undo.answer.${n}`,
+			);
+		expect(
+			broken("au-script-release", set("au-result-undo", "undo_late", "false")),
+		).toContain("cause undo-answers-with-none-due is unused: undo.answer.late");
+	});
+
+	test("the fix keeps the undo of a pane, a tab and a window: each answers true on the candidate and the late pane stays closed", () => {
+		for (const n of ["pane", "tab", "window"])
+			expect(
+				findings(changed(SCRIPT, set("au-result-undo", `undo_${n}`, "false"))),
+			).toContain(
+				`cause undo-answers-with-none-due does not hold: ${SCRIPT} shows undo.answer.${n} false, not true`,
+			);
+		expect(
+			findings(
+				changed(SCRIPT, set("au-result-undo", "undo_pane", "false")),
+			).filter((x) => x.includes("does not hold")),
+		).toHaveLength(1);
+		const back: Change = (r) => {
+			const kv = r.seen["au-result-undo"] ?? {};
+			kv.saved_1 = `${kv.saved_1} ${kv.id_late}`;
 		};
-		expect(broken(SCRIPT, fixed)).toContain(
-			"cause undo-answers-with-none-due is unused: undo.answer.late",
+		expect(broken(SCRIPT, back).join("\n")).toContain("undo.late is back");
+	});
+
+	test("1.313's refused quit request with AppleScript off is its defect; the candidate quits, and a candidate kill is a finding", () => {
+		expect(
+			broken(SCRIPT, set("au-end-4", "ended_by", "quit-timeout")),
+		).toContain("au-end-4 ended the app by quit-timeout, not by quit");
+		expect(
+			broken("au-script-release", set("au-end-4", "ended_by", "quit")),
+		).toContain(
+			"cause quit-request-without-applescript is unused: end.au-end-4",
 		);
+		expect(
+			broken("au-script-release", set("au-end-3", "ended_by", "quit-timeout")),
+		).toContain("au-end-3 ended the app by quit-timeout, not by quit");
+		expect(
+			broken("au-script-release", set("au-end-4", "ended_by", "died")),
+		).toContain("au-end-4 ended the app by died, not by quit");
+	});
+
+	test("the selected tab that both apps drop in the window of the pane that quit is named for the candidate's two-window layout only", () => {
+		// The candidate's layout after the fixed undo, restored as both apps restore such a window: its first tab selected.
+		expect(broken(SCRIPT, () => undefined)).toEqual([]);
+		const cause = CAUSES.find((c) => c.id === "launch-window-first-tab");
+		expect(cause?.fails).toEqual([
+			{ run: SCRIPT, value: "saved.restored", got: "changed" },
+		]);
+		expect(cause?.requires).toEqual([
+			{
+				run: SCRIPT,
+				value: "saved.windows",
+				want: "-(me pane) -*(tab) + au-tab*(window)",
+			},
+			{
+				run: SCRIPT,
+				value: "saved.seen",
+				want: "-*(me pane) -(tab) + au-tab*(window)",
+			},
+		]);
+		// Any other restore of that layout on the candidate is a finding.
+		const otherTab: Change = (r) => {
+			const kv = r.seen["au-result-probe"] ?? {};
+			kv.seen_2 = (kv.seen_2 ?? "").replace("|false|", "|true|");
+			kv.seen_1 = (kv.seen_1 ?? "").replace("|true|", "|false|");
+		};
+		expect(findings(changed(SCRIPT, otherTab))).toContain(
+			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -(me pane) -*(tab) + au-tab*(window), not -*(me pane) -(tab) + au-tab*(window)`,
+		);
+		// 1.313 restores its own layout as saved, so the same change there is a finding.
+		const moved: Change = (r) => {
+			const kv = r.seen["au-result-probe"] ?? {};
+			const [a = "", b = ""] = [kv.seen_1, kv.seen_3];
+			kv.seen_1 = a.replace("|false|", "|true|");
+			kv.seen_3 = b.replace("|true|", "|false|");
+		};
+		expect(broken("au-script-release", moved)).toContain(
+			"saved.restored is changed, not as saved",
+		);
+		// Another saved layout on the candidate is not the one the cause is about.
+		const joinedSaved: Change = (r) => {
+			const kv = r.seen["au-result-undo"] ?? {};
+			kv.saved_2 = kv.saved_2?.replace("|true|", "|false|") ?? "";
+		};
+		expect(findings(changed(SCRIPT, joinedSaved))).toContain(
+			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.windows -(me pane) -(tab) + au-tab*(window), not -(me pane) -*(tab) + au-tab*(window)`,
+		);
+	});
+
+	test("the committed script records show each fixed value on the candidate and the defect value on 1.313", () => {
+		const values = (name: string) =>
+			(
+				JSON.parse(
+					readFileSync(join(ROOT, AUTO_DIR, `${name}.json`), "utf8"),
+				) as AutoRecord
+			).values;
+		const release = values("au-script-release");
+		const candidate = values(SCRIPT);
+		const keys = [
+			"undo.layout",
+			"undo.answer.late",
+			"undo.answer.again",
+			"undo.answer.idle",
+			"undo.answer.pane",
+			"undo.answer.tab",
+			"undo.answer.window",
+			"undo.late",
+		];
+		expect(keys.map((k) => [k, release[k], candidate[k]])).toEqual([
+			["undo.layout", JOINED, "as opened"],
+			["undo.answer.late", "true", "false"],
+			["undo.answer.again", "true", "false"],
+			["undo.answer.idle", "true", "false"],
+			["undo.answer.pane", "true", "true"],
+			["undo.answer.tab", "true", "true"],
+			["undo.answer.window", "true", "true"],
+			["undo.late", "stays closed, ended", "stays closed, ended"],
+		]);
 	});
 
 	test("a scroll with no y is refused by its number, whoever words the refusal", () => {
@@ -914,13 +1051,15 @@ describe("what the first run of 1.313 showed", () => {
 	test.each(["before", "middle", "after"])(
 		"the count %s is the settled one, and a pane the app lets go in time is no leak",
 		(tag) => {
+			// Every candidate run keeps a pane before the cycles, so that count is tried on 1.313's run that keeps none.
+			const run = tag === "before" ? "au-shell-release-1" : SHELL;
 			const late = Array.from({ length: LOOKS - 4 }, () => SIX);
-			expect(broken(SHELL, counted(tag, SIX, SIX, FIVE))).toEqual([]);
-			expect(broken(SHELL, counted(tag, ...late, FIVE))).toEqual([]);
-			expect(broken(SHELL, counted(tag, SEVEN))).toContain(
+			expect(broken(run, counted(tag, SIX, SIX, FIVE))).toEqual([]);
+			expect(broken(run, counted(tag, ...late, FIVE))).toEqual([]);
+			expect(broken(run, counted(tag, SEVEN))).toContain(
 				`cycles.${tag} is ${kept(7)}`,
 			);
-			expect(broken(SHELL, counted(tag, FIVE, SEVEN))).toContain(
+			expect(broken(run, counted(tag, FIVE, SEVEN))).toContain(
 				`cycles.${tag} is ${kept(7)}`,
 			);
 		},
@@ -942,6 +1081,53 @@ describe("what the first run of 1.313 showed", () => {
 		expect(broken(SHELL, counted("after", SIX))).toContain(
 			`cycles.after is ${kept(6)}`,
 		);
+	});
+
+	test("1.313's one run whose count after the cycles kept two closed panes' terminals stands for 1.313 only, with its exact value", () => {
+		const SEVEN_KEPT = "app yes, terminals 7, zmx 10, login 5, sockets 5";
+		const cause = CAUSES.find((c) => c.id === "release-kept-after-cycles");
+		expect(cause?.fails).toEqual([
+			{ run: "au-shell-release", value: "cycles.after", got: SEVEN_KEPT },
+		]);
+		expect(cause?.differs).toEqual([
+			{
+				value: "cycles.after",
+				release: `${SEVEN_KEPT} or one of each per pane`,
+				candidate: "one of each per pane",
+			},
+		]);
+		expect(broken("au-shell-release-3", () => undefined)).toEqual([]);
+		expect(broken(SHELL, counted("after", SEVEN))).toContain(
+			`cycles.after is ${kept(7)}`,
+		);
+		const EIGHT = "2,3,4,5,6,7,8,9";
+		expect(broken("au-shell-release-3", counted("after", EIGHT))).toContain(
+			`cycles.after is ${kept(8)}`,
+		);
+	});
+
+	test("the pane kept before the cycles is in every candidate run and two of three 1.313 runs, and a candidate run without it is a difference", () => {
+		const KEPT_SIX = "app yes, terminals 6, zmx 10, login 5, sockets 5";
+		const cause = CAUSES.find((c) => c.id === "kept-latest-pane");
+		expect(cause?.differs).toEqual([
+			{
+				value: "cycles.before",
+				release: `${KEPT_SIX} or one of each per pane`,
+				candidate: KEPT_SIX,
+			},
+		]);
+		const nothing: Change = (r) => {
+			const kv = r.seen["au-cycles"] ?? {};
+			for (let i = 1; i <= LOOKS; i++)
+				kv[`before_${i}`] = `${12 + 5 * (i - 1)}.0|2,3,4,5,6|none`;
+			kv["before.terminals"] = "5";
+			kv["before.kept"] = "none";
+			set("au-end-2", "ended_by", "quit")(r);
+		};
+		// The two apps then show the same values, so the cause that names the difference is unused.
+		expect(findings(changed(SHELL, nothing))).toEqual([
+			"cause kept-latest-pane is unused: cycles.before",
+		]);
 	});
 
 	test("a count that never settles fails, also when it ends at the right number", () => {
@@ -1069,10 +1255,12 @@ describe("every control can pass", () => {
 			["before", "middle", "after"].map((tag): [string, Change] => [
 				`cycles.${tag}`,
 				(r) => {
+					// A settled count of one set per pane: the run's own, or the middle one where the run kept a pane before the cycles.
 					const kv = r.seen["au-cycles"] ?? {};
+					const from = tag === "before" ? "middle" : tag;
 					for (const k of Object.keys(kv))
-						if (k.startsWith(`${tag}.`))
-							kv[k.replace(tag, "open")] = kv[k] ?? "";
+						if (k.startsWith(`${from}.`))
+							kv[k.replace(from, "open")] = kv[k] ?? "";
 				},
 			]),
 		),
@@ -1119,9 +1307,7 @@ describe("every control can pass", () => {
 				)(r);
 		},
 		"quit.kept": undo("quit_quit", (kv) => kv.before_quit ?? ""),
-		"saved.restored": (r) => {
-			r.seen["au-result-probe-never"] = { ...r.seen["au-result-probe"] };
-		},
+		"saved.restored": restoredAsSaved("au-result-probe-never"),
 		"event.no-terminal": set(ON, "event_folder", "error -1728 other"),
 	};
 	function passing(x: (typeof FACTS)["shell"][number]): Change | undefined {
@@ -1170,11 +1356,22 @@ describe("the two apps", () => {
 		);
 		const one = "one of each per pane";
 		expect(findings(changed(SHELL, keepsTwo))).toContain(
-			`cycles.before differs with no cause: ${six} or ${one} in 1.313, ${six} or ${seven} or ${one} in the candidate`,
+			`cycles.before differs with no cause: ${six} or ${one} in 1.313, ${six} or ${seven} in the candidate`,
 		);
-		expect(
-			findings(changed([SHELL, "au-shell-release-3"], keepsTwo)).join("\n"),
-		).not.toContain("differs");
+		// The same values in both apps' runs, in another order of runs, are no difference.
+		const keepsOne = changed("au-shell-release-1", (r) => {
+			const kv = r.seen["au-cycles"] ?? {};
+			for (let k = 1; k <= LOOKS; k++)
+				kv[`before_${k}`] = `${k}.0|2,3,4,5,6,7|7`;
+			kv["before.terminals"] = "6";
+		});
+		const same = changed([SHELL, "au-shell-release-2"], keepsTwo).map(
+			(f) =>
+				keepsOne.find(
+					(g) => g.path === f.path && f.path.endsWith("release-1.json"),
+				) ?? f,
+		);
+		expect(findings(same).join("\n")).not.toContain("differs");
 	});
 
 	test("a cause stands only for its own values, and only while it is used", () => {
@@ -1265,12 +1462,12 @@ describe("a tree", () => {
 		const line = (name: string, before: string, middle = "0", after = "0") =>
 			`KEPT|${name}|before=${before} middle=${middle} after=${after}`;
 		expect(kept).toEqual([
-			line(SHELL, "0", "never", "2"),
+			line(SHELL, "1", "never", "2"),
 			line(`${SHELL_RUN}-2`, "1"),
-			line(`${SHELL_RUN}-3`, "0"),
+			line(`${SHELL_RUN}-3`, "1"),
 			line("au-shell-release-1", "0"),
 			line("au-shell-release-2", "1"),
-			line("au-shell-release-3", "0"),
+			line("au-shell-release-3", "1", "0", "2"),
 		]);
 	});
 });
