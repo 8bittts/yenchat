@@ -1,8 +1,8 @@
 {
 	"bundle": {
 		"files": 1710,
-		"manifest_sha256": "180f793296a075acd9ce56ebcd05c62fe1a4abd7402733c856205150dbbe22c6",
-		"yen_commit": "8cc67b2"
+		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
+		"yen_commit": "1c0a1a4"
 	},
 	"bundle_manifest": [
 		{
@@ -15,7 +15,7 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "acec8ca26d91385d68c079d1eda1bc63e5529335866dfb4a21b47881d79aad68",
+			"sha256": "5bc1cbe897c42ddeccafad9c68f8379cc7ec526d2993c04eb3d6b54e045ba44c",
 			"size": 372235,
 			"type": "file"
 		},
@@ -615,7 +615,7 @@
 		},
 		{
 			"path": "Contents/Info.plist",
-			"sha256": "3cc0276c90487e43aaef415af0fd7e174a24314ec177921552823534f797f807",
+			"sha256": "18aba8be1150d304db1bc968ed0f2dec7f1ee87c5f301330b43a458a1106df06",
 			"size": 6035,
 			"type": "file"
 		},
@@ -625,7 +625,7 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "ab82e1c99b2a0c6de12718e86bc194acf79f2e5acd0b2c2e50c80706d8e594d3",
+			"sha256": "92bd881d870991357630dd2bba568d86a0eb6157c5706b2f760156d508621aaf",
 			"size": 32886512,
 			"type": "file"
 		},
@@ -695,7 +695,7 @@
 		},
 		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "fcfb0cabd72d24d81f5273a06ab98afab759ce4c0c3828715205ebbde8fd621c",
+			"sha256": "f50b3608d392b62f298834f5c28ab70224477bacee33c90a8562f69886ced92e",
 			"size": 8599384,
 			"type": "file"
 		},
@@ -1175,8 +1175,8 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/lsp.sh",
-			"sha256": "45aae7fc31f57a72876a19429bb15077cad414a92aca8bc2a7effc4866839fbf",
-			"size": 141382,
+			"sha256": "0bbb0cf9da1ec077168c91ff3db37d3dbd226d6b69945ab7f96e1b0ba8f454e4",
+			"size": 142385,
 			"type": "file"
 		},
 		{
@@ -1813,7 +1813,7 @@
 		},
 		{
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "196219bbd73fd17b1338340fff93530b2ff0549c6f3ccf5e166036b92ebc1c15",
+			"sha256": "eef1bf8e8f74d7324d0c15e4f9daaf1612986b743e44993a75eeccd853112d20",
 			"size": 50998,
 			"type": "file"
 		},
@@ -9856,7 +9856,7 @@
 			"type": "file"
 		}
 	],
-	"commit": "8cc67b277704f0e8e6a890fdfc7ebe589ff2e152",
+	"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
 	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
@@ -9867,26 +9867,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3872824,
+		"root_kb": 3872800,
 		"steps": [
 			{
-				"free_kb": 36738048,
+				"free_kb": 60530128,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 36616704,
+				"free_kb": 60400300,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 35388316,
+				"free_kb": 59258724,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 34017484,
+				"free_kb": 58716436,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 35489960,
+				"free_kb": 58014076,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9914,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "595e3dfcd3f7af007b0b30c61e0247e98d9321ddcd1be9080c48697df1c5509d",
-				"size": 150963352
+				"sha256": "714a6bbcebd4a760ee18b13c68a2b4c66a8d8b6c80a2fc3d0d1c02f6dd843292",
+				"size": 150963328
 			}
 		],
 		"files_differing": [
@@ -9963,7 +9963,7 @@
 	"evidence": "executed",
 	"host_inputs": {
 		"files": 1225,
-		"sha256": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778"
+		"sha256": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec"
 	},
 	"host_tools": [
 		{
@@ -9991,8 +9991,8 @@
 		{
 			"added": 0,
 			"changed": 0,
-			"entries_after": 876,
-			"entries_before": 876,
+			"entries_after": 910,
+			"entries_before": 910,
 			"files_naming_root": 0,
 			"location": "operator DerivedData",
 			"named_changes": [],
@@ -10022,7 +10022,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 31
+			"written_files": 2
 		},
 		{
 			"added": 0,
@@ -10086,7 +10086,7 @@
 		},
 		{
 			"added": 0,
-			"changed": 7,
+			"changed": 10,
 			"entries_after": 647,
 			"entries_before": 647,
 			"files_naming_root": 0,
@@ -10097,7 +10097,7 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 44
+			"written_files": 20
 		}
 	],
 	"isolation_failures": [],
@@ -10109,7 +10109,7 @@
 			"step": "host-tools"
 		},
 		{
-			"marker": "HEAD=8cc67b277704f0e8e6a890fdfc7ebe589ff2e152",
+			"marker": "HEAD=1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
 			"product": null,
 			"sha256": null,
 			"step": "source"

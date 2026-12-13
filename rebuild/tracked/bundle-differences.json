@@ -108,6 +108,10 @@
 			"key": "content:Contents/Resources/lib/ide/debugger.sh"
 		},
 		{
+			"cause": "The CLI source yen-cli/lib/ide/lsp.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/lsp.sh"
+		},
+		{
 			"cause": "The CLI source yen-cli/lib/ide/quality.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
 			"key": "content:Contents/Resources/lib/ide/quality.sh"
 		},

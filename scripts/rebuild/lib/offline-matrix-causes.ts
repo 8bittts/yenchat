@@ -31,6 +31,12 @@ const PYTHON3 =
 const DEBUG =
 	"1.313's yen-cli/lib/ide/debugger.sh and yen-cli/lib/ide/debug-targets.sh record an empty process ID for a debugger in the foreground, so `yen ide debug status` in a second shell calls it stale and `debug stop` cannot end it (BDF-app.debug-start-reads-stale); the change after 1.313 in those two files gives the debugger the process ID of the subshell that records the launching state, so status reads it as running and stop ends it, and the test requires it.";
 
+const SERVER = "tests/267-ide-server-contracts.test.ts";
+
+/** Why 1.313 fails the tests of the limit for a language server's first answer; no baseline-defect row names it. */
+const LSP_INIT =
+	"1.313's yen-cli/lib/ide/lsp.sh waits a fixed 8 seconds for the language server's first answer and has no YEN_IDE_LSP_INIT_TIMEOUT; the change after 1.313 in that file reads the limit from YEN_IDE_LSP_INIT_TIMEOUT in whole seconds from 1 to 3600, falls back to 8 for any other value and waits for the start as long as the limit, and the test requires it. No baseline-defect row names this.";
+
 export const RELEASE_CAUSES: ReleaseCause[] = [
 	{
 		cause: NOTICES_CAUSE,
@@ -117,5 +123,80 @@ export const RELEASE_CAUSES: ReleaseCause[] = [
 		cause: PYTHON3,
 		file: IDE,
 		test: "verify and test > reject a zero watch interval without python3",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "a language server > fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "a language server > waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when a fraction",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when a leading zero",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when a space",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when above 3600",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when empty",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when far above 3600",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when negative",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when not a number",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when unset",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > falls back to the 8-second default when zero",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > takes 1 whole seconds",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > takes 3600 whole seconds",
+	},
+	{
+		cause: LSP_INIT,
+		file: SERVER,
+		test: "the limit for the server's first answer > takes 60 whole seconds",
 	},
 ];

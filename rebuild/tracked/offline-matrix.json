@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "8cc67b277704f0e8e6a890fdfc7ebe589ff2e152",
+	"candidate_commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -1348,28 +1348,57 @@
 		"tests/267-ide-server-contracts.test.ts": {
 			"candidate": {
 				"broken": false,
-				"failed": [
-					"a language server > goes from starting to ready to stopped, and says how it was found"
-				],
-				"passed": 1,
+				"failed": [],
+				"passed": 17,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
+					"a language server > fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
 					"a language server > gets the position that the user gives, in each form",
-					"a language server > goes from starting to ready to stopped, and says how it was found"
+					"a language server > goes from starting to ready to stopped, and says how it was found",
+					"a language server > waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
+					"the limit for the server's first answer > falls back to the 8-second default when a fraction",
+					"the limit for the server's first answer > falls back to the 8-second default when a leading zero",
+					"the limit for the server's first answer > falls back to the 8-second default when a space",
+					"the limit for the server's first answer > falls back to the 8-second default when above 3600",
+					"the limit for the server's first answer > falls back to the 8-second default when empty",
+					"the limit for the server's first answer > falls back to the 8-second default when far above 3600",
+					"the limit for the server's first answer > falls back to the 8-second default when negative",
+					"the limit for the server's first answer > falls back to the 8-second default when not a number",
+					"the limit for the server's first answer > falls back to the 8-second default when unset",
+					"the limit for the server's first answer > falls back to the 8-second default when zero",
+					"the limit for the server's first answer > takes 1 whole seconds",
+					"the limit for the server's first answer > takes 3600 whole seconds",
+					"the limit for the server's first answer > takes 60 whole seconds"
 				],
 				"passed": 0,
 				"skipped": []
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
+				"failed": [
+					"a language server > fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
+					"a language server > waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
+					"the limit for the server's first answer > falls back to the 8-second default when a fraction",
+					"the limit for the server's first answer > falls back to the 8-second default when a leading zero",
+					"the limit for the server's first answer > falls back to the 8-second default when a space",
+					"the limit for the server's first answer > falls back to the 8-second default when above 3600",
+					"the limit for the server's first answer > falls back to the 8-second default when empty",
+					"the limit for the server's first answer > falls back to the 8-second default when far above 3600",
+					"the limit for the server's first answer > falls back to the 8-second default when negative",
+					"the limit for the server's first answer > falls back to the 8-second default when not a number",
+					"the limit for the server's first answer > falls back to the 8-second default when unset",
+					"the limit for the server's first answer > falls back to the 8-second default when zero",
+					"the limit for the server's first answer > takes 1 whole seconds",
+					"the limit for the server's first answer > takes 3600 whole seconds",
+					"the limit for the server's first answer > takes 60 whole seconds"
+				],
 				"passed": 2,
 				"skipped": []
 			},
-			"sha256": "8146b976b83ee13f09f750a16523f0f7b4c7b4c1051e5c736cf3b246c0903503"
+			"sha256": "a488fba1c9fe29620bcd59f5fa5db461b57e2479531ad4a6baa5270878ed3f5e"
 		},
 		"tests/35-yazi-config.test.ts": {
 			"candidate": {
@@ -2097,11 +2126,11 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778",
+	"host_inputs": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec",
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "503f13a23f8b18e90548166734b881cf4f740bc1fcfa0daf5c0f2df58b8c53c1"
+			"sha256": "b612e591cafcb3bf9ed84a914528a389a0a5847692a4529b7fb012a9a2aff6f8"
 		},
 		"release": {
 			"files": 114,

@@ -18,11 +18,16 @@ import {
 	offlineVerdict,
 	productDigest,
 	recordFindings,
+	runSide,
 } from "../scripts/rebuild/100-offline-matrix";
 import {
 	type MatrixRow,
 	matrixSummary,
 } from "../scripts/rebuild/lib/host-exit";
+import {
+	RECORD_JUDGES,
+	readMatrixRecords,
+} from "../scripts/rebuild/lib/matrix-records";
 import {
 	type FileRun,
 	fileVerdict,
@@ -125,19 +130,45 @@ describe("the rows and the runs", () => {
 
 	test("a file with no run, a run for no row and a cause for no file fail", () => {
 		const rows = new Map([[FILE, ["R-1", "R-2"]]]);
-		expect(judge(rows, record({ [FILE]: fileRun() }), [])).toEqual({
+		expect(judge(rows, record({ [FILE]: fileRun() }), [], new Set())).toEqual({
 			both: ["R-1", "R-2"],
 			findings: [],
 			noProduct: [],
 		});
 		const odd = { cause: "x", file: "tests/3.test.ts", test: "t" };
 		expect(
-			judge(rows, record({ "tests/2.test.ts": fileRun() }), [odd]).findings,
+			judge(rows, record({ "tests/2.test.ts": fileRun() }), [odd], new Set())
+				.findings,
 		).toEqual([
 			`${FILE}: no run`,
 			"tests/2.test.ts: a run for no matrix row",
 			"tests/3.test.ts: a cause for no test file",
 		]);
+	});
+
+	test("count a row a record judges by the record alone, and keep every finding of its file", () => {
+		const rows = new Map([[FILE, ["R-1", "R-2"]]]);
+		const judged = new Set(["R-1"]);
+		expect(judge(rows, record({ [FILE]: fileRun() }), [], judged)).toEqual({
+			both: ["R-2"],
+			findings: [],
+			noProduct: [],
+		});
+		const noProduct = fileRun({ none: side() });
+		expect(
+			judge(rows, record({ [FILE]: noProduct }), [], judged).noProduct,
+		).toEqual(["R-2"]);
+		for (const run of [
+			fileRun({ candidate: side({ failed: ["t"] }) }),
+			fileRun({ release: side({ failed: ["t"] }) }),
+		]) {
+			const v = judge(rows, record({ [FILE]: run }), [], judged);
+			expect(v.both).toEqual([]);
+			expect(v.findings).toHaveLength(1);
+			expect(v.findings[0]).toMatch(
+				/^tests\/1-x\.test\.ts: fails on (the candidate|1\.313 with no cause): t$/,
+			);
+		}
 	});
 
 	test("take offline tests only, and no test of the live site", () => {
@@ -191,6 +222,44 @@ describe("the files that ran are a bundle's", () => {
 	});
 });
 
+describe("a side's test run", () => {
+	test("keeps its own report, so a failure's text outlives the later sides", () => {
+		const work = mkdtempSync(join(tmpdir(), "yen-256-sides-"));
+		try {
+			const file = "tests/t.test.ts";
+			for (const [name, want] of [
+				["candidate", "side-other"],
+				["release", "side-release"],
+			] as const) {
+				mkdirSync(join(work, name, "tests"), { recursive: true });
+				writeFileSync(
+					join(work, name, file),
+					`import { expect, test } from "bun:test";\ntest("t", () => { expect("side-${name}").toBe("${want}"); });\n`,
+				);
+			}
+			expect(
+				runSide(join(work, "candidate"), [file]).get(file)?.failed,
+			).toEqual(["t"]);
+			expect(runSide(join(work, "release"), [file]).get(file)?.failed).toEqual(
+				[],
+			);
+			expect(
+				readdirSync(work)
+					.filter((f) => f.endsWith(".xml"))
+					.sort(),
+			).toEqual(["report-candidate.xml", "report-release.xml"]);
+			expect(
+				readFileSync(join(work, "report-candidate.xml"), "utf8"),
+			).toContain("side-other");
+			expect(
+				readFileSync(join(work, "report-release.xml"), "utf8"),
+			).not.toContain("<failure");
+		} finally {
+			rmSync(work, { force: true, recursive: true });
+		}
+	});
+});
+
 describe("the committed record", () => {
 	const record = JSON.parse(
 		readFileSync(join(root, OFFLINE_RECORD), "utf8"),
@@ -198,9 +267,26 @@ describe("the committed record", () => {
 
 	test("has no finding", () => {
 		expect(recordFindings(root, record)).toEqual([]);
-		const { both, findings } = judge(matrixRows(root), record, RELEASE_CAUSES);
+		const { both, findings } = judge(
+			matrixRows(root),
+			record,
+			RELEASE_CAUSES,
+			new Set(Object.keys(RECORD_JUDGES)),
+		);
 		expect(findings).toEqual([]);
 		expect(both.length).toBeGreaterThan(100);
+	});
+
+	test("keeps the finding of a row whose record fails, and counts that row once", () => {
+		const broken = structuredClone(readMatrixRecords(root));
+		broken.shells.candidate.shell.login = false;
+		const v = offlineVerdict(root, broken);
+		expect(v.findings).toContain(
+			"ESS-login-shell-under-zmx: the candidate's persistent pane: login is not true",
+		);
+		expect(v.recorded).toContain("ESS-login-shell-under-zmx");
+		expect(v.both).not.toContain("ESS-login-shell-under-zmx");
+		expect(v.noProduct.filter((id) => v.recorded.includes(id))).toEqual([]);
 	});
 
 	test("gives the Phase 3 exit the rows that ran on both builds", () => {

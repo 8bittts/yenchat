@@ -2586,10 +2586,8 @@ bun scripts/rebuild/79-direct-guest.ts --check
 `scripts/rebuild/58-host-exit.ts` turns the Phase 3 exit text of `_docs/todos.md` into `rebuild/rows/host-exit.jsonl` (`HEX`, kind `record`), one row per requirement, and `rebuild/tracked/host-exit.json`.
 A row is `proven` only when `58 --check` recomputes it from committed records with no finding; every other row is `open` and names the run it needs and who can do it.
 `--check` reads committed data only and runs offline.
-The current check proves six of the fifteen rows and leaves nine open.
-Seven rows depend on changed inputs.
-The stored offline matrix and the earlier 1,707-test Debug run describe a previous build.
-Repeat both against the candidate built from the source under review.
+The current check proves 14 of the fifteen rows, and none fails.
+`HEX-matrix-non-vt-rows` stays open: its offline part is the stored offline matrix of the current candidate, and its native, signed-app, human and hardware rows need their own runs.
 `HEX-running-verify-copy` is the guest observation in `verify_copy` of `rebuild/tracked/host-exit-runs.json`.
 The menu-edit copy showed the new title with Settings enabled, and the drop copy showed the old title with Settings disabled.
 The disposable guest was deleted, and the baseline guest was left stopped.
@@ -2658,6 +2656,7 @@ A tree whose product files have the digests of a bundle's files therefore runs t
 
 `100-offline-matrix.ts --run` makes three clones of the tracked files: one with the candidate's product files, one with 1.313's from the release's app commit, and one with none.
 Each clone answers git from its own throwaway `--mirror --shared` copy of the checkout's git, with HEAD detached at the checkout's commit and a copy of its index, so a test that writes to git changes only that copy (`isolatedGit`, `tests/256-offline-matrix.test.ts`).
+Each side writes its own JUnit report in the work folder (`report-<side>.xml`), so the text of a failure stays after the later sides run.
 A run on uncommitted files lists them from an index that `scratchIndex` builds outside the checkout, with its objects in a scratch folder that each clone reads as a second alternate, so the run changes no object, ref, index or config of the checkout.
 It refuses a product file whose digest the candidate's manifest (`root.json`) or the release's file list lacks, and runs each test file of an independent row in each clone.
 The vendored tools are the same pinned files in the first two clones.
@@ -2668,6 +2667,7 @@ A file that passes with no product file tests a script or a document of the repo
 A bundle carries no copy of a compiled source, so the overlays and the thumbnail helpers come from the sources of each build: the host inputs bind them to the candidate, and the app commit binds them to 1.313.
 
 Six rows ask about a signed or a running app, and `scripts/rebuild/lib/matrix-records.ts` judges them from the committed records: the fingerprint scan, the login shell of a persistent pane, and the architecture, entitlements, `Info.plist` and structure of the bundle (`tests/260-matrix-records.test.ts`).
+A row a record judges is counted by that record alone, also when its test ran on both builds, and a failure of that test is still a finding (`tests/256-offline-matrix.test.ts`).
 
 The tests of 185 rows ran on both builds, and the records judge 6 more.
 An automated row that neither covers says in its `notes` which guest runner, native suite or step of the operator shows it, or which defect both builds have.

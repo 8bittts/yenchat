@@ -238,11 +238,16 @@ export function fileVerdict(
 	return { file, state: needsProduct ? "both" : "no-product", findings };
 }
 
-/** The rows that ran on both builds, the rows whose test reads no product file, and every finding. */
+/**
+ * The rows that ran on both builds, the rows whose test reads no product file, and every finding.
+ * A row in `judged` is counted by the record that judges it, never here: a test on both builds alone does not prove it.
+ * Its file's findings stay.
+ */
 export function judge(
 	rows: Map<string, string[]>,
 	record: OfflineRecord,
 	causes: ReleaseCause[],
+	judged: ReadonlySet<string>,
 ): { both: string[]; noProduct: string[]; findings: string[] } {
 	const both: string[] = [];
 	const noProduct: string[] = [];
@@ -255,8 +260,9 @@ export function judge(
 		}
 		const v = fileVerdict(file, run, causes);
 		findings.push(...v.findings);
-		if (v.state === "both") both.push(...ids);
-		if (v.state === "no-product") noProduct.push(...ids);
+		const counted = ids.filter((id) => !judged.has(id));
+		if (v.state === "both") both.push(...counted);
+		if (v.state === "no-product") noProduct.push(...counted);
 	}
 	for (const file of Object.keys(record.files))
 		if (!rows.has(file)) findings.push(`${file}: a run for no matrix row`);

@@ -5,11 +5,11 @@
 		{
 			"builds_app": true,
 			"counts": {
-				"database_paths_after": 2202,
-				"database_paths_before": 2202,
+				"database_paths_after": 2311,
+				"database_paths_before": 2311,
 				"installed_app_after": 2,
 				"installed_app_before": 2,
-				"samples_during": 19,
+				"samples_during": 16,
 				"scratch_after": 0,
 				"scratch_before": 0,
 				"work_after": 0,
@@ -19,14 +19,14 @@
 			},
 			"exit": 0,
 			"fields": {
-				"changed_without_root_path": "0",
+				"changed_without_root_path": "2",
 				"inputs": "19",
 				"isolation_failures": "0",
 				"name": "u",
 				"out": "rebuild/build/root-u.json",
-				"per_user_cache_changed": "5",
+				"per_user_cache_changed": "8",
 				"remaining": "0",
-				"root_kb": "5661768",
+				"root_kb": "5666184",
 				"steps": "10",
 				"unregistered": "2"
 			},
@@ -34,7 +34,7 @@
 			"remaining": 0,
 			"script": "24",
 			"sources": {
-				"scripts/rebuild/24-clean-root.ts": "5c46d89375fcf3fdd81f4063f842d11bb879da90b47ac4e10ea777ac54af998a",
+				"scripts/rebuild/24-clean-root.ts": "c0815708dd775715ff8bcb4646af446599349a53424e3b2781ee81df89703109",
 				"scripts/rebuild/lib/app-registration.ts": "c61916bb1c54f63ac8e20dfe03a1cbe668d7611c83224ab30bc6cdf8380835de",
 				"scripts/rebuild/lib/build-unregister.ts": "429059c2465b51749e1e540292fe37cdaeed8309efb9f7e673cc38e17f79ce32"
 			},

@@ -36,6 +36,7 @@ import { argValue, checkWorkDir, git, REPO_ROOT } from "./lib/host";
 import { MATRIX_SETS, type MatrixRow } from "./lib/host-exit";
 import { hostInputs } from "./lib/host-inputs";
 import {
+	type MatrixRecords,
 	RECORD_JUDGES,
 	readMatrixRecords,
 	recordFindingsOf,
@@ -171,17 +172,19 @@ export function recordFindings(root: string, record: OfflineRecord): string[] {
 /** What the committed records say about this tree: the rows whose test ran, and the rows a record of each build answers. */
 export function offlineVerdict(
 	root: string,
+	records: MatrixRecords = readMatrixRecords(root),
 ): ReturnType<typeof judge> & { recorded: string[] } {
 	const rec = json<OfflineRecord>(root, OFFLINE_RECORD);
-	const v = judge(matrixRows(root), rec, RELEASE_CAUSES);
+	const recorded = Object.keys(RECORD_JUDGES).sort();
+	const v = judge(matrixRows(root), rec, RELEASE_CAUSES, new Set(recorded));
 	return {
 		...v,
 		findings: [
 			...recordFindings(root, rec),
 			...v.findings,
-			...recordFindingsOf(readMatrixRecords(root)),
+			...recordFindingsOf(records),
 		],
-		recorded: Object.keys(RECORD_JUDGES).sort(),
+		recorded,
 	};
 }
 
@@ -232,9 +235,12 @@ function makeTree(
 
 const BROKEN: SideRun = { passed: 0, failed: [], skipped: [], broken: true };
 
-/** Every test file in one tree, in parallel as `bun run test` runs them; a file with no test in the report did not load. */
-function runSide(dir: string, files: string[]): Map<string, SideRun> {
-	const report = join(dir, "..", "report.xml");
+/**
+ * Every test file in one tree, in parallel as `bun run test` runs them; a file with no test in the report did not load.
+ * Each side writes its own report beside the trees, so the text of a failure stays after the later sides run.
+ */
+export function runSide(dir: string, files: string[]): Map<string, SideRun> {
+	const report = join(dir, "..", `report-${basename(dir)}.xml`);
 	rmSync(report, { force: true });
 	const r = spawnSync(
 		process.execPath,

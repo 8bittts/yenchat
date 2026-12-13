@@ -42,11 +42,11 @@ Its normalized shell fields differ from the original capture while the raw manif
 The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
 Keep external browser and mail-handler delivery open until a test observes the receiving handler.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 108 tests on the consolidated source, and each waits for one later step.
-The candidate records now describe a candidate of the consolidated source, so every record of a run on the earlier candidate fails until that run is repeated.
-Guest runs on a signed copy of the new candidate renew 73, and the Developer ID signed copy itself renews 14 more with the candidate-parity probes.
-A host and candidate built from the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, with one offline-matrix run, renew 8, and a sampled run of the changed clean-root builder renews 1.
+`bun run test` fails 90 tests on the consolidated source, and each waits for one later step.
+The host and candidate records describe builds of the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, so every record of a run on the earlier candidate fails until that run is repeated.
+Guest runs on a signed copy of the new candidate renew 80, and the Developer ID signed copy with its candidate-parity probes renews 7.
 A signed runtime capture with terminal-link results renews 2, and an upgrade decision for the consolidated commits renews 1.
+The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
 A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
 The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and no live app has run it.
 Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
@@ -159,7 +159,7 @@ The counter is a negative control for each case: a wrong dependency, a wrong tar
   The two bundles match in 266 of 270 files without signatures: the app and Dock tile executables embed their own root path in debug symbol entries, `Assets.car` holds its build time, and the App Intents metadata differs only in list order.
   The two zmx builds differ too, although neither holds its root's path (`CRB-difference.zmx`).
   `libghostty-vt` 1.0.2 rebuilds from the two signed tarballs with the network denied, with the official headers and public symbols, so `OFD-deps.offline-rebuild` passes; its bytes differ from the official slice and between rebuilds. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
-  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library is admitted by its 278 members and 71,773 symbol lines, its section sizes differ from the declared library's in two debug sections only (`88 --check` fails on any other), and its code bytes are not compared; `86-candidate-root.ts` compares them at the next build.
+  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library is admitted by its 278 members and 71,778 symbol lines, its section sizes differ from the declared library's in two debug sections only (`88 --check` fails on any other), and its code bytes are not compared; `86-candidate-root.ts` compares them at the next build.
   Its audit finds no checkout, home or reference-root path, symlink out of the root, outside search path or Zig input, undeclared link, Mach-O file or resource, stale output, or source the admission plan does not admit; four negative controls each fail for their stated reasons. [Candidate root](16-rebuild.md#candidate-root)
   The candidate bundle holds the same 1,710 paths as the checkout-built host bundle, the release's 484 and 1,226 engine themes: 1,683 are equal, and each of the 27 others has one shown cause (ad hoc signatures, signature records, each root's debug map, the catalog build time, App Intents list order and `YENCommit`).
   In clones of the guest baseline the candidate, signed with the release identity and not notarized, runs the home, repo, docked-sidebar, shell and reply probes to the end with no dialog and no crash record, with the release's terminal identity and variable names and all 27 replies equal to 1.313's with sessions off and on; each of the 15 differing facts of 198 has a shown cause. [Candidate parity](16-rebuild.md#candidate-parity)
@@ -251,7 +251,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   `47-path-gates.ts` lists 445 path-dependent predicates and runs 238 of them with their path present and removed; each of the 130 moving rows has a negative test (118 executed on its own lines with the input present and absent, 7 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
   `48-two-pipelines.ts` records that the reference pipeline ships until cutover, and all six input classes hold: it fails when a patch pipeline input or a patched copy changes without the other since the patch lock, and when the host project would stamp another version or build than `02-sync-versions.sh` writes ([16-rebuild.md](16-rebuild.md#two-pipelines)).
   Evidence for the host bundle: the tracked host's ReleaseLocal build produces all 484 bundle paths of the release from tracked sources, the vendored tools and the pinned engine artifact, with the reference's Resources phases and one script phase that runs the unchanged bundle driver through a view of declared inputs ([16-rebuild.md](16-rebuild.md#bundle)).
-  `57-host-bundle.ts --check` compares it with the reference bundle path by path: 450 paths equal, 25 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 1,235 recorded differences: the 1,226 engine themes and 9 paths whose source changed after the reference build; the app executable is one of them, and its cause names each string it gained; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
+  `57-host-bundle.ts --check` compares it with the reference bundle path by path: 444 paths equal, 24 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 1,242 recorded differences: the 1,226 engine themes and 16 paths whose source changed after the reference build; the app executable is one of them, and its cause names each string it gained; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
   `56-tracked-ledger.ts --check` reports no difference from the reference build, so its three exceptions are gone, and every `BRS` row records what the host does and its check (five stay release-only).
   A fresh and an incremental host build each drop a removed overlay source (`rebuild/tracked/drop-builds.json`).
 - [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
@@ -261,7 +261,7 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Removing one test file from the target, or one `Info.plist` key, must fail this exit.
   Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
   Align architecture, build instructions and affected public docs, then run the declared gates.
-  The current host-exit check proves six of fifteen rows and leaves nine open because the build inputs changed. [Phase 3 exit check](16-rebuild.md#phase-3-exit-check)
+  The current host-exit check proves 14 of 15 rows with no failing row; the matrix row stays open for its native, signed-app, human and hardware rows. [Phase 3 exit check](16-rebuild.md#phase-3-exit-check)
   The previous build records cover the menu edit, source removal and guest checks. Repeat the comparisons and native lanes against a candidate built from the current inputs.
   The architecture, build and quality docs cite the tracked host facts they rely on, no public surface names the rebuild, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
 
@@ -482,6 +482,11 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   Both shells now check that the detect has ended before they read the file, and the stale-file test waits until the shell has used the file instead of polling 200 times.
   Evidence: with 8 copies of one test at a time, 5 rounds, 259 failed 19 of 40 runs, 75 zsh 7 of 40 and 75 bash 2 of 40 before, and all 120 passed after; with 16 copies beside 18 busy loops, all 96 runs of 259 and 75 zsh passed.
   The new test "applies a result that lands while the prompt checks the detect" forces that order in zsh and bash and fails on the old source, and 259 fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. [Defect row](../rebuild/rows/baseline-defects.jsonl) · [Shell integration](12-commands.md)
+
+- [ ] Find why two tests failed once on the candidate side of an offline-matrix run.
+  "IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites" (`tests/100`) and "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds" (`tests/177`) each failed once, under a 120 second limit, and passed alone, in a rerun of the same 66 files and in every later matrix run.
+  The failure text was lost, because the run wrote one report for all sides; each side now keeps its own report.
+  Exit: a failing run names the cause and it is fixed, or 500 parallel copies under load pass.
 
 - [ ] Find why `yen ide lsp trust` returned no output once in a parallel run.
   `tests/267-ide-server-contracts.test.ts` failed once in the offline matrix: the spawn in its setup gave no output and no error text, and it did not recur in 104 later copies.

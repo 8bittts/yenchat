@@ -1,7 +1,7 @@
 {
 	"archive": {
-		"manifest_sha256": "180f793296a075acd9ce56ebcd05c62fe1a4abd7402733c856205150dbbe22c6",
-		"sha256": "82164f3638b0c52408527be7b93a9a36545308bed4767368e74cd85b42d13edf"
+		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
+		"sha256": "5ccd0b2c800c3529f96d063570ae7b488d26b1a3d441fc94c20424f49848a343"
 	},
 	"controls": [
 		{
@@ -854,7 +854,7 @@
 		}
 	],
 	"evidence": "executed",
-	"host_inputs": "sha256:be67596979f86bcc4d049987c298ee5fec67e4bf710d4a047fce86e549c45778",
+	"host_inputs": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec",
 	"launch_services": {
 		"remaining": 0,
 		"unregistered": 0
@@ -865,7 +865,7 @@
 		"write_refused": true
 	},
 	"sources": {
-		"rebuild/build/candidate/root.json": "sha256:9cb6af53379af41089c8efb61b3eca014c9cbd8021b7d667d91a6ad5900a6f21",
+		"rebuild/build/candidate/root.json": "sha256:62a3c1aa31e4653036741adb83e3f352248862ab64476d1a7a6af413aaba09db",
 		"rebuild/build/declared-inputs.json": "sha256:fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 		"scripts/05-detect-failures.sh": "sha256:1367fea2c3121a98ca0ea1f0d43d3bc4fe0fc7f72d13a9ca7072037528b80f36",
 		"scripts/12-verify-vendor-audit.sh": "sha256:098e5e409b10e93ec9b71a95618e6696327db2bbb38acd4b72cb881e8926ce92",
@@ -930,14 +930,14 @@
 				"after": {
 					"functions": 34649,
 					"paths": 0,
-					"sha256": "45c3c35325062312ac9d6834b95ff6ec38ea0d3545aacd770d38f5e540643d57",
-					"uuid": "887DCBD1-D533-3306-BBAD-43758250CBBD"
+					"sha256": "e0ddebb34b00dae37e82f6e16f6e9051e189c161b5e2c8cf6bbae425e3356de9",
+					"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
 				},
 				"before": {
 					"functions": 34649,
 					"paths": 1071,
-					"sha256": "ab82e1c99b2a0c6de12718e86bc194acf79f2e5acd0b2c2e50c80706d8e594d3",
-					"uuid": "887DCBD1-D533-3306-BBAD-43758250CBBD"
+					"sha256": "92bd881d870991357630dd2bba568d86a0eb6157c5706b2f760156d508621aaf",
+					"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
 				},
 				"path": "Contents/MacOS/yen"
 			},
