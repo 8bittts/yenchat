@@ -135,6 +135,9 @@ const UNDO_PATCH_AND_ZMX =
 const OWN_BUNDLE =
 	"The bundled CLI and the engine name a copy's folder from the running bundle's identifier, yen web targets the executable its own bundle names, and a CLI split names its pane. In the release the identifier is com.yenchat.yen and the executable is the same file, so every path and target is the one the reference used; only a Debug or verify copy moves to its own folder. No build has run the change, so the two rows stay pending until a built copy is measured.";
 
+const ZMX_FOR_OWN_BUNDLE =
+	"Vendors zmx again against the engine that carries the app-support-main-bundle patch. The zmx source pin is the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -250,6 +253,10 @@ export const DECISIONS: Record<string, Decision> = {
 	"1c0a1a46c8a802c558287e2dc0b21060fa93d31c": {
 		upg: [],
 		reason: LSP_INIT_TIMEOUT,
+	},
+	"7870e5e0030f74b0cac5223b512b509a1edff3ba": {
+		upg: ["UPG-live-session", "UPG-session.binaries"],
+		reason: ZMX_FOR_OWN_BUNDLE,
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],

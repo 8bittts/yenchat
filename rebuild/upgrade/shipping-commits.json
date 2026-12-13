@@ -400,9 +400,23 @@
 				"UPG-config.app-support",
 				"UPG-home.install-location"
 			]
+		},
+		{
+			"commit": "7870e5e0030f74b0cac5223b512b509a1edff3ba",
+			"paths": [
+				"yen-terminal/.zmx-baseline"
+			],
+			"reason": "Vendors zmx again against the engine that carries the app-support-main-bundle patch. The zmx source pin is the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.",
+			"subject": "Lock the patched tree and re-vendor zmx for the app-support-main-bundle patch.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": [
+				"UPG-live-session",
+				"UPG-session.binaries"
+			]
 		}
 	],
-	"count": 23,
+	"count": 24,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
