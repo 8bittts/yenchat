@@ -37,17 +37,19 @@ Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
 The rebuild ships as the next major release; until then the current line gets routine updates and fixes only.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
-The sessions-off capture needs a new run from the consolidated tracked host.
-Its normalized shell fields differ from the original capture while the raw manifest still identifies the earlier files.
-The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
-Keep external browser and mail-handler delivery open until a test observes the receiving handler.
+The sessions-off capture record comes from one run of the Developer ID signed candidate copy, and it satisfies 34 of the 35 sessions-off judges; the terminal-links judge is pending.
+The sessions-on and reference capture records each hold three shell fields that no capture run wrote (`yen_chpwd_loaded`, `yen_deferred_init_gone`, `yen_preexec_loaded`); a new run of each record replaces them.
+Keep external browser and mail-handler delivery open until a capture records that each click started the default handler: in the recorded run the capture-off `https` hand-off was not observed and the `mailto` click started no process, so `ECA-terminal-links` stays pending.
+The capture ends a hand-off process only when that process's own environment holds the run's fixture home, and no run has shown yet that a handler started by LaunchServices carries it; a handler without it fails the run and keeps the fixture home.
+A `yen web open --split` from the CLI resolves the key window, so it is refused in a fresh launch until the terminal is focused and again after the browser window closes; one diagnostic run of the candidate observed both, the capture's probe runs the split before any browser window opens, and no run has observed 1.313 in that condition.
+The 1.313 CLI in a verify copy posts `yen web` commands with no target and every running YEN acts on them, so a 1.313 copy runs web commands only in the guest; the candidate's CLI names its own copy.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 3 tests on the consolidated source: the committed automation records (`tests/252`) carry the open `restarts.kept` finding, and two runtime capture judges (`tests/257`) wait for a signed runtime capture.
+`bun run test` fails 1 test on the consolidated source: the committed automation records (`tests/252`) carry the open `restarts.kept` finding.
 The host, candidate, signed-copy and guest records describe the build of the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, and every guest run that installs the candidate ran again on its Developer ID signed copy.
 The automation check fails on one result: one session of the candidate was not kept across a restart (`restarts.kept` in `au-shell-candidate-2`), and no cause names it, so `13-guest-automation.ts --check` reports 2 findings.
 The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
 A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
-The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and no live app has run it.
+The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and the sessions-off record holds each result: capture on opens the browser window, split on opens the split, and capture off and a `mailto` link open nothing in YEN.
 Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
@@ -261,7 +263,8 @@ The counter is a pinned upstream hash for every inherited file, a disposition fo
   Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
   Align architecture, build instructions and affected public docs, then run the declared gates.
   The current host-exit check proves 14 of 15 rows with no failing row; the matrix row stays open for its native, signed-app, human and hardware rows. [Phase 3 exit check](16-rebuild.md#phase-3-exit-check)
-  The previous build records cover the menu edit, source removal and guest checks. Repeat the comparisons and native lanes against a candidate built from the current inputs.
+  The previous build records cover the menu edit, source removal and guest checks.
+  Repeat the comparisons and native lanes against a candidate built from the current inputs.
   The architecture, build and quality docs cite the tracked host facts they rely on, no public surface names the rebuild, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
 
 #### Phase 4 — Prove the direct VT backend
@@ -339,13 +342,15 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
 - [ ] **Lost session at a restart.** Find why a kept session ends when the app starts again after a `SIGKILL` end.
   `restarts.kept` is an open finding with no cause: `13-guest-automation.ts --check` reports 2 findings, and the committed-records test in `tests/252` fails until it is resolved.
-  Evidence, kept apart by instrumentation: the judged records lost 1 session in 18 restarts of the candidate and 0 in 18 of 1.313; diagnostic runs with zmx logs only lost 0 in 48; runs with the exit hook and the poller lost 0 in 24 restarts of the candidate and 2 in 48 of 1.313.
+  Evidence, kept apart by instrumentation: the judged records lost 1 session in 18 restarts of the candidate and 0 in 18 of 1.313; diagnostic runs with zmx logs only lost 0 in 48; one run with the poller and no exit hook lost 0 in 12; runs with the exit hook and the poller lost 0 in 72 restarts of the candidate and 2 in 72 of 1.313.
   One loss on 1.313 is a wedged pane shell, and a local repro of the harness fragment with no app proves its mechanism: a look that lands while the alarm tick's `print` holds a stdio lock runs a command substitution inside the signal handler, and the forked child waits for ever on the copied lock.
   The other losses, the judged candidate loss among them, are shells that exited with no exit-hook line and no zsh crash report; that mode has no mechanism, and every loss followed a `SIGKILL` end.
+  The exit mode did not appear again in 84 later restarts, which also read the crash reporter's log for zsh at each restart and found no line.
+  The re-armed runs made the app keep a terminal at 13 of 24 re-arms, but the quit after a re-arm timed out at 2 of those and at 2 of the 11 that kept nothing, so a re-arm does not reproduce the timed-out quit that came before the judged loss.
   The `au-restarts`, `au-rearm` and `au-nohook` runs of `13-guest-automation.ts` repeat the restarts with the session logs, an exit hook and a process poller, and they are no part of the judged set. [Shells, AppleScript and cycles in the guest](16-rebuild.md#shells-applescript-and-cycles-in-the-guest)
   Exit: the exit mode is reproduced with a mechanism, or the signal-safe harness with a control pane shows no loss over a stated number of restarts on both apps.
 - [ ] **Open variances of the guest runs.** Each cause below states only what was seen, and its reason is not known.
-  Prove or drop that a launch which kept a pane opens its next pane late: one launch that kept the pane opened its first cycle pane sooner than a launch that kept nothing, so `BDF-app.kept-latest-pane` claims only the kept terminal and the quit timeout.
+  Find why a launch that kept a pane can open its next pane late: the first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane and in none of 11 that kept nothing, but not in every launch that kept one, so `BDF-app.kept-latest-pane` claims only the kept terminal and the quit timeout.
   Find why one shell run of 1.313 (`au-shell-release-3`) kept the last cycle pane and the pane after the cycles (`release-kept-after-cycles`).
   Find why 1.313's command home in `cli-reverse` kept the crash reporter's session file after its last command while the other three command homes kept only the lock (`crash-reporter-run-left`).
   Find which zsh outlived 1.313's kill end in one privacy cycle, 1 of 20 kill ends of 1.313 and none of 40 of the candidate; the record keeps process names only, so the pane shell and 1.313's detect subshell cannot be told apart.
@@ -354,13 +359,18 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Measure the Dock tile record after a downgrade: the candidate writes `CustomYENIcon2` each time it applies an icon, and 1.313 reads it in its Dock tile plug-in but never writes it, so a custom icon set under the candidate is expected to stay on the Dock tile after a reinstall of 1.313 and an icon change there.
   That scenario is derived from the code only: the guest runs wrote the record only with `macos-icon = official`, so no run has had a custom icon cross a downgrade.
   Run each accepted fix once in a built candidate: `BDF-app.split-opacity-line-dropped` and `BDF-app.icon-cache-key-removed` rest on the source and a unit test that no record shows run, so `UPG-floor.config.split-opacity-drop` and `UPG-floor.pref.custom-icon-v1` carry no measured candidate outcome.
-  Decide whether a release build honors `YEN_CONFIG_PATH` for the engine: 1.313 passes it to the engine only in a Debug build, the candidate passes it in every build, and no document states the release behavior.
+  State and measure that a release build honors `YEN_CONFIG_PATH` for the engine: 1.313 passes it to the engine only in a Debug build and the candidate passes it in every build, and the candidate's one behavior in every build is kept, a call made under the operator's delegation.
   Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
   Widen the upgrade surface map: `UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so `64-shipping-commits.ts` sees no surface when one of those files changes.
   Exit: each outcome has a `UPG` row with a measured result or an operator decision, and the surface map names every file a listed surface runs or follows the CLI's own source lines.
 - [ ] **Next product rebuild.** Put every known product change in before the next signed copy, so the guest runs repeat once.
   Remove `debug_state_set_pid` from `yen-cli/lib/ide/debug-targets.sh`: nothing calls it, and the `debug-start-pid` static cause and a test in `tests/240` say so.
   Give a Debug or verify copy its own folder in the bundled CLI and the engine's CLI actions: `yen update` keeps `update-seen-version` under `com.yenchat.yen`, `yen config reset` deletes the `config.yen` there, and the engine's `+edit-config` and `+list-themes` resolve the folder of the compiled bundle id (`BDF-app.copies-share-release-folder`, whose app part the candidate fixes).
+  Name the pane in a CLI split: the `yen web` receiver passes no source window, so `BrowserCommandService` opens the split in the key window; the CLI sends its `YEN_SURFACE_ID`, as `yen pane` does, and the app resolves that pane's window and uses the key window only when no pane is named.
+  Derive the web target from the CLI's own bundle path: `yen-cli/commands/core/web` names a target only for `YEN.app`, `YENVerify.app` and a development checkout, and the app acts on a command with no target, so a renamed or duplicated install sends its web commands to every running YEN.
+  Add a `BDF` row for each of those two defects, with a proof kind in `72-baseline-defects.ts` that runs the static target resolver on the CLI of both builds.
+  Give a signaled detect time to exit in `tests/259`: its `leftOver` reads the process state right after the shell exits, which failed once on a loaded host, and the offline matrix pins that file, so the change lands with the matrix run of this rebuild.
+  Renew the three candidate capture records from the new signed copy, and observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
   The signal-safe pane fragment ([Test isolation](#test-isolation)) changes every guest step digest, so it lands with the same renewal.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
@@ -545,7 +555,7 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `GitDrawerShellClient.run` now checks `DeveloperToolAvailability.gitIsInstalled` first, and `tests/221-app-developer-tool-shims.test.ts` fails when an automatic shim start skips the check; the tracked host build of `main` with the check opened no dialog in the guest with the docked sidebar or without it, while 1.313 opened it in the same sitting ([probe record](../rebuild/guest/probes/sg-built-repo-sidebar.json)).
   The split labels start git only through the same `GitDrawerShellClient.run`, so the same check covers them; no guest probe opens a split, so that path ran in no app. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
 
-The next four items change a host input, so they go into the next build and not into the candidate of the guest runs.
+The next four items changed a host input, and the signed candidate that the guest runs installed is built from a commit that holds all four.
 
 - [x] Ignore the hang-up while the exit hook removes the first prompt's detect file, in zsh and bash.
   A second hang-up can end zsh before the hook is done, in 1.313 and in the candidate, and the file stays in the user's temporary folder with mode 0600 (`BDF-app.detect-file-left-at-hang-up`).
@@ -555,22 +565,22 @@ The next four items change a host input, so they go into the next build and not 
   Evidence: the source has the fix for both shells, and `tests/254-detect-file-hang-up.test.ts` sends the hang-up at fixed points of the exit and checks the user's hang-up trap, exit hooks and exit status.
   bash had the defect at almost every close, because bash-preexec ran the preexec functions before the exit hook.
   Of 1,600 interleaved ends for each version, zsh left 70 files with 1.313, 60 with the candidate and none with the fix, and bash left 1,575, 1,578 and 74.
-  The 74 remain when the hang-up comes before the bash hook ignores it, and no app with the fix has run.
+  The 74 remain when the hang-up comes before the bash hook ignores it, and the signed candidate holds the fix.
   With the detect fix of the next item as well, bash left the file in 42 of 800 interleaved ends and in 37 of 800 without it, so about 5% of bash closes remain. [Privacy runs](16-rebuild.md#privacy-and-reliability-in-the-guest)
-- [ ] End a detect that still runs when its shell exits or changes the folder, in zsh and bash.
+- [x] End a detect that still runs when its shell exits or changes the folder, in zsh and bash.
   The hook signals the background subshell and not the CLI it started, so the CLI lives on, in 1.313 and in the candidate (`BDF-app.detect-left-at-exit`).
   Exit: the two tests marked as failing in `tests/259-shell-integration-contracts.test.ts` pass without the marker. [Defect row](../rebuild/rows/baseline-defects.jsonl)
   Evidence: `/usr/bin/perl` makes the detect lead a process group of its own and then becomes the CLI, so the exit hooks and a newer detect signal that group, and the CLI ends with every program it started, in zsh and bash.
   A hook signals only a child of its own shell, so a process that got the PID of an ended detect gets no signal.
   The two tests pass without the marker, beside a test of a change of folder and a test that the user's traps, exit hooks and exit status stay.
   `tests/267-detect-ends-with-shell.test.ts` checks the exit, a hang-up, a newer detect, a reused PID, and that the user's jobs and job control stay; it fails when the hook signals the PID alone or skips the parent check.
-  No app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
-- [ ] Correct three answers of `yen ide` that are wrong in 1.313 and in the candidate.
+  The signed candidate holds the fix, and its tests run on both builds. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
+- [x] Correct three answers of `yen ide` that are wrong in 1.313 and in the candidate.
   `lint run --changed` fails when the linter reads none of the changed files (`BDF-app.changed-files-no-match`), `test status` and `verify` break without python3 and do not name it (`BDF-app.ide-needs-python3`), and `debug status` calls a running debugger stale (`BDF-app.debug-start-reads-stale`).
   Exit: the three tests marked as failing in `tests/265-ide-project-contracts.test.ts` pass without the marker. [Defect rows](../rebuild/rows/baseline-defects.jsonl)
   Evidence: the three tests pass without the marker, beside tests that `verify` records the skipped pytest step, that a watch interval needs no python3, and that `debug stop` ends a debugger in the foreground.
-  The other `yen ide` commands still use python3 for their own work, and no app with the fix has run. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
-- [ ] Correct the comment in `third-party-notices.sh` that says the fingerprint gate does not read text resources.
+  The other `yen ide` commands still use python3 for their own work, and the signed candidate holds the fix. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
+- [x] Correct the comment in `third-party-notices.sh` that says the fingerprint gate does not read text resources.
   The gate now reads every text file of the app, and `text-allowances.json` names the text it allows. [Notice checks](../scripts/lib/third-party-notices.sh) · [Allowed text](../scripts/release/text-allowances.json)
   Evidence: the comment in the source says so.
 

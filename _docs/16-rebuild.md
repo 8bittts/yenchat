@@ -26,7 +26,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/rows/bundle-paths.jsonl`, `bundle-info-plist.jsonl`, `bundle-entitlements.jsonl` | The bundle inventory sets | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/bundle-inventory.json` | Counts and the digest of each bundle-inventory set | `scripts/rebuild/06-bundle-inventory.ts` |
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
-| `rebuild/captures/candidate-runtime.json` | The same harness against a verify copy of a local app (`--app`), currently the tracked host `54` ReleaseLocal bundle with `source_dmg_sha256` null | `scripts/rebuild/04-capture-runtime.ts` |
+| `rebuild/captures/candidate-runtime.json` | The same harness against a verify copy of the candidate's signed copy (`--tar`), with `copy.source` naming the tar and manifest digests and the bundle's `YENCommit` | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/captures/candidate-runtime-sessions-on.json` | The same `--app` harness with `--sessions on` (verify copy preference `com.yenchat.yen.persistentSessions` true before launch) | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/rows/native-tests-executed.jsonl`, `native-tests-not-executed.jsonl` | The native test record: each executed identifier per lane with its result; each identifier of a lane that did not run, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
 | `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
@@ -106,18 +106,75 @@ Each listed commit needs exactly one row in `rows/upstream-vt.jsonl` whose subje
 A capture taken before the Phase 2 isolation proof is `provisional`; repeat it after that proof.
 Only sanitized, path-free facts and a digest manifest of the raw output are committed; screenshots, logs and transcripts stay in the scratch directory.
 
-The runtime harness builds the verify copy from the verified release DMG with `scripts/manual/18-make-verify-copy.sh` in its own `YEN_VERIFY_DIR`, so a later build cannot replace it mid-run ([05-infrastructure.md](05-infrastructure.md) owns the verify copy).
+The runtime harness builds the verify copy with `scripts/manual/18-make-verify-copy.sh` in its own `YEN_VERIFY_DIR`, so a later build cannot replace it mid-run ([05-infrastructure.md](05-infrastructure.md) owns the verify copy).
+The copy is made of the verified release DMG, of the candidate's [signed copy](#signed-copy) with `--tar`, or of a local app with `--app`, each staged in the zig-out layout with the bundle's own signed entitlements (`scripts/rebuild/lib/capture-input.ts`).
+`--tar` takes only the tar that `rebuild/build/candidate/signed.json` names, built from this tree's host inputs, whose unpacked bundle and `YENCommit` are the receipt's, and the record's `copy.source` names the tar and manifest digests and the commit.
+It launches only a bundle whose identifier is `com.yenchat.yenverify` with the `yenverify` executable, checked before `open` runs, because a bundle with the release identifier shares the installed app's preference domain and would run on unseen by `pgrep -x yenverify` (`tests/277-capture-input.test.ts`).
+It refuses a `--work` folder that is an operator or shared folder (`/`, `/Applications`, the home folder, the temporary folders) or that holds anything from before the run, and at the end of every run it unregisters from LaunchServices only the bundles under the folders it made there (`scripts/rebuild/lib/capture-safety.ts`).
+The harness runs as the child of a supervisor and writes each cleanup step to a plan in the work folder when it takes the resource (`scripts/rebuild/lib/capture-cleanup.ts`): end the owned hand-offs, stop the copy, end the front sampler, restore the domain, remove the fixture home, unregister.
+The copy stops before the domain is restored, because a running copy can write its domain back.
+The harness runs each step itself, also when the run guard refuses to start; on SIGINT, SIGTERM or SIGHUP, or when the child ends without finishing, the supervisor ends the child, runs every step not yet done in the same order and exits non-zero.
+Each step runs on its own, so one step's error is recorded, the later steps still run and the run's first failure is kept, and a step signals a pid only while its start time and executable match the recorded ones.
+A run that fails prints the operator roots that changed and the run guard's problems.
 It refuses to start while any `yenverify` runs or the screen is locked.
-It starts the copy with `open -g` from an empty environment, because `open` passes its caller's environment to the app and an agent shell holds credentials and another YEN's `TERMINFO` and `ZMX_DIR`; a canary variable set only in the harness must not reach the fixture shell.
+It starts the copy with `open -n -a`, without `-g`, from an empty environment, because `open` passes its caller's environment to the app and an agent shell holds credentials and another YEN's `TERMINFO` and `ZMX_DIR`; a canary variable set only in the harness must not reach the fixture shell.
+It opens the copy to the front because the probe's `yen web open --split` needs a key or main terminal window on both builds and macOS 27 ignores an activation request from a background process.
+Before the probe window it waits up to 5 seconds for `lsappinfo front` to name the copy and fails without a probe when it does not; the record keeps `launch.copy_launched_to_front` and `launch.copy_front_ms`, the time a 250 ms front sampler (`scripts/rebuild/lib/front-sampler.ts`) saw the copy in front.
+The front app before and after is recorded as a YEN bundle identifier or `other`, never by another app's name.
+The record carries `facts_sha256`, the digest of every other field (`scripts/rebuild/lib/capture-digest.ts`), and `tests/257-runtime-capture-rows.test.ts` fails when the sessions-off record is not the generator's canonical text or its digest does not match.
 The launch environment is the shared-Mac list of the isolation record with the fixture home filled in, and the launch is refused unless every variable points inside that home ([State isolation](#state-isolation)).
 The fixture is a short home under `/tmp`, a scratch `config.yen`, and a `ZDOTDIR` whose `.zshrc` records the shell's view at the first prompt, asks for XTVERSION, DA1 and DA2, and then replaces the shell with `sleep` so a stray keystroke runs nothing.
-It opens one window with an Apple Event to the copy's own path, posts no key or mouse events, quits the copy by that path and falls back to `SIGTERM` on the recorded pid only.
-It exports the `com.yenchat.yenverify` domain first and restores it with delete and import.
+The fixture config sets `initial-window = false`, because a launch to the front otherwise opens the app's initial window and the probe then ran in two windows at once.
+Right after `new window` the harness counts the copy's terminal windows through its own dictionary (`count windows` to the copy's path) and writes `probe-go` only when the count is 1; the probe shell waits up to 30 seconds for it and otherwise runs nothing, so two probes never run together, and the record keeps `launch.window_count`.
+`--diagnose P1|P2|P3|D1|D3` runs a declared diagnostic through the same guarded path, writes no capture record and no rows, makes no hand-off click and prints `DIAG|` lines: P1 runs `yen web open --split` and `yen web status` from the one window's shell, P2 relaunches as the link phase does and makes the capture-on click on each point, and P3 runs the probe's own `web open`, `web close --automatic` and `web open --split` order.
+P1 also prints the copy's windows before its go, and D1 prints them before each of two `yen web open --split` steps, with the dictionary's `activate` and focus of terminal 1 before the second; D3 runs the old order (open, status, `close --automatic`, then `open --split` and status) after one focus, focuses again for a second `open --split` and status, then closes both surfaces, focuses, runs the probe's own web sequence and prints each answer and every difference from the contract; the list comes from `CGWindowListCopyWindowInfo` for the copy's pid and holds only layer, bounds and the on-screen flag (`scripts/rebuild/lib/window-list.ts`).
+Right before the quiet window the harness compares the operator roots with its before snapshot and refuses, launching nothing, when they changed while the copy was prepared (`scripts/rebuild/lib/pre-quiet.ts`); the quiet window covers only its own seconds, and the operator's own YEN writes timer values such as its session reaper's last sweep into its preferences.
+Every `yen web` command of a capture, from the fixture shell and from the harness, carries `YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH=1` and the copy's own executable as `YEN_WEB_TARGET_EXECUTABLE_PATH`, read from the `web-target` file the harness writes before the launch; the probe runs no web command without it, and the harness trusts a browser status only when it names the copy as `acknowledged_executable`.
+The 1.313 CLI honors that explicit override, which every capture call sets; without it the CLI names a target only for `YEN.app` and a development checkout, and the app acts on a command with no target, so an untargeted command from a 1.313 verify copy reaches every running YEN, the operator's own app included.
+The CLI posts its commands through `osascript` by design, and the probe matches `yen pane cwd` to its own pane by surface id.
+Before a web command that changes state (open, close, reload, back, forward), the fixture shell and the harness each send `yen web status` and go on only when it names the copy's executable as `acknowledged_executable`; after any other answer no web command is sent and the run fails.
+Before the quiet window the harness runs the copy's own target resolver from `commands/core/web` without posting (`scripts/rebuild/lib/web-target.ts`) and refuses, launching nothing, a copy whose CLI would not name the copy while any other YEN process runs; a 1.313 copy is such a copy, so it runs on the guest, where no operator app runs.
+The probe starts only after the dictionary's `activate` and `focus terminal 1`: in a fresh home the CLI split is refused until the terminal is focused, and the record's method says the web commands are judged after that focus.
+After that one focus the probe runs the split sequence first (reload and back on the absent split, `open --split`, status, reload, back and forward on the split, `close --target split`, `back --automatic` with no surface), then the window sequence (open, status, `close --automatic`, back on the closed window): the CLI split resolves the key window, so after the browser window closes it is refused, which the backlog records as a product defect.
+The web rows judge only what `_docs/15-browser.md` → `yen web` documents, and the acknowledged executable must equal the copy's own executable, which the record keeps as `launch.copy_executable`; the exit value of a refusal, the message texts and the answer on an empty history stay facts in the record that no row judges until a reference value exists.
+The split's parity with 1.313 is cited, not observed: `BrowserCommandService.swift`, `BrowserSplitController.swift` and `WebPreviewCommands.swift` are byte-identical in both builds.
+`--dmg <path>` stages the reference from a local copy of the recorded release DMG and refuses it unless its sha256 equals the one in `rebuild/reference.json`.
+Before that replacement the zsh probe waits up to 10 seconds for the harness to write `tree-snapshot`, so the process tree the harness reads still holds `login` and `zsh`; with no answer it goes on, and the shell becomes `sleep` in every case (`tests/278-capture-harness-fixes.test.ts`).
+The probe records `yen_osc133_ps1_has_a` from PS1 after the integration's last precmd call, where the integration keeps the OSC 133 A mark; the replay stream gets A only from a call that is not last in `precmd_functions`, which ran before the replay.
+The fixture shell sends no Apple Event: macOS 27 does not honor an activation request from a background process (the guest automation records show `activate window` done and the copy not frontmost on both builds), and the harness addresses only the copy's own path.
+The sudo stub logs one line per call with each argument hex-encoded (`scripts/rebuild/lib/sudo-stub.ts`), and the judge compares the argument arrays with what the zsh integration's `sudo` function passes: `--preserve-env=TERMINFO ls`, `-e f` and `--edit g` as separate arguments.
+It sends Apple Events only to the copy and posts no global key or mouse events: `activate`, `new window`, `focus terminal 1`, `count windows` and the link phase's `send mouse position` and `send mouse button` go to the copy's path, and the quit goes to the recorded pid through JXA `Application(<pid>)`.
+Before each Apple Event it requires that exactly one `yenverify` runs and that it is the recorded pid, and otherwise refuses.
+The probe opens one window; the link phase relaunches the copy and opens three more.
+When the quit does not end the copy it falls back to `SIGTERM` on the recorded pid only.
+It exports the `com.yenchat.yenverify` domain first and refuses to start when the export fails; the domain counts as absent only when the export exits 0 with an empty dictionary.
+It restores the domain with delete and import.
 It hashes every root in `OPERATOR_ROOTS` (`lib/operator-state.ts`) before and after: the operator's config, Application Support, preferences, saved state, crash records, sessions and terminfo cache, the Debug preference domain, the shell startup files and the ssh config.
-It fails on any difference, on a process left running, or on an unrestored domain.
+It fails on any difference, on an unrestored domain, on a `yenverify` left running, or on a descendant of any launch of the run that still runs as recorded (`cleanup.descendants_left`).
+The record's `fixture.config` is the setting lines of the config file as written.
 `--control <seconds>` hashes that state twice and launches nothing, which measures background change before a run.
 
 The verify copy keeps sessions only when its preference is set, so the runtime capture records ephemeral panes; a persistent-session capture needs that preference and the short fixture home together.
+
+Each timed wait of the harness prints its label, limit and elapsed time as a `RAN|runtime-wait|` line (`scripts/rebuild/lib/timed-wait.ts`), and so do the probe's completion and the window count, so a run on a loaded Mac shows which wait came near its limit.
+Only the sessions-off zsh candidate capture runs the terminal-link phase and its hand-off clicks, because only its rows judge them; the reference, sessions-on and bash captures open no browser tab and start no mail handler.
+The terminal-link phase prints one link kind on the top four rows of a new window, an OSC 8 `https` link or a plain `mailto` link, both under the reserved `.invalid` name, and replaces the window's shell with `sleep`.
+It cmd-clicks with the dictionary's `send mouse position` and `send mouse button` on terminal 1 and reads `yen web status`, which reports whether the browser window and split exist, not whether a page loaded.
+A click that misses the link also opens nothing, so each click that expects nothing to open has a positive control on the same point in the same launch (`scripts/rebuild/lib/terminal-link-facts.ts`, `tests/257-runtime-capture-rows.test.ts`):
+1. With capture on and split off it tries each point and keeps the first that opens the window.
+2. With both preference keys deleted it clicks that point; the app reads both keys at each click, so the default comes from its behavior.
+3. With capture on again it clicks that point and must open the window.
+4. With capture and split on it clicks that point and must open the split.
+5. With split off it opens a new window with the `https` link and clicks that point, which must open the window.
+6. It opens another new window, of the same kind and grid, with the `mailto` link and clicks that point.
+
+The capture-off and `mailto` clicks hand the link to the default browser and the mail handler, and the harness owns what they start (`scripts/rebuild/lib/handoff-processes.ts`).
+It lists every pid before the first click, and after each hand-off click and once more before it quits the copy it finds each new process outside the copy's tree that holds a file under the fixture home.
+It leaves out the copy's own processes, and a new holder is the run's own only when its environment, read by pid, holds this run's fixture home as `CFFIXED_USER_HOME`; macOS shows no environment for a platform binary, and an environment that cannot be read is not proof.
+It ends only the processes it owns, by `SIGTERM` on each pid while its start time and executable match the ones recorded when it was found, waits up to 30 seconds, and fails the run when one still runs, signaled or not; a pid that exited reads as ended.
+It never signals any other new holder: it records it as unowned, and when one still runs at the end the run fails, names its pids and keeps the fixture home.
+`handoff.txt` records only counts, the click each process followed, whether its app is the scheme's default handler, and whether that handler ran before the clicks; a handler that ran before receives the click in the operator's own session, so that scheme reads `not observed`, and a click that never ran reads `not clicked`.
+The terminal-links row passes only when both hand-off clicks ran, the hand-off record exists with no stuck process and no unowned holder, and each scheme reads `started the default handler`; `not observed`, `not clicked` and `started no process` keep it pending.
 
 ## Source inventory
 
@@ -2036,11 +2093,11 @@ bun scripts/rebuild/13-guest-automation.ts --run au-holders-candidate --ssh <tar
 `13-guest-automation.ts --run au-restarts-release` and `--run au-restarts-candidate` look for what ends a session at a restart.
 Like `au-holders`, they answer a question and are no part of the judged runs: the record, the zmx logs and the polls stay in the scratch folder, and `--check` does not read them.
 A run takes the shell family's steps through the cycles, so a launch keeps a closed pane only as often as a judged run does, and then makes 12 restarts, by quit and by `SIGKILL` in turn, with no planned fault (`lib/guest-restarts.ts`).
-Its cycles step has a longer limit than the judged one: in some launches that kept a pane the first cycle pane opened minutes late.
+Its cycles step has a longer limit than the judged one: in some launches that kept a pane the first cycle pane opened minutes late, once after more than 20 minutes.
 
 - Each pane shell writes how it ended: `exit status=<n>` from `zshexit`, and the signal before it for `SIGHUP` and `SIGTERM`, with zsh's own outcome kept. A shell that a signal no trap sees ends, or that exits inside a trap function, writes nothing.
 - Before each restart a poller writes the zsh, zmx, login and app processes every 0.1 s for 50 s, only when they change.
-- After each restart the run copies the zmx logs, each shell's exit file, a process list and any zsh crash report.
+- After each restart the run copies the zmx logs, each shell's exit file, a process list, any zsh crash report and the crash reporter's log lines that name zsh.
 
 The zmx log records a client's connect and disconnect, each resize, a state replay at reattach, a `kill` command and a shell that exited.
 It does not record the shell's exit status, the sender of a `kill` or a signal sent to the daemon.
@@ -2056,6 +2113,11 @@ What the restart runs show:
   A local repro of the pane fragment in a pty wedged the same way, with no app: a look that lands while the alarm tick's `print` holds a stdio lock runs the look's command substitution inside the signal handler, and the forked child waits for ever on the copied lock while the shell waits on the child.
 - Another shell exited in that second with no exit-hook line: a signal no trap sees ended it, or it exited inside a trap function.
 - The loss in the judged candidate record has the same shape: a reattach, then the shell and the daemon gone at the next look.
+- The exit mode did not appear again in 84 later restarts, and no crash report or crash reporter log line named zsh in any run.
+- The re-armed runs made the app keep a terminal at 13 of 24 re-arms, but the quit after a re-arm timed out at 2 of those and at 2 of the 11 that kept nothing, so a re-arm does not stand for a launch that kept a pane before the cycles.
+- In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal.
+- A first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane before the cycles and in none of 11 that kept nothing, in both apps.
+- Three candidate runs with the exit hook passed the judged cycles limit and none of nine without it did, but each of them with a record had kept a pane, so the runs do not show whether the hook lengthens the cycles.
 - No run shows what ends a shell that exits, and the judged loss is such an exit, so `restarts.kept` has no cause and `13 --check` keeps its finding.
 
 #### Candidate gates
@@ -2769,9 +2831,8 @@ The offline tests that the other rows cite have run on the files of both builds 
 bun scripts/rebuild/13-runtime-capture-rows.ts --check
 bun scripts/rebuild/58-host-exit.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all --config ReleaseLocal --action build --clean
-# Stage ReleaseLocal/YEN.app under <scratch>/stage/zig-out/YEN.app with entitlements at <scratch>/stage/macos/YEN.entitlements (codesign -d), then:
-bun scripts/rebuild/04-capture-runtime.ts --work <scratch 2> --app <scratch>/stage/zig-out/YEN.app
-bun scripts/rebuild/04-capture-runtime.ts --work <scratch 3> --app <scratch>/stage/zig-out/YEN.app --sessions on
+bun scripts/rebuild/04-capture-runtime.ts --work <scratch 2> --tar <dir>/YEN-signed.tar --quiet 120
+bun scripts/rebuild/04-capture-runtime.ts --work <scratch 3> --tar <dir>/YEN-signed.tar --sessions on --quiet 120
 bun scripts/rebuild/13-runtime-capture-rows.ts --check
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch>
 bun scripts/rebuild/58-host-exit.ts --signatures --work <scratch>

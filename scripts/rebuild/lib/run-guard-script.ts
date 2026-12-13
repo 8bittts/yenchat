@@ -316,6 +316,16 @@ export function appCommandScript(
 	);
 }
 
+/** Count the guarded bundle's terminal windows through its own dictionary. */
+export function appWindowCountScript(target: ScriptTarget): string {
+	if (target.bundle.includes('"'))
+		throw new Error("a bundle path with a quote cannot be addressed");
+	return mustLint(
+		`tell application "${target.bundle}" to if it is running then count windows`,
+		target,
+	);
+}
+
 /** Focus the first terminal surface through the guarded bundle's dictionary. */
 export function appTerminalFocusScript(target: ScriptTarget): string {
 	if (target.bundle.includes('"'))

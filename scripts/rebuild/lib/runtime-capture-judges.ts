@@ -11,7 +11,7 @@ export interface RuntimeCapture {
 		preferences_restored: boolean;
 	};
 	fixture: { entry_shell?: string; persistent_sessions: string };
-	launch: { probe_completed: boolean };
+	launch: { probe_completed: boolean; copy_executable?: string };
 	operator_state: { changed_paths: number };
 	process: { descendants?: string[] };
 	shell: {
@@ -39,7 +39,7 @@ export interface RuntimeCapture {
 		yen_reload_other_exit?: number | null;
 		yen_reload_other_not_running?: boolean;
 		yen_sudo_function_loaded?: boolean;
-		yen_sudo_stub_argv?: string[];
+		yen_sudo_stub_calls?: string[][];
 		yen_welcome_nested?: string | null;
 		yen_y_function_loaded?: boolean;
 		yen_browse_function_loaded?: boolean;
@@ -71,7 +71,7 @@ export interface RuntimeCapture {
 		yen_web_back_window_closed_exit?: number | null;
 		yen_web_back_window_closed_rejects?: boolean;
 		yen_pane_cwd_exit?: number | null;
-		yen_osc133_has_a?: boolean;
+		yen_osc133_ps1_has_a?: boolean;
 		yen_osc133_has_c?: boolean;
 		yen_osc133_has_d0?: boolean;
 		yen_osc133_has_d1?: boolean;
@@ -86,6 +86,8 @@ export interface RuntimeCapture {
 		yen_terminal_link_split_both_open?: boolean;
 		yen_terminal_link_mailto_window_closed?: boolean;
 		yen_terminal_link_mailto_split_closed?: boolean;
+		yen_terminal_link_off_positive_control?: boolean;
+		yen_terminal_link_mailto_positive_control?: boolean;
 		yen_which?: string | null;
 		path_yen_bin_dir_entries?: number;
 		zmx_dir_mode?: string | null;
@@ -268,99 +270,184 @@ function judgeHookReportPwd(shell: RuntimeCapture["shell"]): string[] {
 	];
 }
 
-function judgeWebStatefulTargets(shell: RuntimeCapture["shell"]): string[] {
-	const out: string[] = [];
-	const rejectExit = (
-		exit: number | null | undefined,
-		ok: boolean | undefined,
-		label: string,
-	) => {
-		if (exit === 0) out.push(`${label} succeeded before a split existed`);
-		if (ok !== true) out.push(`${label} did not report no split is open`);
-	};
-	const noHistoryExit = (
-		exit: number | null | undefined,
-		ok: boolean | undefined,
-		label: string,
-	) => {
-		if (exit !== 2) out.push(`${label} exited ${String(exit)}, not 2`);
-		if (ok !== true) out.push(`${label} did not report empty history`);
-	};
-	const successExit = (
-		exit: number | null | undefined,
-		ok: boolean | undefined,
-		label: string,
-		okMessage: string,
-	) => {
-		if (exit !== 0) out.push(`${label} exited ${String(exit)}, not 0`);
-		if (ok !== true) out.push(`${label} did not report ${okMessage}`);
-	};
+type WebShell = RuntimeCapture["shell"];
+type WebExit = number | null | undefined;
 
-	rejectExit(
-		shell.yen_web_reload_split_closed_exit,
-		shell.yen_web_reload_split_closed_rejects,
-		"reload --target split",
-	);
-	if (shell.yen_web_reload_split_open_exit !== 0)
+/**
+ * The hand-off half of the terminal-links row: the row expects the https link
+ * in the default browser and mailto in the external handler, so each needs an
+ * observed delivery; "not observed", "not clicked" and "started no process"
+ * are findings, as are a missing record, a stuck hand-off and an unowned
+ * holder.
+ */
+function judgeLinkHandoffs(shell: RuntimeCapture["shell"]): string[] {
+	const s = shell as Record<string, unknown>;
+	const out: string[] = [];
+	if (s.yen_terminal_link_handoff_recorded !== true)
+		out.push("the hand-off record is missing");
+	if (s.yen_terminal_link_handoff_stuck !== 0)
 		out.push(
-			`reload --target split after open exited ${String(shell.yen_web_reload_split_open_exit)}, not 0`,
+			`hand-off processes still ran after the bound: ${String(s.yen_terminal_link_handoff_stuck)}`,
 		);
-	rejectExit(
-		shell.yen_web_back_split_closed_exit,
-		shell.yen_web_back_split_closed_rejects,
-		"back --target split",
-	);
-	noHistoryExit(
-		shell.yen_web_back_split_open_exit,
-		shell.yen_web_back_split_open_no_history,
-		"back --target split after open",
-	);
-	noHistoryExit(
-		shell.yen_web_forward_split_open_exit,
-		shell.yen_web_forward_split_open_no_history,
-		"forward --target split after open",
-	);
-	successExit(
-		shell.yen_web_close_split_exit,
-		shell.yen_web_close_split_ok,
-		"close --target split",
-		"Browser split closed.",
-	);
-	noHistoryExit(
-		shell.yen_web_back_automatic_exit,
-		shell.yen_web_back_automatic_no_history,
-		"back --automatic after closing the split",
-	);
-	successExit(
-		shell.yen_web_close_automatic_exit,
-		shell.yen_web_close_automatic_window_ok,
-		"close --automatic after the split closed",
-		"Browser window closed.",
-	);
-	if (shell.yen_web_back_window_closed_exit !== 2)
+	if (s.yen_terminal_link_handoff_foreign_holders !== 0)
 		out.push(
-			`back --target window after close exited ${String(shell.yen_web_back_window_closed_exit)}, not 2`,
+			`processes the run does not own held fixture files: ${String(s.yen_terminal_link_handoff_foreign_holders)}`,
 		);
-	if (shell.yen_web_back_window_closed_rejects !== true)
-		out.push("back --target window did not report no window is open");
+	for (const [scheme, key] of [
+		["https", "yen_terminal_link_https_handoff"],
+		["mailto", "yen_terminal_link_mailto_handoff"],
+	] as const) {
+		if (s[key] !== "started the default handler")
+			out.push(
+				`the ${scheme} click's delivery to its default handler (recorded: ${String(s[key] ?? "nothing")})`,
+			);
+	}
 	return out;
 }
 
-function judgeSudoStubArgv(argv: string[]): string[] {
-	const out: string[] = [];
-	if (argv.length !== 3)
-		out.push(`sudo stub recorded ${String(argv.length)} lines, not 3`);
-	const ls = argv[0] ?? "";
-	if (!ls.includes("--preserve-env=TERMINFO") || !ls.endsWith(" ls"))
-		out.push(
-			`sudo ls argv is ${ls || "(missing)"}, not --preserve-env=TERMINFO ls`,
+/** The exit of a refusal; any other value is not the app's answer. */
+const WEB_REFUSAL_EXIT = 2;
+/** The verify copy's executable (`scripts/manual/18-make-verify-copy.sh`). */
+const COPY_EXECUTABLE_SUFFIX = "/Contents/MacOS/yenverify";
+
+/**
+ * The `yen web` facts the documented contract (`_docs/15-browser.md` →
+ * `yen web`) decides, in the probe's order: the split sequence first, then
+ * the window sequence. Only open creates a surface, every other verb fails
+ * closed when its target does not exist, automatic prefers an existing split,
+ * status reports window and split, and the receiver acknowledges the target
+ * executable, which is the copy's own executable read at run time. A refusal
+ * counts only with exit 2: any other non-zero exit (97 from the capture's own
+ * gate, 126 or 127 with no CLI) is not the app's answer. Message texts and
+ * the empty-history answer are not in the contract: the record keeps them as
+ * facts and no row judges them.
+ */
+export function webContractFindings(
+	shell: WebShell,
+	copyExecutable: string | undefined,
+): { open: string[]; status: string[]; split: string[]; stateful: string[] } {
+	const succeeded = (out: string[], exit: WebExit, label: string) => {
+		if (exit !== 0) out.push(`${label} exited ${String(exit)}, not 0`);
+	};
+	const failedClosed = (out: string[], exit: WebExit, label: string) => {
+		if (exit !== WEB_REFUSAL_EXIT)
+			out.push(
+				`${label} exited ${String(exit)}, not the refusal exit ${WEB_REFUSAL_EXIT}`,
+			);
+	};
+	const acknowledged = (
+		out: string[],
+		status: WebShell["yen_web_status"],
+		label: string,
+	) => {
+		const ack = status?.acknowledged_executable;
+		if (
+			!copyExecutable?.startsWith(`${VERIFY_COPY}/`) ||
+			!copyExecutable.endsWith(COPY_EXECUTABLE_SUFFIX) ||
+			ack !== copyExecutable
+		)
+			out.push(
+				`${label} acknowledged ${String(ack)}, not the copy's executable ${String(copyExecutable)}`,
+			);
+	};
+	const surfaces = (
+		out: string[],
+		status: WebShell["yen_web_status"],
+		label: string,
+		window: string,
+		split: string,
+	) => {
+		if (status?.window !== window)
+			out.push(`${label} window is ${String(status?.window)}, not ${window}`);
+		if (status?.split !== split)
+			out.push(`${label} split is ${String(status?.split)}, not ${split}`);
+	};
+
+	const split: string[] = [];
+	succeeded(split, shell.yen_web_open_split_exit, "open --split");
+	succeeded(
+		split,
+		shell.yen_web_status_after_split_exit,
+		"status after --split",
+	);
+	const afterSplit = shell.yen_web_status_after_split;
+	surfaces(split, afterSplit, "status after --split", "closed", "open");
+	acknowledged(split, afterSplit, "status after --split");
+
+	const open: string[] = [];
+	succeeded(open, shell.yen_web_open_exit, "open");
+
+	const status: string[] = [];
+	succeeded(status, shell.yen_web_status_exit, "status after open");
+	const afterOpen = shell.yen_web_status;
+	surfaces(status, afterOpen, "status after open", "open", "closed");
+	const focused = afterOpen?.focused;
+	if (focused !== "window" && focused !== "none" && focused != null)
+		status.push(
+			`status after open focused is ${String(focused)}, not window or none`,
 		);
-	const edit = argv[1] ?? "";
-	if (edit.includes("preserve-env") || edit !== "-e f")
-		out.push(`sudo -e argv is ${edit || "(missing)"}, not -e f`);
-	const editLong = argv[2] ?? "";
-	if (editLong.includes("preserve-env") || editLong !== "--edit g")
-		out.push(`sudo --edit argv is ${editLong || "(missing)"}, not --edit g`);
+	acknowledged(status, afterOpen, "status after open");
+
+	const stateful: string[] = [];
+	failedClosed(
+		stateful,
+		shell.yen_web_reload_split_closed_exit,
+		"reload --target split with no split",
+	);
+	failedClosed(
+		stateful,
+		shell.yen_web_back_split_closed_exit,
+		"back --target split with no split",
+	);
+	succeeded(
+		stateful,
+		shell.yen_web_reload_split_open_exit,
+		"reload --target split with the split open",
+	);
+	succeeded(stateful, shell.yen_web_close_split_exit, "close --target split");
+	failedClosed(
+		stateful,
+		shell.yen_web_back_automatic_exit,
+		"back --automatic with no surface",
+	);
+	succeeded(
+		stateful,
+		shell.yen_web_close_automatic_exit,
+		"close --automatic with only the window open",
+	);
+	failedClosed(
+		stateful,
+		shell.yen_web_back_window_closed_exit,
+		"back --target window after the window closed",
+	);
+	return { open, status, split, stateful };
+}
+
+/**
+ * What the product's sudo function passes for each fixture call. The
+ * requirement is `builtin command sudo --preserve-env=TERMINFO "$@"`, or
+ * `"$@"` alone when -e or --edit comes before the first operand, in the
+ * zsh shell integration (`yen-integration.zsh`); the function is the same
+ * at the reference app commit and at the candidate.
+ */
+const SUDO_CALLS: [string, string[]][] = [
+	["sudo ls", ["--preserve-env=TERMINFO", "ls"]],
+	["sudo -e f", ["-e", "f"]],
+	["sudo --edit g", ["--edit", "g"]],
+];
+
+function judgeSudoStubCalls(calls: string[][]): string[] {
+	const out: string[] = [];
+	if (calls.length !== SUDO_CALLS.length)
+		out.push(
+			`the sudo stub recorded ${String(calls.length)} calls, not ${String(SUDO_CALLS.length)}`,
+		);
+	SUDO_CALLS.forEach(([name, want], i) => {
+		const got = calls[i];
+		if (!got) return;
+		if (got.length !== want.length || got.some((arg, j) => arg !== want[j]))
+			out.push(`${name} passed ${got.join("|")}, not ${want.join("|")}`);
+	});
 	return out;
 }
 
@@ -378,25 +465,81 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ECA-reload":
 		"The capture only proves TERM_PROGRAM=other yen reload exits 1 without signaling; config edit, in-app yen reload, and the reload toast still need a font-size fixture.",
 	"ECA-web-status":
-		"The capture only proves yen web status with only the window open; split-open and focused-target fixtures still need their own pane setup.",
+		"The capture proves yen web status after yen web open reports window=open and split=closed and acknowledges the copy's own executable, recorded at run time. It runs after the split sequence, so the split has closed. A focused-target fixture still needs its own pane setup.",
 	"ECA-feature-sudo":
-		"The capture only proves the sudo wrapper argv for ls, sudoedit, and --edit against a stub; without TERMINFO and a live sudo invocation still need separate fixtures.",
+		"The capture only proves the argument arrays the sudo wrapper passes for ls, -e and --edit against a stub that logs one line per call; without TERMINFO and a live sudo invocation still need separate fixtures.",
 	"ECA-welcome-once":
 		"The capture only proves YEN_WELCOME_SHOWN survives a nested login shell; the banner on a new tab and the no-banner nested tree still need UI fixtures.",
 	"ECA-y-cd-on-quit":
 		"The capture only proves y cd-after-quit with a stub browse launcher; yazi navigation, browse without cd, and y outside YEN still need their fixtures.",
 	"ECA-web-open":
-		"The capture only proves yen web open exits 0 with the default guide; loopback URLs, focus-without-reset, and split open still need dedicated fixtures.",
+		"The capture only proves yen web open exits 0 with the default guide after the split sequence closed its split; loopback URLs and focus-without-reset still need dedicated fixtures.",
 	"ECA-web-open-split":
-		"The capture only proves yen web open --split exits 0 and status reports split=open; split history, no-window fail-closed, and --target split still need dedicated fixtures.",
+		"The capture proves yen web open --split exits 0 and status then reports split=open, window=closed and the copy's own executable, after the dictionary's activate and focus terminal 1 and before any browser window opens; before that focus the same command is refused in a fresh home, and after the browser window closes it is refused too, which the backlog records as a product defect. Parity with 1.313 is cited, not observed: BrowserCommandService.swift, BrowserSplitController.swift and WebPreviewCommands.swift are byte-identical in both builds, and no 1.313 run on this Mac can target its copy. Split history still needs a dedicated fixture.",
 	"ECA-web-stateful-targets":
-		"The capture proves reload, back, forward, close, automatic, split, and window targets against empty history and closed surfaces; focused target routing and real navigation history on two fixture pages still need fixtures.",
+		"The capture judges only what _docs/15-browser.md documents: reload and back on a split that does not exist fail closed, reload and close on the open split succeed, back --automatic with no surface fails closed, close --automatic with only the window open succeeds, and back on the closed window fails closed. A refusal counts only with exit 2, so a missing CLI (126 or 127) or the capture's own gate (97) is never read as one. The message texts and the answer to back or forward on an empty history are not in the contract; the record keeps them as facts and no row judges them until a reference value exists. Focused target routing and real navigation history on two fixture pages still need fixtures.",
 	"ECA-pane-report-applied":
 		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
 	"ECA-shell-entry-bash":
 		"The capture uses command = direct:/bin/bash --rcfile on a shared Mac because login resets HOME; the fixture rcfile sources yen.bash then records the probe. A second custom rcfile path still needs its own fixture.",
 	"ECA-terminal-links":
-		"The capture prints one link kind on the top four rows from column 0, cmd-clicks a fixed point inside those cells with the dictionary's send mouse position and send mouse button on terminal 1, and checks yen web status for four preference combinations after relaunching when prefs change; default-browser routing with capture off, OSC 8-only links, and encodeKey hang under activation are not exercised.",
+		"The capture prints one link kind to a non-resolving .invalid target on the top four rows from column 0, cmd-clicks with the dictionary's send mouse position and send mouse button on terminal 1, and reads yen web status; each click that expects nothing to open has a positive control on the same point in the same launch, and the capture-off click runs with both preference keys absent. The capture records the processes the capture-off and mailto clicks start, and the row passes only when each reaches the scheme's default handler. OSC 8-only links and an encodeKey hang under activation are not exercised.",
+};
+
+/** The in-YEN half of the terminal-links row: what YEN's own surfaces do. */
+function terminalLinksInYen(r: RuntimeCapture): string[] {
+	const out = captureOkOff(r);
+	if (r.shell.yen_terminal_link_harness_recorded !== true)
+		out.push("the terminal link harness did not record results");
+	if (r.shell.yen_terminal_link_defaults_off !== true)
+		out.push(
+			"Open Links in YEN and Open the Browser in a Split were not both off by default",
+		);
+	if (r.shell.yen_terminal_link_off_window_closed !== true)
+		out.push(
+			"with capture off, cmd-click on https left the browser window open",
+		);
+	if (r.shell.yen_terminal_link_off_split_closed !== true)
+		out.push("with capture off, cmd-click on https opened a browser split");
+	if (r.shell.yen_terminal_link_capture_window_open !== true)
+		out.push(
+			"with capture on, cmd-click on https did not open the browser window",
+		);
+	if (r.shell.yen_terminal_link_capture_split_closed !== true)
+		out.push("with capture on and split off, cmd-click opened a split");
+	if (r.shell.yen_terminal_link_split_both_open !== true)
+		out.push(
+			"with capture and split on, cmd-click did not open a split with the utility window closed",
+		);
+	if (r.shell.yen_terminal_link_mailto_window_closed !== true)
+		out.push("cmd-click on mailto opened the YEN browser window");
+	if (r.shell.yen_terminal_link_mailto_split_closed !== true)
+		out.push("cmd-click on mailto opened a browser split");
+	if (r.shell.yen_terminal_link_off_positive_control !== true)
+		out.push(
+			"the capture-off click had no positive control on the same point in the same launch",
+		);
+	if (r.shell.yen_terminal_link_mailto_positive_control !== true)
+		out.push(
+			"the mailto click had no positive control on the same point in the same launch",
+		);
+	return out;
+}
+
+/**
+ * What a capture observed for a row it does not satisfy, for the pending
+ * row's notes; derived from the record, so it changes with the record.
+ */
+export const RUNTIME_CAPTURE_OBSERVED: Record<
+	string,
+	(r: RuntimeCapture) => string
+> = {
+	"ECA-terminal-links": (r) => {
+		const missing = terminalLinksInYen(r);
+		return missing.length === 0
+			? "The capture observed the in-YEN half: capture on opened the browser window, capture and split on opened the split, and capture off and mailto left YEN's surfaces closed, each beside a positive control on the same point."
+			: "The capture did not observe the whole in-YEN half.";
+	},
 };
 
 export const RUNTIME_CAPTURE_JUDGES: Record<
@@ -488,33 +631,10 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			: []),
 		...judgeHookReportPwd(r.shell),
 	],
-	"ECA-web-status": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_web_status_exit !== 0)
-			out.push(
-				`$YEN_BIN_DIR/yen web status exited ${String(r.shell.yen_web_status_exit)}`,
-			);
-		const status = r.shell.yen_web_status;
-		if (status?.window !== "open")
-			out.push(`web status window is ${String(status?.window)}, not open`);
-		if (status?.split !== "closed")
-			out.push(`web status split is ${String(status?.split)}, not closed`);
-		const focused = status?.focused;
-		if (
-			focused !== "window" &&
-			focused !== "none" &&
-			focused !== null &&
-			focused !== undefined
-		)
-			out.push(`web status focused is ${String(focused)}, not window or none`);
-		out.push(
-			...verifyCopyPath(
-				status?.acknowledged_executable ?? undefined,
-				"/Contents/MacOS/yen",
-			),
-		);
-		return out;
-	},
+	"ECA-web-status": (r) => [
+		...captureOkOff(r),
+		...webContractFindings(r.shell, r.launch.copy_executable).status,
+	],
 	"ECA-reload": (r) => {
 		const out = captureOkOff(r);
 		if (r.shell.yen_reload_other_exit !== 1)
@@ -533,7 +653,7 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push("YEN_SHELL_FEATURES does not include sudo");
 		if (r.shell.yen_sudo_function_loaded !== true)
 			out.push("the sudo shell function is not defined");
-		return [...out, ...judgeSudoStubArgv(r.shell.yen_sudo_stub_argv ?? [])];
+		return [...out, ...judgeSudoStubCalls(r.shell.yen_sudo_stub_calls ?? [])];
 	},
 	"ECA-welcome-once": (r) => {
 		const out = captureOkOff(r);
@@ -558,65 +678,22 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		);
 		return out;
 	},
-	"ECA-web-open": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_web_open_exit !== 0)
-			out.push(
-				`$YEN_BIN_DIR/yen web open exited ${String(r.shell.yen_web_open_exit)}`,
-			);
-		return out;
-	},
-	"ECA-web-open-split": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_web_open_split_exit !== 0)
-			out.push(
-				`$YEN_BIN_DIR/yen web open --split exited ${String(r.shell.yen_web_open_split_exit)}`,
-			);
-		if (r.shell.yen_web_status_after_split_exit !== 0)
-			out.push(
-				`web status after --split exited ${String(r.shell.yen_web_status_after_split_exit)}`,
-			);
-		const status = r.shell.yen_web_status_after_split;
-		if (status?.split !== "open")
-			out.push(`split is ${String(status?.split)} after --split, not open`);
-		if (status?.window !== "open")
-			out.push(`window is ${String(status?.window)} after --split, not open`);
-		return out;
-	},
+	"ECA-web-open": (r) => [
+		...captureOkOff(r),
+		...webContractFindings(r.shell, r.launch.copy_executable).open,
+	],
+	"ECA-web-open-split": (r) => [
+		...captureOkOff(r),
+		...webContractFindings(r.shell, r.launch.copy_executable).split,
+	],
 	"ECA-web-stateful-targets": (r) => [
 		...captureOkOff(r),
-		...judgeWebStatefulTargets(r.shell),
+		...webContractFindings(r.shell, r.launch.copy_executable).stateful,
 	],
-	"ECA-terminal-links": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_terminal_link_harness_recorded !== true)
-			out.push("the terminal link harness did not record results");
-		if (r.shell.yen_terminal_link_defaults_off !== true)
-			out.push(
-				"Open Links in YEN and Open the Browser in a Split were not both off by default",
-			);
-		if (r.shell.yen_terminal_link_off_window_closed !== true)
-			out.push(
-				"with capture off, cmd-click on https left the browser window open",
-			);
-		if (r.shell.yen_terminal_link_off_split_closed !== true)
-			out.push("with capture off, cmd-click on https opened a browser split");
-		if (r.shell.yen_terminal_link_capture_window_open !== true)
-			out.push(
-				"with capture on, cmd-click on https did not open the browser window",
-			);
-		if (r.shell.yen_terminal_link_capture_split_closed !== true)
-			out.push("with capture on and split off, cmd-click opened a split");
-		if (r.shell.yen_terminal_link_split_both_open !== true)
-			out.push(
-				"with capture and split on, cmd-click did not open a split with the utility window closed",
-			);
-		if (r.shell.yen_terminal_link_mailto_window_closed !== true)
-			out.push("cmd-click on mailto opened the YEN browser window");
-		if (r.shell.yen_terminal_link_mailto_split_closed !== true)
-			out.push("cmd-click on mailto opened a browser split");
-		return out;
-	},
+	"ECA-terminal-links": (r) => [
+		...terminalLinksInYen(r),
+		...judgeLinkHandoffs(r.shell),
+	],
 	"ECA-pane-report-applied": (r) => {
 		const out = captureOkOff(r);
 		if (r.shell.yen_pane_cwd_exit !== 0)

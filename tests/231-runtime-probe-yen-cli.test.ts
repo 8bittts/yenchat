@@ -59,8 +59,9 @@ describe("runtime capture fixture probe", () => {
 			expect(zshrc).toContain("_p1_link_lines");
 			expect(zshrc).toContain("link-lines-printed");
 			expect(zshrc).toContain("link-term-size.txt");
-			expect(zshrc).toContain("https://yen.chat/");
-			expect(zshrc).toContain("mailto:terminal-link-fixture@yen.chat");
+			expect(zshrc).toContain("https://link-fixture.invalid/");
+			expect(zshrc).toContain("mailto:fixture@link-fixture.invalid");
+			expect(zshrc).not.toContain("terminal-link-fixture@yen.chat");
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

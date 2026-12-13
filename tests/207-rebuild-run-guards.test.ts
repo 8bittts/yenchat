@@ -937,17 +937,23 @@ describe("one entry point runs every guard", () => {
 			join(root, "scripts/rebuild/04-capture-runtime.ts"),
 			"utf8",
 		);
-		const main = source.slice(source.indexOf("function main()"));
+		const main = source.slice(
+			source.indexOf("function launchAndOperate("),
+			source.indexOf("function main()"),
+		);
 		const finish = source.slice(
 			source.indexOf("function commitCaptureRun"),
 			source.indexOf("function main"),
 		);
 		const launchOrder = [
-			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
-			"launch(session, app, fixture, runDir)",
-			"recordTarget(state.pid, app, TARGET_OPTIONS)",
+			"launch(session, state.app, state.fixture, state.runDir)",
+			"recordTarget(state.pid, state.app, TARGET_OPTIONS)",
 			"operate(state, session)",
-			"commitCaptureRun(state, fixture, changed, afterRun(session), after)",
+			"function captureRun(",
+			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
+			"launchAndOperate(state, session)",
+			"const guard = afterRun(session)",
+			"commitCaptureRun(state, fixture, changed, guard, after)",
 		];
 		const finishOrder = [
 			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
@@ -980,8 +986,11 @@ describe("one entry point runs every guard", () => {
 		expect(source).not.toMatch(/hyperlink\s+cell/);
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/appCommandScript\([^)]*\), "quit"\)/);
-		const kill = source.indexOf('process.kill(pid, "SIGTERM")');
+		// stopCopy's own signal; a hand-off pid is signaled only after
+		// endHandoffs checks again that it holds files under the fixture home.
 		const stop = source.indexOf("function stopCopy");
+		const kill = source.indexOf('process.kill(pid, "SIGTERM")', stop);
+		expect(kill).toBeGreaterThan(stop);
 		expect(source.slice(stop, kill)).toContain(
 			"const second = refusal(state);",
 		);

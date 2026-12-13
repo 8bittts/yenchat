@@ -5,7 +5,8 @@
 //
 // --check fails when a judged row is still pending but the capture satisfies it,
 // or when a judged row is pass/fail and the capture no longer satisfies it.
-// --apply marks pending rows pass when the capture satisfies them.
+// --apply marks pending rows pass when the capture satisfies them, and pass
+// rows pending when it no longer does.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ import {
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
 	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
+	RUNTIME_CAPTURE_OBSERVED,
 	RUNTIME_CAPTURE_ROW_SETS,
 	type RuntimeCapture,
 	runtimeCaptureFindings,
@@ -40,10 +42,12 @@ function loadCapture(root: string, path: string): RuntimeCapture {
 	return JSON.parse(text) as RuntimeCapture;
 }
 
-interface JudgedRow {
+export interface JudgedRow {
 	id: string;
 	findings: string[];
 	evidencePath: string;
+	/** What the capture observed, for a row it does not satisfy. */
+	observed?: string | undefined;
 }
 
 function allJudged(root: string): JudgedRow[] {
@@ -54,7 +58,8 @@ function allJudged(root: string): JudgedRow[] {
 		if (judgeIds.length === 0) continue;
 		const capture = loadCapture(root, path);
 		for (const { id, findings } of runtimeCaptureFindings(capture, judgeIds)) {
-			out.push({ id, findings, evidencePath: path });
+			const observed = RUNTIME_CAPTURE_OBSERVED[id]?.(capture);
+			out.push({ id, findings, evidencePath: path, observed });
 		}
 	}
 	return out;
@@ -109,6 +114,14 @@ function stripProvisionalNotes(notes: string): string {
 	return out.replace(/\s+/g, " ").trim();
 }
 
+/** Rows whose reference record holds none of the facts they judge. */
+const NO_REFERENCE_RECORD = new Set(["ECA-terminal-links"]);
+
+function referenceEvidence(row: Row): unknown {
+	if (NO_REFERENCE_RECORD.has(String(row.id))) return null;
+	return row.reference_evidence ?? "rebuild/captures/reference-runtime.json";
+}
+
 function passRow(row: Row, evidencePath: string): Row {
 	const note = provisionalNote(evidencePath);
 	const base = row.notes ? stripProvisionalNotes(String(row.notes)) : "";
@@ -124,10 +137,71 @@ function passRow(row: Row, evidencePath: string): Row {
 		status: "pass",
 		evidence: "executed",
 		candidate_evidence: evidencePath,
-		reference_evidence:
-			row.reference_evidence ?? "rebuild/captures/reference-runtime.json",
+		reference_evidence: referenceEvidence(row),
 		notes,
 	};
+}
+
+/**
+ * A pass row the capture no longer satisfies returns to pending; its notes
+ * say what the capture observed and list every finding.
+ */
+function pendingPrefix(evidencePath: string): string {
+	return `Pending: ${evidencePath} does not satisfy the row.`;
+}
+
+function pendingRow(row: Row, judged: JudgedRow): Row {
+	const method = RUNTIME_CAPTURE_APPLY_SLICE_NOTES[row.id as string] ?? "";
+	return {
+		...row,
+		status: "pending",
+		evidence: "executed",
+		candidate_evidence: judged.evidencePath,
+		reference_evidence: referenceEvidence(row),
+		notes:
+			`${pendingPrefix(judged.evidencePath)} ${judged.observed ?? ""} Not observed: ${judged.findings.join("; ")}. ${method}`
+				.replace(/\s+/g, " ")
+				.trim(),
+	};
+}
+
+/**
+ * A row the capture does not satisfy: a pass row returns to pending, and a
+ * pending row this generator wrote gets its notes renewed; a pending row
+ * with notes of its own is left alone.
+ */
+function reconcileFailing(row: Row, judged: JudgedRow): Row | null {
+	if (row.status === "pass") return pendingRow(row, judged);
+	const notes = String(row.notes ?? "");
+	if (
+		row.status !== "pending" ||
+		!notes.startsWith(pendingPrefix(judged.evidencePath))
+	)
+		return null;
+	const next = pendingRow(row, judged);
+	return next.notes === notes &&
+		next.reference_evidence === row.reference_evidence
+		? null
+		: next;
+}
+
+/** The row's next state for one judgment, or null when it stays as it is. */
+export function reconcileRow(row: Row, judged: JudgedRow): Row | null {
+	const { findings, evidencePath } = judged;
+	if (findings.length > 0) return reconcileFailing(row, judged);
+	if (row.status === "pending") return passRow(row, evidencePath);
+	if (row.status !== "pass") return null;
+	if (row.candidate_evidence !== evidencePath)
+		return passRow(row, evidencePath);
+	const notes = String(row.notes ?? "");
+	if (
+		notes.includes(PROVISIONAL_NOTE_OFF) &&
+		notes.includes(PROVISIONAL_NOTE_ON)
+	)
+		return passRow(row, evidencePath);
+	if (row.reference_evidence !== referenceEvidence(row))
+		return passRow(row, evidencePath);
+	return null;
 }
 
 function reconcilePass(
@@ -135,35 +209,16 @@ function reconcilePass(
 	sets: Map<string, Row[]>,
 	dirty: Set<string>,
 ): boolean {
-	const { id, findings, evidencePath } = judged;
-	if (findings.length > 0) return false;
-	const setName = RUNTIME_CAPTURE_ROW_SETS[id];
+	const setName = RUNTIME_CAPTURE_ROW_SETS[judged.id];
 	if (!setName) return false;
 	const rows = sets.get(setName);
-	const index = rows?.findIndex((r) => r.id === id) ?? -1;
+	const index = rows?.findIndex((r) => r.id === judged.id) ?? -1;
 	if (!rows || index < 0) return false;
-	const row = rows[index] as Row;
-	if (row.status === "pending") {
-		rows[index] = passRow(row, evidencePath);
-		dirty.add(setName);
-		return true;
-	}
-	if (row.status === "pass" && row.candidate_evidence !== evidencePath) {
-		rows[index] = passRow(row, evidencePath);
-		dirty.add(setName);
-		return true;
-	}
-	if (
-		row.status === "pass" &&
-		row.candidate_evidence === evidencePath &&
-		String(row.notes ?? "").includes(PROVISIONAL_NOTE_OFF) &&
-		String(row.notes ?? "").includes(PROVISIONAL_NOTE_ON)
-	) {
-		rows[index] = passRow(row, evidencePath);
-		dirty.add(setName);
-		return true;
-	}
-	return false;
+	const next = reconcileRow(rows[index] as Row, judged);
+	if (!next) return false;
+	rows[index] = next;
+	dirty.add(setName);
+	return true;
 }
 
 function writeDirtySets(sets: Map<string, Row[]>, dirty: Set<string>): void {
