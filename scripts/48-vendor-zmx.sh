@@ -189,11 +189,36 @@ PY
 ZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"
 ZMX_BUILD_LOCK="$ZMX_BUILD_ROOT.lock"
 
+# Print how many of the binary's strings match the pattern ($3 = i ignores
+# case). grep counts to the end of the input: a quiet grep exits at its first
+# match, strings dies on the closed pipe, and pipefail then reads the match as
+# a failed pipeline, which is no match to the caller.
+zmx_strings_count() {
+    local all
+    all=$(strings -a "$1") || return 1
+    printf '%s\n' "$all" | grep -c"${3:-}"E -- "$2" || true
+}
+
+# True when the binary's strings hold no temporary, home or build-root folder path.
+zmx_build_path_free() {
+    local count
+    count=$(zmx_strings_count "$1" "/var/folders/|/Users/|$ZMX_BUILD_ROOT") || return 1
+    [ "$count" = "0" ]
+}
+
+# True when the binary's strings do not hold the upstream engine name.
+zmx_build_name_free() {
+    local count
+    count=$(zmx_strings_count "$1" "ghostty" i) || return 1
+    [ "$count" = "0" ]
+}
 
 build_arch_binary() {
     local source_dir="$1" zig_target="$2" prefix="$3"
     echo "  Building $zig_target..." >&2
-    (cd "$source_dir" && zig build -Doptimize=ReleaseSafe -Dtarget="$zig_target" --prefix "$prefix") >&2 || return 1
+    # A caller's local cache would put its folder's path into the binary (hwy
+    # compiles its cache path into a string), so the build uses the build root's.
+    (cd "$source_dir" && unset ZIG_LOCAL_CACHE_DIR && zig build -Doptimize=ReleaseSafe -Dtarget="$zig_target" --prefix "$prefix") >&2 || return 1
     [ -x "$prefix/bin/zmx" ] || { echo "ERROR: zmx not produced for $zig_target" >&2; return 1; }
     echo "$prefix/bin/zmx"
 }
@@ -218,10 +243,8 @@ build_zmx() {
     mkdir -p "$temp_dir/out" || return 1
     cp "$ZMX_BUILD_ROOT/out-arm64/bin/zmx" "$temp_dir/out/zmx-arm64" || return 1
     arm64="$temp_dir/out/zmx-arm64"
-    if strings "$arm64" | grep -qi "ghostty"; then
-        echo "ERROR: zmx build still carries the upstream engine name" >&2
-        return 1
-    fi
+    zmx_build_name_free "$arm64" || { echo "ERROR: zmx build still carries the upstream engine name" >&2; return 1; }
+    zmx_build_path_free "$arm64" || { echo "ERROR: zmx build carries a temporary, home or build-root folder path" >&2; return 1; }
     echo "$arm64"
 }
 

@@ -5,8 +5,10 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -397,5 +399,200 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 		const swapped = runBinaryVendor(true);
 		expect(swapped.status).not.toBe(0);
 		expect(swapped.out).toContain("output digest mismatch vs baseline pin");
+	});
+});
+
+describe.skipIf(!hasClang)(
+	"vendor_install_arm64 replaces the destination",
+	() => {
+		// Writing over a signed Mach-O in place leaves the kernel's record of the
+		// old signature on that file, and macOS then kills `lipo` reading it
+		// (exit 137). The install writes a new file beside the destination and
+		// moves it over, so the destination is a new file.
+		function compile(buildArchs: string[], out: string) {
+			const result = spawnSync(
+				"xcrun",
+				[
+					"clang",
+					...buildArchs.flatMap((arch) => ["-arch", arch]),
+					`-DINPUT_ID="install-${buildArchs.join("-")}"`,
+					"-o",
+					out,
+					join(root, "src-stage/demo-1.0/main.c"),
+				],
+				{ encoding: "utf8" },
+			);
+			expect(result.status, result.stderr).toBe(0);
+		}
+
+		function install(source: string, dest: string) {
+			return spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					`source ${JSON.stringify(helper)}\nvendor_install_arm64 "$1" "$2"`,
+					"install",
+					source,
+					dest,
+				],
+				{
+					encoding: "utf8",
+					env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+				},
+			);
+		}
+
+		for (const buildArchs of [["arm64"], ["arm64", "x86_64"]]) {
+			test(`a ${buildArchs.join("+")} source lands as a new arm64 file with mode 755`, () => {
+				const dir = join(root, `install-${buildArchs.join("-")}`);
+				rmSync(dir, { recursive: true, force: true });
+				mkdirSync(dir, { recursive: true });
+				const source = join(dir, "built");
+				const dest = join(dir, "tool");
+				compile(buildArchs, source);
+				writeFileSync(dest, "the previous binary", { mode: 0o644 });
+				const before = statSync(dest).ino;
+
+				const result = install(source, dest);
+				expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+				expect(statSync(dest).ino).not.toBe(before);
+				expect(statSync(dest).mode & 0o777).toBe(0o755);
+				expect(archs(dest)).toBe("arm64");
+				if (buildArchs.length === 1) expect(sha256(dest)).toBe(sha256(source));
+				expect(readdirSync(dir).sort()).toEqual(["built", "tool"]);
+			});
+		}
+	},
+);
+
+describe("48-vendor-zmx.sh build step", () => {
+	// The hwy dependency compiles its cache path into a string, so a build
+	// that honors a caller's ZIG_LOCAL_CACHE_DIR carries that folder's path
+	// and no longer reproduces the pinned output.
+	const recipe = readFileSync(
+		join(import.meta.dir, "..", "scripts/48-vendor-zmx.sh"),
+		"utf8",
+	);
+	const fn = (name: string) => {
+		const body = new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, "m").exec(
+			recipe,
+		)?.[0];
+		expect(body, `48-vendor-zmx.sh defines ${name}`).toBeDefined();
+		return body as string;
+	};
+
+	test("a caller's ZIG_LOCAL_CACHE_DIR does not reach zig build; the global cache does", () => {
+		const dir = mkdtempSync(join(root, "zmx-env-"));
+		const bin = join(dir, "bin");
+		mkdirSync(bin);
+		// A stand-in zig records its environment and produces the binary.
+		writeFileSync(
+			join(bin, "zig"),
+			[
+				"#!/bin/sh",
+				`env > ${JSON.stringify(join(dir, "zig-env.txt"))}`,
+				'while [ $# -gt 0 ]; do [ "$1" = "--prefix" ] && prefix="$2"; shift; done',
+				'mkdir -p "$prefix/bin" && printf x > "$prefix/bin/zmx" && chmod 755 "$prefix/bin/zmx"',
+				"",
+			].join("\n"),
+			{ mode: 0o755 },
+		);
+		mkdirSync(join(dir, "src"));
+		const result = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				`${fn("build_arch_binary")}\nbuild_arch_binary "$1" aarch64-macos "$2"`,
+				"build",
+				join(dir, "src"),
+				join(dir, "out"),
+			],
+			{
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test",
+					PATH: `${bin}:/usr/bin:/bin`,
+					ZIG_LOCAL_CACHE_DIR: join(dir, "caller-local-cache"),
+					ZIG_GLOBAL_CACHE_DIR: join(dir, "caller-global-cache"),
+				},
+			},
+		);
+		expect(result.status, result.stderr).toBe(0);
+		expect(result.stdout.trim()).toBe(join(dir, "out/bin/zmx"));
+		const seen = readFileSync(join(dir, "zig-env.txt"), "utf8").split("\n");
+		expect(seen.filter((l) => l.startsWith("ZIG_LOCAL_CACHE_DIR="))).toEqual(
+			[],
+		);
+		expect(seen).toContain(
+			`ZIG_GLOBAL_CACHE_DIR=${join(dir, "caller-global-cache")}`,
+		);
+	});
+
+	test("the string gates judge a large binary under the recipe's own shell options", () => {
+		// The recipe runs under `set -euo pipefail`. A quiet grep exits at its
+		// first match, strings then dies on the closed pipe, and pipefail turns
+		// the match into a failed pipeline: a leak read as no leak. A real zmx
+		// is megabytes of strings, so the stand-in is large and the match early.
+		const dir = mkdtempSync(join(root, "zmx-large-"));
+		const filler = Array.from(
+			{ length: 300000 },
+			(_, i) => `string number ${i} of the stand-in`,
+		);
+		const judge = (gate: string, name: string, first?: string) => {
+			const file = join(dir, name);
+			if (first !== undefined)
+				writeFileSync(file, `\0${[first, ...filler].join("\0")}\0`);
+			return spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn(gate)}\n${gate} "$1"`,
+					"check",
+					file,
+				],
+				{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
+			).status;
+		};
+		expect(judge("zmx_build_path_free", "clean", ".zig-cache/o/01/x")).toBe(0);
+		expect(
+			judge("zmx_build_path_free", "leaked", "/var/folders/ab/cdef/T/w/x"),
+		).toBe(1);
+		expect(judge("zmx_build_name_free", "clean", "yen-engine")).toBe(0);
+		expect(judge("zmx_build_name_free", "named", "libGhostty.a")).toBe(1);
+		// A file that cannot be read is not judged free.
+		expect(judge("zmx_build_path_free", "absent")).not.toBe(0);
+		expect(judge("zmx_build_name_free", "absent")).not.toBe(0);
+	});
+
+	test("a binary whose strings hold a temporary, home or build-root folder path is refused", () => {
+		const dir = mkdtempSync(join(root, "zmx-paths-"));
+		const check = (name: string, strings: string[]) => {
+			const file = join(dir, name);
+			writeFileSync(file, `\0${strings.join("\0")}\0`);
+			return spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn("zmx_build_path_free")}\nzmx_build_path_free "$1"`,
+					"check",
+					file,
+				],
+				{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
+			).status;
+		};
+		// What a correct build holds: the cache path relative to the build root,
+		// and the system's own /private/tmp.
+		expect(
+			check("clean", [".zig-cache/o/0123abcd/hwy/base.h", "/private/tmp"]),
+		).toBe(0);
+		for (const leaked of [
+			"/var/folders/ab/cdef/T/yen-s8b.x/zmx-local/o/0123abcd/hwy/base.h",
+			"/private/var/folders/ab/cdef/T/work/hwy/base.h",
+			"/Users/dev/.cache/zig/o/0123abcd/hwy/base.h",
+			"/private/tmp/yen-vendor-zmx-build/.zig-cache/o/0123abcd/hwy/base.h",
+		])
+			expect(check("leaked", [".zig-cache/o/0123abcd/x", leaked]), leaked).toBe(
+				1,
+			);
 	});
 });

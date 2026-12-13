@@ -260,23 +260,27 @@ YEN_VENDOR_ARCHITECTURE="arm64"
 # vendor_install_arm64 <source> <dest> — install the arm64 form of a binary.
 # A thin arm64 file is copied. A fat file that holds an arm64 slice (upstream
 # ships fastfetch only as a universal asset) is thinned with `lipo -thin`, which
-# keeps that slice's own code signature. Anything else fails.
+# keeps that slice's own code signature. Anything else fails. The binary is
+# written to a new file beside the destination and moved over it: writing over a
+# signed Mach-O in place leaves the old signature recorded for that file, and
+# macOS then kills a process that reads it (lipo exits 137).
 vendor_install_arm64() {
     local source_path="$1"
     local dest_path="$2"
-    local archs
+    local archs new_path
 
     archs=$(lipo -archs "$source_path" 2>/dev/null || echo "")
-    if [ "$archs" = "arm64" ]; then
-        cp "$source_path" "$dest_path" || return 1
-    elif echo " $archs " | grep -q " arm64 "; then
-        lipo -thin arm64 -output "$dest_path" "$source_path" || return 1
-    else
+    if ! echo " $archs " | grep -q " arm64 "; then
         echo "  ERROR: no arm64 slice in $(basename "$source_path") (archs: ${archs:-none})"
         echo "  $(file "$source_path")"
         return 1
     fi
-    chmod 755 "$dest_path"
+    new_path=$(mktemp "$(dirname "$dest_path")/.$(basename "$dest_path").XXXXXX") || return 1
+    if [ "$archs" = "arm64" ]; then
+        cp "$source_path" "$new_path"
+    else
+        lipo -thin arm64 -output "$new_path" "$source_path"
+    fi && chmod 755 "$new_path" && mv -f "$new_path" "$dest_path" || { rm -f "$new_path"; return 1; }
 }
 
 vendor_binary() {

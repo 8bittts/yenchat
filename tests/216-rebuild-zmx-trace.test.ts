@@ -43,6 +43,7 @@ import {
 } from "../scripts/rebuild/lib/zmx-replay";
 import {
 	enginePin,
+	recipeBuild,
 	recipeEdits,
 	shellWords,
 	zmxPin,
@@ -466,6 +467,30 @@ describe("zmx call-site scan", () => {
 });
 
 describe("recipe and build helpers", () => {
+	test("the name check is read only from the counting gate and its call in build_zmx", () => {
+		// A quiet `strings | grep -q` under pipefail reads a match as a pass, so
+		// the trace records the gate only in its counting form, and only while
+		// build_zmx calls it.
+		const recipe = read("scripts/48-vendor-zmx.sh");
+		const call = 'zmx_build_name_free "$arm64" ||';
+		const fn = /^zmx_build_name_free\(\) \{[\s\S]*?^\}\n/m;
+		expect(recipe.split(call)).toHaveLength(2);
+		expect(fn.test(recipe)).toBe(true);
+		expect(recipeBuild(recipe).upstream_name_check).toBe(
+			'zmx_strings_count "$1" "ghostty" i',
+		);
+		const moved = "name check moved";
+		expect(() => recipeBuild(recipe.replace(call, "true ||"))).toThrow(moved);
+		expect(() => recipeBuild(recipe.replace(fn, ""))).toThrow(moved);
+		const quiet = recipe
+			.replace(fn, "")
+			.replace(
+				call,
+				'if strings "$arm64" | grep -qi "ghostty"; then return 1; fi; true ||',
+			);
+		expect(() => recipeBuild(quiet)).toThrow(moved);
+	});
+
 	test("shell words honor quotes and continuations", () => {
 		expect(shellWords(`patch_anchor "$f" 'a b' "c\\"d" \\\n  2`)).toEqual([
 			["patch_anchor", "$f", "a b", 'c"d', "2"],

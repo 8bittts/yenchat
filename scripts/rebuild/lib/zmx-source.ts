@@ -289,9 +289,15 @@ export function recipeBuild(text: string): {
 	const copy = /cp -cRp "\$ENGINE_DIR" "\$ZMX_BUILD_ROOT\/([^"]+)"/.exec(
 		text,
 	)?.[1];
-	const check = /if (strings "\$arm64" \| grep -qi "ghostty"); then/.exec(
-		text,
+	// The name gate counts every string (a quiet grep under pipefail reads a
+	// match as a pass), and it counts only while build_zmx calls it.
+	const body = (name: string) =>
+		new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, "m").exec(text)?.[0] ?? "";
+	const called = body("build_zmx").includes('zmx_build_name_free "$arm64" ||');
+	const counted = /(zmx_strings_count "\$1" "ghostty" i)/.exec(
+		body("zmx_build_name_free"),
 	)?.[1];
+	const check = called ? counted : undefined;
 	if (!root || !lock || !build || !target || !copy || !check)
 		throw new Error(
 			`${RECIPE}: build root, lock, zig flags, engine copy or name check moved`,
