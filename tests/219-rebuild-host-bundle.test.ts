@@ -7,6 +7,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	existsSync,
@@ -277,6 +278,111 @@ describe("recorded differences", () => {
 					),
 				);
 		}
+	});
+});
+
+describe("causes that name their source", () => {
+	// Each cause below is a claim about the sources: the test reads the file
+	// at HEAD and at the commit the reference bundle was built at, so a cause
+	// that no longer holds fails here, not only in the 57 comparison.
+	const atReference = (path: string) =>
+		spawnSync("git", ["show", `${snap.built_at.reference}:${path}`], {
+			cwd: root,
+		}).stdout as Buffer;
+	const digest = (bytes: Buffer | string) =>
+		createHash("sha256").update(bytes).digest("hex");
+	const CLI =
+		/^The CLI source (yen-cli\/(\S+)) changed after the commit the reference bundle was built at; the host copies the current file /;
+
+	const hostDigest = new Map(snap.host.map((e) => [e.path, e.sha256]));
+	const referenceDigest = new Map(
+		snap.reference.map((e) => [e.path, e.sha256]),
+	);
+
+	function cliCauseFinding(r: Recorded, source: string, rel: string): string[] {
+		const path = `Contents/Resources/${rel}`;
+		const now = digest(readFileSync(join(root, source)));
+		const then = digest(atReference(source));
+		return [
+			r.key !== `content:${path}` && `names ${source}`,
+			hostDigest.get(path) !== now &&
+				"the host does not carry the current file",
+			referenceDigest.get(path) !== then &&
+				"the reference does not carry the file of its commit",
+			now === then && "the source did not change",
+		]
+			.filter((f): f is string => typeof f === "string")
+			.map((f) => `${r.key}: ${f}`);
+	}
+
+	function cliCauseFindings(list: Recorded[]): string[] {
+		return list.flatMap((r) => {
+			const m = CLI.exec(r.cause);
+			return m ? cliCauseFinding(r, m[1] as string, m[2] as string) : [];
+		});
+	}
+
+	test("a CLI-source cause holds: the host carries the current file, the reference its commit's, and they differ", () => {
+		// Every recorded CLI file carries this cause, and only CLI files do.
+		const cliKeys = recorded
+			.filter((r) =>
+				/^content:Contents\/Resources\/(commands|lib)\//.test(r.key),
+			)
+			.map((r) => r.key);
+		expect(cliKeys.length).toBeGreaterThan(0);
+		expect(recorded.filter((r) => CLI.test(r.cause)).map((r) => r.key)).toEqual(
+			cliKeys,
+		);
+		expect(cliCauseFindings(recorded)).toEqual([]);
+		// The removed entry would not hold: that file equals the reference's again.
+		const back: Recorded = {
+			key: "content:Contents/Resources/lib/ide/debug-targets.sh",
+			cause:
+				"The CLI source yen-cli/lib/ide/debug-targets.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+		};
+		expect(cliCauseFindings([back])).toEqual([
+			"content:Contents/Resources/lib/ide/debug-targets.sh: the source did not change",
+		]);
+	});
+
+	test("the executable's preview strings come from WebPreviewCommands.swift, which lacked them at the reference commit", () => {
+		const file =
+			"yen-terminal/overlays/macos/Sources/Features/WebPreview/WebPreviewCommands.swift";
+		const app = recorded.find((r) => r.key === "content:Contents/MacOS/yen");
+		const names = ["sourceSurfaceID", "sourceWindowResolver"];
+		expect(app?.cause).toContain(
+			"Features/WebPreview/WebPreviewCommands.swift",
+		);
+		expect(app?.structure?.["literals.__swift5_reflstr"]?.only_host).toEqual(
+			expect.arrayContaining(names),
+		);
+		expect(app?.structure?.["literals.__objc_methname"]?.only_host).toContain(
+			"sourceWindowResolver",
+		);
+		const now = read(file);
+		const then = atReference(file).toString("utf8");
+		for (const name of names) {
+			expect(app?.cause).toContain(name);
+			expect(now).toContain(name);
+			expect(then).not.toContain(name);
+		}
+	});
+
+	test("the zmx cause names the baseline's build input id as its only host string", () => {
+		const zmx = recorded.find(
+			(r) => r.key === "content:Contents/Resources/bin/zmx",
+		);
+		const pin = /^build_input_id=(.+)$/m.exec(
+			read("yen-terminal/.zmx-baseline"),
+		)?.[1];
+		const cstring = zmx?.structure?.["literals.__cstring"];
+		expect(cstring?.only_host).toEqual([pin as string]);
+		expect(cstring?.only_reference).toHaveLength(1);
+		expect(cstring?.only_reference?.[0]).toMatch(
+			/^engine-[0-9a-f]{12}-[0-9a-f]{16}$/,
+		);
+		expect(cstring?.only_reference?.[0]).not.toBe(pin);
+		expect(Object.keys(zmx?.structure ?? {})).toEqual(["literals.__cstring"]);
 	});
 });
 

@@ -1,7 +1,7 @@
 {
 	"differences": [
 		{
-			"cause": "Eight overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods and background-image-decode patches), and neither adds a compared string. The linked libraries and the sections are the reference's.",
+			"cause": "Nine overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/WebPreview/WebPreviewCommands.swift opens a preview in the window that owns the surface which asked for it: the sourceSurfaceID field and the sourceWindowResolver property arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods, background-image-decode and app-support-main-bundle patches), and none adds a compared string. The linked libraries and the sections are the reference's.",
 			"key": "content:Contents/MacOS/yen",
 			"structure": {
 				"imported": {
@@ -52,7 +52,8 @@
 						"setAsDefaultTerminal:",
 						"setDefaultApplicationAtURL:toOpenContentType:completionHandler:",
 						"setMenuSetAsDefaultTerminal:",
-						"sound"
+						"sound",
+						"sourceWindowResolver"
 					]
 				},
 				"literals.__swift5_reflstr": {
@@ -64,7 +65,9 @@
 						"menuSetAsDefaultTerminal",
 						"playing",
 						"queue",
-						"sound"
+						"sound",
+						"sourceSurfaceID",
+						"sourceWindowResolver"
 					]
 				}
 			}
@@ -83,7 +86,7 @@
 			"structure": {
 				"literals.__cstring": {
 					"only_host": [
-						"engine-9564c9eda70c-44c0137c6b9414ce"
+						"engine-9564c9eda70c-ab01aee187f6543f"
 					],
 					"only_reference": [
 						"engine-9564c9eda70c-f68d81def9874536"
@@ -92,16 +95,24 @@
 			}
 		},
 		{
+			"cause": "The CLI source yen-cli/commands/core/config changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/commands/core/config"
+		},
+		{
+			"cause": "The CLI source yen-cli/commands/core/update changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/commands/core/update"
+		},
+		{
 			"cause": "The CLI source yen-cli/commands/core/web changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
 			"key": "content:Contents/Resources/commands/core/web"
 		},
 		{
-			"cause": "The CLI source yen-cli/lib/ide/common.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
-			"key": "content:Contents/Resources/lib/ide/common.sh"
+			"cause": "The CLI source yen-cli/lib/common.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/common.sh"
 		},
 		{
-			"cause": "The CLI source yen-cli/lib/ide/debug-targets.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
-			"key": "content:Contents/Resources/lib/ide/debug-targets.sh"
+			"cause": "The CLI source yen-cli/lib/ide/common.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/lib/ide/common.sh"
 		},
 		{
 			"cause": "The CLI source yen-cli/lib/ide/debugger.sh changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
