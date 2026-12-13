@@ -132,6 +132,9 @@ const DETECT_APPLY_ORDER =
 const UNDO_PATCH_AND_ZMX =
 	"Retires the undo-timeout patch, whose marker matched the unpatched file so it never applied (BDF-release.vacuous-patch-marker); the shipped Ghostty.Config.swift is the same. Retires the link-click AppleScript command, so the dictionary equals the one at app.commit, and tightens the patch tool's marker check. It also vendors zmx again from the same source commit with a new output digest, so the zmx copy the next release writes beside the copy a live 1.313 session's record names changes.";
 
+const OWN_BUNDLE =
+	"The bundled CLI and the engine name a copy's folder from the running bundle's identifier, yen web targets the executable its own bundle names, and a CLI split names its pane. In the release the identifier is com.yenchat.yen and the executable is the same file, so every path and target is the one the reference used; only a Debug or verify copy moves to its own folder. No build has run the change, so the two rows stay pending until a built copy is measured.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -247,6 +250,10 @@ export const DECISIONS: Record<string, Decision> = {
 	"1c0a1a46c8a802c558287e2dc0b21060fa93d31c": {
 		upg: [],
 		reason: LSP_INIT_TIMEOUT,
+	},
+	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
+		upg: ["UPG-config.app-support", "UPG-home.install-location"],
+		reason: OWN_BUNDLE,
 	},
 };
 

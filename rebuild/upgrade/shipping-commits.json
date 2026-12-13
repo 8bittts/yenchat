@@ -370,9 +370,39 @@
 			"surfaces": [],
 			"unchanged": {},
 			"upg": []
+		},
+		{
+			"commit": "8ca33e0ebb11438f677639a1d7653452d8539f18",
+			"paths": [
+				"scripts/lib/overlay-patch-plan.json",
+				"scripts/lib/overlay-patch-targets.txt",
+				"scripts/lib/overlay-phases/07-patches.sh",
+				"scripts/lib/patches/app-support-main-bundle.new",
+				"scripts/lib/patches/app-support-main-bundle.old",
+				"yen-cli/commands/core/config",
+				"yen-cli/commands/core/update",
+				"yen-cli/commands/core/web",
+				"yen-cli/lib/common.sh",
+				"yen-cli/lib/ide/debug-targets.sh",
+				"yen-terminal/overlays/macos/Sources/Features/WebPreview/WebPreviewCommands.swift",
+				"yen-terminal/overlays/macos/Tests/Browser/BrowserSplitWindowTests.swift",
+				"yen-terminal/overlays/macos/Tests/Browser/BrowserTestSupport.swift",
+				"yen-terminal/overlays/macos/Tests/Browser/WebPreviewCommandTests.swift"
+			],
+			"reason": "The bundled CLI and the engine name a copy's folder from the running bundle's identifier, yen web targets the executable its own bundle names, and a CLI split names its pane. In the release the identifier is com.yenchat.yen and the executable is the same file, so every path and target is the one the reference used; only a Debug or verify copy moves to its own folder. No build has run the change, so the two rows stay pending until a built copy is measured.",
+			"subject": "Name the pane and the bundle in the CLI, give a copy its own folder, and make the guest pane fragments signal-safe.",
+			"surfaces": [
+				"UPS-config.app-support",
+				"UPS-home.install-location"
+			],
+			"unchanged": {},
+			"upg": [
+				"UPG-config.app-support",
+				"UPG-home.install-location"
+			]
 		}
 	],
-	"count": 22,
+	"count": 23,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
