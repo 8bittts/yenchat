@@ -138,6 +138,9 @@ const OWN_BUNDLE =
 const ZMX_FOR_OWN_BUNDLE =
 	"Vendors zmx again against the engine that carries the app-support-main-bundle patch. The zmx source pin is the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.";
 
+const ZMX_WITHOUT_BUILD_PATH =
+	"Vendors zmx again without a caller's Zig cache path in the binary: the build of 7870e5e0 held a temporary folder path, which no copy shipped. The zmx source pin is the same and the binary differs from that build in the path string, the engine id and the signature hashes; an upgrade replaces the session binary, which the two named rows measure. The vendor install and the recipe's gates change how the file is written and checked, not what the app reads.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -257,6 +260,10 @@ export const DECISIONS: Record<string, Decision> = {
 	"7870e5e0030f74b0cac5223b512b509a1edff3ba": {
 		upg: ["UPG-live-session", "UPG-session.binaries"],
 		reason: ZMX_FOR_OWN_BUNDLE,
+	},
+	f770d404f0f13e677eb766d9daebe5f6c0bd28ad: {
+		upg: ["UPG-live-session", "UPG-session.binaries"],
+		reason: ZMX_WITHOUT_BUILD_PATH,
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],

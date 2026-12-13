@@ -414,9 +414,25 @@
 				"UPG-live-session",
 				"UPG-session.binaries"
 			]
+		},
+		{
+			"commit": "f770d404f0f13e677eb766d9daebe5f6c0bd28ad",
+			"paths": [
+				"scripts/48-vendor-zmx.sh",
+				"scripts/lib/vendor-binary.sh",
+				"yen-terminal/.zmx-baseline"
+			],
+			"reason": "Vendors zmx again without a caller's Zig cache path in the binary: the build of 7870e5e0 held a temporary folder path, which no copy shipped. The zmx source pin is the same and the binary differs from that build in the path string, the engine id and the signature hashes; an upgrade replaces the session binary, which the two named rows measure. The vendor install and the recipe's gates change how the file is written and checked, not what the app reads.",
+			"subject": "Keep a caller's Zig cache path out of zmx and make the recipe's string gates count every match.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": [
+				"UPG-live-session",
+				"UPG-session.binaries"
+			]
 		}
 	],
-	"count": 24,
+	"count": 25,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
