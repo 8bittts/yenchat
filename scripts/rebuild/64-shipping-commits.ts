@@ -13,16 +13,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, type Row } from "../lib/rebuild-data";
-import { appCommit, readRows } from "./60-persisted-state";
+import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
+import { FLOOR_ROWS } from "./61-below-floor";
 import { ACCEPTANCE_ROWS } from "./63-upgrade-acceptance";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
 import {
+	commitSurfaces,
 	DECISIONS,
 	type Decision,
 	PRODUCT_PATHS,
 	productCommits,
 	shippingFindings,
+	surfaceMap,
 } from "./lib/upgrade-shipping";
 
 export const SHIPPING_RECORD = "rebuild/upgrade/shipping-commits.json";
@@ -42,17 +45,27 @@ export function shippingRecord(
 	strict = false,
 ): ShippingRecord {
 	const commits = productCommits(repoRoot, from);
+	// The surface map reads the committed UPS and UPF rows beside the UPG rows.
+	const map = surfaceMap(
+		readRows(repoRoot, STATE_ROWS),
+		readRows(repoRoot, FLOOR_ROWS),
+		upgRows,
+	);
+	const touched = commitSurfaces(repoRoot, commits, map);
 	const findings = shippingFindings(
 		commits,
 		decisions,
 		new Set(upgRows.map((row) => String(row.id))),
 		strict,
+		{ map, touched },
 	);
 	const decided = commits.filter((c) => decisions[c.commit]);
 	const text = canonicalJson({
 		commits: decided.map((c) => ({
 			...c,
 			reason: decisions[c.commit]?.reason ?? null,
+			surfaces: touched[c.commit] ?? [],
+			unchanged: decisions[c.commit]?.unchanged ?? {},
 			upg: decisions[c.commit]?.upg ?? null,
 		})),
 		count: decided.length,

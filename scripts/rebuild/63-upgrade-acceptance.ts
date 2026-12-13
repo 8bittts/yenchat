@@ -6,6 +6,9 @@
 // `rebuild/upgrade/fixture-manifest.json` (a UPF row's comes from its
 // `floor_coverage`: a synthetic home or capture steps), the expected result, the check
 // kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
+// A floor row whose 1.313 behavior the operator ruled a defect to fix expects
+// the fix instead of 1.313's state (`RULED_FLOOR`); the ruling is the `fix`
+// action of the BDF row it names (`72-baseline-defects.ts`).
 //
 // Usage: bun scripts/rebuild/63-upgrade-acceptance.ts [--check]
 
@@ -20,6 +23,7 @@ import {
 import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
 import { floorRows } from "./61-below-floor";
 import { FIXTURE_RECORD } from "./62-fixture-home";
+import { DEFECTS } from "./72-baseline-defects";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
 
@@ -169,6 +173,65 @@ const FLOOR_EXPECTED =
 const FLOOR_DISPUTED =
 	" 1.313 may be wrong here: if the operator rules its behavior a defect, record the decision in this row and expect the corrected result.";
 
+const RULED_START =
+	"Start two disposable macOS users from the same fixture. On one, run 1.313; on the other, run the candidate instead, before 1.313 has changed the fixture.";
+
+/**
+ * The floor rows whose 1.313 behavior the operator ruled a defect to fix,
+ * and the fixed result the candidate must show there. Each names the BDF row
+ * that records the ruling: it must have action `fix` and link the UPF row,
+ * and a `fix` row that links a reaching UPF row must be named here.
+ */
+export const RULED_FLOOR: Record<string, { defect: string; expected: string }> =
+	{
+		"UPF-config.split-opacity-drop": {
+			defect: "BDF-app.split-opacity-line-dropped",
+			expected:
+				"With a hand-written `unfocused-split-opacity` line in config.yen, change one unrelated Settings control on each user. 1.313 removes the line; the candidate keeps it as written, and every other line ends the same on both.",
+		},
+		"UPF-pref.custom-icon-v1": {
+			defect: "BDF-app.icon-cache-key-removed",
+			expected:
+				"With `CustomYENIcon` set and a custom macos-icon in config.yen, launch each app twice, with a read of the Dock tile plug-in between the launches. Both remove `CustomYENIcon` at the plug-in's first read. 1.313 applies the icon to the bundle again at the second launch; the candidate keeps its cache under `CustomYENIconApplied` and does not.",
+		},
+		"UPF-icon.colorized-v0": {
+			defect: "BDF-app.dock-tile-record-never-written",
+			expected:
+				"With an older `CustomYENIcon2` record in place, launch each app once. 1.313 leaves the record as written, and the Dock tile plug-in still decodes it; the candidate applies the configured icon to the bundle at its first launch and replaces the record with that icon's record, JSON null for the official icon, so the Dock tile follows macos-icon.",
+		},
+	};
+
+function ruledExpected(entry: { defect: string; expected: string }): string {
+	return `${RULED_START} ${entry.expected} The operator ruled 1.313's behavior here a defect to fix (${entry.defect}): the candidate differs from 1.313 in that respect only, and loses no value.`;
+}
+
+/** Each ruling names a fix that links its floor row, and each fix of a floor row is ruled. */
+function checkRulings(floor: Row[], defects: Row[]): void {
+	const reaching = new Set(
+		floor.filter((r) => r.reach === "reaches-floor").map((r) => String(r.id)),
+	);
+	const below = new Set(
+		floor.filter((r) => r.reach !== "reaches-floor").map((r) => String(r.id)),
+	);
+	const links = (d: Row | undefined) =>
+		(d?.links as string[] | undefined) ?? [];
+	for (const [upf, entry] of Object.entries(RULED_FLOOR)) {
+		const d = defects.find((x) => x.id === entry.defect);
+		if (d?.action !== "fix" || !links(d).includes(upf))
+			throw new Error(
+				`${upf} names ${entry.defect}, which is not a fix that links it`,
+			);
+		if (below.has(upf))
+			throw new Error(`${upf} is ruled, and reaches no floor row`);
+	}
+	for (const d of defects.filter((x) => x.action === "fix"))
+		for (const upf of links(d).filter((l) => reaching.has(l)))
+			if (RULED_FLOOR[upf]?.defect !== d.id)
+				throw new Error(
+					`${String(d.id)} fixes ${upf}, which has no ruled outcome`,
+				);
+}
+
 function homeText(part: FloorFixtureEntry): string {
 	const parts = [
 		part.files.length > 0 ? `files ${part.files.join(", ")}` : "",
@@ -194,17 +257,27 @@ function floorRow(row: Row, entry: FloorCoverageEntry): Row {
 	const id = String(row.id);
 	const notes = String(row.notes);
 	const disputed = notes.startsWith("Reported as a disagreement");
+	const ruled = RULED_FLOOR[id];
+	const expected = ruled
+		? ruledExpected(ruled)
+		: disputed
+			? FLOOR_EXPECTED + FLOOR_DISPUTED
+			: FLOOR_EXPECTED;
 	return {
 		candidate_evidence: null,
 		carry: "must-carry",
 		check: FLOOR_CHECK[id] ?? "signed-app",
 		cites: [id, ...(row.cites as string[])],
 		evidence: row.evidence,
-		expected: disputed ? FLOOR_EXPECTED + FLOOR_DISPUTED : FLOOR_EXPECTED,
+		expected,
 		fixture: floorFixtureText(row, entry),
 		id: `UPG-floor.${id.slice("UPF-".length)}`,
 		owner: row.owner,
-		reference_evidence: [`${id} (${row.evidence}): ${row.proof}`, notes]
+		reference_evidence: [
+			`${id} (${row.evidence}): ${row.proof}`,
+			notes,
+			ruled ? `Ruled a defect to fix: ${ruled.defect} (fix).` : "",
+		]
 			.filter(Boolean)
 			.join(" "),
 		status: "pending",
@@ -263,7 +336,9 @@ export function acceptanceRows(
 	coverage: Record<string, CoverageEntry>,
 	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
+	defects: Row[] = DEFECTS,
 ): Row[] {
+	checkRulings(floor, defects);
 	const rows: Row[] = [];
 	for (const row of stateRows) {
 		const entry = coverage[String(row.id)];

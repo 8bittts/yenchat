@@ -521,6 +521,164 @@ describe("baseline defects", () => {
 		});
 	});
 
+	describe("the fixes the operator ruled carry a proof that reads the candidate", () => {
+		// The operator ruled four 1.313 behaviors defects to fix, and accepted
+		// what the candidate already does. A fix row must then fail when the
+		// candidate stops doing it: a citation or search of the checkout, or a
+		// rule over the candidate's run records.
+		type P = Parameters<typeof checkProof>[1];
+		const RULED = [
+			"BDF-app.split-opacity-line-dropped",
+			"BDF-app.icon-cache-key-removed",
+			"BDF-app.dock-tile-record-never-written",
+			"BDF-app.copies-share-release-folder",
+		];
+		const row = (id: string) => DEFECTS.find((d) => d.id === id) as Row;
+		const proofs = (id: string) => row(id).shown_by as P[];
+		const readsCandidate = (p: P) =>
+			((p.kind === "line" || p.kind === "search") && p.root === "checkout") ||
+			p.kind === "rule";
+
+		test("each ruled row is a fix, and one of its proofs reads the candidate", () => {
+			for (const id of RULED) {
+				expect(row(id).action).toBe("fix");
+				expect(proofs(id).some(readsCandidate)).toBe(true);
+				// The ruled rows say nothing a renewed build makes false.
+				expect(JSON.stringify(row(id))).not.toMatch(/No build with/);
+			}
+		});
+
+		describe("a search of the checkout finds exactly the listed lines", () => {
+			const search = () => {
+				const found = proofs("BDF-app.split-opacity-line-dropped").find(
+					(p) => p.kind === "search" && p.root === "checkout",
+				);
+				if (found?.kind !== "search") throw new Error("no checkout search");
+				return found;
+			};
+
+			test("the committed search holds, and the candidate's Settings sources skip no split opacity line", () => {
+				expect(search().matches).toEqual([]);
+				expect(checkProof(proofContext(root), search())).toBeNull();
+			});
+
+			test("a Settings source that skips the line again is a finding", () => {
+				const ctx = proofContext(root);
+				const dir = mkdtempSync(join(tmpdir(), "yen-202-search-"));
+				try {
+					// A folder with no Swift file proves nothing, so it fails.
+					expect(checkProof({ ...ctx, root: dir }, search())).toBe(
+						`checkout folder ${search().dir} holds no Swift file`,
+					);
+					const file = join(dir, search().dir, "Skip.swift");
+					mkdirSync(dirname(file), { recursive: true });
+					writeFileSync(
+						file,
+						`let a = 1\nif key == ${search().text} { continue }\n`,
+					);
+					expect(checkProof({ ...ctx, root: dir }, search())).toBe(
+						`search for ${search().text} found [${search().dir}/Skip.swift:2], not []`,
+					);
+				} finally {
+					rmSync(dir, { recursive: true, force: true });
+				}
+			});
+		});
+
+		describe("the Dock tile record is a rule over the committed guest CLI records", () => {
+			const rule = { kind: "rule", rule: "icon-record" } as P;
+			const RECORDS = [
+				"rebuild/guest/cli/cli-parity.json",
+				"rebuild/guest/cli/cli-reverse.json",
+			];
+			type Launch = {
+				after: { pref_keys: { key: string; value_sha256: string }[] };
+			};
+			type Rec = { launches: Record<string, Record<string, Launch>> };
+			/** A tree holding the committed records, with `edit` applied to the first. */
+			const withRecords = (
+				edit: (r: Rec) => void,
+				body: (dir: string) => void,
+			) => {
+				const dir = mkdtempSync(join(tmpdir(), "yen-202-icon-"));
+				try {
+					RECORDS.forEach((path, i) => {
+						const r = JSON.parse(committed(path)) as Rec;
+						if (i === 0) edit(r);
+						mkdirSync(dirname(join(dir, path)), { recursive: true });
+						writeFileSync(join(dir, path), JSON.stringify(r));
+					});
+					body(dir);
+				} finally {
+					rmSync(dir, { recursive: true, force: true });
+				}
+			};
+			const firstLaunch = (r: Rec) => Object.keys(r.launches)[0] as string;
+			const launches = (path: string) =>
+				Object.keys((JSON.parse(committed(path)) as Rec).launches).length;
+
+			test("the row is executed and its rule holds on the committed records", () => {
+				const dock = row("BDF-app.dock-tile-record-never-written");
+				expect(dock.evidence).toBe("executed");
+				expect(dock.shown_by).toContainEqual(rule);
+				expect(checkProof(proofContext(root), rule)).toBeNull();
+			});
+
+			test("a missing record fails the rule", () => {
+				const empty = mkdtempSync(join(tmpdir(), "yen-202-icon-"));
+				try {
+					expect(
+						checkProof({ ...proofContext(root), root: empty }, rule),
+					).toContain(`the guest CLI record ${RECORDS[0]} is missing`);
+				} finally {
+					rmSync(empty, { recursive: true, force: true });
+				}
+			});
+
+			test("a candidate launch that stored no icon record fails the rule", () => {
+				withRecords(
+					(r) => {
+						const after = r.launches[firstLaunch(r)]?.candidate?.after;
+						if (!after) throw new Error("no candidate launch");
+						after.pref_keys = after.pref_keys.filter(
+							(p) => !p.key.startsWith("CustomYENIcon"),
+						);
+					},
+					(dir) => {
+						const n = launches(RECORDS[0] as string);
+						expect(
+							checkProof({ ...proofContext(root), root: dir }, rule),
+						).toContain(
+							`${RECORDS[0]}: ${n - 1} of ${n} candidate launches stored CustomYENIcon2`,
+						);
+					},
+				);
+			});
+
+			test("a 1.313 launch that stored the record fails the rule", () => {
+				withRecords(
+					(r) => {
+						const id = firstLaunch(r);
+						const by = r.launches[id];
+						const icon = by?.candidate?.after.pref_keys.find(
+							(p) => p.key === "CustomYENIcon2",
+						);
+						if (!by?.release || !icon) throw new Error("no launch pair");
+						by.release.after.pref_keys.push(icon);
+					},
+					(dir) => {
+						const r = JSON.parse(committed(RECORDS[0] as string)) as Rec;
+						expect(
+							checkProof({ ...proofContext(root), root: dir }, rule),
+						).toContain(
+							`${RECORDS[0]}: launch ${firstLaunch(r)}: 1.313 stored CustomYENIcon2`,
+						);
+					},
+				);
+			});
+		});
+	});
+
 	test("an executed row needs a run's output and a touched row must exist", () => {
 		const found = findingsFor({
 			...base,

@@ -13,7 +13,7 @@
 // without a decision; each phase exit runs it.
 
 import { spawnSync } from "node:child_process";
-import type { Finding } from "../../lib/rebuild-data";
+import type { Finding, Row } from "../../lib/rebuild-data";
 
 /** Paths whose change can alter what the shipped app reads or writes. */
 export const PRODUCT_PATHS = [
@@ -39,10 +39,16 @@ export function isProductPath(path: string): boolean {
  * The decision for one product commit, keyed by its full SHA: the UPG rows it
  * changes, or a reason it changes no upgrade contract. Add one entry for each
  * product commit that lands after `app.commit`.
+ *
+ * A row is named when the commit changes code or a binary that reads or
+ * writes that row's state. Each upgrade surface the commit touches (see
+ * `surfaceMap`) must be cited by a named row or appear in `unchanged`, with
+ * the reason its contract does not move.
  */
 export interface Decision {
 	upg: string[];
 	reason: string;
+	unchanged?: Record<string, string>;
 }
 
 const GATE_ONLY =
@@ -91,7 +97,7 @@ const DETECT_HANGUP_FILE =
 	"Removes the first prompt's result file when a hang-up arrives during the exit. The file is in the temporary folder and the next prompt removes it; no launch reads an older one, so no persisted state, config or session contract moves.";
 
 const DETECT_EXIT_SIGNAL =
-	"The detect subshell becomes the CLI, so the exit hook and a newer detect signal the CLI. No file, preference or session record changes, so no upgrade contract moves.";
+	"The exit hook and a newer detect end the detect's CLI, not only the subshell that started it; since c50d3a85 they signal the detect's own process group, and only while the detect is still a child of this shell. No file, preference or session record changes, so no upgrade contract moves.";
 
 const QUALITY_EMPTY_STEPS =
 	"Leaves empty lint steps in the plan and does not run them. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
@@ -100,7 +106,45 @@ const MISSING_PYTHON_STATUS =
 	"Names a missing python3 in test status and in the verify command. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
 
 const DEBUGGER_FOREGROUND_PID =
-	"Records the process ID of a debugger that debug start runs in the foreground. It reads and writes no persisted state, config or session data, so no upgrade contract moves.";
+	"Records the process ID of a debugger that debug start runs in the foreground, in the pid= line the debug state file already has. A 1.313 CLI reads the same line, so no upgrade contract moves.";
+
+const TESTS_ONLY =
+	"Changes native test sources only; tests are not compiled into the shipped app, so no persisted state, config or session contract moves.";
+
+const APP_SUPPORT_BUNDLE_ID =
+	"The Scratchpad, the Settings config path, the background-image folder and the theme repair use the running bundle's identifier for their Application Support folder, and AppDelegate gives a bundle other than com.yenchat.yen an explicit config file. For com.yenchat.yen the paths are the ones 1.313 uses. The operator accepted this as the fix of BDF-app.copies-share-release-folder; the bundled CLI and the engine's CLI actions still use com.yenchat.yen.";
+
+const SPLIT_OPACITY_KEPT =
+	"Settings no longer deletes an `unfocused-split-opacity` line when it writes config.yen; 1.313 deletes it. The operator accepted this as the fix of BDF-app.split-opacity-line-dropped.";
+
+const ICON_CACHE_KEY =
+	"AppDelegate caches the applied icon under CustomYENIconApplied instead of CustomYENIcon, which the Dock tile plug-in deletes, and calls AppIconUpdater.update, which writes CustomYENIcon2 each time it applies an icon to the bundle. The operator accepted these as the fixes of BDF-app.icon-cache-key-removed and BDF-app.dock-tile-record-never-written. 1.313 reads CustomYENIcon2 in its Dock tile plug-in and never writes it, so after a downgrade the plug-in keeps the candidate's last record.";
+
+const RUNTIME_ONLY_FIXES =
+	"The other changes keep no state: the AppleScript quit event always quits, a background image that fails to decode warns, an undone window shows on the next turn with its tab title, the cursor callback also fires on a modifier change, OSC 8 links go through TerminalBrowserLinkRouter (the same terminalLinkCaptureEnabled key and values), `yen web` recognizes YENVerify.app, and the link-click AppleScript command that this commit adds is removed again by da593a77.";
+
+const DETECT_GROUP =
+	"zsh and bash start the first-prompt detect in its own process group, and the exit hook and a newer detect signal that group only while the detect is a child of this shell. The CLI is called with the same arguments, and the detect's env output (cmd_detect in yen-cli/lib/ide/workspace-summary.sh) is unchanged since app.commit. No file, preference or session record changes.";
+
+const DETECT_APPLY_ORDER =
+	"zsh and bash check that the detect has ended before they read its result file, so a result that lands during the check is applied. No file, preference or session record changes.";
+
+const UNDO_PATCH_AND_ZMX =
+	"Retires the undo-timeout patch, whose marker matched the unpatched file so it never applied (BDF-release.vacuous-patch-marker); the shipped Ghostty.Config.swift is the same. Retires the link-click AppleScript command, so the dictionary equals the one at app.commit, and tightens the patch tool's marker check. It also vendors zmx again from the same source commit with a new output digest, so the zmx copy the next release writes beside the copy a live 1.313 session's record names changes.";
+
+const LSP_INIT_TIMEOUT =
+	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
+
+/** Reasons for the shell integration's surfaces when only the detect code changes. */
+const INTEGRATION_UNCHANGED = {
+	"UPS-home.remote-terminfo":
+		"The change is in the detect functions; no added or removed line names terminfo or ssh, so the terminfo install over SSH is the same.",
+	"UPS-home.shell-startup":
+		"The change is in the detect functions; no added or removed line names ZDOTDIR or a startup file, so the user's startup files are read as before.",
+};
+
+const NOTIFICATION_UNCHANGED =
+	"The bell-sound change reads bell-features only; no added or removed line names a defaults key, so the stored notification preference is read and migrated as before.";
 
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
@@ -131,82 +175,78 @@ export const DECISIONS: Record<string, Decision> = {
 		upg: [],
 		reason: GIT_AVAILABILITY_CHECK,
 	},
-	d71db8180c5d302a2698f1bb23c66d41660dacc0: {
-		upg: [],
-		reason: DETECT_FILE_PRIVATE,
+	"338955ee1878c53adcfb461c049f52d7051aabf0": { upg: [], reason: TESTS_ONLY },
+	// The consolidation of six retired branches: their reviewed decisions and
+	// the changes no earlier decision named.
+	"9922a60554bd5d03278990475e7b550bda90c6be": {
+		upg: [
+			"UPG-app-support.backgrounds",
+			"UPG-app-support.scratchpad",
+			"UPG-config.app-support",
+			"UPG-config.themes",
+			"UPG-downgrade",
+			"UPG-floor.config.split-opacity-drop",
+			"UPG-floor.icon.colorized-v0",
+			"UPG-floor.pref.custom-icon-v1",
+		],
+		reason: [
+			APP_SUPPORT_BUNDLE_ID,
+			SPLIT_OPACITY_KEPT,
+			ICON_CACHE_KEY,
+			ENGINE_THEMES,
+			MENU_ITEMS,
+			BELL_SOUNDS,
+			THEME_NAME_BYTES,
+			PATH_NAME_CHECK,
+			RELEASE_STRIP,
+			INHERITED_MARKER,
+			DETECT_FILE_PRIVATE,
+			DETECT_HANGUP_FILE,
+			DETECT_EXIT_SIGNAL,
+			DETECT_START_FOLDERS,
+			QUALITY_EMPTY_STEPS,
+			MISSING_PYTHON_STATUS,
+			DEBUGGER_FOREGROUND_PID,
+			NOTICE_CHECK,
+			RUNTIME_ONLY_FIXES,
+		].join(" "),
+		unchanged: {
+			...INTEGRATION_UNCHANGED,
+			"UPF-pref.expanded-services": NOTIFICATION_UNCHANGED,
+			"UPS-pref.YENNotificationBannerWhenFocused": NOTIFICATION_UNCHANGED,
+			"UPS-pref.YENNotificationDelivery.any": NOTIFICATION_UNCHANGED,
+			"UPS-pref.YENNotificationSound.any": NOTIFICATION_UNCHANGED,
+			"UPS-pref.YENNotificationSoundWhenFocused": NOTIFICATION_UNCHANGED,
+			"UPS-pref.YENNotificationVolume.any": NOTIFICATION_UNCHANGED,
+			"UPS-pref.SecureInput":
+				"The menu item is renamed; the outlet and the stored SecureInput key are the same, and no added or removed AppDelegate line names it.",
+			"UPS-pref.TerminalDefaultLevel":
+				"No added or removed AppDelegate line names TerminalDefaultLevel or the window level.",
+			"UPS-system.grants":
+				"SettingsController changes only resolveConfigPath; no added or removed line asks for or reads a permission.",
+		},
 	},
-	eca57f6f34745482f225d6477380c7ffbebe0a4d: { upg: [], reason: MENU_ITEMS },
-	bab838ca76b0e7952f90c3f8d66600c1adf9d89d: { upg: [], reason: MENU_ITEMS },
-	"5f1e5674b78e5aa73b42ab22b90747aa37c43e73": { upg: [], reason: BELL_SOUNDS },
-	"4faa8ce9ddd6317325999e9ff2f1ec7c097316fa": { upg: [], reason: BELL_SOUNDS },
-	c9073c72af47b7e0886e9ba7aaf10a2e26746d25: { upg: [], reason: BELL_SOUNDS },
-	"779b306fae33ca9790b568255732ab3e9a0ab8ee": { upg: [], reason: BELL_SOUNDS },
-	fb1ac12244993408f9d478e25364cda8a5f312bf: {
-		upg: ["UPG-downgrade"],
-		reason: ENGINE_THEMES,
-	},
-	"6eb23734d8fa139dbfdba425c30f48aa98437158": {
+	c50d3a853efb010b7ce479be66256a449db5e202: {
 		upg: [],
-		reason: RELEASE_STRIP,
+		reason: DETECT_GROUP,
+		unchanged: INTEGRATION_UNCHANGED,
 	},
-	"98731b3c970437d0b33884154418af2f7e53ba64": {
-		upg: [],
-		reason: RELEASE_STRIP,
+	da593a77ec21c19bd469b1a000ca5b12b71798ae: {
+		upg: ["UPG-live-session", "UPG-session.binaries"],
+		reason: UNDO_PATCH_AND_ZMX,
+		unchanged: {
+			"UPS-config.custom-icon":
+				"The retired patch targets Ghostty.Config.swift but never applied, so the file the app compiles is the same and macos-custom-icon is read as before.",
+		},
 	},
-	a3f1a6cf45d8c9ce581ee1c7df6e3d9a19c69b12: {
+	"0750a7da2985a56922eb7b82a9f4105da803f2ba": {
 		upg: [],
-		reason: DETECT_FILE_PRIVATE,
+		reason: DETECT_APPLY_ORDER,
+		unchanged: INTEGRATION_UNCHANGED,
 	},
-	"1d2260cf148f4a4082b4f5657e4151fcaccc5d9e": { upg: [], reason: BELL_SOUNDS },
-	"08e4f485b3e1d84d76cae179b56858d08980880a": { upg: [], reason: BELL_SOUNDS },
-	"86fdf98f9b5d4e3df9f352282b1d1cdf4a7a31c2": {
+	"1c0a1a46c8a802c558287e2dc0b21060fa93d31c": {
 		upg: [],
-		reason: THEME_NAME_BYTES,
-	},
-	"27f5c9aa8aa1e2fb2e4f50bdc733b77d38a80660": {
-		upg: [],
-		reason: PATH_NAME_CHECK,
-	},
-	"6bf5d26d0807fe75dcf67329a243ecf63f0f6aee": {
-		upg: [],
-		reason: INHERITED_MARKER,
-	},
-	"6e8169af631cd8bea34e6e6911a2056be7cfb9a1": {
-		upg: [],
-		reason: DETECT_START_FOLDERS,
-	},
-	acff4b02eb96b806a0b8e877676a575c79ed8009: {
-		upg: [],
-		reason: DETECT_START_FOLDERS,
-	},
-	"6991309dca7c15de1c0e2bede1c716eb3a835439": {
-		upg: [],
-		reason: DETECT_START_FOLDERS,
-	},
-	"476210be603ca94f5c44dfdcc3904faf462b6230": {
-		upg: [],
-		reason: DETECT_HANGUP_FILE,
-	},
-	"00cb329b4f25c8f46cb67caaaa4618a093f19215": { upg: [], reason: GATE_ONLY },
-	"4614ebcb9091e833a0e5cefdcb4b6e1218a1c0f3": {
-		upg: [],
-		reason: DETECT_HANGUP_FILE,
-	},
-	dd273c289133d923cadb9428f35886bf6de62f81: {
-		upg: [],
-		reason: DETECT_EXIT_SIGNAL,
-	},
-	"7130cea097aca02fdd0fd0783a0327501fb330c4": {
-		upg: [],
-		reason: QUALITY_EMPTY_STEPS,
-	},
-	"07b42d865a3e5af2991450f6878bce58e9091b22": {
-		upg: [],
-		reason: MISSING_PYTHON_STATUS,
-	},
-	d1cebbc703003e33874725e82dd02c67196d84c4: {
-		upg: [],
-		reason: DEBUGGER_FOREGROUND_PID,
+		reason: LSP_INIT_TIMEOUT,
 	},
 };
 
@@ -269,10 +309,218 @@ export function productCommits(
 		.map((c) => ({ ...c, paths: [...new Set(c.paths)].sort() }));
 }
 
+/**
+ * The upgrade surfaces: each UPS or UPF row that a UPG row cites, with the
+ * files that read or write its state (UPS `readers` and `writers`, UPF
+ * `sources`). Built from the committed rows only, so no path is typed here.
+ */
+export interface SurfaceMap {
+	/** file → surface ids, sorted */
+	files: Map<string, string[]>;
+	/** every surface id */
+	ids: Set<string>;
+	/** UPG id → the ids it cites */
+	cites: Map<string, string[]>;
+}
+
+const strings = (value: unknown): string[] =>
+	Array.isArray(value) ? value.map(String) : [];
+
+export function surfaceMap(ups: Row[], upf: Row[], upg: Row[]): SurfaceMap {
+	const cites = new Map(upg.map((row) => [String(row.id), strings(row.cites)]));
+	const cited = new Set([...cites.values()].flat());
+	const byFile = new Map<string, Set<string>>();
+	const ids = new Set<string>();
+	const add = (id: string, files: string[]) => {
+		if (!cited.has(id)) return;
+		ids.add(id);
+		for (const file of files) {
+			const set = byFile.get(file) ?? new Set<string>();
+			set.add(id);
+			byFile.set(file, set);
+		}
+	};
+	for (const row of ups)
+		add(String(row.id), [...strings(row.readers), ...strings(row.writers)]);
+	for (const row of upf) add(String(row.id), strings(row.sources));
+	const files = new Map(
+		[...byFile].map(([file, set]) => [file, [...set].sort()] as const),
+	);
+	return { files, ids, cites };
+}
+
+const PATCH_PLAN = "scripts/lib/overlay-patch-plan.json";
+const PATCH_PHASE = "scripts/lib/overlay-phases/07-patches.sh";
+const PATCHES = "scripts/lib/patches/";
+/** The overlay driver runs in `yen-terminal/` and copies `overlays/*` over `ghostty/` (06-copy.sh). */
+const OVERLAY_ROOT = "yen-terminal/";
+const OVERLAYS = "yen-terminal/overlays/";
+const MIRROR = "yen-terminal/ghostty/";
+
+function showAt(root: string, rev: string, path: string): string | null {
+	const result = spawnSync("git", ["-C", root, "show", `${rev}:${path}`], {
+		encoding: "utf8",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	return result.status === 0 ? result.stdout : null;
+}
+
+/**
+ * One way a commit can reach a mirror file without naming it: a patch plan
+ * entry (its patch files are the inputs) or a patcher line in 07-patches.sh
+ * (its script is the input). `text` changes when the route itself changes.
+ */
+interface Route {
+	text: string;
+	target: string;
+	inputs: string[];
+}
+
+function planRoutes(root: string, rev: string, out: Map<string, Route>): void {
+	const planText = showAt(root, rev, PATCH_PLAN);
+	if (planText === null) return;
+	const entries = JSON.parse(planText) as Record<
+		string,
+		{ target?: string; arguments?: string[] }
+	>;
+	for (const [name, entry] of Object.entries(entries)) {
+		const inputs = (entry.arguments ?? []).flatMap((arg) =>
+			[...arg.matchAll(/\$PATCHES_DIR\/([^:\s]+)/g)].map(
+				(match) => PATCHES + match[1],
+			),
+		);
+		out.set(`plan:${name}`, {
+			text: JSON.stringify(entry),
+			target: OVERLAY_ROOT + String(entry.target ?? ""),
+			inputs,
+		});
+	}
+}
+
+/** `NAME="ghostty/..."` then `python3 "$REPO_ROOT/scripts/lib/x.py" "$NAME"`. */
+function patcherRoutes(
+	root: string,
+	rev: string,
+	out: Map<string, Route>,
+): void {
+	const phase = showAt(root, rev, PATCH_PHASE) ?? "";
+	const vars = new Map<string, string>();
+	for (const match of phase.matchAll(/^([A-Z_][A-Z0-9_]*)="([^"$]+)"$/gm))
+		vars.set(match[1] ?? "", match[2] ?? "");
+	for (const match of phase.matchAll(
+		/python3 "\$REPO_ROOT\/(scripts\/lib\/[^"]+\.py)" "\$([A-Z_][A-Z0-9_]*)"/g,
+	)) {
+		const script = match[1] ?? "";
+		const target = vars.get(match[2] ?? "");
+		if (!target) continue;
+		out.set(`patcher:${script} ${target}`, {
+			text: "",
+			target: OVERLAY_ROOT + target,
+			inputs: [script],
+		});
+	}
+}
+
+function routesAt(root: string, rev: string): Map<string, Route> {
+	const out = new Map<string, Route>();
+	planRoutes(root, rev, out);
+	patcherRoutes(root, rev, out);
+	return out;
+}
+
+/** A route reaches its target when the route changed or one of its inputs did. */
+function routeReaches(
+	a: Route | undefined,
+	b: Route | undefined,
+	changed: Set<string>,
+): boolean {
+	if (a?.text !== b?.text) return true;
+	return [a, b].some((route) =>
+		(route?.inputs ?? []).some((input) => changed.has(input)),
+	);
+}
+
+/** The files a commit's change reaches: its paths, the mirror copy of an overlay, and the targets of changed patches and patchers. */
+export function surfaceFiles(
+	root: string,
+	commit: string,
+	paths: string[],
+): string[] {
+	const out = new Set<string>();
+	for (const path of paths) {
+		out.add(path);
+		if (path.startsWith(OVERLAYS))
+			out.add(MIRROR + path.slice(OVERLAYS.length));
+	}
+	const before = routesAt(root, `${commit}^`);
+	const after = routesAt(root, commit);
+	const changed = new Set(paths);
+	for (const key of new Set([...before.keys(), ...after.keys()])) {
+		const a = before.get(key);
+		const b = after.get(key);
+		if (!routeReaches(a, b, changed)) continue;
+		if (a) out.add(a.target);
+		if (b) out.add(b.target);
+	}
+	return [...out].sort();
+}
+
+/** commit → the surface ids its change reaches, sorted. */
+export function commitSurfaces(
+	root: string,
+	commits: ProductCommit[],
+	map: SurfaceMap,
+): Record<string, string[]> {
+	const out: Record<string, string[]> = {};
+	for (const commit of commits) {
+		const ids = new Set<string>();
+		for (const file of surfaceFiles(root, commit.commit, commit.paths))
+			for (const id of map.files.get(file) ?? []) ids.add(id);
+		out[commit.commit] = [...ids].sort();
+	}
+	return out;
+}
+
+export interface Surfaces {
+	map: SurfaceMap;
+	touched: Record<string, string[]>;
+}
+
+function surfaceFindings(
+	commit: string,
+	decision: Decision,
+	surfaces: Surfaces,
+): Finding[] {
+	const findings: Finding[] = [];
+	const touched = surfaces.touched[commit] ?? [];
+	const unchanged = decision.unchanged ?? {};
+	const covered = new Set(
+		decision.upg.flatMap((id) => surfaces.map.cites.get(id) ?? []),
+	);
+	for (const id of touched) {
+		if (covered.has(id) || id in unchanged) continue;
+		findings.push({
+			where: commit,
+			problem: `touches ${id}, which no named row cites and no unchanged entry explains`,
+		});
+	}
+	for (const [id, why] of Object.entries(unchanged)) {
+		let problem = "";
+		if (!surfaces.map.ids.has(id))
+			problem = `unchanged ${id} is not an upgrade surface`;
+		else if (!touched.includes(id))
+			problem = `unchanged ${id} is a surface the commit does not touch`;
+		else if (why.trim() === "") problem = `unchanged ${id} gives no reason`;
+		if (problem) findings.push({ where: commit, problem });
+	}
+	return findings;
+}
+
 function decisionFindings(
 	commit: ProductCommit,
 	decision: Decision,
 	upgIds: Set<string>,
+	surfaces?: Surfaces,
 ): Finding[] {
 	const findings: Finding[] = [];
 	if (decision.upg.length === 0 && decision.reason.trim() === "") {
@@ -285,6 +533,8 @@ function decisionFindings(
 		if (!upgIds.has(id))
 			findings.push({ where: commit.commit, problem: `unknown ${id}` });
 	}
+	if (surfaces)
+		findings.push(...surfaceFindings(commit.commit, decision, surfaces));
 	return findings;
 }
 
@@ -298,6 +548,7 @@ export function shippingFindings(
 	decisions: Record<string, Decision>,
 	upgIds: Set<string>,
 	strict = false,
+	surfaces?: Surfaces,
 ): Finding[] {
 	const findings: Finding[] = [];
 	const seen = new Set(commits.map((c) => c.commit));
@@ -308,7 +559,7 @@ export function shippingFindings(
 	commits.forEach((commit, index) => {
 		const decision = decisions[commit.commit];
 		if (decision) {
-			findings.push(...decisionFindings(commit, decision, upgIds));
+			findings.push(...decisionFindings(commit, decision, upgIds, surfaces));
 		} else if (strict || index < lastDecided) {
 			findings.push({
 				where: commit.commit,

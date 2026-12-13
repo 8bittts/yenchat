@@ -477,7 +477,9 @@ A preference row that an `entry-preferences` row names cites that `EPR` ID and l
 
 `identity` says whether the name depends on the bundle identifier.
 Preferences follow the running copy's identifier.
-The engine's Application Support and Caches folders do not: `build_config.bundle_id` is the constant `com.yenchat.yen`, and Settings, the Scratchpad and the CLI hard-code the same name, so a Debug or verify copy reads and writes the release copy's `config.yen` and `scratchpad.txt` (`BDF-app.copies-share-release-folder`).
+In 1.313 the engine's Application Support and Caches folders do not: `build_config.bundle_id` is the constant `com.yenchat.yen`, and Settings, the Scratchpad and the CLI hard-code the same name, so a Debug or verify copy reads and writes the release copy's `config.yen` and `scratchpad.txt` (`BDF-app.copies-share-release-folder`).
+The candidate fixes that for the app: the Scratchpad, the Settings config path and the background-image folder follow the running copy's identifier, and a copy other than `com.yenchat.yen` hands the engine its own config file, which the engine then loads alone.
+The bundled CLI's `update-seen-version` and `yen config reset`, the engine's `+edit-config` and `+list-themes`, and the engine's Caches folder still use `com.yenchat.yen` in every copy.
 
 ### Below the floor
 
@@ -510,6 +512,9 @@ Three rows stay capture-only: a delivered notification and a saved Shortcuts ent
 `63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update) and `UPG-downgrade` (1.313 reinstalled over the candidate).
 It also writes one `UPG-floor.<key>` row per `reaches-floor` `UPF` row, so a later phase cannot drop a compatibility path without a failing row.
 That row compares the candidate with 1.313 on the same fixture; where 1.313 itself looks wrong, the row says so and waits for the operator to rule.
+A ruling is the action of the `BDF` row that links the `UPF` row: when it is `fix`, `RULED_FLOOR` in `63` gives the fixed result the candidate must show, and the row names the `BDF` row in `expected` and `reference_evidence`.
+`63` fails when a ruling names a `BDF` row that is not a `fix` linking its `UPF` row, when it names a row below the floor, and when a `fix` links a reaching `UPF` row with no ruling.
+Three floor rows carry a ruling: `UPG-floor.config.split-opacity-drop` expects the candidate to keep a hand-written `unfocused-split-opacity` line, `UPG-floor.pref.custom-icon-v1` expects it not to apply a custom icon to the bundle again after the Dock tile plug-in has run, and `UPG-floor.icon.colorized-v0` expects it to replace an older `CustomYENIcon2` record with the record of the configured icon.
 Its `fixture` comes from the row's `floor_coverage` entry: a synthetic row names the form, the homes and their files and keys, and a capture-only row keeps its Phase 2 steps and the reason.
 `check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants and a saved shortcut, `hardware` for the remote terminfo, and `signed-app` otherwise.
 
@@ -517,7 +522,17 @@ Its `fixture` comes from the row's `floor_coverage` entry: a synthetic row names
 
 A product commit is a commit in `app.commit..HEAD` that touches `yen-terminal/`, `yen-cli/`, `scripts/lib/` (except `rebuild-*.ts`) or the three replay scripts.
 Each one needs a decision: add its full SHA to `DECISIONS` in `scripts/rebuild/lib/upgrade-shipping.ts` with the `UPG` rows it changes or the reason it changes no upgrade contract, then run `64`.
-The record holds the decided commits, the range, the paths and the count, even when no commit qualifies.
+A decision names a row when the commit changes code or a binary that reads or writes that row's state, so evidence from an earlier build no longer holds for the row.
+The record holds the decided commits with the surfaces each one touches, the range, the paths and the count, even when no commit qualifies.
+
+An upgrade surface is a `UPS` or `UPF` row that a `UPG` row cites.
+`surfaceMap` builds the map from the committed rows: each `UPS` reader and writer and each `UPF` source file maps to its row.
+A commit reaches a file through its own paths, through the mirror copy of an overlay file (`06-copy.sh` copies `overlays/*` over `ghostty/`), through a patch file whose plan entry targets it, through a plan entry that changed, and through a `python3 "$REPO_ROOT/scripts/lib/<name>.py" "$VAR"` patcher line in `07-patches.sh`.
+Each surface a commit touches must be cited by a row the decision names or listed in the decision's `unchanged` field with the reason its contract does not move.
+`64` fails on an uncovered surface, on an `unchanged` id that is no surface or that the commit does not touch, and on an `unchanged` id with no reason.
+The map sees only the files the rows name.
+`UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so a change to one of those files reaches no surface, and its decision rests on the reason alone.
+A patcher that is not called on one named file, such as the branding pass, maps to no file.
 
 A decision is keyed by a SHA, so it can only be written after its commit exists.
 The newest product commits may therefore stand without one, and the declared gates still pass on them.
@@ -537,9 +552,12 @@ Two rules keep such a commit from being lost:
 - every synthetic `UPG-floor` row names files and keys its home holds, and every other `reaches-floor` row carries capture steps;
 - no upgrade file or fixture file holds a home path, user or host name, email address or credential shape;
 - each `reaches-floor` row has one `UPG-floor` row and a `below-floor` row has none;
-- in a temporary repository, a product commit without a decision fails the phase-exit form, and a decision that skips an earlier product commit fails the every-run form.
+- in a temporary repository, a product commit without a decision fails the phase-exit form, and a decision that skips an earlier product commit fails the every-run form;
+- in a temporary repository, a decision that neither names a row citing a touched surface nor gives an `unchanged` reason fails, for a surface reached through each route the map follows, and each committed decision covers every surface its commit touches;
+- each ruled `UPG-floor` row names its `BDF` row and drops the "may be wrong" text, and `63` stops on a ruling taken back, on a ruling below the floor and on an unruled `fix` of a floor row;
+- a decision reason names only `BDF` rows that exist, and says "ruling pending" only while the row's action is `operator`.
 
-After a source change, run `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.
+After a source change, run `72` when a `BDF` row changed, then `60` to `64` in order, then `bun scripts/rebuild/validate.ts`.
 
 ## Throwaway pane
 
@@ -585,8 +603,10 @@ Coverage is derived from the existing links; the attribution rules and the exemp
 Reconciled means listed, not tested: every acceptance row is still pending.
 
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
-Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the reference's generated tree (read from the reference replay with its `SRC` digest, as [the source inventory](#source-inventory) states) or of the checkout; a search of the reference's generated tree; a row count; or a field of a committed record.
-A row with no proof fails, and an `executed` row needs a row count, field or command among its proofs.
+Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the reference's generated tree (read from the reference replay with its `SRC` digest, as [the source inventory](#source-inventory) states) or of the checkout; a search of the reference's generated tree or of the checkout's Swift files under a folder, where a checkout folder with no Swift file fails; a row count; a field of a committed record; or a rule over committed run records (`kept-latest-pane`, `icon-record`).
+A row with no proof fails, and an `executed` row needs a row count, field, rule or command among its proofs.
+A `fix` row the operator ruled carries a proof that reads the candidate, a checkout citation or search or a rule, so it fails when the candidate stops showing the fix (`tests/202-rebuild-phase1-exit.test.ts`).
+The rule `icon-record` holds when every candidate launch of the guest CLI records stored `CustomYENIcon2` and the cause `icon-record` holds in both records.
 
 `73-manual-prerequisites.ts` writes one `MPR` row per distinct prerequisite: who can provide it, whether an agent ever can, and `needed_for`, derived from acceptance rows by ID, check kind or a phrase in the fixture or expected text, and from the tests the reference run skipped.
 It fails when a `human` or `hardware` acceptance row or a skipped test names no prerequisite, and when a prerequisite is needed by no row.
@@ -714,6 +734,7 @@ It also refuses a launch environment without the config redirect, with it aimed 
 What the rows show:
 
 - The engine's config load can be redirected: `AppDelegate` passes `YEN_CONFIG_PATH` to the app, which then loads that one file instead of the default files, and Settings reads and writes the same file.
+  1.313 passes it to the engine only in a Debug build, while its Settings honor it in every build; the shipping build passes it in every build.
   `_docs/05-infrastructure.md` records that a `theme` line in such a file did not change the appearance where the same line under `CFFIXED_USER_HOME` did, so a harness sets both.
 - `YEN_CONFIG_PATH` does not cover the Scratchpad, the background images or the update notice file in the same folder, and the Scratchpad rewrites `scratchpad.txt` at every quit with the text it loaded at launch.
 - The engine reads `HOME` and the XDG variables of the app process for its XDG config, themes, `~/` config paths, crash records, the terminfo cache and the bash history file, so the app also gets `HOME` and each XDG variable.
@@ -1698,7 +1719,8 @@ A cause can also state a fact of the whole record that `--check` reads in every 
   The cause holds for 1.313 in that run only, for that exact path beside its lock.
 
 Three more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
-- `icon-record`: the candidate stores the Dock tile icon record `CustomYENIcon2` at each launch and 1.313 never does (`BDF-app.dock-tile-record-never-written`).
+- `icon-record`: the candidate stores the Dock tile icon record `CustomYENIcon2` when its icon update runs, which is when the icon name or the build differs from the last one applied, and only after `NSWorkspace.setIcon` succeeds; 1.313 never stores it (`BDF-app.dock-tile-record-never-written`).
+  The update ran in every candidate launch of both committed records, because no clone held `CustomYENIconBuild` before its launch and every launch stored it after.
   No fixture sets `macos-icon`, so the record is the JSON `null` of the official icon (`ICON_RECORD_READ`), and the cause fails when 1.313 stores the key, when a candidate launch that ran its icon update lacks it, or when the value differs.
   1.313's Dock tile plug-in decodes `null` as no icon and shows the bundle's icon, as it does with no record.
 - `engine-themes`: `+list-themes` prints each bundle's own names, and `theme = Adventure`, which 1.313 does not bundle, gives its colors in the candidate, where 1.313 reports a missing file and writes `theme = YEN` at launch.

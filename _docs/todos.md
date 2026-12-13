@@ -42,7 +42,7 @@ Its normalized shell fields differ from the original capture while the raw manif
 The matching raw capture satisfies 19 of the 35 sessions-off judges, including the pending terminal-links judge in the denominator.
 Keep external browser and mail-handler delivery open until a test observes the receiving handler.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 4 tests on the consolidated source: the committed automation records (`tests/252`) carry the open `restarts.kept` finding, two runtime capture judges (`tests/257`) wait for a signed runtime capture, and the shipping-branch record (`tests/196`) waits for an upgrade decision for the consolidated commits.
+`bun run test` fails 3 tests on the consolidated source: the committed automation records (`tests/252`) carry the open `restarts.kept` finding, and two runtime capture judges (`tests/257`) wait for a signed runtime capture.
 The host, candidate, signed-copy and guest records describe the build of the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, and every guest run that installs the candidate ran again on its Developer ID signed copy.
 The automation check fails on one result: one session of the candidate was not kept across a restart (`restarts.kept` in `au-shell-candidate-2`), and no cause names it, so `13-guest-automation.ts --check` reports 2 findings.
 The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
@@ -56,7 +56,7 @@ They run after the runtime budgets, because both need the screen.
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
 The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
-Each phase exit also runs `bun scripts/rebuild/64-shipping-commits.ts --check`, which fails while a product commit after the reference has no upgrade decision. [Shipping branch](16-rebuild.md#shipping-branch)
+Each phase exit also runs `bun scripts/rebuild/64-shipping-commits.ts --check`, which fails while a product commit after the reference has no upgrade decision, or a decision leaves an upgrade surface its commit touches without a named row or an `unchanged` reason. [Shipping branch](16-rebuild.md#shipping-branch)
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
@@ -350,8 +350,17 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Find why 1.313's command home in `cli-reverse` kept the crash reporter's session file after its last command while the other three command homes kept only the lock (`crash-reporter-run-left`).
   Find which zsh outlived 1.313's kill end in one privacy cycle, 1 of 20 kill ends of 1.313 and none of 40 of the candidate; the record keeps process names only, so the pane shell and 1.313's detect subshell cannot be told apart.
   Exit: each variance has a reason from a run that shows it, or its cause is removed because a renewed record no longer shows it.
+- [ ] **Open upgrade surfaces.** Each item below is an upgrade or downgrade outcome that no `UPG` row measures yet.
+  Measure the Dock tile record after a downgrade: the candidate writes `CustomYENIcon2` each time it applies an icon, and 1.313 reads it in its Dock tile plug-in but never writes it, so a custom icon set under the candidate is expected to stay on the Dock tile after a reinstall of 1.313 and an icon change there.
+  That scenario is derived from the code only: the guest runs wrote the record only with `macos-icon = official`, so no run has had a custom icon cross a downgrade.
+  Run each accepted fix once in a built candidate: `BDF-app.split-opacity-line-dropped` and `BDF-app.icon-cache-key-removed` rest on the source and a unit test that no record shows run, so `UPG-floor.config.split-opacity-drop` and `UPG-floor.pref.custom-icon-v1` carry no measured candidate outcome.
+  Decide whether a release build honors `YEN_CONFIG_PATH` for the engine: 1.313 passes it to the engine only in a Debug build, the candidate passes it in every build, and no document states the release behavior.
+  Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
+  Widen the upgrade surface map: `UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so `64-shipping-commits.ts` sees no surface when one of those files changes.
+  Exit: each outcome has a `UPG` row with a measured result or an operator decision, and the surface map names every file a listed surface runs or follows the CLI's own source lines.
 - [ ] **Next product rebuild.** Put every known product change in before the next signed copy, so the guest runs repeat once.
   Remove `debug_state_set_pid` from `yen-cli/lib/ide/debug-targets.sh`: nothing calls it, and the `debug-start-pid` static cause and a test in `tests/240` say so.
+  Give a Debug or verify copy its own folder in the bundled CLI and the engine's CLI actions: `yen update` keeps `update-seen-version` under `com.yenchat.yen`, `yen config reset` deletes the `config.yen` there, and the engine's `+edit-config` and `+list-themes` resolve the folder of the compiled bundle id (`BDF-app.copies-share-release-folder`, whose app part the candidate fixes).
   The signal-safe pane fragment ([Test isolation](#test-isolation)) changes every guest step digest, so it lands with the same renewal.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.

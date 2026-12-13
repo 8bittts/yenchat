@@ -13,11 +13,13 @@
 //     a `checkout` citation is about the current tree and reads it, and one
 //     under `yen-terminal/ghostty/` proves what a later patch made there;
 //   - `search`: a fixed-string search of the reference's compiled Swift
-//     files, in the replay, finds exactly the listed lines;
+//     files, in the replay, or of the checkout's Swift files under a folder,
+//     finds exactly the listed lines;
 //   - `rows`: a clause matches exactly `count` rows of a registered set;
 //   - `field`: a committed JSON file holds the value at the given keys;
 //   - `rule`: a claim stated as a rule over committed run records
-//     (`lib/kept-latest-pane.ts`), so a renewed record needs no source edit.
+//     (`lib/kept-latest-pane.ts`, `lib/icon-record-rule.ts`), so a renewed
+//     record needs no source edit.
 // A `command` proof records a command and its output that cannot run offline.
 // A row with no proof, a failed proof, or a touched or linked ID that no set
 // holds fails the generator. The rows record; no fix lands here.
@@ -26,7 +28,7 @@
 //   Without the reference replay cache it fails and names the command that
 //   prepares it.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -40,6 +42,7 @@ import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
 import { allRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { gitShow, REPO_ROOT } from "./lib/host";
+import { iconRecordProblems } from "./lib/icon-record-rule";
 import { keptLatestPaneProblems } from "./lib/kept-latest-pane";
 import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
 
@@ -56,7 +59,7 @@ export type Proof =
 	  }
 	| {
 			kind: "search";
-			root: "mirror";
+			root: "mirror" | "checkout";
 			dir: string;
 			text: string;
 			matches: string[];
@@ -64,7 +67,7 @@ export type Proof =
 	| { kind: "rows"; set: string; where: Record<string, unknown>; count: number }
 	| { kind: "field"; path: string; keys: (string | number)[]; equals: unknown }
 	| { kind: "command"; command: string; output: string }
-	| { kind: "rule"; rule: "kept-latest-pane" };
+	| { kind: "rule"; rule: "kept-latest-pane" | "icon-record" };
 
 const APP_ICON = "macos/Sources/Features/Custom App Icon";
 /** The checkout's generated tree: a `checkout` citation under it proves a later patch, not 1.313. */
@@ -89,14 +92,14 @@ const FIXED_IDENTITY_SHA256 =
 /** The reviewed defects. Each proof is re-checked on every run. */
 export const DEFECTS: Row[] = [
 	{
-		action: "operator",
+		action: "fix",
 		defect:
 			"Two 1.313 paths fight over the CustomYENIcon preference: AppDelegate stores the applied icon name there as a cache, and the Dock tile plug-in's appIcon getter deletes that key on every read, at plug-in load and at each icon-change notice. After the plug-in runs, AppDelegate's cache misses, so a custom macos-icon is applied to the bundle again at the next launch.",
 		evidence: "source-inspected",
 		id: "BDF-app.icon-cache-key-removed",
 		links: ["UPF-pref.custom-icon-v1"],
 		notes:
-			"The cache key is now CustomYENIconApplied, which the plug-in does not delete. The repeated setIcon is read from the 1.313 source, not observed. No build with the new key has run.",
+			"The operator ruled this a defect to fix and accepted the candidate's change: AppDelegate reads and writes its cache under CustomYENIconApplied, which the plug-in does not delete, and no overlay source names CustomYENIcon. Every guest launch kept macos-icon = official, for which the cache is cleared, so no run shows a cache that survives the plug-in: the repeated setIcon of 1.313, and its absence in the candidate, are read from the source.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -117,8 +120,22 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 1325,
+				text: 'UserDefaults.standard.string(forKey: "CustomYENIconApplied")',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
 				line: 1356,
 				text: 'UserDefaults.standard.set(appIconName, forKey: "CustomYENIconApplied")',
+			},
+			{
+				kind: "search",
+				root: "checkout",
+				dir: OVERLAY,
+				text: '"CustomYENIcon"',
+				matches: [],
 			},
 			{
 				kind: "line",
@@ -159,14 +176,14 @@ export const DEFECTS: Row[] = [
 		],
 	},
 	{
-		action: "operator",
+		action: "fix",
 		defect:
 			"1.313 never writes the Dock tile icon record CustomYENIcon2: its only writer, AppIconUpdater.update, has no caller in the compiled sources. The plug-in therefore reads nothing, unless an older build stored a record, and resets the Dock tile to the bundle's icon.",
-		evidence: "source-inspected",
+		evidence: "executed",
 		id: "BDF-app.dock-tile-record-never-written",
 		links: ["UPF-icon.colorized-v0"],
 		notes:
-			"updateAppIcon now calls AppIconUpdater.update, which writes CustomYENIcon2. In the guest the candidate with the call wrote CustomYENIcon2 in 46 of 46 launches, all with macos-icon = official, and 1.313 wrote it in none (rebuild/guest/cli, cause icon-record). The value is JSON null, 4 bytes, because AppIcon(config:) is nil for official; the records hold its digest 859c3438fc75. 1.313's DockTilePlugin decodes that record with try? JSONDecoder, which fails on null, so a rollback resets the tile to the bundle's icon, as with no record. No launch set another icon, so whether the Dock shows a custom icon after quit is unverified.",
+			"The operator ruled this a defect to fix and accepted the candidate's change: updateAppIcon calls AppIconUpdater.update, which writes CustomYENIcon2, each time it applies an icon to the bundle, which is when the icon name or the build differs from the last one applied, not at every launch. The rule icon-record holds when every candidate launch of the guest CLI records stored the record and no 1.313 launch did; the cause icon-record of rebuild/guest/cli fixes its value, JSON null, because every fixture keeps macos-icon = official and AppIcon(config:) is nil for it. 1.313's DockTilePlugin decodes that record with try? JSONDecoder, which fails on null, so a rollback resets the tile to the bundle's icon, as with no record. No launch set another icon, so whether the Dock shows a custom icon after quit is unverified.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -190,6 +207,7 @@ export const DEFECTS: Row[] = [
 				line: 1349,
 				text: "await AppIconUpdater().update(icon: AppIcon(config: config))",
 			},
+			{ kind: "rule", rule: "icon-record" },
 		],
 		subject: "app",
 		touches: [
@@ -200,12 +218,14 @@ export const DEFECTS: Row[] = [
 		],
 	},
 	{
-		action: "operator",
+		action: "fix",
 		defect:
-			"1.313 deletes an unfocused-split-opacity line from config.yen on every Settings write, including one the user wrote by hand, although the engine still accepts the key. The working source keeps the line. No build with that change has run.",
+			"1.313 deletes an unfocused-split-opacity line from config.yen on every Settings write, including one the user wrote by hand, although the engine still accepts the key.",
 		evidence: "source-inspected",
 		id: "BDF-app.split-opacity-line-dropped",
 		links: ["UPF-config.split-opacity-drop"],
+		notes:
+			"The operator ruled this a defect to fix and accepted the candidate's change: no Settings source of the candidate names the key, so a Settings write keeps the line as written, and a unit test of the merge states it. No recorded run has written Settings over such a line, and no record shows that unit test run.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -222,6 +242,13 @@ export const DEFECTS: Row[] = [
 				line: 1967,
 				text: '"unfocused-split-opacity = 0.7",',
 			},
+			{
+				kind: "search",
+				root: "checkout",
+				dir: `${OVERLAY}/Features/Settings`,
+				text: '"unfocused-split-opacity"',
+				matches: [],
+			},
 		],
 		subject: "app",
 		touches: [
@@ -231,14 +258,14 @@ export const DEFECTS: Row[] = [
 		],
 	},
 	{
-		action: "operator",
+		action: "fix",
 		defect:
-			"The engine's other Application Support files still use the compiled bundle id com.yenchat.yen. A Debug or verify copy therefore still shares those files with the release app. The scratchpad, the Settings config path and the background-image folder now follow the running bundle's identifier. No build with that change has run.",
+			"A 1.313 Debug or verify copy reads and writes the release app's Application Support folder com.yenchat.yen: the Scratchpad, the Settings config path and the background-image folder hard-code the name, and the engine joins its folder with the compiled bundle id com.yenchat.yen.",
 		evidence: "source-inspected",
 		id: "BDF-app.copies-share-release-folder",
 		links: ["UPS-config.app-support", "UPS-app-support.scratchpad"],
 		notes:
-			"Preferences stay per copy, because UserDefaults follows the running bundle's identifier. The compiled bundle id still names the engine's other files.",
+			"The operator ruled this a defect to fix and accepted the candidate's change: the Scratchpad, the Settings config path and the background-image folder follow the running bundle's identifier, and a copy whose identifier is not com.yenchat.yen hands the engine its own config path, which the engine then loads alone and opens for Open Config. Still open: the bundled CLI keeps update-seen-version under com.yenchat.yen and yen config reset deletes the config.yen there, and the engine's +edit-config and +list-themes actions resolve the folder of the compiled bundle id, so a copy's CLI still reaches the release app's files. Preferences stay per copy, because UserDefaults follows the running bundle's identifier. No recorded run launched a copy and looked at its folder.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -271,6 +298,48 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/Settings/TerminalBackgroundImageStore.swift`,
+				line: 88,
+				text: '"Library/Application Support/com.yenchat.yen",',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/Settings/TerminalBackgroundImageStore.swift`,
+				line: 91,
+				text: '"Library/Application Support/\\(bundleIdentifier)",',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/App/AppDelegate.swift`,
+				line: 265,
+				text: '} else if Bundle.main.bundleIdentifier == "com.yenchat.yen" {',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/update",
+				line: 10,
+				text: "Library/Application Support/com.yenchat.yen/update-seen-version",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/config",
+				line: 11,
+				text: 'config_path="${HOME}/Library/Application Support/com.yenchat.yen/config.yen"',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${TREE}/src/cli/edit_config.zig`,
+				line: 83,
+				text: "configpkg.preferredDefaultFilePath(alloc)",
+			},
+			{
+				kind: "line",
 				root: "mirror",
 				path: "src/build_config.zig",
 				line: 58,
@@ -286,6 +355,7 @@ export const DEFECTS: Row[] = [
 		],
 		subject: "app",
 		touches: [
+			"UPG-app-support.backgrounds",
 			"UPG-app-support.scratchpad",
 			"UPG-config.app-support",
 			"EWS-scratchpad",
@@ -1598,14 +1668,33 @@ function lineHolds(
 		: `${proof.path}:${proof.line} does not hold ${JSON.stringify(proof.text)}`;
 }
 
+/** The checkout's Swift files under a folder, as repository paths. */
+function checkoutSwift(root: string, dir: string): string[] {
+	const full = join(root, dir);
+	if (!existsSync(full)) return [];
+	return readdirSync(full, { recursive: true, encoding: "utf8" })
+		.filter((name) => name.endsWith(".swift"))
+		.map((name) => `${dir}/${name}`);
+}
+
 function checkSearch(
 	ctx: ProofContext,
 	proof: Extract<Proof, { kind: "search" }>,
 ): string | null {
 	const found: string[] = [];
-	for (const path of [...ctx.sources.keys()].sort()) {
-		if (!path.startsWith(`${proof.dir}/`) || !path.endsWith(".swift")) continue;
-		const text = mirrorText(ctx, path);
+	const paths =
+		proof.root === "checkout"
+			? checkoutSwift(ctx.root, proof.dir)
+			: [...ctx.sources.keys()].filter(
+					(path) => path.startsWith(`${proof.dir}/`) && path.endsWith(".swift"),
+				);
+	if (proof.root === "checkout" && paths.length === 0)
+		return `checkout folder ${proof.dir} holds no Swift file`;
+	for (const path of paths.sort()) {
+		const text =
+			proof.root === "checkout"
+				? readFileSync(join(ctx.root, path), "utf8")
+				: mirrorText(ctx, path);
 		if (text === null) return notReplayed(path);
 		text.split("\n").forEach((line, index) => {
 			if (line.includes(proof.text)) found.push(`${path}:${index + 1}`);
@@ -1675,7 +1764,12 @@ export function checkProof(ctx: ProofContext, proof: Proof): string | null {
 				? null
 				: "command proof without a command or its output";
 		case "rule":
-			return keptLatestPaneProblems(ctx.root).join("; ") || null;
+			return (
+				(proof.rule === "icon-record"
+					? iconRecordProblems(ctx.root)
+					: keptLatestPaneProblems(ctx.root)
+				).join("; ") || null
+			);
 		default:
 			return `unknown proof kind ${JSON.stringify((proof as { kind: unknown }).kind)}`;
 	}

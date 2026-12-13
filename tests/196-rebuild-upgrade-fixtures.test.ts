@@ -32,6 +32,7 @@ import {
 	FLOOR_ROWS,
 	floorFindings,
 	floorOutput,
+	floorRows,
 	trackedAt,
 } from "../scripts/rebuild/61-below-floor";
 import {
@@ -46,6 +47,7 @@ import {
 	ACCEPTANCE_ROWS,
 	acceptanceOutput,
 	acceptanceRows,
+	RULED_FLOOR,
 	readCoverage,
 	readFloorCoverage,
 } from "../scripts/rebuild/63-upgrade-acceptance";
@@ -53,6 +55,7 @@ import {
 	SHIPPING_RECORD,
 	shippingRecord,
 } from "../scripts/rebuild/64-shipping-commits";
+import { DEFECTS } from "../scripts/rebuild/72-baseline-defects";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { referenceReplayRoot } from "../scripts/rebuild/lib/reference-replay";
 import {
@@ -74,10 +77,13 @@ import {
 	manifestOf,
 } from "../scripts/rebuild/lib/upgrade-fixture";
 import {
+	commitSurfaces,
 	DECISIONS,
+	type Decision,
 	isProductPath,
 	productCommits,
 	shippingFindings,
+	surfaceMap,
 } from "../scripts/rebuild/lib/upgrade-shipping";
 import {
 	buildStateRows,
@@ -397,6 +403,59 @@ describe("committed upgrade sets", () => {
 		expect(acceptanceRows(ups, coverage, floorCoverage, below).length).toBe(
 			upg.length - reaching.length,
 		);
+	});
+
+	test("a floor row whose 1.313 behavior the operator ruled a defect to fix expects the fix and names the defect row", () => {
+		// The rows wait on a ruling ("1.313 may be wrong here") until a BDF row
+		// with action fix links the floor row; then the candidate must show the
+		// fix, and the BDF row is where the ruling is recorded.
+		const ups = readRows(repoRoot, STATE_ROWS);
+		const coverage = readCoverage(repoRoot);
+		const floorCoverage = readFloorCoverage(repoRoot);
+		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
+		const reaching = new Set(
+			readRows(repoRoot, FLOOR_ROWS)
+				.filter((row) => row.reach === "reaches-floor")
+				.map((row) => String(row.id)),
+		);
+		const fixes = DEFECTS.filter((d) => d.action === "fix");
+		const ruled = Object.entries(RULED_FLOOR);
+		expect(ruled.length).toBeGreaterThan(0);
+		for (const [upf, entry] of ruled) {
+			const row = upg.find((u) => u.id === `UPG-floor.${upf.slice(4)}`);
+			expect(row?.expected).toContain(entry.defect);
+			expect(row?.expected).not.toContain("1.313 may be wrong here");
+			expect(row?.reference_evidence).toContain(`${entry.defect} (fix)`);
+			expect(fixes.find((d) => d.id === entry.defect)?.links).toContain(upf);
+		}
+		// Every fix that links a floor row has a ruled outcome there.
+		for (const d of fixes)
+			for (const upf of (d.links as string[]).filter((l) => reaching.has(l)))
+				expect(RULED_FLOOR[upf]?.defect).toBe(String(d.id));
+		// Negative control: a ruled defect taken back to the operator stops the generator.
+		const [upf, entry] = ruled[0] as [string, { defect: string }];
+		const back = DEFECTS.map((d) =>
+			d.id === entry.defect ? { ...d, action: "operator" } : d,
+		);
+		expect(() =>
+			acceptanceRows(ups, coverage, floorCoverage, floorRows(), back),
+		).toThrow(`${upf} names ${entry.defect}, which is not a fix that links it`);
+		// Negative control: a ruling on a path below the floor is dead, and stops it.
+		const sunk = floorRows().map((row) =>
+			row.id === upf ? { ...row, reach: "below-floor" } : row,
+		);
+		expect(() => acceptanceRows(ups, coverage, floorCoverage, sunk)).toThrow(
+			`${upf} is ruled, and reaches no floor row`,
+		);
+		// Negative control: a fix that links an unruled floor row stops it too.
+		const open = [...reaching].find((id) => !RULED_FLOOR[id]) as string;
+		const extra = [
+			...DEFECTS,
+			{ id: "BDF-test.synthetic", action: "fix", links: [open] },
+		];
+		expect(() =>
+			acceptanceRows(ups, coverage, floorCoverage, floorRows(), extra),
+		).toThrow(`BDF-test.synthetic fixes ${open}, which has no ruled outcome`);
 	});
 });
 
@@ -847,6 +906,222 @@ describe("shipping-branch tracking", () => {
 		expect(shippingFindings(commits, stray, upg).map((f) => f.where)).toEqual([
 			docsOnly,
 		]);
+	});
+
+	test("negative control: a decision must name a row or give a reason for each upgrade surface its commit touches", () => {
+		// The map comes from the rows: each UPS reader and writer and each UPF
+		// source of an id a UPG row cites. A commit reaches a mirror file
+		// through an overlay copy, a patch file, a plan entry or a patcher.
+		const dir = tempDir("yen-upgrade-surface-");
+		git(dir, ["init", "-q", "-b", "main"]);
+		const plan = (target: string) =>
+			`${JSON.stringify({
+				"fixture-patch": {
+					target,
+					arguments: ["--old-block", "@$PATCHES_DIR/fixture.old"],
+				},
+			})}\n`;
+		const phase = (target: string) =>
+			`FIXTURE_ZIG="${target}"\nrun_overlay_util python3 "$REPO_ROOT/scripts/lib/fixture-fix.py" "$FIXTURE_ZIG"\n`;
+		commitFile(
+			dir,
+			"scripts/lib/overlay-patch-plan.json",
+			plan("ghostty/macos/Sources/Patched.swift"),
+		);
+		commitFile(
+			dir,
+			"scripts/lib/overlay-phases/07-patches.sh",
+			phase("ghostty/src/fixed.zig"),
+		);
+		const base = commitFile(dir, "README.md", "fixture\n");
+		const store = commitFile(
+			dir,
+			"yen-terminal/overlays/macos/Sources/Store.swift",
+			"a\n",
+		);
+		const overlay = commitFile(
+			dir,
+			"yen-terminal/overlays/src/session.zig",
+			"a\n",
+		);
+		const patchFile = commitFile(dir, "scripts/lib/patches/fixture.old", "a\n");
+		const patcher = commitFile(dir, "scripts/lib/fixture-fix.py", "a\n");
+		const retarget = commitFile(
+			dir,
+			"scripts/lib/overlay-patch-plan.json",
+			plan("ghostty/macos/Sources/Other.swift"),
+		);
+		const plain = commitFile(dir, "yen-cli/bin/yen", "#!/bin/sh\n");
+		const commits = productCommits(dir, base);
+
+		const ups = [
+			{
+				id: "UPS-store",
+				readers: ["yen-terminal/overlays/macos/Sources/Store.swift"],
+				writers: [],
+			},
+			{
+				id: "UPS-session",
+				readers: [],
+				writers: ["yen-terminal/ghostty/src/session.zig"],
+			},
+			{
+				id: "UPS-fixed",
+				readers: ["yen-terminal/ghostty/src/fixed.zig"],
+				writers: [],
+			},
+			{ id: "UPS-uncited", readers: ["yen-cli/bin/yen"], writers: [] },
+		];
+		const upf = [
+			{
+				id: "UPF-patched",
+				sources: ["yen-terminal/ghostty/macos/Sources/Patched.swift"],
+			},
+		];
+		const upgRows = [
+			{ id: "UPG-store", cites: ["UPS-store"] },
+			{ id: "UPG-patched", cites: ["UPF-patched", "UPS-store"] },
+			{ id: "UPG-fixed", cites: ["UPS-fixed"] },
+			{ id: "UPG-session", cites: ["UPS-session"] },
+		];
+		const map = surfaceMap(ups, upf, upgRows);
+		// A row no UPG row cites is no surface.
+		expect([...map.ids].sort()).toEqual([
+			"UPF-patched",
+			"UPS-fixed",
+			"UPS-session",
+			"UPS-store",
+		]);
+		const touched = commitSurfaces(dir, commits, map);
+		expect(touched).toEqual({
+			[store]: ["UPS-store"],
+			[overlay]: ["UPS-session"],
+			[patchFile]: ["UPF-patched"],
+			[patcher]: ["UPS-fixed"],
+			// The plan entry changed, so both its old and new target count.
+			[retarget]: ["UPF-patched"],
+			[plain]: [],
+		});
+
+		const upg = new Set(upgRows.map((row) => row.id));
+		const none = { upg: [], reason: "fixture" };
+		const only = (commit: string, decision: Decision) =>
+			shippingFindings(
+				commits.filter((c) => c.commit === commit),
+				{ [commit]: decision },
+				upg,
+				false,
+				{ map, touched },
+			);
+		// A bare "none" for a commit that touches a surface fails.
+		expect(only(store, none).map((f) => f.problem)).toEqual([
+			"touches UPS-store, which no named row cites and no unchanged entry explains",
+		]);
+		expect(only(patchFile, none)).toHaveLength(1);
+		expect(only(patcher, none)).toHaveLength(1);
+		expect(only(overlay, none)).toHaveLength(1);
+		// A named row that cites the surface, or a reason per id, passes.
+		expect(only(store, { upg: ["UPG-store"], reason: "" })).toEqual([]);
+		expect(only(patchFile, { upg: ["UPG-patched"], reason: "" })).toEqual([]);
+		expect(
+			only(store, {
+				upg: [],
+				reason: "fixture",
+				unchanged: { "UPS-store": "same bytes" },
+			}),
+		).toEqual([]);
+		// A named row that cites another surface does not cover this one.
+		expect(only(store, { upg: ["UPG-fixed"], reason: "" })).toHaveLength(1);
+		// An unchanged entry needs a reason, a real surface and a touch.
+		expect(
+			only(store, {
+				upg: [],
+				reason: "fixture",
+				unchanged: { "UPS-store": " " },
+			}).map((f) => f.problem),
+		).toEqual(["unchanged UPS-store gives no reason"]);
+		expect(
+			only(plain, {
+				upg: [],
+				reason: "fixture",
+				unchanged: { "UPS-store": "x" },
+			}).map((f) => f.problem),
+		).toEqual(["unchanged UPS-store is a surface the commit does not touch"]);
+		expect(
+			only(plain, {
+				upg: [],
+				reason: "fixture",
+				unchanged: { "UPS-uncited": "x" },
+			}).map((f) => f.problem),
+		).toEqual(["unchanged UPS-uncited is not an upgrade surface"]);
+		expect(only(plain, none)).toEqual([]);
+	});
+
+	test(
+		"the committed surface map follows the rows, and each decision covers what its commit touches",
+		() => {
+			const map = surfaceMap(
+				readRows(repoRoot, STATE_ROWS),
+				readRows(repoRoot, FLOOR_ROWS),
+				readRows(repoRoot, ACCEPTANCE_ROWS),
+			);
+			// Every UPG citation that names a UPS or UPF row is a surface, and each
+			// surface has at least one file.
+			for (const row of readRows(repoRoot, ACCEPTANCE_ROWS)) {
+				for (const id of row.cites as string[])
+					expect(map.ids.has(id)).toBe(true);
+			}
+			const withFiles = new Set([...map.files.values()].flat());
+			for (const id of map.ids) expect(withFiles.has(id)).toBe(true);
+			const commits = productCommits(repoRoot, appCommit(repoRoot));
+			const touched = commitSurfaces(repoRoot, commits, map);
+			const upg = new Set(
+				readRows(repoRoot, ACCEPTANCE_ROWS).map((r) => String(r.id)),
+			);
+			const decided = commits.filter((c) => DECISIONS[c.commit]);
+			expect(decided.length).toBeGreaterThan(0);
+			expect(
+				shippingFindings(decided, DECISIONS, upg, false, { map, touched }),
+			).toEqual([]);
+		},
+		SLOW,
+	);
+
+	test("a decision names only defect rows that exist, and calls a ruling pending only while the row waits on the operator", () => {
+		const actions = new Map(DEFECTS.map((d) => [String(d.id), d.action]));
+		const named = (reason: string) => reason.match(/BDF-[\w.-]*\w/g) ?? [];
+		/** Why one named defect does not match the reason that names it, or null. */
+		const mismatch = (id: string, reason: string): string | null => {
+			if (!actions.has(id)) return `${id} is no defect row`;
+			const pending = /ruling pending/.test(reason);
+			if (pending === (actions.get(id) === "operator")) return null;
+			const says = pending ? "pending" : "decided";
+			return `${id} is ${actions.get(id)}, and the reason says ${says}`;
+		};
+		const problems = (decisions: Record<string, Decision>) =>
+			Object.entries(decisions).flatMap(([commit, d]) =>
+				named(d.reason).flatMap((id) => {
+					const why = mismatch(id, d.reason);
+					return why ? [`${commit}: ${why}`] : [];
+				}),
+			);
+		expect(
+			Object.values(DECISIONS).some((d) => named(d.reason).length > 0),
+		).toBe(true);
+		expect(problems(DECISIONS)).toEqual([]);
+		// Negative controls: an unknown id, and a pending ruling the row has settled.
+		const fixed = DEFECTS.find((d) => d.action === "fix") as Row;
+		expect(
+			problems({ x: { upg: [], reason: "(BDF-app.no-such-row)" } }),
+		).toEqual(["x: BDF-app.no-such-row is no defect row"]);
+		expect(
+			problems({
+				x: {
+					upg: [],
+					reason: `(${String(fixed.id)}, operator ruling pending)`,
+				},
+			}),
+		).toEqual([`x: ${String(fixed.id)} is fix, and the reason says pending`]);
 	});
 
 	test("a merge counts by its diff against its first parent, and an empty range lists nothing", () => {
