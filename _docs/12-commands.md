@@ -49,7 +49,8 @@ The retired names `chat`, `mail`, `email` and `calendar` print a retirement erro
 Dev mode uses `customizations/vendor/lazygit`; a system copy is used only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
 
 `yen update` verifies `version.json` against `version.sig` with an OpenSSL 3 binary that supports raw Ed25519 (Homebrew, MacPorts, or `YEN_UPDATE_OPENSSL_BIN`); Sparkle still installs.
-`yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
+`yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
+`yen config reset` deletes the `config.yen` in its own bundle's identifier folder and never a file that an inherited `YEN_CONFIG_PATH` names.
 
 ## Shell Integration
 

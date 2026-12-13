@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import {
 	copyFileSync,
 	existsSync,
@@ -9,7 +16,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { CliBundle, plain } from "./fixtures/cli-bundle";
+import { BUNDLE_ID_CASES, CliBundle, plain } from "./fixtures/cli-bundle";
 
 // The public contracts of the plain `yen` commands (_docs/12-commands.md, the
 // ECA rows of rebuild/rows/entry-shell-cli.jsonl): what a user sees, the exit
@@ -17,6 +24,9 @@ import { CliBundle, plain } from "./fixtures/cli-bundle";
 // shape, so a command finds its bundled tools as it does in the app.
 
 const root = join(import.meta.dir, "..");
+// Each case starts the CLI, often more than once; the host load swings widely.
+setDefaultTimeout(60_000);
+
 let app: CliBundle;
 beforeEach(() => {
 	app = new CliBundle();
@@ -186,6 +196,65 @@ describe("yen config", () => {
 		expect(readFileSync(beside, "utf8")).toBe("x");
 		expect(readFileSync(plist, "utf8")).toBe("keys");
 		expect(app.calls()).toEqual([["yen", "reload"]]);
+	});
+
+	test("a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH", () => {
+		const copy = new CliBundle(undefined, "YEN Debug.app");
+		try {
+			copy.infoPlist({ CFBundleIdentifier: "com.yenchat.yen.debug" });
+			const support = join(copy.home, "Library/Application Support");
+			const own = join(support, "com.yenchat.yen.debug/config.yen");
+			const release = join(support, "com.yenchat.yen/config.yen");
+			const named = join(copy.root, "named/config.yen");
+			for (const path of [own, release, named]) {
+				mkdirSync(join(path, ".."), { recursive: true });
+				writeFileSync(path, "font-size = 13\n");
+			}
+			const env = { YEN_CONFIG_PATH: named };
+			const guide = copy.run(["config"], { env });
+			expect(guide.status).toBe(0);
+			expect(out(guide)).toContain(own);
+			expect(out(guide)).not.toContain(release);
+			copy.onPath("yen");
+			const r = copy.run(["config", "reset"], { env, input: "y" });
+			expect(r.status).toBe(0);
+			expect(out(r)).toContain(own);
+			expect([existsSync(own), existsSync(release), existsSync(named)]).toEqual(
+				[false, true, true],
+			);
+		} finally {
+			copy.remove();
+		}
+	});
+
+	// The engine applies the same rule (`usableBundleId` in the
+	// app-support-main-bundle patch), so both name the same folder.
+	test("an identifier that is not a plain bundle identifier names the release folder", () => {
+		const copy = new CliBundle(undefined, "YEN Odd.app");
+		try {
+			const support = join(copy.home, "Library/Application Support");
+			const release = join(support, "com.yenchat.yen/config.yen");
+			for (const id of BUNDLE_ID_CASES.fallback) {
+				copy.infoPlist({ CFBundleIdentifier: id });
+				const r = copy.run(["config"]);
+				expect([id, r.status]).toEqual([id, 0]);
+				expect([id, out(r).includes(release)]).toEqual([id, true]);
+			}
+			writeFileSync(
+				join(copy.contents, "Info.plist"),
+				'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><dict><key>a</key><string>b</string></dict></dict></plist>\n',
+			);
+			expect(out(copy.run(["config"]))).toContain(release);
+			for (const id of BUNDLE_ID_CASES.own) {
+				copy.infoPlist({ CFBundleIdentifier: id });
+				expect([
+					id,
+					out(copy.run(["config"])).includes(join(support, id, "config.yen")),
+				]).toEqual([id, true]);
+			}
+		} finally {
+			copy.remove();
+		}
 	});
 
 	test("reset with no file says that the defaults are in use", () => {
@@ -378,6 +447,9 @@ describe("yen web", () => {
 	const ACTIONS = ["open", "back", "forward", "reload", "close"];
 
 	test("sends nothing and fails when YEN does not run", () => {
+		app.infoPlist({ CFBundleExecutable: "yen" });
+		app.script(join(app.contents, "MacOS/yen"), "exit 0");
+		app.onPath("ps", "exit 0");
 		app.onPath("pgrep", "exit 1");
 		app.onPath("osascript");
 		for (const action of ACTIONS) {

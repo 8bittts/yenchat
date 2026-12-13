@@ -65,6 +65,12 @@ Previews of local files go through a loopback server, never `file://`.
 - `automatic` prefers an existing split for compatibility; explicit and focused targets fail closed when unavailable.
 - `status` reports `window=open|closed`, `split=open|closed` and `focused=window|split|none`.
 - The CLI fails closed when YEN is not running and validates input before dispatch.
+- The CLI targets the app copy it ships in, with no list of names: inside a bundle's `Contents/Resources` it names that bundle's `Contents/MacOS/<CFBundleExecutable>`, and it counts YEN as running only when that exact executable runs.
+  Both sides are compared by physical path, so a copy started through a symlinked folder counts, and the app compares a posted target the same way.
+  Inside a bundle that cannot name its executable the CLI prints an error, exits 1 and sends nothing, because a command with no target reaches every running YEN.
+  `YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH=1` with `YEN_WEB_TARGET_EXECUTABLE_PATH` overrides the target, and a development checkout names its `zig-out` build, or no target when it has none.
+- Inside a pane the CLI sends the pane's `YEN_SURFACE_ID` as `surface_id`, and an `open` that may make a split puts it in the window of the controller that holds that pane, a pane hidden behind a zoomed split included.
+  A pane the app cannot find, or a `surface_id` that is not a UUID, names no window, and the split falls back to the key window, as a stale pane route does.
 - The receiver accepts schema `1` and executable-targeted schema `2`, acknowledges the target executable in `status`, and writes responses only to direct `/tmp` or `/private/tmp` `yen-web-command.*` paths.
 - `browse`, `files`, `fm` and `y` belong to the file browser; never reuse them here.
 
@@ -83,7 +89,7 @@ Guard: `tests/45-overlay-patching.test.ts`, then `01-macos-smoke.sh --browser` a
 ```bash
 bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --browser
 bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --browser-live
-bun test tests/51-cli-alias-parity.test.ts
+bun test tests/51-cli-alias-parity.test.ts tests/280-web-own-bundle.test.ts
 bun run test:prod
 ```
 

@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { appCommit } from "../scripts/rebuild/60-persisted-state";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import {
@@ -26,6 +27,7 @@ import {
 	type Proc,
 	treeOf,
 } from "../scripts/rebuild/lib/handoff-processes";
+import { gitShow } from "../scripts/rebuild/lib/host";
 import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
 import { appWindowCountScript } from "../scripts/rebuild/lib/run-guard-script";
 import {
@@ -1095,6 +1097,10 @@ describe("a copy whose CLI would post without a target is refused before launch"
 		const exe = join(app, "Contents/MacOS/yenverify");
 		writeFileSync(exe, "#!/bin/sh\n");
 		chmodSync(exe, 0o755);
+		writeFileSync(
+			join(app, "Contents/Info.plist"),
+			'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>yenverify</string></dict></plist>\n',
+		);
 		return { dir, resources: join(app, "Contents/Resources"), exe };
 	}
 
@@ -1118,14 +1124,15 @@ describe("a copy whose CLI would post without a target is refused before launch"
 		}
 	});
 
-	test("a CLI without the verify copy's case names nothing", () => {
-		const start = CLI.indexOf("        */YENVerify.app/Contents/Resources)");
-		const end = CLI.indexOf(";;", start) + 3;
-		expect(start).toBeGreaterThan(0);
-		const older = CLI.slice(0, start) + CLI.slice(end);
+	test("the reference CLI, which knows no verify copy, names nothing", () => {
+		const reference = gitShow(
+			appCommit(join(import.meta.dir, "..")),
+			"yen-cli/commands/core/web",
+		);
+		expect(reference).toContain("*/YEN.app/Contents/Resources)");
 		const c = fakeCopy();
 		try {
-			expect(staticWebTarget(older, c.resources)).toBe("");
+			expect(staticWebTarget(reference, c.resources)).toBe("");
 		} finally {
 			rmSync(c.dir, { recursive: true, force: true });
 		}

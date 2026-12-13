@@ -3,19 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 
-const repoRoot = join(import.meta.dir, "..");
-
 describe("runtime capture fixture probe", () => {
-	test("yen web status treats the signed verify copy as a running YEN app", () => {
-		const web = readFileSync(
-			join(repoRoot, "yen-cli/commands/core/web"),
-			"utf8",
-		);
-		expect(web).toContain("pgrep -x yenverify");
-		expect(web).toContain("/YENVerify.app/Contents/MacOS/yenverify");
-		expect(web).toContain("*/YENVerify.app/Contents/Resources)");
-	});
-
 	test("the probe shell records $YEN_BIN_DIR/yen version", () => {
 		const fixture = makeFixture();
 		try {

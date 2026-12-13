@@ -10,8 +10,15 @@
 // to the daemon. So the pane shells also write how they ended (`EXIT_HOOK`),
 // and a poller writes the session processes every 0.1 s around each restart.
 // The logs hold working directories and environment values, so they stay in
-// the scratch folder. These runs are no part of the judged set, and the judged
-// list and its digest stay as they are.
+// the scratch folder. These runs are no part of the judged set and add no
+// step to a judged list. The judged lists do carry the pane fragments
+// (`sessionsRcFragment` and the others), so a change to a fragment changes the
+// digests of the judged shell and script runs, and their records are taken
+// again.
+//
+// Each run also opens one control pane after the cycles, whose shell sets no
+// trap (`CONTROL_RC`): a loss in the control pane points at the app or the
+// daemon, and a loss only in the trapped panes points at the harness.
 
 import { canonicalLine, sha256 } from "../../lib/rebuild-data";
 import {
@@ -24,9 +31,10 @@ import {
 	STEPS,
 	TERMINALS,
 } from "./guest-auto";
+import type { Seen } from "./guest-auto-check";
 import { APP_PATH, RUN_DIR } from "./guest-run";
 import { SE_DIR, ZMX_STATE } from "./guest-sessions";
-import type { AppKind, EndMethod } from "./guest-survival";
+import { type AppKind, type EndMethod, SV_DIR } from "./guest-survival";
 
 export const RESTART_RUNS: Record<string, AppKind> = {
 	"au-restarts-release": "release",
@@ -52,9 +60,17 @@ export const DIAGNOSTIC_RESTARTS: EndMethod[] = Array.from(
  * its exit, and the signal before it for `SIGHUP` and `SIGTERM`. The outcome of
  * each stays zsh's own: `SIGHUP` is raised again and the shell exits with 1, and
  * an interactive zsh ignores `SIGTERM`. `SIGKILL` leaves no line, so a shell
- * that is gone with no line was killed by a signal no trap can see.
+ * that is gone with no line was killed by a signal no trap can see. The line
+ * goes through `sysopen` and `syswrite`, one `write` each with no stdio and no
+ * child process, because the two traps call it.
  */
-export const EXIT_HOOK = `_yen_rx_put() { [[ -n \${_yen_se_dir-} ]] && print -r -- "$1 at=$EPOCHREALTIME" >> "$_yen_se_dir/exit.txt"; }
+export const EXIT_HOOK = `_yen_rx_put() {
+  [[ -n \${_yen_se_dir-} ]] || return 0
+  local fd
+  sysopen -a -o creat -u fd "$_yen_se_dir/exit.txt" || return 0
+  syswrite -o $fd "$1 at=$EPOCHREALTIME"$'\\n'
+  exec {fd}>&-
+}
 _yen_rx_exit() { _yen_rx_put "exit status=$?"; }
 typeset -ga zshexit_functions
 zshexit_functions+=(_yen_rx_exit)
@@ -73,8 +89,29 @@ while [ "$(date +%s)" -lt "$end" ]; do
 done
 `;
 
-/** Install the poller and, unless `hook` is false, the exit hook. */
+/** The folder of the control pane. */
+export const CONTROL_LABEL = "control";
+const CONTROL_FILE = `${SE_DIR}/${CONTROL_LABEL}.txt`;
+
+/**
+ * Put before everything else in the pane `.zshrc`: a shell that starts in
+ * `work/control` writes `control.txt` (`<pid> <ZMX_SESSION or none>`) once and
+ * stops reading the file, so it sets no trap, no precmd function, no counter
+ * and no exit hook.
+ */
+export const CONTROL_RC = `if [[ "$PWD" == "${SE_DIR}/work/${CONTROL_LABEL}" ]]; then
+  print -r -- "$$ \${ZMX_SESSION:-none}" > "${CONTROL_FILE}.new" && command mv "${CONTROL_FILE}.new" "${CONTROL_FILE}"
+  return 0
+fi
+`;
+
+/** Put the control block first in the pane `.zshrc`, install the poller and, unless `hook` is false, the exit hook. */
 export const hookScript = (hook = true): string => `set -e
+{ cat <<'YEN_RX'
+${CONTROL_RC.replace(/\n$/, "")}
+YEN_RX
+cat "$HOME/.zshrc"; } > "$HOME/.zshrc.new"
+mv "$HOME/.zshrc.new" "$HOME/.zshrc"
 ${
 	hook
 		? `cat >> "$HOME/.zshrc" <<'YEN_RX'
@@ -131,6 +168,51 @@ echo $! > "${POLL_PID}"
 }echo "marker=au-restarts-logs-${tag}"
 `;
 
+/**
+ * Open the control pane through LaunchServices and wait for the line its shell
+ * writes once, `<pid> <ZMX_SESSION or none>`. The run tells that session apart
+ * by this file alone, since the shell keeps no files of its own, and adds it to
+ * `sessions.txt` as `control <session> <pid> <daemon>`, so each later watch and
+ * sample reads it beside the other sessions. A sample then records the shell's
+ * and the daemon's PID, start and state, the session's clients, its socket and
+ * its records, and no answer or counter, because the shell has no trap.
+ */
+export const controlOpenScript = (): string => `set -e
+mkdir -p "${SE_DIR}/work/${CONTROL_LABEL}"
+/bin/rm -f "${CONTROL_FILE}"
+open -a "${APP_PATH}" "${SE_DIR}/work/${CONTROL_LABEL}"
+i=0; while [ ! -s "${CONTROL_FILE}" ] && [ $i -lt 240 ]; do sleep 0.25; i=$((i+1)); done
+if [ -s "${CONTROL_FILE}" ]; then
+  read pid session < "${CONTROL_FILE}"
+  echo "control_found=yes"
+  daemon=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  ps -axww -o pid=,ppid=,lstart=,args= > "${SE_DIR}/ps-${CONTROL_LABEL}.txt"
+  perl "${SV_DIR}/facts.pl" "${SE_DIR}/ps-${CONTROL_LABEL}.txt" 0 "$pid" "$daemon" "$session" "$(cat "${SV_DIR}/t0.txt")" | grep -e '^shell_' -e '^daemon_' | sed 's/^/${CONTROL_LABEL}./'
+  echo "${CONTROL_LABEL} $session $pid $daemon" >> "${SE_DIR}/sessions.txt"
+else echo "control_found=no"; fi
+echo "marker=au-open-control"
+`;
+
+/**
+ * What restart `i` did to the control pane: `kept` when its shell and daemon
+ * are the recorded processes with their first starts and a client runs below
+ * the new app, `lost` otherwise, and `none` when the run found no control pane.
+ */
+export function controlAfter(seen: Seen, i: number): "kept" | "lost" | "none" {
+	const open = seen["au-open-control"];
+	const look = seen[`se-sample-r${i}`];
+	if (open?.control_found !== "yes" || !look) return "none";
+	const was = (k: string) => open[`${CONTROL_LABEL}.${k}`];
+	const now = (k: string) => look[`${CONTROL_LABEL}.${k}`];
+	const same = (k: string) => now(k) !== undefined && now(k) === was(k);
+	return now("shell_alive") === "yes" &&
+		now("daemon_alive") === "yes" &&
+		["shell_start", "daemon_pid", "daemon_start"].every(same) &&
+		Number(now("clients_under_app")) > 0
+		? "kept"
+		: "lost";
+}
+
 export const readScript = (): string => `set -e
 tar -czf "${RUN_DIR}/${ZLOGS}" -C "${AU_DIR}" zlogs
 echo "zlogs_sha256=$(shasum -a 256 "${RUN_DIR}/${ZLOGS}" | cut -d' ' -f1)"
@@ -156,6 +238,7 @@ export const RESTART_STEPS: GuestStep[] = [
 	...STEPS.shell.slice(0, tools + 1),
 	guestStepOf("au-restarts-hook", hookScript()),
 	...STEPS.shell.slice(tools + 1, firstRestart).map(longCycles),
+	guestStepOf("au-open-control", controlOpenScript()),
 	guestStepOf("au-restarts-logs-r0", logsScript("r0", 1)),
 	...DIAGNOSTIC_RESTARTS.flatMap((method, i) => [
 		...restartSteps(method, i, false),

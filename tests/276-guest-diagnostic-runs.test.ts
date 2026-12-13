@@ -51,7 +51,7 @@ describe("the diagnostic restart lists", () => {
 			(s) => s.name === "au-restarts-logs-r0",
 		);
 		const before = RESTART_STEPS.slice(0, first).filter(
-			(s) => s.name !== "au-restarts-hook",
+			(s) => s.name !== "au-restarts-hook" && s.name !== "au-open-control",
 		);
 		const judged = STEPS.shell.slice(
 			0,
@@ -136,7 +136,7 @@ describe("the diagnostic restart lists", () => {
 });
 
 describe("the exit hook", () => {
-	// The pane shells are interactive, and the pane fragment loads zsh/datetime.
+	// The pane shells are interactive, and the pane fragment loads zsh/datetime and zsh/system.
 	const zsh = (script: string) =>
 		spawnSync("/bin/zsh", ["-f", "-i", "-c", script], {
 			encoding: "utf8",
@@ -149,7 +149,7 @@ describe("the exit hook", () => {
 		writeFileSync(hook, EXIT_HOOK);
 		const plain = zsh(body);
 		const r = zsh(
-			`zmodload zsh/datetime; _yen_se_dir=${dir}; source ${hook}; ${body}`,
+			`zmodload zsh/datetime zsh/system; _yen_se_dir=${dir}; source ${hook}; ${body}`,
 		);
 		const file = join(dir, "exit.txt");
 		const lines = existsSync(file)

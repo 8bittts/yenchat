@@ -1,0 +1,59 @@
+    return try std.fs.path.join(
+        alloc,
+        &.{ base_dir, mainBundleId(), sub_path },
+    );
+}
+
+/// The identifier of the bundle this process runs from, as the app's
+/// `Bundle.main.bundleIdentifier`, so a Debug or verify copy keeps its own
+/// Application Support and Caches folders. Outside a bundle (a test runner) it
+/// is the compiled identifier. The text belongs to the main bundle's own
+/// NSString and is copied by the caller's join.
+fn mainBundleId() []const u8 {
+    const NSBundle = objc.getClass("NSBundle").?;
+    const main = NSBundle.msgSend(objc.Object, objc.sel("mainBundle"), .{});
+    const identifier = main.getProperty(objc.Object, "bundleIdentifier");
+    if (identifier.value == null) return build_config.bundle_id;
+    const c_str = identifier.getProperty(?[*:0]const u8, "UTF8String") orelse
+        return build_config.bundle_id;
+    return usableBundleId(std.mem.sliceTo(c_str, 0));
+}
+
+/// Only a plain identifier (`[A-Za-z0-9.-]+`, not `.` or `..`) names a
+/// folder; any other is the compiled one. The CLI's `yen_app_support_dir`
+/// applies the same rule, so both name the same folder.
+fn usableBundleId(id: []const u8) []const u8 {
+    if (id.len == 0 or std.mem.eql(u8, id, ".") or std.mem.eql(u8, id, "..")) {
+        return build_config.bundle_id;
+    }
+    for (id) |c| switch (c) {
+        'A'...'Z', 'a'...'z', '0'...'9', '.', '-' => {},
+        else => return build_config.bundle_id,
+    };
+    return id;
+}
+
+test "commonDir joins the main bundle identifier" {
+    if (!builtin.target.os.tag.isDarwin()) return;
+
+    const testing = std.testing;
+    const alloc = testing.allocator;
+
+    // A test runner has no bundle identifier, so the compiled one stands in.
+    try testing.expectEqualStrings(build_config.bundle_id, mainBundleId());
+    const path = try appSupportDir(alloc, "config.yen");
+    defer alloc.free(path);
+    const tail = try alloc.print("/{s}/config.yen", .{mainBundleId()});
+    defer alloc.free(tail);
+    try testing.expect(std.mem.endsWith(u8, path, tail));
+}
+
+test "usableBundleId keeps only a plain identifier" {
+    const testing = std.testing;
+    for ([_][]const u8{ "com.yenchat.yen.debug", "com.Yen-Chat.v2" }) |id| {
+        try testing.expectEqualStrings(id, usableBundleId(id));
+    }
+    for ([_][]const u8{ "", "../../victim", "com yen chat", "a/b", ".", "..", "caf\xc3\xa9", "x\ny" }) |id| {
+        try testing.expectEqualStrings(build_config.bundle_id, usableBundleId(id));
+    }
+}

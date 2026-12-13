@@ -521,6 +521,75 @@ describe("baseline defects", () => {
 		});
 	});
 
+	describe("a resolver proof runs the static web target resolver on each build's CLI", () => {
+		// `yen web` from a bundle with any name: 1.313's CLI, read from the
+		// reference replay, names a target only for YEN.app; the candidate's CLI
+		// targets the executable its own bundle declares. The generator builds the
+		// bundle in a temporary folder and runs scripts/rebuild/lib/web-target.ts.
+		type P = Parameters<typeof checkProof>[1];
+		const ID = "BDF-app.cli-web-untargeted-from-renamed-copy";
+		const resolvers = () =>
+			((DEFECTS.find((d) => d.id === ID)?.shown_by ?? []) as P[]).filter(
+				(p) => p.kind === "resolver",
+			) as Extract<P, { kind: "resolver" }>[];
+
+		test("the row holds a resolver proof of each build, and each holds", () => {
+			const ctx = proofContext(root);
+			const proofs = resolvers();
+			expect(proofs.some((p) => p.root === "app" && p.target === "none")).toBe(
+				true,
+			);
+			expect(
+				proofs.some((p) => p.root === "checkout" && p.target === "own"),
+			).toBe(true);
+			for (const proof of proofs)
+				expect([proof, checkProof(ctx, proof)]).toEqual([proof, null]);
+		});
+
+		test("1.313's CLI from a renamed bundle targets nothing, and the candidate's targets that bundle", () => {
+			const ctx = proofContext(root);
+			const renamed = (r: "app" | "checkout", target: "own" | "none"): P => ({
+				kind: "resolver",
+				root: r,
+				bundle: "YEN 2.app",
+				executable: "yen",
+				target,
+			});
+			expect(checkProof(ctx, renamed("app", "none"))).toBeNull();
+			expect(checkProof(ctx, renamed("checkout", "own"))).toBeNull();
+			expect(checkProof(ctx, renamed("app", "own"))).toBe(
+				"the app CLI from YEN 2.app targets nothing, not YEN 2.app/Contents/MacOS/yen",
+			);
+			expect(checkProof(ctx, renamed("checkout", "none"))).toBe(
+				"the checkout CLI from YEN 2.app targets YEN 2.app/Contents/MacOS/yen, not nothing",
+			);
+		});
+
+		test("the reference CLI comes from the replay, and a missing one is a finding", () => {
+			const ctx = proofContext(root);
+			const proof: P = {
+				kind: "resolver",
+				root: "app",
+				bundle: "YEN.app",
+				executable: "yen",
+				target: "own",
+			};
+			expect(checkProof(ctx, proof)).toBeNull();
+			const empty = mkdtempSync(join(tmpdir(), "yen-202-replay-"));
+			try {
+				expect(checkProof({ ...ctx, replay: empty }, proof)).toBe(
+					"the app CLI yen-cli/commands/core/web is missing from the reference replay",
+				);
+				// The checkout CLI is read from the checkout, never from the replay.
+				expect(
+					checkProof({ ...ctx, replay: empty }, { ...proof, root: "checkout" }),
+				).toBeNull();
+			} finally {
+				rmSync(empty, { recursive: true, force: true });
+			}
+		});
+	});
+
 	describe("the fixes the operator ruled carry a proof that reads the candidate", () => {
 		// The operator ruled four 1.313 behaviors defects to fix, and accepted
 		// what the candidate already does. A fix row must then fail when the

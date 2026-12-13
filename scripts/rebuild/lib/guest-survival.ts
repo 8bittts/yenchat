@@ -5,12 +5,15 @@
 // `limactl shell ... /bin/sh -s` and prints `key=value` step markers.
 //
 // The pane shell's first-prompt fragment (`survivalRcFragment`) does three
-// things in the shell process itself: it keeps an unexported nonce, a
-// `TRAPALRM` counter that the shell advances about once a second (`TMOUT=1`),
-// and a `TRAPUSR1` trap that appends the nonce's SHA-256 and the shell's own
-// PID. The nonce never leaves the shell's memory: files and markers hold its
-// SHA-256 only.
+// things in the shell process itself: it keeps an unexported nonce, a counter
+// that the shell advances about once a second while it waits at its prompt,
+// and an answer to `SIGUSR1` with the nonce's SHA-256 and the shell's own PID.
+// The nonce never leaves the shell's memory: files and markers hold its
+// SHA-256 only. The trap counts the request and wakes the line editor
+// (`paneWake`), which writes the answers; `sched` runs the beat that writes
+// the counter, as in the session runs (`sessionsRcFragment`).
 
+import { paneWake } from "./guest-pane-wake";
 import { APP_PATH, RUN_DIR } from "./guest-run";
 
 /** The declared `kind` of a survival record; every other reader of the probes folder skips it by this field. */
@@ -44,14 +47,19 @@ const write = (path: string, text: string, tag: string) =>
  * The zsh fragment appended to the pane's `.zshrc`. Its precmd function runs
  * once. The first shell that runs it owns the proof: it writes `set.txt`
  * (`<nonce sha256> <pid> <ZMX_SESSION or none> <parameter type of the nonce>`)
- * and arms the counter and the trap. A later shell (a new pane after a
- * relaunch) only appends its PID to `other-shells.txt`.
+ * and arms the beat and the trap. A later shell (a new pane after a
+ * relaunch) only appends its PID to `other-shells.txt`. The trap counts and
+ * wakes the line editor; every write comes from the line editor, through
+ * `_yen_sv_work` on the wake or `_yen_sv_beat`, which `sched` runs once a
+ * second. The steps that read the counter or ask for the digest rely on the
+ * pane being at its prompt, which it always is here.
  */
 export function survivalRcFragment(dir = SV_DIR): string {
 	need(/^\/[A-Za-z0-9._/-]+$/.test(dir), "folder");
+	const wake = paneWake("sv", `${dir}/wake`);
 	return `_yen_sv_start() {
   precmd_functions=(\${precmd_functions:#_yen_sv_start})
-  zmodload zsh/datetime zsh/system || return
+  zmodload zsh/datetime zsh/system zsh/sched || return
   if [[ -e "${dir}/set.txt" ]]; then
     print -r -- "$sysparams[pid]" >> "${dir}/other-shells.txt"
     return
@@ -60,11 +68,24 @@ export function survivalRcFragment(dir = SV_DIR): string {
   raw=$(/usr/bin/od -An -N16 -tx1 /dev/urandom)
   typeset -g _yen_sv_nonce=\${raw//[^0-9a-f]/}
   d=$(print -rn -- "$_yen_sv_nonce" | /usr/bin/shasum -a 256)
-  typeset -gi _yen_sv_n=0
-  TRAPALRM() { (( ++_yen_sv_n )); print -r -- "$_yen_sv_n $EPOCHREALTIME" >> "${dir}/counter.txt"; return 0; }
-  TRAPUSR1() { local h; h=$(print -rn -- "$_yen_sv_nonce" | /usr/bin/shasum -a 256); print -r -- "\${h%% *} $sysparams[pid] $EPOCHREALTIME" >> "${dir}/answers.txt"; return 0; }
-  TMOUT=1
-  print -r -- "\${d%% *} $sysparams[pid] \${ZMX_SESSION:-none} \${parameters[_yen_sv_nonce]}" > "${dir}/set.txt"
+  typeset -g _yen_sv_digest=\${d%% *}
+  typeset -gi _yen_sv_n=0 _yen_sv_asked=0 _yen_sv_said=0 _yen_sv_pend=1 _yen_sv_wake=-1
+${wake.setup}  TRAPUSR1() { (( ++_yen_sv_asked )); _yen_sv_nudge; return 0; }
+  sched +1 _yen_sv_beat
+  print -r -- "$_yen_sv_digest $sysparams[pid] \${ZMX_SESSION:-none} \${parameters[_yen_sv_nonce]}" > "${dir}/set.txt"
+}
+_yen_sv_beat() {
+  sched +1 _yen_sv_beat
+  (( ++_yen_sv_n ))
+  print -r -- "$_yen_sv_n $EPOCHREALTIME" >> "${dir}/counter.txt"
+  _yen_sv_work
+}
+${wake.functions}_yen_sv_work() {
+  while (( _yen_sv_said < _yen_sv_asked )); do
+    (( ++_yen_sv_said ))
+    print -r -- "$_yen_sv_digest $sysparams[pid] $EPOCHREALTIME" >> "${dir}/answers.txt"
+  done
+  return 0
 }
 typeset -ga precmd_functions
 precmd_functions+=(_yen_sv_start)

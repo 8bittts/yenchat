@@ -10,6 +10,7 @@
 // command of a fixed list inside the shell. No key, mouse or clipboard event
 // is ever sent: the harness signals only shells whose PID it recorded.
 
+import { paneWake } from "./guest-pane-wake";
 import { APP_PATH, RUN_DIR } from "./guest-run";
 import { APP_EXECUTABLE, SV_CLI_WRAPPER_DIR, SV_DIR } from "./guest-survival";
 
@@ -55,9 +56,23 @@ export type PaneCommand = (typeof PANE_COMMANDS)[number];
  * (`<nonce sha256> <pid> <ZMX_SESSION or none> <parameter type>`),
  * `counter.txt`, `answers.txt`, `info.txt`, `env.txt` and, per command,
  * `done.txt` with the command's sequence number and exit status.
+ *
+ * A trap counts and wakes the line editor (`paneWake`): `SIGUSR1` asks for
+ * the digest and `SIGUSR2` for the command in `cmd.txt`. Every write and
+ * every child process comes from the line editor, never from a signal
+ * handler: `_yen_se_work` runs from the wake as soon as the line editor
+ * polls, and `_yen_se_beat`, which `sched` runs once a second, writes the
+ * counter and does the same work. A trap that writes through stdio or forks
+ * can wedge the shell when it lands inside another trap's write. So the shell
+ * counts, answers and runs commands only while it waits at its prompt; a
+ * signal sent while a foreground command runs is answered once the prompt
+ * returns. Each harness step that reads the counter, asks for the digest or
+ * runs a command relies on that: it waits for an answer, and the pane is at
+ * its prompt.
  */
 export function sessionsRcFragment(dir = SE_DIR): string {
 	need(FOLDER.test(dir), "folder");
+	const wake = paneWake("se", "$_yen_se_dir/wake");
 	return `_yen_se_info() {
   local f="$_yen_se_dir/info.txt"
   {
@@ -76,38 +91,55 @@ export function sessionsRcFragment(dir = SE_DIR): string {
 }
 _yen_se_start() {
   precmd_functions=(\${precmd_functions:#_yen_se_start})
-  zmodload zsh/datetime zsh/system || return
+  zmodload zsh/datetime zsh/system zsh/sched || return
   typeset -g _yen_se_dir="${dir}/p/$sysparams[pid]"
   command mkdir -p "$_yen_se_dir"
   local raw d
   raw=$(/usr/bin/od -An -N16 -tx1 /dev/urandom)
   typeset -g _yen_se_nonce=\${raw//[^0-9a-f]/}
   d=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256)
-  typeset -gi _yen_se_n=0
+  typeset -g _yen_se_digest=\${d%% *}
+  typeset -gi _yen_se_n=0 _yen_se_asked=0 _yen_se_said=0 _yen_se_cmds=0 _yen_se_ran=0 _yen_se_pend=1 _yen_se_wake=-1
   /usr/bin/perl "${dir}/env.pl" > "$_yen_se_dir/env.txt"
   _yen_se_info
-  TRAPALRM() { (( ++_yen_se_n )); print -r -- "$_yen_se_n $EPOCHREALTIME" >> "$_yen_se_dir/counter.txt"; return 0; }
-  TRAPUSR1() { local h; h=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256); print -r -- "\${h%% *} $sysparams[pid] $EPOCHREALTIME" >> "$_yen_se_dir/answers.txt"; return 0; }
-  TRAPUSR2() {
-    setopt localoptions no_monitor
-    local seq name arg rc=0
-    read -r seq name arg < "$_yen_se_dir/cmd.txt" || return 0
-    zle && zle -I
-    case "$name" in
-      info) _yen_se_info; rc=$? ;;
-      write) command cat "${dir}/fixture.txt" > /dev/tty; rc=$? ;;
-      wipe) printf '\\033[H\\033[2J\\033[3J' > /dev/tty; rc=$? ;;
-      screen) /usr/bin/perl "${dir}/screen.pl" "$_yen_se_dir/screen.txt"; rc=$? ;;
-      cd) builtin cd -q "${dir}/work/$arg" && _yen_se_info; rc=$? ;;
-      script) /usr/bin/perl -e 'alarm 15; exec @ARGV' /usr/bin/osascript "${dir}/$arg.applescript" > "$_yen_se_dir/script.txt" 2> "$_yen_se_dir/script-err.txt" < /dev/null; rc=$? ;;
-      exit) print -r -- "$seq 0" > "$_yen_se_dir/done.txt"; exit 0 ;;
-      *) rc=127 ;;
-    esac
-    print -r -- "$seq $rc" > "$_yen_se_dir/done.txt"
-    return 0
-  }
-  TMOUT=1
-  print -r -- "\${d%% *} $sysparams[pid] \${ZMX_SESSION:-none} \${parameters[_yen_se_nonce]}" > "$_yen_se_dir/set.new" && command mv "$_yen_se_dir/set.new" "$_yen_se_dir/set.txt"
+${wake.setup}  TRAPUSR1() { (( ++_yen_se_asked )); _yen_se_nudge; return 0; }
+  TRAPUSR2() { (( ++_yen_se_cmds )); _yen_se_nudge; return 0; }
+  sched +1 _yen_se_beat
+  print -r -- "$_yen_se_digest $sysparams[pid] \${ZMX_SESSION:-none} \${parameters[_yen_se_nonce]}" > "$_yen_se_dir/set.new" && command mv "$_yen_se_dir/set.new" "$_yen_se_dir/set.txt"
+}
+_yen_se_command() {
+  setopt localoptions no_monitor
+  local seq name arg rc=0
+  read -r seq name arg < "$_yen_se_dir/cmd.txt" || return 0
+  zle && zle -I
+  case "$name" in
+    info) _yen_se_info; rc=$? ;;
+    write) command cat "${dir}/fixture.txt" > /dev/tty; rc=$? ;;
+    wipe) printf '\\033[H\\033[2J\\033[3J' > /dev/tty; rc=$? ;;
+    screen) /usr/bin/perl "${dir}/screen.pl" "$_yen_se_dir/screen.txt"; rc=$? ;;
+    cd) builtin cd -q "${dir}/work/$arg" && _yen_se_info; rc=$? ;;
+    script) /usr/bin/perl -e 'alarm 15; exec @ARGV' /usr/bin/osascript "${dir}/$arg.applescript" > "$_yen_se_dir/script.txt" 2> "$_yen_se_dir/script-err.txt" < /dev/null; rc=$? ;;
+    exit) print -r -- "$seq 0" > "$_yen_se_dir/done.txt"; exit 0 ;;
+    *) rc=127 ;;
+  esac
+  print -r -- "$seq $rc" > "$_yen_se_dir/done.txt"
+}
+_yen_se_beat() {
+  sched +1 _yen_se_beat
+  (( ++_yen_se_n ))
+  print -r -- "$_yen_se_n $EPOCHREALTIME" >> "$_yen_se_dir/counter.txt"
+  _yen_se_work
+}
+${wake.functions}_yen_se_work() {
+  while (( _yen_se_said < _yen_se_asked )); do
+    (( ++_yen_se_said ))
+    print -r -- "$_yen_se_digest $sysparams[pid] $EPOCHREALTIME" >> "$_yen_se_dir/answers.txt"
+  done
+  if (( _yen_se_ran < _yen_se_cmds )); then
+    _yen_se_ran=$_yen_se_cmds
+    _yen_se_command
+  fi
+  return 0
 }
 typeset -ga precmd_functions
 precmd_functions+=(_yen_se_start)

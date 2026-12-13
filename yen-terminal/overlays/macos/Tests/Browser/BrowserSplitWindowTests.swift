@@ -52,6 +52,108 @@ struct BrowserSplitWindowTests {
         terminalWindow.close()
     }
 
+    /// A split from the CLI opens in the window of the pane that sent it, not in
+    /// the key window: a fresh launch and a closed browser window leave no key
+    /// terminal window, and the key window can be another terminal window.
+    @Test func cliSplitOpensInTheWindowOfThePaneThatSentIt() {
+        resetBrowserSurfaces()
+        let sourceWindow = makeRegisteredTerminalWindow()
+        let keyWindow = makeRegisteredTerminalWindow()
+        let surfaceID = UUID()
+        defer {
+            WebPreviewCommandReceiver.shared._testSetSourceWindowResolver(nil)
+            resetBrowserSurfaces()
+            for window in [sourceWindow, keyWindow] {
+                BrowserSplitController.shared.unregisterTerminalWindow(window)
+                closeBrowserTestWindow(window)
+            }
+        }
+        WebPreviewCommandReceiver.shared._testSetKeyWindowProvider { keyWindow }
+        WebPreviewCommandReceiver.shared._testSetSourceWindowResolver { id in
+            id == surfaceID ? sourceWindow : nil
+        }
+
+        let result = WebPreviewCommandReceiver.shared.perform(
+            splitOpenPayload(sourceSurfaceID: surfaceID)
+        )
+
+        #expect(result.accepted)
+        #expect(result.message == "Browser split opened.")
+        #expect(BrowserSplitController.shared.isVisible(in: sourceWindow))
+        #expect(!BrowserSplitController.shared.isVisible(in: keyWindow))
+    }
+
+    @Test func cliSplitFromAPaneWithNoKeyWindowStillOpens() {
+        resetBrowserSurfaces()
+        let sourceWindow = makeRegisteredTerminalWindow()
+        let surfaceID = UUID()
+        defer {
+            WebPreviewCommandReceiver.shared._testSetSourceWindowResolver(nil)
+            resetBrowserSurfaces()
+            BrowserSplitController.shared.unregisterTerminalWindow(sourceWindow)
+            closeBrowserTestWindow(sourceWindow)
+        }
+        WebPreviewCommandReceiver.shared._testSetKeyWindowProvider { nil }
+        WebPreviewCommandReceiver.shared._testSetSourceWindowResolver { id in
+            id == surfaceID ? sourceWindow : nil
+        }
+
+        let result = WebPreviewCommandReceiver.shared.perform(
+            splitOpenPayload(sourceSurfaceID: surfaceID)
+        )
+
+        #expect(result.accepted)
+        #expect(BrowserSplitController.shared.isVisible(in: sourceWindow))
+    }
+
+    /// A named pane the app cannot find (an old id a shell kept) falls back to
+    /// the key window, the same as a command that names no pane.
+    @Test func cliSplitNamingAGonePaneFallsBackToTheKeyWindow() {
+        resetBrowserSurfaces()
+        let keyWindow = makeRegisteredTerminalWindow()
+        defer {
+            WebPreviewCommandReceiver.shared._testSetSourceWindowResolver(nil)
+            resetBrowserSurfaces()
+            BrowserSplitController.shared.unregisterTerminalWindow(keyWindow)
+            closeBrowserTestWindow(keyWindow)
+        }
+        WebPreviewCommandReceiver.shared._testSetKeyWindowProvider { keyWindow }
+        WebPreviewCommandReceiver.shared._testSetSourceWindowResolver { _ in nil }
+
+        let gone = WebPreviewCommandReceiver.shared.perform(
+            splitOpenPayload(sourceSurfaceID: UUID())
+        )
+
+        #expect(gone.accepted)
+        #expect(gone.message == "Browser split opened.")
+        #expect(BrowserSplitController.shared.isVisible(in: keyWindow))
+    }
+
+    /// A pane hidden behind a zoomed split is not rendered, so its view has no
+    /// window; the controller that owns the split tree still names the window.
+    @Test func zoomedAwayPaneResolvesToTheWindowOfItsController() throws {
+        let appDelegate = try #require(NSApp.delegate as? AppDelegate)
+        let controller = TerminalController(appDelegate.yen)
+        let other = TerminalController(appDelegate.yen)
+        defer {
+            for owner in [controller, other] {
+                owner.window?.close()
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        let hidden = try #require(controller.surfaceTree.first)
+        let shown = try #require(controller.newSplit(at: hidden, direction: .right))
+        let shownNode = try #require(controller.surfaceTree.root?.node(view: shown))
+        controller.surfaceTree = SplitTree(root: controller.surfaceTree.root, zoomed: shownNode)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let window = try #require(controller.window)
+
+        #expect(hidden.window == nil)
+        #expect(WebPreviewCommandReceiver.windowOwningSurface(hidden.id, in: NSApp.windows) === window)
+        #expect(WebPreviewCommandReceiver.windowOwningSurface(shown.id, in: NSApp.windows) === window)
+        #expect(WebPreviewCommandReceiver.windowOwningSurface(UUID(), in: NSApp.windows) == nil)
+    }
+
     @Test func browserSplitControllerRequiresRegisteredTerminalWindow() {
         let controller = BrowserSplitController.shared
         let window = NSWindow(

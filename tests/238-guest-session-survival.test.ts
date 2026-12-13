@@ -609,12 +609,12 @@ describe("the guest side prints what the proof needs and never the nonce", () =>
 	test("the fragment writes the nonce only through SHA-256", () => {
 		const text = survivalRcFragment("/Users/Shared/yen-run/sv");
 		const uses = text.split("\n").filter((l) => l.includes("$_yen_sv_nonce"));
-		expect(uses.length).toBe(2);
+		expect(uses.length).toBe(1);
 		for (const line of uses)
 			expect(line).toContain('"$_yen_sv_nonce" | /usr/bin/shasum -a 256');
 		expect(text).toContain("typeset -g _yen_sv_nonce=");
 		expect(text).not.toContain("export _yen_sv_nonce");
-		expect(text).toContain("TMOUT=1");
+		expect(text).not.toContain("export _yen_sv_digest");
 	});
 
 	test("the facts reader finds the daemon, the shell and only the session's clients", () => {

@@ -867,11 +867,8 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 	},
 	{
 		id: "debug-start-pid",
-		paths: [
-			"Contents/Resources/lib/ide/debug-targets.sh",
-			"Contents/Resources/lib/ide/debugger.sh",
-		],
-		fact: "yen-cli/lib/ide/debugger.sh and debug-targets.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts). debug-targets.sh also gains debug_state_set_pid, which nothing in yen-cli calls",
+		paths: ["Contents/Resources/lib/ide/debugger.sh"],
+		fact: "yen-cli/lib/ide/debugger.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts)",
 	},
 	{
 		id: "changed-files-scope",
@@ -884,9 +881,18 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 		fact: "yen-cli/lib/ide/verify-test.sh changed between the release commit and the candidate commit: `yen ide test status` and `yen ide verify` name missing-python on a Mac without python3 (BDF-app.ide-needs-python3, tests/265-ide-project-contracts.test.ts)",
 	},
 	{
-		id: "web-verify-copy",
+		id: "web-own-bundle",
 		paths: ["Contents/Resources/commands/core/web"],
-		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` counts the signed verify copy (YENVerify.app, process yenverify) as a running YEN and finds that copy's executable from its Resources folder; tests/231-runtime-probe-yen-cli.test.ts checks the three lines and runs neither",
+		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` targets the executable that its own bundle's Info.plist names (CFBundleExecutable), so a verify, renamed or duplicated copy reaches only itself, sends nothing when its bundle cannot name the executable, counts as running only when that executable runs (compared by physical path), and sends its pane's YEN_SURFACE_ID so a split opens in that pane's window (BDF-app.cli-web-untargeted-from-renamed-copy, BDF-app.cli-split-uses-key-window); tests/280-web-own-bundle.test.ts runs the resolver and the posted command",
+	},
+	{
+		id: "copy-own-folder",
+		paths: [
+			"Contents/Resources/commands/core/config",
+			"Contents/Resources/commands/core/update",
+			"Contents/Resources/lib/common.sh",
+		],
+		fact: "yen-cli/commands/core/update, commands/core/config and lib/common.sh changed between the release commit and the candidate commit: `yen update` keeps update-seen-version and `yen config reset` deletes the config.yen in the Application Support folder of the bundle's own CFBundleIdentifier when it is a plain identifier, not com.yenchat.yen (BDF-app.copies-share-release-folder); tests/258-cli-command-contracts.test.ts and tests/47-update-signature-gate.test.ts run both from a copy",
 	},
 ];
 

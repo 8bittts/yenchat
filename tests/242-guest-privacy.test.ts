@@ -370,6 +370,8 @@ ${privacyRcFragment(dir)}
 for f in $precmd_functions; do $f; done
 _yen_ide_start_detect
 kill -USR1 $$
+# The trap only counts; sched runs the beat from an interactive prompt.
+_yen_pv_beat
 for f in $precmd_functions; do $f; done`,
 		);
 		const kv = keyValues(

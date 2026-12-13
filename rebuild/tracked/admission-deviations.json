@@ -1451,7 +1451,7 @@
 		},
 		{
 			"admitted_order": 65,
-			"cause": "reads BrowserCommandService@macos/Sources/Features/WebPreview/BrowserCommandService.swift",
+			"cause": "reads BaseTerminalController@macos/Sources/Features/Terminal/BaseTerminalController.swift; BrowserCommandService@macos/Sources/Features/WebPreview/BrowserCommandService.swift",
 			"path": "macos/Sources/Features/WebPreview/WebPreviewCommands.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -1745,7 +1745,7 @@
 		},
 		{
 			"admitted_order": 65,
-			"cause": "reads BrowserCommandService,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/BrowserCommandService.swift; FocusableTestView,closeBrowserTestWindow,installBrowserTestWindow@macos/Tests/Browser/BrowserTestSupport.swift; WebPreviewCommandReceiver,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; WebPreviewController,_testResetState@macos/Sources/Features/WebPreview/WebPreviewController.swift",
+			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; BrowserCommandService,_testSetKeyWindowProvider@macos/Sources/Features/WebPreview/BrowserCommandService.swift; FocusableTestView,closeBrowserTestWindow,installBrowserTestWindow@macos/Tests/Browser/BrowserTestSupport.swift; SplitTree,node@macos/Sources/Features/Splits/SplitTree.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; WebPreviewCommandReceiver,_testSetKeyWindowProvider,_testSetSourceWindowResolver@macos/Sources/Features/WebPreview/WebPreviewCommands.swift; WebPreviewController,_testResetState@macos/Sources/Features/WebPreview/WebPreviewController.swift",
 			"path": "macos/Tests/Browser/BrowserSplitWindowTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"

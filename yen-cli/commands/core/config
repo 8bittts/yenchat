@@ -7,8 +7,9 @@ source "${YEN_LIB}/init.sh"
 # Handle subcommands
 case "${1:-}" in
     reset)
-        # Reset config to YEN defaults
-        config_path="${HOME}/Library/Application Support/com.yenchat.yen/config.yen"
+        # Reset config to YEN defaults. The bundle's own file only: the CLI never
+        # deletes a file that an inherited YEN_CONFIG_PATH names.
+        config_path="$(yen_app_support_dir)/config.yen"
 
         if [[ ! -f "$config_path" ]]; then
             yen_info "Config file does not exist. Using YEN defaults."
@@ -57,7 +58,7 @@ echo ""
 yen_info "Use Cmd+, to open Settings in YEN Terminal"
 echo ""
 echo "  Or edit config directly:"
-echo "  ${HOME}/Library/Application Support/com.yenchat.yen/config.yen"
+echo "  $(yen_app_support_dir)/config.yen"
 echo ""
 echo "Commands:"
 echo "  yen config reset   Reset to YEN defaults"

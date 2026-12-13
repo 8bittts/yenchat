@@ -307,7 +307,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
 - The copy keeps its Scratchpad, Settings config and background images under `com.yenchat.yenverify`.
-  The engine's other Application Support files still use the compiled `com.yenchat.yen`.
+  A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `update-seen-version` and `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)); an older copy still uses the compiled `com.yenchat.yen` for them.
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
 - Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.
@@ -329,7 +329,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Judge Esc behavior only from a real key press.
 - Leave 2 seconds between synthetic clicks; a click within about 1.5 seconds of the previous one was dropped repeatedly.
 - For a pass isolated from the operator's files, add `--env CFFIXED_USER_HOME="$SCRATCH/home"`.
-  The engine then reads `$SCRATCH/home/Library/Application Support/com.yenchat.yen/config.yen`, sessions go to `$SCRATCH/home/.local/state/yen/zmx`, and the token readers see only that home's tool records.
+  The engine then reads the config under `$SCRATCH/home/Library/Application Support/`, in the copy's own identifier folder, sessions go to `$SCRATCH/home/.local/state/yen/zmx`, and the token readers see only that home's tool records.
   A `theme` line in that config changes the terminal and the app appearance, where the same line in a `YEN_CONFIG_PATH` file does not.
   The preferences domain and the window restore state do not move, and Foundation's temporary folder follows neither `CFFIXED_USER_HOME` nor `TMPDIR` ([State isolation](16-rebuild.md#state-isolation)).
   `UserDefaults.standard` still reads and writes the real `com.yenchat.yenverify` domain, and macOS restores the windows saved for the bundle identifier.

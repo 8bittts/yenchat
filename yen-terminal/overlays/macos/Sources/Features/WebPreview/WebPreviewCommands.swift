@@ -39,6 +39,8 @@ struct WebPreviewCommandPayload: Equatable, Sendable {
     let responsePath: String?
     let targetExecutablePath: String?
     let target: BrowserSurfaceTarget
+    /// The pane the CLI ran in (its `YEN_SURFACE_ID`), as `yen pane` names it.
+    let sourceSurfaceID: UUID?
 
     init(
         action: WebPreviewCommandAction,
@@ -46,7 +48,8 @@ struct WebPreviewCommandPayload: Equatable, Sendable {
         presentation: WebPreviewPresentation,
         responsePath: String?,
         targetExecutablePath: String?,
-        target: BrowserSurfaceTarget = .automatic
+        target: BrowserSurfaceTarget = .automatic,
+        sourceSurfaceID: UUID? = nil
     ) {
         self.action = action
         self.urlString = urlString
@@ -54,6 +57,12 @@ struct WebPreviewCommandPayload: Equatable, Sendable {
         self.responsePath = responsePath
         self.targetExecutablePath = targetExecutablePath
         self.target = target
+        self.sourceSurfaceID = sourceSurfaceID
+    }
+
+    /// An open that may become a split needs the window of the pane that asked.
+    var opensInSourceWindow: Bool {
+        action == .open && presentation != .window
     }
 
     static func from(userInfo: [AnyHashable: Any]?) -> WebPreviewCommandPayload? {
@@ -94,13 +103,19 @@ struct WebPreviewCommandPayload: Equatable, Sendable {
             }
         }
 
+        // A pane id that is not a UUID names no pane; the command still runs.
+        let sourceSurfaceID = (userInfo?["surface_id"] as? String).flatMap {
+            UUID(uuidString: $0.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+
         return WebPreviewCommandPayload(
             action: action,
             urlString: userInfo?["url"] as? String,
             presentation: presentation,
             responsePath: userInfo?["response_path"] as? String,
             targetExecutablePath: targetExecutablePath,
-            target: target
+            target: target,
+            sourceSurfaceID: sourceSurfaceID
         )
     }
 }
@@ -122,6 +137,9 @@ final class WebPreviewCommandReceiver: NSObject {
     static let shared = WebPreviewCommandReceiver()
 
     private var installed = false
+    private var sourceWindowResolver: @MainActor (UUID) -> NSWindow? = { surfaceID in
+        WebPreviewCommandReceiver.windowOwningSurface(surfaceID, in: NSApp.windows)
+    }
 
     private override init() {
         super.init()
@@ -150,13 +168,20 @@ final class WebPreviewCommandReceiver: NSObject {
         writeResponse(result, to: payload.responsePath)
     }
 
+    /// A split opens in the window of the pane the command names. A pane the
+    /// app cannot find (an old id a shell kept) names no window, and the
+    /// service falls back to its own key-window chain.
     @discardableResult
     func perform(_ payload: WebPreviewCommandPayload) -> WebPreviewCommandResult {
-        BrowserCommandService.shared.perform(
+        let sourceWindow = payload.opensInSourceWindow
+            ? payload.sourceSurfaceID.flatMap { sourceWindowResolver($0) }
+            : nil
+        return BrowserCommandService.shared.perform(
             action: payload.action,
             urlString: payload.urlString,
             presentation: payload.presentation,
             target: payload.target,
+            sourceWindow: sourceWindow,
             acknowledgedExecutablePath: acknowledgedExecutablePath(for: payload)
         )
     }
@@ -193,14 +218,25 @@ final class WebPreviewCommandReceiver: NSObject {
             && standardizedURL.lastPathComponent.hasPrefix("yen-web-command.")
     }
 
+    /// The window of the controller whose split tree holds the pane. A pane
+    /// behind a zoomed split is not rendered, so its own view has no window.
+    static func windowOwningSurface(_ surfaceID: UUID, in windows: [NSWindow]) -> NSWindow? {
+        windows.first { window in
+            guard let controller = window.windowController as? BaseTerminalController else { return false }
+            return controller.surfaceTree.contains { $0.id == surfaceID }
+        }
+    }
+
     nonisolated static func targetExecutablePathMatches(_ targetPath: String?, executablePath: String?) -> Bool {
         guard let targetPath = targetPath?.trimmingCharacters(in: .whitespacesAndNewlines),
               !targetPath.isEmpty else {
             return true
         }
         guard let executablePath else { return false }
-        return URL(fileURLWithPath: targetPath).standardizedFileURL.path
-            == URL(fileURLWithPath: executablePath).standardizedFileURL.path
+        // The CLI posts the physical path; a copy started through a symlinked
+        // folder knows itself by the path it was started with.
+        return URL(fileURLWithPath: targetPath).resolvingSymlinksInPath().path
+            == URL(fileURLWithPath: executablePath).resolvingSymlinksInPath().path
     }
 
     private func isAllowedResponsePath(_ path: String) -> Bool {
@@ -212,6 +248,12 @@ final class WebPreviewCommandReceiver: NSObject {
 extension WebPreviewCommandReceiver {
     func _testSetKeyWindowProvider(_ provider: (() -> NSWindow?)?) {
         BrowserCommandService.shared._testSetKeyWindowProvider(provider)
+    }
+
+    func _testSetSourceWindowResolver(_ resolver: (@MainActor (UUID) -> NSWindow?)?) {
+        sourceWindowResolver = resolver ?? { surfaceID in
+            WebPreviewCommandReceiver.windowOwningSurface(surfaceID, in: NSApp.windows)
+        }
     }
 }
 #endif

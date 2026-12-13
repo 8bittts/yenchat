@@ -369,6 +369,17 @@ CLI_HELP_ZIG="ghostty/src/cli/help.zig"
 apply_overlay_patch cli-help-tiered-action-filtering
 
 # ============================================================================
+# Engine folders follow the main bundle
+# ============================================================================
+# The engine joined its Application Support and Caches folders with the
+# compiled identifier com.yenchat.yen, so a Debug or verify copy's
+# +edit-config and +list-themes reached the release app's config.yen
+# (BDF-app.copies-share-release-folder). It now joins the identifier of the
+# bundle it runs from, as the app's Bundle.main.bundleIdentifier.
+
+apply_overlay_patch app-support-main-bundle
+
+# ============================================================================
 # Align AppleScript perform action with shared automation policy
 # ============================================================================
 # Keep AppleScript `perform action` on the same allowlisted command surface as

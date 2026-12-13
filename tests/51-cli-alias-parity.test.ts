@@ -96,6 +96,10 @@ exit 1
 	);
 	chmodSync(join(binDir, "pgrep"), 0o755);
 
+	// A targeted command counts only its target's process, which `ps` lists.
+	writeFileSync(join(binDir, "ps"), "#!/bin/bash\nexit 0\n", "utf8");
+	chmodSync(join(binDir, "ps"), 0o755);
+
 	writeFileSync(
 		join(binDir, "osascript"),
 		`#!/bin/bash
@@ -136,6 +140,19 @@ exit 0
 		"utf8",
 	);
 	chmodSync(join(binDir, "pgrep"), 0o755);
+
+	// A targeted command counts only its target's process: every executable in
+	// a fixture bundle runs, and so does each path in running.txt.
+	writeFileSync(
+		join(binDir, "ps"),
+		`#!/bin/bash
+/usr/bin/find "${root}" -path '*/Contents/MacOS/*' -type f -exec /bin/realpath {} \\;
+[ -f "${root}/running.txt" ] && /bin/cat "${root}/running.txt"
+exit 0
+`,
+		"utf8",
+	);
+	chmodSync(join(binDir, "ps"), 0o755);
 
 	writeFileSync(
 		join(binDir, "osascript"),
@@ -242,6 +259,10 @@ describe("CLI alias parity guards", () => {
 				recursive: true,
 			});
 			writeFileSync(join(appResources, "lib", "init.sh"), "#!/bin/bash\n");
+			writeFileSync(
+				join(root, "YEN.app", "Contents", "Info.plist"),
+				'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>\n',
+			);
 			writeFileSync(appExecutable, "#!/bin/bash\n");
 			chmodSync(appExecutable, 0o755);
 
@@ -324,16 +345,16 @@ describe("CLI alias parity guards", () => {
 
 		withFakeRunningYen(({ env, logFile, root }) => {
 			const devResources = join(root, "workspace", "yen-cli");
-			const explicitTarget = join(
-				root,
-				"missing",
-				"YEN.app",
-				"Contents",
-				"MacOS",
-				"yen",
-			);
+			// The override names a real executable: the CLI counts it as
+			// running by its physical path, and posts that path.
+			const named = join(root, "other", "YEN.app", "Contents", "MacOS", "yen");
+			mkdirSync(join(named, ".."), { recursive: true });
+			writeFileSync(named, "#!/bin/bash\n");
+			chmodSync(named, 0o755);
+			const explicitTarget = realpathSync(named);
 			mkdirSync(join(devResources, "lib"), { recursive: true });
 			writeFileSync(join(devResources, "lib", "init.sh"), "#!/bin/bash\n");
+			writeFileSync(join(root, "running.txt"), `${named}\n`);
 
 			const overrideRes = spawnSync(webCommandPath, ["status"], {
 				cwd: repoRoot,
@@ -342,7 +363,7 @@ describe("CLI alias parity guards", () => {
 					...env,
 					YEN_LIB: join(devResources, "lib"),
 					YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH: "1",
-					YEN_WEB_TARGET_EXECUTABLE_PATH: explicitTarget,
+					YEN_WEB_TARGET_EXECUTABLE_PATH: named,
 				},
 			});
 

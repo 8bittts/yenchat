@@ -41,10 +41,12 @@ The sessions-off capture record comes from one run of the Developer ID signed ca
 The sessions-on and reference capture records each hold three shell fields that no capture run wrote (`yen_chpwd_loaded`, `yen_deferred_init_gone`, `yen_preexec_loaded`); a new run of each record replaces them.
 Keep external browser and mail-handler delivery open until a capture records that each click started the default handler: in the recorded run the capture-off `https` hand-off was not observed and the `mailto` click started no process, so `ECA-terminal-links` stays pending.
 The capture ends a hand-off process only when that process's own environment holds the run's fixture home, and no run has shown yet that a handler started by LaunchServices carries it; a handler without it fails the run and keeps the fixture home.
-A `yen web open --split` from the CLI resolves the key window, so it is refused in a fresh launch until the terminal is focused and again after the browser window closes; one diagnostic run of the candidate observed both, the capture's probe runs the split before any browser window opens, and no run has observed 1.313 in that condition.
+In the signed candidate a `yen web open --split` from the CLI resolves the key window, so it is refused in a fresh launch until the terminal is focused and again after the browser window closes; one diagnostic run observed both, and no run has observed 1.313 in that condition.
+The source now names the CLI's pane in the command, and no build has run it.
 The 1.313 CLI in a verify copy posts `yen web` commands with no target and every running YEN acts on them, so a 1.313 copy runs web commands only in the guest; the candidate's CLI names its own copy.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-`bun run test` fails 1 test on the consolidated source: the committed automation records (`tests/252`) carry the open `restarts.kept` finding.
+The source holds product changes that no build has yet: until the next product rebuild `bun run test` fails in the tests that read the host, candidate, signed-copy, offline matrix, zmx and guest records, and `13-guest-automation.ts --check`, the candidate checks, `48-two-pipelines.ts`, `53-tracked-host.ts`, `58-host-exit.ts` and `98-guest-cli.ts` report stale records.
+After the rebuild one test stays failing: the committed automation records (`tests/252`) carry the open `restarts.kept` finding.
 The host, candidate, signed-copy and guest records describe the build of the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change, and every guest run that installs the candidate ran again on its Developer ID signed copy.
 The automation check fails on one result: one session of the candidate was not kept across a restart (`restarts.kept` in `au-shell-candidate-2`), and no cause names it, so `13-guest-automation.ts --check` reports 2 findings.
 The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
@@ -363,15 +365,13 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
   Widen the upgrade surface map: `UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so `64-shipping-commits.ts` sees no surface when one of those files changes.
   Exit: each outcome has a `UPG` row with a measured result or an operator decision, and the surface map names every file a listed surface runs or follows the CLI's own source lines.
-- [ ] **Next product rebuild.** Put every known product change in before the next signed copy, so the guest runs repeat once.
-  Remove `debug_state_set_pid` from `yen-cli/lib/ide/debug-targets.sh`: nothing calls it, and the `debug-start-pid` static cause and a test in `tests/240` say so.
-  Give a Debug or verify copy its own folder in the bundled CLI and the engine's CLI actions: `yen update` keeps `update-seen-version` under `com.yenchat.yen`, `yen config reset` deletes the `config.yen` there, and the engine's `+edit-config` and `+list-themes` resolve the folder of the compiled bundle id (`BDF-app.copies-share-release-folder`, whose app part the candidate fixes).
-  Name the pane in a CLI split: the `yen web` receiver passes no source window, so `BrowserCommandService` opens the split in the key window; the CLI sends its `YEN_SURFACE_ID`, as `yen pane` does, and the app resolves that pane's window and uses the key window only when no pane is named.
-  Derive the web target from the CLI's own bundle path: `yen-cli/commands/core/web` names a target only for `YEN.app`, `YENVerify.app` and a development checkout, and the app acts on a command with no target, so a renamed or duplicated install sends its web commands to every running YEN.
-  Add a `BDF` row for each of those two defects, with a proof kind in `72-baseline-defects.ts` that runs the static target resolver on the CLI of both builds.
-  Give a signaled detect time to exit in `tests/259`: its `leftOver` reads the process state right after the shell exits, which failed once on a loaded host, and the offline matrix pins that file, so the change lands with the matrix run of this rebuild.
+- [ ] **Next product rebuild.** Build, sign and capture once with every known product change in, so the guest runs repeat once.
+  The source holds the changes, and none is compiled or run in an app: `debug_state_set_pid` is gone, the bundled CLI and the engine name a copy's folder from the running bundle's identifier (a plain identifier, else `com.yenchat.yen`), a CLI split names its pane and uses the key window when the app cannot find that pane, and `yen web` targets the executable its own bundle names and sends nothing when the bundle cannot name one.
+  Compile and run the Browser suites with the zoomed-pane, gone-pane fallback, non-UUID and symlinked-target tests and one mutation of `windowOwningSurface`, and the engine's `commonDir` and `usableBundleId` Zig tests.
+  Generate the tree again, write the host copies with `53-tracked-host.ts --write`, lock with `48-two-pipelines.ts --lock`, and re-vendor zmx for the `app-support-main-bundle` patch.
+  Build and sign the candidate, renew the host, candidate, signed-copy and offline matrix records (the matrix pins `tests/259`, which changed), and measure `+edit-config`, `+list-themes`, `yen update` and `yen config reset` in a built copy.
   Renew the three candidate capture records from the new signed copy, and observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  The signal-safe pane fragment ([Test isolation](#test-isolation)) changes every guest step digest, so it lands with the same renewal.
+  Take the guest records again once, because the pane fragments changed every judged step digest.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -524,10 +524,10 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The new test "applies a result that lands while the prompt checks the detect" forces that order in zsh and bash and fails on the old source, and 259 fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. [Defect row](../rebuild/rows/baseline-defects.jsonl) · [Shell integration](12-commands.md)
 
 - [ ] Make the guest pane shell's instrumentation signal-safe.
-  The harness's pane fragment writes its counter in `TRAPALRM` and answers a look in `TRAPUSR1` with a command substitution, and zsh runs a trap inside the signal handler while it waits for input.
-  In plain zsh with no app the fragment wedged once in 15,571 looks, and its tick wrote one number three times in 1 of 1,983 signals sent within 0.06 s of the tick; `counter-tick-at-look` explains the one such break in `se-limit-candidate` until then.
-  Write nothing through stdio and fork nothing inside a trap, and give every restart run one control pane whose shell has no traps, so a loss in the control pane points at the app or the daemon and a loss only in trapped panes points at the harness.
-  Exit: the new fragment survives the flood repro with no wedge in at least 50,000 looks, and the renewed guest records hold.
+  The three pane fragments (sessions, survival, privacy) only count in a trap: the work runs from the line editor, woken through a FIFO the shell holds itself (`scripts/rebuild/lib/guest-pane-wake.ts`) and by a once-a-second `sched` beat, and each restart run opens one control pane whose shell sets no traps.
+  In plain zsh with no app the new fragments answered 67,602 sessions looks and 58,931 survival looks with no wedge, no late answer and no duplicate, and they answer during a burst of signals (`tests/281`).
+  A loss in the control pane points at the app or the daemon, and a loss only in trapped panes points at the harness.
+  Exit: the renewed guest records hold.
 
 - [ ] Make the offline matrix refuse a run that host load voids.
   A run of `100-offline-matrix.ts --run` under another build's load, a 1 minute load average of 108 to 135, failed 20 tests on the 1.313 side, each on a time limit, and wrote its record; the repeat at a load under 8 found none.

@@ -67,6 +67,17 @@ func closeBrowserTestWindow(_ window: NSWindow?) {
     window.close()
 }
 
+func splitOpenPayload(sourceSurfaceID: UUID?) -> WebPreviewCommandPayload {
+    WebPreviewCommandPayload(
+        action: .open,
+        urlString: "https://yen.chat/docs",
+        presentation: .split,
+        responsePath: nil,
+        targetExecutablePath: nil,
+        sourceSurfaceID: sourceSurfaceID
+    )
+}
+
 func reloadPayload(target: BrowserSurfaceTarget = .automatic) -> WebPreviewCommandPayload {
     WebPreviewCommandPayload(
         action: .reload,

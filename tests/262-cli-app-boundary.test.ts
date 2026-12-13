@@ -44,7 +44,11 @@ describe("the notification names", () => {
 	};
 
 	test("that `yen web` and `yen pane` post are the ones the app listens to", () => {
-		app.onPath("pgrep", "exit 0");
+		// A bundle that names its executable, and that executable running:
+		// inside a bundle `yen web` posts only with a target.
+		app.infoPlist({ CFBundleExecutable: "yen" });
+		const exe = app.script(join(app.contents, "MacOS/yen"), "exit 0");
+		app.onPath("ps", `printf '%s\\n' '${exe}'`);
 		app.onPath("osascript", "exit 1");
 		expect(posted(["web", "reload"], {})).toEqual([inApp("webCommand")]);
 		const surface = { YEN_SURFACE_ID: "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C" };

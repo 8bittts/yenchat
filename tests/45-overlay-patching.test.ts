@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { BUNDLE_ID_CASES } from "./fixtures/cli-bundle";
 
 type ProcResult = {
 	status: number | null;
@@ -21,6 +22,20 @@ type ProcResult = {
 };
 
 const repoRoot = process.cwd();
+
+/** A Zig string literal for `text`: bytes outside printable ASCII as `\xNN`. */
+function zigString(text: string): string {
+	const body = [...Buffer.from(text, "utf8")]
+		.map((b) =>
+			b === 0x0a
+				? "\\n"
+				: b >= 0x20 && b < 0x7f && b !== 0x22 && b !== 0x5c
+					? String.fromCharCode(b)
+					: `\\x${b.toString(16).padStart(2, "0")}`,
+		)
+		.join("");
+	return `"${body}"`;
+}
 const patchFilePath = join(repoRoot, "scripts/lib/patch-file.py");
 const patchesDir = join(repoRoot, "scripts/lib/patches");
 const appleScriptPolicyHelperPath = join(
@@ -798,6 +813,98 @@ ${patchBlock}`;
 			const driftRun = run("bash", ["-lc", command]);
 			expect(driftRun.status).toBe(1);
 			expect(output(driftRun)).toContain("extra-replace anchor not found");
+		});
+	});
+
+	test("engine folders follow the main bundle: the patch applies once, is idempotent, and fails closed on drift", () => {
+		// BDF-app.copies-share-release-folder: +edit-config, +list-themes and the
+		// Caches folder join the folder of the bundle the engine runs from.
+		expect(
+			phaseSource("07-patches.sh")
+				.split("\n")
+				.filter(
+					(line) => line === "apply_overlay_patch app-support-main-bundle",
+				),
+		).toHaveLength(1);
+		const unpatched = [
+			"fn commonDir(",
+			"    const base_dir = std.mem.sliceTo(c_str, 0);",
+			"",
+			"    return try std.fs.path.join(",
+			"        alloc,",
+			"        &.{ base_dir, build_config.bundle_id, sub_path },",
+			"    );",
+			"}",
+			"",
+			'test "cacheDir paths" {',
+			"}",
+			"",
+		].join("\n");
+		withTempDir((fixtureRoot) => {
+			const macosPath = join(fixtureRoot, "ghostty/src/os/macos.zig");
+			mkdirSync(dirname(macosPath), { recursive: true });
+			writeFileSync(macosPath, unpatched, "utf8");
+			const command = `set -euo pipefail
+cd "${fixtureRoot}"
+PATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}
+PATCHES_DIR="${patchesDir}"
+${patchCommands(["app-support-main-bundle"])}`;
+			const first = run("bash", ["-lc", command]);
+			expect([first.status, output(first)]).toEqual([
+				0,
+				expect.stringContaining(
+					"Applied engine folders follow the main bundle",
+				),
+			]);
+			const patched = readFileSync(macosPath, "utf8");
+			expect(patched).toContain("&.{ base_dir, mainBundleId(), sub_path },");
+			expect(patched).not.toContain(
+				"&.{ base_dir, build_config.bundle_id, sub_path },",
+			);
+			expect(patched).toContain('objc.sel("mainBundle")');
+			expect(patched).toContain('"bundleIdentifier"');
+			expect(patched).toContain(
+				'test "commonDir joins the main bundle identifier"',
+			);
+			// The engine keeps only a plain identifier, by the same cases the
+			// CLI's tests use (tests/258), each in the engine's own Zig test.
+			expect(patched).toContain(
+				"return usableBundleId(std.mem.sliceTo(c_str, 0));",
+			);
+			const zigTest = patched.slice(
+				patched.indexOf('test "usableBundleId keeps only a plain identifier"'),
+			);
+			const [kept, dropped] = zigTest
+				.split("\n")
+				.filter((line) => line.includes("[_][]const u8{"));
+			for (const [line, ids] of [
+				[kept, BUNDLE_ID_CASES.own],
+				[dropped, BUNDLE_ID_CASES.fallback],
+			] as const) {
+				expect(line).toBe(
+					`    for ([_][]const u8{ ${ids.map(zigString).join(", ")} }) |id| {`,
+				);
+			}
+			expect(patched.indexOf("fn mainBundleId(")).toBeLessThan(
+				patched.indexOf('test "cacheDir paths"'),
+			);
+			const second = run("bash", ["-lc", command]);
+			expect([second.status, readFileSync(macosPath, "utf8")]).toEqual([
+				0,
+				patched,
+			]);
+			expect(output(second)).toContain("already applied (idempotent skip)");
+			writeFileSync(
+				macosPath,
+				unpatched.replace(
+					"base_dir, build_config.bundle_id",
+					"base_dir, bundle_id",
+				),
+				"utf8",
+			);
+			const drift = run("bash", ["-lc", command]);
+			expect(drift.status).toBe(1);
+			expect(output(drift)).toContain("patch anchor not found");
 		});
 	});
 

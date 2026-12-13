@@ -103,6 +103,9 @@ The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults`
 
 **Config.** Settings writes `~/Library/Application Support/com.yenchat.yen/config.yen`.
 The runtime reads only `~/.config/yen/config(.yen)` and that Application Support path, never a Ghostty path.
+When `YEN_CONFIG_PATH` names a file, every build, Release included, has the engine load that one file instead of the default files, and Settings reads and writes the same file (`AppDelegate`, `SettingsController.resolveConfigPath`).
+A copy with another bundle identifier uses its own identifier's folder in place of `com.yenchat.yen`.
+The engine and the bundled CLI take an identifier only when it is a plain one (`[A-Za-z0-9.-]+`, not `.` or `..`) and use `com.yenchat.yen` otherwise, so they always name the same folder.
 `ManagedConfigDocument.merged(intoExistingLines:)` deduplicates non-repeatable keys; for keys in `repeatableKeys` a managed value replaces only the first occurrence, so a `font-family` fallback chain survives.
 `shell-integration-features` always gains `no-cursor` so shell integration cannot override the chosen cursor; other features are preserved.
 `SettingsController.managedConfigSettings` declares each managed key once, in write order: its default, reader, writer and reset (`ManagedConfigSetting`); `ManagedConfigCodec` holds the defaults, ranges and text forms as pure functions.

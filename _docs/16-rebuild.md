@@ -535,8 +535,17 @@ A preference row that an `entry-preferences` row names cites that `EPR` ID and l
 `identity` says whether the name depends on the bundle identifier.
 Preferences follow the running copy's identifier.
 In 1.313 the engine's Application Support and Caches folders do not: `build_config.bundle_id` is the constant `com.yenchat.yen`, and Settings, the Scratchpad and the CLI hard-code the same name, so a Debug or verify copy reads and writes the release copy's `config.yen` and `scratchpad.txt` (`BDF-app.copies-share-release-folder`).
-The candidate fixes that for the app: the Scratchpad, the Settings config path and the background-image folder follow the running copy's identifier, and a copy other than `com.yenchat.yen` hands the engine its own config file, which the engine then loads alone.
-The bundled CLI's `update-seen-version` and `yen config reset`, the engine's `+edit-config` and `+list-themes`, and the engine's Caches folder still use `com.yenchat.yen` in every copy.
+The candidate fixes that in every part of a copy, with one behavior in every build.
+The Scratchpad, the Settings config path and the background-image folder follow the running copy's identifier, and a copy other than `com.yenchat.yen` hands the engine its own config file, which the engine then loads alone.
+The bundled CLI reads `CFBundleIdentifier` from its own bundle's `Info.plist` (`yen_app_support_dir` in `yen-cli/lib/common.sh`), and the engine joins the main bundle's identifier instead of `build_config.bundle_id` for its whole Application Support and Caches folder (`scripts/lib/patches/app-support-main-bundle.new`).
+Both take the identifier only when it is a plain one (`[A-Za-z0-9.-]+`, not `.` or `..`) and `com.yenchat.yen` otherwise (`usableBundleId`), so they name the same folder for any `Info.plist`.
+For a copy with another identifier, these paths move from the `com.yenchat.yen` folder to the copy's own:
+
+- `update-seen-version` of `yen update`, unless `YEN_UPDATE_STATE_FILE` names another file;
+- the `config.yen` that `yen config reset` deletes and names, which never follows `YEN_CONFIG_PATH`;
+- the engine's default `config.yen` and the legacy `config` beside it, which `+edit-config` opens and an engine with no explicit config path loads;
+- `auto/theme.yen` beside that config, which `+list-themes` writes;
+- the engine's Caches folder, which holds `sentry/`, the crash database, when an `XDG_CACHE_HOME` is set.
 
 ### Below the floor
 
@@ -1702,7 +1711,14 @@ bun scripts/rebuild/49-candidate-parity.ts --check --forbid <ssh-user>,<host>
 #### Session survival in the guest
 
 `39-guest-survival.ts --run <name>` puts one live persistent session of 1.313 under an in-place replacement of the app, in one clone of the guest baseline, and writes `rebuild/guest/probes/<name>.json` with `kind: session-survival`.
-The pane shell's `.zshrc` fragment keeps an unexported random nonce, appends a line to a counter file each second through `TMOUT` and `TRAPALRM`, and answers `SIGUSR1` with the nonce's SHA-256 and its own PID; the nonce never leaves the guest.
+The pane shell's `.zshrc` fragment keeps an unexported random nonce, appends a line to a counter file about once a second, and answers `SIGUSR1` with the nonce's SHA-256 and its own PID; the nonce never leaves the guest.
+A trap in a pane fragment adds one to a number and writes one byte, with one `write(2)`, into a FIFO that the shell itself holds open (`scripts/rebuild/lib/guest-pane-wake.ts`); the line editor's `zle -F` handler on that FIFO, and a beat that `sched` runs once a second from the line editor's wait, write the counter, the answers and each command's result, so nothing goes through stdio and nothing forks inside a signal handler.
+The shell is its own writer, so the wake adds no process to any census, and the FIFO is close-on-exec, so no child holds it.
+In plain zsh with no app, a fragment that writes and forks in its traps wedged at the 151st look that landed inside the counter tick's write, with the forked child stuck as in the restart diagnostics below.
+With the wake, the fragment answered 67,602 looks from 130 shells, sent within a few milliseconds of their ticks (63,839 within 5 ms), with no wedge, no lost or late answer, no number written twice and every shell ending through its exit command; the survival fragment answered 58,931 such looks from 120 shells the same way.
+A pane counts, answers and runs a command only while it waits at its prompt; a signal sent during a foreground command is answered once the prompt returns, as zsh already ran the old traps only then (`tests/281-guest-pane-traps.test.ts`).
+Every signal restarts the line editor's one-second wait, so signals faster than once a second, such as `SIGWINCH` during a resize, hold the beat back for as long as they last; with the beat alone, looks sent during a 10 s burst every 0.3 s to 0.9 s went unanswered past the harness's 5 s wait.
+The FIFO wakes the line editor during such a burst too, so each look and command is answered within the wait, and only the counter waits for the burst to end (`tests/281-guest-pane-traps.test.ts`).
 Each transition samples the app, the zmx daemon, the pane shell, the zmx client and the counter, asks the trap, ends the app by a handled quit (`NSRunningApplication.terminate`) or by `SIGKILL` of the recorded PID, replaces the bundle with `ditto`, launches it by path and waits for a client.
 Each launch runs 40 s before the next transition, past the orphan reaper's first sweep.
 The client is a process named `zmx` or `zmx-<16 hex>` whose arguments attach the session; the `/usr/bin/login` wrapper that also names the session is not a client.
@@ -1784,9 +1800,9 @@ Three more causes name what the candidate does on purpose, and each holds only f
 - `renamed-theme`: a launch points `theme = Ghostty Default Style Dark` at `YEN Default Style Dark`, where 1.313 writes `theme = YEN`.
 
 The static part compares the bundled CLI, the shell integration, terminfo, the scripting definition, the intents metadata and the helper executables by the committed manifests, and cites the `CLM` or `CRB` row that already judges a file.
-Ten files differ without such a row, and each has exactly one cause in `STATIC_CAUSES`, whose fact names the change and the test that runs it.
+Twelve files differ without such a row, and each has exactly one cause in `STATIC_CAUSES`, whose fact names the change and the test that runs it.
 `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` hold the two detect fixes that landed after 1.313 (`BDF-app.first-prompt-folder-access`, `BDF-app.first-prompt-developer-tools-dialog`), and the zsh and bash integrations give the detect file a random name that only its owner can read (`detect-file-private`).
-The others are the LSP initialize limit (`lsp-init-timeout`), the debugger's process ID in the launching state (`debug-start-pid`), the changed-files plan (`changed-files-scope`), the missing-python reason (`missing-python-named`) and the signed verify copy in `yen web` (`web-verify-copy`).
+The others are the LSP initialize limit (`lsp-init-timeout`), the debugger's process ID in the launching state (`debug-start-pid`), the changed-files plan (`changed-files-scope`), the missing-python reason (`missing-python-named`), the target and source pane of `yen web` taken from the CLI's own bundle (`web-own-bundle`), and the copy's own folder for `yen update` and `yen config reset` (`copy-own-folder`).
 `--check` fails on a differing file with no cause, on a cause that names a file that does not differ, and on a file that two causes name.
 
 `98 --check` fails on each of these (`tests/240-guest-cli-parity.test.ts`):
@@ -1825,7 +1841,7 @@ Each family has a run of 1.313, a run of the candidate and a control, and every 
 - `interrupt`: the app is killed after the first and before the last of seven sessions is back; the session of the interrupted launch's own window is the eighth.
 - `limit`: eleven sessions in two windows with splits, with a sweep each 10 s and a grace of 40 s.
 
-Each pane shell keeps the nonce, counter and `SIGUSR1` trap of the survival runs, and `SIGUSR2` runs one command of a fixed list inside it.
+Each pane shell keeps the nonce, counter and `SIGUSR1` answer of the survival runs, and `SIGUSR2` asks it to run one command of a fixed list inside it.
 Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
 The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.
 The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
@@ -1833,7 +1849,7 @@ XTVERSION is asked by a full-screen program in the old session, and both apps gi
 
 Every fact of the nine runs that hold the candidate holds but one, and every fact of 1.313's five runs holds but one:
 - `limit`, candidate: the counter of pane `s10` wrote one number three times within 0.03 s of its last look's `SIGUSR1` and then counted on (`counter-tick-at-look`).
-  The harness's own pane fragment in plain zsh, with no app and no guest, did the same once in 1,983 signals sent within 0.06 s of its `TMOUT` tick, so the break is the harness's and not the app's.
+  That run's pane fragment, which wrote in its traps, in plain zsh with no app and no guest, did the same once in 1,983 signals sent within 0.06 s of its `TMOUT` tick, so the break is the harness's and not the app's.
   The cause holds only when each break of the pane's series is a tick of at most 5 centiseconds within 0.1 s of one of the pane's look times, and the count between the first and last look advanced by the elapsed seconds within 2.
 - `contracts`: a pane with an explicit command runs in the session that the launch planted in 1.313's environment and outlives the app (`inherited-marker`); the candidate keeps the contract.
 - `relaunch`: both apps restore the two windows with their splits, and all four sessions have a client within 2.1 s of the launch; `se-upgrade` does the same within 5.1 s in both directions, with the scrollback, the wrapped rows and the XTVERSION reply.
@@ -2119,6 +2135,11 @@ What the restart runs show:
 - A first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane before the cycles and in none of 11 that kept nothing, in both apps.
 - Three candidate runs with the exit hook passed the judged cycles limit and none of nine without it did, but each of them with a record had kept a pane, so the runs do not show whether the hook lengthens the cycles.
 - No run shows what ends a shell that exits, and the judged loss is such an exit, so `restarts.kept` has no cause and `13 --check` keeps its finding.
+
+Each restart run opens one control pane in `work/control` after the cycles.
+Its shell stops reading `.zshrc` after it writes `control.txt` (`<pid> <session>`), so it sets no trap, no counter and no exit hook.
+The run adds that session to `sessions.txt` as `control`, each sample records its shell, daemon, clients, socket and records, and the result lists each restart as `kept`, `lost` or `none` for it (`controlAfter`).
+A loss in the control pane points at the app or the daemon; a loss only in the trapped panes points at the harness.
 
 #### Candidate gates
 

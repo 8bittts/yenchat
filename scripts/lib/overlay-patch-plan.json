@@ -467,6 +467,23 @@
 			"@$PATCHES_DIR/cli-yen-run-policy.old:::@$PATCHES_DIR/cli-yen-run-policy.new"
 		]
 	},
+	"app-support-main-bundle": {
+		"target": "ghostty/src/os/macos.zig",
+		"arguments": [
+			"--label",
+			"engine folders follow the main bundle",
+			"--mode",
+			"exact",
+			"--marker",
+			"&.{ base_dir, mainBundleId(), sub_path },",
+			"--old-block",
+			"@$PATCHES_DIR/app-support-main-bundle.old",
+			"--new-block",
+			"@$PATCHES_DIR/app-support-main-bundle.new",
+			"--post-verify",
+			"fn mainBundleId() []const u8 {"
+		]
+	},
 	"cli-help-tiered-action-filtering": {
 		"target": "ghostty/src/cli/help.zig",
 		"arguments": [

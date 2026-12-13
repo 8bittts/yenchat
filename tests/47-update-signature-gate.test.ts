@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign as signData } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { CliBundle } from "./fixtures/cli-bundle";
 
 type ProcResult = {
 	status: number | null;
@@ -86,6 +94,41 @@ function runUpdateCommand(env: Record<string, string>): ProcResult {
 		stderr: proc.stderr ?? "",
 	};
 }
+
+describe("yen update keeps its trusted version in the folder of its own bundle", () => {
+	test("a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen", () => {
+		const copy = new CliBundle(undefined, "YEN Verify.app");
+		try {
+			copy.infoPlist({ CFBundleIdentifier: "com.yenchat.yenverify" });
+			const versionJson =
+				'{"version":"0.946","url":"https://example.com/yen-0946.dmg","notes":"Folder test","releaseDate":"2026-02-26"}\n';
+			const { publicKeyBase64, signatureBase64 } = signVersionJson(versionJson);
+			const { versionJsonUrl, versionSigUrl } = writeMetadataFixture(
+				copy.root,
+				versionJson,
+				`${signatureBase64}\n`,
+			);
+			const r = copy.run(["update"], {
+				env: {
+					YEN_UPDATE_VERSION_URL: versionJsonUrl,
+					YEN_UPDATE_SIGNATURE_URL: versionSigUrl,
+					YEN_UPDATE_PUBLIC_KEY_BASE64: publicKeyBase64,
+					YEN_UPDATE_CURRENT_VERSION: "0.900",
+				},
+			});
+			expect([r.status, `${r.stdout}${r.stderr}`]).toEqual([
+				0,
+				expect.stringContaining("Signed metadata verified."),
+			]);
+			const support = join(copy.home, "Library/Application Support");
+			const own = join(support, "com.yenchat.yenverify/update-seen-version");
+			expect(existsSync(own) && readFileSync(own, "utf8")).toBe("0.946\n");
+			expect(existsSync(join(support, "com.yenchat.yen"))).toBe(false);
+		} finally {
+			copy.remove();
+		}
+	});
+});
 
 describe("yen update signed metadata gate", () => {
 	test("accepts valid signed metadata and reports available updates", () => {

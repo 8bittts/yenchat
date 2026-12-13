@@ -276,9 +276,15 @@ for (const name of ["zsh", "bash"] as const)
 		};
 		const waitFor = (pids: string, count: number) =>
 			`for _ in {1..200}; do [ -s '${pids}' ] && [ $(wc -l < '${pids}') -ge ${count} ] && break; sleep 0.025; done`;
-		/** The detects that are still alive, which this ends. */
+		/**
+		 * The detects that are still alive, which this ends. The shell signals a
+		 * detect and exits without waiting for it, so a signaled detect gets five
+		 * seconds to go; one the shell did not signal sleeps for 30.
+		 */
 		const leftOver = (pids: string) => {
 			const ids = readFileSync(pids, "utf8").trim().split("\n").map(Number);
+			const deadline = Date.now() + 5000;
+			while (Date.now() < deadline && ids.some(running)) Bun.sleepSync(25);
 			const left = ids.filter(running);
 			for (const id of left) process.kill(id, "SIGKILL");
 			return { ids, left };

@@ -27,6 +27,42 @@ struct WebPreviewCommandTests {
         #expect(payload?.target == .focused)
     }
 
+    @Test func commandPayloadNamesTheSourcePaneBySurfaceID() {
+        let surfaceID = UUID()
+        let named = WebPreviewCommandPayload.from(userInfo: [
+            "schema_version": "1",
+            "action": "open",
+            "presentation": "split",
+            "surface_id": " \(surfaceID.uuidString) ",
+        ])
+        #expect(named?.sourceSurfaceID == surfaceID)
+
+        let unnamed = WebPreviewCommandPayload.from(userInfo: [
+            "schema_version": "1",
+            "action": "open",
+            "presentation": "split",
+        ])
+        #expect(unnamed != nil)
+        #expect(unnamed?.sourceSurfaceID == nil)
+
+    }
+
+    /// A pane id that is not a UUID names no pane; it never drops the command.
+    @Test func commandPayloadIgnoresASurfaceIDThatIsNotAUUID() {
+        for action in ["open", "status", "close", "reload"] {
+            for rawSurfaceID in ["not-a-pane", "   ", ""] {
+                let payload = WebPreviewCommandPayload.from(userInfo: [
+                    "schema_version": "1",
+                    "action": action,
+                    "presentation": "split",
+                    "surface_id": rawSurfaceID,
+                ])
+                #expect(payload?.action.rawValue == action)
+                #expect(payload?.sourceSurfaceID == nil)
+            }
+        }
+    }
+
     @Test func commandPayloadKeepsSchemaOneCompatibleForNormalCLICommands() {
         let payload = WebPreviewCommandPayload.from(userInfo: [
             "schema_version": "1",
@@ -334,6 +370,34 @@ struct WebPreviewCommandTests {
         #expect(!WebPreviewCommandReceiver.targetExecutablePathMatches(
             "/Users/dev/Documents/yenchat/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
             executablePath: nil
+        ))
+    }
+
+    /// The CLI posts the physical path of the executable; a copy started
+    /// through a symlinked folder still acknowledges it, and no other file does.
+    @Test func targetExecutablePathMatchesTheSameFileThroughASymlinkedFolder() throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent("yen-target-\(UUID().uuidString)")
+        let macOS = root.appendingPathComponent("real dir/YEN.app/Contents/MacOS")
+        try fileManager.createDirectory(at: macOS, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: root) }
+        #expect(fileManager.createFile(atPath: macOS.appendingPathComponent("yen").path, contents: Data()))
+        #expect(fileManager.createFile(atPath: macOS.appendingPathComponent("yen2").path, contents: Data()))
+        try fileManager.createSymbolicLink(
+            at: root.appendingPathComponent("link"),
+            withDestinationURL: root.appendingPathComponent("real dir")
+        )
+        let resolved = try #require(realpath(macOS.appendingPathComponent("yen").path, nil))
+        defer { free(resolved) }
+        let physical = String(cString: resolved)
+        let started = root.appendingPathComponent("link/YEN.app/Contents/MacOS/yen").path
+
+        #expect(physical != started)
+        #expect(WebPreviewCommandReceiver.targetExecutablePathMatches(physical, executablePath: started))
+        #expect(WebPreviewCommandReceiver.targetExecutablePathMatches(started, executablePath: physical))
+        #expect(!WebPreviewCommandReceiver.targetExecutablePathMatches(
+            physical,
+            executablePath: root.appendingPathComponent("link/YEN.app/Contents/MacOS/yen2").path
         ))
     }
 

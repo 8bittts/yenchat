@@ -7,7 +7,7 @@ source "${YEN_LIB}/init.sh"
 # Version check URL
 VERSION_URL="${YEN_UPDATE_VERSION_URL:-https://yen.chat/stable/version.json}"
 VERSION_SIG_URL="${YEN_UPDATE_SIGNATURE_URL:-https://yen.chat/stable/version.sig}"
-STATE_FILE="${YEN_UPDATE_STATE_FILE:-$HOME/Library/Application Support/com.yenchat.yen/update-seen-version}"
+STATE_FILE="${YEN_UPDATE_STATE_FILE:-$(yen_app_support_dir)/update-seen-version}"
 
 TMP_DIR=""
 VERSION_JSON_FILE=""

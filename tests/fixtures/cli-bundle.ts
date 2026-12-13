@@ -28,10 +28,16 @@ export class CliBundle {
 	readonly path: string;
 	private readonly log: string;
 
-	/** `dir` is an empty folder that the caller tracks, or a new one. */
-	constructor(dir = mkdtempSync(join(tmpdir(), "yen-cli-bundle-"))) {
+	/**
+	 * `dir` is an empty folder that the caller tracks, or a new one; `app` is
+	 * the bundle's folder name, so a test can stand for a renamed copy.
+	 */
+	constructor(
+		dir = mkdtempSync(join(tmpdir(), "yen-cli-bundle-")),
+		app = "YEN.app",
+	) {
 		this.root = realpathSync(dir);
-		this.resources = join(this.root, "YEN.app/Contents/Resources");
+		this.resources = join(this.root, app, "Contents/Resources");
 		this.home = join(this.root, "home");
 		this.path = join(this.root, "path");
 		this.log = join(this.root, "calls.log");
@@ -43,6 +49,29 @@ export class CliBundle {
 		);
 		mkdirSync(this.home);
 		mkdirSync(this.path);
+	}
+
+	/** The bundle's `Contents` folder. */
+	get contents(): string {
+		return dirname(this.resources);
+	}
+
+	/** Write the bundle's `Info.plist` with these string keys. */
+	infoPlist(keys: Record<string, string>): string {
+		const esc = (v: string) =>
+			v
+				.replaceAll("&", "&amp;")
+				.replaceAll("<", "&lt;")
+				.replaceAll(">", "&gt;");
+		const body = Object.entries(keys)
+			.map(([k, v]) => `\t<key>${esc(k)}</key>\n\t<string>${esc(v)}</string>`)
+			.join("\n");
+		const path = join(this.contents, "Info.plist");
+		writeFileSync(
+			path,
+			`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${body}\n</dict>\n</plist>\n`,
+		);
+		return path;
 	}
 
 	/** An executable file with a bash body. */
@@ -116,3 +145,22 @@ const ESC = String.fromCharCode(27);
 /** Text without its color codes. */
 export const plain = (text: string): string =>
 	text.replace(new RegExp(`${ESC}\\[[0-9;]*m`, "g"), "");
+
+/**
+ * Bundle identifiers and the folder each names: `own` names its own
+ * Application Support folder, `fallback` names the release one. The CLI's
+ * `yen_app_support_dir` and the engine's `usableBundleId` share this rule.
+ */
+export const BUNDLE_ID_CASES = {
+	own: ["com.yenchat.yen.debug", "com.Yen-Chat.v2"],
+	fallback: [
+		"",
+		"../../victim",
+		"com yen chat",
+		"a/b",
+		".",
+		"..",
+		"café",
+		"x\ny",
+	],
+} as const;

@@ -19,7 +19,12 @@
 //   - `field`: a committed JSON file holds the value at the given keys;
 //   - `rule`: a claim stated as a rule over committed run records
 //     (`lib/kept-latest-pane.ts`, `lib/icon-record-rule.ts`), so a renewed
-//     record needs no source edit.
+//     record needs no source edit;
+//   - `resolver`: the static `yen web` target resolver
+//     (`lib/web-target.ts`) run on the CLI of the reference, read from the
+//     reference replay, or of the checkout, from a bundle with a given name
+//     and executable built in a temporary folder; it targets that executable
+//     (`own`) or nothing (`none`).
 // A `command` proof records a command and its output that cannot run offline.
 // A row with no proof, a failed proof, or a touched or linked ID that no set
 // holds fails the generator. The rows record; no fix lands here.
@@ -28,7 +33,18 @@
 //   Without the reference replay cache it fails and names the command that
 //   prepares it.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -45,6 +61,7 @@ import { gitShow, REPO_ROOT } from "./lib/host";
 import { iconRecordProblems } from "./lib/icon-record-rule";
 import { keptLatestPaneProblems } from "./lib/kept-latest-pane";
 import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
+import { staticWebTarget } from "./lib/web-target";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
@@ -67,7 +84,14 @@ export type Proof =
 	| { kind: "rows"; set: string; where: Record<string, unknown>; count: number }
 	| { kind: "field"; path: string; keys: (string | number)[]; equals: unknown }
 	| { kind: "command"; command: string; output: string }
-	| { kind: "rule"; rule: "kept-latest-pane" | "icon-record" };
+	| { kind: "rule"; rule: "kept-latest-pane" | "icon-record" }
+	| {
+			kind: "resolver";
+			root: "app" | "checkout";
+			bundle: string;
+			executable: string;
+			target: "own" | "none";
+	  };
 
 const APP_ICON = "macos/Sources/Features/Custom App Icon";
 /** The checkout's generated tree: a `checkout` citation under it proves a later patch, not 1.313. */
@@ -265,7 +289,7 @@ export const DEFECTS: Row[] = [
 		id: "BDF-app.copies-share-release-folder",
 		links: ["UPS-config.app-support", "UPS-app-support.scratchpad"],
 		notes:
-			"The operator ruled this a defect to fix and accepted the candidate's change: the Scratchpad, the Settings config path and the background-image folder follow the running bundle's identifier, and a copy whose identifier is not com.yenchat.yen hands the engine its own config path, which the engine then loads alone and opens for Open Config. Still open: the bundled CLI keeps update-seen-version under com.yenchat.yen and yen config reset deletes the config.yen there, and the engine's +edit-config and +list-themes actions resolve the folder of the compiled bundle id, so a copy's CLI still reaches the release app's files. Preferences stay per copy, because UserDefaults follows the running bundle's identifier. No recorded run launched a copy and looked at its folder.",
+			"The operator ruled this a defect to fix and accepted the candidate's change: the Scratchpad, the Settings config path and the background-image folder follow the running bundle's identifier, and a copy whose identifier is not com.yenchat.yen hands the engine its own config path, which the engine then loads alone and opens for Open Config. The bundled CLI keeps update-seen-version and yen config reset deletes the config.yen in the folder of its own bundle's CFBundleIdentifier, and the engine joins its Application Support and Caches folders with the main bundle's identifier (the app-support-main-bundle patch), so +edit-config and +list-themes follow the copy too. The CLI and the engine take an identifier only when it is a plain one ([A-Za-z0-9.-]+, not . or ..), and the compiled com.yenchat.yen otherwise, so both name the same folder. Preferences stay per copy, because UserDefaults follows the running bundle's identifier. No recorded run launched a copy and looked at its folder.",
 		owner: "_docs/13-desktop-features.md",
 		shown_by: [
 			{
@@ -319,17 +343,52 @@ export const DEFECTS: Row[] = [
 			},
 			{
 				kind: "line",
-				root: "checkout",
+				root: "app",
 				path: "yen-cli/commands/core/update",
 				line: 10,
 				text: "Library/Application Support/com.yenchat.yen/update-seen-version",
 			},
 			{
 				kind: "line",
-				root: "checkout",
+				root: "app",
 				path: "yen-cli/commands/core/config",
 				line: 11,
 				text: 'config_path="${HOME}/Library/Application Support/com.yenchat.yen/config.yen"',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/common.sh",
+				line: 61,
+				text: "/usr/bin/plutil -extract CFBundleIdentifier raw -expect string",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/lib/common.sh",
+				line: 65,
+				text: '[[ ! "${id}" =~ ^[A-Za-z0-9.-]+$ || "${id}" == "." || "${id}" == ".." ]]',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/update",
+				line: 10,
+				text: "$(yen_app_support_dir)/update-seen-version",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/config",
+				line: 12,
+				text: 'config_path="$(yen_app_support_dir)/config.yen"',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "scripts/lib/patches/app-support-main-bundle.new",
+				line: 3,
+				text: "&.{ base_dir, mainBundleId(), sub_path },",
 			},
 			{
 				kind: "line",
@@ -1611,6 +1670,162 @@ export const DEFECTS: Row[] = [
 		subject: "app",
 		touches: ["ESC-function.ghostty-surface-free", "ESS-close-ends-session"],
 	},
+	{
+		action: "fix",
+		defect:
+			"A split asked from the CLI opens in the key window, not in the window of the pane the command came from: the yen web receiver passes no source window, so BrowserCommandService uses NSApp.keyWindow, then NSApp.mainWindow. In a fresh launch, and after the browser utility window closes, no terminal window is key, so the split is refused; with two terminal windows it can open in the other one.",
+		evidence: "source-inspected",
+		id: "BDF-app.cli-split-uses-key-window",
+		links: [],
+		notes:
+			"The capture runs P1, D1 and run 4 saw the refusal on the candidate, and D3 saw a split refused after `close --automatic` and opened after the dictionary's activate and focus, with the window list unchanged; the three files are byte-identical in 1.313. The candidate's CLI sends its pane's YEN_SURFACE_ID as surface_id, the key yen pane uses, and the receiver opens the split in the window of the controller whose split tree holds that pane, so a pane hidden behind a zoomed split counts; a pane it cannot find, or a surface_id that is not a UUID, names no window, and the split falls back to the key window as before.",
+		owner: "_docs/15-browser.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/WebPreview/BrowserCommandService.swift`,
+				line: 93,
+				text: "let splitWindow = sourceWindow ?? keyWindowProvider() ?? NSApp.mainWindow",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/WebPreview/WebPreviewCommands.swift`,
+				line: 155,
+				text: "BrowserCommandService.shared.perform(",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/web",
+				line: 192,
+				text: "userInfo.surface_id = surfaceId;",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/WebPreview/WebPreviewCommands.swift`,
+				line: 141,
+				text: "WebPreviewCommandReceiver.windowOwningSurface(surfaceID, in: NSApp.windows)",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/WebPreview/WebPreviewCommands.swift`,
+				line: 226,
+				text: "return controller.surfaceTree.contains { $0.id == surfaceID }",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: `${OVERLAY}/Features/WebPreview/WebPreviewCommands.swift`,
+				line: 184,
+				text: "sourceWindow: sourceWindow,",
+			},
+		],
+		subject: "app",
+		touches: ["ECA-web-open-split"],
+	},
+	{
+		action: "fix",
+		defect:
+			"yen web names its target only for an install named YEN.app and a development checkout, so from a verify copy, a renamed or a duplicated install it posts with no target, and the app acts on a command with no target, so every running YEN receives it. Its running check also knows only the YEN.app and YENVerify.app paths, so a renamed copy alone counts as not running.",
+		evidence: "executed",
+		id: "BDF-app.cli-web-untargeted-from-renamed-copy",
+		links: [],
+		notes:
+			"The candidate's CLI reads CFBundleExecutable from its own bundle's Info.plist and targets that executable, with no list of names; the development checkout keeps its zig-out target, and YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH with YEN_WEB_TARGET_EXECUTABLE_PATH still overrides it. Inside a bundle that cannot name its executable it sends nothing and exits 1. With a target, only that executable counts as running, compared by physical path on both sides, and the app compares a posted target with its own executable after resolving symbolic links.",
+		owner: "_docs/15-browser.md",
+		shown_by: [
+			{
+				kind: "line",
+				root: "app",
+				path: "yen-cli/commands/core/web",
+				line: 80,
+				text: "*/YEN.app/Contents/Resources)",
+			},
+			{
+				kind: "line",
+				root: "app",
+				path: `${OVERLAY}/Features/WebPreview/WebPreviewCommands.swift`,
+				line: 199,
+				text: "return true",
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/web",
+				line: 38,
+				text: 'want=$(canonical_executable_path "${target}") || return 1',
+			},
+			{
+				kind: "line",
+				root: "checkout",
+				path: "yen-cli/commands/core/web",
+				line: 133,
+				text: "this app bundle cannot name its own executable",
+			},
+			{
+				kind: "resolver",
+				root: "app",
+				bundle: "YEN.app",
+				executable: "yen",
+				target: "own",
+			},
+			{
+				kind: "resolver",
+				root: "app",
+				bundle: "YENVerify.app",
+				executable: "yenverify",
+				target: "none",
+			},
+			{
+				kind: "resolver",
+				root: "app",
+				bundle: "YEN 2.app",
+				executable: "yen",
+				target: "none",
+			},
+			{
+				kind: "resolver",
+				root: "app",
+				bundle: "YEN Beta.app",
+				executable: "yen",
+				target: "none",
+			},
+			{
+				kind: "resolver",
+				root: "checkout",
+				bundle: "YEN.app",
+				executable: "yen",
+				target: "own",
+			},
+			{
+				kind: "resolver",
+				root: "checkout",
+				bundle: "YENVerify.app",
+				executable: "yenverify",
+				target: "own",
+			},
+			{
+				kind: "resolver",
+				root: "checkout",
+				bundle: "YEN 2.app",
+				executable: "yen",
+				target: "own",
+			},
+			{
+				kind: "resolver",
+				root: "checkout",
+				bundle: "YEN Beta.app",
+				executable: "yen",
+				target: "own",
+			},
+		],
+		subject: "app",
+		touches: ["ECA-web-open", "ECA-web-status"],
+	},
 ];
 
 export interface ProofContext {
@@ -1748,6 +1963,48 @@ function checkField(
 		: `${proof.path} ${proof.keys.join(".")} is ${JSON.stringify(value)}, not ${JSON.stringify(proof.equals)}`;
 }
 
+const WEB_CLI = "yen-cli/commands/core/web";
+
+/** A bundle folder named `bundle` whose Info.plist declares `executable`, in a new temporary folder. */
+function fixtureBundle(bundle: string, executable: string): string {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-72-bundle-")));
+	const contents = join(dir, bundle, "Contents");
+	mkdirSync(join(contents, "Resources"), { recursive: true });
+	mkdirSync(join(contents, "MacOS"), { recursive: true });
+	writeFileSync(
+		join(contents, "Info.plist"),
+		`<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>${executable}</string>\n</dict>\n</plist>\n`,
+	);
+	writeFileSync(join(contents, "MacOS", executable), "#!/bin/sh\n");
+	chmodSync(join(contents, "MacOS", executable), 0o755);
+	return dir;
+}
+
+function checkResolver(
+	ctx: ProofContext,
+	proof: Extract<Proof, { kind: "resolver" }>,
+): string | null {
+	// 1.313's CLI is read from the reference replay, never the checkout.
+	const path = join(proof.root === "app" ? ctx.replay : ctx.root, WEB_CLI);
+	if (!existsSync(path))
+		return `the ${proof.root} CLI ${WEB_CLI} is missing from the ${proof.root === "app" ? "reference replay" : "checkout"}`;
+	const dir = fixtureBundle(proof.bundle, proof.executable);
+	try {
+		const own = `${proof.bundle}/Contents/MacOS/${proof.executable}`;
+		const got = staticWebTarget(
+			readFileSync(path, "utf8"),
+			join(dir, proof.bundle, "Contents/Resources"),
+		);
+		const named = got === "" ? "nothing" : got.replace(`${dir}/`, "");
+		const want = proof.target === "own" ? own : "nothing";
+		return named === want
+			? null
+			: `the ${proof.root} CLI from ${proof.bundle} targets ${named}, not ${want}`;
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 /** One proof's problem, or null when it holds. */
 export function checkProof(ctx: ProofContext, proof: Proof): string | null {
 	switch (proof.kind) {
@@ -1763,6 +2020,8 @@ export function checkProof(ctx: ProofContext, proof: Proof): string | null {
 			return proof.command.trim() && proof.output.trim()
 				? null
 				: "command proof without a command or its output";
+		case "resolver":
+			return checkResolver(ctx, proof);
 		case "rule":
 			return (
 				(proof.rule === "icon-record"
@@ -1775,7 +2034,13 @@ export function checkProof(ctx: ProofContext, proof: Proof): string | null {
 	}
 }
 
-const EXECUTED_KINDS = new Set(["rows", "field", "command", "rule"]);
+const EXECUTED_KINDS = new Set([
+	"rows",
+	"field",
+	"command",
+	"rule",
+	"resolver",
+]);
 
 function shapeFindings(row: Row, known: Set<string>): Finding[] {
 	const where = String(row.id);

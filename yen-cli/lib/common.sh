@@ -48,3 +48,22 @@ yen_prompt() {
 yen_command_exists() {
     command -v "$1" &> /dev/null
 }
+
+# The Application Support folder of the app this CLI runs from: the bundle's own
+# CFBundleIdentifier, as the app's Bundle.main.bundleIdentifier, so a Debug or
+# verify copy keeps its own files. Outside a bundle (a checkout) it is
+# com.yenchat.yen, the app's own default.
+yen_app_support_dir() {
+    local plist="${YEN_LIB}/../../Info.plist"
+    local id=""
+
+    if [[ -f "${plist}" ]]; then
+        id=$(/usr/bin/plutil -extract CFBundleIdentifier raw -expect string -o - "${plist}" 2>/dev/null || true)
+    fi
+    # Only a plain identifier names a folder; the engine's usableBundleId
+    # applies the same rule, so both name the same folder.
+    if [[ ! "${id}" =~ ^[A-Za-z0-9.-]+$ || "${id}" == "." || "${id}" == ".." ]]; then
+        id="com.yenchat.yen"
+    fi
+    printf '%s\n' "${HOME}/Library/Application Support/${id}"
+}

@@ -75,6 +75,7 @@ import { graphsOf, holdings, windowsSeen } from "./lib/guest-holders-read";
 import { LAYOUT_RUNS, LAYOUT_STEPS, layoutDigest } from "./lib/guest-layout";
 import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
 import {
+	controlAfter,
 	DIAGNOSTIC_RESTARTS,
 	NOHOOK_RUNS,
 	NOHOOK_STEPS,
@@ -329,6 +330,9 @@ function runRestarts(name: string, forbid: string[]): void {
 		},
 	);
 	const kept = DIAGNOSTIC_RESTARTS.map((_, i) => keptBy(result.seen, i + 1));
+	const control = DIAGNOSTIC_RESTARTS.map((_, i) =>
+		controlAfter(result.seen, i + 1),
+	);
 	const text = canonicalJson({
 		id: name,
 		kind: rearm ? "guest-rearm" : nohook ? "guest-nohook" : "guest-restarts",
@@ -344,6 +348,7 @@ function runRestarts(name: string, forbid: string[]): void {
 		idle_wait_seconds: waited,
 		steps: steps.map((s) => `${s.name} ${s.seconds}`),
 		kept,
+		control,
 		seen: result.seen,
 	});
 	writePrivate(text, scratch, [...forbid, ...result.names], () =>
@@ -353,7 +358,7 @@ function runRestarts(name: string, forbid: string[]): void {
 		(_, i) => result.seen[`au-end-${i + 2}`]?.ended_by ?? "none",
 	);
 	console.log(
-		`RAN|guest-restarts|run=${name} restarts=${kept.length} kept=${kept.join(",")} of=4 ends=${ends.join(",")} deleted=${after.deleted}`,
+		`RAN|guest-restarts|run=${name} restarts=${kept.length} kept=${kept.join(",")} of=4 control=${control.join(",")} ends=${ends.join(",")} deleted=${after.deleted}`,
 	);
 }
 

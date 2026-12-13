@@ -54,19 +54,6 @@ debug_state_write() {
     atomic_write_text "$(debug_state_file "${root}")" "${content}"
 }
 
-# Records the foreground debugger's pid. Status treats launching with no pid as stale.
-debug_state_set_pid() {
-    local root="$1"
-    local pid="$2"
-    local file=""
-    local next=""
-
-    file=$(debug_state_file "${root}")
-    [[ -f "${file}" ]] || return 0
-    next=$(awk -v pid="${pid}" 'BEGIN { done = 0 } /^pid=/ { print "pid=" pid; done = 1; next } { print } END { if (!done) print "pid=" pid }' "${file}")
-    atomic_write_text "${file}" "${next}"
-}
-
 debug_state_snapshot() {
     local root="$1"
     local file=""

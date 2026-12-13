@@ -1434,9 +1434,11 @@ describe("the static part judges every box file once", () => {
 			.filter((e) => e.group === "cli" && e.result !== "equal")
 			.map((e) => [e.path.replace("Contents/Resources/", ""), e.cause]);
 		expect(differing).toEqual([
-			["commands/core/web", "web-verify-copy"],
+			["commands/core/config", "copy-own-folder"],
+			["commands/core/update", "copy-own-folder"],
+			["commands/core/web", "web-own-bundle"],
+			["lib/common.sh", "copy-own-folder"],
 			["lib/ide/common.sh", "ide-detect-fix"],
-			["lib/ide/debug-targets.sh", "debug-start-pid"],
 			["lib/ide/debugger.sh", "debug-start-pid"],
 			["lib/ide/lsp.sh", "lsp-init-timeout"],
 			["lib/ide/quality.sh", "changed-files-scope"],
@@ -1452,7 +1454,7 @@ describe("the static part judges every box file once", () => {
 				true,
 			]);
 	});
-	test("debug_state_set_pid, which the debug-start-pid cause says nothing calls, has no caller in yen-cli", () => {
+	test("debug_state_set_pid, which nothing called, is gone from yen-cli and from the debug-start-pid cause", () => {
 		const r = spawnSync(
 			"grep",
 			["-rn", "debug_state_set_pid", join(ROOT, "yen-cli")],
@@ -1460,14 +1462,10 @@ describe("the static part judges every box file once", () => {
 				encoding: "utf8",
 			},
 		);
-		expect(r.status).toBe(0);
-		const lines = r.stdout.split("\n").filter(Boolean);
-		expect(lines.map((l) => l.replace(`${ROOT}/`, "").split(":")[0])).toEqual([
-			"yen-cli/lib/ide/debug-targets.sh",
-		]);
-		expect(lines.every((l) => l.includes("debug_state_set_pid() {"))).toBe(
-			true,
-		);
+		expect([r.status, r.stdout]).toEqual([1, ""]);
+		const cause = STATIC_CAUSES.find((c) => c.id === "debug-start-pid");
+		expect(cause?.paths).toEqual(["Contents/Resources/lib/ide/debugger.sh"]);
+		expect(cause?.fact).not.toContain("debug_state_set_pid");
 	});
 	test("no box file at all", () => {
 		expect(staticFindings([])).toContain(

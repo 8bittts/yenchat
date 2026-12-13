@@ -17,6 +17,7 @@ import {
 	BUNDLED_CLI,
 	normalizePath,
 } from "./guest-cli";
+import { paneWake } from "./guest-pane-wake";
 import {
 	CONTROL_PL,
 	FILES_PL,
@@ -142,18 +143,37 @@ const NOW = `perl -MTime::HiRes=time -e 'printf "%.2f", time'`;
  * exists, runs the load in the foreground. `SIGUSR1` makes the shell itself
  * take the detect step of the app's integration again with 1.313's next
  * `mktemp` name already taken (`detectProbe`); a build with random names asks
- * for another name.
+ * for another name. The trap counts the request and wakes the line editor
+ * (`paneWake`): the detect forks and writes, so `_yen_pv_work` takes it from
+ * the line editor, on the wake or from `_yen_pv_beat`, which `sched` runs once
+ * a second. The snapshot step relies on the pane being at its prompt; a pane
+ * that runs the load answers once the load ends.
  */
 export function privacyRcFragment(dir = PV_DIR): string {
 	need(/^\/[A-Za-z0-9._/-]+$/.test(dir), "folder");
+	const wake = paneWake("pv", `${dir}/wake-$$`);
 	return `_yen_pv_start() {
   precmd_functions=(\${precmd_functions:#_yen_pv_start})
-  zmodload zsh/datetime zsh/system || return
+  zmodload zsh/datetime zsh/system zsh/sched || return
+${wake.setup}  sched +1 _yen_pv_beat
   local label; label=$(<"${dir}/label")
   print -r -- "$label $sysparams[pid] $EPOCHREALTIME" >> "${dir}/prompts.txt"
   [[ -e "${dir}/load" ]] && /usr/bin/perl "${dir}/load.pl" "${dir}/load-$label.txt"
 }
-TRAPUSR1() {
+typeset -gi _yen_pv_asked=0 _yen_pv_done=0 _yen_pv_pend=1 _yen_pv_wake=-1
+TRAPUSR1() { (( ++_yen_pv_asked )); _yen_pv_nudge; return 0; }
+_yen_pv_beat() {
+  sched +1 _yen_pv_beat
+  _yen_pv_work
+}
+${wake.functions}_yen_pv_work() {
+  if (( _yen_pv_done < _yen_pv_asked )); then
+    _yen_pv_done=$_yen_pv_asked
+    _yen_pv_detect
+  fi
+  return 0
+}
+_yen_pv_detect() {
   local first="$_YEN_IDE_DETECT_FILE" out="${dir}/detect.txt"
   local taken="\${_YEN_IDE_DETECT_PREFIX}-$((_YEN_IDE_DETECT_SEQ + 1)).XXXXXX.env"
   {
@@ -168,7 +188,6 @@ TRAPUSR1() {
     command rm -f -- "$taken"
     print -r -- "done=yes"
   } > "$out"
-  return 0
 }
 typeset -ga precmd_functions
 precmd_functions+=(_yen_pv_start)
