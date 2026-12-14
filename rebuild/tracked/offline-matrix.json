@@ -1192,13 +1192,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [
-					"the notification names > that `yen web` and `yen pane` post are the ones the app listens to"
-				],
-				"passed": 2,
+				"failed": [],
+				"passed": 3,
 				"skipped": []
 			},
-			"sha256": "c41dec5f18449333bb534aa30f83a09b6ca8b0f4be14a6ae7416c6bf45578025"
+			"sha256": "b9af7d1b1ed855d87bd6b62c675eec2a36aaac87114b9eb5f62fd8a8d7a1f67a"
 		},
 		"tests/263-ide-command-contracts.test.ts": {
 			"candidate": {
@@ -2142,12 +2140,12 @@
 	},
 	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
 	"host_load": {
-		"end": 7.02,
+		"end": 5.66,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 8.24,
+		"peak": 7.69,
 		"samples": 9,
-		"start": 2.08
+		"start": 2.18
 	},
 	"product": {
 		"candidate": {
