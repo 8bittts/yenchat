@@ -50,6 +50,9 @@ describe("the notification names", () => {
 		const exe = app.script(join(app.contents, "MacOS/yen"), "exit 0");
 		app.onPath("ps", `printf '1 %s\\n' '${exe}'`);
 		app.onPath("osascript", "exit 1");
+		// 1.313 asks pgrep whether a YEN runs; the stand-in says one does, so
+		// the case does not follow what runs on the host.
+		app.onPath("pgrep", "exit 0");
 		expect(posted(["web", "reload"], {})).toEqual([inApp("webCommand")]);
 		const surface = { YEN_SURFACE_ID: "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C" };
 		expect(posted(["pane", "cwd", app.home], surface)).toEqual([
