@@ -141,6 +141,9 @@ const ZMX_FOR_OWN_BUNDLE =
 const ZMX_WITHOUT_BUILD_PATH =
 	"Vendors zmx again without a caller's Zig cache path in the binary: the build of 7870e5e0 held a temporary folder path, which no copy shipped. The zmx source pin is the same and the binary differs from that build in the path string, the engine id and the signature hashes; an upgrade replaces the session binary, which the two named rows measure. The vendor install and the recipe's gates change how the file is written and checked, not what the app reads.";
 
+const RELOAD_OWN_BUNDLE =
+	"yen reload and yen config reset signal the app processes of the executable the CLI's own bundle names, and skip a CLI action of that executable. In the release that executable is the app the reference signaled, so an upgraded install reloads the same process. No file, preference or session record changes.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -264,6 +267,10 @@ export const DECISIONS: Record<string, Decision> = {
 	f770d404f0f13e677eb766d9daebe5f6c0bd28ad: {
 		upg: ["UPG-live-session", "UPG-session.binaries"],
 		reason: ZMX_WITHOUT_BUILD_PATH,
+	},
+	cb523c0dbb05947c387361c7af75992a1f681182: {
+		upg: [],
+		reason: RELOAD_OWN_BUNDLE,
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],

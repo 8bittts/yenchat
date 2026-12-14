@@ -430,9 +430,22 @@
 				"UPG-live-session",
 				"UPG-session.binaries"
 			]
+		},
+		{
+			"commit": "cb523c0dbb05947c387361c7af75992a1f681182",
+			"paths": [
+				"yen-cli/commands/core/reload",
+				"yen-cli/commands/core/web",
+				"yen-cli/lib/common.sh"
+			],
+			"reason": "yen reload and yen config reset signal the app processes of the executable the CLI's own bundle names, and skip a CLI action of that executable. In the release that executable is the app the reference signaled, so an upgraded install reloads the same process. No file, preference or session record changes.",
+			"subject": "Make yen reload signal only the app processes of its own bundle's executable.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
 		}
 	],
-	"count": 25,
+	"count": 26,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
