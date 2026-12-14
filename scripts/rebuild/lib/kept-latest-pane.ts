@@ -3,16 +3,28 @@
 // value typed from a run (`_docs/16-rebuild.md` → Phase 1 exit records).
 //
 // The claim: after a pane closes and can no longer be undone, the app can keep
-// that pane's terminal, held by the app alone, until it opens more panes; in
-// the same launches the app does not end within 30 s of the quit after the
-// cycles. As a rule over the shell records:
-//   - each app has a run whose count before the cycles kept the pane that the
-//     remote case ended (`doomed`), held by the app process and used by none,
-//     and every other run kept nothing then;
-//   - in each run that kept it, the count after ten cycles keeps nothing;
-//   - at least one run kept nothing, the quit after the cycles timed out in
-//     each run that kept the pane, and it ended the app in each run that kept
-//     nothing.
+// that pane's terminal, held by the app alone, until it opens more panes; and
+// the quit after the cycles times out exactly in the launches whose app still
+// holds a closed terminal at the first look of the count before the cycles.
+// As a rule over the shell records:
+//   - each app has a run that held a closed terminal at the first look, and
+//     at least one run held none;
+//   - the quit after the cycles timed out in each run that held one at the
+//     first look, and ended the app in each run that held none;
+//   - the settled count before the cycles kept the pane that the remote case
+//     ended (`doomed`), held by the app process and used by none, or nothing;
+//   - in each run whose settled count kept it, the count after ten cycles
+//     keeps nothing.
+// "Held at the first look" reads the terminals the app holds in look 1
+// (`before_1`, its second field), against the panes open before the cycles
+// (`before.sockets`): the app holds more of them than it has panes. It does
+// not read the third field, the held terminals that no child of the app runs
+// on, because a closed pane's terminal can still have a child at that look
+// and be held by the app alone only later; one 1.313 restart run of the
+// earlier build did so from look 6 and timed out. The look names how many
+// terminals the app holds, not which: the settled count names the pane when
+// it stays. A run can let the terminal go before the count settles and still
+// time out, so the settled count does not decide the quit.
 // How long the next pane took to open is no part of the claim: a renewed run
 // that kept the pane opened its first cycle pane faster than one that kept
 // nothing.
@@ -43,47 +55,60 @@ const cycles = (seen: Seen) => seen["au-cycles"] ?? {};
 const keptBefore = (r: ShellRun) => cycles(r.seen)["before.kept"] ?? "absent";
 const quit = (r: ShellRun) => r.seen["au-end-2"]?.ended_by ?? "absent";
 
+/** Whether the app held more terminals than its panes at the first look before the cycles. */
+function heldFirst(r: ShellRun): boolean {
+	const c = cycles(r.seen);
+	const held = (c.before_1 ?? "").split("|")[1] ?? "";
+	const panes = Number(c["before.sockets"] ?? Number.NaN);
+	return held !== "" && held !== "none" && held.split(",").length > panes;
+}
+
 export function keptLatestPane(runs: ShellRun[]): RuleResult {
 	const kept = runs.filter((r) => KEPT_DOOMED.test(keptBefore(r)));
-	const none = runs.filter((r) => keptBefore(r) === "none");
+	const settledNone = runs.filter((r) => keptBefore(r) === "none");
+	const held = runs.filter(heldFirst);
+	const none = runs.filter((r) => !held.includes(r));
 	const problems = [
 		...runs
-			.filter((r) => !kept.includes(r) && !none.includes(r))
+			.filter((r) => !kept.includes(r) && !settledNone.includes(r))
 			.map(
 				(r) =>
 					`${r.name}: the count before the cycles kept ${keptBefore(r)}, not the remote case's pane alone or nothing`,
 			),
 		...(["release", "candidate"] as const)
-			.filter((app) => !kept.some((r) => r.app === app))
-			.map((app) => `no shell run of the ${app} kept the remote case's pane`),
+			.filter((app) => !held.some((r) => r.app === app))
+			.map(
+				(app) =>
+					`no shell run of the ${app} held the remote case's terminal at the first look`,
+			),
 		...kept
 			.filter((r) => (cycles(r.seen)["middle.kept"] ?? "absent") !== "none")
 			.map(
 				(r) =>
 					`${r.name}: the count after ten cycles kept ${cycles(r.seen)["middle.kept"] ?? "absent"}`,
 			),
-		...kept
+		...held
 			.filter((r) => quit(r) !== "quit-timeout")
 			.map(
 				(r) =>
-					`${r.name}: kept the pane, and the quit after the cycles ended by ${quit(r)}`,
+					`${r.name}: held the remote case's terminal at the first look, and the quit after the cycles ended by ${quit(r)}`,
 			),
 		...none
 			.filter((r) => quit(r) !== "quit")
 			.map(
 				(r) =>
-					`${r.name}: kept nothing, and the quit after the cycles ended by ${quit(r)}`,
+					`${r.name}: held no closed terminal at the first look, and the quit after the cycles ended by ${quit(r)}`,
 			),
 	];
 	if (none.length === 0)
 		problems.push(
-			"no shell run kept nothing, so no quit shows what a launch that kept no pane does",
+			"no shell run held no closed terminal at the first look, so no quit shows what such a launch does",
 		);
 	const of = (app: AppKind) =>
-		`${kept.filter((r) => r.app === app).length} of ${runs.filter((r) => r.app === app).length}`;
+		`${held.filter((r) => r.app === app).length} of ${runs.filter((r) => r.app === app).length}`;
 	return {
 		problems,
-		shows: `kept before the cycles: release ${of("release")}, candidate ${of("candidate")}; the quit after the cycles timed out in ${kept.filter((r) => quit(r) === "quit-timeout").length} of ${kept.length} runs that kept it and ended the app in ${none.filter((r) => quit(r) === "quit").length} of ${none.length} that kept nothing`,
+		shows: `held at the first look before the cycles: release ${of("release")}, candidate ${of("candidate")}; the quit after the cycles timed out in ${held.filter((r) => quit(r) === "quit-timeout").length} of ${held.length} runs that held it and ended the app in ${none.filter((r) => quit(r) === "quit").length} of ${none.length} that held none`,
 	};
 }
 
