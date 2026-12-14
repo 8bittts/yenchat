@@ -592,12 +592,13 @@ A decision names a row when the commit changes code or a binary that reads or wr
 The record holds the decided commits with the surfaces each one touches, the range, the paths and the count, even when no commit qualifies.
 
 An upgrade surface is a `UPS` or `UPF` row that a `UPG` row cites.
-`surfaceMap` builds the map from the committed rows: each `UPS` reader and writer and each `UPF` source file maps to its row.
+`surfaceMap` builds the map from the committed rows: each `UPS` reader and writer, each file in a `UPS` row's `runs`, and each `UPF` source file maps to its row.
+`runs` is what `60` derives from the CLI's own lines for a row's `yen-cli/` readers and writers (`cliRuns` in `scripts/rebuild/lib/upgrade-state.ts`): a path under `$YEN_LIB`, `yen_require`, the IDE router's `ide_require_module` names, a helper an IDE module prints beside itself, and a command under `$YEN_CMD_DIR/core`, followed to the end (`tests/285-upgrade-surface-reach.test.ts`).
+A name built from a variable is not followed, so the dispatch of `bin/yen` adds no command to `UPS-home.install-location`.
 A commit reaches a file through its own paths, through the mirror copy of an overlay file (`06-copy.sh` copies `overlays/*` over `ghostty/`), through a patch file whose plan entry targets it, through a plan entry that changed, and through a `python3 "$REPO_ROOT/scripts/lib/<name>.py" "$VAR"` patcher line in `07-patches.sh`.
 Each surface a commit touches must be cited by a row the decision names or listed in the decision's `unchanged` field with the reason its contract does not move.
 `64` fails on an uncovered surface, on an `unchanged` id that is no surface or that the commit does not touch, and on an `unchanged` id with no reason.
-The map sees only the files the rows name.
-`UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so a change to one of those files reaches no surface, and its decision rests on the reason alone.
+The map sees only the files the rows name and run.
 A patcher that is not called on one named file, such as the branding pass, maps to no file.
 
 A decision is keyed by a SHA, so it can only be written after its commit exists.

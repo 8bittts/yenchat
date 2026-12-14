@@ -51,6 +51,12 @@ export interface Decision {
 	unchanged?: Record<string, string>;
 }
 
+const RELOAD_HELPERS_ONLY =
+	"lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface.";
+
+const OWN_BUNDLE_LIBS_ONLY =
+	"The removed function, debug_state_set_pid, was in lib/ide/debug-targets.sh and had no caller; the added one, yen_app_support_dir in lib/common.sh, is called by config and update only.";
+
 const GATE_ONLY =
 	"Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.";
 
@@ -172,12 +178,16 @@ export const DECISIONS: Record<string, Decision> = {
 	b4a7ed17bdb6f9d548f6fb68c1fbcd4c177b82b3: { upg: [], reason: NOTICE_TEXT },
 	f33fbcc06918b6d61fd7bc69d27468579865b495: { upg: [], reason: GATE_ONLY },
 	d08a4bc1be51e4b291ee0c886859dde2bc50124c: {
-		upg: [],
+		upg: ["UPG-home.agents", "UPG-home.ide-records"],
 		reason: IDE_DETECT_SAME_RESULT,
 	},
 	"9f1e6536fa71f1cacb969b6db6af9225ca6e812a": {
-		upg: [],
+		upg: ["UPG-home.ide-records"],
 		reason: IDE_DETECT_SAME_RESULT,
+		unchanged: {
+			"UPS-home.agents":
+				"The commit changes only the first-prompt project scan in lib/ide/common.sh, and commands/core/agents makes no ide_detect call.",
+		},
 	},
 	a28f30d58b48c17f6b76983a510db0fc19f3aba7: {
 		upg: [],
@@ -200,6 +210,7 @@ export const DECISIONS: Record<string, Decision> = {
 			"UPG-floor.config.split-opacity-drop",
 			"UPG-floor.icon.colorized-v0",
 			"UPG-floor.pref.custom-icon-v1",
+			"UPG-home.ide-records",
 		],
 		reason: [
 			APP_SUPPORT_BUNDLE_ID,
@@ -236,6 +247,8 @@ export const DECISIONS: Record<string, Decision> = {
 				"No added or removed AppDelegate line names TerminalDefaultLevel or the window level.",
 			"UPS-system.grants":
 				"SettingsController changes only resolveConfigPath; no added or removed line asks for or reads a permission.",
+			"UPS-home.agents":
+				"No added or removed line in the five yen-cli/lib/ide files names the agents folder (.config/yen/agents or YEN_AGENTS_STATE_DIR).",
 		},
 	},
 	c50d3a853efb010b7ce479be66256a449db5e202: {
@@ -259,6 +272,12 @@ export const DECISIONS: Record<string, Decision> = {
 	"1c0a1a46c8a802c558287e2dc0b21060fa93d31c": {
 		upg: [],
 		reason: LSP_INIT_TIMEOUT,
+		unchanged: {
+			"UPS-home.agents":
+				"lib/ide/lsp.sh only reads YEN_IDE_LSP_INIT_TIMEOUT for the initialize wait; the LSP state file keeps its form and no line names the agents folder.",
+			"UPS-home.ide-records":
+				"lib/ide/lsp.sh only reads YEN_IDE_LSP_INIT_TIMEOUT for the initialize wait; the LSP state file it writes keeps its keys and form.",
+		},
 	},
 	"7870e5e0030f74b0cac5223b512b509a1edff3ba": {
 		upg: ["UPG-live-session", "UPG-session.binaries"],
@@ -269,12 +288,29 @@ export const DECISIONS: Record<string, Decision> = {
 		reason: ZMX_WITHOUT_BUILD_PATH,
 	},
 	cb523c0dbb05947c387361c7af75992a1f681182: {
-		upg: [],
+		upg: ["UPG-home.install-location"],
 		reason: RELOAD_OWN_BUNDLE,
+		unchanged: Object.fromEntries(
+			[
+				"UPS-config.app-support",
+				"UPS-home.agents",
+				"UPS-home.claude-statusline-block",
+				"UPS-home.ide-records",
+				"UPS-session.socket-dir",
+			].map((id) => [id, RELOAD_HELPERS_ONLY]),
+		),
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],
 		reason: OWN_BUNDLE,
+		unchanged: Object.fromEntries(
+			[
+				"UPS-home.agents",
+				"UPS-home.claude-statusline-block",
+				"UPS-home.ide-records",
+				"UPS-session.socket-dir",
+			].map((id) => [id, OWN_BUNDLE_LIBS_ONLY]),
+		),
 	},
 };
 
@@ -340,7 +376,7 @@ export function productCommits(
 /**
  * The upgrade surfaces: each UPS or UPF row that a UPG row cites, with the
  * files that read or write its state (UPS `readers` and `writers`, UPF
- * `sources`). Built from the committed rows only, so no path is typed here.
+ * `sources`) and the CLI files those run (UPS `runs`). Built from the committed rows only, so no path is typed here.
  */
 export interface SurfaceMap {
 	/** file → surface ids, sorted */
@@ -369,7 +405,11 @@ export function surfaceMap(ups: Row[], upf: Row[], upg: Row[]): SurfaceMap {
 		}
 	};
 	for (const row of ups)
-		add(String(row.id), [...strings(row.readers), ...strings(row.writers)]);
+		add(String(row.id), [
+			...strings(row.readers),
+			...strings(row.writers),
+			...strings(row.runs),
+		]);
 	for (const row of upf) add(String(row.id), strings(row.sources));
 	const files = new Map(
 		[...byFile].map(([file, set]) => [file, [...set].sort()] as const),

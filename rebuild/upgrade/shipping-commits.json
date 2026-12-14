@@ -146,9 +146,15 @@
 			],
 			"reason": "Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.",
 			"subject": "Keep python3 off the first-prompt detect path",
-			"surfaces": [],
+			"surfaces": [
+				"UPS-home.agents",
+				"UPS-home.ide-records"
+			],
 			"unchanged": {},
-			"upg": []
+			"upg": [
+				"UPG-home.agents",
+				"UPG-home.ide-records"
+			]
 		},
 		{
 			"commit": "9f1e6536fa71f1cacb969b6db6af9225ca6e812a",
@@ -157,9 +163,16 @@
 			],
 			"reason": "Replaces python3 with find and shell builtins in the first-prompt project scan and the workspace identity; the project root and the identity string stay the same for every tested input, so the records keyed by them (UPS-home.ide-records, UPS-home.ide-trust) stay reachable.",
 			"subject": "List folders with find in the first-prompt project scan",
-			"surfaces": [],
-			"unchanged": {},
-			"upg": []
+			"surfaces": [
+				"UPS-home.agents",
+				"UPS-home.ide-records"
+			],
+			"unchanged": {
+				"UPS-home.agents": "The commit changes only the first-prompt project scan in lib/ide/common.sh, and commands/core/agents makes no ide_detect call."
+			},
+			"upg": [
+				"UPG-home.ide-records"
+			]
 		},
 		{
 			"commit": "a28f30d58b48c17f6b76983a510db0fc19f3aba7",
@@ -261,6 +274,8 @@
 				"UPS-app-support.scratchpad",
 				"UPS-config.app-support",
 				"UPS-config.themes",
+				"UPS-home.agents",
+				"UPS-home.ide-records",
 				"UPS-home.remote-terminfo",
 				"UPS-home.shell-startup",
 				"UPS-pref.CustomYENIcon",
@@ -275,6 +290,7 @@
 			],
 			"unchanged": {
 				"UPF-pref.expanded-services": "The bell-sound change reads bell-features only; no added or removed line names a defaults key, so the stored notification preference is read and migrated as before.",
+				"UPS-home.agents": "No added or removed line in the five yen-cli/lib/ide files names the agents folder (.config/yen/agents or YEN_AGENTS_STATE_DIR).",
 				"UPS-home.remote-terminfo": "The change is in the detect functions; no added or removed line names terminfo or ssh, so the terminfo install over SSH is the same.",
 				"UPS-home.shell-startup": "The change is in the detect functions; no added or removed line names ZDOTDIR or a startup file, so the user's startup files are read as before.",
 				"UPS-pref.SecureInput": "The menu item is renamed; the outlet and the stored SecureInput key are the same, and no added or removed AppDelegate line names it.",
@@ -294,7 +310,8 @@
 				"UPG-downgrade",
 				"UPG-floor.config.split-opacity-drop",
 				"UPG-floor.icon.colorized-v0",
-				"UPG-floor.pref.custom-icon-v1"
+				"UPG-floor.pref.custom-icon-v1",
+				"UPG-home.ide-records"
 			]
 		},
 		{
@@ -367,8 +384,14 @@
 			],
 			"reason": "Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.",
 			"subject": "Read reference facts from a replay, judge the candidate by its own pins, and set the LSP initialize limit.",
-			"surfaces": [],
-			"unchanged": {},
+			"surfaces": [
+				"UPS-home.agents",
+				"UPS-home.ide-records"
+			],
+			"unchanged": {
+				"UPS-home.agents": "lib/ide/lsp.sh only reads YEN_IDE_LSP_INIT_TIMEOUT for the initialize wait; the LSP state file keeps its form and no line names the agents folder.",
+				"UPS-home.ide-records": "lib/ide/lsp.sh only reads YEN_IDE_LSP_INIT_TIMEOUT for the initialize wait; the LSP state file it writes keeps its keys and form."
+			},
 			"upg": []
 		},
 		{
@@ -393,9 +416,18 @@
 			"subject": "Name the pane and the bundle in the CLI, give a copy its own folder, and make the guest pane fragments signal-safe.",
 			"surfaces": [
 				"UPS-config.app-support",
-				"UPS-home.install-location"
+				"UPS-home.agents",
+				"UPS-home.claude-statusline-block",
+				"UPS-home.ide-records",
+				"UPS-home.install-location",
+				"UPS-session.socket-dir"
 			],
-			"unchanged": {},
+			"unchanged": {
+				"UPS-home.agents": "The removed function, debug_state_set_pid, was in lib/ide/debug-targets.sh and had no caller; the added one, yen_app_support_dir in lib/common.sh, is called by config and update only.",
+				"UPS-home.claude-statusline-block": "The removed function, debug_state_set_pid, was in lib/ide/debug-targets.sh and had no caller; the added one, yen_app_support_dir in lib/common.sh, is called by config and update only.",
+				"UPS-home.ide-records": "The removed function, debug_state_set_pid, was in lib/ide/debug-targets.sh and had no caller; the added one, yen_app_support_dir in lib/common.sh, is called by config and update only.",
+				"UPS-session.socket-dir": "The removed function, debug_state_set_pid, was in lib/ide/debug-targets.sh and had no caller; the added one, yen_app_support_dir in lib/common.sh, is called by config and update only."
+			},
 			"upg": [
 				"UPG-config.app-support",
 				"UPG-home.install-location"
@@ -440,9 +472,24 @@
 			],
 			"reason": "yen reload and yen config reset signal the app processes of the executable the CLI's own bundle names, and skip a CLI action of that executable. In the release that executable is the app the reference signaled, so an upgraded install reloads the same process. No file, preference or session record changes.",
 			"subject": "Make yen reload signal only the app processes of its own bundle's executable.",
-			"surfaces": [],
-			"unchanged": {},
-			"upg": []
+			"surfaces": [
+				"UPS-config.app-support",
+				"UPS-home.agents",
+				"UPS-home.claude-statusline-block",
+				"UPS-home.ide-records",
+				"UPS-home.install-location",
+				"UPS-session.socket-dir"
+			],
+			"unchanged": {
+				"UPS-config.app-support": "lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface.",
+				"UPS-home.agents": "lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface.",
+				"UPS-home.claude-statusline-block": "lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface.",
+				"UPS-home.ide-records": "lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface.",
+				"UPS-session.socket-dir": "lib/common.sh only gains canonical_executable_path, resource_root, yen_own_executable_path and yen_executable_pids, which only reload and web call, and none reads or writes a file of this surface."
+			},
+			"upg": [
+				"UPG-home.install-location"
+			]
 		}
 	],
 	"count": 26,

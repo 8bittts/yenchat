@@ -4,6 +4,8 @@
 // every `entry-preferences` defaults key without a row
 // (`_docs/16-rebuild.md` → Upgrade from 1.313).
 
+import { readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Finding, Row } from "../../lib/rebuild-data";
 import { idKey } from "../40-entry-universe";
 import {
@@ -63,7 +65,78 @@ function preferenceRow(
 	};
 }
 
-function locationRows(): Row[] {
+/** Reads a tracked file of the tree, or null when it is not there. */
+export type ReadTree = (path: string) => string | null;
+
+const CLI = "yen-cli/";
+const CLI_LIB = "yen-cli/lib/";
+
+/**
+ * The files a CLI file runs by the CLI's own lines: a path under `$YEN_LIB`
+ * (`source`, `.` or a `bash` call), `yen_require <lib>`, the IDE router's
+ * `ide_require_module` names, a helper an IDE module prints beside itself
+ * (`printf "%s/<name>.py"`), and a command under `$YEN_CMD_DIR/core`. A name
+ * built from a variable, such as the dispatch of `bin/yen`, is not followed.
+ */
+const RUN_LINES: [RegExp, (m: RegExpMatchArray, from: string) => string[]][] = [
+	[/\$\{?YEN_LIB(?:_DIR)?\}?\/([\w./-]+)/g, (m) => [join(CLI_LIB, m[1] ?? "")]],
+	[/\byen_require\s+([\w-]+)/g, (m) => [`${CLI_LIB}${m[1]}.sh`]],
+	[
+		/\bide_require_module(?:_list)?\s+([^;\n]+)/g,
+		(m) =>
+			[...(m[1] ?? "").matchAll(/"?([a-z0-9][\w-]*)"?/g)].map(
+				(name) => `${CLI_LIB}ide/${name[1]}.sh`,
+			),
+	],
+	[
+		/printf\s+"%s\/([\w-]+\.py)\\n"/g,
+		(m, from) => [join(dirname(from), m[1] ?? "")],
+	],
+	[
+		/\$\{?YEN_CMD_DIR\}?\/core\/([\w-]+)/g,
+		(m) => [`${CLI}commands/core/${m[1]}`],
+	],
+];
+
+/** The files one CLI file's own lines name. */
+const namedBy = (text: string, from: string): string[] =>
+	RUN_LINES.flatMap(([line, files]) =>
+		[...text.matchAll(line)].flatMap((m) => files(m, from)),
+	);
+
+export function cliRuns(read: ReadTree, entries: string[]): string[] {
+	const seen = new Set<string>();
+	const todo = entries.filter((p) => p.startsWith(CLI));
+	while (todo.length > 0) {
+		const path = todo.pop() as string;
+		if (seen.has(path)) continue;
+		seen.add(path);
+		const text = read(path);
+		if (text === null) continue;
+		for (const f of namedBy(text, path))
+			if (!seen.has(f) && read(f) !== null) todo.push(f);
+	}
+	return [...seen].filter((p) => !entries.includes(p)).sort();
+}
+
+const readRepo =
+	(root: string): ReadTree =>
+	(path) =>
+		statSync(join(root, path), { throwIfNoEntry: false })?.isFile()
+			? readFileSync(join(root, path), "utf8")
+			: null;
+
+/** `runs` only on a row whose CLI files run others, so no other row changes. */
+function runsOf(
+	read: ReadTree,
+	readers: string[],
+	writers: string[],
+): { runs?: string[] } {
+	const runs = cliRuns(read, [...readers, ...writers]);
+	return runs.length > 0 ? { runs } : {};
+}
+
+function locationRows(read: ReadTree): Row[] {
 	return LOCATIONS.map((location) => ({
 		carry: location.carry,
 		cites: [],
@@ -79,6 +152,7 @@ function locationRows(): Row[] {
 		path: location.path,
 		provenance: location.covers.length > 0 ? "extracted" : "authored",
 		readers: [...location.readers].sort(),
+		...runsOf(read, location.readers, location.writers),
 		version_marker: location.version_marker,
 		writers: [...location.writers].sort(),
 	}));
@@ -133,6 +207,7 @@ export function buildStateRows(
 	tokenList: string[],
 	roles: Roles,
 	eprRows: Row[],
+	root = join(import.meta.dir, "../../.."),
 ): StateBuild {
 	const tokens = new Set(tokenList);
 	const eprByKey = new Map<string, string[]>();
@@ -141,7 +216,7 @@ export function buildStateRows(
 		const key = eprKeyName(String(row.name));
 		eprByKey.set(key, [...(eprByKey.get(key) ?? []), String(row.id)]);
 	}
-	const rows = locationRows();
+	const rows = locationRows(readRepo(root));
 	for (const key of Object.keys(PREFERENCES).sort()) {
 		const decision = PREFERENCES[key] as PrefDecision;
 		const cites = [...(eprByKey.get(key) ?? [])].sort();

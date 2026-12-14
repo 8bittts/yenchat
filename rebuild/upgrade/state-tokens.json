@@ -604,7 +604,7 @@
 			"write": []
 		}
 	},
-	"set_digest": "15d73e2b098e87c67ddd4ff7cf9792cdeb63dee45a4959dac6c862dafc576694",
+	"set_digest": "a7ff9b7136e4df5e431b09c617d5e8c9bf3330e80d25524fb6f7643e939a5408",
 	"tokens": {
 		"appSupportDir:config": [
 			"yen-terminal/ghostty/src/config/file_load.zig"
