@@ -2821,6 +2821,12 @@ A run on uncommitted files lists them from an index that `scratchIndex` builds o
 It refuses a product file whose digest the candidate's manifest (`root.json`) or the release's file list lacks, and runs each test file of an independent row in each clone.
 The vendored tools are the same pinned files in the first two clones.
 
+A loaded host fails tests on time limits: runs at a 1 minute load average of 108 to 135 and of 644 failed 20 and 34 tests that way, and repeats under 15 failed none.
+The run therefore samples the 1 minute load average at its start, every 30 seconds and at its end, and the record states the start, peak and end values, the sample count and the limit (`host_load`).
+A run whose start or any sample has a 1 minute load average above 60 writes no record, leaves the committed one as it was, exits non-zero and prints `VOID|offline-matrix|peak=<n> limit=60`; it stops after the side that is running.
+A load it cannot read fails the run the same way.
+The limit is `LOAD_LIMIT` in `scripts/rebuild/lib/offline-matrix.ts`, and no variable or flag raises or skips it (`tests/283-offline-matrix-host-load.test.ts`).
+
 A row counts as run on both builds when every test of its file passes on the candidate's files and on 1.313's, and the file does not pass with no product file.
 A test that fails on 1.313 needs an entry in `scripts/rebuild/lib/offline-matrix-causes.ts` that names the later change it tests.
 A file that passes with no product file tests a script or a document of the repository, so it says nothing about a build, and its rows are counted apart.
@@ -2836,7 +2842,7 @@ A test marked as failing states a contract that neither build meets and names it
 The source fixes the contracts of `tests/259` and `tests/265` that were marked so (`BDF-app.detect-left-at-exit`, `BDF-app.changed-files-no-match`, `BDF-app.ide-needs-python3`, `BDF-app.debug-start-reads-stale`), so their tests fail on 1.313, and a matrix run on a build with the fixes needs a cause for each in `offline-matrix-causes.ts`.
 The row of the live site (`tests/10-production.prod.ts`) is not part of the run.
 
-`100 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, and on a cause that no failure needs (`tests/256-offline-matrix.test.ts`); `58` takes the count from it.
+`100 --check` fails after a change of a product file, of one of the test files or of the candidate build, on a skipped or failed test, on a cause that no failure needs (`tests/256-offline-matrix.test.ts`), and on a record that states no host load or a peak above the limit (`tests/283-offline-matrix-host-load.test.ts`); `58` takes the count from it.
 
 ```bash
 bun scripts/rebuild/100-offline-matrix.ts --run --work <empty scratch dir>

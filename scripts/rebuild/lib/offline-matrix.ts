@@ -9,6 +9,7 @@
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { loadavg } from "node:os";
 import { join, resolve } from "node:path";
 import { coverage, type MatrixRow, vtReason } from "./host-exit";
 
@@ -183,6 +184,8 @@ export interface OfflineRecord {
 	host_inputs: string;
 	release_commit: string;
 	files: Record<string, FileRun>;
+	/** The host load through the run; a record without it, or above the limit, is refused. */
+	host_load?: HostLoad;
 }
 
 /** The matrix rows this run is for, by test file: not from the VT backend, with a test of the repository that reads no live site. */
@@ -319,4 +322,120 @@ export function strangers(
 		.filter(([, digest]) => !bundle.has(digest))
 		.map(([path]) => path)
 		.sort();
+}
+
+// ------------------------------------------------------------- the host load
+
+/**
+ * A run under a 1 minute load average above this fails tests on time limits
+ * (108 to 135 failed 20, 644 failed 34; under 15 failed none), so such a run
+ * writes no record. There is no way to raise or skip it.
+ */
+export const LOAD_LIMIT = 60;
+export const LOAD_INTERVAL_MS = 30_000;
+
+/** The 1 minute load average through one run: at its start, every interval, and at its end. */
+export interface HostLoad {
+	limit: number;
+	start: number;
+	peak: number;
+	end: number;
+	samples: number;
+	interval_seconds: number;
+}
+
+/** Calls `fn` every `ms` until the returned stop is called. */
+export type Every = (ms: number, fn: () => void) => () => void;
+
+export const realEvery: Every = (ms, fn) => {
+	const t = setInterval(fn, ms);
+	return () => clearInterval(t);
+};
+
+/** The 1 minute load average of this host; all three averages at zero is the sign of a host that reports none. */
+export function readLoad(): number {
+	const [one, five, fifteen] = loadavg();
+	if (one === 0 && five === 0 && fifteen === 0)
+		throw new Error("loadavg reports nothing");
+	return one as number;
+}
+
+const round = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Runs `run` while sampling the load, and calls `write` only when every sample
+ * could be read and none passed the limit. `run` gets `calm`, which throws as
+ * soon as a sample has voided the run, so a run can stop between its sides.
+ */
+export async function loadBoundRun<T>(deps: {
+	read: () => number;
+	every: Every;
+	run: (calm: () => void) => Promise<T>;
+	write: (result: T, load: HostLoad) => void;
+}): Promise<HostLoad> {
+	const values: number[] = [];
+	let unreadable = false;
+	const take = (): void => {
+		try {
+			const v = deps.read();
+			if (!Number.isFinite(v) || v < 0) unreadable = true;
+			else values.push(round(v));
+		} catch {
+			unreadable = true;
+		}
+	};
+	const calm = (): void => {
+		if (unreadable)
+			throw new Error(
+				"FAIL|offline-matrix|the host load cannot be read; no record written",
+			);
+		const peak = Math.max(...values);
+		if (peak > LOAD_LIMIT)
+			throw new Error(
+				`VOID|offline-matrix|peak=${peak} limit=${LOAD_LIMIT}: the host load voids the run; no record written`,
+			);
+	};
+	take();
+	calm();
+	const stop = deps.every(LOAD_INTERVAL_MS, take);
+	let result: T;
+	try {
+		result = await deps.run(calm);
+	} finally {
+		stop();
+	}
+	take();
+	calm();
+	const load: HostLoad = {
+		end: values.at(-1) as number,
+		interval_seconds: LOAD_INTERVAL_MS / 1000,
+		limit: LOAD_LIMIT,
+		peak: Math.max(...values),
+		samples: values.length,
+		start: values[0] as number,
+	};
+	deps.write(result, load);
+	return load;
+}
+
+/** What is wrong with a record's statement of the host load. */
+export function hostLoadFindings(load: unknown): string[] {
+	if (load === undefined || load === null)
+		return ["the record states no host load"];
+	const l = load as Partial<HostLoad>;
+	const nums = [l.limit, l.start, l.peak, l.end, l.samples];
+	if (
+		!nums.every((n) => typeof n === "number" && Number.isFinite(n)) ||
+		(l.samples as number) < 2 ||
+		(l.start as number) > (l.peak as number) ||
+		(l.end as number) > (l.peak as number)
+	)
+		return ["the record's host load is not a whole sample set"];
+	if (l.limit !== LOAD_LIMIT)
+		return [`the record states a load limit of ${l.limit}, not ${LOAD_LIMIT}`];
+	if ((l.peak as number) > LOAD_LIMIT)
+		return [
+			`the host load reached ${l.peak}, above the limit of ${LOAD_LIMIT}`,
+		];
+	return [];
 }

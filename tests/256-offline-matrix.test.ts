@@ -223,7 +223,7 @@ describe("the files that ran are a bundle's", () => {
 });
 
 describe("a side's test run", () => {
-	test("keeps its own report, so a failure's text outlives the later sides", () => {
+	test("keeps its own report, so a failure's text outlives the later sides", async () => {
 		const work = mkdtempSync(join(tmpdir(), "yen-256-sides-"));
 		try {
 			const file = "tests/t.test.ts";
@@ -238,11 +238,11 @@ describe("a side's test run", () => {
 				);
 			}
 			expect(
-				runSide(join(work, "candidate"), [file]).get(file)?.failed,
+				(await runSide(join(work, "candidate"), [file])).get(file)?.failed,
 			).toEqual(["t"]);
-			expect(runSide(join(work, "release"), [file]).get(file)?.failed).toEqual(
-				[],
-			);
+			expect(
+				(await runSide(join(work, "release"), [file])).get(file)?.failed,
+			).toEqual([]);
 			expect(
 				readdirSync(work)
 					.filter((f) => f.endsWith(".xml"))

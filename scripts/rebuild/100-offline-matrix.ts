@@ -9,12 +9,15 @@
 // release's app commit, and one with none. It refuses a tree that holds a
 // product file whose digest the build's bundle manifest lacks, runs each test
 // file in each tree, and writes rebuild/tracked/offline-matrix.json. It
-// launches no app and executes no file inside a bundle. Without `--run` it
-// judges the record offline: a product file, a manifest or a test file that
-// changed since the run is a finding.
+// launches no app and executes no file inside a bundle. It samples the 1
+// minute load average at its start, every 30 seconds and at its end, and
+// writes no record when a sample is above LOAD_LIMIT or cannot be read.
+// Without `--run` it judges the record offline: a product file, a manifest or
+// a test file that changed since the run, and a host load that the record
+// does not state or that passed the limit, are findings.
 // Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> recorded=<n> release_causes=<n> findings=0.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
 	constants,
 	copyFileSync,
@@ -43,15 +46,19 @@ import {
 } from "./lib/matrix-records";
 import {
 	type FileRun,
+	hostLoadFindings,
 	isCompiled,
 	isolatedGit,
 	isolatedGitEnv,
 	isProduct,
 	judge,
 	junitRuns,
+	loadBoundRun,
 	OFFLINE_RECORD,
 	type OfflineRecord,
 	offlineRows,
+	readLoad,
+	realEvery,
 	SIDES,
 	type Side,
 	type SideRun,
@@ -142,7 +149,7 @@ export const productDigest = (
 
 /** Every finding of a record against this tree: its product files, the manifests and the test files. */
 export function recordFindings(root: string, record: OfflineRecord): string[] {
-	const out: string[] = [];
+	const out: string[] = [...hostLoadFindings(record.host_load)];
 	const now = currentProduct(root);
 	if (
 		canonicalJson(productDigest(now)) !==
@@ -239,27 +246,41 @@ const BROKEN: SideRun = { passed: 0, failed: [], skipped: [], broken: true };
  * Every test file in one tree, in parallel as `bun run test` runs them; a file with no test in the report did not load.
  * Each side writes its own report beside the trees, so the text of a failure stays after the later sides run.
  */
-export function runSide(dir: string, files: string[]): Map<string, SideRun> {
+export async function runSide(
+	dir: string,
+	files: string[],
+): Promise<Map<string, SideRun>> {
 	const report = join(dir, "..", `report-${basename(dir)}.xml`);
 	rmSync(report, { force: true });
-	const r = spawnSync(
-		process.execPath,
-		[
-			"test",
-			"--parallel=8",
-			"--reporter=junit",
-			`--reporter-outfile=${report}`,
-			...files.map((f) => `./${f}`),
-		],
-		{
-			cwd: dir,
-			encoding: "utf8",
-			env: { ...isolatedGitEnv(), GIT_OPTIONAL_LOCKS: "0", NODE_ENV: "test" },
-			maxBuffer: 256 * 1024 * 1024,
-			timeout: 1_200_000,
-		},
-	);
-	if (r.error) throw r.error;
+	// Asynchronous, so the load sampler's timer runs while the tests do.
+	const r = await new Promise<{ status: number | null }>((done, fail) => {
+		const child = spawn(
+			process.execPath,
+			[
+				"test",
+				"--parallel=8",
+				"--reporter=junit",
+				`--reporter-outfile=${report}`,
+				...files.map((f) => `./${f}`),
+			],
+			{
+				cwd: dir,
+				env: {
+					...isolatedGitEnv(),
+					GIT_OPTIONAL_LOCKS: "0",
+					NODE_ENV: "test",
+				},
+				stdio: "ignore",
+				timeout: 1_200_000,
+			},
+		);
+		child.on("error", fail);
+		child.on("close", (status, signal) =>
+			signal
+				? fail(new Error(`the test run ended on ${signal}`))
+				: done({ status }),
+		);
+	});
 	if (!existsSync(report)) throw new Error("the test run wrote no report");
 	const runs = junitRuns(readFileSync(report, "utf8"));
 	const out = new Map(files.map((f) => [f, runs.get(f) ?? BROKEN]));
@@ -269,7 +290,11 @@ export function runSide(dir: string, files: string[]): Map<string, SideRun> {
 	return out;
 }
 
-function record(root: string, work: string): OfflineRecord {
+async function record(
+	root: string,
+	work: string,
+	calm: () => void,
+): Promise<OfflineRecord> {
 	const commit = releaseCommit(root);
 	const release = releaseProduct(root, commit);
 	const digests = {
@@ -291,8 +316,9 @@ function record(root: string, work: string): OfflineRecord {
 		const dir = join(work, side);
 		mkdirSync(dir);
 		makeTree(root, dir, side, release);
-		sides.set(side, runSide(dir, files));
+		sides.set(side, await runSide(dir, files));
 		console.log(`RAN|offline-matrix|side=${side} files=${files.length}`);
+		calm();
 	}
 	const of = (side: Side, file: string) =>
 		sides.get(side)?.get(file) as SideRun;
@@ -318,17 +344,31 @@ function record(root: string, work: string): OfflineRecord {
 	};
 }
 
-function main(): void {
+async function main(): Promise<void> {
 	if (process.argv.includes("--run")) {
 		const work = checkWorkDir(argValue("--work"));
 		if (readdirSync(work).length > 0) throw new Error("--work is not empty");
 		// tests/165 requires that a listing does not name its session "scratch".
 		if (work.includes("scratch"))
 			throw new Error('--work must not hold the word "scratch"');
-		writeChecked(
-			OFFLINE_RECORD,
-			canonicalJson({ ...record(REPO_ROOT, work), evidence: "executed" }),
-		);
+		try {
+			const load = await loadBoundRun({
+				every: realEvery,
+				read: readLoad,
+				run: (calm) => record(REPO_ROOT, work, calm),
+				write: (rec, host_load) =>
+					writeChecked(
+						OFFLINE_RECORD,
+						canonicalJson({ ...rec, evidence: "executed", host_load }),
+					),
+			});
+			console.log(
+				`RAN|offline-matrix|load start=${load.start} peak=${load.peak} end=${load.end} samples=${load.samples} limit=${load.limit}`,
+			);
+		} catch (e) {
+			console.error((e as Error).message);
+			process.exit(1);
+		}
 	}
 	const rows = matrixRows(REPO_ROOT);
 	const { findings, ...verdict } = offlineVerdict(REPO_ROOT);
@@ -340,4 +380,4 @@ function main(): void {
 	if (findings.length > 0) process.exit(1);
 }
 
-if (import.meta.main) main();
+if (import.meta.main) await main();
