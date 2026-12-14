@@ -347,7 +347,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   In 24 runs of both apps and both builds the quit after the cycles timed out exactly when the app still held the remote case's terminal at the first look before the cycles, three of them runs that let it go long before the quit.
   `BDF-app.kept-latest-pane` claims that first look: the quit after the cycles times out exactly when the app holds more terminals than panes at the first look before the cycles, and `72-baseline-defects.ts --check` reports no finding.
   A closed pane's terminal that the app alone holds and nothing uses stands in the counts before and after the cycles (`judgedValues` in `scripts/rebuild/lib/guest-auto-check.ts`), the cause `release-kept-after-cycles` is retired, and `kept-latest-pane` names only the quit timeout.
-  What the app does during the 30 s quit wait is not recorded: a diagnostic run that samples the app and its windows during the wait would show it.
+  What the app does during the 30 s quit wait is not recorded; the `au-quit-wait` runs in [guest acceptance](#resume-guest-acceptance) sample the app and list its windows during the wait.
   The memory graphs of one `au-holders` run of each app show the kept pane's view still as its window's first responder, and after one more pane as `TerminalController.focusedSurface`; which reference keeps it alive stays open ([Who keeps a closed pane](16-rebuild.md#who-keeps-a-closed-pane)).
   Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
 - [ ] **Lost session at a restart.** Find why a kept session ends when the app starts again after a `SIGKILL` end.
@@ -388,6 +388,8 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The guest chain stopped at `au-shell-release-2`.
   Its marker log confirms `pv-ssh-stop` completed, then SSH timed out during `au-cycles` before the runner wrote a new record.
   Restore SSH access to the guest host and check its instance inventory before retrying that run.
+  Run `au-quit-wait-release` and `au-quit-wait-candidate` four times each before any other guest run, because `BDF-app.kept-latest-pane` has the action `fix` and a product change voids every guest record ([What the app does during the quit wait](16-rebuild.md#what-the-app-does-during-the-quit-wait)).
+  Give that defect a cause only from a pattern that every held run shows and no run without a hold shows; the operator then decides whether the fix lands before the remaining runs or after the release.
   Finish 1.313 shell runs 2 and 3, both script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
   The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
