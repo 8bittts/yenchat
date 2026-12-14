@@ -528,7 +528,7 @@
 				"passed": 6,
 				"skipped": []
 			},
-			"sha256": "b627777a66d65e63c3d1b34ee86c50c8d4251449d219e878409830be30fa7f32"
+			"sha256": "e64b4b9e421a521620a86b8c84814fc3af7f4c0c73e841bbc4e5572dc152e5bb"
 		},
 		"tests/169-copy-on-select-compat.test.ts": {
 			"candidate": {
@@ -703,7 +703,7 @@
 				"passed": 6,
 				"skipped": []
 			},
-			"sha256": "595c3a71201c3c6d786b87059123460a891889fbbf23ac2b61041bc363e08950"
+			"sha256": "dae3ef91e095f1276d87e4b3a12bc3237da54805bb5977c79e3a3303407d859c"
 		},
 		"tests/176-cli-sessions-remote-contract.test.ts": {
 			"candidate": {
@@ -823,7 +823,7 @@
 				"passed": 2,
 				"skipped": []
 			},
-			"sha256": "989f2c675a9de2821584a0903d959b108b4271c74f7820df1a623a9c3805572e"
+			"sha256": "a81faa5823825e2220ca85c320d499797f6da7aca259e04b7fb5982ebde5cf06"
 		},
 		"tests/179-cli-sessions-inherited-zmx-session.test.ts": {
 			"candidate": {
@@ -1196,7 +1196,7 @@
 				"passed": 3,
 				"skipped": []
 			},
-			"sha256": "b9af7d1b1ed855d87bd6b62c675eec2a36aaac87114b9eb5f62fd8a8d7a1f67a"
+			"sha256": "8f7810dd06f121a96c55f6dd002a545ad82a79c7756d46ed6e1527af84340058"
 		},
 		"tests/263-ide-command-contracts.test.ts": {
 			"candidate": {
@@ -2140,12 +2140,12 @@
 	},
 	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
 	"host_load": {
-		"end": 5.66,
+		"end": 6.27,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 7.69,
+		"peak": 8.4,
 		"samples": 9,
-		"start": 2.18
+		"start": 1.58
 	},
 	"product": {
 		"candidate": {
