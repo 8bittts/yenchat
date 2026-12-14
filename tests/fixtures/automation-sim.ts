@@ -76,26 +76,31 @@ const census = (tag: string, n: number, app = "yes"): Markers => ({
 	[`${tag}.rss_kib`]: "200000",
 });
 
-/** The looks of one count: the terminals that `n` panes use, and `kept` more that the app alone holds. */
-const looks = (tag: string, n: number, kept = 0): Markers => {
-	const all = Array.from({ length: n + kept }, (_, i) => i + 2);
+/** The looks of one count from `start` seconds into the cycle step: the terminals that `n` panes use, and one more for each closed pane in `kept`, by name and session, that the app alone holds. */
+const looks = (
+	tag: string,
+	n: number,
+	kept: [string, string][] = [],
+	start = 12,
+): Markers => {
+	const all = Array.from({ length: n + kept.length }, (_, i) => i + 2);
 	const left = all.slice(n);
 	return {
 		...Object.fromEntries(
 			Array.from({ length: LOOKS }, (_, i) => [
 				`${tag}_${i + 1}`,
-				`${12 + 5 * i}.0|${all.join(",")}|${left.join(",") || "none"}`,
+				`${start + 5 * i}.0|${all.join(",")}|${left.join(",") || "none"}`,
 			]),
 		),
 		[`${tag}.kept`]:
 			left
 				.map(
-					(m) =>
-						`${m}: pane doomed, session ${uuid(30)}, opened earlier, closed earlier, held by yen 1302 41u, used by none`,
+					(m, i) =>
+						`${m}: pane ${kept[i]?.[0]}, session ${kept[i]?.[1]}, opened earlier, closed earlier, held by yen 1302 41u, used by none`,
 				)
 				.join("; ") || "none",
 		...census(tag, n),
-		[`${tag}.terminals`]: String(n + kept),
+		[`${tag}.terminals`]: String(n + kept.length),
 	};
 };
 
@@ -222,13 +227,20 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			"exit_not-installed": "12",
 			"exit_key-refused": "16",
 		},
-		"au-panes": { pane_doomed: `6|${uuid(41)}` },
+		"au-panes": { pane_doomed: `7|${uuid(41)}` },
 		"au-cycles": {
-			...looks("before", 5, keptBefore(app, repeat) ? 1 : 0),
+			...looks(
+				"before",
+				5,
+				keptBefore(app, repeat) ? [["doomed", uuid(41)]] : [],
+			),
 			...Object.fromEntries(
 				Array.from({ length: CYCLES }, (_, i) => [
 					[`cycle_${i + 1}`, "1.4|gone|absent"],
-					[`pane_${i + 1}`, `7|90.0|91.5|${uuid(i + 1)}`],
+					[
+						`pane_${i + 1}`,
+						`${i === CYCLES - 1 ? 8 : 7}|90.0|91.5|${uuid(i + 1)}`,
+					],
 					[`held_${i + 1}`, "91.8|2,3,4,5,6,7|7"],
 				]).flat(),
 			),
@@ -236,7 +248,17 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			cycle_open: "1.5|alive|socket",
 			pane_open: `7|300.0|302.0|${uuid(40)}`,
 			...census("open", 6),
-			...looks("after", 5, app === "release" && repeat === 3 ? 2 : 0),
+			...looks(
+				"after",
+				5,
+				app === "release" && repeat === 3
+					? [
+							["open", uuid(40)],
+							["20", uuid(20)],
+						]
+					: [],
+				312,
+			),
 		},
 		...Object.fromEntries(
 			KEPT.map(pane).map((p) => [

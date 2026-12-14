@@ -33,6 +33,7 @@ import {
 	checkAuto,
 	FACTS,
 	factsOf,
+	judgedValues,
 	recorded,
 	refreshed,
 	stopReason,
@@ -165,8 +166,8 @@ describe("records that keep the contract", () => {
 	test("every fact has a control of its own run that differs", () => {
 		for (const [name, { run: id }] of Object.entries(RECORDS)) {
 			const { family } = AUTO_RUNS[id] as (typeof AUTO_RUNS)[string];
-			const { values } = JSON.parse(good.get(name) ?? "") as AutoRecord;
-			for (const x of factsOf(family, values)) {
+			const r = JSON.parse(good.get(name) ?? "") as AutoRecord;
+			for (const x of factsOf(family, judgedValues(r.values, r.seen))) {
 				expect(x.control).not.toBe(x.value);
 				const named = CAUSES.flatMap((c) => c.fails).some(
 					(e) => e.run === id && e.value === x.value && e.got === x.got,
@@ -1073,8 +1074,10 @@ describe("what the first run of 1.313 showed", () => {
 		);
 	});
 
-	test("the kept pane that both apps show stands only for one terminal, and only before the cycles", () => {
-		expect(broken(SHELL, counted("before", SIX))).toEqual([]);
+	test("an extra terminal that a child of the app runs on is a finding in every count", () => {
+		expect(broken(SHELL, counted("before", SIX))).toContain(
+			`cycles.before is ${kept(6)}`,
+		);
 		expect(broken(SHELL, counted("middle", SIX))).toContain(
 			`cycles.middle is ${kept(6)}`,
 		);
@@ -1083,51 +1086,49 @@ describe("what the first run of 1.313 showed", () => {
 		);
 	});
 
-	test("1.313's one run whose count after the cycles kept two closed panes' terminals stands for 1.313 only, with its exact value", () => {
-		const SEVEN_KEPT = "app yes, terminals 7, zmx 10, login 5, sockets 5";
-		const cause = CAUSES.find((c) => c.id === "release-kept-after-cycles");
-		expect(cause?.fails).toEqual([
-			{ run: "au-shell-release", value: "cycles.after", got: SEVEN_KEPT },
-		]);
-		expect(cause?.differs).toEqual([
-			{
-				value: "cycles.after",
-				release: `${SEVEN_KEPT} or one of each per pane`,
-				candidate: "one of each per pane",
-			},
-		]);
-		expect(broken("au-shell-release-3", () => undefined)).toEqual([]);
-		expect(broken(SHELL, counted("after", SEVEN))).toContain(
-			`cycles.after is ${kept(7)}`,
+	test("the causes name the quit timeout after the cycles, and no count", () => {
+		const cause = CAUSES.find((c) => c.id === "kept-latest-pane");
+		expect(cause?.fails).toEqual(
+			["au-shell-release", "au-shell-candidate"].map((run) => ({
+				run,
+				value: "end.au-end-2",
+				got: "quit-timeout",
+			})),
 		);
-		const EIGHT = "2,3,4,5,6,7,8,9";
-		expect(broken("au-shell-release-3", counted("after", EIGHT))).toContain(
-			`cycles.after is ${kept(8)}`,
+		expect(cause?.differs).toEqual([]);
+		expect(CAUSES.map((c) => c.id)).not.toContain("release-kept-after-cycles");
+		const counts = CAUSES.flatMap((c) => [...c.fails, ...c.differs]).filter(
+			(e) => e.value.startsWith("cycles."),
 		);
+		expect(counts).toEqual([]);
 	});
 
-	test("the pane kept before the cycles is in every candidate run and two of three 1.313 runs, and a candidate run without it is a difference", () => {
-		const KEPT_SIX = "app yes, terminals 6, zmx 10, login 5, sockets 5";
-		const cause = CAUSES.find((c) => c.id === "kept-latest-pane");
-		expect(cause?.differs).toEqual([
-			{
-				value: "cycles.before",
-				release: `${KEPT_SIX} or one of each per pane`,
-				candidate: KEPT_SIX,
-			},
-		]);
-		const nothing: Change = (r) => {
+	test("the middle count holds one set per pane, also beside a closed pane's terminal that the app alone holds", () => {
+		// The terminal of a closed cycle pane, held by the app alone and used by none.
+		const middle: Change = (r) => {
 			const kv = r.seen["au-cycles"] ?? {};
 			for (let i = 1; i <= LOOKS; i++)
-				kv[`before_${i}`] = `${12 + 5 * (i - 1)}.0|2,3,4,5,6|none`;
-			kv["before.terminals"] = "5";
-			kv["before.kept"] = "none";
-			set("au-end-2", "ended_by", "quit")(r);
+				kv[`middle_${i}`] = `${12 + 5 * (i - 1)}.0|${SIX}|7`;
+			kv["middle.terminals"] = "6";
+			kv["middle.kept"] =
+				"7: pane 19, session AAAAAAAA-0000-4000-8000-000000000019, opened 90.0, closed 91.5, held by yen 1302 45u, used by none";
 		};
-		// The two apps then show the same values, so the cause that names the difference is unused.
-		expect(findings(changed(SHELL, nothing))).toEqual([
-			"cause kept-latest-pane is unused: cycles.before",
-		]);
+		expect(broken(SHELL, middle)).toContain(`cycles.middle is ${kept(6)}`);
+	});
+
+	test("1.313's run whose count after the cycles held two closed panes' terminals stands without a cause of its own", () => {
+		expect(broken("au-shell-release-3", () => undefined)).toEqual([]);
+		const eight = counted("after", "2,3,4,5,6,7,8,9");
+		expect(broken("au-shell-release-3", eight)).toContain(
+			`cycles.after is ${kept(8)}`,
+		);
+		const other = (r: AutoRecord) => {
+			const kv = r.seen["au-cycles"] ?? {};
+			kv["after.kept"] = kv["after.kept"]?.replace("yen 1302", "yen 77") ?? "";
+		};
+		expect(broken("au-shell-release-3", other)).toContain(
+			`cycles.after is ${kept(7)}`,
+		);
 	});
 
 	test("a count that never settles fails, also when it ends at the right number", () => {
@@ -1345,33 +1346,32 @@ describe("the two apps", () => {
 	});
 
 	test("the apps are compared by every value that any of their runs showed", () => {
+		// Two terminals kept with one named: a candidate value no 1.313 run shows.
 		const keepsTwo: Change = (r) => {
 			const kv = r.seen["au-cycles"] ?? {};
 			for (let i = 1; i <= LOOKS; i++)
 				kv[`before_${i}`] = `${i}.0|2,3,4,5,6,7,8|7,8`;
 			kv["before.terminals"] = "7";
 		};
-		const [six, seven] = [6, 7].map(
-			(n) => `app yes, terminals ${n}, zmx 10, login 5, sockets 5`,
-		);
+		const seven = "app yes, terminals 7, zmx 10, login 5, sockets 5";
 		const one = "one of each per pane";
 		expect(findings(changed(SHELL, keepsTwo))).toContain(
-			`cycles.before differs with no cause: ${six} or ${one} in 1.313, ${six} or ${seven} in the candidate`,
+			`cycles.before differs with no cause: ${one} in 1.313, ${seven} or ${one} in the candidate`,
 		);
 		// The same values in both apps' runs, in another order of runs, are no difference.
-		const keepsOne = changed("au-shell-release-1", (r) => {
+		const same = changed([SHELL, "au-shell-release-2"], keepsTwo);
+		expect(findings(same).join("\n")).not.toContain("differs");
+		// A 1.313 run that holds the remote case's terminal, named, is judged as one set per pane.
+		const named = changed("au-shell-release-1", (r) => {
 			const kv = r.seen["au-cycles"] ?? {};
 			for (let k = 1; k <= LOOKS; k++)
 				kv[`before_${k}`] = `${k}.0|2,3,4,5,6,7|7`;
 			kv["before.terminals"] = "6";
+			kv["before.kept"] =
+				"7: pane doomed, session AAAAAAAA-0000-4000-8000-000000000041, opened earlier, closed earlier, held by yen 1302 41u, used by none";
 		});
-		const same = changed([SHELL, "au-shell-release-2"], keepsTwo).map(
-			(f) =>
-				keepsOne.find(
-					(g) => g.path === f.path && f.path.endsWith("release-1.json"),
-				) ?? f,
-		);
-		expect(findings(same).join("\n")).not.toContain("differs");
+		expect(findings(named).join("\n")).not.toContain("cycles.before");
+		expect(findings(named).join("\n")).not.toContain("differs");
 	});
 
 	test("a cause stands only for its own values, and only while it is used", () => {
@@ -2056,5 +2056,105 @@ close $f
 		expect(recorded("/Users/Shared/x")).toBe("path");
 		expect(recorded("2|tab|au-tab|true|A B")).toBe("2|tab|au-tab|true|A B");
 		expect(() => recorded("a\u001b[0m")).toThrow("unexpected text");
+	});
+});
+
+describe("a terminal the app alone holds for a closed pane, before or after the cycles", () => {
+	const FIVE = "2,3,4,5,6";
+	const SIX = "2,3,4,5,6,7";
+	const OPEN = "AAAAAAAA-0000-4000-8000-000000000040";
+	const DOOMED = "AAAAAAAA-0000-4000-8000-000000000041";
+	const LOAD = "AAAAAAAA-0000-4000-8000-000000000099";
+	const extra = (tag: string, n: number) =>
+		`cycles.${tag} is app yes, terminals ${n}, zmx 10, login 5, sockets 5, not one of each per pane`;
+	const never = (tag: string) =>
+		`cycles.${tag} is never settled, not one of each per pane`;
+	/** A count whose looks hold `held` with `kept` of them on no child of the app, oldest first, and the settled count's kept text. */
+	const count =
+		(tag: string, looks: [string, string][], keptText: string): Change =>
+		(r) => {
+			const kv = r.seen["au-cycles"] ?? {};
+			const last = looks.at(-1) as [string, string];
+			for (let i = 0; i < LOOKS; i++) {
+				const [held, kept] = looks[i] ?? last;
+				kv[`${tag}_${i + 1}`] = `${312 + 5 * i}.0|${held}|${kept}`;
+			}
+			kv[`${tag}.terminals`] = String(last[0].split(",").length);
+			kv[`${tag}.kept`] = keptText;
+		};
+	const entry = (
+		m: number,
+		pane: string,
+		session: string,
+		by = "1302",
+		on = "none",
+	) =>
+		`${m}: pane ${pane}, session ${session}, opened 300.0, closed 302.0, held by yen ${by} 45u, used by ${on}`;
+	const unsettled = (held: string, kept: string): [string, string][] => [
+		...Array.from({ length: LOOKS - 3 }, (): [string, string] => [held, kept]),
+		[FIVE, "none"],
+	];
+
+	test("an extra terminal stands when the app alone holds it for a closed pane and nothing uses it", () => {
+		expect(
+			broken(SHELL, count("after", [[SIX, "7"]], entry(7, "open", OPEN))),
+		).toEqual([]);
+		expect(
+			broken(
+				"au-shell-release-1",
+				count("before", [[SIX, "7"]], entry(7, "doomed", DOOMED)),
+			),
+		).toEqual([]);
+	});
+
+	test("an extra terminal with a user, or held by another process, is a finding", () => {
+		expect(broken(SHELL, count("after", [[SIX, "none"]], "none"))).toContain(
+			extra("after", 6),
+		);
+		const used = entry(7, "open", OPEN, "1302", "zsh 4242");
+		expect(broken(SHELL, count("after", [[SIX, "7"]], used))).toContain(
+			extra("after", 6),
+		);
+		const other = entry(7, "open", OPEN, "77");
+		expect(broken(SHELL, count("after", [[SIX, "7"]], other))).toContain(
+			extra("after", 6),
+		);
+	});
+
+	test("a count that never settled stands only when its looks differ by closed panes' kept terminals alone", () => {
+		expect(broken(SHELL, count("after", unsettled(SIX, "7"), "none"))).toEqual(
+			[],
+		);
+		expect(
+			broken(SHELL, count("after", unsettled(SIX, "none"), "none")),
+		).toContain(never("after"));
+		const nine = "2,3,4,5,6,9";
+		expect(
+			broken(SHELL, count("after", unsettled(nine, "9"), "none")),
+		).toContain(never("after"));
+	});
+
+	test("a kept terminal of an open pane is a finding", () => {
+		const open: Change = (r) => {
+			const panes = r.seen["au-panes"] ?? {};
+			panes.pane_load = `7|${LOAD}`;
+		};
+		const settled: Change = (r) => {
+			open(r);
+			count("after", [[SIX, "7"]], entry(7, "load", LOAD))(r);
+		};
+		expect(broken(SHELL, settled)).toContain(extra("after", 6));
+		const looked: Change = (r) => {
+			open(r);
+			// No closed pane, the remote case's among them, used that terminal.
+			(r.seen["au-panes"] ?? {}).pane_doomed = `9|${DOOMED}`;
+			r.seen["au-cycles"] = Object.fromEntries(
+				Object.entries(r.seen["au-cycles"] ?? {}).filter(
+					([k]) => !/^pane_(?:\d+|open)$/.test(k),
+				),
+			);
+			count("after", unsettled(SIX, "7"), "none")(r);
+		};
+		expect(broken(SHELL, looked)).toContain(never("after"));
 	});
 });
