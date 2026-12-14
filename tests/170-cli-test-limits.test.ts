@@ -8,6 +8,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	fixtureSpawningNames,
+	unlimitedSpawningHooks,
+} from "./fixtures/hook-limits";
 
 // `yen ide` tests launch the real CLI, and a busy machine slows every launch
 // and every temp-directory removal. Bun's 5-second default then fails healthy
@@ -17,6 +21,10 @@ import { join } from "node:path";
 
 const repoRoot = process.cwd();
 const fixturePath = join(repoRoot, "tests/fixtures/ide-temp");
+const remoteHarnessPath = join(
+	repoRoot,
+	"tests/fixtures/sessions-remote-harness",
+);
 const BUN_DEFAULT_LIMIT_SECONDS = 5;
 const SLOWER_THAN_DEFAULT_SECONDS = BUN_DEFAULT_LIMIT_SECONDS + 0.3;
 const CHILD_RUN_LIMIT_MS = 60_000;
@@ -93,6 +101,41 @@ test("the slow cleanup ran and removed the directory", () => {
 });
 `;
 
+// A hook takes the file default in force when it registers, else Bun's 5
+// seconds, whatever the test's own limit; at the limit Bun kills the process
+// the hook started. These child files prove each half of that rule.
+const slowHook = `beforeEach(() => {
+	const call = spawnSync("/bin/sleep", ["${SLOWER_THAN_DEFAULT_SECONDS}"]);
+	expect({ status: call.status, signal: call.signal }).toEqual({ status: 0, signal: null });
+});`;
+const hookFile = (
+	order: "default-first" | "hook-first" | "test-limit-only",
+) => `
+import { beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+${order === "default-first" ? "setDefaultTimeout(60_000);" : ""}
+${slowHook}
+${order === "hook-first" ? "setDefaultTimeout(60_000);" : ""}
+test("a test after a slow hook", () => {
+	expect(1).toBe(1);
+}${order === "test-limit-only" ? ", 60_000" : ""});
+`;
+
+// tests/177 and its siblings take their limit from the harness they import.
+const slowRemoteCaseFile = `
+import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import ${JSON.stringify(remoteHarnessPath)};
+
+test("a remote sessions case slower than Bun's default limit", () => {
+	const call = spawnSync("/bin/sleep", ["${SLOWER_THAN_DEFAULT_SECONDS}"]);
+	expect({ status: call.status, signal: call.signal }).toEqual({
+		status: 0,
+		signal: null,
+	});
+});
+`;
+
 describe("IDE CLI test limits", () => {
 	test(
 		"a slow CLI call and a slow cleanup both pass in a file that uses the IDE fixture",
@@ -129,4 +172,88 @@ describe("IDE CLI test limits", () => {
 		);
 		expect(offenders).toEqual([]);
 	});
+});
+
+describe("hook limits", () => {
+	test(
+		"a slow hook passes only under a default set above it",
+		async () => {
+			const [defaultFirst, hookFirst, testLimitOnly] = await Promise.all([
+				runChildTestFile(hookFile("default-first")),
+				runChildTestFile(hookFile("hook-first")),
+				runChildTestFile(hookFile("test-limit-only")),
+			]);
+
+			expect(defaultFirst.output).not.toContain("timed out");
+			expect(defaultFirst.output).toContain(" 1 pass");
+			expect(defaultFirst.exitCode).toBe(0);
+
+			for (const run of [hookFirst, testLimitOnly]) {
+				expect(run.output).toContain("hook timed out");
+				expect(run.output).toContain(" 1 fail");
+				expect(run.exitCode).not.toBe(0);
+			}
+		},
+		CHILD_RUN_LIMIT_MS,
+	);
+
+	test("the scan finds a spawning hook with no limit and only that", () => {
+		const fixtures = new Set(["ok"]);
+		const scan = (text: string) =>
+			unlimitedSpawningHooks(text, fixtures).map((h) => h.line);
+
+		expect(scan('beforeAll(() => {\n\tspawnSync("x");\n});')).toEqual([1]);
+		expect(scan("afterEach(() => p.ok([]));")).toEqual([1]);
+		expect(
+			scan('function stop() {\n\tspawnSync("x");\n}\nafterAll(stop);'),
+		).toEqual([4]);
+		expect(
+			scan('function stop() {\n\tspawnSync("x");\n}\nafterAll(() => stop());'),
+		).toEqual([4]);
+		expect(scan('beforeAll(() => {\n\tspawnSync("x");\n}, 30_000);')).toEqual(
+			[],
+		);
+		expect(
+			scan('setDefaultTimeout(30_000);\nbeforeAll(() => spawnSync("x"));'),
+		).toEqual([]);
+		expect(
+			scan('beforeAll(() => spawnSync("x"));\nsetDefaultTimeout(30_000);'),
+		).toEqual([1]);
+		expect(scan("beforeAll(() => /a/.exec(text));")).toEqual([]);
+		expect(scan('beforeAll(() => rmSync("x"));')).toEqual([]);
+	});
+
+	// What the scan cannot see is stated in tests/fixtures/hook-limits.ts: a
+	// spawn through a module outside tests/fixtures, a function passed as a
+	// value, a hook a helper registers, a computed call, and a default set
+	// inside a function that runs later than its place in the file.
+	test("every test hook that starts a process has a limit", () => {
+		const testsDir = join(repoRoot, "tests");
+		const names = fixtureSpawningNames(testsDir);
+		expect(names.has("ok")).toBe(true);
+		const files = readdirSync(testsDir)
+			.filter((name) => name.endsWith(".test.ts"))
+			.sort();
+		expect(files.length).toBeGreaterThan(200);
+		const offenders = files.flatMap((name) =>
+			unlimitedSpawningHooks(
+				readFileSync(join(testsDir, name), "utf8"),
+				names,
+			).map((h) => `tests/${name}:${h.line} ${h.hook}`),
+		);
+		expect(offenders).toEqual([]);
+	});
+});
+
+describe("remote sessions test limits", () => {
+	test(
+		"a case slower than Bun's default passes in a file that imports the remote harness",
+		async () => {
+			const run = await runChildTestFile(slowRemoteCaseFile);
+			expect(run.output).not.toContain("timed out");
+			expect(run.output).toContain(" 1 pass");
+			expect(run.exitCode).toBe(0);
+		},
+		CHILD_RUN_LIMIT_MS,
+	);
 });
