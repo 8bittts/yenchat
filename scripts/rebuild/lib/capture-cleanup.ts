@@ -206,6 +206,63 @@ export function endRecorded(
 	return running();
 }
 
+/**
+ * The descendants of a recorded copy, each with its identity now; none when
+ * the pid no longer runs the recorded copy.
+ */
+export function copyDescendants(copy: RecordedProc): RecordedProc[] {
+	if (!sameProcess(copy, procIdentity(copy.pid))) return [];
+	const listed = spawnSync("ps", ["-A", "-o", "pid=,ppid="], {
+		encoding: "utf8",
+	});
+	const table = listed.stdout
+		.split("\n")
+		.map((line) => /^\s*(\d+)\s+(\d+)/.exec(line))
+		.filter((m): m is RegExpExecArray => m !== null)
+		.map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]) }));
+	const found: RecordedProc[] = [];
+	let frontier = [copy.pid];
+	while (frontier.length > 0) {
+		const next = table.filter((p) => frontier.includes(p.ppid));
+		for (const p of next) {
+			const entry = recordProc(p.pid);
+			if (entry) found.push(entry);
+		}
+		frontier = next.map((p) => p.pid);
+	}
+	return found;
+}
+
+/** Two recorded lists as one, each pid once, the first list's entry kept. */
+export function mergeRecorded(
+	a: RecordedProc[],
+	b: RecordedProc[],
+): RecordedProc[] {
+	return [...a, ...b.filter((e) => !a.some((x) => x.pid === e.pid))];
+}
+
+/**
+ * After the copy ended: give its recorded descendants `graceMs` to exit on
+ * their own and count those still running as recorded, then end them by pid
+ * and return any that outlast `boundMs`. The count is what the copy left; the
+ * ending makes sure no probe shell outlives the run.
+ */
+export function endLeftovers(
+	recorded: RecordedProc[],
+	graceMs: number,
+	boundMs: number,
+): { leftAfterGrace: number; stillRunning: RecordedProc[] } {
+	const running = () =>
+		recorded.filter((e) => sameProcess(e, procIdentity(e.pid)));
+	const deadline = Date.now() + graceMs;
+	while (Date.now() < deadline && running().length > 0) Bun.sleepSync(100);
+	const left = running();
+	return {
+		leftAfterGrace: left.length,
+		stillRunning: left.length > 0 ? endRecorded(left, boundMs) : [],
+	};
+}
+
 /** What remove-fixture-home needs; `keep` holds it for an unowned holder. */
 export interface FixtureHomeData {
 	home: string;
@@ -244,9 +301,14 @@ export function captureExecutors(): Executors {
 				);
 		},
 		"stop-copy": (d: { copy: RecordedProc | null; trees: RecordedProc[] }) => {
+			// The copy's tree now, read before the copy goes: a run stopped
+			// before its probe snapshot has recorded only the copy.
+			const tree = mergeRecorded(
+				d.trees,
+				d.copy ? copyDescendants(d.copy) : [],
+			);
 			const copy = d.copy ? endRecorded([d.copy], 20000) : [];
-			const tree = endRecorded(d.trees, 15000);
-			const left = [...copy, ...tree];
+			const left = [...copy, ...endLeftovers(tree, 5000, 15000).stillRunning];
 			if (left.length > 0)
 				throw new Error(
 					`copy pids ${left.map((e) => e.pid).join(", ")} still run`,

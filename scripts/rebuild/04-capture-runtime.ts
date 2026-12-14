@@ -52,6 +52,7 @@ import {
 	CleanupRegistry,
 	type CleanupStep,
 	captureExecutors,
+	endLeftovers,
 	type FixtureHomeData,
 	type RecordedProc,
 	recordProc,
@@ -1199,17 +1200,39 @@ function stopCopy(state: RunState): string {
 		return `refused: ${(error as Error).message}`;
 	}
 	if (waitFor(() => !alive(pid), 20000, "quit")) {
-		stopPersistentSessionPids(state);
+		afterCopyEnded(state);
 		return "jxa-quit-by-pid";
 	}
 	const second = refusal(state);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
 	if (waitFor(() => !alive(pid), 10000, "terminate")) {
-		stopPersistentSessionPids(state);
+		afterCopyEnded(state);
 		return "sigterm";
 	}
 	return "still-running";
+}
+
+/**
+ * Once a launch's copy has ended: stop persistent sessions, count what the
+ * launch left running, then end those by their recorded pids, so no probe
+ * shell outlives the run, also one that never got its probe-go.
+ */
+function afterCopyEnded(state: RunState): void {
+	stopPersistentSessionPids(state);
+	const result = endLeftovers(
+		state.allTrees.filter((e) => e.pid !== state.pid),
+		5000,
+		15000,
+	);
+	state.descendantsLeftCount += result.leftAfterGrace;
+	console.log(
+		`RAN|runtime-leftovers|left_after_grace=${result.leftAfterGrace} still_running=${result.stillRunning.length}`,
+	);
+	if (result.stillRunning.length > 0)
+		throw new Error(
+			`descendant pids ${result.stillRunning.map((e) => e.pid).join(", ")} still ran after SIGTERM`,
+		);
 }
 
 /** Add a launch's descendants, each with its identity now, to the run's trees. */
@@ -1691,6 +1714,8 @@ interface RunState {
 	allTrees: RecordedProc[];
 	/** Set when an unowned holder still runs: the fixture home stays. */
 	keepFixtureHome: boolean;
+	/** Descendants each launch left running after its copy ended, summed. */
+	descendantsLeftCount: number;
 	/** Whether the copy was frontmost after its launch, before the probe window. */
 	launchedToFront: boolean;
 	/** Milliseconds the copy was frontmost while the run sampled the front. */
@@ -1729,7 +1754,7 @@ function captureRecord(
 			script: "scripts/rebuild/04-capture-runtime.ts",
 		},
 		cleanup: {
-			descendants_left: descendantsLeft(state),
+			descendants_left: state.descendantsLeftCount + descendantsLeft(state),
 			preferences_restored: state.prefsRestored,
 			stopped_by: state.stoppedBy,
 			yenverify_left: verifyPids().length,
@@ -2609,6 +2634,7 @@ function captureRun(work: string): void {
 			handoff: null,
 			allTrees: [],
 			keepFixtureHome: false,
+			descendantsLeftCount: 0,
 			launchedToFront: false,
 			frontMs: 0,
 			windowCount: 0,
