@@ -479,3 +479,41 @@ describe("a tree clone answers git from a throwaway copy of the checkout's git",
 		}
 	});
 });
+
+describe("the causes of the CLI cases that fail on 1.313 by design", () => {
+	// Measured: tests/47, 51 and 258 run in the matrix's release tree, whose
+	// yen-cli files equal the reference replay's, fail exactly these cases and
+	// pass every case in the candidate's tree.
+	const MEASURED: Record<string, string[]> = {
+		"tests/47-update-signature-gate.test.ts": [
+			"yen update keeps its trusted version in the folder of its own bundle > a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen",
+		],
+		"tests/51-cli-alias-parity.test.ts": [
+			"CLI alias parity guards > web command exposes the native browser command contract",
+			"CLI alias parity guards > web command keeps schema-one fallback and explicit target override",
+		],
+		"tests/258-cli-command-contracts.test.ts": [
+			"yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
+			"yen config > an identifier that is not a plain bundle identifier names the release folder",
+		],
+	};
+
+	test("each measured case has its cause, and each cause of these files names a measured case", () => {
+		for (const [file, failed] of Object.entries(MEASURED))
+			expect(
+				fileVerdict(
+					file,
+					fileRun({ release: side({ failed }) }),
+					RELEASE_CAUSES,
+				).findings,
+			).toEqual([]);
+	});
+
+	test("each cause names the 1.313 file whose behavior it states", () => {
+		for (const c of RELEASE_CAUSES.filter((x) => x.file in MEASURED))
+			expect([c.test, /1\.313's yen-cli\/[\w./-]+/.test(c.cause)]).toEqual([
+				c.test,
+				true,
+			]);
+	});
+});

@@ -6,6 +6,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -1435,6 +1436,7 @@ describe("the static part judges every box file once", () => {
 			.map((e) => [e.path.replace("Contents/Resources/", ""), e.cause]);
 		expect(differing).toEqual([
 			["commands/core/config", "copy-own-folder"],
+			["commands/core/reload", "reload-own-executable"],
 			["commands/core/update", "copy-own-folder"],
 			["commands/core/web", "web-own-bundle"],
 			["lib/common.sh", "copy-own-folder"],
@@ -1451,6 +1453,38 @@ describe("the static part judges every box file once", () => {
 		for (const c of STATIC_CAUSES.filter((x) => x.id !== "ide-detect-fix"))
 			expect([c.id, /tests\/[\w.-]+\.test\.ts/.test(c.fact)]).toEqual([
 				c.id,
+				true,
+			]);
+	});
+	test("the causes of reload, web and lib/common.sh name the executable lookup where the source holds it", () => {
+		const common = readFileSync(join(ROOT, "yen-cli/lib/common.sh"), "utf8");
+		const web = readFileSync(join(ROOT, "yen-cli/commands/core/web"), "utf8");
+		const reload = readFileSync(
+			join(ROOT, "yen-cli/commands/core/reload"),
+			"utf8",
+		);
+		// The lookup is defined once, in lib/common.sh, and both commands call it.
+		expect(/^yen_own_executable_path\(\)/m.test(common)).toBe(true);
+		expect(/^yen_executable_pids\(\)/m.test(common)).toBe(true);
+		expect(web).not.toMatch(
+			/^\s*(yen_own_executable_path|yen_executable_pids)\(\)/m,
+		);
+		expect(reload).toContain("yen_executable_pids");
+		expect(reload).not.toContain("pgrep");
+		const byId = (id: string) => STATIC_CAUSES.find((c) => c.id === id);
+		expect(byId("reload-own-executable")?.paths).toEqual([
+			"Contents/Resources/commands/core/reload",
+		]);
+		expect(byId("reload-own-executable")?.fact).toContain(
+			"tests/282-reload-own-bundle.test.ts",
+		);
+		for (const id of [
+			"copy-own-folder",
+			"web-own-bundle",
+			"reload-own-executable",
+		])
+			expect([id, byId(id)?.fact.includes("yen_executable_pids")]).toEqual([
+				id,
 				true,
 			]);
 	});
