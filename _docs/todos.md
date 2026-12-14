@@ -45,11 +45,11 @@ In the signed candidate a `yen web open --split` from the CLI resolves the key w
 The source now names the CLI's pane in the command; its Swift tests pass, and no capture has run it in an app.
 The 1.313 CLI in a verify copy posts `yen web` commands with no target and every running YEN acts on them, so a 1.313 copy runs web commands only in the guest; the candidate's CLI names its own copy.
 Repeat candidate parity and host-exit checks after building the exact source under review.
-The host and candidate records describe the build of the current product source; until its signed copy, its offline matrix and its guest runs exist, `bun run test` fails in the tests that read the signed-copy, parity, offline matrix and guest records, and those record checks refuse or report a failing record.
+The host, candidate, signed-copy, offline matrix and host-exit records describe the build of the current product source; until its guest runs exist, `bun run test` fails in the tests that read the parity and guest records, and those record checks refuse a candidate that the committed guest records do not name.
 After the rebuild one test stays failing: the committed automation records (`tests/252`) carry the open `restarts.kept` finding.
 The capture and guest records still describe the earlier build, of the commit that holds the `YEN_IDE_LSP_INIT_TIMEOUT` change.
 The automation check fails on one result: one session of the candidate was not kept across a restart (`restarts.kept` in `au-shell-candidate-2`), and no cause names it, so `13-guest-automation.ts --check` reports 2 findings.
-The candidate gates hold 17 gates and 38 controls with no finding; the offline matrix record fails with 46 findings from one run at a 1 minute load of 644: 34 time limits, and the new cases of `tests/47`, `tests/51` and `tests/258`, which fail on 1.313 by design and have no release cause yet.
+The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
 A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
 The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and the sessions-off record holds each result: capture on opens the browser window, split on opens the split, and capture off and a `mailto` link open nothing in YEN.
 Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
@@ -365,15 +365,13 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
   Widen the upgrade surface map: `UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so `64-shipping-commits.ts` sees no surface when one of those files changes.
   Exit: each outcome has a `UPG` row with a measured result or an operator decision, and the surface map names every file a listed surface runs or follows the CLI's own source lines.
-- [ ] **Next product rebuild.** Sign and capture once with every known product change in, so the guest runs repeat once.
+- [ ] **Next product rebuild.** Capture once from the signed copy with every known product change in, so the guest runs repeat once.
   The source holds the changes: `debug_state_set_pid` is gone, the bundled CLI and the engine name a copy's folder from the running bundle's identifier (a plain identifier, else `com.yenchat.yen`), a CLI split names its pane and uses the key window when the app cannot find that pane, and `yen web` targets the executable its own bundle names and sends nothing when the bundle cannot name one.
   `yen reload` and `yen config reset` signal each of this user's app processes whose executable is the one the CLI's own bundle names, skip a CLI action of that executable (a first argument that starts with `+`), which `yen web` does not count as the app running either, and send nothing when the bundle cannot name its executable (`yen_executable_pids` in `yen-cli/lib/common.sh`, `tests/282`).
-  The engine library, zmx, the host records and the clean-root candidate are renewed for that source, the Browser suites and the engine's Zig tests pass with the new tests, and in built copies of the source before the reload change `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier.
-  Sign that candidate and renew the signed-copy record.
-  A CLI file that changes after the signed release needs a cause in two places, `rebuild/tracked/bundle-differences.json` for the host bundle and `STATIC_CAUSES` in `scripts/rebuild/lib/guest-cli-check.ts` for the guest CLI parity: `commands/core/reload` has the first and lacks the second, so `tests/240` fails on it.
-  Add release causes for the cases of `tests/47`, `tests/51`, `tests/258` and `tests/282` that fail on 1.313 by design, then run the offline matrix again under its load rule: the one run so far reached a 1 minute load of 644 and failed 34 tests on time limits.
+  The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix and host-exit records hold; the Browser suites and the engine's Zig tests pass with the new tests.
+  In built copies `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier, and outside YEN `yen reload` refuses before it looks for any process.
   Renew the three candidate capture records from the signed copy of record, and observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  Take the guest records again once, because the pane fragments changed every judged step digest and every guest check refuses a candidate that is not the signed copy.
+  Take the guest records again once, because the pane fragments changed every judged step digest and every guest check refuses a candidate that is not the signed copy; the parity record waits for the guest probes of this candidate.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -537,6 +535,7 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
 
 - [ ] Make the offline matrix refuse a run that host load voids.
   A run of `100-offline-matrix.ts --run` under another build's load, a 1 minute load average of 108 to 135, failed 20 tests on the 1.313 side, each on a time limit, and wrote its record; the repeat at a load under 8 found none.
+  A second run that a load of 644 reached failed 34 tests on time limits and wrote its record; the repeat at a peak load of 15 found none.
   Exit: the run records the host load through the run and writes no record when the load passes a stated limit, and a test proves both.
 
 - [ ] Find why two tests failed once on the candidate side of an offline-matrix run.
