@@ -16,17 +16,27 @@
 		"built_by": "scripts/manual/18-make-verify-copy.sh",
 		"bundle_identifier": "com.yenchat.yenverify",
 		"executable": "yenverify",
-		"source_dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443"
+		"source": {
+			"kind": "signed-tar",
+			"manifest_sha256": "0ddf32e842f54b400437b783c288a389397b65a74d85f1b25ed996abee4b18a3",
+			"tar_sha256": "6a210998f717da576508392921791391c005679388c41a039361bd399f5e148f",
+			"yen_commit": "23c6734"
+		},
+		"source_dmg_sha256": null
 	},
+	"facts_sha256": "b6ab06c1ff3cbc607a25ee47e68ff644702f1f2d918f0ef6149edb4ce13f6cc0",
 	"fixture": {
 		"bash_rcfile": "command passes --rcfile <fixture-home>/.bashrc (login keeps passwd HOME)",
 		"config": [
-			"auto-update = off",
-			"confirm-close-surface = false",
 			"window-save-state = never",
+			"initial-window = false",
+			"confirm-close-surface = false",
+			"macos-applescript = true",
+			"shell-integration-features = cursor:blink,path,title,sudo",
 			"macos-dock-drop-behavior = new-window",
 			"command = direct:/bin/bash --rcfile <fixture-home>/.bashrc",
-			"shell-integration-features = cursor:blink,path,title,sudo"
+			"auto-update = off",
+			"theme = YEN"
 		],
 		"entry_shell": "bash: command = /bin/bash with a synthetic $HOME/.bashrc probe",
 		"home": "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
@@ -34,30 +44,30 @@
 		"zdotdir": "ZDOTDIR=<fixture-home>/zdot (redirected; the pane runs bash, not zsh)"
 	},
 	"launch": {
+		"copy_executable": "<verify-copy>/Contents/MacOS/yenverify",
+		"copy_front_ms": 1879,
+		"copy_launched_to_front": true,
 		"executable_in_copy": true,
 		"front_app_after": "com.yenchat.yenverify",
-		"front_app_before": "com.google.Chrome",
+		"front_app_before": "other",
 		"launched": true,
-		"method": "open -g -n -a <verify-copy> --env ...; window by AppleScript new window to the copy's path",
+		"method": "open -n -a <verify-copy> --env ... (to the front, checked before the probe); window by AppleScript new window to the copy's path, counted as one; web commands judged after the dictionary's activate and focus terminal 1, each targeted at the copy's executable and sent only after a status named the copy",
 		"probe_completed": true,
+		"window_count": 1,
 		"window_created": true
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "0415b539f5a961ee3cbe9cd4e2ffa5fc129874977a8decd4642f9990b5d05a07",
-		"digest_before": "0415b539f5a961ee3cbe9cd4e2ffa5fc129874977a8decd4642f9990b5d05a07",
-		"entries": 5586,
+		"digest_after": "d381e739bdabfc4648c148e91a2147283c1875bee26f1fb44874044513b2ecb8",
+		"digest_before": "d381e739bdabfc4648c148e91a2147283c1875bee26f1fb44874044513b2ecb8",
+		"entries": 5594,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
 	"process": {
 		"descendants": [
 			"login",
-			"sleep",
-			"bash",
-			"bash",
-			"(bash)",
-			"(Python)"
+			"sleep"
 		],
 		"name": "yenverify"
 	},
@@ -73,9 +83,14 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 3523,
+			"bytes": 192,
+			"name": "front-samples.txt",
+			"sha256": "355e50663d3d4de0a1239946ed394ba2eed7aace54157b1303098b0274db1cf9"
+		},
+		{
+			"bytes": 3451,
 			"name": "verify-copy.log",
-			"sha256": "c7227f7ad9fe18918dc33e29960a44153cc00e3a18c0cda475bfa4b4cead40e1"
+			"sha256": "0c7d07175415d21c02a3aca96d2e7c82e170b8cbe1b4a556dfccb2e5d471af8b"
 		},
 		{
 			"bytes": 2,
@@ -88,9 +103,9 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2273,
+			"bytes": 2249,
 			"name": "env.txt",
-			"sha256": "da5b2c79cef5f9d5fb7f1e9484f469b2e9c58b861f85ea2dce8c375596620ffa"
+			"sha256": "b3b5338bb8a3409b77bac782d1a193d0e126e3bf01968cd18e417832d8c0d553"
 		},
 		{
 			"bytes": 0,
@@ -98,9 +113,24 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
+			"bytes": 6,
+			"name": "probe-go",
+			"sha256": "25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"
+		},
+		{
 			"bytes": 112,
 			"name": "shell.txt",
 			"sha256": "e90ff0000cd8d64dc7c14743622020a81988eeda7e399b45ad077ac77eb98bdf"
+		},
+		{
+			"bytes": 0,
+			"name": "tree-snapshot",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 124,
+			"name": "web-target",
+			"sha256": "e6e9630186a72a00b0df1f9cf60360bf94faaddef25e1b9f16e061c38eda7345"
 		}
 	],
 	"shell": {

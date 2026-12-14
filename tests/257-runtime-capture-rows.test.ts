@@ -19,10 +19,12 @@ const captureOff = JSON.parse(
 ) as RuntimeCapture;
 
 /** What the committed capture shows of the hand-offs: neither delivery was observed. */
-const HANDOFF_UNOBSERVED = [
-	"the https click's delivery to its default handler (recorded: not observed)",
-	"the mailto click's delivery to its default handler (recorded: started no process)",
-];
+const HANDOFF_UNOBSERVED = (["https", "mailto"] as const).map((scheme) => {
+	const recorded = (captureOff.shell as Record<string, unknown>)[
+		`yen_terminal_link_${scheme}_handoff`
+	];
+	return `the ${scheme} click's delivery to its default handler (recorded: ${String(recorded)})`;
+});
 
 /** A hand-off record in which both clicks reached their default handler. */
 const HANDOFF_DELIVERED = {
@@ -133,6 +135,10 @@ describe("runtime capture judges", () => {
 	test("the committed capture shows the in-YEN half of terminal links and not the hand-offs", () => {
 		const row = runtimeCaptureFindings(captureOff, ["ECA-terminal-links"]).find(
 			(r) => r.id === "ECA-terminal-links",
+		);
+		// The committed capture saw neither delivery; a record that did would pass the row.
+		expect(HANDOFF_UNOBSERVED.join("\n")).not.toContain(
+			"started the default handler",
 		);
 		expect(row?.findings).toEqual(HANDOFF_UNOBSERVED);
 		const delivered: RuntimeCapture = {

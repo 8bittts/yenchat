@@ -18,19 +18,22 @@
 		"executable": "yenverify",
 		"source": {
 			"kind": "signed-tar",
-			"manifest_sha256": "b190f3531a748af079bac3509dbd20fc8dd2542bbddec7f759282d6b84a6e047",
-			"tar_sha256": "2ab6bcf5e7b4a591a480a93ac2701ba49d53775120c7ef9bf88ab048ab8b3eca",
-			"yen_commit": "1c0a1a4"
+			"manifest_sha256": "0ddf32e842f54b400437b783c288a389397b65a74d85f1b25ed996abee4b18a3",
+			"tar_sha256": "6a210998f717da576508392921791391c005679388c41a039361bd399f5e148f",
+			"yen_commit": "23c6734"
 		},
 		"source_dmg_sha256": null
 	},
-	"facts_sha256": "496cd9c093359e59888165ebd37a7987f70b10ec9efd0e307944e227c2579e74",
+	"facts_sha256": "97d668740dd77f4b5f9ee5ea69409909c3f719de3ab745cf4dcf054e07af7abd",
 	"fixture": {
 		"config": [
-			"auto-update = off",
-			"confirm-close-surface = false",
 			"window-save-state = never",
-			"initial-window = false"
+			"initial-window = false",
+			"confirm-close-surface = false",
+			"macos-applescript = true",
+			"shell-integration-features = cursor:blink,path,title,sudo",
+			"auto-update = off",
+			"theme = YEN"
 		],
 		"entry_shell": "zsh: passwd login shell with ZDOTDIR probe .zshrc",
 		"home": "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
@@ -39,11 +42,11 @@
 	},
 	"launch": {
 		"copy_executable": "<verify-copy>/Contents/MacOS/yenverify",
-		"copy_front_ms": 53045,
+		"copy_front_ms": 61274,
 		"copy_launched_to_front": true,
 		"executable_in_copy": true,
 		"front_app_after": "other",
-		"front_app_before": "com.yenchat.yen",
+		"front_app_before": "other",
 		"launched": true,
 		"method": "open -n -a <verify-copy> --env ... (to the front, checked before the probe); window by AppleScript new window to the copy's path, counted as one; web commands judged after the dictionary's activate and focus terminal 1, each targeted at the copy's executable and sent only after a status named the copy",
 		"probe_completed": true,
@@ -52,9 +55,9 @@
 	},
 	"operator_state": {
 		"changed_paths": 0,
-		"digest_after": "6a049bb5ffd8cb6a597bccb121cb76040ab2f6a52316a1f7566a8e1178219aa9",
-		"digest_before": "6a049bb5ffd8cb6a597bccb121cb76040ab2f6a52316a1f7566a8e1178219aa9",
-		"entries": 5593,
+		"digest_after": "abd04286b5612e767ed02f60891db4d8ea72ddcf2daada32a72f36731092fa65",
+		"digest_before": "abd04286b5612e767ed02f60891db4d8ea72ddcf2daada32a72f36731092fa65",
+		"entries": 5594,
 		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
 		"unchanged": true
 	},
@@ -62,7 +65,7 @@
 		"descendants": [
 			"login",
 			"zsh",
-			"(sleep)"
+			"sleep"
 		],
 		"name": "yenverify"
 	},
@@ -78,14 +81,14 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 15904,
+			"bytes": 5760,
 			"name": "front-samples.txt",
-			"sha256": "355806fc5b00c9ce21237d4072a2383944964a186ef0eea8cccb9ae4357cc25c"
+			"sha256": "86a41b25487742b92eb790cb0131580115be47827f5aa5928895140d9282eaf2"
 		},
 		{
-			"bytes": 3451,
+			"bytes": 3433,
 			"name": "verify-copy.log",
-			"sha256": "4802963f7095ee12f6ca86e9416a7a223236f288b62040ffea94a99df9b1a441"
+			"sha256": "f7091d4295307895d14251e32e6a4cf846b955fad245ef29719955ca79f2aa03"
 		},
 		{
 			"bytes": 0,
@@ -93,19 +96,19 @@
 			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 		},
 		{
-			"bytes": 2662,
+			"bytes": 2656,
 			"name": "env.txt",
-			"sha256": "63938bed6c04bd06e2a79c57acdd0b02c115969be7cb2e2ae2ba4334f7c41ad9"
+			"sha256": "99c5dc82a3b538834f28e002e9693bea28eca75975c474c2663cd0819d637717"
 		},
 		{
-			"bytes": 168,
+			"bytes": 194,
 			"name": "handoff.txt",
-			"sha256": "66278d4d4357157b3406259f14f1f9f655ad13953b27b6706b0577c07b3cb35a"
+			"sha256": "a60cc9cfba8f5d06c6ca28abf071352f71247f1280e5780ecec79f5a24712deb"
 		},
 		{
-			"bytes": 520,
+			"bytes": 519,
 			"name": "link-harness.txt",
-			"sha256": "225d9f88e624642fc7368580e0fdd73537d23f8ae6f1233774de8be5f87bd586"
+			"sha256": "8eb751cb1e968235d5bf238d5b9a822664ae6a01539d8f1abf5383fbbaf31d51"
 		},
 		{
 			"bytes": 7,
@@ -135,7 +138,7 @@
 		{
 			"bytes": 62,
 			"name": "osc7-spaced.txt",
-			"sha256": "6b26506d997cb118f648f40b3a88ac0143a9c1f307ce30966132a263d1e43123"
+			"sha256": "28a9b478889a1602ee9867c2c47f19eaa3533d7fb71aa6cb0db853f798f477c8"
 		},
 		{
 			"bytes": 0,
@@ -163,9 +166,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 996,
+			"bytes": 997,
 			"name": "shell.txt",
-			"sha256": "cd647a7df36d757479242c2556d464d10ebf85ccd12cf7ae91c9741d5165e275"
+			"sha256": "b4c6f898a260c3406a762adeb06d1a3f1884d7d234b5ab50e11185957d9fe31e"
 		},
 		{
 			"bytes": 85,
@@ -238,19 +241,19 @@
 			"sha256": "07686116f058ccf29c38045e0782e22273f742e8706bc4fdce3cb1cb6443a911"
 		},
 		{
-			"bytes": 173,
+			"bytes": 172,
 			"name": "web-status-after-split.txt",
-			"sha256": "254a8043295f63dda2ebe3372ebd13718b7d513c9878b6c06182c88dc791a19e"
+			"sha256": "fa097cb2357b54760e4f4fefb4a172a5f7a23b16872f4c881c186439977091e9"
 		},
 		{
-			"bytes": 173,
+			"bytes": 172,
 			"name": "web-status.txt",
-			"sha256": "87b5cb2ec275cfe98d81f29c403395e4432c1a7910d67450a9a4f2cd957523e6"
+			"sha256": "52bee7f1543087f8744fc1c444178648bd82ebcf580e7ffe0ed32ee0845b77e5"
 		},
 		{
-			"bytes": 124,
+			"bytes": 123,
 			"name": "web-target",
-			"sha256": "22db980dfc5750def24ec1820aea850f3f016c07706c8991a7f814f00834d880"
+			"sha256": "6e6cee813751a5ccc2681ab28e8dda011f85239b4a12235496c0f3591e693a01"
 		}
 	],
 	"shell": {
@@ -369,7 +372,7 @@
 		"yen_terminal_link_handoff_stuck": 0,
 		"yen_terminal_link_harness_recorded": true,
 		"yen_terminal_link_https_handoff": "not observed",
-		"yen_terminal_link_mailto_handoff": "started no process",
+		"yen_terminal_link_mailto_handoff": "not observed",
 		"yen_terminal_link_mailto_positive_control": true,
 		"yen_terminal_link_mailto_split_closed": true,
 		"yen_terminal_link_mailto_window_closed": true,
