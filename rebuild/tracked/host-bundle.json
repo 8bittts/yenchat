@@ -1,11 +1,11 @@
 {
 	"built_at": {
-		"host": "0bf10ce1",
+		"host": "23c6734b",
 		"reference": "44849a1"
 	},
 	"by_result": {
-		"difference": 1244,
-		"equal": 442,
+		"difference": 1245,
+		"equal": 441,
 		"rule": 24
 	},
 	"by_rule": {
@@ -15,8 +15,8 @@
 		"macho-structure": 1,
 		"signature": 6
 	},
-	"differences": 1244,
-	"host_inputs": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3",
+	"differences": 1245,
+	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
 	"host_paths": 1710,
 	"reference_paths": 484,
 	"required_resources": {
@@ -25,7 +25,7 @@
 		"removed_class": "terminfo"
 	},
 	"rows": 1710,
-	"rows_sha256": "194bdb488a525f467090648b41351af9020691f751258a50f077afbba98a16fa",
+	"rows_sha256": "f64b5e1177749fc47d7463aec65c2613a7a62f102f7b9c831e92c7a56069f629",
 	"rules": {
 		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
 		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",

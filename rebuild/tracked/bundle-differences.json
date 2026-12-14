@@ -102,6 +102,10 @@
 			"key": "content:Contents/Resources/commands/core/config"
 		},
 		{
+			"cause": "The CLI source yen-cli/commands/core/reload changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
+			"key": "content:Contents/Resources/commands/core/reload"
+		},
+		{
 			"cause": "The CLI source yen-cli/commands/core/update changed after the commit the reference bundle was built at; the host copies the current file (scripts/lib/bundle-resource-phases/02-cli-resources.sh).",
 			"key": "content:Contents/Resources/commands/core/update"
 		},

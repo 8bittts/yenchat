@@ -345,6 +345,30 @@ describe("causes that name their source", () => {
 		]);
 	});
 
+	test("each CLI file the snapshot shows with other bytes in the host than in the reference carries a CLI-source cause", () => {
+		// The snapshot is 57's reading of both bundles; a CLI file whose bytes
+		// differ there needs the cause above, and no other CLI file has one.
+		const differing = snap.host
+			.filter(
+				(e) =>
+					/^Contents\/Resources\/(commands|lib)\//.test(e.path) &&
+					e.sha256 !== undefined &&
+					referenceDigest.has(e.path) &&
+					referenceDigest.get(e.path) !== e.sha256,
+			)
+			.map((e) => `content:${e.path}`)
+			.sort();
+		expect(differing).toContain(
+			"content:Contents/Resources/commands/core/reload",
+		);
+		expect(
+			recorded
+				.filter((r) => CLI.test(r.cause))
+				.map((r) => r.key)
+				.sort(),
+		).toEqual(differing);
+	});
+
 	test("the executable's preview strings come from WebPreviewCommands.swift, which lacked them at the reference commit", () => {
 		const file =
 			"yen-terminal/overlays/macos/Sources/Features/WebPreview/WebPreviewCommands.swift";

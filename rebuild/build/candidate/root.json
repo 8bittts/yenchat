@@ -1,8 +1,8 @@
 {
 	"bundle": {
 		"files": 1710,
-		"manifest_sha256": "45096177aa2e95535d1bf1c870b92eb6e074a16db70e453136bb11721c87f49b",
-		"yen_commit": "0bf10ce"
+		"manifest_sha256": "2e315f2a56efbb04f39ade972a1b558b0061422a138f64e545f41bdd456355c8",
+		"yen_commit": "23c6734"
 	},
 	"bundle_manifest": [
 		{
@@ -15,7 +15,7 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "f75cb91426bb7e5be0ad507e6bb2c55ab41031ed59949d13b49019af7d5834ee",
+			"sha256": "adb1921d7d3ada1ed079755baed2890d2868af2dd99528988b61b5cf9704bcaa",
 			"size": 372235,
 			"type": "file"
 		},
@@ -615,7 +615,7 @@
 		},
 		{
 			"path": "Contents/Info.plist",
-			"sha256": "dc2af48a2df74ac0df6dab7cb33ecc11ada2ef9c5b92f345b4686c4ac482c5ef",
+			"sha256": "851fe1a8dd7b78fe8190eb353c17ff3f649734368601ce9a06735b72f7830234",
 			"size": 6035,
 			"type": "file"
 		},
@@ -625,7 +625,7 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "413d31ab952ad708926069989b46742c32d33d85b4106e9349f3b47a7a23208f",
+			"sha256": "0e51413b360130aef2140acb8828ea5e3c6fd79cf2375e13df5680b76ad2dd4a",
 			"size": 32888976,
 			"type": "file"
 		},
@@ -695,7 +695,7 @@
 		},
 		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "0dab0142bf6841b27d8d9a05d7162c3a3cb2561b14c7c837d4ce4c2f9313125f",
+			"sha256": "530a5ba2ec4a288f01bf5a720897210d6d51dd00f5f7d7ae9e2e3a206e60ff56",
 			"size": 8599384,
 			"type": "file"
 		},
@@ -915,8 +915,8 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/reload",
-			"sha256": "f603fdafa1024450fd9fca923d46e0b40ab37af89d64eca3b4ef2556cb86b1d9",
-			"size": 1475,
+			"sha256": "258caace8a0850258bad9631b82f8853fb4b73c1ebbb607356c282d356111a0a",
+			"size": 1565,
 			"type": "file"
 		},
 		{
@@ -945,8 +945,8 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/web",
-			"sha256": "0325dfd457ce9a70581c1746510b9bb267e5071cfb1429e9e370cc8fd2875164",
-			"size": 12807,
+			"sha256": "7f0fb679b104f520ef3f98a9e865e36c4e26d73a32532bd8fa993654988ac2a8",
+			"size": 10570,
 			"type": "file"
 		},
 		{
@@ -1087,8 +1087,8 @@
 		},
 		{
 			"path": "Contents/Resources/lib/common.sh",
-			"sha256": "e5108e2eb367ec481cdd3900ad522e124a23fa4cb403707a3c57e89c38c03115",
-			"size": 1770,
+			"sha256": "a71a405d8e173e049cf175f37447f8fd2d39d53ba625e948a68428beaa21518f",
+			"size": 5162,
 			"type": "file"
 		},
 		{
@@ -1813,7 +1813,7 @@
 		},
 		{
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "066f5d2594de0e7d106589c2a154f2816feb5caf801873200e8c019777122f74",
+			"sha256": "8a759f0ecc1724372035b3b2e5a50b24ff0e5bfeba821e2d1c8d0c2e102dc1e6",
 			"size": 50998,
 			"type": "file"
 		},
@@ -9856,7 +9856,7 @@
 			"type": "file"
 		}
 	],
-	"commit": "0bf10ce1a1a32a49223b500042f1d83927c4ae44",
+	"commit": "23c6734b1630f77230e265e66e6cc4b4aa3b3137",
 	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
@@ -9867,26 +9867,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3883200,
+		"root_kb": 3873736,
 		"steps": [
 			{
-				"free_kb": 214405472,
+				"free_kb": 224886248,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 214301248,
+				"free_kb": 224713628,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 213511564,
+				"free_kb": 223963268,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 210857752,
+				"free_kb": 222978720,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 211205936,
+				"free_kb": 224635756,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9914,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "3a82f7196e26f349364a73831ef64006cbf655673bbb99110513aa07bb8e8138",
-				"size": 150964584
+				"sha256": "3d4f2fe202acdafe736243c0b2e44178eae7206c78961faba061d0164fc68a53",
+				"size": 150964608
 			}
 		],
 		"files_differing": [
@@ -9963,7 +9963,7 @@
 	"evidence": "executed",
 	"host_inputs": {
 		"files": 1227,
-		"sha256": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3"
+		"sha256": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2"
 	},
 	"host_tools": [
 		{
@@ -10022,7 +10022,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 2
+			"written_files": 31
 		},
 		{
 			"added": 0,
@@ -10085,10 +10085,10 @@
 			"written_files": 0
 		},
 		{
-			"added": 1,
-			"changed": 6,
-			"entries_after": 488,
-			"entries_before": 487,
+			"added": 0,
+			"changed": 7,
+			"entries_after": 491,
+			"entries_before": 491,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
@@ -10097,7 +10097,7 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 20
+			"written_files": 17
 		}
 	],
 	"isolation_failures": [],
@@ -10109,7 +10109,7 @@
 			"step": "host-tools"
 		},
 		{
-			"marker": "HEAD=0bf10ce1a1a32a49223b500042f1d83927c4ae44",
+			"marker": "HEAD=23c6734b1630f77230e265e66e6cc4b4aa3b3137",
 			"product": null,
 			"sha256": null,
 			"step": "source"

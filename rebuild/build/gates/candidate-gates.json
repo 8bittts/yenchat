@@ -1,7 +1,7 @@
 {
 	"archive": {
-		"manifest_sha256": "45096177aa2e95535d1bf1c870b92eb6e074a16db70e453136bb11721c87f49b",
-		"sha256": "a2ab3a124c0bf2f78767866e083b00aeb1b8d1d8a9bccdc738ab9eb24e777b7c"
+		"manifest_sha256": "2e315f2a56efbb04f39ade972a1b558b0061422a138f64e545f41bdd456355c8",
+		"sha256": "d17458df67daccfc715e7539110a6dc3b5bb4b43f6ba46d81cd83d62639615d8"
 	},
 	"controls": [
 		{
@@ -854,7 +854,7 @@
 		}
 	],
 	"evidence": "executed",
-	"host_inputs": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3",
+	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
 	"launch_services": {
 		"remaining": 0,
 		"unregistered": 0
@@ -865,7 +865,7 @@
 		"write_refused": true
 	},
 	"sources": {
-		"rebuild/build/candidate/root.json": "sha256:58442d8433b2a07977a8e0eb65219d5d3e2fb754b4930655a6b0e3d18fca5b6f",
+		"rebuild/build/candidate/root.json": "sha256:513ad07bdf91e5ab3175c4972248054358de981ea62947462caf9005ece5b371",
 		"rebuild/build/declared-inputs.json": "sha256:fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 		"scripts/05-detect-failures.sh": "sha256:1367fea2c3121a98ca0ea1f0d43d3bc4fe0fc7f72d13a9ca7072037528b80f36",
 		"scripts/12-verify-vendor-audit.sh": "sha256:098e5e409b10e93ec9b71a95618e6696327db2bbb38acd4b72cb881e8926ce92",
@@ -896,7 +896,7 @@
 		"scripts/release/macho-code.py": "sha256:e0c5758e9bd06483e3a0608b363133a2350f654f9ced7a57bf8cfab61141769e",
 		"scripts/release/scan-text.py": "sha256:f19203358f7cfa3abb5f65e939aff60b1950c860e461651daba217e1ac3f9913",
 		"scripts/release/sparkle-pins.json": "sha256:cab0a59a5869333e2d71d84267555ff66a76d6361b3bc1773da799affbeb5161",
-		"scripts/release/text-allowances.json": "sha256:6f610b91a9e92d77ae46a1c645cff9f6b3b7e66560527d597b5e25b645a37960",
+		"scripts/release/text-allowances.json": "sha256:6be2f77c134e46a73c0bf43c54ada87ba31e712338732952789ccfe93ba5e436",
 		"tests/171-third-party-notices.test.ts": "sha256:8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a",
 		"yen-app/engine.json": "sha256:5e3b4bb68a69742c57811bd5cca4cb126801436fea76e1811abb2a1ca58aed10",
 		"yen-cli/lib/macos-version.sh": "sha256:494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
@@ -930,14 +930,14 @@
 				"after": {
 					"functions": 34657,
 					"paths": 0,
-					"sha256": "323de7c82398ad71690c7a088075f8e02f9ff2b92a0a0a6c35a3bc3449ab35a6",
-					"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
+					"sha256": "34146d91a9b45e6ecda19c9d684b17263dc593343af12ba5901b7012bf87bd45",
+					"uuid": "9080F69F-B8E4-3B68-B535-4061271A7686"
 				},
 				"before": {
 					"functions": 34657,
 					"paths": 1071,
-					"sha256": "413d31ab952ad708926069989b46742c32d33d85b4106e9349f3b47a7a23208f",
-					"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
+					"sha256": "0e51413b360130aef2140acb8828ea5e3c6fd79cf2375e13df5680b76ad2dd4a",
+					"uuid": "9080F69F-B8E4-3B68-B535-4061271A7686"
 				},
 				"path": "Contents/MacOS/yen"
 			},

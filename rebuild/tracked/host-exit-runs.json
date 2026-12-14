@@ -31,7 +31,7 @@
 	},
 	"signatures": {
 		"built_at": {
-			"host": "0bf10ce1",
+			"host": "23c6734b",
 			"reference": "44849a1"
 		},
 		"host": [
@@ -209,7 +209,7 @@
 		],
 		"host_inputs": {
 			"files": 1227,
-			"sha256": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3"
+			"sha256": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2"
 		},
 		"reference": [
 			{
