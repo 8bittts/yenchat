@@ -894,3 +894,62 @@ describe("the fixture home the cleanup removes", () => {
 		}
 	});
 });
+
+describe("leak check: a probe shell waiting for probe-go ends with the run", () => {
+	/** The stand-in copy and its waiting shell, both started by this test. */
+	function startCopy(dir: string) {
+		const copy = Bun.spawn(
+			["bun", join(import.meta.dir, "fixtures/capture-copy-standin.ts"), dir],
+			{ stdio: ["ignore", "ignore", "ignore"] },
+		);
+		expect(waitUntil(() => existsSync(join(dir, "shell.pid")), 15000)).toBe(
+			true,
+		);
+		const shellPid = Number(readFileSync(join(dir, "shell.pid"), "utf8"));
+		expect(waitUntil(() => procIdentity(shellPid) !== null, 5000)).toBe(true);
+		return { copy, shellPid, shellId: procIdentity(shellPid) };
+	}
+
+	function cleanup(shellPid: number, shellId: ReturnType<typeof procIdentity>) {
+		if (sameProcess(shellId, procIdentity(shellPid)))
+			process.kill(shellPid, "SIGKILL");
+	}
+
+	test("the supervisor's stop-copy ends the copy's waiting shell, recorded or not", async () => {
+		const { captureExecutors, recordProc } = await import(
+			"../scripts/rebuild/lib/capture-cleanup"
+		);
+		const dir = scratch("leak");
+		const { copy, shellPid, shellId } = startCopy(dir);
+		try {
+			const stop = captureExecutors()["stop-copy"];
+			// Interrupted before probe-go: only the copy is in the plan.
+			stop?.({ copy: recordProc(copy.pid), trees: [] });
+			expect(waitUntil(() => procIdentity(copy.pid) === null, 5000)).toBe(true);
+			expect(procIdentity(shellPid)).toBeNull();
+		} finally {
+			cleanup(shellPid, shellId);
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 60000);
+
+	test("after the copy ends on its own path, the leftovers are counted, then ended", async () => {
+		const { endLeftovers, recordProc } = await import(
+			"../scripts/rebuild/lib/capture-cleanup"
+		);
+		const dir = scratch("leak2");
+		const { copy, shellPid, shellId } = startCopy(dir);
+		try {
+			const tree = [recordProc(shellPid)].filter((e) => e !== null);
+			copy.kill("SIGTERM");
+			expect(waitUntil(() => procIdentity(copy.pid) === null, 5000)).toBe(true);
+			const result = endLeftovers(tree, 500, 5000);
+			expect(result.leftAfterGrace).toBe(1);
+			expect(result.stillRunning).toEqual([]);
+			expect(procIdentity(shellPid)).toBeNull();
+		} finally {
+			cleanup(shellPid, shellId);
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 60000);
+});
