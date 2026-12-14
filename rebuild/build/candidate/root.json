@@ -1,8 +1,8 @@
 {
 	"bundle": {
 		"files": 1710,
-		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
-		"yen_commit": "1c0a1a4"
+		"manifest_sha256": "45096177aa2e95535d1bf1c870b92eb6e074a16db70e453136bb11721c87f49b",
+		"yen_commit": "0bf10ce"
 	},
 	"bundle_manifest": [
 		{
@@ -15,7 +15,7 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "5bc1cbe897c42ddeccafad9c68f8379cc7ec526d2993c04eb3d6b54e045ba44c",
+			"sha256": "f75cb91426bb7e5be0ad507e6bb2c55ab41031ed59949d13b49019af7d5834ee",
 			"size": 372235,
 			"type": "file"
 		},
@@ -615,7 +615,7 @@
 		},
 		{
 			"path": "Contents/Info.plist",
-			"sha256": "18aba8be1150d304db1bc968ed0f2dec7f1ee87c5f301330b43a458a1106df06",
+			"sha256": "dc2af48a2df74ac0df6dab7cb33ecc11ada2ef9c5b92f345b4686c4ac482c5ef",
 			"size": 6035,
 			"type": "file"
 		},
@@ -625,8 +625,8 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "92bd881d870991357630dd2bba568d86a0eb6157c5706b2f760156d508621aaf",
-			"size": 32886512,
+			"sha256": "413d31ab952ad708926069989b46742c32d33d85b4106e9349f3b47a7a23208f",
+			"size": 32888976,
 			"type": "file"
 		},
 		{
@@ -669,8 +669,8 @@
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"sha256": "879235d4b492da1f653c24e9a08e72ccd95b3f6c0b8d765a9b08bded64c8c79c",
-			"size": 238288,
+			"sha256": "e095aa9c4eab5a98d60e0c4d5dac73e6f8d02a12ef7e408550acd95f952e3d24",
+			"size": 238304,
 			"type": "file"
 		},
 		{
@@ -695,7 +695,7 @@
 		},
 		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "f50b3608d392b62f298834f5c28ab70224477bacee33c90a8562f69886ced92e",
+			"sha256": "0dab0142bf6841b27d8d9a05d7162c3a3cb2561b14c7c837d4ce4c2f9313125f",
 			"size": 8599384,
 			"type": "file"
 		},
@@ -817,7 +817,7 @@
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "221a1410aef467bfab46feb22fd542234c80dda47b8f005bc346c4a403c4d704",
+			"sha256": "f55a00a15da132cd5900d776b31ba7a237406620ba940a192fdf6b294a37febb",
 			"size": 2173552,
 			"type": "file"
 		},
@@ -855,8 +855,8 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/config",
-			"sha256": "72776b2b80d94eee427e5f23f785569930bf701dd1671418c5660ca6dcad818d",
-			"size": 1876,
+			"sha256": "8f5b4a07bea0babe1f84159ef194bf8408c56f7a28f88608440f451edbbd2708",
+			"size": 1927,
 			"type": "file"
 		},
 		{
@@ -933,8 +933,8 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/update",
-			"sha256": "6ae32136d235e949f4dabe18db7770dc4ac5cfeb7e44f38697986fb969c0a38f",
-			"size": 12053,
+			"sha256": "16d01758fa22e6fcbc93fd5e0140df246fd608c8c25115cf6af6b9f398ce497b",
+			"size": 12026,
 			"type": "file"
 		},
 		{
@@ -945,8 +945,8 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/web",
-			"sha256": "bbd381501d95b00e154e0bb9e622d1285020b12197bee01c3a7c4f8157f88815",
-			"size": 10676,
+			"sha256": "0325dfd457ce9a70581c1746510b9bb267e5071cfb1429e9e370cc8fd2875164",
+			"size": 12807,
 			"type": "file"
 		},
 		{
@@ -1087,8 +1087,8 @@
 		},
 		{
 			"path": "Contents/Resources/lib/common.sh",
-			"sha256": "4c94780b68af62a1206cffbad317982d00917370d6f43ef664e4cefbcb31b131",
-			"size": 937,
+			"sha256": "e5108e2eb367ec481cdd3900ad522e124a23fa4cb403707a3c57e89c38c03115",
+			"size": 1770,
 			"type": "file"
 		},
 		{
@@ -1139,8 +1139,8 @@
 		},
 		{
 			"path": "Contents/Resources/lib/ide/debug-targets.sh",
-			"sha256": "a2e5f794ec03beea216320831e873b3f95258c5f672cc28fcb16b18987d52f09",
-			"size": 51043,
+			"sha256": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
+			"size": 50583,
 			"type": "file"
 		},
 		{
@@ -1813,7 +1813,7 @@
 		},
 		{
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "eef1bf8e8f74d7324d0c15e4f9daaf1612986b743e44993a75eeccd853112d20",
+			"sha256": "066f5d2594de0e7d106589c2a154f2816feb5caf801873200e8c019777122f74",
 			"size": 50998,
 			"type": "file"
 		},
@@ -9856,7 +9856,7 @@
 			"type": "file"
 		}
 	],
-	"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
+	"commit": "0bf10ce1a1a32a49223b500042f1d83927c4ae44",
 	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
@@ -9867,26 +9867,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3872800,
+		"root_kb": 3883200,
 		"steps": [
 			{
-				"free_kb": 60530128,
+				"free_kb": 214405472,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 60400300,
+				"free_kb": 214301248,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 59258724,
+				"free_kb": 213511564,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 58716436,
+				"free_kb": 210857752,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 58014076,
+				"free_kb": 211205936,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9914,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "714a6bbcebd4a760ee18b13c68a2b4c66a8d8b6c80a2fc3d0d1c02f6dd843292",
-				"size": 150963328
+				"sha256": "3a82f7196e26f349364a73831ef64006cbf655673bbb99110513aa07bb8e8138",
+				"size": 150964584
 			}
 		],
 		"files_differing": [
@@ -9923,7 +9923,7 @@
 		],
 		"library_difference": {
 			"code": {
-				"bytes": 18890535,
+				"bytes": 18890956,
 				"differing": {},
 				"members": 277,
 				"members_only_one_side": 0
@@ -9962,8 +9962,8 @@
 	],
 	"evidence": "executed",
 	"host_inputs": {
-		"files": 1225,
-		"sha256": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec"
+		"files": 1227,
+		"sha256": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3"
 	},
 	"host_tools": [
 		{
@@ -9991,8 +9991,8 @@
 		{
 			"added": 0,
 			"changed": 0,
-			"entries_after": 910,
-			"entries_before": 910,
+			"entries_after": 19,
+			"entries_before": 19,
 			"files_naming_root": 0,
 			"location": "operator DerivedData",
 			"named_changes": [],
@@ -10015,8 +10015,8 @@
 		{
 			"added": 0,
 			"changed": 2,
-			"entries_after": 7,
-			"entries_before": 7,
+			"entries_after": 6,
+			"entries_before": 6,
 			"files_naming_root": 0,
 			"location": "operator Swift package cache",
 			"named_changes": [],
@@ -10039,8 +10039,8 @@
 		{
 			"added": 0,
 			"changed": 1,
-			"entries_after": 5,
-			"entries_before": 5,
+			"entries_after": 1,
+			"entries_before": 1,
 			"files_naming_root": 0,
 			"location": "operator Xcode caches",
 			"named_changes": [],
@@ -10085,10 +10085,10 @@
 			"written_files": 0
 		},
 		{
-			"added": 0,
-			"changed": 10,
-			"entries_after": 647,
-			"entries_before": 647,
+			"added": 1,
+			"changed": 6,
+			"entries_after": 488,
+			"entries_before": 487,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
@@ -10109,7 +10109,7 @@
 			"step": "host-tools"
 		},
 		{
-			"marker": "HEAD=1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
+			"marker": "HEAD=0bf10ce1a1a32a49223b500042f1d83927c4ae44",
 			"product": null,
 			"sha256": null,
 			"step": "source"
@@ -10139,7 +10139,7 @@
 			"step": "engine-build"
 		},
 		{
-			"marker": "RAN|tracked-build|stamped host inputs files=1225 scratch=none",
+			"marker": "RAN|tracked-build|stamped host inputs files=1227 scratch=none",
 			"product": null,
 			"sha256": null,
 			"step": "host-build"
@@ -10154,5 +10154,5 @@
 	},
 	"unredirectable": "per-user cache folder",
 	"unregistered": "unregistered=0 remaining=0",
-	"vendored_pins_sha256": "a9430f704dd7d6ebb3393425b40fd797c2556112d0479054f9c13aef76b687cd"
+	"vendored_pins_sha256": "59c65ca0851f9b9fd8112a3f5beb28a979bed9c8152be533a2d191aa5f82240e"
 }

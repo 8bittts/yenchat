@@ -1,7 +1,7 @@
 {
 	"differences": [
 		{
-			"cause": "Nine overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/WebPreview/WebPreviewCommands.swift opens a preview in the window that owns the surface which asked for it: the sourceSurfaceID field and the sourceWindowResolver property arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods, background-image-decode and app-support-main-bundle patches), and none adds a compared string. The linked libraries and the sections are the reference's.",
+			"cause": "Nine overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/WebPreview/WebPreviewCommands.swift opens a preview in the window that owns the surface which asked for it: the sourceSurfaceID field and the sourceWindowResolver property arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods, background-image-decode and app-support-main-bundle patches): the app-support-main-bundle patch (scripts/lib/patches/app-support-main-bundle.new) asks the Objective-C runtime for the running bundle's identifier, so the class and selector names NSBundle, mainBundle and bundleIdentifier arrive, and the other two patches add no compared string. The linked libraries and the sections are the reference's.",
 			"key": "content:Contents/MacOS/yen",
 			"structure": {
 				"imported": {
@@ -24,10 +24,13 @@
 						"Failed to Set Default Terminal",
 						"Ghostty Default Style Dark",
 						"Library/Application Support/",
+						"NSBundle",
 						"YEN Default Style Dark",
 						"YEN could not be set as the default terminal application.\n\nError: ",
+						"bundleIdentifier",
 						"com.yenchat.yen.bell-audio",
-						"com.yenchat.yen.iconDidChange"
+						"com.yenchat.yen.iconDidChange",
+						"mainBundle"
 					],
 					"only_reference": [
 						"/Library/Application Support/com.yenchat.yen/config.yen",

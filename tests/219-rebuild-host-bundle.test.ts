@@ -368,6 +368,29 @@ describe("causes that name their source", () => {
 		}
 	});
 
+	test("the executable's runtime names come from the app-support-main-bundle patch as quoted strings", () => {
+		const app = recorded.find((r) => r.key === "content:Contents/MacOS/yen");
+		const names = ["NSBundle", "mainBundle", "bundleIdentifier"];
+		const patch = read("scripts/lib/patches/app-support-main-bundle.new");
+		const before = read("scripts/lib/patches/app-support-main-bundle.old");
+		expect(app?.cause).toContain(
+			"scripts/lib/patches/app-support-main-bundle.new",
+		);
+		expect(app?.structure?.["literals.__cstring"]?.only_host).toEqual(
+			expect.arrayContaining(names),
+		);
+		for (const name of names) {
+			expect(app?.cause).toContain(name);
+			// The patch passes each name to the runtime as a string literal.
+			expect(patch).toContain(`"${name}"`);
+			expect(before).not.toContain(`"${name}"`);
+		}
+		// The overlay pipeline applies the patch to the engine tree.
+		expect(read("scripts/lib/overlay-phases/07-patches.sh")).toContain(
+			"apply_overlay_patch app-support-main-bundle",
+		);
+	});
+
 	test("the zmx cause names the baseline's build input id as its only host string", () => {
 		const zmx = recorded.find(
 			(r) => r.key === "content:Contents/Resources/bin/zmx",

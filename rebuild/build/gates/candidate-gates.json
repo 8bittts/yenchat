@@ -1,7 +1,7 @@
 {
 	"archive": {
-		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
-		"sha256": "5ccd0b2c800c3529f96d063570ae7b488d26b1a3d441fc94c20424f49848a343"
+		"manifest_sha256": "45096177aa2e95535d1bf1c870b92eb6e074a16db70e453136bb11721c87f49b",
+		"sha256": "a2ab3a124c0bf2f78767866e083b00aeb1b8d1d8a9bccdc738ab9eb24e777b7c"
 	},
 	"controls": [
 		{
@@ -854,7 +854,7 @@
 		}
 	],
 	"evidence": "executed",
-	"host_inputs": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec",
+	"host_inputs": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3",
 	"launch_services": {
 		"remaining": 0,
 		"unregistered": 0
@@ -865,7 +865,7 @@
 		"write_refused": true
 	},
 	"sources": {
-		"rebuild/build/candidate/root.json": "sha256:62a3c1aa31e4653036741adb83e3f352248862ab64476d1a7a6af413aaba09db",
+		"rebuild/build/candidate/root.json": "sha256:58442d8433b2a07977a8e0eb65219d5d3e2fb754b4930655a6b0e3d18fca5b6f",
 		"rebuild/build/declared-inputs.json": "sha256:fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 		"scripts/05-detect-failures.sh": "sha256:1367fea2c3121a98ca0ea1f0d43d3bc4fe0fc7f72d13a9ca7072037528b80f36",
 		"scripts/12-verify-vendor-audit.sh": "sha256:098e5e409b10e93ec9b71a95618e6696327db2bbb38acd4b72cb881e8926ce92",
@@ -898,7 +898,7 @@
 		"scripts/release/sparkle-pins.json": "sha256:cab0a59a5869333e2d71d84267555ff66a76d6361b3bc1773da799affbeb5161",
 		"scripts/release/text-allowances.json": "sha256:6f610b91a9e92d77ae46a1c645cff9f6b3b7e66560527d597b5e25b645a37960",
 		"tests/171-third-party-notices.test.ts": "sha256:8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a",
-		"yen-app/engine.json": "sha256:6a3f502c6a69ffd86a41142a5dfb9360313d598d93f0b8ce807b579f5a50f22d",
+		"yen-app/engine.json": "sha256:5e3b4bb68a69742c57811bd5cca4cb126801436fea76e1811abb2a1ca58aed10",
 		"yen-cli/lib/macos-version.sh": "sha256:494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
 		"yen-terminal/.btop-baseline": "sha256:53d466265b0d5dd23d12606b79ea46349f535e95855359db3e747e97eff5fd70",
 		"yen-terminal/.fastfetch-baseline": "sha256:8df1fa8bf8f9e3b679ccf388488152c03846caf22552f15d8b72fa780f82bfc3",
@@ -907,7 +907,7 @@
 		"yen-terminal/.lazygit-baseline": "sha256:2e8951c7b03e8ad8fd75508763dd6de17e0a5af47a3573cb0c03d6465629792e",
 		"yen-terminal/.ripgrep-baseline": "sha256:085f16e42a50a2a669baa5c07709a80c7284cb74bb631378c95dcdc27ae470e7",
 		"yen-terminal/.yazi-baseline": "sha256:eeb71e61b76d2464f4536deb7a51422ec948b187e8dc8889ab00eba2d9b07709",
-		"yen-terminal/.zmx-baseline": "sha256:0c36124cdee11103d6dbc8c9222ed5c4fcc944151c26c9457a3c8d7d14203dfe",
+		"yen-terminal/.zmx-baseline": "sha256:bcec17677fddde39aee401575340d2138a2a9366c9791043638db014924ea12d",
 		"yen-terminal/customizations/third-party-components.json": "sha256:3930c4d09f1d57e08deb868c991b250ce383f714795e2be8178cded0a9c3f5d8"
 	},
 	"strip": {
@@ -928,16 +928,16 @@
 		"files": [
 			{
 				"after": {
-					"functions": 34649,
+					"functions": 34657,
 					"paths": 0,
-					"sha256": "e0ddebb34b00dae37e82f6e16f6e9051e189c161b5e2c8cf6bbae425e3356de9",
-					"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
+					"sha256": "323de7c82398ad71690c7a088075f8e02f9ff2b92a0a0a6c35a3bc3449ab35a6",
+					"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
 				},
 				"before": {
-					"functions": 34649,
+					"functions": 34657,
 					"paths": 1071,
-					"sha256": "92bd881d870991357630dd2bba568d86a0eb6157c5706b2f760156d508621aaf",
-					"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
+					"sha256": "413d31ab952ad708926069989b46742c32d33d85b4106e9349f3b47a7a23208f",
+					"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
 				},
 				"path": "Contents/MacOS/yen"
 			},
@@ -945,14 +945,14 @@
 				"after": {
 					"functions": 330,
 					"paths": 0,
-					"sha256": "9d32ebfad28f6eb21e7ff36883dca67d7bfaeb09b0e0390ecc69c2061bf6b200",
-					"uuid": "55B1FDE4-2B12-3AFF-8566-16FD580D444B"
+					"sha256": "068b503189053aec3336c7c1cdd59735b61c0d4df5db39819cd905d86198b7f9",
+					"uuid": "7538EDB9-8CE8-35CF-A506-948288ED7B8E"
 				},
 				"before": {
 					"functions": 330,
 					"paths": 17,
-					"sha256": "879235d4b492da1f653c24e9a08e72ccd95b3f6c0b8d765a9b08bded64c8c79c",
-					"uuid": "55B1FDE4-2B12-3AFF-8566-16FD580D444B"
+					"sha256": "e095aa9c4eab5a98d60e0c4d5dac73e6f8d02a12ef7e408550acd95f952e3d24",
+					"uuid": "7538EDB9-8CE8-35CF-A506-948288ED7B8E"
 				},
 				"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
 			}
