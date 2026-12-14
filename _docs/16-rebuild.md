@@ -2444,6 +2444,8 @@ Each of these changes also changes the host inputs, so the bundle and signature 
 
 `54` verifies every file of `yen-app/engine.json` by size and SHA-256 before it starts `xcodebuild` and fails closed on a missing file, an extra file or a different digest.
 The one exception is opt-in: with `--admit-rebuilt-engine`, which only the candidate clean root passes, the engine library alone may differ when it holds the declared members and symbols ([Candidate root](#candidate-root)).
+A change to an engine source, patch or Zig overlay needs the library of record built again before any host build: the release `zig build` line in the generated tree, then `53-tracked-host.ts --write` for the pin and `86-candidate-root.ts --engine-structure` for the members and symbols, or the host links the old engine and the candidate root refuses the library.
+That build keeps the global Zig cache inside the engine tree (`.yen-zig-global-cache`) and sets no local cache variable, because a cache outside the build's folder writes its absolute path into the library, as it does into zmx (`scripts/48-vendor-zmx.sh` unsets `ZIG_LOCAL_CACHE_DIR` and refuses a binary that holds such a path).
 The project links `YENKit.xcframework` in place and only reads it; every build product, DerivedData, module cache, package checkout and temporary file lies in the build's scratch folder, with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`.
 Xcode records each built app in the user's LaunchServices database, which no scratch `HOME` redirects, so a scratch copy could answer for the installed app's bundle identifier.
 After its last build `54` removes every bundle under the work folder from that database (`scripts/rebuild/lib/app-registration.ts`) and fails when one is still registered.
