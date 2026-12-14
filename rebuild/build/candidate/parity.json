@@ -197,15 +197,15 @@
 			}
 		],
 		"paths": 1710,
-		"snapshot_built_at": "1c0a1a46"
+		"snapshot_built_at": "23c6734b"
 	},
 	"candidate": {
-		"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
-		"host_inputs": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec",
-		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
+		"commit": "23c6734b1630f77230e265e66e6cc4b4aa3b3137",
+		"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
+		"manifest_sha256": "2e315f2a56efbb04f39ade972a1b558b0061422a138f64e545f41bdd456355c8",
 		"signature": "adhoc",
-		"signed_copy_tar_sha256": "2ab6bcf5e7b4a591a480a93ac2701ba49d53775120c7ef9bf88ab048ab8b3eca",
-		"tar_sha256": "5ccd0b2c800c3529f96d063570ae7b488d26b1a3d441fc94c20424f49848a343"
+		"signed_copy_tar_sha256": "6a210998f717da576508392921791391c005679388c41a039361bd399f5e148f",
+		"tar_sha256": "d17458df67daccfc715e7539110a6dc3b5bb4b43f6ba46d81cd83d62639615d8"
 	},
 	"evidence": "executed",
 	"guest": {

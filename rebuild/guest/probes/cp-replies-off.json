@@ -15,17 +15,17 @@
 		"pane_shell": "yes",
 		"pid_recorded": "yes",
 		"quarantine": 0,
-		"sha256": "9b5960425d535111b04c9a924e25e3b65ca0a79a12ddabd264b3df82c2fb34e1",
+		"sha256": "c3a792bdaa7bfa41366d21f7ac97bdd66d327ce18887510f3db38e33dc130f2c",
 		"signature": "other",
 		"source": "built",
 		"tree": "login,zsh",
 		"version": "1.313",
 		"windows": 1,
-		"yen_log_lines": 1106
+		"yen_log_lines": 1118
 	},
 	"boot": {
-		"kickstart": false,
-		"ready_seconds": 38,
+		"kickstart": true,
+		"ready_seconds": 122,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -33,43 +33,43 @@
 			"gui_session": "yes",
 			"locked": "no"
 		},
-		"start_exit": 0,
-		"start_seconds": 37
+		"start_exit": 1,
+		"start_seconds": 120
 	},
 	"built": {
-		"archive_sha256": "9b5960425d535111b04c9a924e25e3b65ca0a79a12ddabd264b3df82c2fb34e1",
+		"archive_sha256": "c3a792bdaa7bfa41366d21f7ac97bdd66d327ce18887510f3db38e33dc130f2c",
 		"bundle_id": "com.yenchat.yen",
 		"candidate": {
-			"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
-			"manifest_sha256": "b190f3531a748af079bac3509dbd20fc8dd2542bbddec7f759282d6b84a6e047",
-			"tar_sha256": "2ab6bcf5e7b4a591a480a93ac2701ba49d53775120c7ef9bf88ab048ab8b3eca"
+			"commit": "23c6734b1630f77230e265e66e6cc4b4aa3b3137",
+			"manifest_sha256": "0ddf32e842f54b400437b783c288a389397b65a74d85f1b25ed996abee4b18a3",
+			"tar_sha256": "6a210998f717da576508392921791391c005679388c41a039361bd399f5e148f"
 		},
-		"commit": "1c0a1a4",
+		"commit": "23c6734",
 		"configuration": "ReleaseLocal",
 		"fix_literals": 3,
 		"host_inputs": {
-			"files": 1225,
-			"sha256": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec"
+			"files": 1227,
+			"sha256": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2"
 		},
 		"version": "1.313"
 	},
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 72,
-			"memory_free_percent": 64,
+			"disk_free_gib": 69,
+			"memory_free_percent": 65,
 			"pressure_level": 1
 		},
 		"stop_seconds": 9
 	},
 	"cli": {
-		"archive_sha256": "8470714bb685564f9e82f50d65a8954fde83323a3834cd622e7c01b93b409150",
+		"archive_sha256": "39bcbb015774184caceaed9fd38e92d423f5af9edc747dbce5c9dba9a5ec6b0b",
 		"files": {
 			"bin/yen": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
 			"commands/core/agents": "22fe0825694006ac9976d57888f4109433c309c2421e28880192b3c43f41df5e",
 			"commands/core/bios": "87a83797b36f50f491124adf4f1e63cfd0e61460378f6c13ddb337560d313fe5",
 			"commands/core/btop": "b1bb0d4635f4619d006e64bfaf20800e355adf7077ee2aae4451dcfe59862b1b",
-			"commands/core/config": "72776b2b80d94eee427e5f23f785569930bf701dd1671418c5660ca6dcad818d",
+			"commands/core/config": "8f5b4a07bea0babe1f84159ef194bf8408c56f7a28f88608440f451edbbd2708",
 			"commands/core/fastfetch": "a82bb64da856632c31d69cd352b27ebb1001963ee5fee4ab620d39a21c07af62",
 			"commands/core/fetch": "f52fe8bcd808de013295818713288650028fc40b097bcb5e1ab90ad33bec70fc",
 			"commands/core/gitlazy": "4d825a81bd47921e410c43d48bc739c97db1372444546153cf687f3ded4ff424",
@@ -79,14 +79,14 @@
 			"commands/core/lazygit": "58004338cfe4a009028d5a7a0bfff4da6bb88b9fdfbbf61a5bed014170252e3e",
 			"commands/core/monitor": "9da3bd8091c2bb432b2cee5fe253f8810482b46983ab5daaa64d889589324e84",
 			"commands/core/pane": "58d23b331fcb4fd1c0dda5ee438cc054065ca7f7e2df621ff903b3285e0065d5",
-			"commands/core/reload": "f603fdafa1024450fd9fca923d46e0b40ab37af89d64eca3b4ef2556cb86b1d9",
+			"commands/core/reload": "258caace8a0850258bad9631b82f8853fb4b73c1ebbb607356c282d356111a0a",
 			"commands/core/resources": "01ef75f6e83f589e2a1b13168dcae1bbaddc2669f8ae5b2057d2a3c36c924c7f",
 			"commands/core/sessions": "7af3a814846a8666a93d2b6fdcbfb5bc810859c4464e0d1d2b0f2fba466bdf78",
-			"commands/core/update": "6ae32136d235e949f4dabe18db7770dc4ac5cfeb7e44f38697986fb969c0a38f",
+			"commands/core/update": "16d01758fa22e6fcbc93fd5e0140df246fd608c8c25115cf6af6b9f398ce497b",
 			"commands/core/usage": "ffb17e2c8fabb12cc83137f022aa10d43059b089bbbf9749470eea6cdb8faf5d",
-			"commands/core/web": "bbd381501d95b00e154e0bb9e622d1285020b12197bee01c3a7c4f8157f88815",
+			"commands/core/web": "7f0fb679b104f520ef3f98a9e865e36c4e26d73a32532bd8fa993654988ac2a8",
 			"commands/core/yengit": "33d9a5edbe288f210a2ff57f281e053e50b147b81563932f8fe418b36274132f",
-			"lib/common.sh": "4c94780b68af62a1206cffbad317982d00917370d6f43ef664e4cefbcb31b131",
+			"lib/common.sh": "a71a405d8e173e049cf175f37447f8fd2d39d53ba625e948a68428beaa21518f",
 			"lib/git-review-tools.sh": "294459f3f7faba9a1f9b11d11fb02fac918569544f7e0822be2813dd7d72da7a",
 			"lib/ide/ast.sh": "bfd1664eee89a80b4199eaa82ddb7775525af2c89753c374531513a8fb4b3b84",
 			"lib/ide/benchmark.sh": "50fd4c004aba82cd8bffbe05f62b988d2173be9c447de4359ef8b661bd1a9d3c",
@@ -94,7 +94,7 @@
 			"lib/ide/common.sh": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
 			"lib/ide/debug-execution.sh": "1410cdd03a960f68a8209d65ee06418480b3f75d986788c8c95efdb48adfc805",
 			"lib/ide/debug-session-helper.py": "8186700d9b15e20f7c07751fa8b3f033ce360764b44b3c52bd989704e63b256d",
-			"lib/ide/debug-targets.sh": "a2e5f794ec03beea216320831e873b3f95258c5f672cc28fcb16b18987d52f09",
+			"lib/ide/debug-targets.sh": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
 			"lib/ide/debug-ui.sh": "b7344ad42cad1647ef24f12f3bb4042605b8cce11d5fc70f3e044aa68dcd8ccd",
 			"lib/ide/debugger.sh": "21777434c4b7d3949f2c5b37716f74841725882293c7473f61a275a2aaf4a9af",
 			"lib/ide/devcontainer.sh": "760e7f07e4b428358d708b4049a2f29000d7f140d3fc8f896606611446c6d52b",
@@ -124,14 +124,14 @@
 			"lib/sessions-remote-watch.sh": "827f2dd6bbbdc9e9eadf75d0c88ec00548085014d26d9adc3f83b28d71da6049",
 			"lib/sessions-remote.sh": "7f0f00d4abf470cc1e03c968dd31cb97bf8cad422291224ee6026eb0ccf33f27"
 		},
-		"tree": "0f5bc10995765868000bfe1b50dd6d1a42e7ab99"
+		"tree": "a3aab575e023e92254006dd88daaa82b8de5492a"
 	},
 	"cli_calls": 1,
 	"command": "open -a /Applications/YEN.app (app: tracked host build, pane folder: home, tab sidebar: default, first-prompt CLI: checkout)",
 	"evidence": "executed",
 	"generator": "scripts/rebuild/28-guest-run.ts --probe",
 	"host_before": {
-		"disk_free_gib": 73,
+		"disk_free_gib": 69,
 		"memory_free_percent": 68,
 		"pressure_level": 1
 	},
@@ -317,7 +317,7 @@
 				"marker": "tools"
 			},
 			"name": "tools",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -326,14 +326,14 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "1c0a1a4",
+				"commit": "23c6734",
 				"gatekeeper": "accepted",
 				"marker": "install",
 				"signature": "other",
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 7
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -344,7 +344,7 @@
 				"shim_names": "DeRez,GetFileInfo,ResMerger,Rez,SetFile,SplitForks,ar,as,asa,bison,bm4,c++,c++filt,c89,c99,cc,clang,clang++,clangd,cmpdylib,codesign_allocate,cpp,ctags,ctf_insert,dsymutil,dwarfdump,dyld_info,flex,flex++,g++,gatherheaderdoc,gcc,gcov,git,git-receive-pack,git-shell,git-upload-archive,git-upload-pack,gm4,gnumake,gperf,hdxml2manxml,headerdoc2html,indent,install_name_tool,ld,lex,libtool,lipo,lldb,llvm-g++,llvm-gcc,lorder,m4,make,mig,nm,nmedit,objdump,otool,pagestuff,pip3,python3,ranlib,resolveLinks,rpcgen,segedit,size,sourcekit-lsp,strings,strip,swift,swiftc,unifdef,unifdefall,vtool,xml2man,yacc"
 			},
 			"name": "system-tools",
-			"seconds": 48
+			"seconds": 17
 		},
 		{
 			"markers": {
@@ -355,7 +355,7 @@
 				"marker": "cli"
 			},
 			"name": "cli",
-			"seconds": 3
+			"seconds": 2
 		},
 		{
 			"markers": {
@@ -366,7 +366,7 @@
 				"zshrc_before": "no"
 			},
 			"name": "app-home",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -385,8 +385,8 @@
 				"crash_yencrash": "0",
 				"ended_by": "term",
 				"front_after": "none",
-				"front_apps_after": "43",
-				"front_apps_before": "43",
+				"front_apps_after": "42",
+				"front_apps_before": "39",
 				"front_before": "none",
 				"front_ws_after": "com.apple.SetupAssistant",
 				"front_ws_before": "com.apple.SetupAssistant",
@@ -396,7 +396,7 @@
 				"marker": "app-watch",
 				"open_stderr_lines": "0",
 				"pane_shell": "yes",
-				"poll_samples": "539",
+				"poll_samples": "575",
 				"prompt_folders": "home,",
 				"prompts": "1",
 				"replies_complete": "yes",
@@ -413,7 +413,7 @@
 				"triggers": "0",
 				"xcselect_from_app": "0",
 				"xcselect_requests": "0",
-				"yen_log_lines": "1106"
+				"yen_log_lines": "1118"
 			},
 			"name": "app-watch",
 			"seconds": 104
@@ -423,7 +423,7 @@
 		"app_window_titles": 0,
 		"ax_prompt_windows": 1,
 		"front_after": "none",
-		"front_apps_before": 43,
+		"front_apps_before": 39,
 		"front_before": "none",
 		"front_ws_after": "com.apple.SetupAssistant",
 		"front_ws_before": "com.apple.SetupAssistant",
