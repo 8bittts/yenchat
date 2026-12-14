@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
 	chmodSync,
 	existsSync,
@@ -25,7 +26,16 @@ const yen = join(repoRoot, "yen-cli/bin/yen");
 const zmx = join(repoRoot, "yen-terminal/customizations/vendor/zmx/zmx");
 const vendored = existsSync(zmx);
 const roots: string[] = [];
-const started: [string, string][] = [];
+const daemons: Daemon[] = [];
+
+/// A zmx session daemon this file started: its socket folder, its id (new
+/// for each run, so its command line is this run's alone) and the pids that
+/// ps showed with that command line right after `zmx run`.
+interface Daemon {
+	directory: string;
+	id: string;
+	pids: number[];
+}
 
 function environment(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = { ...process.env, YEN_LIB: "", ...extra };
@@ -67,13 +77,67 @@ function groupReadable(root: string): string {
 	return directory;
 }
 
-afterAll(() => {
-	for (const [directory, id] of started) {
-		spawnSync(zmx, ["kill", id], {
-			env: environment({ ZMX_DIR: directory }),
-			timeout: 10_000,
-		});
+/// The pids whose command line is `zmx run <id> ...`.
+function daemonPids(id: string): number[] {
+	const prefix = `${zmx} run ${id} `;
+	const r = spawnSync("/bin/ps", ["-axo", "pid=,args="], { encoding: "utf8" });
+	return r.stdout
+		.split("\n")
+		.map((line) => /^\s*(\d+) (.*)$/.exec(line))
+		.filter((m): m is RegExpExecArray => m?.[2]?.startsWith(prefix) === true)
+		.map((m) => Number(m[1]));
+}
+
+/// The pids whose parent is `pid`.
+function childPids(pid: number): number[] {
+	const r = spawnSync("/bin/ps", ["-axo", "pid=,ppid="], { encoding: "utf8" });
+	return r.stdout
+		.split("\n")
+		.map((line) => line.trim().split(/\s+/).map(Number))
+		.filter(([, parent]) => parent === pid)
+		.map(([child]) => child as number);
+}
+
+/// Whether a process with this pid exists.
+function running(pid: number): boolean {
+	return spawnSync("/bin/ps", ["-p", String(pid)]).status === 0;
+}
+
+/// Start a detached session. It is recorded before zmx runs, so a failed,
+/// slow or timed-out run is still ended by `endDaemon`.
+function startDaemon(directory: string, id: string) {
+	const daemon: Daemon = { directory, id, pids: [] };
+	daemons.push(daemon);
+	const run = spawnSync(zmx, ["run", id, "-d", "/bin/sleep", "60"], {
+		env: environment({ ZMX_DIR: directory, ZMX_DIR_MODE: "0700" }),
+		timeout: 10_000,
+	});
+	daemon.pids = daemonPids(id);
+	return { daemon, run };
+}
+
+/// End a daemon by its own kill command in its own socket folder, then by
+/// each recorded pid that still carries its command line.
+function endDaemon(daemon: Daemon): void {
+	spawnSync(zmx, ["kill", daemon.id, "--force"], {
+		env: environment({ ZMX_DIR: daemon.directory }),
+		timeout: 10_000,
+	});
+	const live = new Set(daemonPids(daemon.id));
+	for (const pid of daemon.pids) {
+		if (!live.has(pid)) continue;
+		try {
+			process.kill(pid, "SIGKILL");
+		} catch {
+			// It ended between the look and the signal.
+		}
 	}
+	for (let i = 0; i < 40 && daemonPids(daemon.id).length > 0; i += 1)
+		Bun.sleepSync(50);
+}
+
+afterAll(() => {
+	for (const daemon of daemons.splice(0)) endDaemon(daemon);
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
@@ -135,19 +199,44 @@ describe("yen sessions keeps the session directory private", () => {
 		() => {
 			const root = scratch();
 			const directory = join(root, "z");
-			const id = "0A1B2C3D-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
-			const run = spawnSync(zmx, ["run", id, "-d", "/bin/sleep", "60"], {
-				env: environment({ ZMX_DIR: directory, ZMX_DIR_MODE: "0700" }),
-				timeout: 10_000,
-			});
-			expect(run.status, run.stderr?.toString()).toBe(0);
-			started.push([directory, id]);
-			// zmx recreates logs/ on its next run; the CLI's run must make it private.
-			renameSync(join(directory, "logs"), join(root, "old-logs"));
-			const result = sessions(directory, ["kill", id]);
-			expect(result.status, result.stderr).toBe(0);
-			expect(existsSync(join(directory, "logs"))).toBe(true);
-			expect(mode(join(directory, "logs"))).toBe(0o700);
+			const id = randomUUID().toUpperCase();
+			const { daemon, run } = startDaemon(directory, id);
+			try {
+				expect(run.status, run.stderr?.toString()).toBe(0);
+				// zmx recreates logs/ on its next run; the CLI's run must make it private.
+				renameSync(join(directory, "logs"), join(root, "old-logs"));
+				const result = sessions(directory, ["kill", id]);
+				expect(result.status, result.stderr).toBe(0);
+				expect(existsSync(join(directory, "logs"))).toBe(true);
+				expect(mode(join(directory, "logs"))).toBe(0o700);
+			} finally {
+				endDaemon(daemon);
+			}
+		},
+	);
+
+	test.if(vendored)(
+		"a daemon whose socket is gone is still ended, by its recorded pid",
+		() => {
+			const directory = join(scratch(), "z");
+			const id = randomUUID().toUpperCase();
+			const { daemon, run } = startDaemon(directory, id);
+			try {
+				expect(run.status, run.stderr?.toString()).toBe(0);
+				expect(daemon.pids).toHaveLength(1);
+				const children = childPids(daemon.pids[0] as number);
+				expect(children.length).toBeGreaterThan(0);
+				// Without its socket, the session's own kill command cannot reach it.
+				rmSync(join(directory, id));
+				endDaemon(daemon);
+				expect(daemonPids(id)).toEqual([]);
+				// Its session shell ends with it.
+				for (let i = 0; i < 40 && children.some(running); i += 1)
+					Bun.sleepSync(50);
+				expect(children.filter(running)).toEqual([]);
+			} finally {
+				endDaemon(daemon);
+			}
 		},
 	);
 });
