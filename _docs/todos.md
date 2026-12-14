@@ -554,10 +554,12 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   A loss in the control pane points at the app or the daemon, and a loss only in trapped panes points at the harness.
   Exit: both apps complete the control-pane restart runs in [guest acceptance](#resume-guest-acceptance), and the renewed guest records pass their checks.
 
-- [ ] Make the offline matrix refuse a run that host load voids.
-  A run of `100-offline-matrix.ts --run` under another build's load, a 1 minute load average of 108 to 135, failed 20 tests on the 1.313 side, each on a time limit, and wrote its record; the repeat at a load under 8 found none.
-  A second run that a load of 644 reached failed 34 tests on time limits and wrote its record; the repeat at a peak load of 15 found none.
-  Exit: the run records the host load through the run and writes no record when the load passes a stated limit, and a test proves both.
+- [x] Make the offline matrix refuse a run that host load voids.
+  `100-offline-matrix.ts --run` samples the 1 minute load average at its start, every 30 seconds and at its end, records the start, peak and end, and writes no record when a sample is above 60 or cannot be read; `--check` refuses a record that states no load or a peak above the limit (`tests/283-offline-matrix-host-load.test.ts`). [Offline matrix](16-rebuild.md)
+
+- [x] Make `tests/262-cli-app-boundary.test.ts` independent of the host's processes.
+  1.313's `yen web` asks `pgrep -x YEN` whether YEN runs, and the case "the notification names" stubbed only `ps`, so the first matrix run under the load gate failed it on the 1.313 side on a host with no YEN process.
+  The case now stubs `pgrep`, it passes on both trees with a host `pgrep` that answers either way, no other matrix test reaches an unstubbed host-wide process lookup, and the next matrix run recorded no finding at a peak load of 7.69.
 
 - [ ] Find why two tests failed once on the candidate side of an offline-matrix run.
   "IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites" (`tests/100`) and "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds" (`tests/177`) each failed once, under a 120 second limit, and passed alone, in a rerun of the same 66 files and in every later matrix run.
