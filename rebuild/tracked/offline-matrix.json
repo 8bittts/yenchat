@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
+	"candidate_commit": "0bf10ce1a1a32a49223b500042f1d83927c4ae44",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -24,8 +24,10 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 6,
+				"failed": [
+					"IDE benchmark harness > benchmark comparison run records non-interference metrics after baseline exists"
+				],
+				"passed": 5,
 				"skipped": []
 			},
 			"sha256": "a820126f05334a33c28936e314e028d60b356bf521b585b658df0fd489bfa8a6"
@@ -58,8 +60,10 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 12,
+				"failed": [
+					"IDE editor handoff > dry-run keeps micro session flags while adding a line-aware cursor target"
+				],
+				"passed": 11,
 				"skipped": []
 			},
 			"sha256": "6550c9a4f61eef04f4a48e3f649f1cf4a05cea6659e1884e0d2637323b3fc357"
@@ -136,8 +140,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 3,
+				"failed": [
+					"IDE remote share/session baseline > remote share host/status/revoke keep execution and reconnect labels explicit",
+					"IDE remote share/session baseline > remote share lifecycle marks stale and expired sessions without losing workspace identity"
+				],
+				"passed": 1,
 				"skipped": []
 			},
 			"sha256": "859f13bc1a3e99e513455e896dc029cf37c2264bea6265403b8fac1fb2f90968"
@@ -365,8 +372,16 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 49,
+				"failed": [
+					"Sparkle runtime floor assertion > compares numerically, not lexically",
+					"Sparkle runtime floor assertion > honors an explicit floor argument",
+					"Sparkle runtime floor assertion > rejects a branch pin, which carries no comparable version",
+					"Sparkle runtime floor assertion > rejects an exact pin below the floor",
+					"Sparkle runtime floor assertion > rejects upstream's former broad 2.5.1 floor",
+					"Sparkle runtime floor assertion > version_ge orders dotted versions numerically",
+					"release gate completeness > verify_bundle_arm64_only gates every Mach-O file in the bundle"
+				],
+				"passed": 42,
 				"skipped": []
 			},
 			"sha256": "7cb11c9cc8a655e215a6b4dac252227859e3217b34c1d70f3223309478f703cd"
@@ -395,8 +410,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 8,
+				"failed": [
+					"yen pane cwd > a hook payload reports its new_cwd for this pane",
+					"yen pane cwd > a malformed hook payload fails with a readable reason"
+				],
+				"passed": 6,
 				"skipped": []
 			},
 			"sha256": "0080004aa249e1a34109a0ad2ead0cff9d2d3aaf7c5ba3da3037ef9145de35ab"
@@ -416,8 +434,10 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 7,
+				"failed": [
+					"recent crash gate > a triaged .yencrash no longer blocks"
+				],
+				"passed": 6,
 				"skipped": []
 			},
 			"sha256": "ee5215b0d2ec20d259e31732c78b2f2b7a1f839341f3efd019af28d673cb9ee3"
@@ -759,8 +779,10 @@
 		"tests/177-cli-sessions-remote-listing-attach.test.ts": {
 			"candidate": {
 				"broken": false,
-				"failed": [],
-				"passed": 22,
+				"failed": [
+					"yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds"
+				],
+				"passed": 21,
 				"skipped": []
 			},
 			"none": {
@@ -941,8 +963,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 23,
+				"failed": [
+					"yen sessions attach --host through Tailscale SSH on a Mac > Ctrl-C closes without a hold",
+					"yen sessions attach --host through Tailscale SSH on a Mac > a reconnect that finds the session gone holds once and ends the loop"
+				],
+				"passed": 21,
 				"skipped": []
 			},
 			"sha256": "21d3731e986ba55bec7e53b19ac83732d23a35803ec664f43f6a67c6a8a5c9a3"
@@ -974,8 +999,17 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 11,
+				"failed": [
+					"yen sessions attach --host: the reconnecting mark > --retry-unreachable marks the wait for a peer that never answered yet",
+					"yen sessions attach --host: the reconnecting mark > a drop marks the pane until the connection is back, and every exit clears it",
+					"yen sessions attach --host: the reconnecting mark > a stop on a password prompt after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > a stop on an ended session after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > a stop on an unconfirmed host key after a drop leaves no mark",
+					"yen sessions attach --host: the reconnecting mark > the mark is written again while it waits, so the pane never loses it",
+					"yen sessions attach --host: the reconnecting mark > with the flag the sign-in clear runs from the LocalCommand, with a strict path",
+					"yen sessions attach --host: the reconnecting mark > without the app's flag nothing is written, whatever happens"
+				],
+				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "f52a7d164f1a71fc4e9d08109c7586d244f524c11b085b08c4cb3fd703b9a327"
@@ -1016,8 +1050,14 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 20,
+				"failed": [
+					"yen sessions attach --host: a pending check and the reconnecting mark > a check during a reconnect keeps the mark up past the engine's 15 seconds, then clears it on sign-in",
+					"yen sessions attach --host: a pending check and the reconnecting mark > a check on the first attempt is not a reconnect and writes no mark",
+					"yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (with the reconnecting mark)",
+					"yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (without the mark)",
+					"yen sessions attach --host: the watcher after sign-in > the scan sees a watcher that is still waiting for sign-in"
+				],
+				"passed": 15,
 				"skipped": []
 			},
 			"sha256": "12618b88e2169ba678c6fbf225eb8dbc907e0d8df561512e36c379c347b9351c"
@@ -1049,7 +1089,7 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 25,
+				"passed": 27,
 				"skipped": []
 			},
 			"none": {
@@ -1065,6 +1105,8 @@
 					"yen bios > passes the 7-line logo with two blank rows on each side and YEN's layout",
 					"yen bios > with a config or structure flag keeps the logo and drops the layout",
 					"yen bios > with a logo source of the user's passes exactly the user's arguments",
+					"yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
+					"yen config > an identifier that is not a plain bundle identifier names the release folder",
 					"yen config > and its aliases print the Settings shortcut and the file",
 					"yen config > reset keeps the file on any answer but yes",
 					"yen config > reset on yes removes that file only, reloads, and touches no preference",
@@ -1086,11 +1128,14 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
+				"failed": [
+					"yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
+					"yen config > an identifier that is not a plain bundle identifier names the release folder"
+				],
 				"passed": 25,
 				"skipped": []
 			},
-			"sha256": "bbb7071aa99f043d41af4172ecdda3c1c35a03f2291ff0d54fdd7e24e495a022"
+			"sha256": "b95b5c1b131353778c97f28d05e82d21f9243241eeb8acd67f6f3a30eb5ea308"
 		},
 		"tests/259-shell-integration-contracts.test.ts": {
 			"candidate": {
@@ -1144,7 +1189,7 @@
 				"passed": 17,
 				"skipped": []
 			},
-			"sha256": "2c37748e3523ed6dac00db3da64aa13a9d3de402248016e9f48d126face68c35"
+			"sha256": "e5b5d250c262238a773648d1271e44fffc9226e8b15a26496eae7891e04777d6"
 		},
 		"tests/261-thumbnail-helpers.test.ts": {
 			"candidate": {
@@ -1190,7 +1235,7 @@
 				"passed": 3,
 				"skipped": []
 			},
-			"sha256": "508fa0fa56bdff352cdc35694f6565bb4a2a0d03fe1c5c1dd4bc6136eb8da520"
+			"sha256": "7b438163325be191a4a921e2e03445b93107777c40403740c641cfe96d0e5ef1"
 		},
 		"tests/263-ide-command-contracts.test.ts": {
 			"candidate": {
@@ -1227,8 +1272,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 20,
+				"failed": [
+					"gate > on a terminal y and yes approve and any other answer denies",
+					"history and replay > replay last prints the newest entry, --exec runs one, and clear empties the project's list"
+				],
+				"passed": 18,
 				"skipped": []
 			},
 			"sha256": "aa9521551a63debca654d18a0e84c0026899e37bf71a786d8c15ad476bbc9659"
@@ -1339,8 +1387,13 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 7,
+				"failed": [
+					"a managed debug session > inspect, breakpoints and watches act on the live program",
+					"debug status --devcontainer > a container on another host says what failed: the link, the command or the spec",
+					"debug status --devcontainer > a container that runs no command is unhealthy and takes no debugger",
+					"debug status --devcontainer > the target is the workspace unless the user names the container"
+				],
+				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "b8a388da0565cb7fceaee6e37f383db2838308e3621c0e8909f833449cf5aeb3"
@@ -1380,7 +1433,6 @@
 				"broken": false,
 				"failed": [
 					"a language server > fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
-					"a language server > waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
 					"the limit for the server's first answer > falls back to the 8-second default when a fraction",
 					"the limit for the server's first answer > falls back to the 8-second default when a leading zero",
 					"the limit for the server's first answer > falls back to the 8-second default when a space",
@@ -1395,7 +1447,7 @@
 					"the limit for the server's first answer > takes 3600 whole seconds",
 					"the limit for the server's first answer > takes 60 whole seconds"
 				],
-				"passed": 2,
+				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "a488fba1c9fe29620bcd59f5fa5db461b57e2479531ad4a6baa5270878ed3f5e"
@@ -1472,12 +1524,13 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 7,
+				"passed": 8,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
+					"yen update keeps its trusted version in the folder of its own bundle > a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen",
 					"yen update signed metadata gate > accepts valid signed metadata and reports available updates",
 					"yen update signed metadata gate > rejects signed metadata older than last trusted version",
 					"yen update signed metadata gate > rejects tampered version.json when signature does not match",
@@ -1491,11 +1544,13 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
+				"failed": [
+					"yen update keeps its trusted version in the folder of its own bundle > a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen"
+				],
 				"passed": 7,
 				"skipped": []
 			},
-			"sha256": "dd832ae590e6c2a1db80f7e993030aa1733a418fcdc3c4ee6089236199b0db9d"
+			"sha256": "087add67dc583734a76f5ffd9138eef8144e577dfa3fc5e46a36724480830be1"
 		},
 		"tests/51-cli-alias-parity.test.ts": {
 			"candidate": {
@@ -1523,11 +1578,13 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 10,
+				"failed": [
+					"CLI alias parity guards > web command keeps schema-one fallback and explicit target override"
+				],
+				"passed": 9,
 				"skipped": []
 			},
-			"sha256": "8a3a7191b63ff7bc6d79485cadb4e064d23e287b4159c98e6217df3400845e37"
+			"sha256": "c14e4039daa6405d9ad0372e0c5e6d9efee1cc8161072fb4b31381be2fb5b03e"
 		},
 		"tests/75-ide-s2-controls.test.ts": {
 			"candidate": {
@@ -1567,9 +1624,10 @@
 				"broken": false,
 				"failed": [
 					"IDE S2 controls > bash shell detect applies a result that lands while the prompt checks the detect",
+					"IDE S2 controls > fixed ide smoke matrix stays runnable across help and status-style families",
 					"IDE S2 controls > zsh shell detect applies a result that lands while the prompt checks the detect"
 				],
-				"passed": 18,
+				"passed": 17,
 				"skipped": []
 			},
 			"sha256": "3d0d42585d7c59f3c9a18fff9223e28a80945b00b116003ebece9b73b6a79745"
@@ -1708,8 +1766,11 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 5,
+				"failed": [
+					"IDE S2 universal search > search ranking ties are deterministic and sorted by target",
+					"IDE S2 universal search > search spans files/content/history/actions with project scoping"
+				],
+				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "9f6cb3fb68955f86231c9ca867c4f3233cdae3a422105fd5e93d3fd650ac7c80"
@@ -1921,8 +1982,10 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 7,
+				"failed": [
+					"IDE S3E sharing control plane > stale share status hides the share token after the runtime disappears"
+				],
+				"passed": 6,
 				"skipped": []
 			},
 			"sha256": "16ca290795ecada2b50e55322f39ad7236ab9aa6b887c9a0bc89125e62d85b7e"
@@ -1997,8 +2060,10 @@
 			},
 			"release": {
 				"broken": false,
-				"failed": [],
-				"passed": 3,
+				"failed": [
+					"IDE S3I workspace trust center > trust status aggregates existing capability trust and state without creating a new trust model"
+				],
+				"passed": 2,
 				"skipped": []
 			},
 			"sha256": "6126003c94e076d75478ec952ed7687a2e3d18f5c3d6d558231164c365edb038"
@@ -2126,11 +2191,11 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec",
+	"host_inputs": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3",
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "b612e591cafcb3bf9ed84a914528a389a0a5847692a4529b7fb012a9a2aff6f8"
+			"sha256": "447acd92eaa26618595b3e7be5e1d03124f11c633f38200773e5c86e81de4f34"
 		},
 		"release": {
 			"files": 114,

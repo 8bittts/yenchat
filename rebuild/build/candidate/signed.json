@@ -1,13 +1,13 @@
 {
 	"archive": {
-		"manifest_sha256": "b190f3531a748af079bac3509dbd20fc8dd2542bbddec7f759282d6b84a6e047",
-		"tar_sha256": "2ab6bcf5e7b4a591a480a93ac2701ba49d53775120c7ef9bf88ab048ab8b3eca"
+		"manifest_sha256": "4a8632b223098bb895bf33a3f93454527565b673fa2e8917998fda4f273385c8",
+		"tar_sha256": "614592bdf50be1d73f7d8dd6030e69a9a28eec46a9721316d13b33f57e65d2cc"
 	},
 	"changed": [
 		{
 			"kind": "signature",
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "20039d897e6348d8c1911e35084b738860361bb271c806316a8a854e3462de30",
+			"sha256": "5ba60e03faf3b67452de991aab36cd237987a6b590685f6952fd43b4793ca29a",
 			"size": 372561
 		},
 		{
@@ -19,128 +19,128 @@
 		{
 			"kind": "macho",
 			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
-			"sha256": "b3a10f521c48430761a3b8029c3769bce695199ae72e0f56a788b98ede3aef79",
+			"sha256": "ccbfebb7df064f171035580f64e02b3ec4ba5e2f60c4c0ee8b9f365945b75852",
 			"size": 725792,
 			"unsigned_masked_sha256": "a73263ce6720a2271fd25f1bac7c87677590a3861fc0b105edbcb7b0ea7368f5"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
-			"sha256": "8d657272fc47bfc9f0ae8df4234cbc8311ca1b5b1d54ecd0c8b75447d926328c",
+			"sha256": "498aaf8a4c687375d15664a5288693c99e213a26df855c14fc23f6c99a8dbfe3",
 			"size": 977808,
 			"unsigned_masked_sha256": "e4443f38c0b04f7164098767dc0ae5b688c53b14e30163dc5ba4fe4668fedf0d"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
-			"sha256": "358c6ed343246fccefb3302a3fb52a7b5fb727d8c18cae506e7fd9f11f9fdeef",
+			"sha256": "31666f6577c84e93c24f194802c716803640713b58b8b321170998de20564c04",
 			"size": 290416,
 			"unsigned_masked_sha256": "bbf8ff9ac3854102f2a1c54c167fa0b8c32bd53ecd2b061ed2ea8566889203b7"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
-			"sha256": "8a3c6ab9059f51db4dc80b34a9ff12215a7e190e73d7937660bfc004af8d8b26",
+			"sha256": "120c9589bcff482495fcf99face6e7959d9ee45377356e283975e6cb1d59a981",
 			"size": 188512,
 			"unsigned_masked_sha256": "187469a2ec0903e1a1dbbc1c5c767cfc7d4ceceb5b000e99018dfac7b37b1d27"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
-			"sha256": "da330f13c9b9a45b0282d28e79f923a317fafaa16f5db0536c3ee1c54a219f68",
+			"sha256": "3db62a96c1061e4409b2485f094567fda5debd357d3c576d89b7defa8d96c294",
 			"size": 223296,
 			"unsigned_masked_sha256": "b7063e673dcaf6879db5998a2d90368d609b520f6004206d68898a6471333381"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/MacOS/yen",
-			"sha256": "9eef6134d709ca169ef053a3e52ae6fe6ecd2e8170617e29bd8f39649ac48fca",
-			"size": 30406080,
-			"unsigned_masked_sha256": "ea90aa1a45ad649cf806f6315715bbc69e8bfc7f98cf5bcc0e49dd805ac30109"
+			"sha256": "6b923352cbbf8175f5a15027e41459d6c800b23557eeabe0a9863efc0b2a4406",
+			"size": 30406976,
+			"unsigned_masked_sha256": "337357bdb60aeeb9d05ab8f92f4e6d53d5de35cbc8a9f4d40f3e72ac8959b236"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"sha256": "0c803ece47b1bc3ad473c97685fc45910d454506653fabaaeb4f26d7739ae0bf",
+			"sha256": "bde0c88f17a57a38b69d4b2e5c40253f4b622acecd457944ed77512da783f4a3",
 			"size": 227760,
-			"unsigned_masked_sha256": "7a8b5e90cd9177c41e96b4417ee007e26a81cd76e309e7298efcc91c6c971372"
+			"unsigned_masked_sha256": "e9554ab0e79c7ac7dcc0d2a0eebc06d912e1475f3be4961a0efce9cd3d2fdb06"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/btop",
-			"sha256": "2c7604f9f42bb942b496fdf34ead59f2649ab4f4e80fb29493f1e659b6fef716",
+			"sha256": "c613c946336f93f38189d65f9f7b240f735efb88a7ab3b3fca94e0b5ec97ae0e",
 			"size": 2081040,
 			"unsigned_masked_sha256": "da9e693e2bfa5f9f4d48f30262d37e44ae8e08282576a67631e582ed6ff4f748"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/fastfetch",
-			"sha256": "ba63e3483b40ded5b1bde77d024e4f81e84448db01aa42017dee9be1bc3fc1eb",
+			"sha256": "dc4250d58e2b4979899a6cdf76cbe009554a06e3743b7f4aa0d878184d8a121b",
 			"size": 1836656,
 			"unsigned_masked_sha256": "4fd56aca63f11426d952f913803526e48fff9350e481b08c6b6729a5a32086ff"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/fd",
-			"sha256": "82c81b406dc1818c473ed314f9625a1e2a1a43053be95bd29176c480bf1d8d64",
+			"sha256": "1352647905019eab0315f9c365d61c195e21da52c254116a592df9e0c0616057",
 			"size": 3004528,
 			"unsigned_masked_sha256": "053da581b6b6e639027164250fb0f7914b782d8c426dcebff678a6ebfde3d50d"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/lazygit",
-			"sha256": "a7d6648f92685397d4130177be5794c18693a05c4dac92c7cf526b742e5b55ca",
+			"sha256": "dd378e0326b8be8941dfd214987c01d6ec333d1be80cd9c88b51cffb28550229",
 			"size": 20282512,
 			"unsigned_masked_sha256": "7c42e061a3dd05e951ef11831e9dd102b92716c61bc10de543c8d3e1d78fe157"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/rg",
-			"sha256": "4229eb3b99e2c7a768fc969c79e2a452b551959885738e53aa1696c078cdd49f",
+			"sha256": "2c17e9abee2e547b16b3dd709c90b16bb1a29e4dadc4b8ef0e00ed86b39bdde8",
 			"size": 3829520,
 			"unsigned_masked_sha256": "02f653942f2a253ab77f9c0c31f2a6977ed2b56ac4c455cf3b5c672440035745"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/ya",
-			"sha256": "edfa570dd422d4cf7a0a038adafbda942b514471b6d9682f64a8eac71cb8d7a9",
+			"sha256": "2f0d7e9fb05adcaa6e0ab968791e630bf3acf9131d8f1c2ac75d8207de9355bd",
 			"size": 7160832,
 			"unsigned_masked_sha256": "37037c96eb9b0cb2fe910567b1316d92bb1765cda300a4b8f6788f7733e3f2f8"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/yazi",
-			"sha256": "fb9059ee5dfaee190831c3d9b2503c325a6244dfcc7938a13e2175023e66dcf7",
+			"sha256": "57ec813f4e009ec0a1e6910409d6448b481bba27e297a0c182c2cb1cc6ade44b",
 			"size": 18753104,
 			"unsigned_masked_sha256": "884610a5e31bad763af9e08a77e499ceaeacf687f7ba47c83b9c4bb1654e8010"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/yen-pdfthumb",
-			"sha256": "cf0712fe66f3320cbbae648fa0472182ef2ae70e93b0494340365a2b2c42e5d8",
+			"sha256": "0b33d8485382bbb915397e74718427984f16951c0038ac7499cabfaecaa6700b",
 			"size": 87696,
 			"unsigned_masked_sha256": "e752fdf225be7c1ed1ce791890d59e0b81af4700212a8363beecd43dc3e6a6c8"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/yen-svgthumb",
-			"sha256": "3bc4f26825823d6ed303430c33ae3160c3090ce56a75ddc4e79c39b7fdec0fec",
+			"sha256": "a0717b861d143ddf3ac109a29a94977aafb6210f36a4efd9bb5b121755a48706",
 			"size": 120768,
 			"unsigned_masked_sha256": "95969e6f68311ff3bac9e9102e1d9499f65eeea5ca9b646f2594668de4d37f42"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/yen-vidthumb",
-			"sha256": "46d17870cdfdafb70a5294ebe23eaf16c4f5f3a53ca480d79fc180b4efee62d1",
+			"sha256": "7d1b2a10fe98f6b047c6f6489db029b1584e0a9b6e86551df302290ebb3ad09b",
 			"size": 109840,
 			"unsigned_masked_sha256": "1714848a59afa351d843c71bf75a334fd61a15f9cc831f3939a8a2aa5044efbf"
 		},
 		{
 			"kind": "macho",
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "a34e79ad07d6040fe770e4b79e3efeb731ec9d17f4696fc959c63f09b8ff0773",
+			"sha256": "a54f2a3f48f1e5fe529f9f317f3c1d62d284e410fd5c34d50314569a8633f6a7",
 			"size": 2191824,
-			"unsigned_masked_sha256": "ec2175420dcd4b7af5610e48ac54ed5fe667fd5b650cf3499fc9f83f8a169779"
+			"unsigned_masked_sha256": "ba53d76d3cd1b8dc2a9c19d5e9e35b865627209aafa9cc04a28e40237427431c"
 		}
 	],
 	"codesign": {
@@ -356,46 +356,46 @@
 		"secure_timestamps": 0
 	},
 	"source": {
-		"commit": "1c0a1a46c8a802c558287e2dc0b21060fa93d31c",
+		"commit": "0bf10ce1a1a32a49223b500042f1d83927c4ae44",
 		"host_inputs": {
-			"files": 1225,
-			"sha256": "sha256:4aa20ceee1d8ae2babbe29aa7643107df2c6c0b14e7c508dbcfbf84fd090daec"
+			"files": 1227,
+			"sha256": "sha256:d81b8381c58ee065dc1fe049225b1360a063328b8f049b8fe5995fab871565e3"
 		},
-		"manifest_sha256": "133772ee4c500a6249b35cbb5033cb8dc81cb54155bf528628fda2f2005ef801",
-		"tar_sha256": "5ccd0b2c800c3529f96d063570ae7b488d26b1a3d441fc94c20424f49848a343"
+		"manifest_sha256": "45096177aa2e95535d1bf1c870b92eb6e074a16db70e453136bb11721c87f49b",
+		"tar_sha256": "a2ab3a124c0bf2f78767866e083b00aeb1b8d1d8a9bccdc738ab9eb24e777b7c"
 	},
 	"strip": [
 		{
 			"after": {
-				"functions": 34649,
+				"functions": 34657,
 				"paths": 0,
-				"sha256": "e0ddebb34b00dae37e82f6e16f6e9051e189c161b5e2c8cf6bbae425e3356de9",
-				"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
+				"sha256": "323de7c82398ad71690c7a088075f8e02f9ff2b92a0a0a6c35a3bc3449ab35a6",
+				"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
 			},
 			"before": {
-				"functions": 34649,
+				"functions": 34657,
 				"paths": 1071,
-				"sha256": "92bd881d870991357630dd2bba568d86a0eb6157c5706b2f760156d508621aaf",
-				"uuid": "1D83BE9E-A67A-39AA-BFFD-39287B7DCEF7"
+				"sha256": "413d31ab952ad708926069989b46742c32d33d85b4106e9349f3b47a7a23208f",
+				"uuid": "73364EF0-67FA-38A1-85E2-A7B63B15FCBB"
 			},
 			"path": "Contents/MacOS/yen",
-			"unsigned_masked_sha256": "ea90aa1a45ad649cf806f6315715bbc69e8bfc7f98cf5bcc0e49dd805ac30109"
+			"unsigned_masked_sha256": "337357bdb60aeeb9d05ab8f92f4e6d53d5de35cbc8a9f4d40f3e72ac8959b236"
 		},
 		{
 			"after": {
 				"functions": 330,
 				"paths": 0,
-				"sha256": "9d32ebfad28f6eb21e7ff36883dca67d7bfaeb09b0e0390ecc69c2061bf6b200",
-				"uuid": "55B1FDE4-2B12-3AFF-8566-16FD580D444B"
+				"sha256": "068b503189053aec3336c7c1cdd59735b61c0d4df5db39819cd905d86198b7f9",
+				"uuid": "7538EDB9-8CE8-35CF-A506-948288ED7B8E"
 			},
 			"before": {
 				"functions": 330,
 				"paths": 17,
-				"sha256": "879235d4b492da1f653c24e9a08e72ccd95b3f6c0b8d765a9b08bded64c8c79c",
-				"uuid": "55B1FDE4-2B12-3AFF-8566-16FD580D444B"
+				"sha256": "e095aa9c4eab5a98d60e0c4d5dac73e6f8d02a12ef7e408550acd95f952e3d24",
+				"uuid": "7538EDB9-8CE8-35CF-A506-948288ED7B8E"
 			},
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"unsigned_masked_sha256": "7a8b5e90cd9177c41e96b4417ee007e26a81cd76e309e7298efcc91c6c971372"
+			"unsigned_masked_sha256": "e9554ab0e79c7ac7dcc0d2a0eebc06d912e1475f3be4961a0efce9cd3d2fdb06"
 		}
 	],
 	"verified": {
