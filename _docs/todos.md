@@ -345,8 +345,8 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The sixth terminal in each count is a closed pane's terminal that the app alone holds: the remote case's pane before the cycles, and in 1.313 the pane opened after them; a shell run opens no control pane.
   Both apps hold a closed pane's terminal for 23 s to more than 74 s, and the third candidate run let it go during the last four looks of the count, so `never settled` comes from the count window and not from the app.
   In 24 runs of both apps and both builds the quit after the cycles timed out exactly when the app still held the remote case's terminal at the first look before the cycles, three of them runs that let it go long before the quit.
-  `BDF-app.kept-latest-pane` claims a settled kept count instead, so `72-baseline-defects.ts --check` reports one finding and two assertions in `tests/202-rebuild-phase1-exit.test.ts` fail until its rule claims that first look.
-  The two exact-count causes `kept-latest-pane` and `release-kept-after-cycles` no longer match the renewed counts; replace them with a rule that an extra terminal stands only when it belongs to a closed pane that the app alone holds and nothing uses.
+  `BDF-app.kept-latest-pane` claims that first look: the quit after the cycles times out exactly when the app holds more terminals than panes at the first look before the cycles, and `72-baseline-defects.ts --check` reports no finding.
+  A closed pane's terminal that the app alone holds and nothing uses stands in the counts before and after the cycles (`judgedValues` in `scripts/rebuild/lib/guest-auto-check.ts`), the cause `release-kept-after-cycles` is retired, and `kept-latest-pane` names only the quit timeout.
   What the app does during the 30 s quit wait is not recorded: a diagnostic run that samples the app and its windows during the wait would show it.
   The memory graphs of one `au-holders` run of each app show the kept pane's view still as its window's first responder, and after one more pane as `TerminalController.focusedSurface`; which reference keeps it alive stays open ([Who keeps a closed pane](16-rebuild.md#who-keeps-a-closed-pane)).
   Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
@@ -365,7 +365,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exit: the exit mode is reproduced with a mechanism, or the signal-safe harness with a control pane shows no loss over a stated number of restarts on both apps.
 - [ ] **Open variances of the guest runs.** Each cause below states only what was seen, and its reason is not known.
   Find why a launch that kept a pane can open its next pane late: the first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane and in none of 11 that kept nothing, but not in every launch that kept one, so `BDF-app.kept-latest-pane` claims only the kept terminal and the quit timeout.
-  Find why one shell run of 1.313 (`au-shell-release-3`) kept the last cycle pane and the pane after the cycles (`release-kept-after-cycles`).
+  Find why the app holds a closed pane's terminal for 23 s in one count and more than 74 s in another, in both apps; the rule for closed panes' terminals lets each stand without a reason.
   Find why 1.313's command home in `cli-reverse` kept the crash reporter's session file after its last command while the other three command homes kept only the lock (`crash-reporter-run-left`).
   The `release-zsh-left-at-kill` cause and its known-break entry are retired, because the renewed privacy records show no process left after any of 80 cycles; `tests/242` fails if either comes back.
   Exit: each variance has a reason from a run that shows it, or its cause is removed because a renewed record no longer shows it.
@@ -390,7 +390,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Restore SSH access to the guest host and check its instance inventory before retrying that run.
   Finish 1.313 shell runs 2 and 3, both script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
-  The automation check reports 13 findings across mixed records, including the process counts and stale rows.
+  The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
   Survival, CLI and sessions still reject older records, and the guest reconciliation record is stale.
   Rerun the record checks and the declared gates before closing Phase 5.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.

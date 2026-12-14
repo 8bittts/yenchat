@@ -1980,15 +1980,15 @@ bun scripts/rebuild/12-guest-privacy.ts --check
 Each shell run has three records, `<name>-1` to `<name>-3` from `--repeat <n>`, and each AppleScript run has one record named as the run (`RECORDS` in `lib/guest-auto.ts`).
 `13 --check` fails until each of the 8 records exists, and on a record that is not declared or holds another run.
 
-All 8 records are committed, all from the same steps, and the `GAU` row set holds one row per record and fact (`executed`):
+All 8 records are committed, and the `GAU` row set holds one row per record and fact (`executed`):
 
 - `au-script-release` holds 34 of 36 facts: `undo.answer.late` and `undo.layout` fail, and their causes name them.
 - `au-script-candidate` holds 35 of 36: `saved.restored` reads `changed`, and the cause `launch-window-first-tab` names it.
-- `au-shell-release-1` holds all 49 facts.
-- In the other five shell records, `cycles.before` fails by one kept terminal and the quit after the cycles times out, and the cause `kept-latest-pane` names both.
-- In `au-shell-release-3`, `cycles.after` also fails by two kept terminals at a time, and the cause `release-kept-after-cycles` names it with no known reason.
-- In `au-shell-candidate-2`, `restarts.kept` is `some`: at the first restart, after the quit timed out and the run killed the app, the candidate reattached the `resize` session, and at the next look its shell and daemon were gone.
-  No cause names it, so `13 --check` fails on that fact and on the difference between the apps that follows from it.
+- `au-shell-candidate-1` to `-3` and `au-shell-release-1` come from the signed copy of the current candidate; the second and third 1.313 shell records and both script records are the earlier build's, and `13 --check` reports each of those until its guest run repeats.
+- In the renewed shell records a count before or after the cycles can hold a closed pane's terminal beside one set per pane.
+  It stands as one set per pane when the settled count names each kept terminal as a closed pane's, held by the app process and used by none, and the last four looks hold the same terminals in use and differ only by terminals of panes that had closed by then (`judgedValues` in `lib/guest-auto-check.ts`); a kept terminal of an open pane, or one with a user, is a finding, and the count in the middle of the cycles takes no such terminal.
+- The quit after the cycles times out in the renewed runs whose app holds more terminals than panes at the first look before the cycles, and the cause `kept-latest-pane` names that timeout.
+- Each renewed shell record kept every session across its restarts (`restarts.kept`).
 
 A pane whose folder has a job runs it in the foreground at its first prompt, so a program gets the pane's terminal and no key, mouse or clipboard event is sent.
 
@@ -2038,11 +2038,10 @@ Four are defects of 1.313 that the candidate fixes, and a candidate run that sho
 - With `macos-applescript = false` the app ignores a request to quit from another program (`BDF-app.quit-request-without-applescript`).
 
 One is a defect of both apps.
-The app keeps the terminal of the pane the remote case ended, held by the app alone, until it opens more panes; in the same launches the quit after the cycles does not end the app within 30 s (`BDF-app.kept-latest-pane`).
+The app can keep a closed pane's terminal, held by the app alone with nothing on its other end, and the renewed runs show it held for 23 s to more than 74 s after the pane closed; the quit after the cycles does not end the app within 30 s exactly in the launches whose app holds more terminals than panes at the first look before the cycles, also when it let the terminal go before the quit (`BDF-app.kept-latest-pane`).
 It is no accepted behavior: a build that fixes it fails the check until its cause is removed for that build.
-Two more causes name results that are no defect of the candidate:
+One more cause names a result that is no defect of the candidate:
 
-- One run of 1.313 keeps the terminals of the last cycle pane and of the pane after the cycles, for no known reason (`release-kept-after-cycles`); a candidate run that does is a finding.
 - Both apps bring back the window of the pane that sent the AppleScript and the quit with its first tab selected (`launch-window-first-tab`). The candidate's restore differs only because its fixed undo saved two windows, which `requires` reads from the candidate's own record. The `au-layout` runs below show the restore rule with no undo; they stay in scratch.
 A fact names the value it needs and where that value is stated, and its control is another value of the same run, taken where the fact is broken on purpose: a bare shell, a session that ended, a client that the run starts after the quit, a daemon that was killed, an undo that came too late, a chunk of text that was not sent.
 The tests give each control the markers of the fact, and each control then passes, so none of them fails by its form alone.
