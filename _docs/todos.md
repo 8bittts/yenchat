@@ -375,8 +375,8 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Run each accepted fix once in a built candidate: `BDF-app.split-opacity-line-dropped` and `BDF-app.icon-cache-key-removed` rest on the source and a unit test that no record shows run, so `UPG-floor.config.split-opacity-drop` and `UPG-floor.pref.custom-icon-v1` carry no measured candidate outcome.
   State and measure that a release build honors `YEN_CONFIG_PATH` for the engine: 1.313 passes it to the engine only in a Debug build and the candidate passes it in every build, and the candidate's one behavior in every build is kept, a call made under the operator's delegation.
   Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
-  Widen the upgrade surface map: `UPS-home.ide-records` names `yen-cli/commands/core/ide` but not the `yen-cli/lib/ide/*.sh` files that write its records, so `64-shipping-commits.ts` sees no surface when one of those files changes.
-  Exit: each outcome has a `UPG` row with a measured result or an operator decision, and the surface map names every file a listed surface runs or follows the CLI's own source lines.
+  The surface map now names, in each `UPS` row's `runs`, the CLI files that the row's readers and writers run, derived from the CLI's own source and dispatch lines (`tests/285-upgrade-surface-reach.test.ts`); six decided commits gained decisions for the files it added, and `UPG-home.ide-records` and `UPG-home.agents` are now named by a commit and still carry no measured outcome.
+  Exit: each outcome has a `UPG` row with a measured result or an operator decision.
 <a id="resume-guest-acceptance"></a>
 
 - [ ] **Finish guest acceptance for the signed candidate.** Keep the completed runs and resume at the first missing record.
