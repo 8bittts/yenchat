@@ -1035,52 +1035,52 @@ describe("1.313's detect file is its defect, and the fixed candidate never leave
 	});
 });
 
-describe("the zsh that one 1.313 cycle left at its kill end", () => {
-	const ZSH = some("release-zsh-left-at-kill");
+describe("no cause or known break excuses a zsh left after a cycle", () => {
+	// The renewed records hold no process after any cycle of either app, so
+	// the tables name none, and a zsh that one cycle leaves is a finding.
+	const RETIRED = "release-zsh-left-at-kill";
 	const zsh =
 		(app: App, cycle = "cycle-02", value = "zsh|1"): Edit =>
 		(r) => {
 			cycleAt(r, cycle, app).left = [value];
 		};
+	const broken = (path: string, app: App, value = "zsh|1") =>
+		`${path}: ${app} cycle:cycle-02 left-behind: a broken rule no entry names (${value})`;
+	const unnamed = `${PRIVACY_RECORD}: cycle:cycle-02 left: a difference with no named cause`;
 
-	test("stands for 1.313's cycle-02 of the run that puts 1.313 first, with its difference", () => {
+	test("the committed records show no process left after any cycle", () => {
+		for (const path of [PRIVACY_RECORD, PRIVACY_REVERSE]) {
+			const text = readFileSync(join(ROOT, path), "utf8");
+			const r = JSON.parse(text) as PrivacyRecord;
+			for (const id of CYCLE_IDS)
+				for (const a of APPS) expect(cycleAt(r, id, a).left).toEqual([]);
+		}
+	});
+
+	test("the tables name neither the retired cause nor its known break", () => {
+		expect(TABLES.causes.map((c) => c.id)).not.toContain(RETIRED);
+		expect(TABLES.breaks.map((b) => b.id)).not.toContain(RETIRED);
+	});
+
+	test("1.313's zsh at the kill end of cycle-02, in the run that puts it first, is a finding", () => {
 		expect(cycleEnd(2)).toBe("kill");
-		expect(after(zsh("release"), ZSH)).toEqual([]);
+		const found = after(zsh("release"), TABLES);
+		expect(found).toContain(broken(PRIVACY_RECORD, "release"));
+		expect(found).toContain(unnamed);
 	});
 
-	test("the same on the candidate stays a finding", () => {
-		expect(after(zsh("candidate"), ZSH)).toEqual([
-			...only(
-				"candidate cycle:cycle-02 left-behind: a broken rule no entry names (zsh|1)",
-			),
-			...only(
-				"candidate cycle:cycle-02 left-behind: the candidate breaks a rule 1.313 keeps",
-			),
-			...only("cycle:cycle-02 left: a difference with no named cause"),
-			"known break release-zsh-left-at-kill names no broken rule",
-			"cause release-zsh-left-at-kill explains no difference",
-		]);
-	});
-
-	test("another cycle, another value or the other run stays a finding", () => {
-		expect(after(zsh("release", "cycle-04"), ZSH)).toContain(
-			`${PRIVACY_RECORD}: release cycle:cycle-04 left-behind: a broken rule no entry names (zsh|1)`,
-		);
-		expect(after(zsh("release", "cycle-02", "zsh|2"), ZSH)).toContain(
-			`${PRIVACY_RECORD}: release cycle:cycle-02 left-behind: a broken rule no entry names (zsh|2)`,
-		);
-		expect(after(zsh("release", "cycle-02", "zsh|2"), ZSH)).toEqual(
-			expect.arrayContaining(
-				only("cycle:cycle-02 left: a difference with no named cause"),
-			),
+	test("the same zsh on the candidate, with another value or in the other run, is a finding", () => {
+		const found = after(zsh("candidate"), TABLES);
+		expect(found).toContain(broken(PRIVACY_RECORD, "candidate"));
+		expect(found).toContain(unnamed);
+		expect(after(zsh("release", "cycle-02", "zsh|2"), TABLES)).toContain(
+			broken(PRIVACY_RECORD, "release", "zsh|2"),
 		);
 		const reverse = record("candidate");
 		zsh("release")(reverse);
 		expect(
-			findings(withNames(record(), ZSH), ZSH, withNames(reverse, ZSH)),
-		).toContain(
-			`${PRIVACY_REVERSE}: release cycle:cycle-02 left-behind: a broken rule no entry names (zsh|1)`,
-		);
+			findings(withNames(record(), TABLES), TABLES, withNames(reverse, TABLES)),
+		).toContain(broken(PRIVACY_REVERSE, "release"));
 	});
 });
 
