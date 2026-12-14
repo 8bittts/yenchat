@@ -208,12 +208,6 @@ const candidateDetectLeft = (record: PrivacyRecord): string[] =>
 		),
 	);
 
-/** The zsh that 1.313's cycle-02 left in privacy.json, the run that puts 1.313 first. */
-const RELEASE_ZSH = {
-	subject: "cycle:cycle-02",
-	value: "zsh|1",
-} as const;
-
 /** A temporary file list with each app's detect names written as one. */
 const sameDetectNames = (list: string, app: App) =>
 	lines(
@@ -265,29 +259,8 @@ export const PRIVACY_CAUSES: Cause[] = [
 		explains: leftDetectExplains,
 		refuted: candidateDetectLeft,
 	},
-	{
-		id: "release-zsh-left-at-kill",
-		fact: "In privacy.json, the run that puts 1.313 first, 1.313's cycle-02, which ends the app by SIGKILL, left one zsh of the user's own after the app ended, and the candidate's cycle-02 left nothing. The reason is not known. No other cycle of either app in either run left a process.",
-		explains: (d, first) =>
-			first === "release" &&
-			d.subject === RELEASE_ZSH.subject &&
-			d.field === "left" &&
-			d.release === RELEASE_ZSH.value &&
-			d.candidate === "",
-	},
 ];
-export const KNOWN_BREAKS: KnownBreak[] = [
-	{
-		id: "release-zsh-left-at-kill",
-		fact: "The same zsh as the cause of that name: 1.313 only, cycle-02 of the run that puts 1.313 first, one zsh. The reason is not known.",
-		names: (b, first) =>
-			first === "release" &&
-			b.app === "release" &&
-			b.rule === "left-behind" &&
-			b.subject === RELEASE_ZSH.subject &&
-			b.value === RELEASE_ZSH.value,
-	},
-];
+export const KNOWN_BREAKS: KnownBreak[] = [];
 
 export interface Tables {
 	causes: Cause[];
