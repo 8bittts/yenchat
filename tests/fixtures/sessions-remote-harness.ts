@@ -1,3 +1,4 @@
+import { setDefaultTimeout } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -12,6 +13,13 @@ import { join } from "node:path";
 // Shared driver for `yen sessions --host` tests against tests/fixtures/fake-ssh.sh.
 // Each harness owns a root directory; `next()` starts a fresh fake-ssh state
 // directory for one scenario.
+
+// A case may make several CLI calls, each allowed 15 seconds below, so every
+// file that imports the harness gets a limit above that. The import runs
+// before the file's own hooks register, so they take it too; a file may
+// still set its own.
+export const REMOTE_CASE_TIMEOUT_MS = 60_000;
+setDefaultTimeout(REMOTE_CASE_TIMEOUT_MS);
 
 export const repoRoot = join(import.meta.dir, "../..");
 export const yen = join(repoRoot, "yen-cli/bin/yen");
