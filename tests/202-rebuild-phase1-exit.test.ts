@@ -405,7 +405,11 @@ describe("baseline defects", () => {
 		const proofs = () => row().shown_by as P[];
 		const DOOMED =
 			"8: pane doomed, session 6A0013C4-98DD-4950-ACA3-31A44B400DA2, opened earlier, closed earlier, held by yen 3084 41u, used by none";
-		/** One shell run: what its count before the cycles kept, its cycle panes' open seconds, and how the quit after the cycles ended. */
+		/** The first look before the cycles: the terminals the app holds, and those of them no child of the app runs on. */
+		const HELD = "12.2|0,2,4,6,8,10|8";
+		const HELD_USED = "12.1|0,2,4,6,8,10|none";
+		const NONE_HELD = "12.2|0,2,4,6,10|none";
+		/** One shell run: its first look and settled count before the cycles, its cycle panes' open seconds, and how the quit after the cycles ended. */
 		const run = (
 			name: string,
 			app: "release" | "candidate",
@@ -413,11 +417,14 @@ describe("baseline defects", () => {
 			opened: number[],
 			end: string,
 			middle = "none",
+			first = before === "none" ? NONE_HELD : HELD,
 		): ShellRun => ({
 			name,
 			app,
 			seen: {
 				"au-cycles": {
+					"before.sockets": "5",
+					before_1: first,
 					"before.kept": before,
 					"middle.kept": middle,
 					...Object.fromEntries(
@@ -450,7 +457,7 @@ describe("baseline defects", () => {
 			expect(keptLatestPane(keeps)).toEqual({
 				problems: [],
 				shows:
-					"kept before the cycles: release 1 of 2, candidate 1 of 1; the quit after the cycles timed out in 2 of 2 runs that kept it and ended the app in 1 of 1 that kept nothing",
+					"held at the first look before the cycles: release 1 of 2, candidate 1 of 1; the quit after the cycles timed out in 2 of 2 runs that held it and ended the app in 1 of 1 that held none",
 			});
 		});
 
@@ -460,12 +467,12 @@ describe("baseline defects", () => {
 			expect(
 				swap(1, run("c-kept", "candidate", DOOMED, [53.4], "quit")),
 			).toEqual([
-				"c-kept: kept the pane, and the quit after the cycles ended by quit",
+				"c-kept: held the remote case's terminal at the first look, and the quit after the cycles ended by quit",
 			]);
 			expect(
 				swap(2, run("r-none", "release", "none", [2.6], "quit-timeout")),
 			).toEqual([
-				"r-none: kept nothing, and the quit after the cycles ended by quit-timeout",
+				"r-none: held no closed terminal at the first look, and the quit after the cycles ended by quit-timeout",
 			]);
 			expect(
 				swap(
@@ -475,7 +482,9 @@ describe("baseline defects", () => {
 			).toEqual([`r-kept: the count after ten cycles kept ${DOOMED}`]);
 			expect(
 				swap(1, run("c-kept", "candidate", "none", [2.5], "quit")),
-			).toEqual(["no shell run of the candidate kept the remote case's pane"]);
+			).toEqual([
+				"no shell run of the candidate held the remote case's terminal at the first look",
+			]);
 			const other = DOOMED.replace("pane doomed", "pane 20");
 			expect(
 				swap(1, run("c-kept", "candidate", other, [53.4], "quit-timeout")),
@@ -483,7 +492,60 @@ describe("baseline defects", () => {
 				`c-kept: the count before the cycles kept ${other}, not the remote case's pane alone or nothing`,
 			);
 			expect(keptLatestPane(keeps.slice(0, 2)).problems).toEqual([
-				"no shell run kept nothing, so no quit shows what a launch that kept no pane does",
+				"no shell run held no closed terminal at the first look, so no quit shows what such a launch does",
+			]);
+		});
+
+		test("the first look decides the quit, not the settled count", () => {
+			const swap = (i: number, r: ShellRun) =>
+				keptLatestPane(keeps.map((x, j) => (j === i ? r : x))).problems;
+			// Held at the first look and let go before the count settled: the quit still timed out.
+			const letGo = run(
+				"c-kept",
+				"candidate",
+				"none",
+				[53.4],
+				"quit-timeout",
+				"none",
+				HELD,
+			);
+			expect(swap(1, letGo)).toEqual([]);
+			// Held at the first look while a child of the app still ran on it, kept alone later.
+			const used = run(
+				"r-kept",
+				"release",
+				DOOMED,
+				[56.7],
+				"quit-timeout",
+				"none",
+				HELD_USED,
+			);
+			expect(swap(0, used)).toEqual([]);
+			// Held at the first look, let go, and the quit ended the app.
+			expect(
+				swap(
+					1,
+					run("c-kept", "candidate", "none", [53.4], "quit", "none", HELD),
+				),
+			).toEqual([
+				"c-kept: held the remote case's terminal at the first look, and the quit after the cycles ended by quit",
+			]);
+			// Not held at the first look, kept later, and the quit timed out.
+			expect(
+				swap(
+					2,
+					run(
+						"r-none",
+						"release",
+						DOOMED,
+						[2.6],
+						"quit-timeout",
+						"none",
+						NONE_HELD,
+					),
+				),
+			).toEqual([
+				"r-none: held no closed terminal at the first look, and the quit after the cycles ended by quit-timeout",
 			]);
 		});
 
