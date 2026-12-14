@@ -564,14 +564,19 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The case now stubs `pgrep`, it passes on both trees with a host `pgrep` that answers either way, no other matrix test reaches an unstubbed host-wide process lookup, and the next matrix run recorded no finding at a peak load of 7.69.
 
 - [ ] Find why two tests failed once on the candidate side of an offline-matrix run.
-  "IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites" (`tests/100`) and "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds" (`tests/177`) each failed once, under a 120 second limit, and passed alone, in a rerun of the same 66 files and in every later matrix run.
+  "IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites" (`tests/100`) and "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds" (`tests/177`) each failed once, and passed alone, in a rerun of the same 66 files and in every later matrix run.
+  The `tests/100` case runs under a 120 second limit; the `tests/177` case ran under Bun's 5 second default, because no limit reached it, and takes 3.1 seconds on an idle host.
   The failure text was lost, because the run wrote one report for all sides; each side now keeps its own report.
+  `tests/fixtures/sessions-remote-harness.ts` now sets a 60 second default for every file that imports it, above its own 15 second limit per CLI call (`tests/170-cli-test-limits.test.ts`).
+  A first stress batch of 50 copies each at a 1 minute load of 77 to 104 failed 21 copies of `tests/100`, where the search suite took 5124 to 5176 ms against the case's 5000 ms limit, and 7 copies of `tests/177`, whose workers were killed by SIGKILL in the signal cases.
   Exit: a failing run names the cause and it is fixed, or 500 parallel copies under load pass.
 
 - [ ] Find why `yen ide lsp trust` returned no output once in a parallel run.
   `tests/267-ide-server-contracts.test.ts` failed once in the offline matrix: the spawn in its setup gave no output and no error text, and it did not recur in 104 later copies.
   The fixture now reports the exit status, the signal and the spawn error (`tests/275-live-fixture-failure-text.test.ts`), so a repeat names its cause.
   The other failure of that test, the fixed 8 second limit for a server's answer to `initialize`, is closed: `YEN_IDE_LSP_INIT_TIMEOUT` sets the limit, the default stays 8, and the test sets 100. [Commands](12-commands.md)
+  Its hooks are not the cause: `createIdeTemp()` sets a 30 second default above them, and a hook takes the default in force when it registers (`tests/170-cli-test-limits.test.ts`).
+  The same stress batch failed 38 of 50 copies in "fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT": the case removes the hold after 3 seconds, so a start that has not reached its 1 second wait by then gets its answer and exits 0.
   Exit: the cause is named from a failing run and fixed, or 500 parallel copies under load pass.
 
 ### Shell integration
