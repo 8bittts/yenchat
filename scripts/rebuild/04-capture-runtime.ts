@@ -157,6 +157,7 @@ import {
 	changesWebState,
 	copyAcknowledgedRefusal,
 	isYenExecutable,
+	readCliLib,
 	shellWebGatePasses,
 	staticWebTarget,
 	untargetedRefusal,
@@ -1818,6 +1819,7 @@ function refuseUntargetedCopy(app: string): void {
 	const target = staticWebTarget(
 		cli,
 		realpathSync(join(app, "Contents/Resources")),
+		readCliLib(join(app, "Contents/Resources")),
 	);
 	const others = run("ps", ["-A", "-o", "comm="])
 		.stdout.split("\n")

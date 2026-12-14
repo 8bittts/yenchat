@@ -20,7 +20,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { staticWebTarget } from "../scripts/rebuild/lib/web-target";
+import { readCliLib, staticWebTarget } from "../scripts/rebuild/lib/web-target";
 import { CliBundle } from "./fixtures/cli-bundle";
 
 // `yen web` names the app copy it runs from and the pane it runs in
@@ -34,6 +34,7 @@ setDefaultTimeout(60_000);
 const root = join(import.meta.dir, "..");
 const JXA_POST = join(import.meta.dir, "fixtures/jxa-post.ts");
 const CLI = readFileSync(join(root, "yen-cli/commands/core/web"), "utf8");
+const LIB = readCliLib(join(root, "yen-cli"));
 const SURFACE = "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
 
 /** A bundle folder with an Info.plist that declares `executable`, and that executable. */
@@ -69,7 +70,7 @@ describe("the static target resolver on the checkout's CLI", () => {
 			["Terminal Copy.app", "other"],
 		] as const) {
 			const resources = bundle(dir, name, exe);
-			expect([name, staticWebTarget(CLI, resources)]).toEqual([
+			expect([name, staticWebTarget(CLI, resources, LIB)]).toEqual([
 				name,
 				join(dir, name, "Contents/MacOS", exe),
 			]);
@@ -77,10 +78,10 @@ describe("the static target resolver on the checkout's CLI", () => {
 	});
 
 	test("a bundle with no Info.plist, or one whose executable is missing, names nothing", () => {
-		expect(staticWebTarget(CLI, bundle(dir, "Bare.app", null))).toBe("");
+		expect(staticWebTarget(CLI, bundle(dir, "Bare.app", null), LIB)).toBe("");
 		const resources = bundle(dir, "Gone.app", "yen");
 		rmSync(join(dir, "Gone.app/Contents/MacOS/yen"));
-		expect(staticWebTarget(CLI, resources)).toBe("");
+		expect(staticWebTarget(CLI, resources, LIB)).toBe("");
 	});
 });
 
@@ -102,11 +103,11 @@ describe("the development checkout keeps its target", () => {
 
 	test("it targets the zig-out build when one exists, and names nothing otherwise", () => {
 		const resources = join(dir, "yen-cli");
-		expect(staticWebTarget(CLI, resources)).toBe("");
+		expect(staticWebTarget(CLI, resources, LIB)).toBe("");
 		const exe = executable(
 			join(dir, "yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"),
 		);
-		expect(staticWebTarget(CLI, resources)).toBe(exe);
+		expect(staticWebTarget(CLI, resources, LIB)).toBe(exe);
 	});
 });
 
@@ -187,9 +188,12 @@ describe("yen web from a renamed copy", () => {
 		expect(missed).toBe("");
 	});
 
-	/** The processes `ps -axo comm=` lists. */
+	/** The processes `ps -xo pid=,comm=` lists. */
 	const running = (...paths: string[]) =>
-		app.onPath("ps", `printf '%s\\n' ${paths.map((p) => `'${p}'`).join(" ")}`);
+		app.onPath(
+			"ps",
+			`printf '1 %s\\n' ${paths.map((p) => `'${p}'`).join(" ")}`,
+		);
 	const userInfo = () =>
 		existsSync(posted)
 			? (JSON.parse(readFileSync(posted, "utf8")) as Record<string, string>)
@@ -325,7 +329,7 @@ describe("yen web from a bundle that cannot name its executable", () => {
 		app = new CliBundle(undefined, "YEN.app");
 		app.onPath("osascript", "exit 0");
 		app.onPath("pgrep", "exit 0");
-		app.onPath("ps", "printf '%s\\n' /Users/dev/YEN.app/Contents/MacOS/yen");
+		app.onPath("ps", "printf '1 %s\\n' /Users/dev/YEN.app/Contents/MacOS/yen");
 	});
 	afterEach(() => app.remove());
 

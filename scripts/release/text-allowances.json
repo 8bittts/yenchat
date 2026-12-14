@@ -16,7 +16,7 @@
 			"holds": [{ "text": "-name ghostty -o", "count": 1 }]
 		},
 		{
-			"path": "Contents/Resources/commands/core/web",
+			"path": "Contents/Resources/lib/common.sh",
 			"reason": "The path of a local build in a YEN checkout.",
 			"holds": [
 				{

@@ -48,7 +48,7 @@ describe("the notification names", () => {
 		// inside a bundle `yen web` posts only with a target.
 		app.infoPlist({ CFBundleExecutable: "yen" });
 		const exe = app.script(join(app.contents, "MacOS/yen"), "exit 0");
-		app.onPath("ps", `printf '%s\\n' '${exe}'`);
+		app.onPath("ps", `printf '1 %s\\n' '${exe}'`);
 		app.onPath("osascript", "exit 1");
 		expect(posted(["web", "reload"], {})).toEqual([inApp("webCommand")]);
 		const surface = { YEN_SURFACE_ID: "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C" };

@@ -3,7 +3,7 @@
 		"absence-required": 37,
 		"fails": 133,
 		"not-a-gate": 25,
-		"passes-guarded": 197,
+		"passes-guarded": 198,
 		"records": 4,
 		"skips": 1,
 		"unverified": 49
@@ -11,7 +11,7 @@
 	"by_negative_basis": {
 		"cited": 7,
 		"executed": 118,
-		"name-match": 42,
+		"name-match": 43,
 		"reason": 5
 	},
 	"by_target": {
@@ -19,18 +19,18 @@
 		"overlay-source": 62,
 		"product": 107,
 		"project": 130,
-		"vendor": 28
+		"vendor": 29
 	},
 	"evidence": "executed",
 	"findings": 0,
-	"gtp_rows": 390,
-	"gtp_rows_listed": 381,
+	"gtp_rows": 391,
+	"gtp_rows_listed": 382,
 	"moving_gates": 130,
 	"needs_negative_test": 0,
 	"proven": 238,
 	"proven_passes_or_skips": 167,
-	"rows": 446,
-	"set_sha256": "73cea35ac48ea607ba4d185e7f001bf0680f1c7b003377126580555261fe6fc9",
-	"unproven_passes_or_skips": 93,
-	"with_negative_test": 167
+	"rows": 447,
+	"set_sha256": "c2606d2ae617799b84b78865e5545aab0eec866f92f6364a7f7cfa613f1ac9e7",
+	"unproven_passes_or_skips": 94,
+	"with_negative_test": 168
 }

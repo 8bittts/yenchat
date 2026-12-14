@@ -3,7 +3,7 @@
 		"absence-required": 37,
 		"fails": 105,
 		"fails-unless-opt-out": 24,
-		"guarded": 185,
+		"guarded": 186,
 		"not-a-gate": 25,
 		"not-tree": 9,
 		"records": 4,
@@ -11,6 +11,6 @@
 	},
 	"files": 75,
 	"rules": 154,
-	"set_digest": "4c7b051bab2780741c54c74d06afc77b6566170593b56e96ff4f13a17e602a3f",
-	"sites": 390
+	"set_digest": "279fa98de2d445a0386a42b372a63a3c855dd062f3295203b656cf86369a824c",
+	"sites": 391
 }

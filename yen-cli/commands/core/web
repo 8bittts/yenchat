@@ -23,25 +23,15 @@ EOF
 }
 
 # With a target, only that executable counts: a process of another YEN copy
-# would not act on a command meant for this one. `ps -o comm` holds the path a
-# process was started by, which can pass through a symlink, so each process
-# with the target's file name is compared by its physical path, and so is the
-# target. Without a target (a development checkout with no build) any YEN
-# process counts.
+# would not act on a command meant for this one (yen_executable_pids compares
+# physical paths). Without a target (a development checkout with no build)
+# any YEN process counts.
 is_yen_running() {
     local target="$1"
-    local want=""
-    local line=""
-    local found=""
 
     if [[ -n "${target}" ]]; then
-        want=$(canonical_executable_path "${target}") || return 1
-        while IFS= read -r line; do
-            [[ "${line##*/}" == "${want##*/}" ]] || continue
-            found=$(canonical_executable_path "${line}") || continue
-            [[ "${found}" == "${want}" ]] && return 0
-        done < <(ps -axo comm= 2>/dev/null)
-        return 1
+        [[ -n "$(yen_executable_pids "${target}")" ]]
+        return
     fi
     pgrep -x YEN >/dev/null 2>&1 && return 0
     pgrep -x yenverify >/dev/null 2>&1 && return 0
@@ -55,40 +45,9 @@ trim_whitespace() {
     printf "%s" "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
-canonical_executable_path() {
-    local path="$1"
-    local dir
-    local base
-
-    [[ -x "${path}" ]] || return 1
-    dir=$(cd "$(dirname "${path}")" 2>/dev/null && pwd -P) || return 1
-    base=$(basename "${path}")
-    printf "%s/%s\n" "${dir}" "${base}"
-}
-
-resource_root() {
-    local root=""
-    local command_dir=""
-
-    if [[ -n "${YEN_RESOURCES:-}" ]]; then
-        root="${YEN_RESOURCES}"
-    elif [[ -n "${YEN_LIB:-}" ]]; then
-        root="${YEN_LIB%/lib}"
-    else
-        command_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || return 1
-        root=$(cd "${command_dir}/../.." 2>/dev/null && pwd -P) || return 1
-    fi
-
-    cd "${root}" 2>/dev/null && pwd -P
-}
-
+# The override, then the app this CLI belongs to (yen_own_executable_path).
 resolve_target_executable_path() {
     local explicit=""
-    local root=""
-    local app_path=""
-    local candidate=""
-    local repo_root=""
-    local executable=""
 
     if [[ "${YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH:-}" == "1" ]]; then
         explicit=$(trim_whitespace "${YEN_WEB_TARGET_EXECUTABLE_PATH:-}")
@@ -99,28 +58,7 @@ resolve_target_executable_path() {
         fi
     fi
 
-    # The bundle this CLI runs from names its own executable, whatever the
-    # bundle is called, so a renamed or duplicated install targets itself.
-    # Status 2: the CLI is inside a bundle that cannot name its executable.
-    root=$(resource_root) || return 1
-    case "${root}" in
-        *.app/Contents/Resources)
-            app_path="${root%/Contents/Resources}"
-            executable=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "${app_path}/Contents/Info.plist" 2>/dev/null) || return 2
-            [[ -n "${executable}" && "${executable}" != */* ]] || return 2
-            candidate="${app_path}/Contents/MacOS/${executable}"
-            canonical_executable_path "${candidate}" && return 0
-            return 2
-            ;;
-    esac
-
-    if [[ "$(basename "${root}")" == "yen-cli" ]]; then
-        repo_root=$(cd "${root}/.." 2>/dev/null && pwd -P) || return 1
-        candidate="${repo_root}/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"
-        canonical_executable_path "${candidate}" && return 0
-    fi
-
-    return 1
+    yen_own_executable_path
 }
 
 # The target to post, in WEB_TARGET_EXECUTABLE_PATH. Inside a bundle the CLI

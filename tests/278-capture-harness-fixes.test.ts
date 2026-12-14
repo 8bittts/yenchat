@@ -47,6 +47,7 @@ import {
 	copyAcknowledgedRefusal,
 	extractShellFunctions,
 	isYenExecutable,
+	readCliLib,
 	shellWebGatePasses,
 	staticWebTarget,
 	untargetedRefusal,
@@ -1088,6 +1089,7 @@ describe("a copy whose CLI would post without a target is refused before launch"
 		join(import.meta.dir, "../yen-cli/commands/core/web"),
 		"utf8",
 	);
+	const LIB = readCliLib(join(import.meta.dir, "../yen-cli"));
 
 	function fakeCopy(): { dir: string; resources: string; exe: string } {
 		const dir = mkdtempSync(join(tmpdir(), "t278-"));
@@ -1118,21 +1120,20 @@ describe("a copy whose CLI would post without a target is refused before launch"
 	test("the candidate's CLI names the verify copy", () => {
 		const c = fakeCopy();
 		try {
-			expect(staticWebTarget(CLI, c.resources)).toBe(realpathSync(c.exe));
+			expect(staticWebTarget(CLI, c.resources, LIB)).toBe(realpathSync(c.exe));
 		} finally {
 			rmSync(c.dir, { recursive: true, force: true });
 		}
 	});
 
 	test("the reference CLI, which knows no verify copy, names nothing", () => {
-		const reference = gitShow(
-			appCommit(join(import.meta.dir, "..")),
-			"yen-cli/commands/core/web",
-		);
+		const commit = appCommit(join(import.meta.dir, ".."));
+		const reference = gitShow(commit, "yen-cli/commands/core/web");
+		const referenceLib = gitShow(commit, "yen-cli/lib/common.sh");
 		expect(reference).toContain("*/YEN.app/Contents/Resources)");
 		const c = fakeCopy();
 		try {
-			expect(staticWebTarget(reference, c.resources)).toBe("");
+			expect(staticWebTarget(reference, c.resources, referenceLib)).toBe("");
 		} finally {
 			rmSync(c.dir, { recursive: true, force: true });
 		}

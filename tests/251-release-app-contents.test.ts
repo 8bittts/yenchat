@@ -75,7 +75,9 @@ function textApp(): string {
 	const app = join(tempDir(), "YEN.app");
 	addOwnExecutables(app);
 	put(join(app, RES, "locale/de/LC_MESSAGES/com.yenchat.yen.mo"), "YEN");
-	put(join(app, RES, "lib/common.sh"), "#!/bin/bash\n# YEN\n");
+	// A library that no allowance names: an allowance holds its texts in
+	// the real lib/common.sh, which this stand-in would not.
+	put(join(app, RES, "lib/init.sh"), "#!/bin/bash\n# YEN\n");
 	return app;
 }
 
@@ -130,7 +132,7 @@ describe.skipIf(process.platform !== "darwin")("the text scan", () => {
 	});
 
 	test.each([
-		["a shell library", "lib/common.sh", `x\n# ${NAME}\n`],
+		["a shell library", "lib/init.sh", `x\n# ${NAME}\n`],
 		["a file with no extension", "extra", `x\n# ${NAME}\n`],
 		["a hidden file", "a/.hidden", `x\n# ${NAME}\n`],
 		["a file with binary data", "a.dat", `\x01\x02\n# ${NAME}\n`],

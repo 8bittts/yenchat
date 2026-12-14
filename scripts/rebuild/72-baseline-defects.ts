@@ -61,7 +61,7 @@ import { gitShow, REPO_ROOT } from "./lib/host";
 import { iconRecordProblems } from "./lib/icon-record-rule";
 import { keptLatestPaneProblems } from "./lib/kept-latest-pane";
 import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
-import { staticWebTarget } from "./lib/web-target";
+import { readCliLib, staticWebTarget } from "./lib/web-target";
 
 export const BDF_ROWS = "rebuild/rows/baseline-defects.jsonl";
 export const BDF_RECORD = "rebuild/exit/baseline-defects.json";
@@ -1699,7 +1699,7 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: "yen-cli/commands/core/web",
-				line: 192,
+				line: 130,
 				text: "userInfo.surface_id = surfaceId;",
 			},
 			{
@@ -1755,15 +1755,15 @@ export const DEFECTS: Row[] = [
 			{
 				kind: "line",
 				root: "checkout",
-				path: "yen-cli/commands/core/web",
-				line: 38,
-				text: 'want=$(canonical_executable_path "${target}") || return 1',
+				path: "yen-cli/lib/common.sh",
+				line: 153,
+				text: '[[ "${found}" == "${want}" ]] || continue',
 			},
 			{
 				kind: "line",
 				root: "checkout",
 				path: "yen-cli/commands/core/web",
-				line: 133,
+				line: 71,
 				text: "this app bundle cannot name its own executable",
 			},
 			{
@@ -1994,6 +1994,7 @@ function checkResolver(
 		const got = staticWebTarget(
 			readFileSync(path, "utf8"),
 			join(dir, proof.bundle, "Contents/Resources"),
+			readCliLib(join(proof.root === "app" ? ctx.replay : ctx.root, "yen-cli")),
 		);
 		const named = got === "" ? "nothing" : got.replace(`${dir}/`, "");
 		const want = proof.target === "own" ? own : "nothing";

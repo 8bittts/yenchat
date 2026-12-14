@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -124,6 +125,16 @@ exit 99
 	}
 }
 
+/** A fixture lib whose init.sh loads the CLI's own common.sh, as the app's does. */
+function fixtureLib(lib: string): void {
+	mkdirSync(lib, { recursive: true });
+	copyFileSync(join(repoRoot, "yen-cli/lib/common.sh"), join(lib, "common.sh"));
+	writeFileSync(
+		join(lib, "init.sh"),
+		'#!/bin/bash\nsource "${YEN_LIB}/common.sh"\n',
+	);
+}
+
 function withFakeRunningYen(
 	run: (ctx: { env: NodeJS.ProcessEnv; logFile: string; root: string }) => void,
 ) {
@@ -142,12 +153,15 @@ exit 0
 	chmodSync(join(binDir, "pgrep"), 0o755);
 
 	// A targeted command counts only its target's process: every executable in
-	// a fixture bundle runs, and so does each path in running.txt.
+	// a fixture bundle runs, and so does each path in running.txt; ps lists
+	// each as a pid and its path.
 	writeFileSync(
 		join(binDir, "ps"),
 		`#!/bin/bash
+{
 /usr/bin/find "${root}" -path '*/Contents/MacOS/*' -type f -exec /bin/realpath {} \\;
 [ -f "${root}/running.txt" ] && /bin/cat "${root}/running.txt"
+} | /usr/bin/sed 's/^/1 /'
 exit 0
 `,
 		"utf8",
@@ -205,7 +219,7 @@ describe("CLI alias parity guards", () => {
 
 		expect(source).toContain("com.yenchat.yen.webCommand");
 		expect(source).toContain("resolve_target_executable_path");
-		expect(source).toContain("resource_root");
+		expect(source).toContain("yen_own_executable_path");
 		expect(source).toContain("acknowledged_executable_path");
 		expect(source).toContain(
 			'var schemaVersion = targetExecutablePath.length > 0 ? "2" : "1"',
@@ -258,7 +272,7 @@ describe("CLI alias parity guards", () => {
 			mkdirSync(join(root, "YEN.app", "Contents", "MacOS"), {
 				recursive: true,
 			});
-			writeFileSync(join(appResources, "lib", "init.sh"), "#!/bin/bash\n");
+			fixtureLib(join(appResources, "lib"));
 			writeFileSync(
 				join(root, "YEN.app", "Contents", "Info.plist"),
 				'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>\n',
@@ -300,7 +314,7 @@ describe("CLI alias parity guards", () => {
 			);
 			mkdirSync(join(devResources, "lib"), { recursive: true });
 			mkdirSync(join(devExecutable, ".."), { recursive: true });
-			writeFileSync(join(devResources, "lib", "init.sh"), "#!/bin/bash\n");
+			fixtureLib(join(devResources, "lib"));
 			writeFileSync(devExecutable, "#!/bin/bash\n");
 			chmodSync(devExecutable, 0o755);
 
@@ -327,7 +341,7 @@ describe("CLI alias parity guards", () => {
 		withFakeRunningYen(({ env, logFile, root }) => {
 			const devResources = join(root, "workspace", "yen-cli");
 			mkdirSync(join(devResources, "lib"), { recursive: true });
-			writeFileSync(join(devResources, "lib", "init.sh"), "#!/bin/bash\n");
+			fixtureLib(join(devResources, "lib"));
 
 			const fallbackRes = spawnSync(webCommandPath, ["status"], {
 				cwd: repoRoot,
@@ -353,7 +367,7 @@ describe("CLI alias parity guards", () => {
 			chmodSync(named, 0o755);
 			const explicitTarget = realpathSync(named);
 			mkdirSync(join(devResources, "lib"), { recursive: true });
-			writeFileSync(join(devResources, "lib", "init.sh"), "#!/bin/bash\n");
+			fixtureLib(join(devResources, "lib"));
 			writeFileSync(join(root, "running.txt"), `${named}\n`);
 
 			const overrideRes = spawnSync(webCommandPath, ["status"], {

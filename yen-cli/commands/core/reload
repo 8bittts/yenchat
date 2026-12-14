@@ -4,8 +4,7 @@
 
 source "${YEN_LIB}/init.sh"
 
-# Simple approach: find YEN process and send SIGUSR2
-# The terminal's signal handler will reload the config
+# The terminal's SIGUSR2 handler reloads the config.
 
 # First: check TERM_PROGRAM environment variable (set by YEN in Exec.zig)
 # This is the definitive way to know if we're inside YEN Terminal
@@ -15,34 +14,33 @@ if [[ "$TERM_PROGRAM" != "yen" ]]; then
     exit 1
 fi
 
-# We're inside YEN — now find the terminal process PID for signaling
-YEN_PID=""
-
-# Walk up our process tree to find the YEN terminal process
-pid=$$
-while [[ $pid -gt 1 ]]; do
-    cmd=$(ps -p "$pid" -o args= 2>/dev/null)
-    if [[ "$cmd" == *"YEN.app/Contents/MacOS/yen"* ]]; then
-        YEN_PID=$pid
-        break
-    fi
-    pid=$(ps -p "$pid" -o ppid= 2>/dev/null | tr -d ' ')
-    [[ -z "$pid" ]] && break
-done
-
-# Fallback: match full path to avoid signaling unrelated "yen" processes
-if [[ -z "$YEN_PID" ]]; then
-    YEN_PID=$(pgrep -f "YEN.app/Contents/MacOS/yen" 2>/dev/null | head -1)
+# Signal the app of this CLI's own bundle only: every running process whose
+# executable is the one the bundle names. A renamed copy, or a persistent pane
+# outside the app's process tree, never reaches another YEN.
+status=0
+target=$(yen_own_executable_path) || status=$?
+if [[ ${status} -eq 2 ]]; then
+    yen_error "yen reload: this app bundle cannot name its own executable (CFBundleExecutable in Contents/Info.plist), so no signal was sent"
+    exit 1
+fi
+if [[ ${status} -ne 0 ]]; then
+    yen_error "yen reload: this CLI is not inside an app bundle and has no development build to name, so no signal was sent"
+    exit 1
 fi
 
-if [[ -z "$YEN_PID" ]]; then
+pids=$(yen_executable_pids "${target}")
+if [[ -z "${pids}" ]]; then
     yen_error "Could not find YEN process to signal"
     yen_info "Try restarting YEN Terminal"
     exit 1
 fi
 
 # Send the reload signal
-if kill -USR2 "$YEN_PID" 2>/dev/null; then
+failed=0
+for pid in ${pids}; do
+    kill -USR2 "${pid}" 2>/dev/null || failed=1
+done
+if [[ ${failed} -eq 0 ]]; then
     yen_info "Configuration reloaded"
 else
     yen_error "Failed to reload configuration"

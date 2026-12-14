@@ -3,6 +3,8 @@
 // command with no target, and every running YEN acts on that (1.313 knows
 // no YENVerify.app), so such a copy is refused while another YEN runs.
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const RESOLVER_FUNCTIONS = [
 	"trim_whitespace",
@@ -28,12 +30,27 @@ export function extractShellFunctions(
 		.join("\n");
 }
 
+/** The CLI library, beside `commands/`, that holds the shared resolver functions. */
+export const CLI_LIB = "lib/common.sh";
+
+/** The text of `CLI_LIB` under a CLI root (`yen-cli` or `Contents/Resources`); "" when absent. */
+export function readCliLib(cliRoot: string): string {
+	const path = join(cliRoot, CLI_LIB);
+	return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
 /**
  * The target the CLI would post from a copy whose resources are `resourcesDir`,
- * with no override in the environment; "" when it names none.
+ * with no override in the environment; "" when it names none. `libText` is
+ * the CLI's `CLI_LIB`, where the current CLI keeps the functions it shares
+ * with `yen reload`; an older CLI keeps them all in the web command.
  */
-export function staticWebTarget(cliText: string, resourcesDir: string): string {
-	const script = `${extractShellFunctions(cliText, RESOLVER_FUNCTIONS)}\nresolve_target_executable_path`;
+export function staticWebTarget(
+	cliText: string,
+	resourcesDir: string,
+	libText = "",
+): string {
+	const script = `${libText}\n${extractShellFunctions(`${libText}\n${cliText}`, RESOLVER_FUNCTIONS)}\nresolve_target_executable_path`;
 	const result = spawnSync(
 		"/bin/bash",
 		["--noprofile", "--norc", "-c", script],
