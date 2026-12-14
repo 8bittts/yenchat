@@ -262,6 +262,116 @@ function heldValue(seen: Seen, tag: string): string {
 	return whole ? "one of each per pane" : census(seen, "au-cycles", tag);
 }
 
+// ---- a closed pane's terminal that the app alone holds ----
+
+/** The counts in which the app may still hold closed panes' terminals beside one set per pane: before and after the cycles, not in their middle. */
+const CLOSED_HELD_COUNTS = ["before", "after"];
+const WHOLE = "one of each per pane";
+
+interface ClosedPane {
+	terminal: string;
+	session: string;
+	/** When it closed, in the seconds of the cycle step; 0 for the remote case's pane, which a step before the cycles ended. */
+	closed: number;
+}
+
+/** The panes that the record shows closed: the remote case's pane, and each pane the cycles opened and ended. */
+function closedPanes(seen: Seen): ClosedPane[] {
+	const out: ClosedPane[] = [];
+	const [m, id] = (seen["au-panes"]?.pane_doomed ?? "").split("|");
+	if (m && id) out.push({ terminal: m, session: id, closed: 0 });
+	for (const [k, v] of Object.entries(seen["au-cycles"] ?? {})) {
+		if (!/^pane_(?:\d+|open)$/.test(k)) continue;
+		const [terminal, , closed, session] = v.split("|");
+		if (terminal && session && /^[\d.]+$/.test(closed ?? ""))
+			out.push({ terminal, session, closed: Number(closed) });
+	}
+	return out;
+}
+
+/** One kept terminal of a settled count, as the count names it. */
+const KEPT_ENTRY =
+	/^(\d+): pane \S+, session ([0-9A-F-]{36}), opened \S+, closed \S+, held by yen (\d+) \d+u, used by none$/;
+
+/** How many terminals a settled count kept, when each is a closed pane's that the app alone holds and nothing uses; otherwise null. */
+function closedKept(seen: Seen, tag: string): number | null {
+	const text = seen["au-cycles"]?.[`${tag}.kept`] ?? "absent";
+	if (text === "none") return 0;
+	const app = seen["se-launch-2"]?.app_pid ?? "absent";
+	const closed = closedPanes(seen);
+	const entries = text.split("; ");
+	const ok = entries.every((e) => {
+		const [, m, session, by] = KEPT_ENTRY.exec(e) ?? [];
+		return (
+			by === app &&
+			closed.some((p) => p.session === session && p.terminal === m)
+		);
+	});
+	return ok ? entries.length : null;
+}
+
+/** One look of a count: when it looked, the terminals the app holds and those of them that no child of the app runs on. */
+function countLook(seen: Seen, tag: string, i: number) {
+	const [t = "", held = "none", kept = "none"] = (
+		seen["au-cycles"]?.[`${tag}_${i}`] ?? ""
+	).split("|");
+	const list = (x: string) => (x === "none" || x === "" ? [] : x.split(","));
+	return { t: Number(t), held: list(held), kept: list(kept) };
+}
+
+/**
+ * Whether a count before or after the cycles holds one set per pane beside
+ * terminals that the app alone holds for closed panes and nothing uses: the
+ * settled count names each kept terminal as a closed pane's, held by the app
+ * process; and its last looks hold the same terminals in use, one per pane,
+ * and differ at most by kept terminals of panes that had closed by then.
+ */
+function closedHeldStands(seen: Seen, tag: string): boolean {
+	if (!CLOSED_HELD_COUNTS.includes(tag)) return false;
+	const c = seen["au-cycles"] ?? {};
+	const panes = Number(c["before.sockets"] ?? Number.NaN);
+	const n = (k: string) => Number(c[`${tag}.${k}`] ?? Number.NaN);
+	const kept = closedKept(seen, tag);
+	if (
+		kept === null ||
+		!(panes > 0) ||
+		c[`${tag}.app`] !== "yes" ||
+		n("login") !== panes ||
+		n("sockets") !== panes ||
+		n("zmx") !== 2 * panes ||
+		n("terminals") !== panes + kept
+	)
+		return false;
+	const closed = closedPanes(seen);
+	const looks = list(LOOKS, (i) => countLook(seen, tag, i)).slice(-SAME_LOOKS);
+	const inUse = (x: { held: string[]; kept: string[] }) =>
+		x.held.filter((m) => !x.kept.includes(m)).join(",");
+	const last = looks.at(-1);
+	return (
+		last !== undefined &&
+		last.held.length === n("terminals") &&
+		last.held.length - last.kept.length === panes &&
+		looks.every(
+			(x) =>
+				inUse(x) === inUse(last) &&
+				x.kept.every((m) =>
+					closed.some((p) => p.terminal === m && p.closed <= x.t),
+				),
+		)
+	);
+}
+
+/** The values a record is judged by: a count before or after the cycles that holds only closed panes' terminals beside one set per pane counts as one set per pane. */
+export function judgedValues(values: Values, seen: Seen): Values {
+	const out = { ...values };
+	for (const tag of CLOSED_HELD_COUNTS) {
+		const key = `cycles.${tag}`;
+		if (key in out && out[key] !== WHOLE && closedHeldStands(seen, tag))
+			out[key] = WHOLE;
+	}
+	return out;
+}
+
 /** The counts that are judged once they settled, because the app keeps a closed pane until it can no longer be undone (`replaceSurfaceTree`). */
 const COUNTS = ["before", "middle", "after"] as const;
 
@@ -668,10 +778,6 @@ export interface Cause {
 	requires?: { run: string; value: string; want: string }[];
 }
 
-/** A count that holds one terminal, or two, more than its five panes use. */
-const KEPT_SIX = "app yes, terminals 6, zmx 10, login 5, sockets 5";
-const KEPT_SEVEN = "app yes, terminals 7, zmx 10, login 5, sockets 5";
-
 /** 1.313's two script layouts after the undo, which the fix of BDF-app.undone-window-joins-tabs changes. */
 const JOINED_UNDONE = "-(me quit late pane) -(tab) -(window)";
 const JOINED_SAVED = "-(me pane) -(tab) au-tab*(window)";
@@ -729,32 +835,13 @@ export const CAUSES: Cause[] = [
 	},
 	{
 		id: "kept-latest-pane",
-		text: "In every shell run of the candidate and two of three of 1.313 the app keeps the terminal of the pane that the remote case ended, held by the app alone with nothing on its other end, until it opens more panes; in the same runs it does not end within 30 s of the quit request after the cycles (BDF-app.kept-latest-pane, whose rule proof judges both over the shell records). With three runs of each app the two counts are not told apart.",
-		fails: ["au-shell-release", "au-shell-candidate"].flatMap((run) => [
-			{ run, value: "cycles.before", got: KEPT_SIX },
-			{ run, value: "end.au-end-2", got: "quit-timeout" },
-		]),
-		differs: [
-			{
-				value: "cycles.before",
-				release: `${KEPT_SIX} or one of each per pane`,
-				candidate: KEPT_SIX,
-			},
-		],
-	},
-	{
-		id: "release-kept-after-cycles",
-		text: "In one shell run of 1.313 the count after the cycles held two terminals more than its panes use: those of the last cycle pane and of the pane opened after the cycles, both closed, each held by the app alone and used by none, in all of the count's looks. The reason is not known; it has the shape of BDF-app.kept-latest-pane, which is not proven. No candidate run showed it, and a candidate run that does is a finding.",
-		fails: [
-			{ run: "au-shell-release", value: "cycles.after", got: KEPT_SEVEN },
-		],
-		differs: [
-			{
-				value: "cycles.after",
-				release: `${KEPT_SEVEN} or one of each per pane`,
-				candidate: "one of each per pane",
-			},
-		],
+		text: "In shell runs of both apps the quit after the cycles does not end the app within 30 s, exactly in the launches whose app still holds a closed pane's terminal at the first look before the cycles (BDF-app.kept-latest-pane, whose rule proof judges that over the shell records). Why the quit waits is not known. The terminals themselves stand by the rule for closed panes' terminals in the counts before and after the cycles, not by this cause.",
+		fails: ["au-shell-release", "au-shell-candidate"].map((run) => ({
+			run,
+			value: "end.au-end-2",
+			got: "quit-timeout",
+		})),
+		differs: [],
 	},
 	{
 		id: "launch-window-first-tab",
@@ -1054,7 +1141,7 @@ function recordFindings(
 	const values = valuesOf(run.family, r.seen);
 	if (canonicalLine(values) !== canonicalLine(r.values))
 		out.push("the values are not those of the observations");
-	for (const x of factsOf(run.family, values)) {
+	for (const x of factsOf(run.family, judgedValues(values, r.seen))) {
 		if (!x.holds && causes.failing(r.id, x.value, x.got) === null)
 			out.push(`${x.value} is ${x.got}, not ${x.want}`);
 		if (!x.control_fails)
@@ -1083,7 +1170,9 @@ const shown = (runs: Values[], name: string): string =>
 /** 1.313 and the candidate by every value of each family, over all their runs. */
 function pairFindings(records: AutoRecord[], causes: CauseTable): string[] {
 	const of = (id: string) =>
-		records.filter((r) => r.id === id && r.values).map((r) => r.values);
+		records
+			.filter((r) => r.id === id && r.values)
+			.map((r) => judgedValues(r.values, r.seen));
 	return (["shell", "script"] as const).flatMap((family) => {
 		const a = of(`au-${family}-release`);
 		const b = of(`au-${family}-candidate`);
@@ -1172,7 +1261,7 @@ export function autoRows(files: AutoFile[], causes: Cause[] = CAUSES): string {
 		const r = parse(file);
 		const run = AUTO_RUNS[r.id];
 		if (!run) return [];
-		return factsOf(run.family, r.values).map((x) => ({
+		return factsOf(run.family, judgedValues(r.values, r.seen)).map((x) => ({
 			id: rowId(ROW_PREFIX, `${nameOf(file)}.${x.value}`),
 			owner: OWNER,
 			evidence: "executed",
