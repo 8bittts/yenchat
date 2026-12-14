@@ -14,7 +14,7 @@
 //   bun scripts/rebuild/13-guest-automation.ts --run <name> --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> [--tar <signed copy>] [--baseline yen-ref-base] [--repeat <n>]
 //     A shell run writes `<name>-<n>.json` for its repeat n (1 to 3, default 1).
-//     The `au-holders`, `au-restarts`, `au-rearm` and `au-layout` runs take the same arguments and write only to the scratch dir.
+//     The `au-holders`, `au-restarts`, `au-rearm`, `au-layout` and `au-quit-wait` runs take the same arguments and write only to the scratch dir.
 //   bun scripts/rebuild/13-guest-automation.ts           # write the values and rows
 //   bun scripts/rebuild/13-guest-automation.ts --check   # judge the committed records offline
 
@@ -73,6 +73,13 @@ import {
 } from "./lib/guest-holders";
 import { graphsOf, holdings, windowsSeen } from "./lib/guest-holders-read";
 import { LAYOUT_RUNS, LAYOUT_STEPS, layoutDigest } from "./lib/guest-layout";
+import {
+	QUIT_WAIT_RUNS,
+	QUIT_WAIT_STEPS,
+	quitWaitDigest,
+	quitWaitShows,
+	SAMPLES,
+} from "./lib/guest-quit-wait";
 import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
 import {
 	controlAfter,
@@ -425,6 +432,46 @@ function runLayout(name: string, forbid: string[]): void {
 	);
 }
 
+/**
+ * What the app does while the quit after the cycles waits: looks, window lists
+ * and samples. The samples and the record stay in scratch: this run answers a
+ * question and is no part of the judged set.
+ */
+function runQuitWait(name: string, forbid: string[]): void {
+	const app = QUIT_WAIT_RUNS[name] as AppKind;
+	const { result, after, steps, scratch, apps, hostBefore, waited } = inClone(
+		name,
+		app,
+		(ctx, built, pins) => {
+			const r = guestPart(ctx, app, QUIT_WAIT_STEPS, built, pins);
+			const read = r.seen["au-quit-wait-read"];
+			if (read) pull(ctx, SAMPLES, read.samples_sha256);
+			return r;
+		},
+	);
+	writeFileSync(join(scratch, "seen.json"), canonicalJson(result.seen));
+	const shows = quitWaitShows(result.seen);
+	const text = canonicalJson({
+		id: name,
+		kind: "guest-quit-wait",
+		evidence: "executed",
+		steps_sha256: quitWaitDigest(),
+		apps,
+		cleanup: after,
+		host_before: hostBefore,
+		idle_wait_seconds: waited,
+		steps: steps.map((s) => `${s.name} ${s.seconds}`),
+		shows,
+		seen: result.seen,
+	});
+	writePrivate(text, scratch, [...forbid, ...result.names], () =>
+		writeFileSync(join(scratch, `${name}.json`), text),
+	);
+	console.log(
+		`RAN|guest-quit-wait|run=${name} held_first=${shows.held_first} ended_by=${shows.ended_by} snaps=${shows.snaps} samples=${shows.samples_ok} ok ${shows.samples_failed} failed windows=${shows.windows_ok} ok ${shows.windows_failed} failed deleted=${after.deleted}`,
+	);
+}
+
 function runAuto(name: string, forbid: string[]): void {
 	const run = AUTO_RUNS[name] as (typeof AUTO_RUNS)[string];
 	const file = recordName(name, Number(argValue("--repeat") ?? "1"));
@@ -493,10 +540,11 @@ function main(): void {
 	else if (name in RESTART_RUNS || name in REARM_RUNS || name in NOHOOK_RUNS)
 		runRestarts(name, forbid);
 	else if (name in LAYOUT_RUNS) runLayout(name, forbid);
+	else if (name in QUIT_WAIT_RUNS) runQuitWait(name, forbid);
 	else if (name in AUTO_RUNS) runAuto(name, forbid);
 	else
 		throw new Error(
-			`--run must be one of ${[...Object.keys(AUTO_RUNS), ...Object.keys(HOLDER_RUNS), ...Object.keys(RESTART_RUNS), ...Object.keys(REARM_RUNS), ...Object.keys(NOHOOK_RUNS), ...Object.keys(LAYOUT_RUNS)].join(", ")}`,
+			`--run must be one of ${[...Object.keys(AUTO_RUNS), ...Object.keys(HOLDER_RUNS), ...Object.keys(RESTART_RUNS), ...Object.keys(REARM_RUNS), ...Object.keys(NOHOOK_RUNS), ...Object.keys(LAYOUT_RUNS), ...Object.keys(QUIT_WAIT_RUNS)].join(", ")}`,
 		);
 }
 

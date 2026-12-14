@@ -2140,6 +2140,22 @@ Its shell stops reading `.zshrc` after it writes `control.txt` (`<pid> <session>
 The run adds that session to `sessions.txt` as `control`, each sample records its shell, daemon, clients, socket and records, and the result lists each restart as `kept`, `lost` or `none` for it (`controlAfter`).
 A loss in the control pane points at the app or the daemon; a loss only in the trapped panes points at the harness.
 
+#### What the app does during the quit wait
+
+`--run au-quit-wait-release` and `--run au-quit-wait-candidate` show what the app does while the quit after the cycles waits (`lib/guest-quit-wait.ts`).
+Like `au-holders`, they are no part of the judged runs: the record and the samples stay in the scratch folder, and `--check` does not read them.
+A run takes the shell family's steps up to that quit unchanged, so its first look before the cycles says whether the launch held a terminal.
+Its quit sends the judged request, keeps the answer of `quit.js`, and waits the same 30 s before it ends the app by `SIGKILL`.
+Before the request and every 5 s of the wait it records a look in the judged form, the app's windows and a one-second `sample` of the app's threads.
+The windows come from `CGWindowListCopyWindowInfo`, which needs no privacy grant; without Screen Recording it gives no titles, so each window is its number, layer, bounds, alpha and whether it has a name.
+A sample or a window list that fails is recorded as failed in the tool's words, and the samples stop at the first program that asks the user.
+`tests/284-guest-quit-wait.test.ts` proves the list, the wait and the failure records with no launch.
+
+```bash
+bun scripts/rebuild/13-guest-automation.ts --run au-quit-wait-release --ssh <target> --work <scratch> --forbid <ssh-user>,<host>
+bun scripts/rebuild/13-guest-automation.ts --run au-quit-wait-candidate --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+```
+
 #### Candidate gates
 
 `08-candidate-gates.ts --run` runs the release gates that can read a tracked-host bundle on the unpacked candidate archive, then makes one change at a time that each must refuse.
