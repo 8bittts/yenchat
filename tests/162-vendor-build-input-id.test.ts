@@ -58,7 +58,7 @@ beforeAll(() => {
 		{ encoding: "utf8" },
 	);
 	expect(tar.status).toBe(0);
-});
+}, 30_000);
 
 afterAll(() => {
 	if (root) rmSync(root, { recursive: true, force: true });

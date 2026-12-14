@@ -93,7 +93,7 @@ describe("a session socket with no daemon", () => {
 			join(root, "yen-terminal/customizations/vendor/zmx/zmx"),
 			join(app.resources, "bin/zmx"),
 		]);
-	});
+	}, 15_000);
 	afterEach(() => rmSync(sockets, { force: true, recursive: true }));
 	const list = (...more: string[]) => {
 		const start = Date.now();

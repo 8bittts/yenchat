@@ -124,7 +124,7 @@ afterAll(() => {
 		}
 	}
 	rmSync(root, { recursive: true, force: true });
-});
+}, 15_000);
 
 function capture(name: string, rows: string[]) {
 	rmSync(launchRecord, { force: true });

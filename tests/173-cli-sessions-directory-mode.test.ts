@@ -139,7 +139,7 @@ function endDaemon(daemon: Daemon): void {
 afterAll(() => {
 	for (const daemon of daemons.splice(0)) endDaemon(daemon);
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
+}, 60_000);
 
 describe("yen sessions keeps the session directory private", () => {
 	test("the vendored zmx is present", () => {

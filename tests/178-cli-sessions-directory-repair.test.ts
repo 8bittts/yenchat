@@ -20,7 +20,7 @@ afterAll(() => {
 		chmodSync(path, 0o700);
 	}
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
+}, 30_000);
 
 function sessionDirectory(modes: {
 	directory: number;

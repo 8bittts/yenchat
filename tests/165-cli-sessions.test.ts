@@ -50,7 +50,7 @@ afterAll(() => {
 		for (const name of [paneID, "scratch"]) zmxRun(["kill", name]);
 	}
 	if (socketDir) rmSync(socketDir, { recursive: true, force: true });
-});
+}, 30_000);
 
 describe("yen sessions", () => {
 	test("the vendored zmx is present", () => {
