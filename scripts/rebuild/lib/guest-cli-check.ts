@@ -883,7 +883,12 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 	{
 		id: "web-own-bundle",
 		paths: ["Contents/Resources/commands/core/web"],
-		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` targets the executable that its own bundle's Info.plist names (CFBundleExecutable), so a verify, renamed or duplicated copy reaches only itself, sends nothing when its bundle cannot name the executable, counts as running only when that executable runs (compared by physical path), and sends its pane's YEN_SURFACE_ID so a split opens in that pane's window (BDF-app.cli-web-untargeted-from-renamed-copy, BDF-app.cli-split-uses-key-window); tests/280-web-own-bundle.test.ts runs the resolver and the posted command",
+		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` targets the executable that its own bundle's Info.plist names (CFBundleExecutable), so a verify, renamed or duplicated copy reaches only itself, sends nothing when its bundle cannot name the executable, counts as running only when that executable runs as the app and not as a CLI action (yen_own_executable_path and yen_executable_pids in lib/common.sh, compared by physical path), and sends its pane's YEN_SURFACE_ID so a split opens in that pane's window (BDF-app.cli-web-untargeted-from-renamed-copy, BDF-app.cli-split-uses-key-window); tests/280-web-own-bundle.test.ts runs the resolver and the posted command",
+	},
+	{
+		id: "reload-own-executable",
+		paths: ["Contents/Resources/commands/core/reload"],
+		fact: "yen-cli/commands/core/reload changed between the release commit and the candidate commit: `yen reload`, and `yen config reset` through it, signals each of this user's app processes whose executable is the one its own bundle's Info.plist names (yen_executable_pids in lib/common.sh), skips a CLI action of that executable, and sends nothing when the bundle cannot name its executable; the release's reload signals the first process whose command line holds YEN.app/Contents/MacOS/yen; no baseline-defect row names this; tests/282-reload-own-bundle.test.ts runs it from a copy beside a decoy",
 	},
 	{
 		id: "copy-own-folder",
@@ -892,7 +897,7 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 			"Contents/Resources/commands/core/update",
 			"Contents/Resources/lib/common.sh",
 		],
-		fact: "yen-cli/commands/core/update, commands/core/config and lib/common.sh changed between the release commit and the candidate commit: `yen update` keeps update-seen-version and `yen config reset` deletes the config.yen in the Application Support folder of the bundle's own CFBundleIdentifier when it is a plain identifier, not com.yenchat.yen (BDF-app.copies-share-release-folder); tests/258-cli-command-contracts.test.ts and tests/47-update-signature-gate.test.ts run both from a copy",
+		fact: "yen-cli/commands/core/update, commands/core/config and lib/common.sh changed between the release commit and the candidate commit: `yen update` keeps update-seen-version and `yen config reset` deletes the config.yen in the Application Support folder of the bundle's own CFBundleIdentifier when it is a plain identifier, not com.yenchat.yen (BDF-app.copies-share-release-folder), and lib/common.sh holds the lookup of the bundle's own executable and of its app processes that `yen web` and `yen reload` call (yen_own_executable_path, yen_executable_pids); tests/258-cli-command-contracts.test.ts and tests/47-update-signature-gate.test.ts run both from a copy",
 	},
 ];
 
