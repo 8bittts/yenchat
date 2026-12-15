@@ -328,7 +328,6 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The order of those events is inferred from two runs, and 1.313 ships the same zmx.
   zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
   On the signed candidate of `b195df3a` the same run quit within 2.5 seconds in three of three, with the printing pane and App Nap on, the app at background priority in 20 to 52 samples of each run, at most 12.1 MB for the busy zmx pair and no such memory load.
-  `BDF-app.kept-latest-pane` still says that the quit times out exactly when the app holds a closed pane's terminal; one of the missed quits had no held terminal, so restate the row with this cause and keep the held terminal apart from it.
   No run of that candidate has held a closed pane's terminal at the first look before the cycles, and the two 1.313 shell runs that held one both missed their quit, so measure the quit with a held terminal (`au-rearm` on the candidate) before any other guest run.
   The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
   Run every guest record once on that signed candidate.
@@ -398,6 +397,10 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   The engine and zmx still build from the generated mirror, so `INV-overlay-pipeline` and `INV-branding-steps` say keep; their members that change only `ghostty/macos` retire with the reference app, and the overlay files the tracked host reads in place are host sources, not pipeline members.
   Update the project’s source-editing rule when the tracked host becomes authoritative.
   Migrate the release workflow, native test discovery, vendor audit and fingerprint checks before deleting the inputs they inspect.
+  A first pass over the tree finds 45 inline steps, 52 macOS patch rows and 37 macOS replacement pairs that only the reference app reads; derive the list again before the removal.
+  Work in this order: the release path builds and signs the tracked host; the gates `03`, `04` and `42`, native test discovery and `verify-audit-layers.sh` read the host; then the macOS-only steps, patches, pairs and helpers go.
+  zmx hashes the phase files 01, 02 and 05 and its patch inputs, so an edit to one gives zmx a new build input id.
+  Remove those steps before the release only if the rebuilt zmx is byte-identical to the rehearsed one; otherwise leave them for the first release after `2.000`.
   Replace obsolete checks with checks on the new build.
   Verify clean and incremental rebuilds, run one more upstream update, and retain only dependencies with a demonstrated consumer.
 - [ ] **Phase exit.** Publish verified build, vendor, test, support and recovery instructions in their owner docs.
