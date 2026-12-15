@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "23c6734b1630f77230e265e66e6cc4b4aa3b3137",
+	"candidate_commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -2139,14 +2139,14 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
+	"host_inputs": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285",
 	"host_load": {
-		"end": 5.23,
+		"end": 8.67,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 6.75,
-		"samples": 9,
-		"start": 2.52
+		"peak": 11.07,
+		"samples": 10,
+		"start": 3.06
 	},
 	"product": {
 		"candidate": {
