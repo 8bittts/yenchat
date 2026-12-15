@@ -487,7 +487,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         DictationHotKey.shared.start()
         refreshPermissionState(showRevocationNotice: false)
         permissions.startMonitoring { [weak self] in
-            self?.refreshPermissionState(showRevocationNotice: true)
+            self?.permissionMonitorTick()
         }
         updateIdlePresence()
         SettingsController.shared.validateDictationTranslationSelectionInBackground()
@@ -680,6 +680,10 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     func refreshPermissionStateForTesting(showRevocationNotice: Bool = false) {
         refreshPermissionState(showRevocationNotice: showRevocationNotice)
+    }
+
+    func permissionMonitorTickForTesting() {
+        permissionMonitorTick()
     }
 
     func setPausedForTesting(_ paused: Bool) {
@@ -1820,6 +1824,11 @@ final class DictationController: NSObject, NSMenuDelegate {
             isPaused: isPaused,
             launchNeedsApproval: launchNeedsApproval
         )
+    }
+
+    /// The repeating permission check.
+    private func permissionMonitorTick() {
+        refreshPermissionState(showRevocationNotice: true)
     }
 
     private func refreshPermissionState(showRevocationNotice: Bool) {

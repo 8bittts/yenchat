@@ -2900,10 +2900,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let speechAnalyzerRecognizer = FakeDictationRecognizer(
-            requiresSessionTimeout: false,
-            startupIssueValue: .recognizerIsUnavailable
-        )
+        let speechAnalyzerRecognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
         let legacyRecognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
@@ -2918,6 +2915,9 @@ struct DictationPermissionStateTests {
 
         controller.handleHotkeyDown()
         speechAnalyzerRecognizer.emitPartial("preview text")
+        // The recognizer becomes unavailable mid-session, and the throttle has elapsed.
+        speechAnalyzerRecognizer.startupIssueValue = .recognizerIsUnavailable
+        controller._testResetLocalServiceIssueState()
         controller.refreshPermissionStateForTesting()
 
         #expect(speechAnalyzerRecognizer.cancelCallCount == 0)
@@ -3567,6 +3567,191 @@ struct DictationPermissionStateTests {
         #expect(controller.testingActiveSessionID == nil)
         #expect(controller.testingOverlayVisible == false)
         #expect(controller.testingOverlayText == nil)
+    }
+
+    @Test func idlePermissionRevocationIsReportedOnTheNextHotkeyPress() {
+        var missing: [DictationController.PrivacyDestination] = []
+        var notices: [(String, String)] = []
+        var controllerBox: DictationController?
+        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            // The real checkPermissions order: refresh the permission state, then complete.
+            permissionAuthorizer: { _, completion in
+                controllerBox?.refreshPermissionStateForTesting()
+                completion(missing.isEmpty)
+            },
+            privacyDestinationProvider: { missing },
+            appIsActiveProvider: { false },
+            backgroundRecoveryReporter: { title, body in
+                notices.append((title, body))
+            }
+        )
+        controllerBox = controller
+        controller.refreshPermissionStateForTesting()
+
+        missing = [.microphone]
+        controller.permissionMonitorTickForTesting()
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 0)
+        #expect(controller.testingSessionState == .idle)
+        #expect(controller.testingActiveSessionID == nil)
+        #expect(notices.count == 1)
+        #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
+    }
+
+    @Test func startupFallbackActivatesBeforeTheFirstStartAfterSetup() {
+        var controllerBox: DictationController?
+        let speechAnalyzerRecognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let legacyRecognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
+        let controller = makeHeadlessDictationController(
+            recognizer: speechAnalyzerRecognizer,
+            legacyRecognizer: legacyRecognizer,
+            hotkeyPressed: { true },
+            permissionAuthorizer: { _, completion in
+                controllerBox?.refreshPermissionStateForTesting()
+                completion(true)
+            }
+        )
+        controllerBox = controller
+        controller._testResetLocalServiceIssueState()
+        controller.refreshPermissionStateForTesting()
+
+        // The recognizer becomes unavailable after setup, and the throttle has elapsed.
+        speechAnalyzerRecognizer.startupIssueValue = .recognizerIsUnavailable
+        controller._testResetLocalServiceIssueState()
+        controller.handleHotkeyDown()
+
+        #expect(speechAnalyzerRecognizer.startCallCount == 0)
+        #expect(legacyRecognizer.startCallCount == 1)
+        #expect(controller.testingSessionState == .listening)
+        #expect(controller.currentLocalServiceIssue == nil)
+    }
+
+    @Test func microphoneConnectedInsideTheStartupThrottleIsSeenAtStart() {
+        var controllerBox: DictationController?
+        let recognizer = FakeDictationRecognizer(
+            requiresSessionTimeout: false,
+            startupIssueValue: .noAudioInput
+        )
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            permissionAuthorizer: { _, completion in
+                controllerBox?.refreshPermissionStateForTesting()
+                completion(true)
+            },
+            appIsActiveProvider: { false },
+            backgroundRecoveryReporter: { _, _ in }
+        )
+        controllerBox = controller
+        controller._testResetLocalServiceIssueState()
+        controller.refreshPermissionStateForTesting()
+        #expect(controller.currentLocalServiceIssue == .noAudioInput)
+
+        // A microphone is connected well inside the 8 s throttle.
+        recognizer.startupIssueValue = nil
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 1)
+        #expect(controller.testingSessionState == .listening)
+        #expect(controller.currentLocalServiceIssue == nil)
+    }
+
+    @Test func connectingAMicrophoneUnblocksTheNextPressWithoutRecheck() {
+        var notices: [(String, String)] = []
+        var controllerBox: DictationController?
+        let recognizer = FakeDictationRecognizer(
+            requiresSessionTimeout: false,
+            startupIssueValue: .noAudioInput
+        )
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            permissionAuthorizer: { _, completion in
+                controllerBox?.refreshPermissionStateForTesting()
+                completion(true)
+            },
+            appIsActiveProvider: { false },
+            backgroundRecoveryReporter: { title, body in
+                notices.append((title, body))
+            }
+        )
+        controllerBox = controller
+
+        controller.handleHotkeyDown()
+        #expect(recognizer.startCallCount == 0)
+        #expect(controller.testingSessionState == .idle)
+        #expect(notices.count == 1)
+        #expect(notices.first?.1 == DictationController.localServiceRecoveryBody(for: .noAudioInput))
+
+        recognizer.startupIssueValue = nil
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 1)
+        #expect(controller.testingSessionState == .listening)
+        #expect(controller.currentLocalServiceIssue == nil)
+        #expect(notices.count == 1)
+    }
+
+    @Test func idlePermissionMonitorTickMakesNoPermissionOrServiceQuery() {
+        var providerCalls = 0
+        var serviceChecks = 0
+        DictationController._testSetStartupLocalServiceIssueOverride {
+            serviceChecks += 1
+            return nil
+        }
+        defer { DictationController._testSetStartupLocalServiceIssueOverride(nil) }
+        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            privacyDestinationProvider: {
+                providerCalls += 1
+                return []
+            }
+        )
+        controller._testResetLocalServiceIssueState()
+        providerCalls = 0
+        serviceChecks = 0
+
+        controller.permissionMonitorTickForTesting()
+        controller.permissionMonitorTickForTesting()
+
+        #expect(controller.testingSessionState == .idle)
+        #expect(providerCalls == 0)
+        #expect(serviceChecks == 0)
+    }
+
+    @Test func activePermissionMonitorTickTearsDownAndNotifiesOnRevocation() {
+        var missing: [DictationController.PrivacyDestination] = []
+        var notices: [(String, String)] = []
+        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            privacyDestinationProvider: { missing },
+            appIsActiveProvider: { false },
+            backgroundRecoveryReporter: { title, body in
+                notices.append((title, body))
+            }
+        )
+        controller.refreshPermissionStateForTesting()
+        controller.handleHotkeyDown()
+        #expect(controller.testingSessionState == .listening)
+
+        controller.permissionMonitorTickForTesting()
+        #expect(controller.testingSessionState == .listening)
+        #expect(notices.isEmpty)
+
+        missing = [.microphone]
+        controller.permissionMonitorTickForTesting()
+
+        #expect(recognizer.cancelCallCount == 1)
+        #expect(controller.testingSessionState == .idle)
+        #expect(notices.count == 1)
+        #expect(notices.first?.0 == "YEN Dictation Permissions Revoked")
     }
 
     @Test func headlessControllerPermissionRevocationForcesResetDuringStopFinalization() async {
