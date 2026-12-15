@@ -77,6 +77,10 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   The engine's termios poll opens that `/dev/tty*` path, reads its mode and closes it at once, because holding the slave open would keep the pty alive.
   Closing a pane asks its recorded backend to end the session.
   The reaper keeps recovery records while the socket exists and gives new records one normal sweep interval to acquire a socket.
+- A session's output waits for its reader, as on a plain terminal.
+  `scripts/48-vendor-zmx.sh` bounds each zmx output queue at 256 KiB, and while the client that typed last (the leader) is that far behind and still reading, the program's writes wait.
+  A leader that takes no byte for 1 s while another attached client reads, or for 30 s when it is alone (a remote Mac with its lid closed), stops holding, and the program runs on.
+  A client that falls behind skips output, and when it reads again it gets the visible screen with its modes reset, not the scrollback it missed; `tests/287-zmx-output-bound.test.ts` covers each case.
 - Each session records the copy of the app that shows it.
   `PersistentSessions.prepare` writes the bundle identifier, the bundle path and the process identifier to `<ZMX_DIR>/<UUID>.owner`, and a restored or reopened pane rewrites the record.
 - After a crash, a session survives but macOS may have saved no window to restore.
