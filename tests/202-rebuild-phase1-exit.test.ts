@@ -502,7 +502,10 @@ describe("baseline defects", () => {
 					);
 					expect(keptLatestPane(swapped).problems).toEqual([]);
 				}
-			expect(String(row().defect)).toContain("no known effect on the quit");
+			expect(String(row().defect)).toContain("is not measured yet");
+			expect(String(row().defect)).not.toMatch(
+				/no known effect|whether or not/,
+			);
 			expect(String(row().notes)).toContain("unbounded-zmx-queue");
 		});
 

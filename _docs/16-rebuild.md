@@ -2040,7 +2040,7 @@ Four are defects of 1.313 that the candidate fixes, and a candidate run that sho
 - With `macos-applescript = false` the app ignores a request to quit from another program (`BDF-app.quit-request-without-applescript`).
 
 One is a defect of both apps.
-The app can keep a closed pane's terminal, held by the app alone with nothing on its other end, and the renewed runs show it held for 23 s to more than 74 s after the pane closed; the held terminal has no known effect on the quit, because one launch missed its quit with no held terminal and the candidate with bounded zmx queues quits whether or not it holds one (`BDF-app.kept-latest-pane`, cause `unbounded-zmx-queue`).
+The app can keep a closed pane's terminal, held by the app alone with nothing on its other end, and the renewed runs show it held for 23 s to more than 74 s after the pane closed; a missed quit also happens with no held terminal (diagnostic run `c13-m2`), and whether a held terminal can delay the quit on the candidate with bounded zmx queues is not measured yet, because no run of it has held one (`BDF-app.kept-latest-pane`, cause `unbounded-zmx-queue`).
 It is no accepted behavior: a build that fixes it fails the check until its cause is removed for that build.
 One more cause names a result that is no defect of the candidate:
 
@@ -2132,7 +2132,7 @@ What the restart runs show:
 - The loss in the judged candidate record has the same shape: a reattach, then the shell and the daemon gone at the next look.
 - The exit mode did not appear again in 84 later restarts, and no crash report or crash reporter log line named zsh in any run.
 - The re-armed runs made the app keep a terminal at 13 of 24 re-arms, but the quit after a re-arm timed out at 2 of those and at 2 of the 11 that kept nothing, so a re-arm does not stand for a launch that kept a pane before the cycles.
-- In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal; later diagnostic runs showed that a coincidence, because one launch missed its quit with no held terminal (`unbounded-zmx-queue`).
+- In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal; a later diagnostic run missed its quit with no held terminal, so a held terminal is not needed for a missed quit (`unbounded-zmx-queue`).
 - A first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane before the cycles and in none of 11 that kept nothing, in both apps.
 - Three candidate runs with the exit hook passed the judged cycles limit and none of nine without it did, but each of them with a record had kept a pane, so the runs do not show whether the hook lengthens the cycles.
 - No run shows what ends a shell that exits, and the judged loss is such an exit, so `restarts.kept` has no cause and `13 --check` keeps its finding.
