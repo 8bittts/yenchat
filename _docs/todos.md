@@ -35,7 +35,7 @@ Nothing with a retire disposition crosses over, and no shim, fallback or wrapper
 
 Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
-The rebuild ships as the next major release; until then the current line gets routine updates and fixes only.
+The rebuild ships as `2.000`, the operator's choice; until then the current line gets routine updates and fixes only.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
 The three candidate capture records (sessions off, sessions on, bash) each come from one run of the Developer ID signed copy of the current product source, each on its first launch with no operator change and no process left; the capture row check judges 39 rows with no finding, and the terminal-links row is pending.
 The reference capture record holds three shell fields that no capture run wrote (`yen_chpwd_loaded`, `yen_deferred_init_gone`, `yen_preexec_loaded`); a new run of that record replaces them.
@@ -56,7 +56,7 @@ Its scenarios that expect nothing to open need a positive control on the same po
 An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 The operator agreed to those lanes and to the on-screen verify copy.
-They run after the runtime budgets, because both need the screen.
+They run after the runtime budgets, because both need the screen, and the operator says when the screen is free.
 A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
 A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
 The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
@@ -316,7 +316,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exit: each outcome has a `UPG` row with a measured result or an operator decision.
 <a id="resume-guest-acceptance"></a>
 
-- [ ] **Finish guest acceptance for the signed candidate.** Keep the completed runs and resume at the first missing record.
+- [ ] **Finish guest acceptance for the signed candidate.** The quit fix comes first, and the records of a candidate without it do not close this item.
   The source holds the changes: `debug_state_set_pid` is gone, the bundled CLI and the engine name a copy's folder from the running bundle's identifier (a plain identifier, else `com.yenchat.yen`), a CLI split names its pane and uses the key window when the app cannot find that pane, and `yen web` targets the executable its own bundle names and sends nothing when the bundle cannot name one.
   `yen reload` and `yen config reset` signal each of this user's app processes whose executable is the one the CLI's own bundle names, skip a CLI action of that executable (a first argument that starts with `+`), which `yen web` does not count as the app running either, and send nothing when the bundle cannot name its executable (`yen_executable_pids` in `yen-cli/lib/common.sh`, `tests/282`).
   The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
@@ -324,9 +324,10 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
   The first missing judged record is `au-shell-release-2`; the guest host answers again, and both instances are stopped with no clone left.
   The first `au-quit-wait` run of each app held a terminal at the first look and ended by the quit timeout, with the hold gone and the window list unchanged during the wait, but neither gives a cause: every `sample` reached its 15 second limit, and the privacy scan refused both records because it reads the colon-joined window fields as an IP address.
-  Join those fields with another character, take the window list before the sample, and learn from one timed guest run whether `sample` ever finishes there; `lib/guest-quit-wait.ts` is no part of a judged step digest.
+  The fields are now joined with `_` and the scan is unchanged (`tests/284`); one timed guest run still has to show whether `sample` ever finishes there.
   Run `au-quit-wait-release` and `au-quit-wait-candidate` four times each before any other guest run, because `BDF-app.kept-latest-pane` has the action `fix` and a product change voids every guest record ([What the app does during the quit wait](16-rebuild.md#what-the-app-does-during-the-quit-wait)).
-  Give that defect a cause only from a pattern that every held run shows and no run without a hold shows; the operator then decides whether the fix lands before the remaining runs or after the release.
+  Give that defect a cause only from a pattern that every held run shows and no run without a hold shows; the operator decided that the fix lands before the release.
+  Start no judged run on the candidate before that fix: find the cause, fix it test first, build and sign a new candidate, then run every guest record once on it.
   Finish 1.313 shell runs 2 and 3, both script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
   The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
@@ -343,7 +344,7 @@ This phase makes YEN worse if a bad release cannot be recovered, or if retired i
 The counter is a rehearsal on the byte-identical artifact, a rollback build, and deletion of every item marked retire.
 
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
-  Confirm the major version number with the operator before building it.
+  Its version is `2.000`, build number 2000; `is_valid_release_version` refuses a form such as `2.0`.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
   Prove the replacement vendor and license checks fail on missing inputs, bad hashes or undeclared binaries.
   Verify approved dependency identifiers against the existing artifact fingerprint policy while retaining checks for user-facing branding, paths and secret values.
