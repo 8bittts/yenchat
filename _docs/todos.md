@@ -395,7 +395,7 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
 - [ ] Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.
   Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
   Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
-  The engine still builds from the generated mirror, so first correct `INV-overlay-pipeline` and `INV-branding-steps`, which say retire, to keep the overlay, patch and brand-rewrite steps that the engine or zmx reads.
+  The engine and zmx still build from the generated mirror, so `INV-overlay-pipeline` and `INV-branding-steps` say keep; their members that change only `ghostty/macos` retire with the reference app, and the overlay files the tracked host reads in place are host sources, not pipeline members.
   Update the project’s source-editing rule when the tracked host becomes authoritative.
   Migrate the release workflow, native test discovery, vendor audit and fingerprint checks before deleting the inputs they inspect.
   Replace obsolete checks with checks on the new build.
