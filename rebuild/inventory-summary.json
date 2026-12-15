@@ -746,15 +746,15 @@
 	"totals": {
 		"groups": 67,
 		"groups_by_disposition": {
-			"keep": 42,
+			"keep": 44,
 			"replace": 4,
-			"retire": 21
+			"retire": 19
 		},
 		"rows": 3053,
 		"rows_by_disposition": {
-			"keep": 2301,
+			"keep": 2387,
 			"replace": 367,
-			"retire": 385
+			"retire": 299
 		},
 		"rows_by_set": {
 			"bundle-entitlements": 8,

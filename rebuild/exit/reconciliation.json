@@ -37,14 +37,13 @@
 		}
 	},
 	"groups": {
-		"covered": 52,
-		"exempt": 15,
+		"covered": 53,
+		"exempt": 14,
 		"exempt_ids": [
 			"INV-agent-files",
 			"INV-dev-benchmarks",
 			"INV-gtk-runtime",
 			"INV-other-platform",
-			"INV-overlay-pipeline",
 			"INV-patch-unused.ghosttypackage-sendable-retrofit-removal",
 			"INV-patch-unused.opinionated-clipboard-image-readability-check",
 			"INV-patch-unused.opinionated-clipboard-image-retention-hardening",
@@ -82,8 +81,8 @@
 					"uncovered": 0
 				},
 				"change-inputs": {
-					"covered": 716,
-					"exempt": 59,
+					"covered": 763,
+					"exempt": 12,
 					"rows": 775,
 					"uncovered": 0
 				},
@@ -101,8 +100,8 @@
 				}
 			},
 			"total": {
-				"covered": 2834,
-				"exempt": 219,
+				"covered": 2881,
+				"exempt": 172,
 				"uncovered": 0
 			}
 		},
@@ -175,8 +174,8 @@
 					"target": "not-in-product"
 				}
 			],
-			"covered": 851,
-			"exempt": 80,
+			"covered": 876,
+			"exempt": 55,
 			"files": 931,
 			"named_by_fact_rows": 755,
 			"roots": [
