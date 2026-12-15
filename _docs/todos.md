@@ -316,7 +316,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exit: each outcome has a `UPG` row with a measured result or an operator decision.
 <a id="resume-guest-acceptance"></a>
 
-- [ ] **Finish guest acceptance for the signed candidate.** The quit fix comes first, and the records of a candidate without it do not close this item.
+- [ ] **Finish guest acceptance for the signed candidate.** The quit fix is in the signed candidate of `b195df3a`, and the records of an earlier candidate do not close this item.
   The source holds the changes: `debug_state_set_pid` is gone, the bundled CLI and the engine name a copy's folder from the running bundle's identifier (a plain identifier, else `com.yenchat.yen`), a CLI split names its pane and uses the key window when the app cannot find that pane, and `yen web` targets the executable its own bundle names and sends nothing when the bundle cannot name one.
   `yen reload` and `yen config reset` signal each of this user's app processes whose executable is the one the CLI's own bundle names, skip a CLI action of that executable (a first argument that starts with `+`), which `yen web` does not count as the app running either, and send nothing when the bundle cannot name its executable (`yen_executable_pids` in `yen-cli/lib/common.sh`, `tests/282`).
   The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
@@ -326,10 +326,11 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   On the signed candidate `ead963b4` with a pane that prints without end, the quit was missed in three of five runs, each time with that memory load; without the pane, or with App Nap off, it was handled within 3.1 seconds in three of three runs each.
   The order of those events is inferred from two runs, and 1.313 ships the same zmx.
   zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
-  No run has shown that the bound cures the missed quit: build and sign a candidate with it, then run the same quit-log run three times with the printing pane and App Nap on, with the zmx memory beside the quit.
-  Treat the 1.313 shell runs 2 and 3 as provisional, because they ran on a host that swapped.
+  On the signed candidate of `b195df3a` the same run quit within 2.5 seconds in three of three, with the printing pane and App Nap on, the app at background priority in 20 to 52 samples of each run, at most 12.1 MB for the busy zmx pair and no such memory load.
+  `BDF-app.kept-latest-pane` still says that the quit times out exactly when the app holds a closed pane's terminal; one of the missed quits had no held terminal, so restate the row with this cause and keep the held terminal apart from it.
+  Run the 1.313 shell runs 2 and 3 again, because they ran on a host that swapped.
   The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
-  The operator decided that the quit fix (`BDF-app.kept-latest-pane`) lands before the release: start no judged run on the candidate before it, then build and sign a new candidate and run every guest record once on it.
+  Run every guest record once on that signed candidate.
   Then finish both 1.313 script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
   The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
