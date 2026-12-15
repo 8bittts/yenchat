@@ -329,12 +329,14 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
   On the signed candidate of `b195df3a` the same run quit within 2.5 seconds in three of three, with the printing pane and App Nap on, the app at background priority in 20 to 52 samples of each run, at most 12.1 MB for the busy zmx pair and no such memory load.
   `BDF-app.kept-latest-pane` still says that the quit times out exactly when the app holds a closed pane's terminal; one of the missed quits had no held terminal, so restate the row with this cause and keep the held terminal apart from it.
-  Run the 1.313 shell runs 2 and 3 again, because they ran on a host that swapped.
+  No run of that candidate has held a closed pane's terminal at the first look before the cycles, and the two 1.313 shell runs that held one both missed their quit, so measure the quit with a held terminal (`au-rearm` on the candidate) before any other guest run.
   The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
   Run every guest record once on that signed candidate.
-  Then finish both 1.313 script runs and the four control-pane restart runs (24 planned restarts per app).
+  The automation records of both apps are renewed.
+  Then finish the four control-pane restart runs (24 planned restarts per app), with the guest's memory sampled.
+  The first 1.313 restart run failed before any restart: one cycle took 1,055 s, then `open -a` did not answer within the 300 s limit, and the reason is not shown because the run did not sample the guest's memory.
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
-  The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
+  The automation check reports no finding.
   Survival, CLI and sessions still reject older records, and the guest reconciliation record is stale.
   Rerun the record checks and the declared gates before closing Phase 5.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
