@@ -81,7 +81,7 @@
 			},
 			{
 				"path": "vendor/zmx/zmx",
-				"sha256": "f55a00a15da132cd5900d776b31ba7a237406620ba940a192fdf6b294a37febb"
+				"sha256": "b47ef23d6cb5e15f1c32fe4f5b740170ab02e6e1b625146c6cf1a0a7dcb26b8d"
 			}
 		],
 		"zig_packages_engine": [
@@ -358,7 +358,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "9080F69F-B8E4-3B68-B535-4061271A7686"
+					"uuid": "24419589-6A4A-3F2A-B0E3-41615AD58F33"
 				}
 			]
 		},
@@ -397,7 +397,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "7538EDB9-8CE8-35CF-A506-948288ED7B8E"
+					"uuid": "AD53889C-FCD6-364E-BB20-318DCD9DF733"
 				}
 			]
 		},
@@ -695,7 +695,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "EAECA344-579F-3246-AE03-8F6992B8B8E4"
+					"uuid": "7A0BBD5F-A325-3611-B661-7C798D1A1394"
 				}
 			]
 		}
@@ -706,8 +706,8 @@
 		"lines_manifest.json": 27,
 		"lines_resp": 1,
 		"lines_scan": 197,
-		"lines_task-store.msgpack": 77,
-		"path_args": 4585,
+		"lines_task-store.msgpack": 78,
+		"path_args": 4587,
 		"zig_inputs": 52892
 	},
 	"reasons": [],
@@ -793,11 +793,11 @@
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "f55a00a15da132cd5900d776b31ba7a237406620ba940a192fdf6b294a37febb",
+			"sha256": "b47ef23d6cb5e15f1c32fe4f5b740170ab02e6e1b625146c6cf1a0a7dcb26b8d",
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "EAECA344-579F-3246-AE03-8F6992B8B8E4"
+					"uuid": "7A0BBD5F-A325-3611-B661-7C798D1A1394"
 				}
 			]
 		}

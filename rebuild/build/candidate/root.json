@@ -1,8 +1,8 @@
 {
 	"bundle": {
 		"files": 1710,
-		"manifest_sha256": "2e315f2a56efbb04f39ade972a1b558b0061422a138f64e545f41bdd456355c8",
-		"yen_commit": "23c6734"
+		"manifest_sha256": "b121e4e564cbd0405e7dee13862ec7ba480cef9e07989a3f79a69253d3ad8ba5",
+		"yen_commit": "ead963b"
 	},
 	"bundle_manifest": [
 		{
@@ -15,7 +15,7 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "adb1921d7d3ada1ed079755baed2890d2868af2dd99528988b61b5cf9704bcaa",
+			"sha256": "bf920564198924f45096f92c3c2caf31663193e051c46ee7246318aefa7c2279",
 			"size": 372235,
 			"type": "file"
 		},
@@ -615,7 +615,7 @@
 		},
 		{
 			"path": "Contents/Info.plist",
-			"sha256": "851fe1a8dd7b78fe8190eb353c17ff3f649734368601ce9a06735b72f7830234",
+			"sha256": "62df59cb6164e16cb3e25b2732cb3eb4f7533ad16fb12e959943323fb146bad4",
 			"size": 6035,
 			"type": "file"
 		},
@@ -625,8 +625,8 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "0e51413b360130aef2140acb8828ea5e3c6fd79cf2375e13df5680b76ad2dd4a",
-			"size": 32888976,
+			"sha256": "82ef4c0bc94a355232e84e56bf14ad80e0c42b6a6251071f85d289abaa908a94",
+			"size": 32877136,
 			"type": "file"
 		},
 		{
@@ -669,8 +669,8 @@
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"sha256": "e095aa9c4eab5a98d60e0c4d5dac73e6f8d02a12ef7e408550acd95f952e3d24",
-			"size": 238304,
+			"sha256": "80df0bacd078da319e269cc8e1dc7e60657835240268dd5ac3ee07a28af61a98",
+			"size": 238112,
 			"type": "file"
 		},
 		{
@@ -695,7 +695,7 @@
 		},
 		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "530a5ba2ec4a288f01bf5a720897210d6d51dd00f5f7d7ae9e2e3a206e60ff56",
+			"sha256": "2f179bc98bbfa80968669b3a076bedf894f5ee09d9815bcdd456ff2c02f05203",
 			"size": 8599384,
 			"type": "file"
 		},
@@ -817,7 +817,7 @@
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "f55a00a15da132cd5900d776b31ba7a237406620ba940a192fdf6b294a37febb",
+			"sha256": "b47ef23d6cb5e15f1c32fe4f5b740170ab02e6e1b625146c6cf1a0a7dcb26b8d",
 			"size": 2173552,
 			"type": "file"
 		},
@@ -1813,7 +1813,7 @@
 		},
 		{
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "8a759f0ecc1724372035b3b2e5a50b24ff0e5bfeba821e2d1c8d0c2e102dc1e6",
+			"sha256": "b7ef2c15f54137c06fed43a9af0ae7cafddf977bdfc43b45639b82d3ff0cba40",
 			"size": 50998,
 			"type": "file"
 		},
@@ -9856,7 +9856,7 @@
 			"type": "file"
 		}
 	],
-	"commit": "23c6734b1630f77230e265e66e6cc4b4aa3b3137",
+	"commit": "ead963b43fcca59484abf6696f8caac623679efb",
 	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
 	"deviations": [
 		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
@@ -9867,26 +9867,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3873736,
+		"root_kb": 3870280,
 		"steps": [
 			{
-				"free_kb": 224886248,
+				"free_kb": 289147360,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 224713628,
+				"free_kb": 289019980,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 223963268,
+				"free_kb": 287709952,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 222978720,
+				"free_kb": 285863956,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 224635756,
+				"free_kb": 282623836,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9914,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "3d4f2fe202acdafe736243c0b2e44178eae7206c78961faba061d0164fc68a53",
-				"size": 150964608
+				"sha256": "5d9efd6d33a8b8f67f335bb8532ad0baf39ae0dd13af9ce480829eea282c43ea",
+				"size": 150961560
 			}
 		],
 		"files_differing": [
@@ -9963,7 +9963,7 @@
 	"evidence": "executed",
 	"host_inputs": {
 		"files": 1227,
-		"sha256": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2"
+		"sha256": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285"
 	},
 	"host_tools": [
 		{
@@ -9991,8 +9991,8 @@
 		{
 			"added": 0,
 			"changed": 0,
-			"entries_after": 19,
-			"entries_before": 19,
+			"entries_after": 71,
+			"entries_before": 71,
 			"files_naming_root": 0,
 			"location": "operator DerivedData",
 			"named_changes": [],
@@ -10014,7 +10014,7 @@
 		},
 		{
 			"added": 0,
-			"changed": 2,
+			"changed": 3,
 			"entries_after": 6,
 			"entries_before": 6,
 			"files_naming_root": 0,
@@ -10022,7 +10022,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 31
+			"written_files": 83
 		},
 		{
 			"added": 0,
@@ -10038,7 +10038,7 @@
 		},
 		{
 			"added": 0,
-			"changed": 1,
+			"changed": 0,
 			"entries_after": 1,
 			"entries_before": 1,
 			"files_naming_root": 0,
@@ -10086,9 +10086,9 @@
 		},
 		{
 			"added": 0,
-			"changed": 7,
-			"entries_after": 491,
-			"entries_before": 491,
+			"changed": 6,
+			"entries_after": 519,
+			"entries_before": 519,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
@@ -10097,19 +10097,19 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 17
+			"written_files": 16
 		}
 	],
 	"isolation_failures": [],
 	"steps": [
 		{
-			"marker": "5 declared host tools on PATH; 592 other Homebrew tools do not resolve",
+			"marker": "5 declared host tools on PATH; 629 other Homebrew tools do not resolve",
 			"product": null,
 			"sha256": null,
 			"step": "host-tools"
 		},
 		{
-			"marker": "HEAD=23c6734b1630f77230e265e66e6cc4b4aa3b3137",
+			"marker": "HEAD=ead963b43fcca59484abf6696f8caac623679efb",
 			"product": null,
 			"sha256": null,
 			"step": "source"
@@ -10154,5 +10154,5 @@
 	},
 	"unredirectable": "per-user cache folder",
 	"unregistered": "unregistered=0 remaining=0",
-	"vendored_pins_sha256": "59c65ca0851f9b9fd8112a3f5beb28a979bed9c8152be533a2d191aa5f82240e"
+	"vendored_pins_sha256": "ea8f95bb4f12587cafd2c3ee1d3ff914b77ea8554add44509802efc948ae8c0e"
 }
