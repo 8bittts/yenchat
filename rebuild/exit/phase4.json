@@ -64,8 +64,8 @@
 		"vt_replay_open": "55f918919e8d00f0d055fc8e6ead297baa63b159baa5e4f1907416fd8229923c",
 		"vt_replay_run": "343e4b4c739990b0d87630c37bacfea44f82f8f95f693f602c43555f3abff8e2",
 		"zmx_experiment": "c635df7911daf986373acc9655b49daaf5ffbc0a8c4c6a5dd97aee522c720af1",
-		"zmx_options": "574ace0badf7555c6f6eb47ce6f677f1ed6c11e2808385310e405f02a0846082",
-		"zmx_options_rows": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",
+		"zmx_options": "6ce943e99f9885d3acc08e2a8c686f92edde27fc69e73f822d3952509619d608",
+		"zmx_options_rows": "295b972de47e06f369a66df6a548bf362cb89221c34dfad6846f914001902b1f",
 		"zmx_replay": "3b2f00118157622fe475c9eb68feaec215e2ab3bdceb9d74fc7ce43230e2a126"
 	},
 	"operator": "The outcome states what the rows give, and operator_decision what the operator decided; no row computes the decision, and the decision changes no row. While the outcome is undecided or keep-extracted-host, stop_rule holds.",

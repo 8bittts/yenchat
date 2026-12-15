@@ -6,8 +6,8 @@
 		"rewritten": "the same intent is written against the C API (link the library; GHOSTTY_FORMATTER_OPT_UNWRAP; the version string from ghostty_version)"
 	},
 	"edits": {
-		"anchors": 9,
-		"header_items": 7
+		"anchors": 27,
+		"header_items": 8
 	},
 	"experiment": {
 		"exit_with_patch": 0,
@@ -218,7 +218,7 @@
 		],
 		"version": "1.0.2"
 	},
-	"set_digest": "0e1a248c45d1353f0dc319750c6f7538f72e6482c080a325f50d83828588b197",
+	"set_digest": "295b972de47e06f369a66df6a548bf362cb89221c34dfad6846f914001902b1f",
 	"sites": [
 		{
 			"expr": "ghostty_vt.Terminal",

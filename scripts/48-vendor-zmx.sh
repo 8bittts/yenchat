@@ -17,7 +17,22 @@
 #                  so YEN can read the inner pty's termios (password detection);
 #                  zmx ls skips that non-socket file
 #   src/terminal.zig  the attach snapshot unwraps soft-wrapped rows, so the pane
-#                  re-wraps them itself and can reflow them when it grows
+#                  re-wraps them itself and can reflow them when it grows; the
+#                  redraw for a client that fell behind (src/loop.zig) leaves
+#                  out the scrollback, so it never gets old lines twice, and
+#                  first puts every mode back to its default and draws the
+#                  primary screen under an alternate one
+#   src/loop.zig   output queues are bounded at 256 KiB: the attach client holds
+#                  its socket and the daemon holds the pty while the leader is
+#                  behind and still reading, so a slow reader makes the program
+#                  wait as on a plain terminal; a leader that takes no byte for
+#                  1 s stops holding when another client reads, and for 30 s
+#                  also when it is alone; a client that falls behind is redrawn
+#                  from the visible screen; a session that ends still delivers
+#                  its queued output and redraws. The queues of `zmx run` and
+#                  `zmx tail` clients stay unbounded: they are not terminals,
+#                  so a redraw cannot replace what they skip, and YEN calls
+#                  zmx only with attach, kill and ls
 #
 # Reproducible output, so the baseline output pin can hold across rebuilds:
 # - Debug info carries a timestamped object map, and the linker derives the
@@ -184,7 +199,317 @@ PY
         const tty = std.mem.sliceTo(&yen_tty_name, 0);
         _ = std.c.write(fd, tty.ptr, tty.len);
     }' 1 >&2
+    # Bounded output queues (see the header). A slow reader makes the program
+    # wait; a client that falls behind skips output and later gets the visible
+    # screen and modes, after a CAN that ends any sequence cut in half.
+    patch_anchor "$source_dir/src/terminal.zig" \
+        'pub fn serializeTerminalState(alloc: std.mem.Allocator, term: *ghostty_vt.Terminal) ?[]const u8 {' \
+        '/// YEN: set while the daemon serializes a redraw for a client that skipped
+/// output. The scrollback phase is left out, so that client gets the screen
+/// and modes once instead of its old lines again.
+pub var yen_visible_only = false;
+
+pub fn serializeTerminalState(alloc: std.mem.Allocator, term: *ghostty_vt.Terminal) ?[]const u8 {' 1 >&2
+    patch_anchor "$source_dir/src/terminal.zig" \
+        '    // If state contains color override, restore it.
+    writeColorOverrides(&builder.writer, term);' \
+        '    // YEN: a client that skipped output can still hold modes, colors and a
+    // screen the session has since left, and the snapshot emits only what is
+    // set. So its redraw first ends any sequence the skip cut in half (CAN),
+    // puts each mode and the other state back to its default, draws the
+    // primary screen under an alternate one, and clears the visible screen.
+    // Scrollback stays (no full reset).
+    const yen_redraw = struct {
+        const alt_modes = [_]ghostty_vt.modes.Mode{ .alt_screen_legacy, .alt_screen, .alt_screen_save_cursor_clear_enter };
+
+        fn reset(w: *std.Io.Writer, t: *ghostty_vt.Terminal, alt_off: *[3]bool) !void {
+            try w.writeAll("\x18\x1b[0m");
+            inline for (@typeInfo(ghostty_vt.modes.Mode).@"enum".field_names, @typeInfo(ghostty_vt.modes.Mode).@"enum".field_values) |field, field_value| {
+                const mode: ghostty_vt.modes.Mode = @fromBackingInt(field_value);
+                // DECCOLM can resize or clear the window; the snapshot sets it when on.
+                if (mode != .@"132_column") {
+                    const tag: ghostty_vt.modes.ModeTag = @bitCast(@backingInt(mode));
+                    const on = @field(t.modes.default, field);
+                    try w.print("\x1b[{s}{d}{s}", .{ if (tag.ansi) "" else "?", tag.value, if (on) "h" else "l" });
+                }
+            }
+            // Scroll region, kitty keyboard flags, modifyOtherKeys, hyperlink,
+            // palette and dynamic colors, character sets, style.
+            try w.writeAll("\x1b[r\x1b[=0;1u\x1b[>4m\x1b]8;;\x1b\\\x1b]104\x1b\\\x1b]110\x1b\\\x1b]111\x1b\\\x1b]112\x1b\\\x1b(B\x0f\x1b[0m\x1b[H\x1b[2J");
+            if (t.screens.active_key == .primary) return;
+            const prim = t.screens.get(.primary) orelse return;
+            const pg = &prim.pages;
+            const top_left = pg.pin(.{ .active = .{ .x = 0, .y = 0 } }) orelse return;
+            const bottom_right = pg.pin(.{ .active = .{ .x = @intCast(pg.cols - 1), .y = @intCast(pg.rows - 1) } }) orelse return;
+            var pfmt = ghostty_vt.formatter.ScreenFormatter.init(prim, .vt);
+            pfmt.opts.unwrap = true;
+            pfmt.content = .{ .selection = ghostty_vt.Selection.init(top_left, bottom_right, false) };
+            try pfmt.format(w);
+            // The primary cursor and style, which the alternate screen saves on entry.
+            pfmt.content = .none;
+            pfmt.extra = .all;
+            try pfmt.format(w);
+            // Enter the alternate screen here, so the cursor saved is the
+            // primary one, and hide that mode from the snapshot: a second 1049
+            // would save the cursor again.
+            inline for (alt_modes, 0..) |m, i| {
+                if (t.modes.get(m)) {
+                    const tag: ghostty_vt.modes.ModeTag = @bitCast(@backingInt(m));
+                    try w.print("\x1b[?{d}h", .{tag.value});
+                    t.modes.set(m, false);
+                    alt_off[i] = true;
+                }
+            }
+            try w.writeAll("\x1b[H\x1b[2J");
+        }
+
+        fn restoreAlt(t: *ghostty_vt.Terminal, alt_off: [3]bool) void {
+            inline for (alt_modes, 0..) |m, i| {
+                if (alt_off[i]) t.modes.set(m, true);
+            }
+        }
+    };
+    var yen_alt_off = [3]bool{ false, false, false };
+    defer yen_redraw.restoreAlt(term, yen_alt_off);
+    if (yen_visible_only) yen_redraw.reset(&builder.writer, term, &yen_alt_off) catch return null;
+
+    // If state contains color override, restore it.
+    writeColorOverrides(&builder.writer, term);' 1 >&2
+    patch_anchor "$source_dir/src/terminal.zig" \
+        '    if (has_scrollback) {' \
+        '    if (has_scrollback and !yen_visible_only) {' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        'const ghostty_vt = terminal.ghostty_vt;' \
+        'const ghostty_vt = terminal.ghostty_vt;
+
+// YEN: an output queue stops taking more output above this many bytes, so a
+// slow reader makes the program wait, as a plain terminal does. The attach
+// client holds its socket; the daemon holds the pty while the leader is behind
+// and still reading (Daemon.yenLeaderHolds).
+const yen_output_high_water: usize = 256 * 1024;
+// YEN: a leader that has taken no byte for this long stops holding the pty
+// when another attached client is under the mark.
+const yen_leader_grace_ms: i64 = 1000;
+// YEN: and for this long, also when it is the only attached client, so a
+// remote client that went away (a closed lid) cannot stop a job for hours. A
+// slow or napping reader still takes bytes and never gets here.
+const yen_leader_stall_ms: i64 = 30_000;
+' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    const detach_key_disabled = util.isDetachKeyDisabled();
+' \
+        '    const detach_key_disabled = util.isDetachKeyDisabled();
+    // YEN: the daemon hung up while the socket was held; its last output is
+    // still unread behind the hang-up.
+    var yen_sock_hup = false;
+    // YEN: this client asked to detach, so it leaves without flushing stdout.
+    var yen_detaching = false;
+    // YEN: write what stdout still owes before the client returns, so the last
+    // output of a session that ended arrives. Gives up after 5 s without progress.
+    const yen_stdout = struct {
+        fn flush(alloc: std.mem.Allocator, queue: *std.ArrayList(u8)) void {
+            var idle_ms: i32 = 0;
+            while (queue.items.len > 0 and idle_ms < 5000) {
+                var pfd = [_]lib_posix.pollfd{.{ .fd = lib_posix.STDOUT_FILENO, .events = lib_posix.POLL.OUT, .revents = 0 }};
+                const ready = lib_posix.poll(&pfd, 100) catch return;
+                if (ready == 0) {
+                    idle_ms += 100;
+                    continue;
+                }
+                const wrote = lib_posix.write(lib_posix.STDOUT_FILENO, queue.items) catch |err| {
+                    if (err == error.WouldBlock) continue;
+                    return;
+                };
+                if (wrote == 0) {
+                    idle_ms += 100;
+                    continue;
+                }
+                queue.replaceRange(alloc, 0, wrote, &[_]u8{}) catch return;
+                idle_ms = 0;
+            }
+        }
+    };
+' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '                        try ipc.appendMessage(gpa, &sock_write_buf, .Detach, "");' \
+        '                        try ipc.appendMessage(gpa, &sock_write_buf, .Detach, "");
+                        yen_detaching = true;' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '        var sock_events: i16 = lib_posix.POLL.IN;
+        if (sock_write_buf.items.len > 0) {
+            sock_events |= lib_posix.POLL.OUT;
+        }
+        try poll_fds.append(gpa, .{
+            .fd = client_sock_fd,' \
+        '        // YEN: hold the socket while stdout is behind (yen_output_high_water).
+        const yen_holding = stdout_buf.items.len >= yen_output_high_water;
+        var sock_events: i16 = if (yen_holding) 0 else lib_posix.POLL.IN;
+        if (sock_write_buf.items.len > 0) {
+            sock_events |= lib_posix.POLL.OUT;
+        }
+        try poll_fds.append(gpa, .{
+            .fd = if (yen_holding and yen_sock_hup) -1 else client_sock_fd,' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '                std.log.info("server closed connection", .{});' \
+        '                std.log.info("server closed connection", .{});
+                if (!yen_detaching) yen_stdout.flush(gpa, &stdout_buf);' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '        if (poll_fds.items[1].revents & (lib_posix.POLL.HUP | lib_posix.POLL.ERR | lib_posix.POLL.NVAL) != 0) {
+            std.log.info("poll hup|err|nval", .{});
+            return ClientResult{ .kind = .detach, .session_name = null };' \
+        '        if (poll_fds.items[1].revents & (lib_posix.POLL.HUP | lib_posix.POLL.ERR | lib_posix.POLL.NVAL) != 0) {
+            // YEN: a hang-up can still have output behind it: read on until
+            // the socket returns end of file (also once a held socket resumes),
+            // unless this client asked to detach.
+            const yen_rev = poll_fds.items[1].revents;
+            if (!yen_detaching and yen_rev & (lib_posix.POLL.ERR | lib_posix.POLL.NVAL) == 0 and
+                (yen_holding or yen_rev & lib_posix.POLL.IN != 0))
+            {
+                if (yen_holding) yen_sock_hup = true;
+                continue;
+            }
+            std.log.info("poll hup|err|nval", .{});
+            if (!yen_detaching) yen_stdout.flush(gpa, &stdout_buf);
+            return ClientResult{ .kind = .detach, .session_name = null };' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    daemon_loop: while (daemon.running) {' \
+        '    // YEN: after the shell exits, keep flushing the client queues (yenDraining).
+    daemon_loop: while (daemon.running or daemon.yenDraining(io)) {' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '        poll_fds.clearRetainingCapacity();
+
+        try poll_fds.append(gpa, .{
+            .fd = server_sock_fd,' \
+        '        // YEN: a client counts as reading while it is under the mark or
+        // was last written to (yen_ok_ms). A client that skipped output gets
+        // the screen once its queue is empty.
+        const yen_now = std.Io.Timestamp.now(io, .awake).toMilliseconds();
+        for (daemon.clients.items) |c| {
+            if (c.write_buf.items.len < yen_output_high_water) c.yen_ok_ms = yen_now;
+            if (c.yen_redraw and c.write_buf.items.len == 0) {
+                c.yen_redraw = false;
+                terminal.yen_visible_only = true;
+                const state = util.serializeTerminalState(gpa, &term);
+                terminal.yen_visible_only = false;
+                if (state) |s| {
+                    defer gpa.free(s);
+                    ipc.appendMessage(gpa, &c.write_buf, .Output, s) catch {};
+                }
+                c.has_pending_output = true;
+            }
+        }
+
+        poll_fds.clearRetainingCapacity();
+
+        try poll_fds.append(gpa, .{
+            .fd = server_sock_fd,' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '        var pty_events: i16 = lib_posix.POLL.IN;
+        if (daemon.pty_write_buf.items.len > 0) {
+            pty_events |= lib_posix.POLL.OUT;
+        }
+        try poll_fds.append(gpa, .{
+            .fd = pty_fd,' \
+        '        // YEN: stop reading the program output while the leader holds the
+        // pty (yenLeaderHolds), so the program waits as it would on a plain
+        // terminal. With no leader the pty is read as before. After the shell
+        // exits the pty is no longer polled.
+        var pty_events: i16 = if (daemon.yenLeaderHolds(yen_now)) 0 else lib_posix.POLL.IN;
+        if (daemon.pty_write_buf.items.len > 0) {
+            pty_events |= lib_posix.POLL.OUT;
+        }
+        try poll_fds.append(gpa, .{
+            .fd = if (daemon.running) pty_fd else -1,' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '        _ = try lib_posix.poll(poll_fds.items, if (daemon.pending_write != null) 1000 else -1);' \
+        '        // YEN: while the leader holds the pty, wake to notice when it stops reading.
+        _ = try lib_posix.poll(poll_fds.items, if (daemon.pending_write != null or !daemon.running) 1000 else if (daemon.yenLeaderHolds(yen_now)) 250 else -1);' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '                    for (daemon.clients.items) |client| {
+                        if (!client.wants_output) continue;
+                        ipc.appendMessage(gpa, &client.write_buf, .Output, buf[0..n]) catch |err| {' \
+        '                    for (daemon.clients.items) |client| {
+                        if (!client.wants_output) continue;
+                        // YEN: an attached client that falls yen_output_high_water
+                        // behind skips output and is redrawn from the session
+                        // screen once its queue is empty, unless it is the leader
+                        // and holds the pty.
+                        if (client.is_terminal and (client.yen_redraw or
+                            (client.write_buf.items.len >= yen_output_high_water and
+                                !(daemon.leader_client_fd == client.socket_fd and daemon.yenLeaderHolds(yen_now)))))
+                        {
+                            client.yen_redraw = true;
+                            continue;
+                        }
+                        ipc.appendMessage(gpa, &client.write_buf, .Output, buf[0..n]) catch |err| {' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '                    client.write_buf.replaceRange(gpa, 0, n, &[_]u8{}) catch unreachable;' \
+        '                    client.write_buf.replaceRange(gpa, 0, n, &[_]u8{}) catch unreachable;
+                    client.yen_ok_ms = yen_now;
+                    daemon.yen_drain_idle_since_ms = 0;' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    wants_output: bool = false, // subscribed to .Output/.TaskComplete (sent .Init, .Run, or .Tail)' \
+        '    wants_output: bool = false, // subscribed to .Output/.TaskComplete (sent .Init, .Run, or .Tail)
+    yen_redraw: bool = false, // YEN: skipped output; send the screen when its queue empties
+    yen_ok_ms: i64 = 0, // YEN: when it was last under the mark or written to' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    quiet: bool = false,
+
+    /// Create a Daemon.' \
+        '    quiet: bool = false,
+    // YEN: when the client queues last made progress after the shell exited.
+    yen_drain_idle_since_ms: i64 = 0,
+
+    /// Create a Daemon.' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    const PTY_WRITE_BUF_MAX = 256 * 1024;' \
+        '    fn yenLeader(self: *const Daemon) ?*Client {
+        const fd = self.leader_client_fd orelse return null;
+        for (self.clients.items) |c| {
+            if (c.socket_fd == fd) return c;
+        }
+        return null;
+    }
+
+    /// YEN: the leader wants output and is yen_output_high_water behind.
+    fn yenLeaderBehind(self: *const Daemon) bool {
+        const l = self.yenLeader() orelse return false;
+        return l.wants_output and l.write_buf.items.len >= yen_output_high_water;
+    }
+
+    /// YEN: a leader that is behind holds the pty while it still reads. Once
+    /// it has taken no byte for yen_leader_grace_ms and another terminal
+    /// client is under the mark, or for yen_leader_stall_ms in any case, it
+    /// stops holding and is redrawn when it reads again.
+    fn yenLeaderHolds(self: *const Daemon, now: i64) bool {
+        if (!self.yenLeaderBehind()) return false;
+        const l = self.yenLeader().?;
+        const idle = now - l.yen_ok_ms;
+        if (idle < yen_leader_grace_ms) return true;
+        if (idle >= yen_leader_stall_ms) return false;
+        for (self.clients.items) |c| {
+            if (c != l and c.is_terminal and c.write_buf.items.len < yen_output_high_water) return false;
+        }
+        return true;
+    }
+
+    /// YEN: true while a client queue still holds output, or a client still
+    /// waits for its redraw, after the shell exited, until 5 s pass without a
+    /// byte written.
+    fn yenDraining(self: *Daemon, io: std.Io) bool {
+        var pending = false;
+        for (self.clients.items) |c| {
+            if (c.write_buf.items.len > 0 or c.yen_redraw) pending = true;
+        }
+        if (!pending) return false;
+        const now = std.Io.Timestamp.now(io, .awake).toMilliseconds();
+        if (self.yen_drain_idle_since_ms == 0) self.yen_drain_idle_since_ms = now;
+        return now - self.yen_drain_idle_since_ms < 5000;
+    }
+
+    const PTY_WRITE_BUF_MAX = 256 * 1024;' 1 >&2
 }
+
 
 ZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"
 ZMX_BUILD_LOCK="$ZMX_BUILD_ROOT.lock"

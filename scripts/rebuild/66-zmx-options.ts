@@ -98,6 +98,41 @@ const EDIT_STATUS: Record<
 		"rewritten",
 		"applies",
 	],
+	// The output queue limit: its terminal.zig edits use the engine's Zig
+	// formatter and modes, as #1 and #2 do; its loop.zig edits use no engine API.
+	"zmx-patch:src/terminal.zig#3": [
+		"applies",
+		"applies",
+		"rewritten",
+		"applies",
+	],
+	"zmx-patch:src/terminal.zig#4": [
+		"applies",
+		"applies",
+		"rewritten",
+		"applies",
+	],
+	"zmx-patch:src/terminal.zig#5": [
+		"applies",
+		"applies",
+		"rewritten",
+		"applies",
+	],
+	"zmx-patch:src/loop.zig#1": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#2": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#3": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#4": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#5": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#6": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#7": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#8": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#9": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#10": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#11": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#12": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#13": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#14": ["applies", "applies", "applies", "applies"],
+	"zmx-patch:src/loop.zig#15": ["applies", "applies", "applies", "applies"],
 };
 
 const STATUS_MEANING: Record<EditStatus, string> = {

@@ -58,8 +58,8 @@
 			"text": "/// A digest-named copy of the bundled zmx under the socket directory. It"
 		}
 	],
-	"edits": 9,
-	"input_id": "engine-9564c9eda70c-eca00530d109fb02",
+	"edits": 27,
+	"input_id": "engine-9564c9eda70c-7b1a36e3944101ab",
 	"inputs": 79,
 	"next_release_accepts": [
 		{
@@ -100,7 +100,7 @@
 			"must": "If the recorded copy is gone, attach with a zmx whose wire tags match the old daemon's; a new zmx that changes a tag or adopts the library snapshot format needs its own migration."
 		}
 	],
-	"rows": 121,
-	"set_digest": "812ebe58a53882e5b85b886f2bb01bc57be86bf0610153166e94d8186e33bc7d",
+	"rows": 139,
+	"set_digest": "af1feaa06b58762a50cf553fa4defdbf84017869429f88befdcd655967118bd0",
 	"zmx_commit": "89bced5a36a3d10baabeeb30582bf1776671ea40"
 }
