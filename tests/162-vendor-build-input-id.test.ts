@@ -564,6 +564,46 @@ describe("48-vendor-zmx.sh build step", () => {
 		expect(judge("zmx_build_name_free", "absent")).not.toBe(0);
 	});
 
+	test.skipIf(!hasClang)(
+		"the string gates read the symbol table, not only the sections",
+		() => {
+			// An unstripped Mach-O keeps its object paths (the debug map) and its
+			// symbol names in the string table, which `strings -a <file>` skips.
+			// Each stand-in holds its leak only there: the program's own text has
+			// no path and no engine name.
+			const dir = mkdtempSync(join(root, "zmx-symtab-"));
+			writeFileSync(
+				join(dir, "m.c"),
+				"int ghostty_probe(void) { return 7; }\nint main(void) { return ghostty_probe(); }\n",
+			);
+			const run = (args: string[]) =>
+				spawnSync("xcrun", ["clang", ...args], { cwd: dir, encoding: "utf8" });
+			expect(
+				run(["-g", "-c", join(dir, "m.c"), "-o", join(dir, "m.o")]).status,
+			).toBe(0);
+			expect(run([join(dir, "m.o"), "-o", join(dir, "exe")]).status).toBe(0);
+			const gate = (name: string) =>
+				spawnSync(
+					"/bin/bash",
+					[
+						"-c",
+						`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn(name)}\n${name} "$1"`,
+						"check",
+						join(dir, "exe"),
+					],
+					{
+						encoding: "utf8",
+						env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+					},
+				).status;
+			// The object path is the stand-in's own temporary folder.
+			expect({
+				path: gate("zmx_build_path_free"),
+				name: gate("zmx_build_name_free"),
+			}).toEqual({ path: 1, name: 1 });
+		},
+	);
+
 	test("a binary whose strings hold a temporary, home or build-root folder path is refused", () => {
 		const dir = mkdtempSync(join(root, "zmx-paths-"));
 		const check = (name: string, strings: string[]) => {
