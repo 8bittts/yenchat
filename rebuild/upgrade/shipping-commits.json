@@ -490,9 +490,73 @@
 			"upg": [
 				"UPG-home.install-location"
 			]
+		},
+		{
+			"commit": "2eac4b81820462a2838b975598e0ceae895c2f5b",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/DictationPermissionStateTests.swift"
+			],
+			"reason": "Names the dictation permission check's timer step and adds tests; the check does what it did before. No file, preference or session record changes.",
+			"subject": "Add failing dictation poll tests and a permission monitor tick seam.",
+			"surfaces": [
+				"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+				"UPS-pref.com.yenchat.yen.dictationPaused",
+				"UPS-system.grants"
+			],
+			"unchanged": {
+				"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": "No changed line reads or writes the live transcript preference.",
+				"UPS-pref.com.yenchat.yen.dictationPaused": "No changed line reads or writes the paused preference.",
+				"UPS-system.grants": "The changed lines only choose when the grants are read. None asks for one, and the app identity that macOS ties them to is the same."
+			},
+			"upg": []
+		},
+		{
+			"commit": "b47752d6a8630ee79029f04a673ff0b0db14886c",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/Dictation/DictationController.swift"
+			],
+			"reason": "The 4 second permission check makes no system call while dictation is idle, and each start refreshes the permission snapshot and the speech service check first. Both values live in memory only. No file, preference, permission grant or session record changes.",
+			"subject": "Make no dictation system call while dictation is idle.",
+			"surfaces": [
+				"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled",
+				"UPS-pref.com.yenchat.yen.dictationPaused",
+				"UPS-system.grants"
+			],
+			"unchanged": {
+				"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled": "No changed line reads or writes the live transcript preference.",
+				"UPS-pref.com.yenchat.yen.dictationPaused": "No changed line reads or writes the paused preference.",
+				"UPS-system.grants": "The changed lines only choose when the grants are read. None asks for one, and the app identity that macOS ties them to is the same."
+			},
+			"upg": []
+		},
+		{
+			"commit": "8e3ad710d2e0a23f4c0300b01ced122b91b2d0ce",
+			"paths": [
+				"scripts/48-vendor-zmx.sh"
+			],
+			"reason": "Changes a vendor or release gate, a test lane or the pair manifest only; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Make the zmx recipe's string gates read the whole binary.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "ead963b43fcca59484abf6696f8caac623679efb",
+			"paths": [
+				"yen-terminal/.zmx-baseline"
+			],
+			"reason": "Vendors zmx again because the recipe is a build input. The zmx source pin and the engine are the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.",
+			"subject": "Vendor zmx again for the recipe's new build input id and renew its trace.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": [
+				"UPG-live-session",
+				"UPG-session.binaries"
+			]
 		}
 	],
-	"count": 26,
+	"count": 30,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],

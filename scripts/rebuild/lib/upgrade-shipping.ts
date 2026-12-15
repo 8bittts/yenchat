@@ -147,6 +147,24 @@ const ZMX_FOR_OWN_BUNDLE =
 const ZMX_WITHOUT_BUILD_PATH =
 	"Vendors zmx again without a caller's Zig cache path in the binary: the build of 7870e5e0 held a temporary folder path, which no copy shipped. The zmx source pin is the same and the binary differs from that build in the path string, the engine id and the signature hashes; an upgrade replaces the session binary, which the two named rows measure. The vendor install and the recipe's gates change how the file is written and checked, not what the app reads.";
 
+const DICTATION_TICK_SEAM =
+	"Names the dictation permission check's timer step and adds tests; the check does what it did before. No file, preference or session record changes.";
+
+const DICTATION_IDLE =
+	"The 4 second permission check makes no system call while dictation is idle, and each start refreshes the permission snapshot and the speech service check first. Both values live in memory only. No file, preference, permission grant or session record changes.";
+
+const DICTATION_UNCHANGED = {
+	"UPS-pref.com.yenchat.yen.dictationLiveTranscriptPreviewEnabled":
+		"No changed line reads or writes the live transcript preference.",
+	"UPS-pref.com.yenchat.yen.dictationPaused":
+		"No changed line reads or writes the paused preference.",
+	"UPS-system.grants":
+		"The changed lines only choose when the grants are read. None asks for one, and the app identity that macOS ties them to is the same.",
+};
+
+const ZMX_WITH_STRING_GATES =
+	"Vendors zmx again because the recipe is a build input. The zmx source pin and the engine are the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.";
+
 const RELOAD_OWN_BUNDLE =
 	"yen reload and yen config reset signal the app processes of the executable the CLI's own bundle names, and skip a CLI action of that executable. In the release that executable is the app the reference signaled, so an upgraded install reloads the same process. No file, preference or session record changes.";
 
@@ -299,6 +317,24 @@ export const DECISIONS: Record<string, Decision> = {
 				"UPS-session.socket-dir",
 			].map((id) => [id, RELOAD_HELPERS_ONLY]),
 		),
+	},
+	"2eac4b81820462a2838b975598e0ceae895c2f5b": {
+		upg: [],
+		reason: DICTATION_TICK_SEAM,
+		unchanged: DICTATION_UNCHANGED,
+	},
+	b47752d6a8630ee79029f04a673ff0b0db14886c: {
+		upg: [],
+		reason: DICTATION_IDLE,
+		unchanged: DICTATION_UNCHANGED,
+	},
+	"8e3ad710d2e0a23f4c0300b01ced122b91b2d0ce": {
+		upg: [],
+		reason: GATE_ONLY,
+	},
+	ead963b43fcca59484abf6696f8caac623679efb: {
+		upg: ["UPG-live-session", "UPG-session.binaries"],
+		reason: ZMX_WITH_STRING_GATES,
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],
