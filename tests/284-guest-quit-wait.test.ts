@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { machinePrivacyContext } from "../scripts/lib/rebuild-data";
+import { privateTokenFindings } from "../scripts/rebuild/17-guest-evaluation";
 import {
 	AUTO_RUNS,
 	STEPS,
@@ -21,6 +23,7 @@ import {
 	QUIT_WAIT_STEPS,
 	quitWaitDigest,
 	quitWaitShows,
+	WINDOWS_JS,
 } from "../scripts/rebuild/lib/guest-quit-wait";
 import {
 	nohookDigest,
@@ -137,15 +140,15 @@ function wait(opts: {
 		"osascript",
 		`case "$3" in
   *quit.js) ${opts.quit === "ends" ? `( sleep 1; kill ${app} ) > /dev/null 2>&1 &` : ""} echo sent ;;
-  *) ${opts.windows ?? 'echo "all=3 n=1 41:0:1:0,0,800,600:1:unnamed"'} ;;
+  *) echo windows >> "${dir}/order"; ${opts.windows ?? 'echo "all=3 n=1 41_0_1_0,0,800,600_1_unnamed"'} ;;
 esac`,
 	);
 	tool(
 		"sample",
-		(
+		`echo sample >> "${dir}/order"\n${(
 			opts.sample ??
-			'for a in "$@"; do last="$a"; done; echo "Call graph: main thread" > "$last"'
-		).replaceAll("DIR", dir),
+				'for a in "$@"; do last="$a"; done; echo "Call graph: main thread" > "$last"'
+		).replaceAll("DIR", dir)}`,
 	);
 	if (opts.asks)
 		tool(
@@ -189,7 +192,7 @@ describe("the wait after the quit request", () => {
 		// The look, windows and sample taken before the request.
 		expect(kv.get("look_pre")).toBe("0.0|0,2,4|none");
 		expect(kv.get("windows_pre")).toBe(
-			"all=3 n=1 41:0:1:0,0,800,600:1:unnamed",
+			"all=3 n=1 41_0_1_0,0,800,600_1_unnamed",
 		);
 		expect(kv.get("sample_pre")).toMatch(/^ok\|0\|\d+\|[0-9a-f]{12}$/);
 	}, 20_000);
@@ -211,6 +214,15 @@ describe("the wait after the quit request", () => {
 		}
 		expect(Number(kv.get("quit_seconds"))).toBeGreaterThanOrEqual(3);
 		expect(Number(kv.get("quit_seconds"))).toBeLessThan(5);
+	}, 30_000);
+
+	test("lists the windows before it samples, at every snapshot", () => {
+		const { kv, dir } = wait({ quit: "stays", limit: 3 });
+		const snaps = Number(kv.get("snaps")) + 1;
+		const order = readFileSync(join(dir, "order"), "utf8").trim().split("\n");
+		expect(order).toEqual(
+			Array.from({ length: snaps }, () => ["windows", "sample"]).flat(),
+		);
 	}, 30_000);
 
 	test("keeps a sample or a window list that failed as failed, in the tool's words", () => {
@@ -242,6 +254,57 @@ describe("the wait after the quit request", () => {
 	}, 20_000);
 });
 
+describe("the window list", () => {
+	// The record of a run is refused when it holds a private token
+	// (`writePrivate` in 13-guest-automation.ts); a window list holds only
+	// numbers, so its form must never read as an address.
+	const scan = (windows: string) =>
+		privateTokenFindings(JSON.stringify({ windows_1: windows }), {
+			privacy: machinePrivacyContext(),
+			forbid: [],
+		}).map((f) => f.problem);
+
+	test("lists a real process's windows in fields the privacy scan accepts", () => {
+		const dir = temp();
+		writeFileSync(join(dir, "windows.js"), WINDOWS_JS);
+		const dock = spawnSync("/bin/ps", ["-axo", "pid=,comm="], {
+			encoding: "utf8",
+		})
+			.stdout.split("\n")
+			.map((l) => l.trim().split(/\s+/))
+			.find((x) => x[1]?.endsWith("/Dock.app/Contents/MacOS/Dock"))?.[0];
+		expect(dock).toBeDefined();
+		const r = spawnSync(
+			"/usr/bin/osascript",
+			["-l", "JavaScript", join(dir, "windows.js"), String(dock)],
+			{ encoding: "utf8" },
+		);
+		expect(r.status).toBe(0);
+		const out = r.stdout.trim();
+		const [, count, ...rest] = out.split(" ");
+		expect(Number(count?.replace("n=", ""))).toBeGreaterThan(0);
+		for (const w of rest.join(" ").split(";"))
+			expect(w).toMatch(
+				/^\d+_-?\d+_[01]_-?\d+,-?\d+,\d+,\d+_[0-9.]+_(named|unnamed)$/,
+			);
+		expect(scan(out)).toEqual([]);
+	}, 30_000);
+
+	test("the colon form of the same fields reads as an address", () => {
+		// The control: the form the first runs recorded was refused.
+		expect(
+			scan(
+				"all=43 n=2 96:0:1:232,247,596,621:1:unnamed;71:0:0:0,700,64,64:1:unnamed",
+			),
+		).toContain("IP address");
+		expect(
+			scan(
+				"all=43 n=2 96_0_1_232,247,596,621_1_unnamed;71_0_0_0,700,64,64_1_unnamed",
+			),
+		).toEqual([]);
+	});
+});
+
 describe("a program that asks the user", () => {
 	test("stops the samples and is named, and the wait goes on", () => {
 		const { kv } = wait({
@@ -265,7 +328,7 @@ describe("what one run shows", () => {
 			snaps: "6",
 			sample_pre: "ok|0|10|abcdefabcdef",
 			sample_1: "failed|1|no access",
-			windows_pre: "all=3 n=1 41:0:1:0,0,800,600:1:unnamed",
+			windows_pre: "all=3 n=1 41_0_1_0,0,800,600_1_unnamed",
 			windows_1: "failed|1|no window server",
 		},
 	});
