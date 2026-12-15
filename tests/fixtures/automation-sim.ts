@@ -464,8 +464,9 @@ function seenOf(
 		family === "shell"
 			? {
 					...shellSeen(app, exe, repeat),
-					// A run that keeps the doomed pane also cannot quit the app after the cycles (BDF-app.kept-latest-pane).
-					...(keptBefore(app, repeat)
+					// 1.313's second and third runs miss the quit after the cycles
+					// (unbounded-zmx-queue); the candidate's bounded zmx quits.
+					...(app === "release" && repeat >= 2
 						? { "au-end-2": { ended_by: "quit-timeout" } }
 						: {}),
 				}

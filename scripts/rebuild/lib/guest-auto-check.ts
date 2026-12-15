@@ -834,13 +834,11 @@ export const CAUSES: Cause[] = [
 		})),
 	},
 	{
-		id: "kept-latest-pane",
-		text: "In shell runs of both apps the quit after the cycles does not end the app within 30 s, exactly in the launches whose app still holds a closed pane's terminal at the first look before the cycles (BDF-app.kept-latest-pane, whose rule proof judges that over the shell records). Why the quit waits is not known. The terminals themselves stand by the rule for closed panes' terminals in the counts before and after the cycles, not by this cause.",
-		fails: ["au-shell-release", "au-shell-candidate"].map((run) => ({
-			run,
-			value: "end.au-end-2",
-			got: "quit-timeout",
-		})),
+		id: "unbounded-zmx-queue",
+		text: "In 1.313's shell runs the quit after the cycles can miss its 30 s. 1.313's zmx lets each client's output queue grow without a limit, and while App Nap slows the app, which is not in front, the backlog grows until the guest's memory compressor takes a whole CPU. Diagnostic runs of the signed candidate ead963b4, which ships the same zmx, showed it: with a pane that prints without end the quit was missed in three of five runs, each time with that memory load, and without the pane or with App Nap off it was handled within 3.1 s in six of six. zmx bounds each output queue from 1aeb122c, and the same run on the candidate of b195df3a quit within 2.5 s in three of three, so a candidate quit after the cycles that times out has no cause and is a finding. Whether the app holds a closed pane's terminal has no known effect on the quit (BDF-app.kept-latest-pane).",
+		fails: [
+			{ run: "au-shell-release", value: "end.au-end-2", got: "quit-timeout" },
+		],
 		differs: [],
 	},
 	{

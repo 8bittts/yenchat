@@ -1988,7 +1988,8 @@ All 8 records are committed, and the `GAU` row set holds one row per record and 
 - `au-shell-candidate-1` to `-3` and `au-shell-release-1` come from the signed copy of the current candidate; the second and third 1.313 shell records and both script records are the earlier build's, and `13 --check` reports each of those until its guest run repeats.
 - In the renewed shell records a count before or after the cycles can hold a closed pane's terminal beside one set per pane.
   It stands as one set per pane when the settled count names each kept terminal as a closed pane's, held by the app process and used by none, and the last four looks hold the same terminals in use and differ only by terminals of panes that had closed by then (`judgedValues` in `lib/guest-auto-check.ts`); a kept terminal of an open pane, or one with a user, is a finding, and the count in the middle of the cycles takes no such terminal.
-- The quit after the cycles times out in the renewed runs whose app holds more terminals than panes at the first look before the cycles, and the cause `kept-latest-pane` names that timeout.
+- A quit after the cycles that times out stands only in a 1.313 run, and the cause `unbounded-zmx-queue` names it: 1.313's zmx lets each output queue grow without a limit while App Nap slows the app, until the guest's memory compressor takes a whole CPU.
+  The candidate bounds the queues (1aeb122c), so its quit after the cycles that times out is a finding.
 - Each renewed shell record kept every session across its restarts (`restarts.kept`).
 
 A pane whose folder has a job runs it in the foreground at its first prompt, so a program gets the pane's terminal and no key, mouse or clipboard event is sent.
@@ -2039,7 +2040,7 @@ Four are defects of 1.313 that the candidate fixes, and a candidate run that sho
 - With `macos-applescript = false` the app ignores a request to quit from another program (`BDF-app.quit-request-without-applescript`).
 
 One is a defect of both apps.
-The app can keep a closed pane's terminal, held by the app alone with nothing on its other end, and the renewed runs show it held for 23 s to more than 74 s after the pane closed; the quit after the cycles does not end the app within 30 s exactly in the launches whose app holds more terminals than panes at the first look before the cycles, also when it let the terminal go before the quit (`BDF-app.kept-latest-pane`).
+The app can keep a closed pane's terminal, held by the app alone with nothing on its other end, and the renewed runs show it held for 23 s to more than 74 s after the pane closed; the held terminal has no known effect on the quit, because one launch missed its quit with no held terminal and the candidate with bounded zmx queues quits whether or not it holds one (`BDF-app.kept-latest-pane`, cause `unbounded-zmx-queue`).
 It is no accepted behavior: a build that fixes it fails the check until its cause is removed for that build.
 One more cause names a result that is no defect of the candidate:
 
@@ -2131,7 +2132,7 @@ What the restart runs show:
 - The loss in the judged candidate record has the same shape: a reattach, then the shell and the daemon gone at the next look.
 - The exit mode did not appear again in 84 later restarts, and no crash report or crash reporter log line named zsh in any run.
 - The re-armed runs made the app keep a terminal at 13 of 24 re-arms, but the quit after a re-arm timed out at 2 of those and at 2 of the 11 that kept nothing, so a re-arm does not stand for a launch that kept a pane before the cycles.
-- In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal.
+- In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal; later diagnostic runs showed that a coincidence, because one launch missed its quit with no held terminal (`unbounded-zmx-queue`).
 - A first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane before the cycles and in none of 11 that kept nothing, in both apps.
 - Three candidate runs with the exit hook passed the judged cycles limit and none of nine without it did, but each of them with a record had kept a pane, so the runs do not show whether the hook lengthens the cycles.
 - No run shows what ends a shell that exits, and the judged loss is such an exit, so `restarts.kept` has no cause and `13 --check` keeps its finding.

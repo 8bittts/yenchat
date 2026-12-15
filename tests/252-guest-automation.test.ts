@@ -1066,9 +1066,13 @@ describe("what the first run of 1.313 showed", () => {
 		},
 	);
 
-	test("the quit that does not end the app stands only after the cycles", () => {
+	test("the quit that does not end the app stands only after the cycles, and only for 1.313", () => {
 		const late = (step: string) => set(step, "ended_by", "quit-timeout");
-		expect(broken(SHELL, late("au-end-2"))).toEqual([]);
+		expect(broken("au-shell-release-1", late("au-end-2"))).toEqual([]);
+		// The candidate bounds zmx's output queues, so its missed quit has no cause.
+		expect(broken(SHELL, late("au-end-2"))).toContain(
+			"au-end-2 ended the app by quit-timeout, not by quit",
+		);
 		expect(broken(SHELL, late("au-end-4"))).toContain(
 			"au-end-4 ended the app by quit-timeout, not by quit",
 		);
