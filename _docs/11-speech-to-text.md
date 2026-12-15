@@ -97,7 +97,7 @@ Accessibility (hotkey), Microphone and Speech Recognition are required.
 `DictationController` retains session teardown and foreground recovery presentation.
 Onboarding and Settings > Dictation > Permissions show live status; Microphone and Speech trigger the native prompt first, and Accessibility is requested only from an explicit Grant.
 A hotkey press never raises a permission prompt; it posts a non-modal recovery notification.
-The permission monitor ticks every 4s (0.6s tolerance); a revocation during capture or finalization tears the session down, while one at idle only updates the blocked state without dropping an insertion still in flight.
+The permission monitor ticks every 4s (0.6s tolerance) but queries permissions only during capture or finalization, where a revocation tears the session down; at idle it makes no system call, the menu refreshes when it opens, and each hotkey start refreshes the permission snapshot and the speech-service readiness check, unthrottled, before its permission check, so a revocation made at idle gets the permission notice and the legacy fallback can activate before capture.
 Deep links prefer `Privacy_Accessibility`, `Privacy_Microphone` and `Privacy_SpeechRecognition`, with fallbacks for older releases.
 
 ## Translate-on-Dictate

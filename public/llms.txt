@@ -125,7 +125,7 @@ Hold Option + Space, speak, release. Your words appear at the cursor.
 - Secure Input blocks insertion and clipboard writes
 - Menu bar indicator shows when dictation is active
 - Idle menu shows explicit enabled/blocked status and permission recovery actions
-- Permission status is polled every four seconds; revocation stops active capture or finalization and updates the blocked state
+- Permission status is checked every four seconds during capture or finalization, where a revocation stops the session; permissions and speech readiness are rechecked when the menu opens and at each dictation start
 - Turn on "Open YEN at Login" in Settings > General to start YEN at login; macOS may require approval
 - Accessibility trust prompt is user-initiated from onboarding/Settings actions
 - Translate-on-Dictate is experimental, optional, and off by default; if translation fails, times out, or is unsupported, YEN pastes the original transcript

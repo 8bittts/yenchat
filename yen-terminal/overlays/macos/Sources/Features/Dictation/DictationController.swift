@@ -531,14 +531,30 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     @objc private func recheckPermissions() {
+        recheckLocalServiceIssueReplacingPersisted()
+        refreshPermissionState(showRevocationNotice: false)
+    }
+
+    /// Runs the startup service check now and replaces a persisted issue with
+    /// its result, so a fixed cause (a microphone connected, a model installed)
+    /// unblocks dictation. An issue the check cannot see is retried by the next
+    /// start, whose failure persists and reports it again.
+    private func recheckLocalServiceIssueReplacingPersisted() {
         refreshStartupLocalServiceIssueIfNeeded(force: true)
         if localServiceIssue != nil {
             localServiceIssue = cachedStartupLocalServiceIssue
         }
-        refreshPermissionState(showRevocationNotice: false)
     }
 
-    private func refreshDeferredStartupReadinessFallbackBeforeStartIfNeeded() {
+    /// The idle permission tick makes no system call, so a start first brings
+    /// what that tick kept current up to date while no session is active yet:
+    /// - the permission snapshot, so a revocation made at idle reaches the
+    ///   start's permission check as a denial, not as a teardown of the new
+    ///   session that would skip the permission notice;
+    /// - the startup service issue, unthrottled and replacing a persisted
+    ///   one, so the legacy fallback can activate before capture and a
+    ///   microphone connected since the last check unblocks the start.
+    private func refreshStartReadinessWhileIdle() {
         guard !Self.hasActiveCaptureSession(
             pendingStart: pendingStart,
             isListening: isListening,
@@ -546,14 +562,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         ) else {
             return
         }
-        guard currentLocalServiceIssue == .recognizerUnavailable else { return }
-        guard !usingLegacyRecognizerFallback else { return }
-        guard !recognizer.requiresSessionTimeout else { return }
-
-        refreshStartupLocalServiceIssueIfNeeded(force: true)
-        if localServiceIssue != nil {
-            localServiceIssue = cachedStartupLocalServiceIssue
-        }
+        recheckLocalServiceIssueReplacingPersisted()
+        _ = permissions.refreshSnapshot()
     }
 
     @objc private func toggleDictationPaused() {
@@ -696,7 +706,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     /// Start listening for speech input.
     private func startListening() {
-        refreshDeferredStartupReadinessFallbackBeforeStartIfNeeded()
+        refreshStartReadinessWhileIdle()
         switch captureSession.beginStartRequest() {
         case .queueRestartAfterStop:
             // If user re-presses during finalization, start immediately after stop completes.
@@ -1826,8 +1836,18 @@ final class DictationController: NSObject, NSMenuDelegate {
         )
     }
 
-    /// The repeating permission check.
+    /// The repeating permission check. Its only effects are the revocation
+    /// teardown and notice, which act on an active capture session, so an idle
+    /// tick makes no system call. The menu refreshes itself when it opens, and
+    /// each dictation start checks permissions before it captures.
     private func permissionMonitorTick() {
+        guard Self.hasActiveCaptureSession(
+            pendingStart: pendingStart,
+            isListening: isListening,
+            isStopping: isStopping
+        ) else {
+            return
+        }
         refreshPermissionState(showRevocationNotice: true)
     }
 
