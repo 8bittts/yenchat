@@ -322,13 +322,16 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
   In built copies `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier, and outside YEN `yen reload` refuses before it looks for any process; no run has shown `yen reload` inside a copy's pane, because the capture probe runs it only outside YEN.
   Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  The first missing judged record is `au-shell-release-2`; the guest host answers again, and both instances are stopped with no clone left.
-  The first `au-quit-wait` run of each app held a terminal at the first look and ended by the quit timeout, with the hold gone and the window list unchanged during the wait, but neither gives a cause: every `sample` reached its 15 second limit, and the privacy scan refused both records because it reads the colon-joined window fields as an IP address.
-  The fields are now joined with `_` and the scan is unchanged (`tests/284`); a timed guest run shows that the first `sample` of the app takes 79 seconds there and the next one 6, so the limit is now 120 seconds.
-  Run `au-quit-wait-release` and `au-quit-wait-candidate` four times each before any other guest run, because `BDF-app.kept-latest-pane` has the action `fix` and a product change voids every guest record ([What the app does during the quit wait](16-rebuild.md#what-the-app-does-during-the-quit-wait)).
-  Give that defect a cause only from a pattern that every held run shows and no run without a hold shows; the operator decided that the fix lands before the release.
-  Start no judged run on the candidate before that fix: find the cause, fix it test first, build and sign a new candidate, then run every guest record once on it.
-  Finish 1.313 shell runs 2 and 3, both script runs and the four control-pane restart runs (24 planned restarts per app).
+  Both apps miss the quit after the pane cycles in every timed run, and they still run 240 seconds after the request.
+  The candidate's own log shows that the quit event never reaches the app, while the quit of the first launch in the same run is handled within 35 ms; no dialog opens.
+  The cause is not known: the guest's host swapped more than 1 GB each way in 20 seconds during that run, and the samples find the main thread in different code each time.
+  Run the same quit-log run for both apps on a host that does not swap, with the host's memory figures beside it: a handled quit points at the host, and a missing one points at the app.
+  Start no other guest run before that control, and treat the 1.313 shell runs 2 and 3 as provisional, because they ran on the swapping host.
+  Two changes are prepared for the next candidate: the zmx string gate below, and no dictation permission query while dictation is idle.
+  The dictation monitor makes synchronous system calls on the main thread every 4 seconds; that is a weakness in its own right and not the proven cause of the missed quit.
+  Its tests compile and have not run, because the native lane opens the app on the operator's screen.
+  The operator decided that the quit fix (`BDF-app.kept-latest-pane`) lands before the release: start no judged run on the candidate before it, then build and sign a new candidate and run every guest record once on it.
+  Then finish both 1.313 script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
   The automation check reports 6 findings, all from the four records that are not renewed yet (`au-shell-release-2`, `au-shell-release-3` and both script records).
   Survival, CLI and sessions still reject older records, and the guest reconciliation record is stale.
