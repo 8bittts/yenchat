@@ -324,7 +324,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
   The first missing judged record is `au-shell-release-2`; the guest host answers again, and both instances are stopped with no clone left.
   The first `au-quit-wait` run of each app held a terminal at the first look and ended by the quit timeout, with the hold gone and the window list unchanged during the wait, but neither gives a cause: every `sample` reached its 15 second limit, and the privacy scan refused both records because it reads the colon-joined window fields as an IP address.
-  The fields are now joined with `_` and the scan is unchanged (`tests/284`); one timed guest run still has to show whether `sample` ever finishes there.
+  The fields are now joined with `_` and the scan is unchanged (`tests/284`); a timed guest run shows that the first `sample` of the app takes 79 seconds there and the next one 6, so the limit is now 120 seconds.
   Run `au-quit-wait-release` and `au-quit-wait-candidate` four times each before any other guest run, because `BDF-app.kept-latest-pane` has the action `fix` and a product change voids every guest record ([What the app does during the quit wait](16-rebuild.md#what-the-app-does-during-the-quit-wait)).
   Give that defect a cause only from a pattern that every held run shows and no run without a hold shows; the operator decided that the fix lands before the release.
   Start no judged run on the candidate before that fix: find the cause, fix it test first, build and sign a new candidate, then run every guest record once on it.
