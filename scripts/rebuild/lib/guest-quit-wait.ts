@@ -36,9 +36,13 @@ export const SAMPLES = "quit-wait.tgz";
 export const QUIT_WAIT_SECONDS = 30;
 /** The time between two snapshots of the wait. */
 export const QUIT_WAIT_TICK = 5;
-/** How long one sample records, and the most one sample may take with its symbols. */
+/**
+ * How long one sample records, and the most one sample may take with its
+ * symbols. In the guest the first sample of the app took 79 s, nearly all of
+ * it before the tool finished sampling, and the next one 6 s.
+ */
 const SAMPLE_SECONDS = 1;
-const SAMPLE_LIMIT = 15;
+const SAMPLE_LIMIT = 120;
 const LIST_LIMIT = 10;
 
 /**
