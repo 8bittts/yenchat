@@ -21,6 +21,12 @@ const { ideTemp } = createIdeTemp();
 const repoRoot = process.cwd();
 const yenBinPath = join(repoRoot, "yen-cli/bin/yen");
 
+// These cases claim that a run writes a baseline and makes a comparison, not
+// a latency: a suite's own limit only has to stay clear of a busy host. At a
+// load near 100, search ran 7.5 times slower than idle and passed 5 seconds,
+// which failed the baseline and the comparison cases; the limit sits far above.
+const SUITE_LIMIT_MS = "60000";
+
 // Benchmark cases intentionally run the real fixture-backed CLI suites.
 const test = (
 	name: string,
@@ -65,7 +71,7 @@ describe("IDE benchmark harness", () => {
 		const stateDir = ideTemp("yen-ide-benchmark-nobase-");
 		const env = {
 			YEN_IDE_STATE_DIR: stateDir,
-			YEN_IDE_SLO_SEARCH_LATENCY_MS: "5000",
+			YEN_IDE_SLO_SEARCH_LATENCY_MS: SUITE_LIMIT_MS,
 		};
 
 		const res = runYen(
@@ -97,10 +103,10 @@ describe("IDE benchmark harness", () => {
 			const stateDir = ideTemp("yen-ide-benchmark-baseline-");
 			const env = {
 				YEN_IDE_STATE_DIR: stateDir,
-				YEN_IDE_SLO_SEARCH_LATENCY_MS: "5000",
-				YEN_IDE_SLO_LSP_START_MS: "5000",
-				YEN_IDE_SLO_VERIFY_DURATION_MS: "5000",
-				YEN_IDE_SLO_ORCHESTRATION_LATENCY_MS: "5000",
+				YEN_IDE_SLO_SEARCH_LATENCY_MS: SUITE_LIMIT_MS,
+				YEN_IDE_SLO_LSP_START_MS: SUITE_LIMIT_MS,
+				YEN_IDE_SLO_VERIFY_DURATION_MS: SUITE_LIMIT_MS,
+				YEN_IDE_SLO_ORCHESTRATION_LATENCY_MS: SUITE_LIMIT_MS,
 			};
 
 			const res = runYen(
@@ -159,12 +165,54 @@ describe("IDE benchmark harness", () => {
 	);
 
 	test(
+		"a search slowed past 5 seconds still writes a baseline and passes the comparison",
+		() => {
+			// The host's `rg` stand-in takes 6 seconds, as search did at a load
+			// near 100, and finds nothing; the suite still runs to its end.
+			const bin = ideTemp("yen-ide-benchmark-slow-bin-");
+			writeFileSync(join(bin, "rg"), "#!/bin/sh\n/bin/sleep 6\nexit 1\n");
+			chmodSync(join(bin, "rg"), 0o755);
+			const env = {
+				PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+				YEN_IDE_STATE_DIR: ideTemp("yen-ide-benchmark-slow-"),
+				YEN_IDE_SLO_SEARCH_LATENCY_MS: SUITE_LIMIT_MS,
+			};
+			const run = (...extra: string[]) =>
+				runYen(
+					[
+						"ide",
+						"benchmark",
+						"run",
+						"--suite",
+						"search",
+						"--samples",
+						"1",
+						...extra,
+						"--format",
+						"json",
+					],
+					env,
+				);
+
+			const baseline = run("--write-baseline");
+			expect(baseline.status, ideCommandDiagnostics(baseline)).toBe(0);
+			const written = JSON.parse(baseline.stdout).suites[0];
+			expect(written.measurement.warmAvgMs).toBeGreaterThan(5000);
+			expect(written.status).toBe("pass");
+
+			const compared = JSON.parse(run().stdout).suites[0];
+			expect(compared.guardrail.status).toBe("pass");
+		},
+		{ timeout: IDE_CLI_SLOW_TEST_TIMEOUT_MS },
+	);
+
+	test(
 		"benchmark comparison run records non-interference metrics after baseline exists",
 		() => {
 			const stateDir = ideTemp("yen-ide-benchmark-compare-");
 			const env = {
 				YEN_IDE_STATE_DIR: stateDir,
-				YEN_IDE_SLO_SEARCH_LATENCY_MS: "5000",
+				YEN_IDE_SLO_SEARCH_LATENCY_MS: SUITE_LIMIT_MS,
 			};
 
 			const baseline = runYen(
@@ -201,7 +249,7 @@ describe("IDE benchmark harness", () => {
 			const payload = JSON.parse(`${res.stdout ?? ""}`.trim());
 			const suite = payload.suites[0];
 			// A real timing comparison may regress under host load. Verify its
-			// reported result and exit contract, while retaining the absolute SLO.
+			// reported result and exit contract under SUITE_LIMIT_MS.
 			expect(suite.execution.status).toBe("pass");
 			expect(suite.guardrail.status).toBe("pass");
 			expect(["pass", "warn", "fail"]).toContain(suite.comparison.status);
@@ -268,7 +316,7 @@ describe("IDE benchmark harness", () => {
 				],
 				{
 					YEN_IDE_STATE_DIR: stateDir,
-					YEN_IDE_SLO_SEARCH_LATENCY_MS: "5000",
+					YEN_IDE_SLO_SEARCH_LATENCY_MS: SUITE_LIMIT_MS,
 				},
 			);
 			expect(res.status, ideCommandDiagnostics(res)).toBe(1);

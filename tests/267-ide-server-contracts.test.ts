@@ -83,8 +83,20 @@ describe("a language server", () => {
 	test(
 		"fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
 		async () => {
-			const ended = startHeld({ ...override(), YEN_IDE_LSP_INIT_TIMEOUT: "1" });
-			await Bun.sleep(3_000);
+			// A start that reaches its wait late, as on a loaded host: the first
+			// `mktemp`, just before the server is launched, takes 4 seconds.
+			p.onPath(
+				"mktemp",
+				'[ -e "$0.slow" ] || { : > "$0.slow"; /bin/sleep 4; }\nexec /usr/bin/mktemp "$@"',
+			);
+			// The server answers 4 seconds after initialize reaches it: past the
+			// 1-second limit and inside the 8-second default, so only a start
+			// that applies the limit fails. No timer here races the start.
+			const ended = startHeld({
+				...override(),
+				LSP_INIT_DELAY: "4",
+				YEN_IDE_LSP_INIT_TIMEOUT: "1",
+			});
 			rmSync(`${log()}.hold`);
 			expect(await ended).toBe(1);
 			expect(state(override())[1]).not.toBe("ready");

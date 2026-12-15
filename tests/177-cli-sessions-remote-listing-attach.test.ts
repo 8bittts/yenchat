@@ -11,11 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	alive,
 	cliEnvironment,
+	expectGone,
 	header,
 	RemoteHarness,
 	sessionID,
+	waitForFile,
 	yen,
 } from "./fixtures/sessions-remote-harness";
 
@@ -198,18 +199,6 @@ describe("yen sessions attach --host: statuses and backoff", () => {
 		expect(readdirSync(scratch)).toEqual([]);
 	});
 });
-
-async function waitForFile(path: string) {
-	for (let i = 0; i < 100 && !existsSync(path); i++) await Bun.sleep(50);
-	return Number(readFileSync(path, "utf8"));
-}
-
-async function expectGone(pid: number) {
-	for (let i = 0; i < 40 && alive(pid); i++) await Bun.sleep(50);
-	const survived = alive(pid);
-	if (survived) process.kill(pid, "SIGKILL");
-	expect(survived).toBe(false);
-}
 
 describe("yen sessions --host: stopping on a signal", () => {
 	const signals = [

@@ -6,12 +6,13 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 6,
+				"passed": 7,
 				"skipped": []
 			},
 			"none": {
 				"broken": false,
 				"failed": [
+					"IDE benchmark harness > a search slowed past 5 seconds still writes a baseline and passes the comparison",
 					"IDE benchmark harness > benchmark comparison run records non-interference metrics after baseline exists",
 					"IDE benchmark harness > benchmark failures do not emit fake pass samples into the non-interference ledger",
 					"IDE benchmark harness > benchmark invocations isolate their LSP socket directories",
@@ -25,10 +26,10 @@
 			"release": {
 				"broken": false,
 				"failed": [],
-				"passed": 6,
+				"passed": 7,
 				"skipped": []
 			},
-			"sha256": "a820126f05334a33c28936e314e028d60b356bf521b585b658df0fd489bfa8a6"
+			"sha256": "3f9bc1de91a614a7c8bdb731c75018d5e64205dacfa23e5d891959889d26eef6"
 		},
 		"tests/101-ide-s3o-editor-handoff.test.ts": {
 			"candidate": {
@@ -674,7 +675,7 @@
 				"passed": 72,
 				"skipped": []
 			},
-			"sha256": "fdcd0cc77d36dc7445e4c323c156561c1085b3727e42254487c1ce63fb811227"
+			"sha256": "84eec7468c3ab2823522fefe4ae9e2f62cd2d85d42f19f56630fb680991ce7f4"
 		},
 		"tests/173-cli-sessions-directory-mode.test.ts": {
 			"candidate": {
@@ -799,7 +800,7 @@
 				"passed": 22,
 				"skipped": []
 			},
-			"sha256": "9fe87c7a1d1131295e2f1d39510b95710606d00137d6a5385fb8e732d12349ec"
+			"sha256": "d9aefba9a68b96d6d08dda2be8acee601b6780db83f7973605df8da219957ea8"
 		},
 		"tests/178-cli-sessions-directory-repair.test.ts": {
 			"candidate": {
@@ -1150,7 +1151,7 @@
 				"passed": 17,
 				"skipped": []
 			},
-			"sha256": "e5b5d250c262238a773648d1271e44fffc9226e8b15a26496eae7891e04777d6"
+			"sha256": "73b247cb8d0b96d86154c5d8ac3c9f69ac1e4c78d75d06cf20bdf97b7fe47a62"
 		},
 		"tests/261-thumbnail-helpers.test.ts": {
 			"candidate": {
@@ -1404,7 +1405,7 @@
 				"passed": 2,
 				"skipped": []
 			},
-			"sha256": "a488fba1c9fe29620bcd59f5fa5db461b57e2479531ad4a6baa5270878ed3f5e"
+			"sha256": "997adb81744a63240ca2e582447ba3cea0dd2feb6df090b029e0b69d4dac771d"
 		},
 		"tests/35-yazi-config.test.ts": {
 			"candidate": {
@@ -1937,7 +1938,7 @@
 				"passed": 7,
 				"skipped": []
 			},
-			"sha256": "16ca290795ecada2b50e55322f39ad7236ab9aa6b887c9a0bc89125e62d85b7e"
+			"sha256": "a68b376f6175713fb266c8584a4f32cf8305ce2c200cde19db099769c2f0d924"
 		},
 		"tests/92-ide-s3f-doctor.test.ts": {
 			"candidate": {
@@ -2140,12 +2141,12 @@
 	},
 	"host_inputs": "sha256:6104b56c074b6e3a5703c2933c53e286dd7e1d4bab00a7fe6cb349dd051830c2",
 	"host_load": {
-		"end": 6.27,
+		"end": 5.23,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 8.4,
+		"peak": 6.75,
 		"samples": 9,
-		"start": 1.58
+		"start": 2.52
 	},
 	"product": {
 		"candidate": {

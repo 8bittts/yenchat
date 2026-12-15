@@ -76,6 +76,7 @@ import {
 	removeWatched,
 	type WriteState,
 } from "../scripts/rebuild/lib/run-guard-writes";
+import { checkedPid, pidIn } from "./fixtures/pid";
 
 // The run guards every harness run goes through (_docs/16-rebuild.md → Run
 // guards). Each guard is proven by a mistake it must catch: a real stub
@@ -153,7 +154,7 @@ async function start(
 
 /** Record a pid this test did not spawn directly (a reparented daemon). */
 function adopt(pid: number): void {
-	started.push({ pid, exited: null });
+	started.push({ pid: checkedPid(pid), exited: null });
 }
 
 async function waitUntil(check: () => boolean, ms = 5000): Promise<boolean> {
@@ -644,7 +645,7 @@ describe("the leftover guard finds what a run left behind", () => {
 				stdout: "pipe",
 			},
 		);
-		const child = Number((await new Response(shell.stdout).text()).trim());
+		const child = pidIn(await new Response(shell.stdout).text());
 		await shell.exited;
 		adopt(child);
 		expect(await waitUntil(() => procInfo(child)?.ppid === 1)).toBe(true);

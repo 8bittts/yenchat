@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
+import { pidIn } from "./fixtures/pid";
 
 // The public contracts of the zsh and bash integrations (_docs/12-commands.md,
 // the ECA rows of rebuild/rows/entry-shell-cli.jsonl) that need no terminal:
@@ -253,7 +254,7 @@ for (const name of ["zsh", "bash"] as const)
 			);
 			expect(r.stdout).toContain("started");
 			expect(existsSync(pid)).toBe(true);
-			const id = Number(readFileSync(pid, "utf8"));
+			const id = pidIn(readFileSync(pid, "utf8"));
 			const alive = () =>
 				spawnSync("/bin/ps", ["-o", "comm=", "-p", String(id)], {
 					encoding: "utf8",
@@ -282,7 +283,10 @@ for (const name of ["zsh", "bash"] as const)
 		 * seconds to go; one the shell did not signal sleeps for 30.
 		 */
 		const leftOver = (pids: string) => {
-			const ids = readFileSync(pids, "utf8").trim().split("\n").map(Number);
+			const ids = readFileSync(pids, "utf8")
+				.trim()
+				.split("\n")
+				.map((line) => pidIn(line));
 			const deadline = Date.now() + 5000;
 			while (Date.now() < deadline && ids.some(running)) Bun.sleepSync(25);
 			const left = ids.filter(running);

@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { createIdeTemp } from "./fixtures/ide-temp";
+import { checkedPid, pidIn } from "./fixtures/pid";
 
 // The zsh and bash integrations start `yen ide detect` in the background. The
 // CLI and the programs it starts must end when the shell exits and when a newer
@@ -151,7 +152,7 @@ async function openShell(shell: Shell, yen: string) {
 			: "";
 		return [...text.matchAll(/^(\d+) (\d+)$/gm)].map((match) => {
 			const pair: [number, number] = [Number(match[1]), Number(match[2])];
-			for (const pid of pair) started.add(pid);
+			for (const pid of pair) started.add(checkedPid(pid));
 			return pair;
 		});
 	};
@@ -261,11 +262,11 @@ for (const shell of ["zsh", "bash"] as const) {
 				return { jobs: await pane.run("jobs > $OUT"), monitor };
 			};
 			await pane.run("sleep 61 &");
-			const job = Number(await pane.run("echo $! > $OUT"));
+			const job = pidIn(await pane.run("echo $! > $OUT"));
 			// Without job control a job is in the shell's own process group.
 			await pane.run("set +m");
 			await pane.run("sleep 62 &");
-			const grouped = Number(await pane.run("echo $! > $OUT"));
+			const grouped = pidIn(await pane.run("echo $! > $OUT"));
 			await pane.run("set -m");
 			for (const pid of [job, grouped]) started.add(pid);
 			const before = await state();

@@ -41,6 +41,7 @@ import {
 	webContractFindings,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { isYenExecutable } from "../scripts/rebuild/lib/web-target";
+import { pidIn } from "./fixtures/pid";
 
 const root = join(import.meta.dir, "..");
 const RECORD = JSON.parse(
@@ -902,10 +903,11 @@ describe("leak check: a probe shell waiting for probe-go ends with the run", () 
 			["bun", join(import.meta.dir, "fixtures/capture-copy-standin.ts"), dir],
 			{ stdio: ["ignore", "ignore", "ignore"] },
 		);
-		expect(waitUntil(() => existsSync(join(dir, "shell.pid")), 15000)).toBe(
-			true,
-		);
-		const shellPid = Number(readFileSync(join(dir, "shell.pid"), "utf8"));
+		const pidFile = join(dir, "shell.pid");
+		const pidText = () =>
+			existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "";
+		expect(waitUntil(() => /^\s*\d+\s*$/.test(pidText()), 15000)).toBe(true);
+		const shellPid = pidIn(pidText());
 		expect(waitUntil(() => procIdentity(shellPid) !== null, 5000)).toBe(true);
 		return { copy, shellPid, shellId: procIdentity(shellPid) };
 	}

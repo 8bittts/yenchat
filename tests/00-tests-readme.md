@@ -48,6 +48,7 @@ Use `.integration.ts` only for process-spawning IDE coverage that is too slow or
 The harness deletes those directories after each test and tears down any process whose argv contains the path.
 `tests/146-ide-temp-harness.test.ts` fails the suite if an ide test file goes back to raw `mkdtemp`.
 The same call sets the time limits for the file: a 30-second default for each test and each cleanup hook, because Bun's 5-second default fails healthy CLI tests on a loaded machine.
+A test that reads a process ID from a file or from output and then signals it reads it through `pidIn` or `checkedPid` (`tests/fixtures/pid.ts`): an empty read gives 0 through `Number()`, and a signal to 0 ends the test's own process group.
 A test that chains many CLI calls or waits on a daemon passes `IDE_CLI_SLOW_TEST_TIMEOUT_MS` as its `timeout`, never a number; `tests/170-cli-test-limits.test.ts` proves the limits and refuses a numeric one.
 
 A test process never holds a live provider credential.

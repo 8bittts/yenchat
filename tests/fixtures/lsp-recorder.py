@@ -43,6 +43,9 @@ while True:
     params = message.get("params") or {}
     uri = (params.get("textDocument") or {}).get("uri", "")
     if method == "initialize":
+        # LSP_INIT_DELAY: seconds to wait after initialize arrives, counted
+        # from the server's own clock, so a slow start cannot shorten it.
+        time.sleep(float(os.environ.get("LSP_INIT_DELAY", "0")))
         while os.path.exists(os.environ["LSP_LOG"] + ".hold"):
             time.sleep(0.05)
         answer(message, {"capabilities": {"codeActionProvider": True}})

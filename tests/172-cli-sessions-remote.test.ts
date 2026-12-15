@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pidIn } from "./fixtures/pid";
 
 // `yen sessions --host` against a fake ssh (tests/fixtures/fake-ssh.sh): the argv
 // it builds, how it refuses hostile input, how it maps each failure class to an
@@ -538,8 +539,11 @@ describe("yen sessions --host: stopping", () => {
 				stderr: "ignore",
 			});
 			const pidFile = join(sshDir, "pid-1");
-			for (let i = 0; i < 100 && !existsSync(pidFile); i++) await Bun.sleep(50);
-			const ssh = Number(readFileSync(pidFile, "utf8"));
+			const pidText = () =>
+				existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "";
+			for (let i = 0; i < 100 && !/^\s*\d+\s*$/.test(pidText()); i++)
+				await Bun.sleep(50);
+			const ssh = pidIn(pidText());
 			expect(alive(ssh)).toBe(true);
 			cli.kill("SIGTERM");
 			const code = await cli.exited;

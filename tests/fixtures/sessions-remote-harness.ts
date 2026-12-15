@@ -1,4 +1,4 @@
-import { setDefaultTimeout } from "bun:test";
+import { expect, setDefaultTimeout } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -9,6 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { checkedPid, pidIn } from "./pid";
 
 // Shared driver for `yen sessions --host` tests against tests/fixtures/fake-ssh.sh.
 // Each harness owns a root directory; `next()` starts a fresh fake-ssh state
@@ -136,10 +137,42 @@ export function option(argv: string[], name: string) {
 }
 
 export function alive(pid: number) {
+	checkedPid(pid);
 	try {
 		process.kill(pid, 0);
 		return true;
 	} catch {
 		return false;
 	}
+}
+
+/// The pid a fake wrote to `path`, read once the file holds one. The fake's
+/// `echo "$$" > file` leaves the file empty for a moment, so a file that
+/// exists is not yet a pid; after five seconds without one this throws.
+export async function waitForFile(path: string) {
+	for (let i = 0; i < 100; i++) {
+		const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+		if (/^\s*\d+\s*$/.test(text)) return pidIn(text);
+		await Bun.sleep(50);
+	}
+	throw new Error(`no pid in ${path} after 5 seconds`);
+}
+
+/// How `expectGone` looks at and ends a process; a test may pass its own.
+export type PidProbe = {
+	alive: (pid: number) => boolean;
+	kill: (pid: number, signal: NodeJS.Signals) => void;
+};
+const systemProbe: PidProbe = {
+	alive,
+	kill: (pid, signal) => process.kill(pid, signal),
+};
+
+/// Wait two seconds for `pid` to end, end it if it did not, and fail then.
+export async function expectGone(pid: number, probe: PidProbe = systemProbe) {
+	checkedPid(pid);
+	for (let i = 0; i < 40 && probe.alive(pid); i++) await Bun.sleep(50);
+	const survived = probe.alive(pid);
+	if (survived) probe.kill(pid, "SIGKILL");
+	expect(survived).toBe(false);
 }

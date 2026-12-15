@@ -6,6 +6,7 @@ import {
 	createIdeTemp,
 	IDE_CLI_SLOW_TEST_TIMEOUT_MS,
 } from "./fixtures/ide-temp";
+import { pidIn } from "./fixtures/pid";
 
 const { ideTemp } = createIdeTemp();
 
@@ -588,7 +589,7 @@ describe("IDE S3E sharing control plane", () => {
 		);
 		const runningPayload = JSON.parse(runningStatus.stdout ?? "{}");
 		const pidFile = runningPayload.pidFile as string;
-		const pid = Number.parseInt(readFileSync(pidFile, "utf8").trim(), 10);
+		const pid = pidIn(readFileSync(pidFile, "utf8"));
 		expect(Number.isFinite(pid)).toBe(true);
 		process.kill(pid, "SIGKILL");
 
