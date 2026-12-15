@@ -1,5 +1,5 @@
 {
-	"commit": "ead963b43fcca59484abf6696f8caac623679efb",
+	"commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
 	"entries": [
 		{
 			"path": "Contents",
@@ -695,7 +695,7 @@
 				"SUPublicEDKey": "sha256:c18e61c4ec9f291d00d4ff0ed764091ac43e648e3d23def3afd68d70e4d22452",
 				"UTExportedTypeDeclarations": "sha256:d57af76c429697db93170b817bcf0a24d3bc3fdec42a77d35a5ec7f05d0925aa",
 				"YENBuild": "sha256:3bd577cd38f5d96e85aa62910ca6e9f97a0a06786143dbe907a9c03b9496fe8e",
-				"YENCommit": "sha256:a794c766ae04f921fbaa9ac62f32313979242093bc7cc015d63f5accac287a03"
+				"YENCommit": "sha256:e57d2e0690cc03784032c7a427d96f4ce541b291acd98042663b5c32ac94f09c"
 			},
 			"type": "plist"
 		},
@@ -707,8 +707,8 @@
 			"path": "Contents/MacOS/yen",
 			"structure_sha256": "b8c154421dfd3c076a3b5131c617ce0b59d8477306871f47ae02dc1a4f4ecb07",
 			"type": "macho",
-			"unsigned_masked_sha256": "e6888b90a89c808e2319434e1b83934cae84b201b80f76822b0c3dd7216c6ff3",
-			"unsigned_sha256": "411bbd90953e0e4fa7234056d407689f253af7c1a5c4a845af99db587826bd9d",
+			"unsigned_masked_sha256": "bbfe0acd6facaff38138352669622835d8350979ec8db9d43c34893437b68aed",
+			"unsigned_sha256": "b9c3eb1b8b74d47d45826952f8e883ca69f3ba3661477a126b26070da62b5bcb",
 			"uuids": "arm64:24419589-6A4A-3F2A-B0E3-41615AD58F33"
 		},
 		{
@@ -762,8 +762,8 @@
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 			"structure_sha256": "83714977fb926b049f59f3ebf63d454fc0a221c2d9f203dd2eb6fed2a735a287",
 			"type": "macho",
-			"unsigned_masked_sha256": "21c805e0a11547935036ec3ed23888c15443dd6382fd01f0cbdc49c526b7edc8",
-			"unsigned_sha256": "8686982d7f259f6b1f4595dd1dd79989c2220bd2fd6f9ee4e4b4b8abe7feba1b",
+			"unsigned_masked_sha256": "369ca97875d3f8ddf1766b2930221c5efb7700e3f1f86a3f83f9c1caf9d5c0bd",
+			"unsigned_sha256": "3d7c67ecc640008d72cf5841ec095ca22781cb69fa2782534292690f6f8d28ad",
 			"uuids": "arm64:AD53889C-FCD6-364E-BB20-318DCD9DF733"
 		},
 		{
@@ -796,7 +796,7 @@
 		{
 			"catalog_sha256": "3895ef8ccd173ce380c903e571e59281f69a6c409335e855378f427e3f5bc7d8",
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "2f179bc98bbfa80968669b3a076bedf894f5ee09d9815bcdd456ff2c02f05203",
+			"sha256": "9d56e2b6a42854c9f1dd9a71afecf8a91992a62fce9f6c05d1eb02926e769bf9",
 			"type": "file"
 		},
 		{
@@ -821,7 +821,7 @@
 		{
 			"order_free_sha256": "f0b16cd09a5696cdf78d21d7b8e571829ae243e3f2810fbc6d7111711d5adaa2",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "b7ef2c15f54137c06fed43a9af0ae7cafddf977bdfc43b45639b82d3ff0cba40",
+			"sha256": "172ab8a9a2bdb521f849f110f8bcbc6a49d8732a9f295f7c71f46bc69af04648",
 			"type": "file"
 		},
 		{
@@ -1061,11 +1061,11 @@
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"structure_sha256": "2cb929fe82b979d2e9afbd13ae5fe0518ff541c3bd040085cf1d2097424365b9",
+			"structure_sha256": "7e9cb6476386cf577ad55b19465cd9e0a7e421eaa7528d88dd39c97787842d5c",
 			"type": "macho",
-			"unsigned_masked_sha256": "7834702417064e8fb1d5fd432324fb244c5c09445f9f9b9d3455ef62bb38b780",
-			"unsigned_sha256": "978df69ddb3dbcf3906ff86caa89232d1421e91fb551d6e6c7815ffc74321bf4",
-			"uuids": "arm64:7A0BBD5F-A325-3611-B661-7C798D1A1394"
+			"unsigned_masked_sha256": "3a55c0db9fed8f12cf752424be1f75f51ebbad8640d9584b86ad7d5a617b7173",
+			"unsigned_sha256": "da26d55da357f21cb62e0eadaaa0bbeb0ad2769a16bfb54f30f67adea7dce515",
+			"uuids": "arm64:981C00C4-90C3-3E5B-BAEE-238BF4DF4D12"
 		},
 		{
 			"path": "Contents/Resources/commands",
@@ -8583,7 +8583,7 @@
 				"under_root": 8
 			}
 		},
-		"info_commit": "ead963b",
+		"info_commit": "b195df3",
 		"signatures": {
 			".": "adhoc",
 			"Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": "adhoc",
@@ -8610,6 +8610,6 @@
 		"files": 1227,
 		"sha256": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285"
 	},
-	"manifest_sha256": "b121e4e564cbd0405e7dee13862ec7ba480cef9e07989a3f79a69253d3ad8ba5",
-	"tar_sha256": "82fcba28759f34a31fd51ac8477f14f49f07afd035d2aaab3748f0afcb669b89"
+	"manifest_sha256": "211883b5f5699fb9ee95c0ab822b28a42f02bd906afed858f67512f1dcd04768",
+	"tar_sha256": "17eaff6ae1956d04918eaca951ab0620f28876c5f1f3e83d4f34398dcd53cd44"
 }
