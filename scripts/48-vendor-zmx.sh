@@ -192,10 +192,13 @@ ZMX_BUILD_LOCK="$ZMX_BUILD_ROOT.lock"
 # Print how many of the binary's strings match the pattern ($3 = i ignores
 # case). grep counts to the end of the input: a quiet grep exits at its first
 # match, strings dies on the closed pipe, and pipefail then reads the match as
-# a failed pipeline, which is no match to the caller.
+# a failed pipeline, which is no match to the caller. strings reads a named
+# Mach-O by its sections only and skips the symbol table, where an unstripped
+# binary keeps its object paths and symbol names, so it reads the whole file
+# from standard input.
 zmx_strings_count() {
     local all
-    all=$(strings -a "$1") || return 1
+    all=$(strings -a - < "$1") || return 1
     printf '%s\n' "$all" | grep -c"${3:-}"E -- "$2" || true
 }
 
