@@ -1,6 +1,6 @@
 {
 	"built_at": {
-		"host": "ead963b4",
+		"host": "b195df3a",
 		"reference": "44849a1"
 	},
 	"by_result": {
@@ -25,7 +25,7 @@
 		"removed_class": "terminfo"
 	},
 	"rows": 1710,
-	"rows_sha256": "f64b5e1177749fc47d7463aec65c2613a7a62f102f7b9c831e92c7a56069f629",
+	"rows_sha256": "c859d3631b8134000ced4d505823a1149ef3979650f2c7cbaafabeb9a3f6199d",
 	"rules": {
 		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
 		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
@@ -58,7 +58,7 @@
 		},
 		"Contents/Resources/bin/zmx": {
 			"literals.__cstring": {
-				"only_host": 1,
+				"only_host": 4,
 				"only_reference": 1
 			}
 		}

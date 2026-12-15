@@ -84,12 +84,15 @@
 			"key": "content:Contents/Resources/Notices/ThirdPartyComponents.txt"
 		},
 		{
-			"cause": "zmx was vendored again after the commit the reference bundle was built at, for a new build input id of the vendored engine (yen-terminal/.zmx-baseline, build_input_id); the host copies the current vendored binary, whose digest is the baseline's output_sha256 (scripts/lib/bundle-resource-phases/03-binaries.sh). The only compared string that differs is that id.",
+			"cause": "zmx was vendored again after the commit the reference bundle was built at, for a new build input id of the vendored engine (yen-terminal/.zmx-baseline, build_input_id); the host copies the current vendored binary, whose digest is the baseline's output_sha256 (scripts/lib/bundle-resource-phases/03-binaries.sh). The compared strings that differ are that id and the three escape sequences that the recipe's output bound writes when it redraws a client that fell behind (scripts/48-vendor-zmx.sh, patch_zmx_source).",
 			"key": "content:Contents/Resources/bin/zmx",
 			"structure": {
 				"literals.__cstring": {
 					"only_host": [
-						"engine-9564c9eda70c-eca00530d109fb02"
+						"\u0018\u001b[0m",
+						"\u001b[H\u001b[2J",
+						"\u001b[r\u001b[=0;1u\u001b[>4m\u001b]8;;\u001b\\\u001b]104\u001b\\\u001b]110\u001b\\\u001b]111\u001b\\\u001b]112\u001b\\\u001b(B\u000f\u001b[0m\u001b[H\u001b[2J",
+						"engine-9564c9eda70c-7b1a36e3944101ab"
 					],
 					"only_reference": [
 						"engine-9564c9eda70c-f68d81def9874536"

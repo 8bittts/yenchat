@@ -415,7 +415,7 @@ describe("causes that name their source", () => {
 		);
 	});
 
-	test("the zmx cause names the baseline's build input id as its only host string", () => {
+	test("the zmx cause names the baseline's build input id and only strings the recipe writes", () => {
 		const zmx = recorded.find(
 			(r) => r.key === "content:Contents/Resources/bin/zmx",
 		);
@@ -423,7 +423,22 @@ describe("causes that name their source", () => {
 			read("yen-terminal/.zmx-baseline"),
 		)?.[1];
 		const cstring = zmx?.structure?.["literals.__cstring"];
-		expect(cstring?.only_host).toEqual([pin as string]);
+		expect(cstring?.only_host).toContain(pin as string);
+		// Every other host string is a literal the recipe's Zig edits write,
+		// in Zig's escaped form.
+		const recipe = read("scripts/48-vendor-zmx.sh");
+		const zig = (s: string) =>
+			[...s]
+				.map((c) => {
+					const code = c.charCodeAt(0);
+					if (c === "\\") return "\\\\";
+					return code < 0x20 ? `\\x${code.toString(16).padStart(2, "0")}` : c;
+				})
+				.join("");
+		for (const s of (cstring?.only_host ?? []).filter((s) => s !== pin))
+			expect(`${zig(s)} ${recipe.includes(`writeAll("${zig(s)}")`)}`).toBe(
+				`${zig(s)} true`,
+			);
 		expect(cstring?.only_reference).toHaveLength(1);
 		expect(cstring?.only_reference?.[0]).toMatch(
 			/^engine-[0-9a-f]{12}-[0-9a-f]{16}$/,
