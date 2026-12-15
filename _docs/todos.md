@@ -67,60 +67,6 @@ Each phase exit also runs `bun scripts/rebuild/64-shipping-commits.ts --check`, 
 This phase makes YEN worse if a behavior gets no matrix row, because later phases test only what has a row.
 The counter is an inventory that starts from the built bundle and from a pristine Ghostty build, not from YEN’s changes.
 
-- [x] Pin the reference release, app and engine commits, zmx build ID, dependency hashes, compiler, SDK and test machine.
-  Record the latest released `libghostty-vt` version beside the engine pin.
-  List every upstream commit between that release tag and the pin that touches `src/terminal`, `src/input`, `src/simd`, `src/unicode` or `include/ghostty/vt`, and give each a matrix row.
-  Capture the old app running against disposable fixtures.
-  Treat a capture taken before the Phase 2 isolation proof as provisional; the Phase 2 exit repeats it. [Rebuild data](16-rebuild.md)
-- [x] Inventory the tracked overlays, whole-file replacements, patch plan, branding phases, generated Xcode targets and resources, CLI, helpers and zmx patches.
-  Include every overlay phase and its inline edits outside the patch plan.
-  Start from the reference build as well as from YEN’s changes: list every compiled source file, `Info.plist` key, entitlement and bundle resource path, and mark each as YEN-owned, patched or inherited unchanged.
-  An inherited item with no caller, test or doc still needs a behavior and an acceptance case, or a recorded decision to drop it.
-  Map each to its upstream origin, YEN caller, behavior, owner, proposed disposition and acceptance case.
-  The disposition is keep, replace with the documented library pattern, or retire.
-  Retire only an item with no user contract: a build workaround, a brand rewrite, a compatibility path below the upgrade floor, archived code, a duplicate path, or source the shipped macOS app never runs.
-  The upgrade floor is 1.313, the most recent release when the operator approved the plan: an upgrade accepts state, config and live sessions from 1.313 and every later release, and from nothing older.
-  Reconcile the inventory with the actual build graph and the final signed bundle. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Patch plan](../scripts/lib/overlay-patch-plan.json) · [Security inventory](04-security.md) · [Inventory data](16-rebuild.md#authored-inventory)
-- [x] Compare the reference app with a pristine Ghostty build at the same pin.
-  List the config keys, keybind actions, menu and palette items, App Intents, AppleScript commands and CLI actions of each.
-  Give every Ghostty feature that YEN lacks, hides or changes a matrix row and a recommendation.
-  Record each as an item in this backlog marked `Decision: open`; `/update-yen` asks the operator to adopt or opt out of each one when it runs, and the answer goes in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline)
-  An open decision does not hold the rebuild, which keeps what YEN ships today.
-  Removing one keybind action from the YEN list must make the comparison report it. [Comparison data](16-rebuild.md#ghostty-feature-baseline)
-- [x] Classify the engine surface YEN uses against the released C headers and the optional-feature table.
-  Cover each embedder function, action tag, binding action, config key, engine CLI action and effect callback.
-  Mark each as provided by the library, provided through a host callback, or host-owned.
-  Confirm each feature the app needs with `ghostty_build_info()` on the released XCFramework. [Optional features](https://lib.ghostty.org/vt/features.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Classification data](16-rebuild.md#engine-surface)
-- [x] Enumerate every public and supported internal entry point from the manual, command catalog, owner docs, native suites and manual checks.
-  Give each matrix row a stable ID, owner, fixture, expected result, reference evidence, candidate evidence and status.
-  Mark automated, signed-app, hardware and human checks separately.
-  Record the identifier of every native test the reference executes, per lane.
-  Add terminal identity rows: `TERM`, the terminfo path, `TERM_PROGRAM`, the XTVERSION and device-attribute replies, and each `YEN_*` variable a shell receives.
-  Track new fixes that land on the shipping branch until cutover.
-  Build synthetic fixtures from supported historical formats.
-  The synthetic fixture has two homes: `current` holds the forms 1.313 writes, and `older-forms` holds the older forms a 1.313 install can keep, so eight of the eleven `UPG-floor` rows name a synthetic home.
-  A delivered notification, a saved Shortcuts entity and a colorized icon record without a version wait for the Phase 2 capture.
-  State that only a running 1.313 can produce, such as saved windows, a live session, the keychain item and system grants, has capture steps instead and waits for the Phase 2 disposable user.
-  Keep user data, private history, credentials, terminal transcripts and machine paths out of commits and evidence shared publicly. [Entry points](16-rebuild.md#entry-points) · [Native test record](16-rebuild.md#native-test-record) · [Upgrade data](16-rebuild.md#upgrade-from-1313)
-- [x] Set acceptance budgets before changing the engine.
-  Record cold and warm builds, a one-file UI edit, an upstream bump, patch interventions, app and DMG sizes, launch, key latency, scrolling, memory and idle CPU.
-  Add owned lines of non-product code and upstream commits triaged per bump.
-  Count the zmx build, its toolchain and its upstream source pin inside every total.
-  Define repeatable workloads, host load, run counts, ranges and tolerated regressions.
-  Give each measured budget an owner and a numeric stop threshold.
-  A waived budget has an owner and no numeric stop.
-  Report bundled tools separately from the engine.
-  The budget record is at stage `measured` with 51 rows: 47 measured, 4 waived and 0 pending (`bun scripts/rebuild/89-budget-record.ts --check`).
-  The 10 build rows and the size rows are measured, each with an owner and a numeric stop threshold.
-  The history rows are measured except `BUD-bump-zmx-upstream-commits`, which is waived.
-  The 6 runtime rows have run.
-  `BUD-launch-first-window`, `BUD-launch-open-to-window` and `BUD-memory-after-workload` are measured.
-  `BUD-key-latency-send-key`, `BUD-scroll-throughput` and `BUD-idle-cpu` are waived, because each range is wider than its tolerated regression, and none of the three has a stop threshold.
-  `BUD-bump-zmx-upstream-commits` is `waived`: history holds one zmx pin bump, and the operator set no numeric limit.
-  There is no observation window.
-  Update everyone when the release is ready.
-  The previous artifact stays available so a bad release can be replaced.
-  Details are in [Acceptance budgets](16-rebuild.md#acceptance-budgets).
 - [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
   Mark baseline defects and manual prerequisites explicitly.
   The reconciliation, defect and prerequisite records are in [Phase 1 exit records](16-rebuild.md#phase-1-exit-records).
@@ -275,15 +221,6 @@ This phase makes YEN worse if YEN owns a renderer, font stack or configuration l
 The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.
 The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
 The exit rule gives the same result, `keep-extracted-host`, so the phase has no open box and holds no later phase. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
-
-- [x] Close the reply gaps of the direct pane.
-  Set mode 2027 and the blinking-cursor mode when the pane creates its terminal, and pass the theme's foreground, background, cursor color and palette.
-  Exit: after a new `96 --direct` run, `scripts/rebuild/96-app-replies.ts --check` reports `findings=0` ([App query replies](16-rebuild.md#app-query-replies)).
-  Evidence: the pane sets mode 2027, the default cursor blink and the theme when it creates its terminal ([Start modes and theme](16-rebuild.md#start-modes-and-theme)); after a new `96 --direct` run with YEN's default theme, `96 --check` reports `equal=23 differences=4 findings=0`, and `scripts/rebuild/lib/app-replies-compare.ts` declares no finding cause.
-- [x] Bind the direct pane app's build receipt to the sources it compiled.
-  `78-direct-app.ts` records the digest of the staged `yen-vt` and `yen-direct` sources, and `78 --check` fails when the tree's differ.
-  Exit: a change to a Swift source of either package fails `78 --check` until `78` runs again, and the new receipt fails `79 --check` until `79` runs again ([Direct pane app](16-rebuild.md#direct-pane-app)).
-  Evidence: `rebuild/vt-direct/build.json` names the digest of each staged package copy, `78 --check` fails with one message per package whose tree digest differs (`tests/233`), and `79 --check` fails on a new receipt until `79` runs again, because the archive digests differ ([Direct pane app](16-rebuild.md#direct-pane-app)).
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
@@ -496,18 +433,6 @@ It applies to the architecture that shipped, the extracted host.
 
 The Phase 1 inventory found these gaps in the gates of the current line, which ships until cutover. [Authored inventory](16-rebuild.md#authored-inventory) · [Native test record](16-rebuild.md#native-test-record)
 
-- [x] Add the colorized icon file to the replacement manifest.
-  The overlay `ColorizedYENIcon.swift` replaces upstream's `ColorizedGhosttyIcon.swift`, and it was the only one of 41 replaced files with no pair (`INV-overlay-colorized-icon-unpaired`).
-  A manifest row now names the upstream path of a renamed overlay, and the pair check fails on a changed hash or a missing path. [Replacement manifest](../yen-terminal/.overlay-upstream-pairs.txt) · [Pair check](../scripts/lib/overlay-upstream-pairs.sh)
-- [x] Run `WebPreviewRepresentableTests` in a native lane.
-  `AGENTS.md` names that suite as the guard for browser preview isolation, and no lane script selected it at the reference release (`rebuild/rows/native-tests-not-executed.jsonl`).
-  It now runs alone in the browser lane and in the release component slice, which fails when the suite fails or runs zero tests. [Local build loops](05-infrastructure.md#local-build-loops)
-- [x] Make the arm64-only rule and its gate agree with the bundle.
-  The release gate checked only the 11 tools in `Resources/bin` (`INV-bundle-ungated-executables`, `INV-bundle-sparkle-universal`).
-  It now checks every Mach-O file in the bundle, requires `Contents/MacOS/yen` and the Dock tile plug-in, and exempts Sparkle's five universal files by name. [Bundled binary inventory](04-security.md#bundled-binary-inventory-resourcesbin)
-- [x] Retire the undo-timeout patch.
-  Its marker matched text the unpatched `Ghostty.Config.swift` already held, so it never applied (`BDF-release.vacuous-patch-marker`), and `undo-timeout` is a non-optional `Duration` in the engine, so the Swift bridge always reads a value.
-  `patch-file.py` now fails a marker that matches while the old block is unpatched, branding check 37c fails when the engine makes the setting optional, and zmx is vendored again from the regenerated mirror. [Source patches](04-security.md#source-patches-apply-overlayssh-anchors) · [zmx build recipe](../scripts/48-vendor-zmx.sh)
 - [ ] Remove the build paths from the shipped executables.
   The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17.
   The signing phase archives the dSYMs and strips both files before the first signature, and `13-scan-artifact-fingerprints.sh` reads the symbol tables of YEN's own executables before anything is uploaded.
@@ -523,101 +448,13 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `08` runs `name-in-text` and `changed-sparkle` as controls, each gate refuses its change for its own reason, and the unchanged candidate passes.
   The pins also match the signed 1.313; the text scan refuses 1.313 for a notice and an IDE file that differ from the current sources.
   The next signed release must show `text_files=` and `sparkle_files=5 sparkle_slices=10` in the receipts of both scripts. [Upstream name in text files](04-security.md#upstream-name-in-text-files) · [Sparkle executable pins](04-security.md#sparkle-executable-pins)
-- [x] Check every bundled resource class in a release gate.
-  `05-detect-failures.sh` runs `verify_bundle_required_resources` (`scripts/lib/bundle-required-resources.sh`), which fails on each missing path of `scripts/lib/bundle-required-resources.txt`: terminfo, the 10 nibs, the engine share files and man folder, the icons, `PkgInfo`, `YEN.sdef`, the CLI resources and the locale catalogs.
-  The fingerprint scan records a `locale:missing` finding, which fails `enforce` mode, for an app bundle with no `locale` folder or no catalog.
-  `tests/218-bundle-resource-gate.test.ts` fails each class on a fixture bundle and requires a list entry for every inventory path of the gated duties.
-  The check passes on a build of the 1.313 commit, and each 1.313 copy with one class removed fails for that class only. [Required resource list](../scripts/lib/bundle-required-resources.txt) · [Build responsibilities](16-rebuild.md#build-responsibilities)
-
 ### Test isolation
-
-- [x] Stop the `yen ide` tests from writing into the real home directory.
-  Run with the real `HOME`, the suite left trust lists, evidence files and logs in `~/.config/yen/ide`, which the rebuild's operator-state check reads.
-  `tests/01-preload.ts` now gives every test run a scratch state directory, and `tests/201-test-home-isolation.test.ts` fails when a command the suite runs writes under `HOME`. [Test rules](../tests/00-tests-readme.md#philosophy) · [Quality](09-quality.md)
-
-- [x] Unregister the app products of the clean-root and budget builds.
-  Xcode records each built `YEN.app` in the LaunchServices database, and the record outlives the scratch folder, so an open by bundle identifier can reach a scratch copy.
-  `54-tracked-build.ts` removes the records under its work folder and fails when one stays, and `24-clean-root.ts`, `27-offline-rebuild.ts` and `82-budget-build.ts` do the same through `lib/build-unregister.ts` after a successful build, a failed build and a thrown error, printing `unregistered=<n> remaining=0`.
-  `tests/220-rebuild-app-registration.test.ts` proves each script's build seam with a fake cleanup, fails when a `main` builds outside its seam or deletes a build folder before its records, and a dummy bundle registered with `lsregister -f` left the database through the same function.
-  One real run of each printed `remaining=0` (24 and 82 `unregistered=2`, 27 `unregistered=0`), and dumps read outside the scripts hold no record left under any work folder and the same count of bundle paths in the database before and after each run, which `59-unregister-runs.ts --check` and `tests/236-rebuild-unregister-runs.test.ts` hold. [App registration](../scripts/rebuild/lib/app-registration.ts) · [Tracked host engine](16-rebuild.md#engine) · [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps) · [Unregister runs](16-rebuild.md#unregister-runs)
-
-- [x] Make the two shell tests that fail under host load deterministic.
-  `tests/259-shell-integration-contracts.test.ts` "a second hang-up while detect files are removed" and `tests/75-ide-s2-controls.test.ts` "zsh shell detect clears stale PID temp files" each failed in some parallel runs, and the first also failed alone.
-  259 was a test fault: its stand-in for login ended at the first hang-up, and that end hung up bash before the exit hook ignored it, which is the residual of `BDF-app.detect-file-left-at-hang-up`.
-  The stand-in now outlives the first hang-up, and the test sends the second one after the hook has removed the first file, to every process group of the session, because the hook removes the files in a job of its own.
-  75 was a product race: the prompt found the result file empty, the detect then wrote it and ended, and the prompt removed the full file.
-  Both shells now check that the detect has ended before they read the file, and the stale-file test waits until the shell has used the file instead of polling 200 times.
-  Evidence: with 8 copies of one test at a time, 5 rounds, 259 failed 19 of 40 runs, 75 zsh 7 of 40 and 75 bash 2 of 40 before, and all 120 passed after; with 16 copies beside 18 busy loops, all 96 runs of 259 and 75 zsh passed.
-  The new test "applies a result that lands while the prompt checks the detect" forces that order in zsh and bash and fails on the old source, and 259 fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. [Defect row](../rebuild/rows/baseline-defects.jsonl) · [Shell integration](12-commands.md)
 
 - [ ] Make the guest pane shell's instrumentation signal-safe.
   The three pane fragments (sessions, survival, privacy) only count in a trap: the work runs from the line editor, woken through a FIFO the shell holds itself (`scripts/rebuild/lib/guest-pane-wake.ts`) and by a once-a-second `sched` beat, and each restart run opens one control pane whose shell sets no traps.
   In plain zsh with no app the new fragments answered 67,602 sessions looks and 58,931 survival looks with no wedge, no late answer and no duplicate, and they answer during a burst of signals (`tests/281`).
   A loss in the control pane points at the app or the daemon, and a loss only in trapped panes points at the harness.
   Exit: both apps complete the control-pane restart runs in [guest acceptance](#resume-guest-acceptance), and the renewed guest records pass their checks.
-
-- [x] Make the offline matrix refuse a run that host load voids.
-  `100-offline-matrix.ts --run` samples the 1 minute load average at its start, every 30 seconds and at its end, records the start, peak and end, and writes no record when a sample is above 60 or cannot be read; `--check` refuses a record that states no load or a peak above the limit (`tests/283-offline-matrix-host-load.test.ts`). [Offline matrix](16-rebuild.md)
-
-- [x] Make `tests/262-cli-app-boundary.test.ts` independent of the host's processes.
-  1.313's `yen web` asks `pgrep -x YEN` whether YEN runs, and the case "the notification names" stubbed only `ps`, so the first matrix run under the load gate failed it on the 1.313 side on a host with no YEN process.
-  The case now stubs `pgrep`, it passes on both trees with a host `pgrep` that answers either way, no other matrix test reaches an unstubbed host-wide process lookup, and the next matrix run recorded no finding at a peak load of 7.69.
-
-- [ ] Find why two tests failed once on the candidate side of an offline-matrix run.
-  "IDE benchmark harness > benchmark run writes a fixture-backed baseline across all suites" (`tests/100`) and "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds" (`tests/177`) each failed once, and passed alone, in a rerun of the same 66 files and in every later matrix run.
-  The `tests/100` case runs under a 120 second limit; the `tests/177` case ran under Bun's 5 second default, because no limit reached it, and takes 3.1 seconds on an idle host.
-  The failure text was lost, because the run wrote one report for all sides; each side now keeps its own report.
-  `tests/fixtures/sessions-remote-harness.ts` now sets a 60 second default for every file that imports it, above its own 15 second limit per CLI call (`tests/170-cli-test-limits.test.ts`).
-  A first stress batch of 50 copies each at a 1 minute load of 77 to 104 failed 21 copies of `tests/100`, where the search suite took 5124 to 5176 ms against the case's 5000 ms limit, and 7 copies of `tests/177`, whose workers were killed by SIGKILL in the signal cases.
-  Exit: a failing run names the cause and it is fixed, or 500 parallel copies under load pass.
-
-- [ ] Find why `yen ide lsp trust` returned no output once in a parallel run.
-  `tests/267-ide-server-contracts.test.ts` failed once in the offline matrix: the spawn in its setup gave no output and no error text, and it did not recur in 104 later copies.
-  The fixture now reports the exit status, the signal and the spawn error (`tests/275-live-fixture-failure-text.test.ts`), so a repeat names its cause.
-  The other failure of that test, the fixed 8 second limit for a server's answer to `initialize`, is closed: `YEN_IDE_LSP_INIT_TIMEOUT` sets the limit, the default stays 8, and the test sets 100. [Commands](12-commands.md)
-  Its hooks are not the cause: `createIdeTemp()` sets a 30 second default above them, and a hook takes the default in force when it registers (`tests/170-cli-test-limits.test.ts`).
-  The same stress batch failed 38 of 50 copies in "fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT": the case removes the hold after 3 seconds, so a start that has not reached its 1 second wait by then gets its answer and exits 0.
-  Exit: the cause is named from a failing run and fixed, or 500 parallel copies under load pass.
-
-### Shell integration
-
-- [x] Stop the first prompt from opening the Command Line Tools install dialog on a Mac without them.
-  In YEN 1.313 the first-prompt `yen ide detect` ran the `/usr/bin/python3` shim for the workspace identity and the descendant project scan.
-  The detect now builds the identity with shell builtins and lists folders with `/usr/bin/find`, which is not a shim.
-  `tests/215-ide-detect-no-developer-tools.test.ts` fails when the detect, the opt-in history and env hooks or the zsh and bash first prompt start a developer-tool shim. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
-- [x] Stop the docked tab sidebar and the split labels from opening the Command Line Tools install dialog on a Mac without them.
-  In YEN 1.313 the docked tab sidebar runs the `/usr/bin/git` shim for each pane's folder every 15 seconds, and the guest opened the dialog within about 6 seconds ([probe record](../rebuild/guest/probes/gs-app-repo-sidebar.json)); worktree naming in the split labels reaches the same client.
-  `GitDrawerShellClient.run` now checks `DeveloperToolAvailability.gitIsInstalled` first, and `tests/221-app-developer-tool-shims.test.ts` fails when an automatic shim start skips the check; the tracked host build of `main` with the check opened no dialog in the guest with the docked sidebar or without it, while 1.313 opened it in the same sitting ([probe record](../rebuild/guest/probes/sg-built-repo-sidebar.json)).
-  The split labels start git only through the same `GitDrawerShellClient.run`, so the same check covers them; no guest probe opens a split, so that path ran in no app. [Guest probes](16-rebuild.md#reference-runs-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
-
-The next four items changed a host input, and the signed candidate that the guest runs installed is built from a commit that holds all four.
-
-- [x] Ignore the hang-up while the exit hook removes the first prompt's detect file, in zsh and bash.
-  A second hang-up can end zsh before the hook is done, in 1.313 and in the candidate, and the file stays in the user's temporary folder with mode 0600 (`BDF-app.detect-file-left-at-hang-up`).
-  Measure bash first, because only zsh was measured.
-  Write the failing test first, with a session leader between the terminal and the shell, as `login` is; a shell that leads its own session does not show the defect.
-  Files lost before the hook starts remain: with the hang-up ignored in the hook, zsh still lost 10 of 600 for each app. [Privacy runs](16-rebuild.md#privacy-and-reliability-in-the-guest) · [Defect row](../rebuild/rows/baseline-defects.jsonl)
-  Evidence: the source has the fix for both shells, and `tests/254-detect-file-hang-up.test.ts` sends the hang-up at fixed points of the exit and checks the user's hang-up trap, exit hooks and exit status.
-  bash had the defect at almost every close, because bash-preexec ran the preexec functions before the exit hook.
-  Of 1,600 interleaved ends for each version, zsh left 70 files with 1.313, 60 with the candidate and none with the fix, and bash left 1,575, 1,578 and 74.
-  The 74 remain when the hang-up comes before the bash hook ignores it, and the signed candidate holds the fix.
-  With the detect fix of the next item as well, bash left the file in 42 of 800 interleaved ends and in 37 of 800 without it, so about 5% of bash closes remain. [Privacy runs](16-rebuild.md#privacy-and-reliability-in-the-guest)
-- [x] End a detect that still runs when its shell exits or changes the folder, in zsh and bash.
-  The hook signals the background subshell and not the CLI it started, so the CLI lives on, in 1.313 and in the candidate (`BDF-app.detect-left-at-exit`).
-  Exit: the two tests marked as failing in `tests/259-shell-integration-contracts.test.ts` pass without the marker. [Defect row](../rebuild/rows/baseline-defects.jsonl)
-  Evidence: `/usr/bin/perl` makes the detect lead a process group of its own and then becomes the CLI, so the exit hooks and a newer detect signal that group, and the CLI ends with every program it started, in zsh and bash.
-  A hook signals only a child of its own shell, so a process that got the PID of an ended detect gets no signal.
-  The two tests pass without the marker, beside a test of a change of folder and a test that the user's traps, exit hooks and exit status stay.
-  `tests/267-detect-ends-with-shell.test.ts` checks the exit, a hang-up, a newer detect, a reused PID, and that the user's jobs and job control stay; it fails when the hook signals the PID alone or skips the parent check.
-  The signed candidate holds the fix, and its tests run on both builds. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
-- [x] Correct three answers of `yen ide` that are wrong in 1.313 and in the candidate.
-  `lint run --changed` fails when the linter reads none of the changed files (`BDF-app.changed-files-no-match`), `test status` and `verify` break without python3 and do not name it (`BDF-app.ide-needs-python3`), and `debug status` calls a running debugger stale (`BDF-app.debug-start-reads-stale`).
-  Exit: the three tests marked as failing in `tests/265-ide-project-contracts.test.ts` pass without the marker. [Defect rows](../rebuild/rows/baseline-defects.jsonl)
-  Evidence: the three tests pass without the marker, beside tests that `verify` records the skipped pytest step, that a watch interval needs no python3, and that `debug stop` ends a debugger in the foreground.
-  The other `yen ide` commands still use python3 for their own work, and the signed candidate holds the fix. [Offline rows](16-rebuild.md#offline-rows-on-both-builds)
-- [x] Correct the comment in `third-party-notices.sh` that says the fingerprint gate does not read text resources.
-  The gate now reads every text file of the app, and `text-allowances.json` names the text it allows. [Notice checks](../scripts/lib/third-party-notices.sh) · [Allowed text](../scripts/release/text-allowances.json)
-  Evidence: the comment in the source says so.
 
 ### Ghostty feature baseline decisions
 
