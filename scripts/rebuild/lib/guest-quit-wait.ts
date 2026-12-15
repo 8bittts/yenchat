@@ -45,7 +45,8 @@ const LIST_LIMIT = 10;
  * The app's windows as the window server lists them. `CGWindowListCopyWindowInfo`
  * needs no privacy grant; without Screen Recording it gives no window titles,
  * so a window is only `named` or `unnamed`. Each window is
- * `number:layer:onscreen:x,y,width,height:alpha:named`. A sheet or an alert is
+ * `number_layer_onscreen_x,y,width,height_alpha_named`: fields joined by `:`
+ * read as an IPv6 address to the record's privacy scan. A sheet or an alert is
  * a window of its own, on the app's layer or the modal panel layer.
  */
 export const WINDOWS_JS = `ObjC.import("CoreGraphics");
@@ -61,7 +62,7 @@ function run(argv) {
     var b = w.kCGWindowBounds || {};
     out.push([w.kCGWindowNumber, w.kCGWindowLayer, w.kCGWindowIsOnscreen ? 1 : 0,
       [b.X, b.Y, b.Width, b.Height].map(function (x) { return Math.round(x || 0); }).join(","),
-      w.kCGWindowAlpha, w.kCGWindowName ? "named" : "unnamed"].join(":"));
+      w.kCGWindowAlpha, w.kCGWindowName ? "named" : "unnamed"].join("_"));
   }
   return "all=" + all.length + " n=" + out.length + (out.length ? " " + out.join(";") : "");
 }`;
