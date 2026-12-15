@@ -12,10 +12,11 @@ import { join } from "node:path";
 import {
 	AU_DIR,
 	AUTO_RUNS,
+	RECORDS,
 	STEPS,
 	stepsDigest,
 } from "../scripts/rebuild/lib/guest-auto";
-import { stopReason } from "../scripts/rebuild/lib/guest-auto-check";
+import { AUTO_DIR, stopReason } from "../scripts/rebuild/lib/guest-auto-check";
 import {
 	GRAPH,
 	HOLDER_RUNS,
@@ -33,6 +34,7 @@ import {
 	windowsSeen,
 } from "../scripts/rebuild/lib/guest-holders-read";
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
+import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import {
 	AUTORELEASE_TREE,
 	LEAK_TREE,
@@ -69,9 +71,16 @@ describe("the steps", () => {
 			"se-apple-events",
 			"au-closing",
 		]);
-		// The runs that were started from 7d0ad82b have these digests.
-		expect(stepsDigest("shell")).toStartWith("36eba2fbe3c1");
-		expect(stepsDigest("script")).toStartWith("bb7d044254a7");
+		// Every judged record was made with the list as it is now.
+		const judged = Object.keys(RECORDS);
+		expect(judged.length).toBe(8);
+		for (const name of judged) {
+			const record = JSON.parse(
+				readFileSync(join(REPO_ROOT, AUTO_DIR, `${name}.json`), "utf8"),
+			);
+			const family = name.startsWith("au-shell-") ? "shell" : "script";
+			expect([name, record.steps_sha256]).toEqual([name, stepsDigest(family)]);
+		}
 		for (const name of Object.keys(HOLDER_RUNS))
 			expect(AUTO_RUNS[name]).toBeUndefined();
 	});

@@ -37,17 +37,17 @@ Start with Phase 1 and complete each phase in order.
 A public release uses the existing release process and its own acceptance decision.
 The rebuild ships as `2.000`, the operator's choice; until then the current line gets routine updates and fixes only.
 Full parity means every inventoried contract has passing evidence, including manual checks where required.
-The three candidate capture records (sessions off, sessions on, bash) each come from one run of the Developer ID signed copy of the current product source, each on its first launch with no operator change and no process left; the capture row check judges 39 rows with no finding, and the terminal-links row is pending.
+The three candidate capture records (sessions off, sessions on, bash) each come from one run of the Developer ID signed copy of `23c6734b`, each on its first launch with no operator change and no process left; the capture row check judges 39 rows with no finding, and the terminal-links row is pending.
+The current signed candidate has a newer zmx, so run the three captures again on it when the screen is free.
 The reference capture record holds three shell fields that no capture run wrote (`yen_chpwd_loaded`, `yen_deferred_init_gone`, `yen_preexec_loaded`); a new run of that record replaces them.
 Keep external browser and mail-handler delivery open until a capture records that each click started the default handler: in the recorded run neither the capture-off `https` hand-off nor the `mailto` hand-off was observed, so `ECA-terminal-links` stays pending.
 The capture ends a hand-off process only when that process's own environment holds the run's fixture home, and no run has shown yet that a handler started by LaunchServices carries it; a handler without it fails the run and keeps the fixture home.
 In the signed candidate a `yen web open --split` from the pane's shell opened the split in the one window that holds the pane, with sessions off and on; no run has observed it with a second window or with the terminal out of focus, and no run has observed 1.313 in that condition.
 The 1.313 CLI in a verify copy posts `yen web` commands with no target and every running YEN acts on them, so a 1.313 copy runs web commands only in the guest; the candidate's CLI names its own copy.
-The Developer ID signed candidate is built from `23c6734b`.
-Its seven guest probes pass the candidate parity check across 1,710 paths.
+The current Developer ID signed candidate is built from `b195df3a`.
+The seven guest probes passed the candidate parity check across 1,710 paths on the copy of `23c6734b`, and they run again on the current one.
 The host exit has 14 proven rows and one open row.
-Phase 5 guest acceptance is incomplete.
-Resume at the second 1.313 shell run in [the guest acceptance checklist](#resume-guest-acceptance).
+Phase 5 guest acceptance is incomplete, and [the guest acceptance checklist](#resume-guest-acceptance) holds the order of the remaining runs.
 The reference runtime capture still needs a fresh 1.313 run.
 The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
 A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
@@ -81,7 +81,7 @@ The counter is an inventory that starts from the built bundle and from a pristin
   The operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
   Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
   The owner docs agree with the Phase 1 records, and `tests/214-rebuild-phase1-decision.test.ts` pins each corrected fact to the tracked source that proves it. [Decision record](16-rebuild.md#phase-1-exit-decision)
-  Remaining: the stop decision stays `undecided` because no pane measurement is comparable with a budget.
+  Remaining: one full pass of the declared gates; the record keeps `undecided`, and the operator's decision settles the question.
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
@@ -273,19 +273,15 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The launch samples record no listener and no remote end.
   The only differences are the detect-file name and a detect file left after a restart.
   Evidence: in every `13` shell record both apps open and end 20 panes under load, take each of 12 resize requests and reattach the remote pane after each cut (`GAU`).
-  The renewed shell records cover three candidate runs and one 1.313 run.
-  All four recorded `restarts.kept` as `every one`.
+  The shell records cover three runs of each app, the candidate's on the signed copy of `b195df3a`.
+  All six recorded `restarts.kept` as `every one`.
   In both apps 2,000 lines sent through `input text` arrive all and in order while another pane prints.
-  The first candidate run and the first 1.313 run counted six terminals for five logins and sockets before the cycles.
-  After the cycles the third candidate run never settled, and the first 1.313 run again counted six terminals.
-  The second candidate run met all 49 checks.
-  The sixth terminal in each count is a closed pane's terminal that the app alone holds: the remote case's pane before the cycles, and in 1.313 the pane opened after them; a shell run opens no control pane.
-  Both apps hold a closed pane's terminal for 23 s to more than 74 s, and the third candidate run let it go during the last four looks of the count, so `never settled` comes from the count window and not from the app.
-  In 24 runs of both apps and both builds the quit after the cycles timed out exactly when the app still held the remote case's terminal at the first look before the cycles, three of them runs that let it go long before the quit.
-  A later diagnostic run (`c13-m2`) missed its quit with no held terminal, so a held terminal is not needed for a missed quit, and the missed quits came with zmx's unbounded output queues and App Nap (cause `unbounded-zmx-queue`).
-  `BDF-app.kept-latest-pane` now claims the held terminal alone; whether a held terminal can delay the quit on the candidate with bounded zmx queues is not measured yet.
-  A closed pane's terminal that the app alone holds and nothing uses stands in the counts before and after the cycles (`judgedValues` in `scripts/rebuild/lib/guest-auto-check.ts`), the cause `release-kept-after-cycles` is retired, and `unbounded-zmx-queue` names only 1.313's quit timeout.
-  What the app does during the 30 s quit wait is not recorded; the `au-quit-wait` runs in [guest acceptance](#resume-guest-acceptance) sample the app and list its windows during the wait.
+  No candidate run held a closed pane's terminal at the first look before the cycles, and each quit after the cycles ended the app.
+  The first and second 1.313 runs held one and missed that quit, and the third held none and quit.
+  Earlier runs of both apps held such a terminal, alone and with nothing on its other end, for 23 s to more than 74 s.
+  A diagnostic run (`c13-m2`) missed its quit with no held terminal, so a held terminal is not needed for a missed quit; the missed quits of the diagnostic runs came with zmx's unbounded output queues and App Nap (cause `unbounded-zmx-queue`, which names only 1.313's quit timeout).
+  `BDF-app.kept-latest-pane` claims the held terminal alone, and a closed pane's terminal that nothing uses stands in the counts before and after the cycles (`judgedValues` in `scripts/rebuild/lib/guest-auto-check.ts`).
+  Whether a held terminal also delays the quit is the next measurement in [guest acceptance](#resume-guest-acceptance).
   The memory graphs of one `au-holders` run of each app show the kept pane's view still as its window's first responder, and after one more pane as `TerminalController.focusedSurface`; which reference keeps it alive stays open ([Who keeps a closed pane](16-rebuild.md#who-keeps-a-closed-pane)).
   Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
 - [ ] **Lost session at a restart.** Find why a kept session ends when the app starts again after a `SIGKILL` end.
@@ -302,7 +298,7 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The `au-restarts`, `au-rearm` and `au-nohook` runs of `13-guest-automation.ts` repeat the restarts with the session logs, an exit hook and a process poller, and they are no part of the judged set. [Shells, AppleScript and cycles in the guest](16-rebuild.md#shells-applescript-and-cycles-in-the-guest)
   Exit: the exit mode is reproduced with a mechanism, or the signal-safe harness with a control pane shows no loss over a stated number of restarts on both apps.
 - [ ] **Open variances of the guest runs.** Each cause below states only what was seen, and its reason is not known.
-  Find why a launch that kept a pane can open its next pane late: the first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane and in none of 11 that kept nothing, but not in every launch that kept one, so `BDF-app.kept-latest-pane` claims only the kept terminal and the quit timeout.
+  Find why a launch that kept a pane can open its next pane late: the first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane and in none of 11 that kept nothing, but not in every launch that kept one, so `BDF-app.kept-latest-pane` claims only the kept terminal.
   Find why the app holds a closed pane's terminal for 23 s in one count and more than 74 s in another, in both apps; the rule for closed panes' terminals lets each stand without a reason.
   Find why 1.313's command home in `cli-reverse` kept the crash reporter's session file after its last command while the other three command homes kept only the lock (`crash-reporter-run-left`).
   The `release-zsh-left-at-kill` cause and its known-break entry are retired, because the renewed privacy records show no process left after any of 80 cycles; `tests/242` fails if either comes back.
@@ -323,20 +319,20 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
   In built copies `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier, and outside YEN `yen reload` refuses before it looks for any process; no run has shown `yen reload` inside a copy's pane, because the capture probe runs it only outside YEN.
   Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  The missed quit after the pane cycles needs two things at once: App Nap, which slows an app that is not in front, and a zmx output backlog that grows without a limit until the guest's memory compressor takes a whole CPU.
+  One shown cause of the missed quit after the pane cycles needs two things at once: App Nap, which slows an app that is not in front, and a zmx output backlog that grows without a limit until the guest's memory compressor takes a whole CPU.
   On the signed candidate `ead963b4` with a pane that prints without end, the quit was missed in three of five runs, each time with that memory load; without the pane, or with App Nap off, it was handled within 3.1 seconds in three of three runs each.
   The order of those events is inferred from two runs, and 1.313 ships the same zmx.
   zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
   On the signed candidate of `b195df3a` the same run quit within 2.5 seconds in three of three, with the printing pane and App Nap on, the app at background priority in 20 to 52 samples of each run, at most 12.1 MB for the busy zmx pair and no such memory load.
-  No run of that candidate has held a closed pane's terminal at the first look before the cycles, and the two 1.313 shell runs that held one both missed their quit, so measure the quit with a held terminal (`au-rearm` on the candidate) before any other guest run.
+  With a held terminal and before App Nap, the same candidate quit within 1.74 seconds in four of four (`au-rearm`).
+  A held terminal, App Nap and the printing pane together are not measured, and that run comes before every other one: at least two quits must show all three.
+  Both 1.313 restart runs failed before any restart, at the step that opens the control pane: 1.313 held a closed pane's terminal and did not answer `open -a` within the 300 s limit.
+  In the first of them one pane cycle also took 1,055 s; in the second each cycle took 1.9 to 3.3 s, so a stalled cycle is not needed for it.
+  The reason is not shown; a held 1.313 that answers no Apple event after the cycles would explain both the missed quit and the blocked `open`, so sample 1.313 while it does not answer.
   The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
-  Run every guest record once on that signed candidate.
-  The automation records of both apps are renewed.
-  Then finish the four control-pane restart runs (24 planned restarts per app), with the guest's memory sampled.
-  The first 1.313 restart run failed before any restart: one cycle took 1,055 s, then `open -a` did not answer within the 300 s limit, and the reason is not shown because the run did not sample the guest's memory.
-  Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
-  The automation check reports no finding.
-  Survival, CLI and sessions still reject older records, and the guest reconciliation record is stale.
+  The automation records of both apps are renewed, and the automation check reports no finding.
+  Then finish the control-pane restart runs, 24 planned restarts on the candidate with the guest's memory sampled, and 24 on 1.313 once the reason above is known.
+  Then run the seven parity probes, privacy, survival, CLI and sessions once each on the signed copy of `b195df3a`, and regenerate the dependent rows: their records still name `23c6734b` or `1c0a1a46`, so checks `12`, `29`, `39`, `49`, `98` and `99` fail until then.
   Rerun the record checks and the declared gates before closing Phase 5.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
@@ -454,6 +450,7 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   `08` runs `name-in-text` and `changed-sparkle` as controls, each gate refuses its change for its own reason, and the unchanged candidate passes.
   The pins also match the signed 1.313; the text scan refuses 1.313 for a notice and an IDE file that differ from the current sources.
   The next signed release must show `text_files=` and `sparkle_files=5 sparkle_slices=10` in the receipts of both scripts. [Upstream name in text files](04-security.md#upstream-name-in-text-files) · [Sparkle executable pins](04-security.md#sparkle-executable-pins)
+
 ### Test isolation
 
 - [ ] Make the guest pane shell's instrumentation signal-safe.
