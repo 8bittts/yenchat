@@ -475,6 +475,7 @@ export const RULES: Rule[] = [
 		reason: "toolDir is the vendor folder of a scratch fixture repository.",
 	},
 	optOut("tests/164-zmx-snapshot-unwrap.test.ts", "tests.164-zmx"),
+	optOut("tests/287-zmx-output-bound.test.ts", "tests.287-zmx-output-bound"),
 	optOut("tests/268-reference-replay.test.ts", "tests.268-live-tree"),
 	optOut("tests/269-clean-root-vendor.test.ts", "tests.269-vendor"),
 	optOut("tests/165-cli-sessions.test.ts", "tests.165-zmx-present"),
