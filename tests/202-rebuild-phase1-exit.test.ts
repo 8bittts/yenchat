@@ -457,7 +457,7 @@ describe("baseline defects", () => {
 			expect(keptLatestPane(keeps)).toEqual({
 				problems: [],
 				shows:
-					"held at the first look before the cycles: release 1 of 2, candidate 1 of 1; the quit after the cycles timed out in 2 of 2 runs that held it and ended the app in 1 of 1 that held none",
+					"held at the first look before the cycles: release 1 of 2, candidate 1 of 1; the settled count before the cycles kept the remote case's pane in 2 of 3 runs, and the count after ten cycles kept nothing in each of them",
 			});
 		});
 
@@ -465,88 +465,45 @@ describe("baseline defects", () => {
 			const swap = (i: number, r: ShellRun) =>
 				keptLatestPane(keeps.map((x, j) => (j === i ? r : x))).problems;
 			expect(
-				swap(1, run("c-kept", "candidate", DOOMED, [53.4], "quit")),
-			).toEqual([
-				"c-kept: held the remote case's terminal at the first look, and the quit after the cycles ended by quit",
-			]);
-			expect(
-				swap(2, run("r-none", "release", "none", [2.6], "quit-timeout")),
-			).toEqual([
-				"r-none: held no closed terminal at the first look, and the quit after the cycles ended by quit-timeout",
-			]);
-			expect(
 				swap(
 					0,
 					run("r-kept", "release", DOOMED, [56.7], "quit-timeout", DOOMED),
 				),
 			).toEqual([`r-kept: the count after ten cycles kept ${DOOMED}`]);
-			expect(
-				swap(1, run("c-kept", "candidate", "none", [2.5], "quit")),
-			).toEqual([
-				"no shell run of the candidate held the remote case's terminal at the first look",
-			]);
 			const other = DOOMED.replace("pane doomed", "pane 20");
 			expect(
 				swap(1, run("c-kept", "candidate", other, [53.4], "quit-timeout")),
 			).toContain(
 				`c-kept: the count before the cycles kept ${other}, not the remote case's pane alone or nothing`,
 			);
-			expect(keptLatestPane(keeps.slice(0, 2)).problems).toEqual([
-				"no shell run held no closed terminal at the first look, so no quit shows what such a launch does",
+			const none = (r: ShellRun) =>
+				run(r.name, r.app, "none", [2.5], "quit", "none", NONE_HELD);
+			expect(keptLatestPane(keeps.map(none)).problems).toEqual([
+				"no shell run held the remote case's terminal at the first look before the cycles",
 			]);
 		});
 
-		test("the first look decides the quit, not the settled count", () => {
-			const swap = (i: number, r: ShellRun) =>
-				keptLatestPane(keeps.map((x, j) => (j === i ? r : x))).problems;
-			// Held at the first look and let go before the count settled: the quit still timed out.
-			const letGo = run(
-				"c-kept",
-				"candidate",
-				"none",
-				[53.4],
-				"quit-timeout",
-				"none",
-				HELD,
-			);
-			expect(swap(1, letGo)).toEqual([]);
-			// Held at the first look while a child of the app still ran on it, kept alone later.
-			const used = run(
-				"r-kept",
-				"release",
-				DOOMED,
-				[56.7],
-				"quit-timeout",
-				"none",
-				HELD_USED,
-			);
-			expect(swap(0, used)).toEqual([]);
-			// Held at the first look, let go, and the quit ended the app.
-			expect(
-				swap(
-					1,
-					run("c-kept", "candidate", "none", [53.4], "quit", "none", HELD),
-				),
-			).toEqual([
-				"c-kept: held the remote case's terminal at the first look, and the quit after the cycles ended by quit",
-			]);
-			// Not held at the first look, kept later, and the quit timed out.
-			expect(
-				swap(
-					2,
-					run(
-						"r-none",
-						"release",
-						DOOMED,
-						[2.6],
-						"quit-timeout",
-						"none",
-						NONE_HELD,
-					),
-				),
-			).toEqual([
-				"r-none: held no closed terminal at the first look, and the quit after the cycles ended by quit-timeout",
-			]);
+		test("the quit after the cycles is no part of the claim", () => {
+			// The missed quit comes from zmx's unbounded output queues with App
+			// Nap (the unbounded-zmx-queue cause of 13-guest-automation.ts), so a
+			// held terminal with either quit, and no terminal with either quit,
+			// keep the claim.
+			for (const end of ["quit", "quit-timeout"])
+				for (const [i, before, first] of [
+					[0, DOOMED, HELD],
+					[0, DOOMED, HELD_USED],
+					[1, "none", HELD],
+					[2, "none", NONE_HELD],
+					[2, DOOMED, NONE_HELD],
+				] as const) {
+					const r = keeps[i] as ShellRun;
+					const swapped = keeps.map((x, j) =>
+						j === i ? run(r.name, r.app, before, [3.0], end, "none", first) : x,
+					);
+					expect(keptLatestPane(swapped).problems).toEqual([]);
+				}
+			expect(String(row().defect)).toContain("no known effect on the quit");
+			expect(String(row().notes)).toContain("unbounded-zmx-queue");
 		});
 
 		test("how long a cycle pane took to open is no part of the claim", () => {

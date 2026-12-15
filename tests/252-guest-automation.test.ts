@@ -1086,16 +1086,21 @@ describe("what the first run of 1.313 showed", () => {
 		);
 	});
 
-	test("the causes name the quit timeout after the cycles, and no count", () => {
-		const cause = CAUSES.find((c) => c.id === "kept-latest-pane");
-		expect(cause?.fails).toEqual(
-			["au-shell-release", "au-shell-candidate"].map((run) => ({
-				run,
-				value: "end.au-end-2",
-				got: "quit-timeout",
-			})),
-		);
+	test("the causes name 1.313's quit timeout after the cycles, and no count", () => {
+		// The candidate bounds zmx's output queues (1aeb122c), so only 1.313's
+		// unbounded queues with App Nap explain a missed quit; a candidate quit
+		// that times out has no cause and is a finding.
+		const cause = CAUSES.find((c) => c.id === "unbounded-zmx-queue");
+		expect(cause?.fails).toEqual([
+			{ run: "au-shell-release", value: "end.au-end-2", got: "quit-timeout" },
+		]);
 		expect(cause?.differs).toEqual([]);
+		expect(cause?.text).toContain("1aeb122c");
+		expect(CAUSES.map((c) => c.id)).not.toContain("kept-latest-pane");
+		const timeouts = CAUSES.flatMap((c) => c.fails).filter(
+			(e) => e.run === "au-shell-candidate" && e.got === "quit-timeout",
+		);
+		expect(timeouts).toEqual([]);
 		expect(CAUSES.map((c) => c.id)).not.toContain("release-kept-after-cycles");
 		const counts = CAUSES.flatMap((c) => [...c.fails, ...c.differs]).filter(
 			(e) => e.value.startsWith("cycles."),
