@@ -554,9 +554,24 @@
 				"UPG-live-session",
 				"UPG-session.binaries"
 			]
+		},
+		{
+			"commit": "1aeb122cca90aa02ee799d5723881a46b197abfc",
+			"paths": [
+				"scripts/48-vendor-zmx.sh",
+				"yen-terminal/.zmx-baseline"
+			],
+			"reason": "Bounds zmx's output queues and vendors zmx again. A session keeps running under the zmx copy that started it, so an upgrade does not change a running session; a session started after the upgrade uses the new binary, which the two named rows measure. No file, preference or session record format changes.",
+			"subject": "Bound zmx's output queues and vendor zmx again.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": [
+				"UPG-live-session",
+				"UPG-session.binaries"
+			]
 		}
 	],
-	"count": 30,
+	"count": 31,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],

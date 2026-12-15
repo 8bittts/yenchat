@@ -162,6 +162,9 @@ const DICTATION_UNCHANGED = {
 		"The changed lines only choose when the grants are read. None asks for one, and the app identity that macOS ties them to is the same.",
 };
 
+const ZMX_OUTPUT_BOUND =
+	"Bounds zmx's output queues and vendors zmx again. A session keeps running under the zmx copy that started it, so an upgrade does not change a running session; a session started after the upgrade uses the new binary, which the two named rows measure. No file, preference or session record format changes.";
+
 const ZMX_WITH_STRING_GATES =
 	"Vendors zmx again because the recipe is a build input. The zmx source pin and the engine are the same; the build input id and the output digest move, so an upgrade replaces the session binary, which the two named rows measure.";
 
@@ -335,6 +338,10 @@ export const DECISIONS: Record<string, Decision> = {
 	ead963b43fcca59484abf6696f8caac623679efb: {
 		upg: ["UPG-live-session", "UPG-session.binaries"],
 		reason: ZMX_WITH_STRING_GATES,
+	},
+	"1aeb122cca90aa02ee799d5723881a46b197abfc": {
+		upg: ["UPG-live-session", "UPG-session.binaries"],
+		reason: ZMX_OUTPUT_BOUND,
 	},
 	"8ca33e0ebb11438f677639a1d7653452d8539f18": {
 		upg: ["UPG-config.app-support", "UPG-home.install-location"],
