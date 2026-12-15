@@ -124,6 +124,40 @@ describe("authored inventory on the committed data", () => {
 		}
 	});
 
+	test("no group that claims an overlay phase the engine or zmx build runs says retire", () => {
+		// The candidate's engine is built from a mirror that every overlay phase
+		// rewrote (24-clean-root.ts runs apply-overlays.sh), and the zmx build
+		// hashes the brand-rewrite phases into its input id (48-vendor-zmx.sh).
+		const text = (p: string) => readFileSync(join(repoRoot, p), "utf8");
+		expect(text("scripts/rebuild/24-clean-root.ts")).toContain(
+			'cd "$1/yen-terminal" && bash apply-overlays.sh',
+		);
+		const list = /OVERLAY_PHASES=\(([^)]*)\)/.exec(
+			text("yen-terminal/apply-overlays.sh"),
+		);
+		const phases = [...(list?.[1] ?? "").matchAll(/"([^"]+\.sh)"/g)].map(
+			(m) => `phase:scripts/lib/overlay-phases/${m[1]}`,
+		);
+		expect(phases.length).toBe(8);
+		const zmx = text("scripts/48-vendor-zmx.sh");
+		const hashed = phases.filter((p) => zmx.includes(`"${p.slice(6)}"`));
+		expect(hashed.length).toBeGreaterThan(0);
+		const claimed = new Map<string, string>();
+		for (const row of readInventoryData(repoRoot).groups) {
+			const keys = JSON.stringify(row.rules ?? []);
+			for (const p of phases)
+				if (keys.includes(`"${p}"`)) claimed.set(p, String(row.id));
+		}
+		expect([...claimed.keys()].sort()).toEqual([...phases].sort());
+		const retired = readInventoryData(repoRoot)
+			.groups.filter((row) => row.disposition === "retire")
+			.map((row) => String(row.id));
+		const wrong = [...claimed]
+			.filter(([, id]) => retired.includes(id))
+			.map(([p, id]) => `${id} claims ${p}`);
+		expect(wrong).toEqual([]);
+	});
+
 	test("each patch-plan key or overlay that changed nothing has a group of its own", () => {
 		const unused = unusedInputs();
 		expect(unused.length).toBeGreaterThan(0);
