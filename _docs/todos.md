@@ -322,14 +322,13 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
   In built copies `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier, and outside YEN `yen reload` refuses before it looks for any process; no run has shown `yen reload` inside a copy's pane, because the capture probe runs it only outside YEN.
   Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  Both apps miss the quit after the pane cycles in every timed run, and they still run 240 seconds after the request.
-  The candidate's own log shows that the quit event never reaches the app, while the quit of the first launch in the same run is handled within 35 ms; no dialog opens.
-  The cause is not known: the guest's host swapped more than 1 GB each way in 20 seconds during that run, and the samples find the main thread in different code each time.
-  Run the same quit-log run for both apps on a host that does not swap, with the host's memory figures beside it: a handled quit points at the host, and a missing one points at the app.
-  Start no other guest run before that control, and treat the 1.313 shell runs 2 and 3 as provisional, because they ran on the swapping host.
-  Two changes are prepared for the next candidate: the zmx string gate below, and no dictation permission query while dictation is idle.
-  The dictation monitor makes synchronous system calls on the main thread every 4 seconds; that is a weakness in its own right and not the proven cause of the missed quit.
-  Its tests compile and have not run, because the native lane opens the app on the operator's screen.
+  The missed quit after the pane cycles needs two things at once: App Nap, which slows an app that is not in front, and a zmx output backlog that grows without a limit until the guest's memory compressor takes a whole CPU.
+  On the signed candidate `ead963b4` with a pane that prints without end, the quit was missed in three of five runs, each time with that memory load; without the pane, or with App Nap off, it was handled within 3.1 seconds in three of three runs each.
+  The order of those events is inferred from two runs, and 1.313 ships the same zmx.
+  zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
+  No run has shown that the bound cures the missed quit: build and sign a candidate with it, then run the same quit-log run three times with the printing pane and App Nap on, with the zmx memory beside the quit.
+  Treat the 1.313 shell runs 2 and 3 as provisional, because they ran on a host that swapped.
+  The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
   The operator decided that the quit fix (`BDF-app.kept-latest-pane`) lands before the release: start no judged run on the candidate before it, then build and sign a new candidate and run every guest record once on it.
   Then finish both 1.313 script runs and the four control-pane restart runs (24 planned restarts per app).
   Then run survival, CLI and sessions on the same signed copy and regenerate the dependent rows.
@@ -442,11 +441,7 @@ The Phase 1 inventory found these gaps in the gates of the current line, which s
   The signing phase archives the dSYMs and strips both files before the first signature, and `13-scan-artifact-fingerprints.sh` reads the symbol tables of YEN's own executables before anything is uploaded.
   The scan refuses the published 1.313 and the candidate as built, and passes a stripped copy of each.
   The next signed release must show the three `RAN|` lines of the step before its first signature, the archive folder of its app's UUID, and a pass of `05-detect-failures.sh` on the signed app and the DMG. [Signing and notarization](05-infrastructure.md#signing-and-notarization) · [Candidate gates](16-rebuild.md#candidate-gates)
-- [ ] Make the zmx recipe's string gates read the whole binary.
-  `zmx_strings_count` in `scripts/48-vendor-zmx.sh` runs `strings -a <file>`, which reads the sections of a Mach-O file and not its symbol table, so a build path in the symbol table passes the path gate and the engine-name gate.
-  Measured on an unstripped app executable: 0 path strings by that form and 1,071 with `strings -a - < file`; the vendored zmx holds none in either form, and the release scan reads the symbol tables.
-  Change it with the next zmx vendor run, because the recipe is a build input and a change renews the binary; the test runs the gate on a binary whose only path is in its symbol table.
-- [ ] Close the two other gaps the candidate gates record: the upstream name in a text file other than the bundled shell CLI, and a changed byte in a Sparkle executable, which no gate pins. [Candidate gates](16-rebuild.md#candidate-gates)
+- [ ] Close the two gaps the candidate gates record: the upstream name in a text file other than the bundled shell CLI, and a changed byte in a Sparkle executable, which no gate pins. [Candidate gates](16-rebuild.md#candidate-gates)
   `13-scan-artifact-fingerprints.sh` reads every file of the app and refuses the name outside the exact texts of `scripts/release/text-allowances.json`; 14 files have an entry.
   `12-verify-vendor-audit.sh --app` compares both slices of Sparkle's five executables with pins that `scripts/gen-sparkle-pins.ts` derives from the resolved Swift package.
   `08` runs `name-in-text` and `changed-sparkle` as controls, each gate refuses its change for its own reason, and the unchanged candidate passes.
