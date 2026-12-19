@@ -1893,7 +1893,7 @@ The plan is data in `lib/guest-privacy.ts`, and `LEFT_OPEN` there names each cla
 
 Both orders are committed.
 `privacy.json` installs 1.313 first, and `privacy-reverse.json` installs the candidate first.
-`12 --check` reports `records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=42 rows=44 stale=0 findings=0`.
+`12 --check` reports `records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=21 rows=44 stale=0 findings=0`.
 Every watched launch lives 60 s.
 Its samples record no listener, no remote end and no new crash record, and each launch leaves the one zmx daemon and its shell.
 The offline probe works before the route is removed and after it returns, and it fails while the route is gone.
@@ -1901,7 +1901,7 @@ All 80 restarts live, none leaves a process behind and none adds a crash record.
 A trusted host lists with exit 0, an unknown host exits 11 and a changed host exits 15.
 `known_hosts` stays unchanged in both apps.
 No file in the sessions snapshot is readable by another user.
-The 42 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
+The 21 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
 Both runs show each cause, and no other cause appears.
 The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 
