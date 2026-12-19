@@ -102,19 +102,11 @@ The operator decided that this version ships on the extracted host with the pinn
 
 ##### Guest sequence
 
-- [ ] Obtain a second qualifying quit on the signed candidate.
-  Close the pane while awake, verify that YEN retains its terminal, then wait for main thread priority 4 with continuous output.
-  Record all three conditions at the quit request, including an advancing printer counter.
-  One of the two required observations qualifies, quit 6 of the first awake-first run.
-  In the repeat, all seven quits succeeded, but none retained a closed terminal at the request.
-  The separate `open -a` probe succeeded without a held terminal and changed the priority from 4 to 46.
-  Exclude that probe from the qualifying count.
-  Resume by varying the delay before closing the pane and recording the priority at closure.
-  The interrupted attempt ended during pane cycling and contributed no qualifying observation.
 - [ ] Diagnose the two 1.313 failures at `au-open-control` before retrying restarts.
   The controller reported SSH timeouts before any restart.
   Earlier held terminals and later empty samples do not establish what was held at timeout.
   Sample the guest app, launcher and transport during the stall to locate the wait.
+  For comparison, the candidate answered `open -a` within 0.21 s at priority 4 in three runs, each with no held terminal.
 - [ ] Run 24 control-pane restarts per app with the signal-safe harness and sample guest memory.
   Compare trap-free and instrumented panes after `SIGKILL`, recording shell and daemon identity, exit hooks, logs and crash records.
   The instrumentation wedge has a reproducer, but the unexplained shell exit remains open.

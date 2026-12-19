@@ -2049,6 +2049,7 @@ Both apps can hold a closed pane's terminal with no other process using it (`BDF
 A missed quit also occurred without a held terminal.
 Test the combination of a held terminal, App Nap and continuous output separately from the judged shell runs.
 Check the terminal and priority at the quit request and require the printing pane's counter to advance across it.
+Four such quits of the signed candidate of `b195df3a` ended within 2.39 s, and none came near the 30 s limit.
 A diagnostic result does not change the rules for the judged runs.
 The sixth cause accounts for a difference in the saved window layout.
 
