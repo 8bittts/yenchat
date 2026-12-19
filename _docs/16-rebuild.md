@@ -2145,9 +2145,11 @@ What the restart runs show:
 - In every run without a re-arm the quit after the cycles timed out exactly when the count before the cycles kept a terminal; a later diagnostic run missed its quit with no held terminal, so a held terminal is not needed for a missed quit (`unbounded-zmx-queue`).
 - A first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane before the cycles and in none of 11 that kept nothing, in both apps.
 - Three candidate runs with the exit hook passed the judged cycles limit and none of nine without it did, but each of them with a record had kept a pane, so the runs do not show whether the hook lengthens the cycles.
-- The unexplained shell exit in the earlier candidate run remains unresolved.
+- The shell exit in the earlier candidate run has no shown mechanism and did not occur again.
   All six current shell records report `restarts.kept` as `every one`.
+  With the signal-safe harness and a control pane, 24 restarts of each app kept every session, 12 of them after a `SIGKILL` end: the same shell and daemon in the control pane and in the four instrumented panes, with rising counters.
   A new loss fails the check.
+- In two earlier 1.313 runs the control pane's `open -a` did not return within 300 s; in four later 1.313 runs it returned within 22.8 s, so the reason is not known.
 
 Each restart run opens one control pane in `work/control` after the cycles.
 Its `open -a` runs under a 120 s alarm on the guest, and the step records the call's time and exit status (`control_open_s`, `control_open_rc`), with `control_open_limit=reached` when the alarm ends the call.
