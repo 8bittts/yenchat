@@ -17,8 +17,10 @@ import {
 	CONTROL_LABEL,
 	CONTROL_RC,
 	controlAfter,
+	controlOpenScript,
 	RESTART_STEPS,
 } from "../scripts/rebuild/lib/guest-restarts";
+import { APP_PATH, RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import {
 	SE_DIR,
 	sessionsRcFragment,
@@ -340,6 +342,96 @@ describe("the restart runs' control pane", () => {
 		expect(hook.indexOf(CONTROL_RC.trim())).toBeLessThan(
 			hook.indexOf('cat "$HOME/.zshrc"; }'),
 		);
+	});
+
+	// The step that opens the control pane must end on the guest: `open -a` runs
+	// under the harness's own alarm form with a 120 s limit, its time and exit
+	// status are step values, and a call that reaches the limit leaves a line of
+	// its own, so the controller's SSH limit is never the one that ends the step.
+	describe("its open step", () => {
+		const limited = `perl -e 'alarm shift; exec @ARGV' 120 open -a "${APP_PATH}" "${SE_DIR}/work/${CONTROL_LABEL}"`;
+		const step = RESTART_STEPS.find((s) => s.name === "au-open-control");
+		const values = (out: string) =>
+			Object.fromEntries(
+				out
+					.split("\n")
+					.filter((l) => l.includes("="))
+					.map((l) => [
+						l.slice(0, l.indexOf("=")),
+						l.slice(l.indexOf("=") + 1),
+					]),
+			);
+		// Runs the step in a scratch folder with a stand-in `open` first on PATH:
+		// the stand-in writes the control line as the pane shell would, then sleeps.
+		const runStep = (name: string, limit: string, sleep: number) => {
+			const dir = join(temp, name);
+			const bin = join(dir, "bin");
+			mkdirSync(join(dir, "se"), { recursive: true });
+			mkdirSync(join(dir, "sv"), { recursive: true });
+			mkdirSync(bin, { recursive: true });
+			writeFileSync(join(dir, "sv", "t0.txt"), "0\n");
+			writeFileSync(join(dir, "sv", "facts.pl"), "exit 0;\n");
+			writeFileSync(
+				join(bin, "open"),
+				`#!/bin/sh\necho "$$ none" > "${dir}/se/${CONTROL_LABEL}.txt"\nexec sleep ${sleep}\n`,
+				{ mode: 0o755 },
+			);
+			const script = controlOpenScript()
+				.replaceAll(RUN_DIR, dir)
+				.replace(
+					limited.replaceAll(RUN_DIR, dir),
+					limited
+						.replaceAll(RUN_DIR, dir)
+						.replace(" 120 open", ` ${limit} open`),
+				);
+			const started = Date.now();
+			const r = spawnSync("/bin/sh", ["-c", script], {
+				encoding: "utf8",
+				env: { PATH: `${bin}:/usr/bin:/bin`, NODE_ENV: "test" },
+				timeout: 30_000,
+			});
+			return {
+				r,
+				kv: values(r.stdout),
+				seconds: (Date.now() - started) / 1000,
+			};
+		};
+
+		test("limits open -a on the guest to 120 s inside a step whose own limit is longer", () => {
+			const script = controlOpenScript();
+			expect(script).toContain(limited);
+			expect(script).not.toContain("/usr/bin/open");
+			expect(step?.script).toContain(limited);
+			expect(step?.seconds ?? 0).toBeGreaterThan(120 + 60);
+		});
+
+		test("records the call's time and exit status when open answers", () => {
+			expect(controlOpenScript()).toContain(limited);
+			const { r, kv } = runStep("open-fast", "120", 0);
+			expect(r.status).toBe(0);
+			expect(kv.control_open_rc).toBe("0");
+			expect(kv.control_open_s).toMatch(/^\d+\.\d\d$/);
+			expect(Number(kv.control_open_s)).toBeLessThan(5);
+			expect(kv.control_open_limit).toBeUndefined();
+			expect(kv.control_found).toBe("yes");
+			expect(r.stdout.trimEnd().split("\n").at(-1)).toBe(
+				"marker=au-open-control",
+			);
+		});
+
+		test("ends on the guest with its own line when open reaches the limit", () => {
+			expect(controlOpenScript()).toContain(limited);
+			const { r, kv, seconds } = runStep("open-slow", "1", 20);
+			expect(r.status).toBe(0);
+			expect(seconds).toBeLessThan(15);
+			expect(kv.control_open_rc).toBe("142");
+			expect(Number(kv.control_open_s)).toBeGreaterThanOrEqual(0.9);
+			expect(Number(kv.control_open_s)).toBeLessThan(5);
+			expect(kv.control_open_limit).toBe("reached");
+			expect(r.stdout.trimEnd().split("\n").at(-1)).toBe(
+				"marker=au-open-control",
+			);
+		});
 	});
 
 	test("a restart kept it only with the same shell and daemon and a client below the new app", () => {
