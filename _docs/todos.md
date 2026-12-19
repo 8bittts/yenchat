@@ -23,209 +23,112 @@ Routine releases and vendor updates run through `/update-yen`.
 
 ### Build YEN directly on libghostty
 
-The target is one tracked YEN macOS app on the pinned engine that has one owner for each behavior.
-The engine's `YENKit` uses Ghostty’s internal macOS surface API for rendering, input composition and process integration.
-This version keeps it, and a backend on the released `libghostty-vt` C API waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
-Keep the shipping build available as the reference while proving each replacement. [Current build](../yen-terminal/overlays/build.zig)
-
-Three rules hold in every phase.
-Ghostty is the feature baseline: YEN keeps every user-facing Ghostty feature unless the baseline table records an opt-out. [Feature baseline](04-security.md#ghostty-feature-baseline)
-The tracked host starts empty and admits code one matrix row at a time: move code that has a keep disposition and a passing test.
-Nothing with a retire disposition crosses over, and no shim, fallback or wrapper enters without a row that names the user contract it protects.
-
-Start with Phase 1 and complete each phase in order.
+The target for `2.000` is one tracked macOS app on the pinned engine.
+The [rebuild guide](16-rebuild.md) holds the run instructions and the evidence for each item below.
+The candidate runs use the Developer ID signed copy of `b195df3a` unless a row specifies an older build.
+The shipping line remains on the [existing pipeline](../yen-terminal/overlays/build.zig) until cutover.
 A public release uses the existing release process and its own acceptance decision.
-The rebuild ships as `2.000`, the operator's choice; until then the current line gets routine updates and fixes only.
-Full parity means every inventoried contract has passing evidence, including manual checks where required.
-The three candidate capture records (sessions off, sessions on, bash) each come from one run of the Developer ID signed copy of `23c6734b`, each on its first launch with no operator change and no process left; the capture row check judges 39 rows with no finding, and the terminal-links row is pending.
-The current signed candidate has a newer zmx, so run the three captures again on it when the screen is free.
-The reference capture record holds three shell fields that no capture run wrote (`yen_chpwd_loaded`, `yen_deferred_init_gone`, `yen_preexec_loaded`); a new run of that record replaces them.
-Keep external browser and mail-handler delivery open until a capture records that each click started the default handler: in the recorded run neither the capture-off `https` hand-off nor the `mailto` hand-off was observed, so `ECA-terminal-links` stays pending.
-The capture ends a hand-off process only when that process's own environment holds the run's fixture home, and no run has shown yet that a handler started by LaunchServices carries it; a handler without it fails the run and keeps the fixture home.
-In the signed candidate a `yen web open --split` from the pane's shell opened the split in the one window that holds the pane, with sessions off and on; no run has observed it with a second window or with the terminal out of focus, and no run has observed 1.313 in that condition.
-The 1.313 CLI in a verify copy posts `yen web` commands with no target and every running YEN acts on them, so a 1.313 copy runs web commands only in the guest; the candidate's CLI names its own copy.
-The current Developer ID signed candidate is built from `b195df3a`.
-The seven guest probes passed the candidate parity check across 1,710 paths on the copy of `23c6734b`, and they run again on the current one.
-The host exit has 14 proven rows and one open row.
-Phase 5 guest acceptance is incomplete, and [the guest acceptance checklist](#resume-guest-acceptance) holds the order of the remaining runs.
-The reference runtime capture still needs a fresh 1.313 run.
-The candidate gates hold 17 gates and 38 controls with no finding, and the offline matrix holds 189 rows with no finding: 185 ran on both builds, 3 read no product file and records judge 6.
-A fact about the 1.313 reference is read from the reference replay, and a candidate's vendored binaries are judged against the pins of the commit it is built from ([16-rebuild.md](16-rebuild.md)).
-The terminal-link capture clicks with the dictionary's `send mouse position` and `send mouse button`, and the sessions-off record holds each result: capture on opens the browser window, split on opens the split, and capture off and a `mailto` link open nothing in YEN.
-Its scenarios that expect nothing to open need a positive control on the same point, because a click that misses the link also opens nothing.
-An unknown result, an empty suite or an untested exception keeps the corresponding phase open.
+
+#### Batch order
+
+1. Restore the build inputs, then complete the [guest sequence](#resume-guest-acceptance) in order.
+   These results unblock the earlier phase checks.
+2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
+3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
+4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
+5. Complete Phase 7 against the accepted build, then verify the published artifacts and pages.
+
+For each batch, trace the changed contracts back to their source commits, tests and raw evidence.
+Check new shipping commits with `64-shipping-commits.ts --check` and repeat affected runs after any input change.
+Keep prior results tied to their exact artifact, harness and fixtures.
+A missing result, empty suite or unexplained skip keeps the affected item open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
-The operator agreed to those lanes and to the on-screen verify copy.
-They run after the runtime budgets, because both need the screen, and the operator says when the screen is free.
-A native lane passes only when it executes every test identifier in the Phase 1 record with zero skips.
-A test the reference run itself skipped may skip again only for the recorded reason, and it stays a listed prerequisite until a lane runs it. [Native test record](16-rebuild.md#native-test-record)
-The lane runner also runs each invocation the shipping lane scripts gained after that record; the first is `WebPreviewRepresentableTests` alone in the browser lane, and its six tests stay in the not-executed set until the runner has it. [Lane definitions](../scripts/rebuild/lib/native-lanes.ts)
-Each phase exit also runs `bun scripts/rebuild/64-shipping-commits.ts --check`, which fails while a product commit after the reference has no upgrade decision, or a decision leaves an upgrade surface its commit touches without a named row or an `unchanged` reason. [Shipping branch](16-rebuild.md#shipping-branch)
+Run screen tests when the operator makes the screen available.
+Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite).
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
-This phase makes YEN worse if a behavior gets no matrix row, because later phases test only what has a row.
-The counter is an inventory that starts from the built bundle and from a pristine Ghostty build, not from YEN’s changes.
-
-- [ ] **Phase exit.** Reconcile every source and feature with a matrix row.
-  Mark baseline defects and manual prerequisites explicitly.
-  The reconciliation, defect and prerequisite records are in [Phase 1 exit records](16-rebuild.md#phase-1-exit-records).
-  Build one throwaway pane on the released XCFramework in a scratch Swift package, within a fixed time box, from the upstream Swift example and reference host.
-  The reference host draws with a 2D library and does no text shaping, so it answers the wiring question only.
-  Record the pane’s owned code, missing capabilities and budget results.
-  Stop at the extracted host when a threshold fails, and record the decision here.
-  The pane is built and recorded: it passes its 42 headless checks on `libghostty-vt` 1.0.2 with 1,101 owned lines, and 30 of its 47 capability rows work. [Pane record](16-rebuild.md#throwaway-pane)
-  Compared with the 51 budgets, none of the pane's 9 measurements is comparable, because each uses another workload, method or unit (`bun scripts/rebuild/74-pane-budget-comparison.ts --check`).
-  The comparison has 60 rows, all `not-comparable`, and no row is `pending-operator`.
-  The stop decision is `undecided`: no pane measurement is comparable with a budget, so no threshold can pass or fail; the two partial effect rows, `PAN-effect-program-status` and `PAN-effect-render-hold`, are named by `CAP-app-lifecycle` and `CAP-renderer` (`bun scripts/rebuild/75-phase1-decision.ts --check`). [Decision record](16-rebuild.md#phase-1-exit-decision)
-  The operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
-  Align [architecture](01-architecture.md) and [quality](09-quality.md) with verified findings, check public docs for contract changes, and run the declared gates. [Swift example](https://github.com/ghostty-org/ghostty/tree/main/example/swift-vt-xcframework)
-  The owner docs agree with the Phase 1 records, and `tests/214-rebuild-phase1-decision.test.ts` pins each corrected fact to the tracked source that proves it. [Decision record](16-rebuild.md#phase-1-exit-decision)
-  Remaining: one full pass of the declared gates; the record keeps `undecided`, and the operator's decision settles the question.
+- [ ] Pass the full declared gates on the rebuild after guest renewal.
+  Keep the source reconciliation at zero uncovered rows and review changes against the defect and prerequisite lists.
+  The budget record has 47 measured rows and four waivers.
+  Idle CPU, key latency, scroll throughput and the zmx upstream commit count have no passing measurement under those waivers.
+  Keep the pane comparison `undecided` because its workloads differ.
+  The [Phase 4 decision](16-rebuild.md#phase-4-exit-decision) settles the backend choice.
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
-This phase makes YEN worse if a comparison passes because both builds share an input, or if a run writes the operator’s real state.
-The counter is a negative control for each case: a wrong dependency, a wrong target process and an unintended write must each fail.
-
-- [ ] Build the reference and candidate from separate clean roots.
-  Isolate dependency versions, Zig and Xcode caches, DerivedData, Swift packages, generated headers, module maps, resources and output directories.
-  Reject absolute checkout references, symlinks into the other tree and unexpected search paths.
-  For the direct build, pin the official release artifact, verify its signed checksum and record its license and architecture. [Official distribution](https://lib.ghostty.org/vt/installing.html)
-  Verify `SHA256SUMS` with minisign against upstream’s published key, then verify each file against `SHA256SUMS`, and fail closed when the signature tool is missing.
-  Use the release XCFramework and the release source tarball: never a tip build, and never the archive GitHub generates for a tag.
-  Pin the dependency tarball as well, so the library rebuilds with no network.
-  Compare the header version with the version the linked library reports in the build audit, and fail on a difference.
-  List every gate predicate that depends on a generated-tree path, and make each fail when that path is absent.
-  The release, its signature, file digests, source and dependency tarballs, licenses, slice architectures and header version are verified and recorded, with negative controls in `tests/203`. [Official distribution](16-rebuild.md#official-distribution-and-generated-tree-predicates)
-  The offline rebuild from the dependency tarball passes with the network denied.
-  Every generated-tree predicate found by `11-gate-predicates.ts` has a `GTP` row, including paths relative to `yen-terminal/` and the mirror; a predicate whose path is absent never passes or skips silently.
-  A `fails` or `fails-unless-opt-out` row fails at the predicate, or prints the `YEN_ALLOW_MISSING_VENDOR_TREE=1` opt-out.
-  Each one, or the shared helper it calls, has run with its path gone (`47-path-gates.ts`, `tests/203`, `tests/255`), except the two that check the products of a budget build.
-  A `guarded` row names the later check that fails instead, often a `GHOSTTY_REQUIRED_PATHS` entry; an `absence-required` row fails when a retired path is present; `records`, `skips-recorded`, `not-a-gate` and `not-tree` rows state why the predicate is not a pass.
-  Two clean roots of the reference built one at a time from the declared inputs, with their own home, temp folder, Zig, Xcode and Swift package caches, and only the five traced host tools on `PATH`; each tool named its folders inside the root, and neither wrote a file holding its path to the operator's caches or the checkouts.
-  Each root's audit found no absolute checkout, home or other-root path, no symlink out of the root, no path argument or Zig input outside its allowed folders, no undeclared link, Mach-O file, copied-binary UUID or resource, and no stale output; the `DLM` rows hold its dependency and link maps.
-  The two bundles match in 266 of 270 files without signatures: the app and Dock tile executables embed their own root path in debug symbol entries, `Assets.car` holds its build time, and the App Intents metadata differs only in list order.
-  The two zmx builds differ too, although neither holds its root's path (`CRB-difference.zmx`).
-  `libghostty-vt` 1.0.2 rebuilds from the two signed tarballs with the network denied, with the official headers and public symbols, so `OFD-deps.offline-rebuild` passes; its bytes differ from the official slice and between rebuilds. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
-  The candidate root builds the engine from the declared inputs and the tracked host from one fetched commit, with the same isolation; its engine library is admitted by its 278 members and 71,778 symbol lines, its section sizes differ from the declared library's in two debug sections only (`88 --check` fails on any other), and its code bytes are not compared; `86-candidate-root.ts` compares them at the next build.
-  Its audit finds no checkout, home or reference-root path, symlink out of the root, outside search path or Zig input, undeclared link, Mach-O file or resource, stale output, or source the admission plan does not admit; four negative controls each fail for their stated reasons. [Candidate root](16-rebuild.md#candidate-root)
-  The candidate bundle holds the same 1,710 paths as the checkout-built host bundle, the release's 484 and 1,226 engine themes: 1,683 are equal, and each of the 27 others has one shown cause (ad hoc signatures, signature records, each root's debug map, the catalog build time, App Intents list order and `YENCommit`).
-  In clones of the guest baseline the candidate, signed with the release identity and not notarized, runs the home, repo, docked-sidebar, shell and reply probes to the end with no dialog and no crash record, with the release's terminal identity and variable names and all 27 replies equal to 1.313's with sessions off and on; each of the 15 differing facts of 198 has a shown cause. [Candidate parity](16-rebuild.md#candidate-parity)
-- [ ] Use a disposable macOS user or VM for both app identities, with separate fixture state for each run.
-  Evaluate a Lima macOS guest first, because `limactl` ships a template for the supported macOS, and measure its disk and memory before choosing its host.
-  The operator’s second Mac can host the guest or run a test bundle; never touch an installed YEN or its state there.
-  Use the documented signed verify copy for native interaction.
-  Isolate preferences, saved windows, configuration, Keychain, clipboard, notifications, shell startup, token stores, session sockets, SSH configuration and updater feed.
-  A second macOS user does not isolate fixed `/tmp` paths, system-scope privacy grants, `/Applications/YEN.app` lookups or the update feed, so give each a virtual machine or an explicit override.
-  On a shared Mac, hash the operator’s config, Application Support and session directory before and after every run.
-  Target the intended bundle and PID for automation.
-  Never attach both backends as writers to one PTY or read real provider logs during a comparison.
-  Compare the untouched control fixture and inspect running processes and sockets after each run.
-  Run the 1.313 reference there on the synthetic home, and capture the state that home cannot hold: the `phase2` and `partial` entries of the fixture coverage.
-  Reconcile every file, preference key and keychain item the reference writes with an `upgrade-state` row, because the source inventory cannot see a computed path. [Upgrade data](16-rebuild.md#upgrade-from-1313)
-  The isolation design is checked data: each `upgrade-state` row and each other state class has a cell per host, and each override cites the line that reads it. [State isolation](16-rebuild.md#state-isolation)
-  The rows show that only a guest isolates the install location, system privacy grants and the clipboard, and that a shared Mac is also unsafe for the keychain item, ssh configuration and the release preference domain.
-  `YEN_CONFIG_PATH` redirects the engine's config load, and the shared-Mac hash list covers every root the rows name.
-  The guest is the host for the reference runs and for the tracked host build's app probes (`rebuild/guest/probes/sg-built-*.json`).
-  A Lima `macos-27` guest on the second Mac is evaluated: with 3 CPUs, 4 GiB and no host mounts it uses about 52 GiB of host disk with the image cache, and boots to a shell in 30 seconds.
-  An agent turns on auto-login from inside the guest with the guest's own password, which never leaves it; the guest then downloads, verifies, installs and launches the signed 1.313 app, which shows a window and writes its state without a person.
-  A clone of a stopped baseline instance resets the guest in about a second with no host disk; the baseline must be made before any YEN install.
-  The baseline stays on Setup Assistant.
-  YEN's first launch shows the Accessibility prompt, and the guest cannot capture its own screen without a grant.
-  A run shows a window on the host screen, and the 8 GiB host idles at the warning memory-pressure level while the guest is logged in. [Guest evaluation](16-rebuild.md#disposable-macos-guest)
-  Every harness run on a shared Mac goes through the run guards: a plan check refuses two backends writing one PTY, session socket or session folder, a provider log in the operator's home and a fixture config without `auto-update = off`; the target guard refuses any pid but the recorded copy; and the write and leftover guards compare the control fixture, the canaries, the record's fixed and temporary class paths and the operator roots and inspect processes and sockets after the run; `04-capture-runtime.ts` and `83-budget-runtime.ts` both run through them. [Run guards](16-rebuild.md#run-guards)
-  `04-capture-runtime.ts` cannot launch without the guards' `before` or write its capture without a passing `after`.
-  `83-budget-runtime.ts` has run the same guards against the verify copy, and the recorded run finished with `operator_changed=0` and `stranded=0`.
-  The guest harness `28-guest-run.ts` uses no run guard: each run is a clone of a stopped baseline, deleted afterwards.
-  The 1.313 reference runs in clones of a clean guest baseline without a person: fresh and synthetic homes, persistent sessions off and on, and a repeat, each recorded with its written state, process tree, sockets and logs.
-  Every file, preference key and keychain item those runs wrote matches an `upgrade-state` row, a new `RWS` row or an exemption, and `29-guest-reconcile.ts` fails on an unmatched one; the `phase2` and `partial` fixture entries carry what the runs captured and why the rest stays unwritten.
-  The runs found that the shell integration opens the developer-tools dialog through the `python3` shim, that an undecodable background PNG leaves no pane, and that the fixture's zmx copy name did not match 1.313's; the first two are `BDF` rows and the fixture matches 1.313's name. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
-- [ ] Prove the isolation checks catch mistakes.
-  Supply a stale framework, a header from the other build and an undeclared resource in separate fixtures.
-  Aim automation at a decoy bundle and PID.
-  Write one byte to the control fixture and one to a canary outside it.
-  Require each build, audit or harness run to fail for the expected reason.
-  Use fresh and incremental builds to catch stale files after a source is removed.
-  The harness side has a negative control per guard rule in `tests/207`, each an `RGD` row: automation aimed at a decoy bundle, another process and a reused pid; script text that keys the frontmost app, names an app by a variable or escapes to a shell; one byte written to the control fixture and one to a canary; a file added under a stand-in operator root; a stray socket in the fixed LSP folder and a stray image in the clipboard-image folder; cleanup aimed at a foreign folder, a symlink or another session's canary; a stub, a socket and a reparented daemon left behind; and plans that share a writer or link into the operator's home. [Run guards](16-rebuild.md#run-guards)
-  Each `ISO-rule` row takes the evidence of the `RGD` rows that cite it and says what they do not prove yet. [Run guards](16-rebuild.md#run-guards)
-  The runtime budget run through `83-budget-runtime.ts` has used the guards against the verify copy.
-  `15-run-guard.ts mutate` makes the same byte-write mistake inside a real run, so a later harness run can fail for the expected reason.
-  On a built root, a stale Sparkle binary, the `libghostty-vt` header in place of the engine's, an undeclared resource, a symlink into the other root, a build setting naming the other root and a removed overlay source each fail the whole audit for the stated reason.
-  A removed overlay source stays in the generated mirror and is still compiled by the next incremental build; only a clean root drops it. [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)
-- [ ] **Phase exit.** Rebuild on a clean checkout from declared inputs, record dependency and link maps, and verify that only the intended app and fixtures changed.
-  Repeat the Phase 1 runtime capture after the isolation proof, with persistent sessions off and on, and clear its provisional mark.
-  Align [infrastructure](05-infrastructure.md) and [security](04-security.md), check public contracts, and run the declared gates.
-  Guest runs back 9 of the 11 facts of the Phase 1 runtime capture with sessions off and on (`rebuild/guest/runtime-backing.json`, `bun scripts/rebuild/29-guest-reconcile.ts --check --forbid <ssh-user>,<host>`): launch, window, process tree, sockets, written state, and the pane shell's variable names and identity. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
-  The release's pane shell has the capture's `TERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `COLORTERM` and bundle `TERMINFO`, and each name difference has a cause: the capture harness's `open --env` variables, the SSH session's variables `open` passes on, and zmx's variables with sessions on.
-  The provisional mark stays.
-  A disposable clone showed that `open -g` of the signed release app brings it to the front, and that launch does not back the verify-copy fact. [Reference runs](16-rebuild.md#reference-runs-in-the-guest)
-  `_docs/05-infrastructure.md` and `_docs/04-security.md` cite the Phase 2 facts their readers need: the fail-closed signature check of the official artifact, the guest as the place an app under test launches, the guest password rule, and what a shared Mac does not isolate.
-  No public contract changes: `58-host-exit.ts --check` fails when `README.md`, `CONTRIBUTING.md`, `public/llms.txt`, the homepage, the manual, the docs page or the legal page names the rebuild.
-  The tracked host rebuilds in a clean root from declared inputs (`rebuild/build/candidate/root.json`), and its `CLM` maps match the reference `DLM` maps except the two executables' UUIDs, which follow each root's path, and the zmx packages the candidate does not fetch; the bundle has the 1,710 paths of the checkout-built host bundle, 1,683 of them equal, and each of the 27 others has one shown cause. [Candidate root](16-rebuild.md#candidate-root) · [Candidate parity](16-rebuild.md#candidate-parity)
-  In the shared folders no file that a root wrote holds its path, and YEN's one Swift package is unchanged in the operator's package cache since before the candidate was built.
+- [ ] Restore separate clean roots, caches and homes for 1.313 and the candidate before resuming.
+  Check engine, zmx, dependency and link maps against each revision, including the signed offline inputs.
+  Compare the resulting artifact with the signed candidate record before reusing any result.
+  Reject foreign paths, stale frameworks, wrong headers, undeclared files and incremental builds that retain removed sources.
+- [ ] Prove the remaining isolation cases with disposable guest clones and separate synthetic homes.
+  Cover clipboard, config includes, both custom icon keys, the preferences domain and system grants.
+  Check the target bundle and PID, decoys, canaries, untouched control, saved state, Keychain, processes and sockets.
+  Keep provider logs and installed apps out of fixtures and allow only one writer per PTY.
+  Require each negative control to fail for its intended reason and check operator state before and after shared Mac runs.
+- [ ] Renew the provisional 1.313 runtime evidence and all three candidate captures from `23c6734b` with sessions off, sessions on and bash.
+  Replace the three unobserved reference shell fields with actual readings.
+  Run 1.313 web commands only in an isolated guest with no other YEN because that CLI broadcasts.
+  Test splits in two windows and with the terminal unfocused, and observe `yen reload` from a pane.
+  For `ECA-terminal-links`, observe both default handlers opening and prove each negative click hits the same target with a positive control.
+  Clean up only processes identified by the fixture home.
+  Reconcile all written state and update the infrastructure, security and public contracts before phase exit.
 
 #### Phase 3 — Give the native app one source tree
 
-This phase makes YEN worse if the tracked host stops receiving upstream fixes and features, or if legacy code crosses over because it compiled.
-The counter is a pinned upstream hash for every inherited file, a disposition for every upstream change, and admission by matrix row.
-
-- [ ] Create an empty tracked Xcode project and admit YEN-owned sources, tests, assets, menus, settings, entitlements and target memberships one matrix row at a time, in dependency order.
-  Move a file unchanged with its tests; a file whose row says retire stays out, and the build must pass without it.
-  Compile each file from one authoritative path.
-  Identify inherited Swift by upstream path, revision and license.
-  Preserve useful upstream fixes and document who reviews subsequent changes.
-  Pin the upstream hash of every inherited file, as the replacement manifest does for replaced files, and fail a vendor bump until each changed file has a recorded disposition.
-  Keep the Swift module name, executable name, restored class names and nib module references identical to the reference, or add a tested migration.
-  Keep the pinned reference artifact independent.
-  Evidence so far: `rebuild/rows/host-inherited.jsonl` pins 325 inherited files by upstream path, revision, blob and license, `rebuild/rows/host-admission.jsonl` orders 649 admitted files into 67 steps, and `35-inherited-bump.ts` fails a bump on any undisposed change ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
-  Evidence so far: `yen-app/YEN.xcodeproj` builds from tracked sources at every admission step (`rebuild/tracked/admission-builds.json`), and the full builds pass: Debug with 400 app and 10 plug-in Swift files, the test build with 401 app, 11 plug-in, 155 unit-test and 8 UI-test files, and ReleaseLocal with 401 app and 11 plug-in files (`rebuild/tracked/host-build.json`); `56-tracked-ledger.ts --check` fails on any unexplained difference from the reference build ([16-rebuild.md](16-rebuild.md#tracked-host)).
-- [ ] Link the exact same arm64 engine as the reference.
-  Preserve callback ordering, thread ownership, cancellation, resize, focus and teardown with multiple panes.
-  `rebuild/adapter/contract.json` lists 12 thread and ordering invariants with the test that would catch each; `main-thread-calls` and `userdata-outlives-surface` are unverified until a run settles them ([the adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)).
-  Evidence so far: the tracked host links the reference engine artifact in place, and `54-tracked-build.ts` refuses to build when any file of it differs from `yen-app/engine.json` by size or SHA-256 ([16-rebuild.md](16-rebuild.md#engine)).
-  The engine artifact is rebuilt from the regenerated mirror with the release's zig line, and `yen-app/engine.json` and `rebuild/build/candidate/engine-structure.json` pin it (278 members, 71,778 symbol lines).
-  It differs from the 1.313 engine only by two tracked patches: the embedded cursor-mods patch and the background-image-decode patch of `src/renderer/generic.zig`.
-  A scratch build with both patches reversed has the 1.313 library's members and symbols and byte-equal sections outside the debug information.
-- [ ] Transfer build responsibilities explicitly.
-  Account for the app and test hosts, Dock plug-in, App Intents, AppleScript dictionary, Sparkle, helper signing, shell integration, terminfo, locales, fonts, themes, shaders and CLI resources.
-  Update path-dependent gates as their inputs move.
-  Keep a negative test for each guard that changes.
-  State which pipeline produces public releases until cutover, and how a vendor bump or a shipping fix reaches both pipelines in one commit.
-  Keep the `/update-yen` baseline review working for the tracked host, where no upstream feature arrives without work.
-  Generate the upstream surface list from upstream source at two revisions: config keys, keybind actions, action tags, CLI actions and library functions.
-  Fail a bump on an addition with no disposition, and prove it with one added key.
-  Evidence so far: `36-upstream-surface.ts` lists 699 surface items at the pin, its `--to` gate fails on a one-key fixture until a disposition exists (`tests/209`), and `verify-audit-layers.sh` requires both receipts ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
-  Evidence for the transfer: `46-build-duties.ts` claims all 484 bundle paths in 31 responsibility rows exactly once, and every row has a check; the shaders row cites the `zig build` exit check, because no bundle path holds them ([16-rebuild.md](16-rebuild.md#build-responsibilities)).
-  `47-path-gates.ts` lists 448 path-dependent predicates and runs 238 of them with their path present and removed; each of the 130 moving rows has a negative test (118 executed on its own lines with the input present and absent, 7 cited), or a recorded reason for 5 whose guard needs a signed or compiled bundle, and a moving row without one fails the run ([16-rebuild.md](16-rebuild.md#negative-tests-of-moving-gates)).
-  `48-two-pipelines.ts` records that the reference pipeline ships until cutover, and all six input classes hold: it fails when a patch pipeline input or a patched copy changes without the other since the patch lock, and when the host project would stamp another version or build than `02-sync-versions.sh` writes ([16-rebuild.md](16-rebuild.md#two-pipelines)).
-  Evidence for the host bundle: the tracked host's ReleaseLocal build produces all 484 bundle paths of the release from tracked sources, the vendored tools and the pinned engine artifact, with the reference's Resources phases and one script phase that runs the unchanged bundle driver through a view of declared inputs ([16-rebuild.md](16-rebuild.md#bundle)).
-  `57-host-bundle.ts --check` compares it with the reference bundle path by path: 441 paths equal, 24 equal under a named rule (the dock tile plug-in by structure, not by bytes), and 1,245 recorded differences: the 1,226 engine themes and 19 paths whose source changed after the reference build; the app executable is one of them, and its cause names each string it gained; every `BND` row has one host mechanism, and the required-resources gate passes on the host bundle and fails on a copy without terminfo.
-  `56-tracked-ledger.ts --check` reports no difference from the reference build, so its three exceptions are gone, and every `BRS` row records what the host does and its check (five stay release-only).
-  A fresh and an incremental host build each drop a removed overlay source (`rebuild/tracked/drop-builds.json`).
-- [ ] **Phase exit.** Make a visible menu edit and remove a Swift source in the tracked host.
-  Demonstrate both changes in a running verify copy without applying app overlays or rebuilding the engine.
-  Run every matrix row that does not depend on the VT backend against both builds on the same engine.
-  Diff the two signed bundles: `Info.plist` keys, entitlements, designated requirement, linked libraries, resource paths and App Intents metadata.
-  Removing one test file from the target, or one `Info.plist` key, must fail this exit.
-  Count the admitted files against the matrix: every file in the host has a row, and no row marked retire has a file.
-  Align architecture, build instructions and affected public docs, then run the declared gates.
-  The current host-exit check proves 14 of 15 rows with no failing row; the matrix row stays open for its native, signed-app, human and hardware rows. [Phase 3 exit check](16-rebuild.md#phase-3-exit-check)
-  The previous build records cover the menu edit, source removal and guest checks.
-  Repeat the comparisons and native lanes against a candidate built from the current inputs.
-  The architecture, build and quality docs cite the tracked host facts they rely on, no public surface names the rebuild, and `58 --check` fails when a citing sentence, a cited anchor or a named path is gone, when a cited anchor names more than one heading, or when one of them states that the tracked host ships (`tests/227`); the declared gates are the run at the tip of the branch that aligned them ([16-rebuild.md](16-rebuild.md#docs-and-gates)).
+- [ ] Prove `main-thread-calls` and `userdata-outlives-surface` under multi-pane resize, focus, cancellation and teardown.
+  Verify callback order, thread ownership and lifetime against the linked arm64 engine.
+  Include the bundle path patch alongside cursor modifiers and background images when comparing the engine with 1.313.
+- [ ] Account for 106 distinct native tests outside the executed reference set.
+  Map the 75 without a selected lane, 22 UI cases and nine microphone cases to executions or explicit prerequisites.
+  Require every reference identifier and newly added invocation, including the isolated browser suite.
+  Allow a reference skip only for its documented reason.
+- [ ] Close `HEX-matrix-non-vt-rows`, the remaining host exit row out of 15.
+  Repeat the two signed bundle comparisons, native lanes and outstanding manual and hardware checks on current inputs.
+  Keep one authoritative source per file, inherited hashes, license notices and a disposition for every upstream addition.
+  Check admission, target membership, menu and source removal, path guards and build duties when their inputs change.
+  Require negative controls for a missing test file and a removed plist key.
+  Align the architecture, build and quality docs and rerun the gates.
 
 #### Phase 4 — Prove the direct VT backend
 
 This phase makes YEN worse if YEN owns a renderer, font stack or configuration layer that falls behind Ghostty.
 The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.
 The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
-The exit rule gives the same result, `keep-extracted-host`, so the phase has no open box and holds no later phase. [Phase 4 exit decision](16-rebuild.md#phase-4-exit-decision)
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
-This phase makes YEN worse if a user loses a live session, saved state or a granted permission.
-The counter is proof of the same shell, not a similar one, across upgrade, crash and rollback.
+<a id="resume-guest-acceptance"></a>
+
+##### Guest sequence
+
+- [ ] Obtain a second qualifying quit on the signed candidate.
+  Close the pane while awake, verify that YEN retains its terminal, then wait for main thread priority 4 with continuous output.
+  Record all three conditions at the quit request, including an advancing printer counter.
+  One of the two required observations qualifies, quit 6 of the first awake-first run.
+  In the repeat, all seven quits succeeded, but none retained a closed terminal at the request.
+  The separate `open -a` probe succeeded without a held terminal and changed the priority from 4 to 46.
+  Exclude that probe from the qualifying count.
+  Resume by varying the delay before closing the pane and recording the priority at closure.
+  The interrupted attempt ended during pane cycling and contributed no qualifying observation.
+- [ ] Diagnose the two 1.313 failures at `au-open-control` before retrying restarts.
+  The controller reported SSH timeouts before any restart.
+  Earlier held terminals and later empty samples do not establish what was held at timeout.
+  Sample the guest app, launcher and transport during the stall to locate the wait.
+- [ ] Run 24 control-pane restarts per app with the signal-safe harness and sample guest memory.
+  Compare trap-free and instrumented panes after `SIGKILL`, recording shell and daemon identity, exit hooks, logs and crash records.
+  The instrumentation wedge has a reproducer, but the unexplained shell exit remains open.
+  Require either a demonstrated mechanism with a passing regression check or no losses across the stated runs on both apps.
+- [ ] Renew the 23 stale guest records on the same candidate and regenerate dependent evidence.
+  Run seven parity probes, two privacy records, three survival cases, two CLI records and nine session cases.
+  Regenerate reconciliation after the probes and require checks `12`, `29`, `39`, `49`, `98` and `99` to pass.
+  Preserve the 8 valid automation records unless their inputs change.
+  Rerun the full suite, including the 12 failed guest tests.
+  Resolve the skipped generated inventory comparison against the restored vendor inputs.
+- [ ] Explain the late first pane, the different terminal retention intervals and the extra crash reporter session file in `cli-reverse`.
+  Retire a recorded cause only when a fresh run resolves it or shows it no longer occurs.
+
+##### Product acceptance
 
 - [ ] **Sessions and remote attach.** Exercise login shells, explicit ephemeral commands, inherited environment, cwd, pane UUIDs, undo-close, quit, crash, restart, orphan recovery and intentional end.
   Restore old split trees and a live old-version zmx session using its recorded client.
@@ -240,100 +143,23 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
   Exercise local and remote failures, mixed tabs and host discovery only on request.
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
-  Evidence: `39-guest-survival.ts` keeps one 1.313 session alive in a guest clone across 1.313 to the signed copy of the candidate and back, by handled quit and by `SIGKILL`, with the same daemon and shell PID and start, the same trap digest from the same PID and an unbroken counter (`SSV` rows, [Session survival in the guest](16-rebuild.md#session-survival-in-the-guest)).
-  Ending the daemon before the relaunch fails that session's check by its daemon, shell, trap and counter facts (`sv-killed`).
-  `99-guest-sessions.ts` runs the login shell, the inherited environment, the folder, the pane UUIDs, an explicit command, an intentional end, two windows with splits across a quit, damaged client records, a stale socket, an interrupted recovery and eleven sessions past the adoption limit, on 1.313, on the signed copy and on an upgrade; every fact holds for the candidate (`SCF` rows, [Session contracts and faults in the guest](16-rebuild.md#session-contracts-and-faults-in-the-guest)).
-  Evidence: `13-guest-automation.ts` runs 1.313 and the signed candidate in guest clones, three times for the shell family (`GAU` rows, [Shells, AppleScript and cycles in the guest](16-rebuild.md#shells-applescript-and-cycles-in-the-guest)).
-  In every record a pane attaches over loopback through the peer copy that `YEN_REMOTE_APP` names, keeps the same shell across five cuts, and each remote failure case ends with its stated exit status.
-  Undo in time brings back the split, the tab and the window, and a late undo leaves the pane closed and ends its session.
-  In 1.313 the late undo still answers true (`BDF-app.undo-answers-with-none-due`), and the undone window comes back as a tab (`BDF-app.undone-window-joins-tabs`).
-  The candidate has both fixes: the late, repeated and idle undo answer false, and the undone window comes back as a window of its own with its name.
-  Password detection, mixed tabs, host discovery in the running app and a second Mac need a person.
+  Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
 - [ ] **Shell, CLI and automation.** Test installed bundle paths, bash and zsh integration, external shell initialization, prompts, PATH, terminfo, clipboard, CLI exit codes and output, IDE commands, helper launches, AppleScript event codes and Shortcuts grants.
   Verify allowed, denied and disabled actions.
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
-  Evidence: `98-guest-cli.ts` gives 1.313 and the signed copy of the candidate the same 52 commands, 22 config fixtures and 23 launches in a guest clone, once in each order, and finds no crash and the same exit status and output for every command and fixture, except for the themes that the candidate adds on purpose (`GCL` rows, [Config and CLI parity in the guest](16-rebuild.md#config-and-cli-parity-in-the-guest)).
-  The fixtures cover older config keys, the older file name, themes, keybindings, malformed bytes, a cut line, a leftover temporary file and older preference keys.
-  The bundled terminfo and scripting definition are byte-identical in both bundles, and the shell integration differs only in the two files that name the detect file.
-  Evidence: in every `13` record of both apps, bash with the bundled integration and with `yen init bash`, zsh with `yen init zsh` and the default zsh get their wrappers, terminfo and tools and report their folder (`GAU`).
-  The `yen ide` trust gate and environment load in a project, `yen pane cwd --dry-run` inside and outside a pane, every AppleScript event code and the allowed, blocked and unlisted actions give the stated results in both apps.
-  The event script with `macos-applescript = false` is refused, and saved window state comes back as saved after a quit and a relaunch.
-  With `macos-applescript = false` 1.313 also refuses macOS's quit request, so the run ends it by `SIGKILL` (`BDF-app.quit-request-without-applescript`); the candidate has the fix and quits.
-  Both apps bring back the window of the pane that sent the AppleScript and the quit with its first tab selected.
-  Automatic bash integration, `send key` and mouse events that take effect, Shortcuts grants, the clipboard and malformed saved window state need a person.
+  Confirm automatic bash integration, real key and mouse effects, Shortcuts grants, clipboard access and malformed saved windows in the running app.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
   Check for lost input, leaks, hangs, crashes and stranded processes.
-  Evidence: `12-guest-privacy.ts` runs the offline launch, the host-key cases, the file snapshot and 20 restarts under load on 1.313 and the signed copy, once in each order (`GPV` rows, [Privacy and reliability in the guest](16-rebuild.md#privacy-and-reliability-in-the-guest)).
-  Both apps give the same host-key results, add no crash record and expose no snapshot file to another user.
-  The launch samples record no listener and no remote end.
-  The only differences are the detect-file name and a detect file left after a restart.
-  Evidence: in every `13` shell record both apps open and end 20 panes under load, take each of 12 resize requests and reattach the remote pane after each cut (`GAU`).
-  The shell records cover three runs of each app, the candidate's on the signed copy of `b195df3a`.
-  All six recorded `restarts.kept` as `every one`.
-  In both apps 2,000 lines sent through `input text` arrive all and in order while another pane prints.
-  No candidate run held a closed pane's terminal at the first look before the cycles, and each quit after the cycles ended the app.
-  The first and second 1.313 runs held one and missed that quit, and the third held none and quit.
-  Earlier runs of both apps held such a terminal, alone and with nothing on its other end, for 23 s to more than 74 s.
-  A diagnostic run (`c13-m2`) missed its quit with no held terminal, so a held terminal is not needed for a missed quit; the missed quits of the diagnostic runs came with zmx's unbounded output queues and App Nap (cause `unbounded-zmx-queue`, which names only 1.313's quit timeout).
-  `BDF-app.kept-latest-pane` claims the held terminal alone, and a closed pane's terminal that nothing uses stands in the counts before and after the cycles (`judgedValues` in `scripts/rebuild/lib/guest-auto-check.ts`).
-  Whether a held terminal also delays the quit is the next measurement in [guest acceptance](#resume-guest-acceptance).
-  The memory graphs of one `au-holders` run of each app show the kept pane's view still as its window's first responder, and after one more pane as `TerminalController.focusedSurface`; which reference keeps it alive stays open ([Who keeps a closed pane](16-rebuild.md#who-keeps-a-closed-pane)).
-  Sleep and wake, typed input and the clipboard need a person, memory leaks need an unhardened build, and the opt-in features at run time stay open.
-- [ ] **Lost session at a restart.** Find why a kept session ends when the app starts again after a `SIGKILL` end.
-  The earlier candidate lost one session in `au-shell-candidate-2`.
-  The renewed run kept every session.
-  The earlier judged records lost 1 session in 18 candidate restarts and 0 in 18 restarts of 1.313.
-  Diagnostic runs with zmx logs alone lost 0 in 48.
-  A poller alone lost 0 in 12.
-  With both an exit hook and a poller, the candidate lost 0 in 72 restarts and 1.313 lost 2 in 72.
-  One loss on 1.313 is a wedged pane shell, and a local repro of the harness fragment with no app proves its mechanism: a look that lands while the alarm tick's `print` holds a stdio lock runs a command substitution inside the signal handler, and the forked child waits for ever on the copied lock.
-  The other losses, the judged candidate loss among them, are shells that exited with no exit-hook line and no zsh crash report; that mode has no mechanism, and every loss followed a `SIGKILL` end.
-  The exit mode did not appear again in 84 later restarts, which also read the crash reporter's log for zsh at each restart and found no line.
-  The re-armed runs made the app keep a terminal at 13 of 24 re-arms, but the quit after a re-arm timed out at 2 of those and at 2 of the 11 that kept nothing, so a re-arm does not reproduce the timed-out quit that came before the judged loss.
-  The `au-restarts`, `au-rearm` and `au-nohook` runs of `13-guest-automation.ts` repeat the restarts with the session logs, an exit hook and a process poller, and they are no part of the judged set. [Shells, AppleScript and cycles in the guest](16-rebuild.md#shells-applescript-and-cycles-in-the-guest)
-  Exit: the exit mode is reproduced with a mechanism, or the signal-safe harness with a control pane shows no loss over a stated number of restarts on both apps.
-- [ ] **Open variances of the guest runs.** Each cause below states only what was seen, and its reason is not known.
-  Find why a launch that kept a pane can open its next pane late: the first cycle pane opened more than 10 s late in 9 of 15 runs that kept a pane and in none of 11 that kept nothing, but not in every launch that kept one, so `BDF-app.kept-latest-pane` claims only the kept terminal.
-  Find why the app holds a closed pane's terminal for 23 s in one count and more than 74 s in another, in both apps; the rule for closed panes' terminals lets each stand without a reason.
-  Find why 1.313's command home in `cli-reverse` kept the crash reporter's session file after its last command while the other three command homes kept only the lock (`crash-reporter-run-left`).
-  The `release-zsh-left-at-kill` cause and its known-break entry are retired, because the renewed privacy records show no process left after any of 80 cycles; `tests/242` fails if either comes back.
-  Exit: each variance has a reason from a run that shows it, or its cause is removed because a renewed record no longer shows it.
-- [ ] **Open upgrade surfaces.** Each item below is an upgrade or downgrade outcome that no `UPG` row measures yet.
-  Measure the Dock tile record after a downgrade: the candidate writes `CustomYENIcon2` each time it applies an icon, and 1.313 reads it in its Dock tile plug-in but never writes it, so a custom icon set under the candidate is expected to stay on the Dock tile after a reinstall of 1.313 and an icon change there.
-  That scenario is derived from the code only: the guest runs wrote the record only with `macos-icon = official`, so no run has had a custom icon cross a downgrade.
-  Run each accepted fix once in a built candidate: `BDF-app.split-opacity-line-dropped` and `BDF-app.icon-cache-key-removed` rest on the source and a unit test that no record shows run, so `UPG-floor.config.split-opacity-drop` and `UPG-floor.pref.custom-icon-v1` carry no measured candidate outcome.
-  State and measure that a release build honors `YEN_CONFIG_PATH` for the engine: 1.313 passes it to the engine only in a Debug build and the candidate passes it in every build, and the candidate's one behavior in every build is kept, a call made under the operator's delegation.
-  Prove the call from a kept 1.313 shell to the candidate's CLI: after the upgrade its next prompt runs the candidate's `yen ide detect --cached --format env`, whose arguments and output are unchanged since the reference, but `sv-upgrade` records the kept shell's counter and trap reply and no prompt.
-  The surface map now names, in each `UPS` row's `runs`, the CLI files that the row's readers and writers run, derived from the CLI's own source and dispatch lines (`tests/285-upgrade-surface-reach.test.ts`); six decided commits gained decisions for the files it added, and `UPG-home.ide-records` and `UPG-home.agents` are now named by a commit and still carry no measured outcome.
-  Exit: each outcome has a `UPG` row with a measured result or an operator decision.
-<a id="resume-guest-acceptance"></a>
-
-- [ ] **Finish guest acceptance for the signed candidate.** The quit fix is in the signed candidate of `b195df3a`, and the records of an earlier candidate do not close this item.
-  The source holds the changes: `debug_state_set_pid` is gone, the bundled CLI and the engine name a copy's folder from the running bundle's identifier (a plain identifier, else `com.yenchat.yen`), a CLI split names its pane and uses the key window when the app cannot find that pane, and `yen web` targets the executable its own bundle names and sends nothing when the bundle cannot name one.
-  `yen reload` and `yen config reset` signal each of this user's app processes whose executable is the one the CLI's own bundle names, skip a CLI action of that executable (a first argument that starts with `+`), which `yen web` does not count as the app running either, and send nothing when the bundle cannot name its executable (`yen_executable_pids` in `yen-cli/lib/common.sh`, `tests/282`).
-  The engine library, zmx, the host records, the clean-root candidate and its Developer ID signed copy exist for that source, and the signed-copy, offline matrix, host-exit and three candidate capture records hold; the Browser suites and the engine's Zig tests pass with the new tests.
-  In built copies `+edit-config`, `+list-themes`, `yen update` and `yen config reset` use the folder of the copy's own identifier, and outside YEN `yen reload` refuses before it looks for any process; no run has shown `yen reload` inside a copy's pane, because the capture probe runs it only outside YEN.
-  Observe the CLI split and renew the reference capture on a 1.313 verify copy where no other YEN runs, because its CLI names no target.
-  One shown cause of the missed quit after the pane cycles needs two things at once: App Nap, which slows an app that is not in front, and a zmx output backlog that grows without a limit until the guest's memory compressor takes a whole CPU.
-  On the signed candidate `ead963b4` with a pane that prints without end, the quit was missed in three of five runs, each time with that memory load; without the pane, or with App Nap off, it was handled within 3.1 seconds in three of three runs each.
-  The order of those events is inferred from two runs, and 1.313 ships the same zmx.
-  zmx now bounds each output queue (`01-architecture.md`, Persistent sessions; `tests/287`), and App Nap stays on, as in Ghostty.
-  On the signed candidate of `b195df3a` the same run quit within 2.5 seconds in three of three, with the printing pane and App Nap on, the app at background priority in 20 to 52 samples of each run, at most 12.1 MB for the busy zmx pair and no such memory load.
-  With a held terminal and before App Nap, the same candidate quit within 1.74 seconds in four of four (`au-rearm`).
-  A held terminal, App Nap and the printing pane together are not measured, and that run comes before every other one: at least two quits must show all three.
-  Both 1.313 restart runs failed before any restart, at the step that opens the control pane: 1.313 held a closed pane's terminal and did not answer `open -a` within the 300 s limit.
-  In the first of them one pane cycle also took 1,055 s; in the second each cycle took 1.9 to 3.3 s, so a stalled cycle is not needed for it.
-  The reason is not shown; a held 1.313 that answers no Apple event after the cycles would explain both the missed quit and the blocked `open`, so sample 1.313 while it does not answer.
-  The idle dictation change (no system call while dictation is idle) is in the source with passing tests.
-  The automation records of both apps are renewed, and the automation check reports no finding.
-  Then finish the control-pane restart runs, 24 planned restarts on the candidate with the guest's memory sampled, and 24 on 1.313 once the reason above is known.
-  Then run the seven parity probes, privacy, survival, CLI and sessions once each on the signed copy of `b195df3a`, and regenerate the dependent rows: their records still name `23c6734b` or `1c0a1a46`, so checks `12`, `29`, `39`, `49`, `98` and `99` fail until then.
-  Rerun the record checks and the declared gates before closing Phase 5.
+  Check typed input, clipboard, sleep and wake with a person, leaks on an unhardened build and opt-in network activity outside the offline guest.
+- [ ] Record outcomes for all 98 pending upgrade rows, including 91 signed, three automated, three human and one hardware check.
+  Measure a custom Dock icon through downgrade, split opacity migration, old icon cache removal and release behavior with `YEN_CONFIG_PATH`.
+  Observe a kept 1.313 shell calling the candidate CLI at its next prompt and cover IDE records and agent state.
+  Add a row or record an operator decision for any uncovered outcome.
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -341,19 +167,19 @@ The counter is proof of the same shell, not a similar one, across upgrade, crash
 
 #### Phase 6 — Rehearse release, rollback and retirement
 
-This phase makes YEN worse if a bad release cannot be recovered, or if retired inputs stay and leave two ways to build.
-The counter is a rehearsal on the byte-identical artifact, a rollback build, and deletion of every item marked retire.
-
+- [ ] Reconcile the audited rebuild with current main before cutting a candidate.
+  Retain the undo-timeout patch retirement, the bounded zmx queue and the CLI targeting fixes.
+  Recheck every new shipping decision and renew records invalidated by integration.
+  Require clean gates and review the full merge before moving product changes onto the shipping line.
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
   Its version is `2.000`, build number 2000; `is_valid_release_version` refuses a form such as `2.0`.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
   Prove the replacement vendor and license checks fail on missing inputs, bad hashes or undeclared binaries.
   Verify approved dependency identifiers against the existing artifact fingerprint policy while retaining checks for user-facing branding, paths and secret values.
   Keep engine attribution and the upstream MIT notices intact.
-  Evidence: the ad hoc candidate passes every release gate that can read it, and 35 single changes to it or its inputs each fail for exactly their own reason (`CGT`). [Candidate gates](16-rebuild.md#candidate-gates)
-  Entitlements, nested signatures, the hardened runtime and notarization need a signed build, and four changes that no gate sees are recorded as gaps.
-  `09-signed-candidate.ts --rehearse` runs the release's signing phase on the stripped candidate with no certificate: 18 code items signed from the inside out, entitlements and hardened runtime equal to 1.313's, every other file byte-equal, and a valid signature on an HFS+ image and after a copy from it. [Signed copy](16-rebuild.md#signed-copy)
-  The copy that the release identity signs is for the guest runs only: it has no secure timestamp and no ticket, so it is not the release candidate.
+  Preserve the 17 gates and 38 controls of the candidate check.
+  The guest copy lacks a secure timestamp and notarization ticket.
+  Verify the final signed app and DMG separately, including the [shipping checks](#shipping-line-gate-gaps).
 - [ ] Rehearse fresh install, in-place upgrade from supported releases, Sparkle full and delta updates, interrupted update and rollback on a disposable system.
   A supported release is the upgrade floor or later.
   Update an install older than the floor straight to the candidate as well, and require a tested outcome: a step through a supported release, or a recovery that ends no live session without telling the user.
@@ -369,8 +195,6 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Use a reversible schema or a tested recovery path before shipping a state change.
   Do not hold the `TerminalRestorableState` and `QuickTerminalRestorableState` versions for a waiting period.
   An older app rejects a newer version, so a bad release is replaced by shipping the previous artifact again.
-  Evidence: an in-place replacement of 1.313 by the signed copy of the candidate and back keeps a live session, and 1.313 reattaches after the candidate wrote its owner record, zmx copy and preferences (`sv-upgrade`, `sv-upgrade-kill`).
-  The signed copy restores 1.313's saved window state and holds a client at the second one-second poll, as 1.313 does. [Session survival](16-rebuild.md#session-survival-in-the-guest)
 - [ ] Make the release decision from the complete matrix, comparable performance results, a successful dependency bump and a rehearsed recovery.
   The operator will make that decision when the remaining matrix and gates pass.
   No release is cut before then, and there is no observation window.
@@ -378,15 +202,12 @@ The counter is a rehearsal on the byte-identical artifact, a rollback build, and
   Treat it as a test: stop on a skipped step, an empty receipt or a warning with no explanation, and confirm it asked every open baseline decision.
   Follow the existing desktop release process for signing, notarization, DMG, appcast and download checks.
   Keep the previous signed artifact and compatible session clients available.
-  Archive the reference build inputs and rebuild the rollback once with no network.
+  Verify the archived rollback inputs from a second location and exercise the signed recovery artifact.
   For Sparkle recovery, rehearse shipping the last known-good code with a higher build number through the staging feed.
   Halt rollout on data loss, failed reattach, permission drift or a missed acceptance budget.
   Name the recovery owner and verify the restored app and state.
   Use voluntary support reports and local diagnostics.
   Add no desktop telemetry.
-  Evidence: an archive outside the repository holds the signed 1.313 DMG, the vendored zmx and the build inputs, each accepted by its pin; it only names Xcode, its SDK and the host tools. [Rollback archive](16-rebuild.md#rollback-archive)
-  1.313 and zmx build once from that archive with the network denied, and each byte that differs between the rebuilt and the released executables has a decoded cause.
-  The rebuilt app has an ad hoc signature and is not launched, and the archive has one copy on one Mac.
 - [ ] Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.
   Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
   Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
@@ -437,39 +258,22 @@ It applies to the architecture that shipped, the extracted host.
 
 ### Shipping-line gate gaps
 
-The Phase 1 inventory found these gaps in the gates of the current line, which ships until cutover. [Authored inventory](16-rebuild.md#authored-inventory) · [Native test record](16-rebuild.md#native-test-record)
-
-- [ ] Remove the build paths from the shipped executables.
-  The app executable of the published 1.313 holds 1,067 home folder paths in its debug map and the Dock tile plug-in holds 17.
-  The signing phase archives the dSYMs and strips both files before the first signature, and `13-scan-artifact-fingerprints.sh` reads the symbol tables of YEN's own executables before anything is uploaded.
-  The scan refuses the published 1.313 and the candidate as built, and passes a stripped copy of each.
-  The next signed release must show the three `RAN|` lines of the step before its first signature, the archive folder of its app's UUID, and a pass of `05-detect-failures.sh` on the signed app and the DMG. [Signing and notarization](05-infrastructure.md#signing-and-notarization) · [Candidate gates](16-rebuild.md#candidate-gates)
-- [ ] Close the two gaps the candidate gates record: the upstream name in a text file other than the bundled shell CLI, and a changed byte in a Sparkle executable, which no gate pins. [Candidate gates](16-rebuild.md#candidate-gates)
-  `13-scan-artifact-fingerprints.sh` reads every file of the app and refuses the name outside the exact texts of `scripts/release/text-allowances.json`; 14 files have an entry.
-  `12-verify-vendor-audit.sh --app` compares both slices of Sparkle's five executables with pins that `scripts/gen-sparkle-pins.ts` derives from the resolved Swift package.
-  `08` runs `name-in-text` and `changed-sparkle` as controls, each gate refuses its change for its own reason, and the unchanged candidate passes.
-  The pins also match the signed 1.313; the text scan refuses 1.313 for a notice and an IDE file that differ from the current sources.
-  The next signed release must show `text_files=` and `sparkle_files=5 sparkle_slices=10` in the receipts of both scripts. [Upstream name in text files](04-security.md#upstream-name-in-text-files) · [Sparkle executable pins](04-security.md#sparkle-executable-pins)
-
-### Test isolation
-
-- [ ] Make the guest pane shell's instrumentation signal-safe.
-  The three pane fragments (sessions, survival, privacy) only count in a trap: the work runs from the line editor, woken through a FIFO the shell holds itself (`scripts/rebuild/lib/guest-pane-wake.ts`) and by a once-a-second `sched` beat, and each restart run opens one control pane whose shell sets no traps.
-  In plain zsh with no app the new fragments answered 67,602 sessions looks and 58,931 survival looks with no wedge, no late answer and no duplicate, and they answer during a burst of signals (`tests/281`).
-  A loss in the control pane points at the app or the daemon, and a loss only in trapped panes points at the harness.
-  Exit: both apps complete the control-pane restart runs in [guest acceptance](#resume-guest-acceptance), and the renewed guest records pass their checks.
+- [ ] Verify path removal on the next signed build.
+  Require all three strip receipts before signing, the matching UUID in the dSYM archive and a passing `05-detect-failures.sh` on both app and DMG.
+- [ ] Verify the candidate text and Sparkle controls on the shipping pipeline.
+  Reject the upstream name outside the approved texts and any changed Sparkle executable slice.
+  Require the text file count and `sparkle_files=5 sparkle_slices=10` from the signed release checks.
 
 ### Ghostty feature baseline decisions
 
-Each line is a gap from the Phase 1 comparison of YEN 1.313 with pristine Ghostty; `/update-yen` asks the operator to adopt or opt out of an open one, and the opt-outs are in the baseline table. [Feature baseline](04-security.md#ghostty-feature-baseline) · [Comparison rows](../rebuild/rows/ghostty-baseline.jsonl)
-The five ports are in the candidate, and tests cover each one without a window; a line stays open until a person has seen or heard its feature in a running app.
-`tests/192-rebuild-ghostty-baseline.test.ts` requires one line for each row whose decision is `open` or `adopt`, so record an answer in the row in the same change ([Rebuild data](16-rebuild.md#ghostty-feature-baseline)).
+The rebuild implements the five adopted features.
+Verify them in a running signed copy before closing their [baseline rows](../rebuild/rows/ghostty-baseline.jsonl).
 
-- [ ] Built-in themes: YEN bundles 20 of Ghostty's 1,243, so `theme = <name>` fails for the rest. Decision: adopt. `GFB-theme.*`
-- [ ] Bell sound: `bell-features = audio`, `bell-audio-path` and `bell-audio-volume` do nothing. Decision: adopt. `GFB-config-value.bell-features-audio.04eb21c0` `GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8` `GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44`
-- [ ] System bell: `bell-features = system` plays no alert sound. Decision: adopt. `GFB-config-value.bell-features-system.4a0c158c`
-- [ ] Make the app the default terminal: the menu item is missing. Decision: adopt. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
-- [ ] Secure Keyboard Entry: YEN labels it Encrypted Keyboard Entry; adopt the macOS name. Decision: adopt. `GFB-menu.app-Secure-Keyboard-Entry.3b957740`
+- [ ] Load a bundled Ghostty theme outside the original 20. Decision: adopt. `GFB-theme.*`
+- [ ] Hear the configured audio bell and check its file and volume settings. Decision: adopt. `GFB-config-value.bell-features-audio.04eb21c0` `GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8` `GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44`
+- [ ] Hear the system alert for the system bell. Decision: adopt. `GFB-config-value.bell-features-system.4a0c158c`
+- [ ] Set the default terminal from the menu and verify the handler. Decision: adopt. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
+- [ ] Verify the Secure Keyboard Entry name and toggle. Decision: adopt. `GFB-menu.app-Secure-Keyboard-Entry.3b957740`
 
 ---
 ## WATCH

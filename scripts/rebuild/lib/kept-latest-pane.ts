@@ -23,9 +23,8 @@
 // zmx's unbounded output queues while App Nap slows the app, in 1.313 and in
 // candidates before 1aeb122c (the unbounded-zmx-queue cause of
 // `lib/guest-auto-check.ts`); one such run missed its quit with no held
-// terminal, so a held terminal is not needed for a missed quit. Whether a
-// held terminal can delay the quit on the bounded candidate is not measured
-// yet.
+// terminal, so a held terminal is not needed for a missed quit. The re-arm diagnostics observe the hold at quit separately.
+// They do not isolate its effect on quit time.
 // How long the next pane took to open is no part of the claim either: a
 // renewed run that kept the pane opened its first cycle pane faster than one
 // that kept nothing.
