@@ -102,12 +102,12 @@ The operator decided that this version ships on the extracted host with the pinn
 
 ##### Guest sequence
 
-- [ ] Diagnose the two 1.313 failures at `au-open-control` before retrying restarts.
-  The controller reported SSH timeouts before any restart.
-  Earlier held terminals and later empty samples do not establish what was held at timeout.
-  Sample the guest app, launcher and transport during the stall to locate the wait.
-  For comparison, the candidate answered `open -a` within 0.21 s at priority 4 in three runs, each with no held terminal.
 - [ ] Run 24 control-pane restarts per app with the signal-safe harness and sample guest memory.
+  Limit the `open -a` of `au-open-control` on the guest and record its time, so a slow answer from 1.313 is a value and not a controller timeout.
+  The two 1.313 failures at that step did not repeat in three sampled runs: `open -a` returned in 0.45, 1.25 and 22.8 s.
+  The slowest came with the printing pane's zmx pair at 3.05 GB and 902 free pages, and every `open` returned by itself.
+  If a restart run stalls longer, sample the app 5 s into the `open`, before any process listing.
+  The candidate answered `open -a` within 0.21 s at priority 4 in three runs.
   Compare trap-free and instrumented panes after `SIGKILL`, recording shell and daemon identity, exit hooks, logs and crash records.
   The instrumentation wedge has a reproducer, but the unexplained shell exit remains open.
   Require either a demonstrated mechanism with a passing regression check or no losses across the stated runs on both apps.

@@ -2043,6 +2043,7 @@ Five describe defects of 1.313 that the candidate fixes.
 - A missed quit after the pane cycles can follow an unbounded output queue in 1.313 under App Nap (`unbounded-zmx-queue`).
   The candidate limits the queues of attached terminal clients.
   A missed candidate quit fails the check.
+  In three sampled 1.313 runs the printing pane's zmx pair reached 0.47, 2.01 and 3.05 GB, and the quit timed out in the two largest; the candidate's pair stays near 14 MB.
 
 The terminal count has a separate rule.
 Both apps can hold a closed pane's terminal with no other process using it (`BDF-app.kept-latest-pane`).
