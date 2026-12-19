@@ -89,6 +89,9 @@ while [ "$(date +%s)" -lt "$end" ]; do
 done
 `;
 
+/** How long the control pane's `open -a` may take on the guest; 142 is its status when the alarm ends it. */
+export const CONTROL_OPEN_SECONDS = 120;
+
 /** The folder of the control pane. */
 export const CONTROL_LABEL = "control";
 const CONTROL_FILE = `${SE_DIR}/${CONTROL_LABEL}.txt`;
@@ -176,11 +179,18 @@ echo $! > "${POLL_PID}"
  * sample reads it beside the other sessions. A sample then records the shell's
  * and the daemon's PID, start and state, the session's clients, its socket and
  * its records, and no answer or counter, because the shell has no trap.
+ * `open -a` runs under an alarm of CONTROL_OPEN_SECONDS on the guest and its
+ * time and exit status are step values: 1.313 once answered after the
+ * controller's SSH limit, and a slow answer must be a value, not a timeout.
  */
 export const controlOpenScript = (): string => `set -e
 mkdir -p "${SE_DIR}/work/${CONTROL_LABEL}"
 /bin/rm -f "${CONTROL_FILE}"
-open -a "${APP_PATH}" "${SE_DIR}/work/${CONTROL_LABEL}"
+t0=$(perl -MTime::HiRes=time -e 'printf "%.2f", time'); rc=0
+perl -e 'alarm shift; exec @ARGV' ${CONTROL_OPEN_SECONDS} open -a "${APP_PATH}" "${SE_DIR}/work/${CONTROL_LABEL}" || rc=$?
+echo "control_open_s=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $t0")"
+echo "control_open_rc=$rc"
+[ "$rc" -ne 142 ] || echo "control_open_limit=reached"
 i=0; while [ ! -s "${CONTROL_FILE}" ] && [ $i -lt 240 ]; do sleep 0.25; i=$((i+1)); done
 if [ -s "${CONTROL_FILE}" ]; then
   read pid session < "${CONTROL_FILE}"

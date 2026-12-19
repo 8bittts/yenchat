@@ -2150,6 +2150,8 @@ What the restart runs show:
   A new loss fails the check.
 
 Each restart run opens one control pane in `work/control` after the cycles.
+Its `open -a` runs under a 120 s alarm on the guest, and the step records the call's time and exit status (`control_open_s`, `control_open_rc`), with `control_open_limit=reached` when the alarm ends the call.
+The 60 s wait for the pane's line follows either way, so a slow answer from the app is a value and never the controller's SSH timeout.
 Its shell stops reading `.zshrc` after it writes `control.txt` (`<pid> <session>`), so it sets no trap, no counter and no exit hook.
 The run adds that session to `sessions.txt` as `control`, each sample records its shell, daemon, clients, socket and records, and the result lists each restart as `kept`, `lost` or `none` for it (`controlAfter`).
 A loss in the control pane points at the app or the daemon; a loss only in the trapped panes points at the harness.
