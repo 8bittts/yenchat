@@ -1,0 +1,429 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
+import { keyValues } from "../scripts/rebuild/lib/guest-remote";
+import {
+	type CaseFile,
+	caseFindings,
+	caseRows,
+} from "../scripts/rebuild/lib/guest-sessions-check";
+import {
+	baselineBuiltins,
+	CLI_TEXT,
+	cliContractsBody,
+	cliContractsScript,
+} from "../scripts/rebuild/lib/guest-sessions-cli";
+import {
+	judge,
+	type SessionCaseRecord,
+} from "../scripts/rebuild/lib/guest-sessions-judge";
+import { cliOf } from "../scripts/rebuild/lib/guest-sessions-parse";
+import {
+	AWAITING,
+	CLI_FACTS,
+	CLI_WRAPPERS,
+	CONTROL_FAILS,
+	FAMILY_FACTS,
+	SESSION_RUNS,
+	SESSIONS_DIR,
+	type SessionPlan,
+} from "../scripts/rebuild/lib/guest-sessions-plan";
+import { pairPins } from "./fixtures/candidate-pair";
+import { CliBundle } from "./fixtures/cli-bundle";
+import { simulatedRecord } from "./fixtures/session-case-sim";
+
+// The shell and CLI contracts of the installed candidate in the guest
+// (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the ECA
+// rows of rebuild/rows/entry-shell-cli.jsonl): the bundle's own `bin/yen` and
+// shell integration from a synthetic home, with stand-ins on PATH and no app
+// running. Each fact is one ECA row, and its expected values come from that
+// row's text or the reference test it cites.
+
+// The local runs start zsh, bash, osascript and the CLI many times.
+setDefaultTimeout(120_000);
+
+const ROOT = join(import.meta.dir, "..");
+const pins = pairPins(ROOT);
+const RUN = "se-cli-contracts";
+const CONTROL = "se-cli-contracts-control";
+const BASELINE = readFileSync(
+	join(ROOT, "scripts/lib/privileged-action-surface-baseline.txt"),
+	"utf8",
+);
+const builtins = baselineBuiltins(BASELINE);
+const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
+const good = (run = RUN) =>
+	JSON.parse(canonicalJson(simulatedRecord(run, pins))) as SessionCaseRecord;
+const must = <T>(value: T | null | undefined): T => {
+	if (value === null || value === undefined) throw new Error("no value");
+	return value;
+};
+const holds = (r: SessionCaseRecord, fact: string, run = RUN) =>
+	judge(r, planOf(run)).find((f) => f.fact === fact)?.holds;
+const rowsOf = (file: string) =>
+	readFileSync(join(ROOT, "rebuild/rows", file), "utf8")
+		.trim()
+		.split("\n")
+		.map((l) => JSON.parse(l) as Record<string, unknown>);
+const ECA = rowsOf("entry-shell-cli.jsonl");
+const expectOf = (fact: string, label: string) =>
+	CLI_FACTS[fact]?.find((c) => c.label === label)?.expect;
+
+type Change = (r: SessionCaseRecord) => void;
+
+describe("the CLI contract runs", () => {
+	test("run the candidate and a control of it, with no pane and no relaunch", () => {
+		expect(planOf(RUN)).toMatchObject({
+			family: "cli",
+			start: "candidate",
+			control: false,
+		});
+		expect(planOf(CONTROL)).toMatchObject({
+			family: "cli",
+			start: "candidate",
+			control: true,
+		});
+		for (const run of [RUN, CONTROL]) {
+			expect(planOf(run).panes).toEqual([]);
+			expect(planOf(run).relaunches).toEqual([]);
+			expect(planOf(run).faults).toEqual([]);
+		}
+	});
+
+	test("await their first record", () => {
+		expect(Object.keys(AWAITING)).toEqual(
+			expect.arrayContaining([RUN, CONTROL]),
+		);
+	});
+
+	test("judge one fact per pending ECA row", () => {
+		expect([...FAMILY_FACTS.cli].sort()).toEqual(Object.keys(CLI_FACTS).sort());
+		for (const fact of FAMILY_FACTS.cli) {
+			const row = ECA.find((r) => r.id === `ECA-${fact}`);
+			expect([fact, row?.status, row?.check]).toEqual([
+				fact,
+				"pending",
+				"automated",
+			]);
+		}
+	});
+
+	test("take the wrapper names from the CLI universe, not from the CLI", () => {
+		const universe = rowsOf("entry-cli.jsonl")
+			.map((r) => String(r.id))
+			.filter((id) => id.startsWith("ECL-init.wrapper."))
+			.map((id) => id.replace("ECL-init.wrapper.", ""))
+			.sort();
+		expect([...CLI_WRAPPERS].sort()).toEqual(universe);
+		expect(expectOf("init-zsh", "init-zsh.wrappers")).toBe(
+			String(universe.length),
+		);
+	});
+
+	test("quote each fixed text from its row's expected text", () => {
+		const said = (fact: string) =>
+			String(ECA.find((r) => r.id === `ECA-${fact}`)?.expected ?? "");
+		const quoted: [string, string][] = [
+			["init-fish", "Unknown shell: tcsh"],
+			["init-fish", "Supported: zsh, bash, fish"],
+			["wrapper-browse", CLI_TEXT.notFound],
+			["unknown-command", CLI_TEXT.unknown[0]],
+			["unknown-command", CLI_TEXT.unknown[1]],
+			["config-guidance", CLI_TEXT.configUsage],
+			["config-reset", CLI_TEXT.cancelled],
+			["pane-cwd", CLI_TEXT.notDirectory],
+			["pane-clear-and-usage", CLI_TEXT.paneUsage],
+		];
+		for (const [fact, text] of quoted)
+			expect([fact, said(fact).includes(text)]).toEqual([fact, true]);
+		expect(CLI_TEXT.tcsh).toBe(
+			"Unknown shell: tcsh\nSupported: zsh, bash, fish\n",
+		);
+		expect(CLI_TEXT.fishLine).toBe(
+			"fish_add_path /Applications/YEN.app/Contents/Resources/bin",
+		);
+	});
+
+	test("take each exit status from the rows and the reference tests", () => {
+		expect(expectOf("init-fish", "tcsh.exit")).toBe("1");
+		expect(expectOf("wrapper-browse", "zsh-unset.exit")).toBe("127");
+		expect(expectOf("wrapper-browse", "bash-unset.exit")).toBe("127");
+		expect(expectOf("macos-floor", "floor.exit")).toBe("1");
+		expect(expectOf("unknown-command", "unknown.exit")).toBe("1");
+		expect(expectOf("config-guidance", "config.forms")).toBe("6");
+		expect(expectOf("config-guidance", "config-bogus.exit")).toBe("1");
+		expect(expectOf("config-reset", "reset-none.exit")).toBe("0");
+		expect(expectOf("suggest-hidden-builtin", "suggest-sess.out")).toBe(
+			"sessions",
+		);
+		expect(expectOf("suggest-hidden-builtin", "suggest-other.silent")).toBe(
+			"4",
+		);
+		expect(expectOf("pane-cwd", "pane-missing.exit")).toBe("1");
+		expect(expectOf("pane-clear-and-usage", "pane-mixed.exit")).toBe("2");
+		expect(expectOf("pane-clear-and-usage", "pane-unknown.exit")).toBe("2");
+		expect(expectOf("pane-clear-and-usage", "pane-help.exit")).toBe("0");
+	});
+
+	test("hold every fact on a record that keeps the contract", () => {
+		expect(judge(good(), planOf(RUN)).filter((f) => !f.holds)).toEqual([]);
+	});
+
+	test("the control breaks every fact", () => {
+		expect([...new Set(CONTROL_FAILS.cli.map(([, f]) => f))].sort()).toEqual(
+			[...FAMILY_FACTS.cli].sort(),
+		);
+		expect(
+			judge(good(CONTROL), planOf(CONTROL))
+				.filter((f) => f.holds)
+				.map((f) => f.fact),
+		).toEqual([]);
+	});
+});
+
+describe("each check of each CLI fact", () => {
+	for (const [fact, checks] of Object.entries(CLI_FACTS))
+		for (const { label } of checks) {
+			test(`${fact} fails when ${label} gives another value`, () => {
+				const r = good();
+				expect(holds(r, fact)).toBe(true);
+				must(r.cli).checks[label] = "other";
+				expect(holds(r, fact)).toBe(false);
+			});
+			test(`${fact} fails when ${label} was never printed`, () => {
+				const r = good();
+				const c = must(r.cli);
+				c.checks = Object.fromEntries(
+					Object.entries(c.checks).filter(([k]) => k !== label),
+				);
+				expect(holds(r, fact)).toBe(false);
+			});
+		}
+
+	test("no record of the CLI step fails every fact", () => {
+		const r = good();
+		r.cli = null;
+		expect(
+			judge(r, planOf(RUN))
+				.filter((f) => f.holds)
+				.map((f) => f.fact),
+		).toEqual([]);
+	});
+});
+
+describe("the check of the CLI contract runs", () => {
+	const files = (run: string, change: Change): CaseFile[] =>
+		Object.keys(SESSION_RUNS).map((name) => {
+			const r = good(name);
+			if (name === run) {
+				change(r);
+				r.facts = judge(r, planOf(run));
+			}
+			return { path: `${SESSIONS_DIR}/${name}.json`, text: canonicalJson(r) };
+		});
+	const findings = (run: string, change: Change) =>
+		caseFindings(
+			files(run, change),
+			caseRows(files(run, change), []),
+			pins,
+			[],
+			[],
+			{},
+		)
+			.filter((f) => f.startsWith(`${SESSIONS_DIR}/${run}.json: `))
+			.map((f) => f.replace(`${SESSIONS_DIR}/${run}.json: `, ""));
+
+	test("needs a cause for a failing fact", () => {
+		expect(
+			findings(RUN, (r) => {
+				must(r.cli).checks["unknown.exit"] = "0";
+			}),
+		).toEqual([
+			expect.stringMatching(/^run\.cli\.unknown-command fails with no cause: /),
+		]);
+	});
+
+	test("fails a control fact that holds", () => {
+		expect(
+			findings(CONTROL, (r) => {
+				must(r.cli).checks = { ...must(good().cli).checks };
+			}),
+		).toEqual(
+			expect.arrayContaining([
+				"the control does not fail run init-zsh",
+				"the control does not fail run pane-clear-and-usage",
+			]),
+		);
+	});
+
+	test("names the bundle in place", () => {
+		expect(
+			findings(RUN, (r) => {
+				must(r.cli).installed_sha256 = "cd".repeat(32);
+			}),
+		).toContain(
+			"the CLI step was taken with another bundle than the candidate",
+		);
+	});
+
+	test("needs the CLI step the plan has", () => {
+		expect(
+			findings(RUN, (r) => {
+				r.cli = null;
+			}),
+		).toContain("the CLI steps are not the plan's");
+	});
+});
+
+describe("the CLI markers", () => {
+	const kv = (lines: [string, string][]) =>
+		new Map<string, string>([
+			["installed_sha256", "ab".repeat(32)],
+			["running_pid", "none"],
+			...lines,
+		]);
+
+	test("keep each planned check's value", () => {
+		const got = cliOf(
+			kv([
+				["c_unknown.exit", "1"],
+				["c_suggest-sess.out", "sessions"],
+			]),
+		);
+		expect(got.checks).toEqual({
+			"unknown.exit": "1",
+			"suggest-sess.out": "sessions",
+		});
+		expect(got.installed_sha256).toBe("ab".repeat(32));
+		expect(got.running_pid).toBeNull();
+	});
+
+	test("keep no check the plan does not have, and no value that is not a word", () => {
+		const got = cliOf(
+			kv([
+				["c_something.else", "0"],
+				["c_suggest-sess.out", "/Users/dev/secret"],
+				["unknown.exit", "1"],
+			]),
+		);
+		expect(got.checks).toEqual({ "suggest-sess.out": "other" });
+	});
+});
+
+describe("the CLI contract script", () => {
+	test("reads the builtins line of the release surface baseline", () => {
+		expect(builtins).toMatch(/^commands\+=\(help version init /);
+		expect(builtins.endsWith(")")).toBe(true);
+		expect(() => baselineBuiltins("nothing here\n")).toThrow();
+	});
+
+	test("parses as sh", () => {
+		for (const control of [false, true]) {
+			const r = spawnSync("/bin/sh", ["-n"], {
+				input: cliContractsScript(control, builtins),
+				encoding: "utf8",
+			});
+			expect(r.stderr).toBe("");
+			expect(r.status).toBe(0);
+		}
+	});
+
+	test("runs the installed bundle's CLI and prints its marker", () => {
+		const text = cliContractsScript(false, builtins);
+		expect(text).toContain(
+			'Y="/Applications/YEN.app/Contents/Resources/bin/yen"',
+		);
+		expect(text).toContain("/usr/bin/defaults");
+		expect(text).toContain("marker=se-cli-contracts");
+	});
+
+	test("uses no sudo, no system setting and no process name", () => {
+		for (const control of [false, true])
+			expect(cliContractsScript(control, builtins)).not.toMatch(
+				/sudo|systemsetup|launchctl|pkill|killall|pgrep -f|python/,
+			);
+	});
+
+	test("refuses a baseline line that would break its quoting", () => {
+		expect(() => cliContractsScript(false, "commands+=(it's)")).toThrow(
+			/^unsafe /,
+		);
+	});
+});
+
+describe("the CLI contract script against the checkout's CLI", () => {
+	// The CLI in the app's folder shape, with stand-ins for the bundled
+	// binaries and for `defaults`, so no run reads or writes this Mac's
+	// preferences or reaches an app.
+	const bundles: CliBundle[] = [];
+	afterAll(() => {
+		for (const b of bundles) b.remove();
+	});
+	const runBody = (control: boolean) => {
+		const app = new CliBundle();
+		bundles.push(app);
+		app.script(join(app.resources, "bin/fastfetch"), 'echo "fastfetch 2.0"');
+		app.script(join(app.resources, "bin/btop"), 'echo "btop 1.4"');
+		const shells = join(app.resources, "yen/shell-integration");
+		mkdirSync(join(shells, "zsh"), { recursive: true });
+		mkdirSync(join(shells, "bash"), { recursive: true });
+		const overlay = join(ROOT, "yen-terminal/customizations/shell-integration");
+		cpSync(
+			join(overlay, "zsh/yen-integration.zsh"),
+			join(shells, "zsh/yen-integration"),
+		);
+		cpSync(
+			join(overlay, "bash/yen-integration.bash"),
+			join(shells, "bash/yen.bash"),
+		);
+		const defaults = app.script(
+			join(app.root, "stub-defaults"),
+			[
+				'f="$HOME/.defaults-stub"',
+				'case "$1" in',
+				'  write) printf "%s\\n" "$5" > "$f" ;;',
+				'  read) cat "$f" 2> /dev/null || exit 1 ;;',
+				'  delete) rm -f "$f" ;;',
+				"esac",
+			].join("\n"),
+		);
+		const body = cliContractsBody(control, builtins, {
+			app: join(app.root, "YEN.app"),
+			dir: join(app.root, "run"),
+			defaults,
+		});
+		const r = spawnSync("/bin/sh", ["-c", body], {
+			encoding: "utf8",
+			env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+			timeout: 100_000,
+		});
+		const record = good(control ? CONTROL : RUN);
+		record.cli = {
+			...cliOf(keyValues(r.stdout)),
+			installed_sha256: must(record.cli).installed_sha256,
+		};
+		return { r, record };
+	};
+
+	test("holds every fact on the contract", () => {
+		const { r, record } = runBody(false);
+		expect(r.status).toBe(0);
+		expect(
+			judge(record, planOf(RUN))
+				.filter((f) => !f.holds)
+				.map((f) => `${f.fact}: ${f.observed}`),
+		).toEqual([]);
+	});
+
+	test("fails every fact in the control", () => {
+		const { r, record } = runBody(true);
+		expect(r.status).toBe(0);
+		expect(
+			judge(record, planOf(CONTROL))
+				.filter((f) => f.holds)
+				.map((f) => `${f.fact}: ${f.observed}`),
+		).toEqual([]);
+	});
+});
