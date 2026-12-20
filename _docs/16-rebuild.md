@@ -676,6 +676,14 @@ Entries match by display number and space fields, and every other field must be 
 `displayUUID` counts only by whether each matching entry has one, because the live display UUID is random in each clone.
 The entries come from the run's preferences export (`wallpaperEntriesOf`), and a record without them leaves the row pending.
 
+Each record keeps the entries in `wallpaper`, read from the run's exported preferences with `plutil`, and pins the sha256 of its collection archive `up.tgz` in `collection`.
+`--regenerate <run> --archive <up.tgz>` adds both to a record written before they existed, and only from that run's own archive.
+The tie is the four fields the record derived from its collection: `entries`, `dirs`, `domain_changes` and `home_media` derived again from the archive must equal the record key by key.
+The digests of files that every launch rewrites, the folder birth and launch seconds, and the changed preference values make a collection its own run's, so another run's archive is refused with the keys it does not reproduce.
+A derived key the record lacks is allowed only when `REGENERATION_ADDED_KEYS` names it with the commit that added it to the derivation, which today is `dirs.Movies` (b52813cd); any other extra or missing key refuses.
+A regenerated record adds only `wallpaper` and the pin, and `collection.pinned` says the pin was added at regeneration after the tie, so it reads apart from a pin a run made.
+U2a and U2b are regenerated this way; a new run keeps the strict tie and pins its archive itself.
+
 The records hold three facts about both apps, each a difference that the code explains:
 
 - A release build of 1.313 ignores `YEN_CONFIG_PATH`, so its shell gets `TERM=xterm-yen`; the candidate honors it in every build, so the fixture config's `term = xterm-256color` applies (`UPG-release-config-path`).
