@@ -207,8 +207,8 @@ send_and_wait() {
     attempts=0
     while [[ ${attempts} -lt 20 ]]; do
         if [[ -s "${response_path}" ]]; then
-            read_response "${response_path}"
-            local status=$?
+            local status=0
+            read_response "${response_path}" || status=$?
             rm -f "${response_path}"
             return "${status}"
         fi
