@@ -9,8 +9,11 @@
 // recorded pid. No web, split or link phase runs, and nothing puts a python3
 // on the fixture PATH. A last step keeps the Accessibility requests from the
 // TCC log, the copy's reload log lines and any Command Line Tools installer,
-// as raw lines in the evidence. The record goes to `rebuild/captures/guest/`
-// (`lib/guest-capture.ts`), apart from the host records.
+// as raw lines in the evidence. The stand-in release domain is read before the
+// launch and after the run, so the record holds the facts the
+// dock-tile-release-domain cause (`lib/runtime-capture-judges.ts`) needs.
+// The record goes to `rebuild/captures/guest/` (`lib/guest-capture.ts`), apart
+// from the host records.
 //
 // Usage:
 //   bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate
@@ -45,6 +48,7 @@ import {
 	type CaptureRole,
 	GUEST_CAPTURE_DIR,
 	guestCapturePath,
+	releaseDomainOf,
 } from "./lib/guest-capture";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
@@ -346,6 +350,7 @@ function runOne(forbid: string[]): void {
 				},
 				generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
 				host_before: hostBefore,
+				release_domain: releaseDomainOf(seen),
 				steps: ran.steps,
 			},
 		}),

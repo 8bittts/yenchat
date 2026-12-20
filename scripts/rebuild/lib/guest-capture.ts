@@ -47,12 +47,60 @@ export function guestCaptureBlock(
 	return {
 		evidence: "executed",
 		host: "guest",
+		isolation_record: `rebuild/guest/isolation/${role}.json`,
 		isolation_proof: `guest: a disposable clone of the guest baseline with no other YEN, deleted after the run (the record's guest block); rebuild/guest/isolation/${role}.json judges the state isolation of this app`,
 		kind: "runtime",
 		provisional: problems.length > 0,
 		run_problems: problems,
 		script: "scripts/rebuild/04-capture-runtime.ts --guest",
 	};
+}
+
+/** The stand-in release domain's plist, relative to the guest home, as the run guard names it. */
+export const RELEASE_DOMAIN_PLIST = "Library/Preferences/com.yenchat.yen.plist";
+
+/** One reading of the release domain; null where the run recorded nothing. */
+export interface ReleaseDomainFacts {
+	state: "present" | "absent" | null;
+	bytes: number | null;
+	keys: string[] | null;
+}
+
+function releaseDomainFacts(
+	kv: Record<string, string> | undefined,
+	when: "before" | "after",
+): ReleaseDomainFacts {
+	const state = kv?.[`release_domain_${when}`];
+	const bytes = kv?.[`release_domain_${when}_bytes`];
+	const keys = kv?.[`release_domain_${when}_keys`];
+	return {
+		state: state === "present" || state === "absent" ? state : null,
+		bytes: bytes !== undefined && /^\d+$/.test(bytes) ? Number(bytes) : null,
+		keys: keys === undefined ? null : keys.split(",").filter(Boolean),
+	};
+}
+
+/**
+ * The release domain before the launch (the `rc-tools` step) and after the run
+ * (the `rc-logs` step), from the runner's markers.
+ */
+export function releaseDomainOf(seen: Record<string, Record<string, string>>): {
+	before: ReleaseDomainFacts;
+	after: ReleaseDomainFacts;
+} {
+	return {
+		before: releaseDomainFacts(seen["rc-tools"], "before"),
+		after: releaseDomainFacts(seen["rc-logs"], "after"),
+	};
+}
+
+/** The record with the run guard's changed paths listed beside their count. */
+export function withChangedPaths(
+	record: Record<string, unknown>,
+	changed: string[],
+): Record<string, unknown> {
+	const state = (record.operator_state ?? {}) as Record<string, unknown>;
+	return { ...record, operator_state: { ...state, changed: [...changed] } };
 }
 
 /** Web and terminal-link facts: a guest run sends no web command and clicks no link. */

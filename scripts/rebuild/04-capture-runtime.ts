@@ -103,6 +103,7 @@ import {
 	parseRelayAnswer,
 	RELAY_ANSWER,
 	RELAY_REQUEST,
+	withChangedPaths,
 	withoutWebFacts,
 } from "./lib/guest-capture";
 import {
@@ -2637,7 +2638,10 @@ function commitGuestCapture(
 		}),
 	);
 	const text = canonicalJson(
-		withFactsDigest({ ...record, capture: guestCaptureBlock(problems, role) }),
+		withFactsDigest({
+			...withChangedPaths(record, changed),
+			capture: guestCaptureBlock(problems, role),
+		}),
 	);
 	writeFileSync(join(state.runDir, "capture.json"), text);
 	writeFileSync(join(dirname(state.runDir), "capture.json"), text);

@@ -8,7 +8,7 @@
 // --apply marks pending rows pass when the capture satisfies them, and pass
 // rows pending when it no longer does.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -18,6 +18,7 @@ import {
 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import {
+	loadRuntimeCapture,
 	PROVISIONAL_NOTE_BASH,
 	PROVISIONAL_NOTE_OFF,
 	PROVISIONAL_NOTE_ON,
@@ -26,7 +27,6 @@ import {
 	RUNTIME_CAPTURE_JUDGES,
 	RUNTIME_CAPTURE_OBSERVED,
 	RUNTIME_CAPTURE_ROW_SETS,
-	type RuntimeCapture,
 	runtimeCaptureFindings,
 	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
@@ -36,11 +36,6 @@ const CAPTURE_FILES = [
 	"rebuild/captures/candidate-runtime-sessions-on.json",
 	"rebuild/captures/candidate-runtime-bash.json",
 ] as const;
-
-function loadCapture(root: string, path: string): RuntimeCapture {
-	const text = readFileSync(join(root, path), "utf8");
-	return JSON.parse(text) as RuntimeCapture;
-}
 
 export interface JudgedRow {
 	id: string;
@@ -56,7 +51,7 @@ function allJudged(root: string): JudgedRow[] {
 		if (!existsSync(join(root, path))) continue;
 		const judgeIds = runtimeCaptureJudgeIdsForFile(path);
 		if (judgeIds.length === 0) continue;
-		const capture = loadCapture(root, path);
+		const capture = loadRuntimeCapture(root, path);
 		for (const { id, findings } of runtimeCaptureFindings(capture, judgeIds)) {
 			const observed = RUNTIME_CAPTURE_OBSERVED[id]?.(capture);
 			out.push({ id, findings, evidencePath: path, observed });
