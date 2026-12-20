@@ -99,6 +99,7 @@ class Replay implements Steps {
 	readonly found: ({ key: string } & Beside)[] = [];
 	readonly stamps: string[] = [];
 	readonly loopbacks: Beside[] = [];
+	readonly cliSteps: Beside[] = [];
 	readonly builds: ({ key: string } & Beside)[] = [];
 	readonly copyLists: ({ stage: string } & Beside)[] = [];
 	private now: Beside;
@@ -212,6 +213,9 @@ class Replay implements Steps {
 	}
 	loopback(): void {
 		this.loopbacks.push({ ...this.now });
+	}
+	cliContracts(): void {
+		this.cliSteps.push({ ...this.now });
 	}
 	build(label: string, stage: string): void {
 		this.builds.push({ key: `${stage}.${label}`, ...this.now });
@@ -350,6 +354,10 @@ function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
 				want.loopbacks.length > 0,
 		],
 		[
+			"CLI steps",
+			(r.cli !== undefined && r.cli !== null) === want.cliSteps.length > 0,
+		],
+		[
 			"build steps",
 			sameSet(
 				Object.keys(r.builds ?? {}),
@@ -465,6 +473,9 @@ function besideFindings(
 		}),
 		...want.loopbacks.flatMap((w) =>
 			r.loopback ? placeFindings(r, "the loopback", r.loopback, w, pins) : [],
+		),
+		...want.cliSteps.flatMap((w) =>
+			r.cli ? placeFindings(r, "the CLI step", r.cli, w, pins) : [],
 		),
 		...want.found.flatMap((f) => {
 			const got = r.found?.[f.key];

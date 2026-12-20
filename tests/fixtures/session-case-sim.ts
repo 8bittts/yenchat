@@ -23,6 +23,7 @@ import type {
 } from "../../scripts/rebuild/lib/guest-sessions-judge";
 import {
 	ADOPTION_LIMIT,
+	CLI_FACTS,
 	expectedHistory,
 	INHERITED,
 	LOOPBACK_FACTS,
@@ -108,6 +109,7 @@ class SimulatedClone implements Steps {
 		found: {},
 		stamps: {},
 		loopback: null,
+		cli: null,
 		builds: {},
 		copies: {},
 	};
@@ -835,6 +837,63 @@ class SimulatedClone implements Steps {
 			checks,
 			stale: { release: stale(false), candidate: stale(control) },
 		};
+	}
+
+	/**
+	 * The CLI contract script as a candidate that keeps every ECA contract
+	 * gives it, and the values the control's changed inputs give.
+	 */
+	cliContracts(control: boolean): void {
+		this.advance(40);
+		const broken: Record<string, string> = control
+			? {
+					"init-zsh.handler": "no",
+					"init-bare.same": "no",
+					"init-bash.handler": "no",
+					"fish.only-path-line": "no",
+					"tcsh.exit": "0",
+					"tcsh.text": "no",
+					"zsh-integration.calls": "no",
+					"bash-integration.calls": "no",
+					"zsh-init.calls": "no",
+					"bash-init.calls": "no",
+					"fake.never": "no",
+					"zsh-unset.exit": "0",
+					"zsh-unset.text": "no",
+					"bash-unset.exit": "0",
+					"bash-unset.text": "no",
+					"fastfetch.bundled": "no",
+					"btop.bundled": "no",
+					"floor.exit": "0",
+					"floor.text": "no",
+					"unknown.exit": "0",
+					"unknown.text": "no",
+					"help-sessions.text": "no",
+					"help-web.text": "no",
+					"config.forms": "0",
+					"config-bogus.exit": "0",
+					"config-bogus.text": "no",
+					"reset-n.text": "no",
+					"reset-n.kept": "no",
+					"reset-y.reload-tried": "no",
+					"suggest-sess.out": "",
+					"builtins.same": "no",
+					"pane-cwd.exit": "1",
+					"pane-cwd.report": "no",
+					"pane-missing.exit": "0",
+					"pane-missing.text": "no",
+					"pane-mixed.exit": "0",
+					"pane-mixed.text": "no",
+					"pane-unknown.exit": "0",
+					"pane-unknown.text": "no",
+				}
+			: {};
+		const checks = Object.fromEntries(
+			Object.values(CLI_FACTS)
+				.flat()
+				.map(({ label, expect }) => [label, broken[label] ?? expect]),
+		);
+		this.seen.cli = { ...this.place(), checks };
 	}
 
 	/** What the collected folder gives a real run: each shell's counter and environment. */

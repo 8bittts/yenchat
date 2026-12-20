@@ -80,6 +80,7 @@ import {
 	watchScript,
 } from "./lib/guest-sessions";
 import { caseRows, checkCases, readCases } from "./lib/guest-sessions-check";
+import { baselineBuiltins, cliContractsScript } from "./lib/guest-sessions-cli";
 import { ESS_FILE, essFindings, essFor } from "./lib/guest-sessions-ess";
 import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
 import {
@@ -92,6 +93,7 @@ import {
 	answerInfo,
 	answerScreen,
 	buildUseOf,
+	cliOf,
 	commandResult,
 	copiesOf,
 	counterLine,
@@ -156,6 +158,7 @@ export type Observed = Pick<
 	| "found"
 	| "stamps"
 	| "loopback"
+	| "cli"
 	| "builds"
 	| "copies"
 >;
@@ -187,6 +190,7 @@ class CaseRun implements Steps {
 		found: {},
 		stamps: {},
 		loopback: null,
+		cli: null,
 		builds: {},
 		copies: {},
 	};
@@ -463,6 +467,19 @@ class CaseRun implements Steps {
 		);
 		const stale = this.g("se-stale", staleListScript(control), 300);
 		this.seen.loopback = { ...loopbackOf(kv), stale: staleOf(stale) };
+	}
+
+	cliContracts(control: boolean): void {
+		const baseline = readFileSync(
+			join(REPO_ROOT, "scripts/lib/privileged-action-surface-baseline.txt"),
+			"utf8",
+		);
+		const kv = this.g(
+			"se-cli-contracts",
+			cliContractsScript(control, baselineBuiltins(baseline)),
+			600,
+		);
+		this.seen.cli = cliOf(kv);
 	}
 
 	end(method: EndMethod, lookStage: string): void {

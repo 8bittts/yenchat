@@ -31,7 +31,8 @@ export type Family =
 	| "ops"
 	| "loopback"
 	| "reaper"
-	| "build";
+	| "build"
+	| "cli";
 
 export interface Pane {
 	label: string;
@@ -366,6 +367,141 @@ const zmxBuild = (control = false): SessionPlan => ({
 });
 
 /**
+ * The installed candidate's shell and CLI contracts (the ECA rows of
+ * `rebuild/rows/entry-shell-cli.jsonl`): its own `bin/yen` and shell
+ * integration from a synthetic home, with stand-ins on PATH and no app
+ * running. The control changes one input of each check.
+ */
+const cliContracts = (control = false): SessionPlan => ({
+	family: "cli",
+	start: "candidate",
+	control,
+	config: [NEW_WINDOW, NO_RESTORE],
+	panes: [],
+	relaunches: [],
+	faults: [],
+	repairs: [],
+});
+
+/** The app wrappers `yen init` defines, from the CLI universe (`ECL-init.wrapper.*`), not from the CLI. */
+export const CLI_WRAPPERS = [
+	"bios",
+	"browse",
+	"btop",
+	"fast",
+	"fastfetch",
+	"fetch",
+	"files",
+	"fm",
+	"gitlazy",
+	"gityen",
+	"lazygit",
+	"monitor",
+	"resources",
+	"yengit",
+] as const;
+
+const yes = (label: string) => ({ label, expect: "yes" });
+const exit = (label: string, code: number) => ({
+	label: `${label}.exit`,
+	expect: String(code),
+});
+
+/**
+ * The checks of the CLI contract script that each fact reads, one fact per
+ * ECA row, with the value each must give. The texts and exit codes come from
+ * the row's expected text and the reference test it cites (tests/258, 51 and
+ * 150).
+ */
+export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
+	"init-zsh": [
+		exit("init-zsh", 0),
+		yes("init-zsh.path-line"),
+		yes("init-zsh.yen-function"),
+		{ label: "init-zsh.wrappers", expect: String(CLI_WRAPPERS.length) },
+		yes("init-zsh.handler"),
+		yes("init-zsh.no-y"),
+		yes("init-zsh.zshrc-unchanged"),
+		yes("init-bare.same"),
+	],
+	"init-bash": [
+		exit("init-bash", 0),
+		yes("init-bash.same-wrappers"),
+		yes("init-bash.handler"),
+		yes("init-bash.no-y"),
+		exit("init-bash.sourced", 0),
+	],
+	"init-fish": [
+		exit("fish", 0),
+		yes("fish.only-path-line"),
+		exit("tcsh", 1),
+		yes("tcsh.text"),
+	],
+	"wrapper-browse": [
+		yes("zsh-integration.calls"),
+		yes("bash-integration.calls"),
+		yes("zsh-init.calls"),
+		yes("bash-init.calls"),
+		yes("fake.never"),
+		exit("zsh-unset", 127),
+		yes("zsh-unset.text"),
+		exit("bash-unset", 127),
+		yes("bash-unset.text"),
+	],
+	"btop-fastfetch-run": [
+		exit("fastfetch", 0),
+		yes("fastfetch.bundled"),
+		exit("btop", 0),
+		yes("btop.bundled"),
+		yes("path-copy.never"),
+	],
+	"macos-floor": [exit("floor", 1), yes("floor.text")],
+	"unknown-command": [exit("unknown", 1), yes("unknown.text")],
+	"help-per-command": [
+		exit("help-sessions", 0),
+		yes("help-sessions.text"),
+		exit("help-web", 0),
+		yes("help-web.text"),
+		yes("help-nope.text"),
+	],
+	"config-guidance": [
+		{ label: "config.forms", expect: "6" },
+		exit("config-bogus", 1),
+		yes("config-bogus.text"),
+	],
+	"config-reset": [
+		yes("reset-n.text"),
+		yes("reset-n.kept"),
+		yes("reset-y.removed"),
+		yes("reset-y.defaults-kept"),
+		yes("reset-y.reload-tried"),
+		exit("reset-none", 0),
+		yes("reset-none.text"),
+	],
+	"suggest-hidden-builtin": [
+		{ label: "suggest-sess.out", expect: "sessions" },
+		exit("suggest-sess", 0),
+		{ label: "suggest-other.silent", expect: "4" },
+		yes("help.no-suggest"),
+	],
+	"suggest-list-baseline": [yes("builtins.same")],
+	"pane-cwd": [
+		exit("pane-cwd", 0),
+		yes("pane-cwd.report"),
+		exit("pane-missing", 1),
+		yes("pane-missing.text"),
+	],
+	"pane-clear-and-usage": [
+		exit("pane-clear", 0),
+		yes("pane-clear.report"),
+		exit("pane-mixed", 2),
+		yes("pane-mixed.text"),
+		exit("pane-unknown", 2),
+		yes("pane-unknown.text"),
+		exit("pane-help", 0),
+	],
+};
+/**
  * The checks of the loopback script that each loopback fact reads, with the
  * value each must give; the exit codes are those of `_docs/01-architecture.md`
  * → Remote attach. `null` is the start time of the first listing, which must
@@ -440,6 +576,8 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-reaper-restart-control": reaper(true),
 	"se-zmx-build": zmxBuild(),
 	"se-zmx-build-control": zmxBuild(true),
+	"se-cli-contracts": cliContracts(),
+	"se-cli-contracts-control": cliContracts(true),
 };
 
 /**
@@ -461,6 +599,8 @@ export const AWAITING: Record<string, string> = {
 	"se-reaper-restart-control": CODED,
 	"se-zmx-build": CODED,
 	"se-zmx-build-control": CODED,
+	"se-cli-contracts": CODED,
+	"se-cli-contracts-control": CODED,
 };
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
@@ -603,6 +743,7 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 	loopback: [...Object.keys(LOOPBACK_FACTS), "stale-not-live", "stale-parity"],
 	reaper: ["not-adopted", "long-quit", "restarted"],
 	build: ["listed", "attached", "killed", "copy-kept", "unnamed-deleted"],
+	cli: Object.keys(CLI_FACTS),
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -708,6 +849,18 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 		["run", "copy-kept"],
 		["run", "unnamed-deleted"],
 	],
+	// Fixed before the first run: `init bash` is asked where `init zsh` is,
+	// and the other way round, `init zsh` for fish and `init bash` for tcsh;
+	// the shells source neither the integration nor the `yen init` output, so
+	// the fake on PATH answers; `YEN_LIB` names a copy of the CLI whose `bin`
+	// holds stand-ins; the macOS stand-in prints 27.0; `yen help` is asked for
+	// the unknown command and `yen help nope` for each command's help; each
+	// config form gets an unknown word and the unknown word none; the reset
+	// answers `y` before `n`; `frobnicate` is suggested for `sess`; the
+	// baseline loses its last builtin; the report and the missing-directory
+	// check swap their directories; and `yen pane --help` replaces both usage
+	// errors.
+	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
 };
 
 /** Why a fact of a run may fail, or a result may differ between the apps; each one must be used. */

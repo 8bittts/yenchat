@@ -7,6 +7,7 @@ import { UNNAMED_COPY, type WatchMode } from "./guest-sessions";
 import {
 	ADOPTION_LIMIT,
 	BUILD_STAGE,
+	CLI_FACTS,
 	COPIES_STAGE,
 	expectedHistory,
 	FAULT_SESSIONS,
@@ -166,6 +167,11 @@ export interface LoopbackSeen extends InPlace {
 	stale: { release: StaleListing; candidate: StaleListing } | null;
 }
 
+/** What the CLI contract step saw: each check's value by label. */
+export interface CliSeen extends InPlace {
+	checks: Record<string, string>;
+}
+
 /** One session used with the installed app's CLI while no app runs. */
 export interface BuildUse extends InPlace {
 	/** The base name of the copy the session's record named before the kill. */
@@ -235,6 +241,8 @@ export interface SessionCaseRecord {
 	stamps?: Record<string, string | null>;
 	/** The loopback steps; absent in records of the other families. */
 	loopback?: LoopbackSeen | null;
+	/** The CLI contract step; absent in records of the other families. */
+	cli?: CliSeen | null;
 	/** The sessions used with the CLI, by `<stage>.<label>`; absent in records of the other families. */
 	builds?: Record<string, BuildUse>;
 	/** The copy listings, by stage; absent in records of the other families. */
@@ -1243,6 +1251,28 @@ const judgeBuild: Judge = (r, plan) => {
 	];
 };
 
+// ---- the CLI contracts ----
+
+const cliValue = (v: string | undefined) =>
+	v === undefined ? "missing" : v === "" ? "empty" : v;
+
+/** Each fact holds when every check it reads gave its planned value. */
+const judgeCli: Judge = (r) => {
+	const c = r.cli ?? null;
+	const fact = facts("run", "cli");
+	return Object.entries(CLI_FACTS).map(([name, checks]) =>
+		fact(
+			name,
+			c !== null && checks.every((k) => c.checks[k.label] === k.expect),
+			c === null
+				? "no CLI step"
+				: checks
+						.map((k) => `${k.label} ${cliValue(c.checks[k.label])}`)
+						.join(", "),
+		),
+	);
+};
+
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
@@ -1253,6 +1283,7 @@ const JUDGES: Record<SessionPlan["family"], Judge> = {
 	loopback: judgeLoopback,
 	reaper: judgeReaper,
 	build: judgeBuild,
+	cli: judgeCli,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */

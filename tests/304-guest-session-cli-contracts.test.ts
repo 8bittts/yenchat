@@ -116,7 +116,7 @@ describe("the CLI contract runs", () => {
 			.filter((id) => id.startsWith("ECL-init.wrapper."))
 			.map((id) => id.replace("ECL-init.wrapper.", ""))
 			.sort();
-		expect([...CLI_WRAPPERS].sort()).toEqual(universe);
+		expect([...CLI_WRAPPERS].sort() as string[]).toEqual(universe);
 		expect(expectOf("init-zsh", "init-zsh.wrappers")).toBe(
 			String(universe.length),
 		);
@@ -396,7 +396,7 @@ describe("the CLI contract script against the checkout's CLI", () => {
 		});
 		const r = spawnSync("/bin/sh", ["-c", body], {
 			encoding: "utf8",
-			env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
 			timeout: 100_000,
 		});
 		const record = good(control ? CONTROL : RUN);

@@ -1046,7 +1046,7 @@ echo "marker=se-fake-home"
 // ---- the loopback runs ----
 
 /** `IN_PLACE` for a step before any launch: no app ran yet, so none runs beside it. */
-const IN_PLACE_UNLAUNCHED = `test -f "${SV_DIR}/app-pid.txt" || echo 0 > "${SV_DIR}/app-pid.txt"
+export const IN_PLACE_UNLAUNCHED = `test -f "${SV_DIR}/app-pid.txt" || echo 0 > "${SV_DIR}/app-pid.txt"
 ${IN_PLACE}`;
 
 const HEREDOC_35 = "YEN_35";

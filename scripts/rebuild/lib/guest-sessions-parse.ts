@@ -6,6 +6,7 @@
 import { SE_DIR } from "./guest-sessions";
 import type {
 	BuildUse,
+	CliSeen,
 	CommandResult,
 	CopiesSeen,
 	CounterLine,
@@ -20,7 +21,7 @@ import type {
 	SessionLook,
 	StaleListing,
 } from "./guest-sessions-judge";
-import { LOOPBACK_FACTS } from "./guest-sessions-plan";
+import { CLI_FACTS, LOOPBACK_FACTS } from "./guest-sessions-plan";
 import type { ProcessFact } from "./guest-survival";
 
 type Markers = Map<string, string>;
@@ -405,4 +406,21 @@ export function staleOf(kv: Markers): {
 		socket_after: word(kv.get(`stale_${app}_socket`)),
 	});
 	return { release: listing("release"), candidate: listing("candidate") };
+}
+
+/** The labels of the CLI contract script's checks that the plan reads. */
+const CLI_LABELS = new Set(
+	Object.values(CLI_FACTS)
+		.flat()
+		.map((c) => c.label),
+);
+
+/** Each planned check of the CLI contract step, from its `c_<label>` marker; a value that is not a word is `other`. */
+export function cliOf(kv: Markers): CliSeen {
+	const checks: Record<string, string> = {};
+	for (const [key, value] of kv) {
+		const label = key.startsWith("c_") ? key.slice(2) : "";
+		if (CLI_LABELS.has(label)) checks[label] = checkValue(value);
+	}
+	return { ...inPlace(kv), checks };
 }

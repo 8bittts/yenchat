@@ -73,6 +73,8 @@ export interface Steps {
 	wait(seconds: number): void;
 	/** Run the loopback script and the stale socket listings; the control breaks one input of each. */
 	loopback(control: boolean): void;
+	/** Run the CLI contract script against the installed candidate; the control changes one input of each check. */
+	cliContracts(control: boolean): void;
 	/** List, attach to and end one session with the installed app's CLI while no app runs. */
 	build(label: string, stage: string): void;
 	/** Read the names of the zmx copies under `bin/`. */
@@ -373,6 +375,11 @@ const loopbackFlow: Flow = (run, plan) => {
 	run.loopback(plan.control);
 };
 
+/** No pane and no launch: the installed candidate's CLI and shell integration from a synthetic home. */
+const cliFlow: Flow = (run, plan) => {
+	run.cliContracts(plan.control);
+};
+
 export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	contracts: contractsFlow,
 	relaunch: relaunchFlow,
@@ -383,4 +390,5 @@ export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	loopback: loopbackFlow,
 	reaper: reaperFlow,
 	build: buildFlow,
+	cli: cliFlow,
 };

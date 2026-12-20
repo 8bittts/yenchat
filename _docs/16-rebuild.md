@@ -2052,6 +2052,14 @@ A copy no record names (`unnamed-copy`) is planted beside the sessions' copy, an
 `copy-kept` needs the copy of `a` and `k` still there under a name that is not the candidate's own, and `unnamed-deleted` needs the planted copy gone.
 The control removes that copy (`missing-copy`), so the listing cannot reach `a` and the CLI falls back to the bundled zmx, and names the planted copy in `k`'s record (`named-copy`), so the reaper keeps it; all five facts must fail.
 
+`se-cli-contracts` and its control are the `cli` family: no pane and no launch, the installed candidate's `bin/yen` and shell integration run from a synthetic home with `NODE_ENV=test`, stand-ins on PATH, and `/usr/bin/defaults` for the reset check (`lib/guest-sessions-cli.ts`).
+Each fact is one pending ECA row of `rebuild/rows/entry-shell-cli.jsonl`, and `CLI_FACTS` lists the checks it reads and the value each must give, quoted from the row or the reference test it cites (tests/258, 51 and 150).
+The facts are `init-zsh`, `init-bash`, `init-fish`, `wrapper-browse`, `btop-fastfetch-run`, `macos-floor`, `unknown-command`, `help-per-command`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
+A stand-in `yen` records each call in one write, because the bash integration starts its own `yen ide detect` beside a wrapper's call; bash traces the system tools, so the trace names the binary `exec` ran.
+The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
+The facts reach the SCF rows only; no generator writes these ECA rows yet.
+tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
+
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
 Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, a guest run that is not coded, or a guest probe of the window names.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.
