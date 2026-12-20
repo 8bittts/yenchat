@@ -142,7 +142,7 @@ describe("the session-directory runs", () => {
 			{ after_file: "644" },
 			{ after_logfile: "640" },
 			{ after_target: "775" },
-			{ after_dir: "701" },
+			{ after_dir: "757" },
 			{ after_file: "" },
 		])
 			expect({
@@ -186,9 +186,9 @@ describe("the session-directory runs", () => {
 		expect(sessionDirFindings(control, COMMIT)).toEqual([]);
 		const why =
 			"sd-control: the control does not read the planted modes unchanged without a session";
-		expect(
-			sessionDirFindings(record("sd-control", OBSERVED), COMMIT),
-		).toEqual([why]);
+		expect(sessionDirFindings(record("sd-control", OBSERVED), COMMIT)).toEqual([
+			why,
+		]);
 		expect(
 			sessionDirFindings(record("sd-control", { after_logs: "700" }), COMMIT),
 		).toEqual([why]);
@@ -261,9 +261,11 @@ describe("the session-directory steps", () => {
 					"dscl",
 					"chown",
 				])
-					expect({ step: s.name, banned, found: s.script.includes(banned) }).toEqual(
-						{ step: s.name, banned, found: false },
-					);
+					expect({
+						step: s.name,
+						banned,
+						found: s.script.includes(banned),
+					}).toEqual({ step: s.name, banned, found: false });
 			}
 	});
 
@@ -277,7 +279,11 @@ describe("the session-directory steps", () => {
 	const drive = (script: string, home: string, sd: string) =>
 		spawnSync("/bin/sh", ["-c", script.replaceAll(SD_DIR, sd)], {
 			encoding: "utf8",
-			env: { HOME: home, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+			env: {
+				NODE_ENV: "test",
+				HOME: home,
+				PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+			},
 			timeout: 30_000,
 		});
 	const kv = (out: string) =>
@@ -323,7 +329,7 @@ describe("the session-directory steps", () => {
 			late: "yes",
 			marker: "sd-observe",
 		});
-		expect(["0", "1"]).toContain(seen.socket_gow);
+		expect(["0", "1"]).toContain(seen.socket_gow ?? "");
 	});
 });
 
@@ -423,7 +429,9 @@ describe("the rows of the session-directory run", () => {
 		expect(cliOnly?.notes).toContain("sd-candidate awaits its first record");
 		const runOnly = rowOf(sessionDirRowsText(text, both, COMMIT, noCli), MODES);
 		expect(runOnly?.status).toBe("pending");
-		expect(runOnly?.notes).toContain("se-cli-contracts awaits its first record");
+		expect(runOnly?.notes).toContain(
+			"se-cli-contracts awaits its first record",
+		);
 		const other = rowOf(
 			sessionDirRowsText(text, both, COMMIT, {
 				...cliHalf,
@@ -467,7 +475,10 @@ describe("the rows of the session-directory run", () => {
 			.split("\n");
 		expect(out).toHaveLength(before.length);
 		for (const [i, line] of out.entries())
-			if (!line.includes(`"id":"${PRIVATE}"`) && !line.includes(`"id":"${MODES}"`))
+			if (
+				!line.includes(`"id":"${PRIVATE}"`) &&
+				!line.includes(`"id":"${MODES}"`)
+			)
 				expect(line).toBe(before[i] ?? "");
 		expect(sessionDirRowsFindingsOf(ROOT)).toEqual([]);
 	});

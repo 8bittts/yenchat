@@ -2054,15 +2054,17 @@ The control removes that copy (`missing-copy`), so the listing cannot reach `a` 
 
 `se-cli-contracts` and its control are the `cli` family: no pane and no launch, the installed candidate's `bin/yen` and shell integration run from a synthetic home with `NODE_ENV=test`, stand-ins on PATH, and `/usr/bin/defaults` for the reset check (`lib/guest-sessions-cli.ts`).
 Each fact is one pending ECA row of `rebuild/rows/entry-shell-cli.jsonl`, and `CLI_FACTS` lists the checks it reads and the value each must give, quoted from the row or the reference test it cites (tests/258, 51 and 150).
-The facts are `init-zsh`, `init-bash`, `init-fish`, `init-wrapper-set`, `wrapper-browse`, `wrapper-btop`, `wrapper-fastfetch`, `wrapper-yengit`, `btop-fastfetch-run`, `macos-floor`, `bios-logo`, `bios-logo-passthrough`, `yengit-launch`, `browse-without-integration`, `unknown-command`, `help-per-command`, `help-and-usage`, `usage-report`, `web-fail-closed`, `privacy-ssh-options`, `privacy-remote-password`, `privacy-listing-digest`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
+The facts are `init-zsh`, `init-bash`, `init-fish`, `init-wrapper-set`, `wrapper-browse`, `wrapper-btop`, `wrapper-fastfetch`, `wrapper-yengit`, `btop-fastfetch-run`, `macos-floor`, `bios-logo`, `bios-logo-passthrough`, `yengit-launch`, `browse-without-integration`, `unknown-command`, `help-per-command`, `help-and-usage`, `usage-report`, `web-fail-closed`, `privacy-ssh-options`, `privacy-remote-password`, `privacy-listing-digest`, `session-dir-modes`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
 The bios and lazygit checks run the candidate's `lib` and `commands` from a copy (`YEN_LIB`) whose `bin` holds recording stand-ins, as tests/258 does; `browse` runs from the installed app.
 The help listing must name each public command of the Terminal Commands table of `_docs/12-commands.md`; the usage checks read the synthetic report of tests/258, dated by the guest's clock.
 The web checks run with no YEN process under a listener of the web command's notification, which a sentinel it hears proves live; a desk run gives the listener a name no app hears.
 The privacy facts send every `--host` call to an ssh stand-in (`YEN_SSH_BIN`), so nothing connects and no host key is touched: the fixed options of tests/176, a peer that offers only a password (the listing exits 16 without a prompt, the attach lets ssh read the answer, and no file in the home holds it), and the bundle's listing helper refusing a digest-named zmx copy changed after naming.
+The `session-dir-modes` fact gives a synthetic session a record naming a digest-named zmx stand-in that writes the `ZMX_DIR_MODE` it was given; the CLI's list, attach and kill each run it, and each must pass `0700`.
 Each wrapper passes its own name to the CLI, as 1.313 does, and the CLI routes the alias: the wrapper facts read the stand-in's calls, and the real CLI's trace or the lazygit stand-in for the route.
 A stand-in `yen` records each call in one write, because the bash integration starts its own `yen ide detect` beside a wrapper's call; bash traces the system tools, so the trace names the binary `exec` ran.
 The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
 `lib/guest-sessions-eca.ts` is the judge table of the 25 ECA rows of the other facts, and `lib/guest-sessions-epv.ts` of the three EPV rows of the privacy facts (`CLI_PRIVACY_ROWS`); `99-guest-sessions.ts` writes both with the ESS rows.
+The `session-dir-modes` fact judges half of `EPV-session-dir-modes` (`CLI_JOINT_ROWS`), which `106-guest-session-dir.ts` writes.
 Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
 
 `104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, three launches that differ only in `shell-integration-features`, and a fourth privacy launch (`lib/guest-pane-contracts.ts`).
@@ -2153,6 +2155,14 @@ One pane types a shell line every 5 s through the pane run's feeder, and the pri
 After each chunk the watch prints a reading with the guest clock: listeners, remote ends of a class the privacy run does not allow, whether the copy lives, and the sample count.
 The hour fails when the watch is shorter than 3,600 s or two readings are more than 90 s apart; the control is a 5-minute watch, which stands only when it fails the hour by its length.
 The row passes only when both facts hold in `tw-candidate` and both records stand; no run has a record yet.
+
+`106-guest-session-dir.ts` runs `sd-candidate` and its control `sd-control` in their own clones with a pushed verify copy (`lib/guest-session-dir.ts`).
+Before the launch, the run plants the fixture of `EPV-session-dir-private` in `~/.local/state/yen/zmx`: the folder 0755, `logs/` 0775, a `bin/` that links to a folder 0755, and one file in each.
+The candidate starts with persistent sessions on, so its pane runs under zmx; the pane's `.zshrc` writes the `ZMX_DIR_MODE` its shell inherited and its pid, then a marker 20 s later.
+The facts are `repaired` (the folder and `logs/` lose group and other access), `link-skipped` (`bin/` stays a link and its target keeps its mode), `nothing-added`, `session-kept` (the shell runs under zmx and still lives) and `app-modes` (the session has `ZMX_DIR_MODE=0700` and no socket has a group or other write bit).
+The control runs with sessions off, and stands only when it reads the planted modes unchanged with no session.
+`EPV-session-dir-private` waits for a person, because its foreign-owned file takes root or a second account; the run judges its other clauses.
+`EPV-session-dir-modes` takes the CLI half from `se-cli-contracts` and the app half from `sd-candidate`, and stays pending while either record is absent or the two name different candidates; no run has a record yet.
 
 What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
 

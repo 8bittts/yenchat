@@ -1988,6 +1988,7 @@
 					"repaired",
 					"restarted",
 					"scrollback",
+					"session-dir-modes",
 					"shell",
 					"split-windows",
 					"stale-cleared",

@@ -620,6 +620,11 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		{ label: "digest.listed", expect: "MissingBuild" },
 		{ label: "digest.ran", expect: "no" },
 	],
+	"session-dir-modes": [
+		{ label: "dirmode.list", expect: "0700" },
+		{ label: "dirmode.attach", expect: "0700" },
+		{ label: "dirmode.kill", expect: "0700" },
+	],
 };
 
 /** The privacy facts of the CLI run and the EPV row each one judges (`lib/guest-sessions-epv.ts`); every other CLI fact judges its ECA row. */
@@ -627,6 +632,11 @@ export const CLI_PRIVACY_ROWS: Record<string, string> = {
 	"privacy-ssh-options": "EPV-ssh-options-fixed",
 	"privacy-remote-password": "EPV-remote-no-password",
 	"privacy-listing-digest": "EPV-listing-helper-digest",
+};
+
+/** The CLI facts whose EPV row also needs another run's record; that run's generator judges the row (`106-guest-session-dir.ts`). */
+export const CLI_JOINT_ROWS: Record<string, string> = {
+	"session-dir-modes": "EPV-session-dir-modes",
 };
 /**
  * The checks of the loopback script that each loopback fact reads, with the

@@ -121,7 +121,7 @@ const SETUP = `H="$W/home"; S="$W/stub"; F="$W/fake"; V="$W/floor"; O="$W/out"; 
 mkdir "$W"
 mkdir -p "$H" "$S" "$F" "$V" "$O" "$C/bin"
 P="$S:$F:/usr/bin:/bin:/usr/sbin:/sbin"
-PP=""; SID=""; CL=""; XT=""; FB=""; TD=""; UR=""; SB=""
+PP=""; SID=""; CL=""; XT=""; FB=""; TD=""; UR=""; SB=""; SS=""
 ${heredoc(
 	'"$S/yen"',
 	`#!/bin/sh
@@ -135,7 +135,7 @@ chmod 755 "$S/yen" "$F"/*
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
-  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} \${SB:+YEN_SSH_BIN=$SB} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
+  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} \${SB:+YEN_SSH_BIN=$SB} \${SS:+YEN_SESSIONS_DIR=$SS} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
   perl -pi -e 's/\\e\\[[0-9;]*m//g' "$O/$_n.out"
   echo "$rc" > "$O/$_n.rc"
 }
@@ -767,6 +767,41 @@ find "$SD" -depth -delete
 `;
 }
 
+/** A stand-in zmx: it writes the ZMX_DIR_MODE it was given to `dm-<subcommand>` beside its own `bin/`. */
+const DIR_MODE_STUB = `#!/bin/sh
+printf '%s\\n' "\${ZMX_DIR_MODE:-none}" > "\${0%/bin/*}/dm-$1"`;
+
+/**
+ * The CLI half of EPV-session-dir-modes (`CLI_JOINT_ROWS`): a synthetic
+ * session whose record names a digest-named stand-in zmx, so the CLI's list
+ * (through the listing helper), attach and kill each run it, and each call
+ * writes the mode it was given. The session folder is short, under /tmp, so
+ * its socket path fits. The control runs the stand-in without the CLI, so the
+ * check sees a missing value.
+ */
+function dirModeChecks(control: boolean): string {
+	const calls = control
+		? `for s in ls attach kill; do env -i PATH=/usr/bin:/bin "$DM/bin/zmx-$hex" "$s" ${SESSION_ID} || true; done
+`
+		: `SS="$DM" cli dm-list /dev/null sessions list --porcelain
+SS="$DM" cli dm-attach /dev/null sessions attach ${SESSION_ID}
+SS="$DM" cli dm-kill /dev/null sessions kill ${SESSION_ID}
+SS=""
+`;
+	return `DM=$(mktemp -d /tmp/yen-dm.XXXXXX)
+mkdir "$DM/bin"
+${heredoc('"$W/zmx-dm"', DIR_MODE_STUB, "YEN_DM_STUB")}hex=$(shasum -a 256 < "$W/zmx-dm" | cut -c1-16)
+cp "$W/zmx-dm" "$DM/bin/zmx-$hex"
+chmod 755 "$DM/bin/zmx-$hex"
+printf '%s' "$DM/bin/zmx-$hex" > "$DM/${SESSION_ID}.zmx"
+perl -MIO::Socket::UNIX -e 'IO::Socket::UNIX->new(Type => SOCK_STREAM(), Local => $ARGV[0], Listen => 1) or exit 1' "$DM/${SESSION_ID}"
+${calls}echo "c_dirmode.list=$(cat "$DM/dm-ls" 2> /dev/null || echo none)"
+echo "c_dirmode.attach=$(cat "$DM/dm-attach" 2> /dev/null || echo none)"
+echo "c_dirmode.kill=$(cat "$DM/dm-kill" 2> /dev/null || echo none)"
+find "$DM" -depth -delete
+`;
+}
+
 const CONFIG_FORMS = [
 	["config"],
 	["settings"],
@@ -887,7 +922,7 @@ Y="${at.app}/Contents/Resources/bin/yen"
 W="${at.dir}"
 DEFAULTS="${at.defaults}"
 test -x "$Y"
-${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${listingChecks(control, commands)}${usageChecks(control)}${webChecks(control, web)}${privacyChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
+${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${listingChecks(control, commands)}${usageChecks(control)}${webChecks(control, web)}${privacyChecks(control)}${dirModeChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
 }
 
 /** The guest step: the bundle in place, the checks against the installed app, and the marker. */

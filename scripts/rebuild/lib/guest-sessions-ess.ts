@@ -387,9 +387,15 @@ function outcome(
 	return {
 		status: "pass",
 		evidence: "executed",
-		candidate_evidence: [...new Set(judge.by.map((b) => recordOf(b.run)))].join(
-			", ",
-		),
+		// Each run's own record, as its SCF rows name it; another generator's
+		// records live outside the session records' folder.
+		candidate_evidence: [
+			...new Set(
+				judge.by.map(
+					(b) => scf.find((r) => r.run === b.run)?.record ?? recordOf(b.run),
+				),
+			),
+		].join(", "),
 		notes: `Judged by ${by}.`,
 	};
 }
