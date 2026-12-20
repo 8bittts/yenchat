@@ -2,6 +2,8 @@
 // the facts a record keeps, by snapshot label. Nothing here judges a row; the
 // judge reads only these facts (`lib/guest-upgrade-judge.ts`).
 
+import { createHash } from "node:crypto";
+
 /** One tree entry: `<kind> <mode> <size> <sha256>`, or null when the path is absent. */
 export type EntryFact = string | null;
 /** One preference: `<plist type>|<sha256 of the defaults read text>`, or null when the key is absent. */
@@ -229,4 +231,75 @@ export function homeMediaOf(text: string): {
 		else launches[m[2] as string] = value as number;
 	}
 	return { dirs, launches };
+}
+
+/** One desktopFiles entry: each field as exported, `displayUUID` as presence only, the home as `$HOME`, data as a digest. */
+export type WallpaperEntryFacts = Record<string, string | number | boolean>;
+
+const DESKTOP_FILES_KEY =
+	"<key>com.yenchat.yen.movingWallpaper.desktopFiles</key>";
+
+function entryValue(
+	type: string,
+	body: string,
+	home: string,
+): string | number | boolean {
+	if (type === "true" || type === "false") return type === "true";
+	if (type === "integer" || type === "real") return Number(body);
+	if (type === "data")
+		return `sha256:${createHash("sha256")
+			.update(Buffer.from(body.replace(/\s+/g, ""), "base64"))
+			.digest("hex")}`;
+	if (type === "string") {
+		const text = body
+			.replace(/&lt;/g, "<")
+			.replace(/&gt;/g, ">")
+			.replace(/&amp;/g, "&");
+		return text === home || text.startsWith(`${home}/`)
+			? `$HOME${text.slice(home.length)}`
+			: text;
+	}
+	throw new Error(`unparsed desktopFiles value ${type}`);
+}
+
+/** One flat entry dictionary; any nested or unknown element fails closed. */
+function entryOf(dict: string, home: string): WallpaperEntryFacts {
+	const out: WallpaperEntryFacts = { displayUUID: false };
+	const item =
+		/\s*<key>([^<]*)<\/key>\s*(?:<(true|false)\/>|<(string|integer|real|data)>([^<]*)<\/\3>)/y;
+	let at = 0;
+	for (;;) {
+		item.lastIndex = at;
+		const m = item.exec(dict);
+		if (!m) break;
+		const key = m[1] as string;
+		const value = entryValue((m[2] ?? m[3]) as string, m[4] ?? "", home);
+		out[key] = key === "displayUUID" ? true : value;
+		at = item.lastIndex;
+	}
+	if (dict.slice(at).trim() !== "")
+		throw new Error("unparsed desktopFiles entry");
+	return Object.fromEntries(
+		Object.entries(out).sort(([x], [y]) => x.localeCompare(y)),
+	);
+}
+
+/** The desktopFiles entries of an XML preferences export, or null when the key is absent. */
+export function wallpaperEntriesOf(
+	xml: string,
+	home: string,
+): WallpaperEntryFacts[] | null {
+	const at = xml.indexOf(DESKTOP_FILES_KEY);
+	if (at < 0) return null;
+	const rest = xml.slice(at + DESKTOP_FILES_KEY.length).trimStart();
+	if (rest.startsWith("<array/>")) return [];
+	if (!rest.startsWith("<array>"))
+		throw new Error("unparsed desktopFiles value");
+	const end = rest.indexOf("</array>");
+	if (end < 0) throw new Error("unparsed desktopFiles array");
+	const body = rest.slice("<array>".length, end);
+	const dicts = [...body.matchAll(/<dict>([\s\S]*?)<\/dict>/g)];
+	if (body.replace(/<dict>[\s\S]*?<\/dict>/g, "").trim() !== "")
+		throw new Error("unparsed desktopFiles array");
+	return dicts.map((d) => entryOf(d[1] as string, home));
 }

@@ -828,9 +828,12 @@ describe("guest upgrade wallpaper entries", () => {
 	});
 
 	test("a record without parsed entries cannot pass, and the schema version still counts", () => {
-		expect(
-			judgeFloor(floor("up-u2a", null), floor("up-u2b", [one])).reason,
-		).toContain("not recorded");
+		const unrecorded = judgeFloor(
+			floor("up-u2a", null),
+			floor("up-u2b", [one]),
+		);
+		expect(unrecorded.outcome).toBe("pending");
+		expect(unrecorded.reason).toContain("not recorded");
 		const b = floor("up-u2b", [one, two]);
 		(b.prefs[SCHEMA] as Record<string, string | null>).f3 = "integer|2";
 		expect(judgeFloor(floor("up-u2a", [one, two]), b).reason).toContain(SCHEMA);

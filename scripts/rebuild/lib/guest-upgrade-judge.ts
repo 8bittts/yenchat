@@ -13,6 +13,7 @@ import type {
 	DomainChange,
 	EntryFact,
 	PrefFact,
+	WallpaperEntryFacts,
 } from "./guest-upgrade-facts";
 
 export const UPGRADE_KIND = "upgrade-acceptance";
@@ -57,6 +58,8 @@ export interface UpgradeRecord {
 	browse: { ran: boolean; at_prompt: boolean } | null;
 	dock: Record<string, string> | null;
 	crash: ByLabel<string[]>;
+	/** The desktopFiles entries at each snapshot, from the preferences export (`wallpaperEntriesOf`). */
+	wallpaper?: ByLabel<WallpaperEntryFacts[] | null>;
 	/** In a no-YEN control clone, the app launched where the main run launches YEN. */
 	control_app?: string | null;
 	/** Each home media folder's birth and each launch's start, in seconds from the first launch (or the control's start). */
@@ -358,7 +361,7 @@ function mediaLibraryCause(
 	)
 		return null;
 	const inMovies = r.dirs.Movies?.[b];
-	if (inMovies && inMovies.some((n) => n !== "TV")) return null;
+	if (inMovies?.some((n) => n !== "TV")) return null;
 	const proof = noYenControls(ctx).filter(controlMadeMedia);
 	if (proof.length === 0) return null;
 	return {
@@ -718,10 +721,52 @@ function customIconFailures(a: UpgradeRecord, b: UpgradeRecord): string[] {
 const EXPANDED = ["Delivery", "Sound", "Volume"].map(
 	(k) => `YENNotification${k}Build`,
 );
-const WALLPAPER = [
-	"com.yenchat.yen.movingWallpaper.desktopFiles",
-	"com.yenchat.yen.movingWallpaper.persistenceSchemaVersion",
-];
+/** The wallpaper keys compared by value; desktopFiles is compared entry by entry (`wallpaperFailures`). */
+const WALLPAPER = ["com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"];
+
+/** Where an entry is: its display number and space fields, which match entries across the builds. */
+function entryPlace(e: WallpaperEntryFacts): string {
+	return `display ${e.displayID} space ${e.spaceID ?? "-"} index ${e.spaceIndex ?? "-"}`;
+}
+
+/**
+ * desktopFiles as an unordered set: entries match by display and space, every
+ * other field must be equal, and `displayUUID` counts only by presence,
+ * because its value is the clone's random display identifier.
+ */
+function wallpaperFailures(
+	a: UpgradeRecord,
+	b: UpgradeRecord,
+	label: string,
+): string[] {
+	const x = a.wallpaper?.[label];
+	const y = b.wallpaper?.[label];
+	if (x === undefined || y === undefined)
+		return ["desktopFiles entries not recorded"];
+	if (x === null || y === null)
+		return x === y ? [] : ["desktopFiles present in one build only"];
+	const byPlace = (es: WallpaperEntryFacts[]) =>
+		new Map(es.map((e) => [entryPlace(e), e]));
+	const [ma, mb] = [byPlace(x), byPlace(y)];
+	if (ma.size !== x.length || mb.size !== y.length)
+		return ["desktopFiles has two entries in one place"];
+	return [...new Set([...ma.keys(), ...mb.keys()])].flatMap((place) =>
+		entryDifferences(place, ma.get(place), mb.get(place)),
+	);
+}
+
+/** How one place's entry differs between 1.313 (`ea`) and the candidate (`eb`). */
+function entryDifferences(
+	place: string,
+	ea: WallpaperEntryFacts | undefined,
+	eb: WallpaperEntryFacts | undefined,
+): string[] {
+	if (!ea || !eb)
+		return [`desktopFiles ${place}: only in ${ea ? "1.313" : "the candidate"}`];
+	return [...new Set([...Object.keys(ea), ...Object.keys(eb)])]
+		.filter((k) => ea[k] !== eb[k])
+		.map((k) => `desktopFiles ${place}: ${k} differs`);
+}
 
 function floorRow(row: Row, ctx: JudgeContext): Verdict {
 	const pair = floorPair(ctx);
@@ -754,7 +799,15 @@ function floorRow(row: Row, ctx: JudgeContext): Verdict {
 			return verdict(row.id, run, samePrefs(a, b, "f1", EXPANDED));
 		}
 		case "UPG-floor.wallpaper.schema-1-2":
-			return verdict(row.id, run, samePrefs(a, b, "f3", WALLPAPER));
+			if (!(a.wallpaper && b.wallpaper))
+				return pending(
+					row.id,
+					"desktopFiles entries not recorded in a floor record",
+				);
+			return verdict(row.id, run, [
+				...samePrefs(a, b, "f3", WALLPAPER),
+				...wallpaperFailures(a, b, "f3"),
+			]);
 		case "UPG-floor.pref.custom-icon-v1":
 			return verdict(row.id, run, customIconFailures(a, b));
 		default:
