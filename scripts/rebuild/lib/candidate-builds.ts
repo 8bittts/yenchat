@@ -204,7 +204,52 @@ export interface Sealed {
 	target?: string | undefined;
 }
 
-/** The `files2` list of a signature record by bundle path, or null when a part of it cannot be read. */
+const XML_ENTITIES = new Map([
+	["amp", "&"],
+	["lt", "<"],
+	["gt", ">"],
+	["quot", '"'],
+	["apos", "'"],
+]);
+const XML_REFERENCE = /&(?:#x([0-9A-Fa-f]+)|#([0-9]+)|([A-Za-z]+));/g;
+
+/** A code point that XML 1.0 allows in a document. */
+const xmlChar = (c: number): boolean =>
+	c === 0x9 ||
+	c === 0xa ||
+	c === 0xd ||
+	(c >= 0x20 && c <= 0xd7ff) ||
+	(c >= 0xe000 && c <= 0xfffd) ||
+	(c >= 0x10000 && c <= 0x10ffff);
+
+/** XML text with its five named entities and numeric references decoded, or null for any other `&`. */
+function xmlText(raw: string): string | null {
+	if (raw.replace(XML_REFERENCE, "").includes("&")) return null;
+	let known = true;
+	const text = raw.replace(
+		XML_REFERENCE,
+		(_m, hex?: string, dec?: string, name?: string) => {
+			if (name !== undefined) {
+				const named = XML_ENTITIES.get(name);
+				if (named === undefined) known = false;
+				return named ?? "";
+			}
+			const code = Number.parseInt(hex ?? dec ?? "", hex ? 16 : 10);
+			if (!xmlChar(code)) {
+				known = false;
+				return "";
+			}
+			return String.fromCodePoint(code);
+		},
+	);
+	return known ? text : null;
+}
+
+/**
+ * The `files2` list of a signature record by bundle path, or null when a part
+ * of it cannot be read. Names and link targets are read as XML text, so a
+ * sealed file is named by its real name.
+ */
 export function sealedFiles(content: string[]): Map<string, Sealed> | null {
 	const text = content.join("\n");
 	const list =
@@ -218,13 +263,17 @@ export function sealedFiles(content: string[]): Map<string, Sealed> | null {
 	while (entry.lastIndex < list.length) {
 		const m = entry.exec(list);
 		if (!m) return null;
-		const [, path = "", body = ""] = m;
+		const [, key = "", body = ""] = m;
 		const hash = /<key>hash2<\/key>\s*<data>\s*([^<\s]+)\s*<\/data>/.exec(body);
+		const link = /<key>symlink<\/key>\s*<string>([^<]+)<\/string>/.exec(body);
+		const path = xmlText(key);
+		const target = link?.[1] === undefined ? undefined : xmlText(link[1]);
+		if (path === null || target === null) return null;
 		out.set(path, {
 			sha256: hash?.[1]
 				? Buffer.from(hash[1], "base64").toString("hex")
 				: undefined,
-			target: /<key>symlink<\/key>\s*<string>([^<]+)<\/string>/.exec(body)?.[1],
+			target,
 		});
 	}
 	return out;

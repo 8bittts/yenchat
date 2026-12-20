@@ -1739,6 +1739,7 @@ Each file whose raw digest differs must be of one of these kinds; any other diff
 
 The other 272 of the pair's 276 files are byte-equal.
 `seals-2.json` holds the second build's signature record line by line, and the check requires the digest the receipt names.
+The record is XML, so a sealed name or link target is read with its five named entities and numeric references decoded (the theme `Moss & Ember` is sealed as `Moss &amp; Ember`); any other reference makes the list unreadable (`tests/302-sealed-file-names.test.ts`).
 Every file the record seals by SHA-256 must have the receipt's digest, every other file of its bundle that differs must be among them, and at least one must differ.
 The app executable holds the SHA-256 of the signature record once, in its own signature.
 With the first build's record digest in that place, the second executable has exactly the first executable's SHA-256, so the two executables differ in those 32 bytes only and their entitlements are equal.
