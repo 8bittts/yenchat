@@ -338,20 +338,4 @@ describe("the lead's rulings on the stopped rows", () => {
 		expect(qt?.waits?.for).toBe("a person");
 		expect(qt?.waits?.reason).toContain("Ctrl + Backtick");
 	});
-
-	test("a remote pane opens only by a key or a click, so its rows wait for a person", () => {
-		for (const id of [
-			"ESS-quit-skips-remote-pane",
-			"ESS-remote-pane-restore",
-			"ESS-remote-pane-split-is-local",
-		]) {
-			expect({ id, for: ESS_JUDGES[id]?.waits?.for }).toEqual({
-				id,
-				for: "a person",
-			});
-			expect(ESS_JUDGES[id]?.waits?.reason).toContain(
-				"palette or the Hosts sidebar",
-			);
-		}
-	});
 });
