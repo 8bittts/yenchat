@@ -62,6 +62,8 @@ export interface ParityReceipt {
 	host_inputs: HostInputs;
 	bundle: { manifest_sha256: string; files: number };
 	bundle_manifest: BundleEntry[];
+	/** The toolchain the root was built with; a cause may hold only for one. */
+	toolchain?: Record<string, string> | undefined;
 }
 
 /** One path whose raw bytes are not compared equal, with the rule or key that settles or names it. */
@@ -75,13 +77,15 @@ export interface Difference {
 export interface ParityContext {
 	bundle: ParityBundle;
 	snapshot: Pick<Snapshot, "host" | "built_at">;
-	receipt: Pick<ParityReceipt, "commit">;
+	receipt: Pick<ParityReceipt, "commit" | "toolchain">;
 }
 
 export interface ParityCause {
 	id: string;
 	/** The difference keys it may explain: `rule:<rule>` or a 57 difference key. */
 	matches: (d: Difference) => boolean;
+	/** When present, the cause is declared only where it holds: elsewhere it explains no difference and is not required to explain one. */
+	applies?: (ctx: ParityContext) => boolean;
 	explanation: string;
 	/** Why the cause's fact does not hold for this difference, or null when it does. */
 	refuted: (d: Difference, ctx: ParityContext) => string | null;
@@ -133,6 +137,21 @@ function catalogRefuted(d: Difference, ctx: ParityContext): string | null {
 	return c.sha256 !== h.sha256 ? null : "the raw bytes are equal";
 }
 
+function intentsRefuted(d: Difference, ctx: ParityContext): string | null {
+	const c = candidateEntry(ctx, d.path);
+	const h = hostEntry(ctx, d.path);
+	if (!c?.order_free_sha256 || c.order_free_sha256 !== h?.order_free_sha256)
+		return "the files differ once keys and lists are sorted";
+	return c.sha256 !== h.sha256 ? null : "the raw bytes are equal";
+}
+
+/**
+ * The Xcode build on which two builds of one commit list the App Intents
+ * action data in different orders (the pair in `tests/fixtures/candidate-pair`).
+ * On 27C47 five builds give one order, so there an order difference is a finding.
+ */
+const INTENTS_ORDER_XCODE = "27B52";
+
 function commitRefuted(d: Difference, ctx: ParityContext): string | null {
 	const commit = ctx.bundle.facts.info_commit;
 	if (!ctx.receipt.commit.startsWith(commit) || commit.length < 7)
@@ -183,6 +202,15 @@ export const PARITY_CAUSES: ParityCause[] = [
 		refuted: catalogRefuted,
 	},
 	{
+		id: "intents-order",
+		matches: (d) => d.key === ruleKey("app-intents-order"),
+		applies: (ctx) =>
+			ctx.receipt.toolchain?.xcode_build === INTENTS_ORDER_XCODE,
+		explanation:
+			"On Xcode 27B52 the App Intents action data lists parameters and key-value pairs in build order; with keys and list elements sorted the two files are equal (57's app-intents-order rule). On 27C47 builds of one commit give one order, so the cause holds only for a build whose receipt records 27B52.",
+		refuted: intentsRefuted,
+	},
+	{
 		id: "build-commit",
 		matches: (d) => d.key === "plist:Contents/Info.plist#YENCommit",
 		explanation:
@@ -218,8 +246,9 @@ export function causeFindings(
 	const findings: string[] = [];
 	const assigned: (Difference & { cause: string })[] = [];
 	const used = new Set<string>();
+	const declared = causes.filter((c) => c.applies?.(ctx) ?? true);
 	for (const d of differences) {
-		const matching = causes.filter((c) => c.matches(d));
+		const matching = declared.filter((c) => c.matches(d));
 		if (matching.length !== 1) {
 			findings.push(
 				`${d.key} ${d.path}: ${matching.length === 0 ? "a difference with no cause" : "two causes"}`,
@@ -233,7 +262,7 @@ export function causeFindings(
 			findings.push(`${d.path}: cause ${cause.id} does not hold: ${why}`);
 		else assigned.push({ ...d, cause: cause.id });
 	}
-	for (const c of causes)
+	for (const c of declared)
 		if (!used.has(c.id)) findings.push(`${c.id}: explains no difference`);
 	return { assigned, findings };
 }
