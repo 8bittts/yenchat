@@ -839,7 +839,7 @@ export function installRequestsOf(watched: Map<string, string>): string[] {
 }
 
 /** Copy one file of the clone's RUN_DIR to local scratch (never committed). */
-function pullScratch(
+export function pullScratch(
 	target: string,
 	clone: string,
 	name: string,

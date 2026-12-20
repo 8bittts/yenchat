@@ -71,12 +71,25 @@ _p1_wait_snapshot() {
   done
   return 0
 }
+# In a guest run (lib/guest-capture.ts) the harness sends no Apple event: it
+# writes the copy's own dictionary script to relay-req, and this pane, the
+# copy's first, runs it and answers in relay-ans. A host run never relays.
+_p1_relay() {
+  [[ -e "$P1_OUT/guest" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
+  /usr/bin/osascript "$P1_OUT/relay-req" > "$P1_OUT/relay-ans.part" 2>&1
+  print -r -- "relay_exit=$?" >> "$P1_OUT/relay-ans.part"
+  /bin/mv "$P1_OUT/relay-ans.part" "$P1_OUT/relay-ans"
+}
 # The harness writes probe-go once it has counted exactly one terminal window,
-# so two shells never probe at once. With no go the probe runs nothing.
+# so two shells never probe at once. With no go the probe runs nothing. A guest
+# shell starts with the app's first window, before the harness has its pid, so
+# it waits longer.
 _p1_wait_go() {
   local _p1_file="$P1_OUT/\${1:-probe-go}"
-  local -i _p1_n=0
-  while (( _p1_n < \${P1_GO_WAIT_TENTHS:-300} )) && [[ ! -e "$_p1_file" ]]; do
+  local -i _p1_n=0 _p1_max=\${P1_GO_WAIT_TENTHS:-300}
+  [[ -e "$P1_OUT/guest" ]] && _p1_max=1200
+  while (( _p1_n < _p1_max )) && [[ ! -e "$_p1_file" ]]; do
+    _p1_relay
     /bin/sleep 0.1
     (( _p1_n += 1 ))
   done
@@ -283,6 +296,13 @@ _p1_probe() {
     : > "$P1_OUT/reload-other.txt"
   fi
   print -r -- "yen_reload_other_exit=$?" >> "$P1_OUT/shell.txt"
+  # Only in a guest clone, which holds no other YEN: 1.313's reload signals the
+  # first process whose path holds YEN.app/Contents/MacOS/yen, which on a host
+  # is the operator's own app.
+  if [[ -e "$P1_OUT/guest" && -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
+    "$YEN_BIN_DIR/yen" reload > "$P1_OUT/reload-own.txt" 2>&1
+    print -r -- "yen_reload_own_exit=$?" >> "$P1_OUT/shell.txt"
+  fi
   local _nw=""
   _nw=$(zsh -l -c 'print -rn -- "\${YEN_WELCOME_SHOWN:-}"' 2>/dev/null || true)
   print -r -- "yen_welcome_nested=$_nw" >> "$P1_OUT/shell.txt"
@@ -306,7 +326,8 @@ _p1_probe() {
     print -r -- "yen_y_cd_pwd=$PWD" >> "$P1_OUT/shell.txt"
   fi
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
-    _p1_web_sequence "$P1_OUT" "$P1_OUT/shell.txt"
+    # A guest run sends no web command: yen web needs python3 there.
+    [[ -e "$P1_OUT/guest" ]] || _p1_web_sequence "$P1_OUT" "$P1_OUT/shell.txt"
     "$YEN_BIN_DIR/yen" pane cwd "$P1_OUT/tree/a/b" > "$P1_OUT/pane-cwd.txt" 2>&1
     print -r -- "yen_pane_cwd_exit=$?" >> "$P1_OUT/shell.txt"
   else
@@ -342,9 +363,17 @@ fi
 _p1_histfile_exported() {
   export -p | grep -q 'declare -x HISTFILE=' && echo 1 || echo 0
 }
+_p1_bash_relay() {
+  [[ -e "$P1_OUT/guest" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
+  /usr/bin/osascript "$P1_OUT/relay-req" > "$P1_OUT/relay-ans.part" 2>&1
+  echo "relay_exit=$?" >> "$P1_OUT/relay-ans.part"
+  /bin/mv "$P1_OUT/relay-ans.part" "$P1_OUT/relay-ans"
+}
 _p1_bash_wait_go() {
-  local n=0
-  while [[ $n -lt \${P1_GO_WAIT_TENTHS:-300} && ! -e "$P1_OUT/probe-go" ]]; do
+  local n=0 max=\${P1_GO_WAIT_TENTHS:-300}
+  [[ -e "$P1_OUT/guest" ]] && max=1200
+  while [[ $n -lt $max && ! -e "$P1_OUT/probe-go" ]]; do
+    _p1_bash_relay
     /bin/sleep 0.1
     n=$((n + 1))
   done
@@ -380,6 +409,8 @@ export interface Fixture {
 
 export interface MakeFixtureOptions {
 	entryShell?: FixtureEntryShell;
+	/** A guest clone run: the app's first window, the pane relay, no web command. */
+	guest?: boolean;
 }
 
 /** The fixture config file, relative to the fixture home. */
@@ -410,10 +441,15 @@ export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
 	const bashRc = join(home, ".bashrc");
 	for (const dir of [support, zdotdir, out])
 		mkdirSync(dir, { recursive: true });
+	// A guest run opens the probe shell in the app's first window: no Apple
+	// event from the harness creates one.
+	const base = options.guest
+		? CONFIG.replace("initial-window = false\n", "")
+		: CONFIG;
 	const config =
 		entryShell === "bash"
-			? `${CONFIG}macos-dock-drop-behavior = new-window\ncommand = direct:/bin/bash --rcfile ${bashRc}\n`
-			: CONFIG;
+			? `${base}macos-dock-drop-behavior = new-window\ncommand = direct:/bin/bash --rcfile ${bashRc}\n`
+			: base;
 	writeFileSync(join(home, FIXTURE_CONFIG), config);
 	writeFileSync(join(zdotdir, ".zshenv"), ZSHENV);
 	writeFileSync(join(zdotdir, ".zshrc"), ZSHRC);
@@ -427,6 +463,7 @@ export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
 	if (entryShell === "bash") {
 		writeFileSync(bashRc, BASHRC);
 	}
+	if (options.guest) writeFileSync(join(out, "guest"), "");
 	return { home, zdotdir, out, entryShell };
 }
 

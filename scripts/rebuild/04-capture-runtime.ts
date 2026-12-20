@@ -28,6 +28,13 @@
 //          (hash the operator state twice, launch nothing)
 //        --quiet <seconds> refuses to start unless the operator roots stay
 //          unchanged for that long first
+//        bun scripts/rebuild/04-capture-runtime.ts --guest --role reference|candidate
+//          --copy <YENVerify.app> --work <scratch dir> [--sessions on] [--entry-shell bash]
+//          (only inside a disposable guest clone, run by 102-guest-runtime-capture.ts:
+//          a verify copy made on the host, the app's first window, the window
+//          count through the probe pane's relay, no web, split or link phase,
+//          SIGTERM to the recorded pid; writes capture.json in --work, never
+//          a record; lib/guest-capture.ts)
 
 import {
 	appendFileSync,
@@ -35,12 +42,13 @@ import {
 	readdirSync,
 	readFileSync,
 	realpathSync,
+	renameSync,
 	statSync,
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	canonicalJson,
 	machinePrivacyContext,
@@ -88,6 +96,15 @@ import {
 	makeFixture,
 } from "./lib/fixture-shell";
 import { frontMsTotal, publicFrontApp } from "./lib/front-sampler";
+import {
+	type CaptureRole,
+	guestArgsRefusal,
+	guestCaptureBlock,
+	parseRelayAnswer,
+	RELAY_ANSWER,
+	RELAY_REQUEST,
+	withoutWebFacts,
+} from "./lib/guest-capture";
 import {
 	appsOf,
 	classifyHolders,
@@ -181,6 +198,11 @@ function diagnosticMode(): Diagnostic | null {
 	if (!found) throw new Error(`--diagnose takes ${DIAGNOSTICS.join(", ")}`);
 	return found;
 }
+/** A capture inside a disposable guest clone (`--guest`, lib/guest-capture.ts). */
+function guestMode(): boolean {
+	return process.argv.includes("--guest");
+}
+
 const PERSISTENT_SESSIONS_KEY = "com.yenchat.yen.persistentSessions";
 const TERMINAL_LINK_CAPTURE_KEY =
 	"com.yenchat.yen.browser.terminalLinkCaptureEnabled";
@@ -312,16 +334,37 @@ function verifyPids(): number[] {
 function pathTell(
 	target: ScriptTarget,
 	script: string,
-	options: { javascript?: boolean; must?: boolean } = {},
+	options: { javascript?: boolean; must?: boolean; relay?: string } = {},
 ): { status: number | null; stdout: string } {
 	const refused = onlyCopyRefusal(target.pid, verifyPids());
 	if (refused) throw new Error(refused);
+	if (options.relay) return relayTell(options.relay, script);
 	const args = options.javascript
 		? ["-l", "JavaScript", "-e", script]
 		: ["-e", script];
 	if (options.must) return { status: 0, stdout: mustRun("osascript", args) };
 	const result = run("osascript", args);
 	return { status: result.status, stdout: result.stdout };
+}
+
+/**
+ * A guest run's Apple Event: the probe pane, the copy's first, runs the
+ * script from relay-req before its go and answers in relay-ans
+ * (lib/fixture-shell.ts); the harness itself sends none.
+ */
+function relayTell(
+	out: string,
+	script: string,
+): { status: number | null; stdout: string } {
+	const request = join(out, RELAY_REQUEST);
+	const answer = join(out, RELAY_ANSWER);
+	writeFileSync(`${request}.part`, `${script}\n`);
+	renameSync(`${request}.part`, request);
+	const answered = waitFor(() => existsSync(answer), 60000, "relay-answer");
+	const text = answered ? readFileSync(answer, "utf8") : "";
+	unlinkSync(request);
+	if (answered) unlinkSync(answer);
+	return parseRelayAnswer(text);
 }
 
 function preflight(): void {
@@ -427,7 +470,11 @@ function makeVerifyCopy(work: string, zigOutApp: string, log: string): string {
 
 /** A candidate capture: the signed copy (`--tar`) or a local app (`--app`). */
 function isCandidate(): boolean {
-	return process.argv.includes("--tar") || process.argv.includes("--app");
+	return (
+		process.argv.includes("--tar") ||
+		process.argv.includes("--app") ||
+		argValue("--role") === "candidate"
+	);
 }
 
 /**
@@ -1123,6 +1170,7 @@ function launch(
 	);
 	if (!pid)
 		throw new Error("the launched copy never appeared with this run's token");
+	console.log(`RAN|runtime-launch|pid=${pid}`);
 	return pid;
 }
 
@@ -1192,16 +1240,10 @@ function stopCopy(state: RunState): string {
 	const first = refusal(state);
 	if (first || !state.target) return `refused: ${first}`;
 	recordLaunchTree(state, descendants(pid));
-	try {
-		pathTell(state.target, jxaQuitScript(scriptTarget(state.target)), {
-			javascript: true,
-		});
-	} catch (error) {
-		return `refused: ${(error as Error).message}`;
-	}
-	if (waitFor(() => !alive(pid), 20000, "quit")) {
-		afterCopyEnded(state);
-		return "jxa-quit-by-pid";
+	// A guest run sends no Apple event from the harness: SIGTERM only.
+	if (!guestMode()) {
+		const quit = quitByJxa(state, state.target);
+		if (quit) return quit;
 	}
 	const second = refusal(state);
 	if (second) return `refused: ${second}`;
@@ -1211,6 +1253,20 @@ function stopCopy(state: RunState): string {
 		return "sigterm";
 	}
 	return "still-running";
+}
+
+/** Quit the recorded pid by JXA; the result when it ended or was refused, null to go on to SIGTERM. */
+function quitByJxa(state: RunState, target: TargetIdentity): string | null {
+	try {
+		pathTell(target, jxaQuitScript(scriptTarget(target)), {
+			javascript: true,
+		});
+	} catch (error) {
+		return `refused: ${(error as Error).message}`;
+	}
+	if (!waitFor(() => !alive(state.pid), 20000, "quit")) return null;
+	afterCopyEnded(state);
+	return "jxa-quit-by-pid";
 }
 
 /**
@@ -1655,23 +1711,50 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 			yen_precmd_loaded: false,
 		};
 	}
-	const webProbe = shellWebProbeFacts(fixture, shell, clean);
-	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
 	const hookOscProbe = shellHookOscProbeFacts(fixture, shell, clean);
 	const extraProbe = shellExtraProbeFacts(fixture, shell, clean);
-	const terminalLinkProbe = shellTerminalLinkFacts(fixture);
-	return {
+	const zshBase = {
 		...base,
 		yen_precmd_loaded: shell.yen_precmd === "1",
 		yen_preexec_loaded: shell.yen_preexec === "1",
 		yen_chpwd_loaded: shell.yen_chpwd === "1",
 		yen_deferred_init_gone: shell.yen_deferred_init === "0",
 		zsh_version: shell.zsh_version ?? null,
+	};
+	if (guestMode())
+		return {
+			...zshBase,
+			...withoutWebFacts(shellWebProbeFacts(fixture, shell, clean)),
+			...hookOscProbe,
+			...extraProbe,
+			...shellReloadOwnFacts(fixture, shell),
+		};
+	const webProbe = shellWebProbeFacts(fixture, shell, clean);
+	const webStatefulProbe = shellWebStatefulProbeFacts(fixture, shell);
+	const terminalLinkProbe = shellTerminalLinkFacts(fixture);
+	return {
+		...zshBase,
 		...webProbe,
 		...webStatefulProbe,
 		...hookOscProbe,
 		...extraProbe,
 		...terminalLinkProbe,
+	};
+}
+
+/** `yen reload` from the probe pane, run only in a guest clone (lib/fixture-shell.ts). */
+function shellReloadOwnFacts(
+	fixture: Fixture,
+	shell: Record<string, string>,
+): Json {
+	const text = fixtureProbeText(fixture, "reload-own.txt");
+	return {
+		yen_reload_own_exit:
+			shell.yen_reload_own_exit !== undefined
+				? Number(shell.yen_reload_own_exit)
+				: null,
+		yen_reload_own_reloaded: text.includes("Configuration reloaded"),
+		yen_reload_own_not_found: text.includes("Could not find YEN process"),
 	};
 }
 
@@ -1728,6 +1811,40 @@ interface RunState {
 	diagLines: string[];
 }
 
+const HOST_METHOD =
+	"open -n -a <verify-copy> --env ... (to the front, checked before the probe); window by AppleScript new window to the copy's path, counted as one; web commands judged after the dictionary's activate and focus terminal 1, each targeted at the copy's executable and sent only after a status named the copy";
+const GUEST_METHOD =
+	"open -n -a <verify-copy> --env ... in a disposable guest clone with no other YEN; the probe shell in the app's first window, counted as one by the copy's own dictionary sent from that pane; no front app read; no focus, web, split or link step and no Apple event from the harness; the copy ended by SIGTERM to its recorded pid";
+
+/**
+ * The launch block. A guest run reads no front app: lsappinfo answers nothing
+ * over SSH, and the harness sends no Apple event to ask.
+ */
+function launchFacts(state: RunState, clean: Sanitizer): Json {
+	const facts = {
+		copy_executable: clean(copyExecutable(state.app)),
+		executable_in_copy: state.executableInCopy,
+		copy_front_ms: state.frontMs,
+		copy_launched_to_front: state.launchedToFront,
+		front_app_after: publicFrontApp(state.frontAfter),
+		front_app_before: publicFrontApp(state.frontBefore),
+		launched: state.pid > 0,
+		method: HOST_METHOD,
+		probe_completed: state.probeDone,
+		window_count: state.windowCount,
+		window_created: state.windowCreated,
+	};
+	if (!guestMode()) return facts;
+	return {
+		...facts,
+		copy_front_ms: null,
+		copy_launched_to_front: null,
+		front_app_after: null,
+		front_app_before: null,
+		method: GUEST_METHOD,
+	};
+}
+
 function captureRecord(
 	state: RunState,
 	changed: string[],
@@ -1761,7 +1878,9 @@ function captureRecord(
 		},
 		copy: {
 			bundle_identifier: VERIFY_DOMAIN,
-			built_by: "scripts/manual/18-make-verify-copy.sh",
+			built_by: guestMode()
+				? "scripts/manual/18-make-verify-copy.sh on the host, pushed to the guest clone"
+				: "scripts/manual/18-make-verify-copy.sh",
 			executable: "yenverify",
 			source_dmg_sha256: state.dmgSha256 || null,
 			...(state.source ? { source: state.source } : {}),
@@ -1790,20 +1909,7 @@ function captureRecord(
 					}
 				: {}),
 		},
-		launch: {
-			copy_executable: clean(copyExecutable(state.app)),
-			executable_in_copy: state.executableInCopy,
-			copy_front_ms: state.frontMs,
-			copy_launched_to_front: state.launchedToFront,
-			front_app_after: publicFrontApp(state.frontAfter),
-			front_app_before: publicFrontApp(state.frontBefore),
-			launched: state.pid > 0,
-			method:
-				"open -n -a <verify-copy> --env ... (to the front, checked before the probe); window by AppleScript new window to the copy's path, counted as one; web commands judged after the dictionary's activate and focus terminal 1, each targeted at the copy's executable and sent only after a status named the copy",
-			probe_completed: state.probeDone,
-			window_count: state.windowCount,
-			window_created: state.windowCreated,
-		},
+		launch: launchFacts(state, clean),
 		operator_state: {
 			changed_paths: changed.length,
 			digest_after: snapshotDigest(after),
@@ -1862,6 +1968,7 @@ function copyWindowCount(state: RunState): number {
 	const result = pathTell(
 		scriptTarget(state.target),
 		appWindowCountScript(scriptTarget(state.target)),
+		guestMode() ? { relay: state.fixture.out } : {},
 	);
 	const n = Number(result.stdout.trim());
 	return result.status === 0 && Number.isInteger(n) ? n : -1;
@@ -2071,6 +2178,10 @@ function operate(state: RunState, session: GuardSession): void {
 	const refused = refusal(state);
 	if (refused || !state.target)
 		throw new Error(`the target guard refused the window step: ${refused}`);
+	if (guestMode()) {
+		operateInGuest(state);
+		return;
+	}
 	state.launchedToFront = copyInFront();
 	if (!state.launchedToFront)
 		throw new Error(
@@ -2112,6 +2223,28 @@ function operate(state: RunState, session: GuardSession): void {
 		runTerminalLinkHarness(state, session);
 	}
 	state.frontAfter = frontApp();
+}
+
+/**
+ * The guest run: the probe shell is in the app's first window, so no Apple
+ * event creates one; the window count goes through the pane's relay; the
+ * probe runs without focus, web, split or link steps.
+ */
+function operateInGuest(state: RunState): void {
+	const countStart = Date.now();
+	state.windowCount = copyWindowCount(state);
+	state.windowCreated = state.windowCount === 1;
+	console.log(
+		`RAN|runtime-wait|label=window-count limit_ms=60000 elapsed_ms=${Date.now() - countStart} met=${state.windowCount === 1}`,
+	);
+	if (state.windowCount !== 1)
+		throw new Error(
+			`WINDOW-COUNT: the copy has ${state.windowCount} terminal windows after its launch, not 1; no probe ran`,
+		);
+	giveProbeGo(state, "probe");
+	const probe = waitForProbe(state.fixture, state.pid, 120000, state);
+	state.probeDone = probe.done;
+	state.tree = probe.tree;
 }
 
 /** The facts that decide whether this capture runs the link phase. */
@@ -2160,7 +2293,11 @@ function fixtureHookOscProbeProblems(shell: Json): [boolean, string][] {
 	];
 }
 
-function fixtureWebSplitProbeProblems(
+/**
+ * The probe's web steps; a guest run sends none (lib/guest-capture.ts), so
+ * its record holds no web fact and these problems do not apply to it.
+ */
+function fixtureWebProbeProblems(
 	shell: Json,
 	copyExecutable: string | undefined,
 ): [boolean, string][] {
@@ -2172,14 +2309,18 @@ function fixtureWebSplitProbeProblems(
 		copyExecutable,
 	);
 	return [
+		[
+			found.status.length === 0,
+			`$YEN_BIN_DIR/yen web status after open: ${found.status.join("; ")}`,
+		],
+		[
+			found.open.length === 0,
+			"$YEN_BIN_DIR/yen web open did not succeed in the fixture shell",
+		],
 		...[...found.split, ...found.stateful].map((finding): [boolean, string] => [
 			false,
 			`yen web: ${finding}`,
 		]),
-		[
-			shell.yen_pane_cwd_exit === 0,
-			"$YEN_BIN_DIR/yen pane cwd did not succeed in the fixture shell",
-		],
 	];
 }
 
@@ -2193,11 +2334,6 @@ function fixtureCliProbeProblems(
 		(shell.yen_cli_exit === 0 &&
 			typeof shell.yen_cli_version === "string" &&
 			shell.yen_cli_version.length > 0);
-	const web = webContractFindings(
-		shell as unknown as RuntimeCapture["shell"],
-		copyExecutable,
-	);
-	const webOk = shell.yen_bin_dir_seen !== true || web.status.length === 0;
 	const reloadOtherOk =
 		shell.yen_bin_dir_seen !== true ||
 		(shell.yen_reload_other_exit === 1 &&
@@ -2209,14 +2345,14 @@ function fixtureCliProbeProblems(
 			shell.yen_sudo_stub_calls.length === 3);
 	const welcomeNestedOk =
 		shell.yen_bin_dir_seen !== true || shell.yen_welcome_nested === "1";
-	const webOpenOk = shell.yen_bin_dir_seen !== true || web.open.length === 0;
+	const paneCwdOk =
+		shell.yen_bin_dir_seen !== true || shell.yen_pane_cwd_exit === 0;
 	const yCdOk =
 		shell.yen_bin_dir_seen !== true ||
 		(shell.yen_y_function_loaded === true &&
 			shell.yen_y_cd_pwd === "<fixture-home>/out/tree/a/b");
 	return [
 		[yenBinOk, "$YEN_BIN_DIR/yen version did not succeed in the fixture shell"],
-		[webOk, `$YEN_BIN_DIR/yen web status after open: ${web.status.join("; ")}`],
 		[
 			reloadOtherOk,
 			"TERM_PROGRAM=other yen reload did not exit 1 in the fixture shell",
@@ -2224,15 +2360,15 @@ function fixtureCliProbeProblems(
 		[sudoStubOk, "the fixture sudo stub did not record three invocations"],
 		[welcomeNestedOk, "nested zsh did not inherit YEN_WELCOME_SHOWN=1"],
 		[
-			webOpenOk,
-			"$YEN_BIN_DIR/yen web open did not succeed in the fixture shell",
+			paneCwdOk,
+			"$YEN_BIN_DIR/yen pane cwd did not succeed in the fixture shell",
 		],
 		[
 			yCdOk,
 			"y did not cd to the stub browse quit directory in the fixture shell",
 		],
 		...fixtureHookOscProbeProblems(shell),
-		...fixtureWebSplitProbeProblems(shell, copyExecutable),
+		...(guestMode() ? [] : fixtureWebProbeProblems(shell, copyExecutable)),
 		...(linkPhase ? terminalLinkRunProblems(shell) : []),
 	];
 }
@@ -2301,7 +2437,10 @@ function runProblems(
 				...fixtureCliProbeProblems(
 					shell,
 					launch.copy_executable as string | undefined,
-					linkPhaseApplies(linkPhaseInputs({ persistentSessions, entryShell })),
+					!guestMode() &&
+						linkPhaseApplies(
+							linkPhaseInputs({ persistentSessions, entryShell }),
+						),
 				),
 				[
 					shell.login === true && shell.interactive === true,
@@ -2408,6 +2547,10 @@ function commitCaptureRun(
 	after: Snapshot,
 ): void {
 	const record = captureRecord(state, changed, after);
+	if (guestMode()) {
+		commitGuestCapture(state, record, changed, guard);
+		return;
+	}
 	const removed = registry().run("remove-fixture-home", () =>
 		removeFixtureHome({
 			home: fixture.home,
@@ -2452,6 +2595,49 @@ function commitCaptureRun(
 	);
 }
 
+/**
+ * A guest run writes capture.json in --work for 102-guest-runtime-capture.ts,
+ * also when a run problem stands: a run that reached the guest stands, and the
+ * record lists its problems and stays provisional. It never writes a record.
+ */
+function commitGuestCapture(
+	state: RunState,
+	record: Json,
+	changed: string[],
+	guard: AfterReport,
+): void {
+	const problems = runProblems(
+		record,
+		changed,
+		guard,
+		state.persistentSessions,
+		state.entryShell,
+	);
+	const role: CaptureRole = isCandidate() ? "candidate" : "reference";
+	const removed = registry().run("remove-fixture-home", () =>
+		removeFixtureHome({
+			home: state.fixture.home,
+			out: state.fixture.out,
+			runDir: state.runDir,
+			keep: state.keepFixtureHome,
+		}),
+	);
+	const text = canonicalJson(
+		withFactsDigest({ ...record, capture: guestCaptureBlock(problems, role) }),
+	);
+	writeFileSync(join(state.runDir, "capture.json"), text);
+	writeFileSync(join(dirname(state.runDir), "capture.json"), text);
+	console.log(afterReceipt(guard));
+	if (removed) throw new Error(`FAIL|runtime-capture|${removed}`);
+	if (problems.length > 0)
+		throw new Error(
+			`FAIL|runtime-capture|${problems.join("; ")} raw=${state.runDir}`,
+		);
+	console.log(
+		`RAN|runtime-capture|pid=${state.pid} probe=1 sessions=${state.persistentSessions ? "on" : "off"} shell=${state.entryShell} guest=1 problems=0`,
+	);
+}
+
 function checkModes(
 	persistentSessions: boolean,
 	entryShell: string,
@@ -2475,9 +2661,9 @@ function checkModes(
 }
 
 /** Launch, operate and stop the copy; returns the error that ended it, if any. */
-function launchAndOperate(state: RunState, session: GuardSession): unknown {
-	let failure: unknown = null;
-	const frontLog = join(state.runDir, "front-samples.txt");
+/** The front sampler reads lsappinfo, which answers nothing over SSH, so a guest run starts none. */
+function startFrontSampler(frontLog: string): { pid: number; kill(): void } {
+	if (guestMode()) return { pid: 0, kill: () => undefined };
 	const sampler = Bun.spawn(
 		[
 			"bun",
@@ -2488,6 +2674,13 @@ function launchAndOperate(state: RunState, session: GuardSession): unknown {
 		{ stdout: "ignore", stderr: "ignore" },
 	);
 	registry().register("end-sampler", { sampler: recordProc(sampler.pid) });
+	return sampler;
+}
+
+function launchAndOperate(state: RunState, session: GuardSession): unknown {
+	let failure: unknown = null;
+	const frontLog = join(state.runDir, "front-samples.txt");
+	const sampler = startFrontSampler(frontLog);
 	try {
 		process.env[CANARY] = "1";
 		state.frontBefore = frontApp();
@@ -2524,6 +2717,7 @@ function launchAndOperate(state: RunState, session: GuardSession): unknown {
 				"end-sampler",
 				() => {
 					// The sampler is this run's own child; end it by its handle only.
+					if (!sampler.pid) return;
 					sampler.kill();
 					if (!waitFor(() => processEnded(sampler.pid), 3000, "sampler-end"))
 						throw new Error(`the sampler pid ${sampler.pid} did not end`);
@@ -2579,13 +2773,14 @@ function captureRun(work: string): void {
 	preflight();
 	const runDir = madeDir(work, "runtime-run");
 	const before = snapshotOperatorState();
-	const { zigOutApp, dmgSha256, source } = resolveCandidateApp(work);
-	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
+	const { app, dmgSha256, source } = guestMode()
+		? guestCopy()
+		: hostCopy(work, runDir);
 	refuseUntargetedCopy(app);
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomainBeforeRun(backup);
 	registry().register("restore-domain", { backup, existed });
-	const fixture = makeFixture({ entryShell });
+	const fixture = makeFixture({ entryShell, guest: guestMode() });
 	const fixtureHome: FixtureHomeData = {
 		home: fixture.home,
 		out: fixture.out,
@@ -2691,6 +2886,28 @@ function captureRun(work: string): void {
 	commitCaptureRun(state, fixture, changed, guard, after);
 }
 
+/** The host's verify copy: made by 18-make-verify-copy.sh from the DMG, the signed tar or a local app. */
+function hostCopy(
+	work: string,
+	runDir: string,
+): { app: string; dmgSha256: string; source: CaptureSource | null } {
+	const { zigOutApp, dmgSha256, source } = resolveCandidateApp(work);
+	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
+	return { app, dmgSha256, source };
+}
+
+/** The guest's verify copy: made on the host and pushed; only its own bundle names its source. */
+function guestCopy(): {
+	app: string;
+	dmgSha256: string;
+	source: CaptureSource | null;
+} {
+	const app = realpathSync(argValue("--copy") ?? "");
+	if (!existsSync(join(app, "Contents/MacOS/yenverify")))
+		throw new Error("--copy has no yenverify executable");
+	return { app, dmgSha256: "", source: appSource(app) };
+}
+
 /** The capture's work folder: outside the repository, and empty but for the supervisor's files. */
 function captureWork(raw: string | undefined, own: string[]): string {
 	const work = checkWorkDir(raw);
@@ -2752,6 +2969,11 @@ async function supervise(): Promise<void> {
 }
 
 function main(): void {
+	const guestRefusal = guestArgsRefusal(process.argv.slice(2));
+	if (guestRefusal) {
+		console.error(`FAIL|runtime-capture|${guestRefusal}`);
+		process.exit(1);
+	}
 	const controlSeconds = argValue("--control");
 	if (controlSeconds) {
 		control(Number(controlSeconds));
