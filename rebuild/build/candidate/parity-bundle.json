@@ -1,5 +1,5 @@
 {
-	"commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
+	"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
 	"entries": [
 		{
 			"path": "Contents",
@@ -645,7 +645,7 @@
 		{
 			"path": "Contents/Info.plist",
 			"plist_keys": {
-				"BuildMachineOSBuild": "sha256:cccb1f3d25b58b18010d586a1eb9c2e36e1b8115089c812102b23e970e82feda",
+				"BuildMachineOSBuild": "sha256:1de378292971a119277ad3af40589e2e37ae15c2a61352b99539e98f7b5b57ce",
 				"CFBundleDevelopmentRegion": "sha256:44a17cac19a0a99b9620a56e1ae58f505ee6d6fcd9e8febf55e976d0a44a9b4f",
 				"CFBundleDisplayName": "sha256:909f41e39c89ff621962ae8b2f5d79831e1249491f56867c5560b82c21d31c6c",
 				"CFBundleDocumentTypes": "sha256:c5062b67ff9f132b0116185d734b33d2652efc2a4bd598bf31b68977581280a8",
@@ -660,13 +660,13 @@
 				"CFBundleSupportedPlatforms": "sha256:4db7bd725b3e864293cd302daafb9199e3a5d5c99f8a255908d007a1d4dbc169",
 				"CFBundleVersion": "sha256:a3a94d87b0c93fbe95cc166118aa5fbd079cfc574559a94dac8fcfd7750128c4",
 				"DTCompiler": "sha256:bfe626e41c4cfc6cadbb8e35bd97aa4d8ac57f6531b6dae0ae55ce8709d76835",
-				"DTPlatformBuild": "sha256:74035020eb9f32b52b28a2ccda4253aac77393f65e13550019a53987eaa80326",
+				"DTPlatformBuild": "sha256:4bb903404834b764b1d68ed5651f3a22c54b5b70ed6740f6c1f86f3cc42596c8",
 				"DTPlatformName": "sha256:0f0f22429c06476c9d4bcadfb386f05e7c9bcba6c25d068119524136527d0cd7",
-				"DTPlatformVersion": "sha256:7942d97a28a9134d4bb0cd51ac46fd1895975ac8a2473d72769bbb5ee3c5d20d",
-				"DTSDKBuild": "sha256:74035020eb9f32b52b28a2ccda4253aac77393f65e13550019a53987eaa80326",
-				"DTSDKName": "sha256:61b1628f7561c8361f09049b7b714a5710b9a5ad658caf7b253d68e42def2096",
-				"DTXcode": "sha256:412e7ca2308afdabded09c300f9a9466c5d72a2f6c56e74db62286a58a6070cd",
-				"DTXcodeBuild": "sha256:76a8d2ec9cd6d6586001612ff3ada40faae8c32a0300ad7d3a4f9dbda4bb71f8",
+				"DTPlatformVersion": "sha256:3ffece898b02d7a706d0ce147eadea70d026b8736bd0ae2c2c7196e42b24967e",
+				"DTSDKBuild": "sha256:4bb903404834b764b1d68ed5651f3a22c54b5b70ed6740f6c1f86f3cc42596c8",
+				"DTSDKName": "sha256:ffae1d450f411628304e89e839566bf050bbd76cb6aacefec51aceebb74c39bd",
+				"DTXcode": "sha256:68eda3cd1cc98f92e24596771803fbba2a92081ba49c23f592d42eb78b1086df",
+				"DTXcodeBuild": "sha256:b5979d1920b6988f3b3165e70793ee15381cd1cfd05ef4718eaa0161e58b5f1c",
 				"LSApplicationCategoryType": "sha256:02e7f20e0548de0bce2639e319ef598f2b4e9af9c3ad4851ca3c9aa8e9d87ddd",
 				"LSEnvironment": "sha256:97865f20c13ee28a11cca194f40d4d41586d7362c0afacb622a9b6bbb18650c0",
 				"LSMinimumSystemVersion": "sha256:69ea545193d038098e933d7adfa2f02da9c9c21dc0856b0cbdb34586c9020498",
@@ -695,7 +695,7 @@
 				"SUPublicEDKey": "sha256:c18e61c4ec9f291d00d4ff0ed764091ac43e648e3d23def3afd68d70e4d22452",
 				"UTExportedTypeDeclarations": "sha256:d57af76c429697db93170b817bcf0a24d3bc3fdec42a77d35a5ec7f05d0925aa",
 				"YENBuild": "sha256:3bd577cd38f5d96e85aa62910ca6e9f97a0a06786143dbe907a9c03b9496fe8e",
-				"YENCommit": "sha256:e57d2e0690cc03784032c7a427d96f4ce541b291acd98042663b5c32ac94f09c"
+				"YENCommit": "sha256:187d788a1bbd3e7d7a1bdc4a152cfb413114356402cd9036f60637c1083d55ee"
 			},
 			"type": "plist"
 		},
@@ -705,11 +705,11 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"structure_sha256": "b8c154421dfd3c076a3b5131c617ce0b59d8477306871f47ae02dc1a4f4ecb07",
+			"structure_sha256": "711e7d1bda0359b3456abab32d251c75458f05466d291e42ce48b54322933c7a",
 			"type": "macho",
-			"unsigned_masked_sha256": "bbfe0acd6facaff38138352669622835d8350979ec8db9d43c34893437b68aed",
-			"unsigned_sha256": "b9c3eb1b8b74d47d45826952f8e883ca69f3ba3661477a126b26070da62b5bcb",
-			"uuids": "arm64:24419589-6A4A-3F2A-B0E3-41615AD58F33"
+			"unsigned_masked_sha256": "63b835a649b735b15eb6fa31c0d36ddd5fc08c878f12203ac3b3e43daa4f3598",
+			"unsigned_sha256": "81061a98e27ec3ac16f4ae910d63707ea92ce6d0b660049eef3cc83fce1dbbe2",
+			"uuids": "arm64:98A9EC4F-0B07-34AA-909A-72DAB263DFF2"
 		},
 		{
 			"path": "Contents/PkgInfo",
@@ -731,7 +731,7 @@
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist",
 			"plist_keys": {
-				"BuildMachineOSBuild": "sha256:cccb1f3d25b58b18010d586a1eb9c2e36e1b8115089c812102b23e970e82feda",
+				"BuildMachineOSBuild": "sha256:1de378292971a119277ad3af40589e2e37ae15c2a61352b99539e98f7b5b57ce",
 				"CFBundleDevelopmentRegion": "sha256:44a17cac19a0a99b9620a56e1ae58f505ee6d6fcd9e8febf55e976d0a44a9b4f",
 				"CFBundleDisplayName": "sha256:e1f34c568c02303330113eb329ee787640c4398c72bf582e8db3d1e27ddb8d70",
 				"CFBundleExecutable": "sha256:39f6eeae872c6cdf828d83625e68c90d433c0467d406a54479b2add96e9175de",
@@ -743,13 +743,13 @@
 				"CFBundleSupportedPlatforms": "sha256:4db7bd725b3e864293cd302daafb9199e3a5d5c99f8a255908d007a1d4dbc169",
 				"CFBundleVersion": "sha256:a3a94d87b0c93fbe95cc166118aa5fbd079cfc574559a94dac8fcfd7750128c4",
 				"DTCompiler": "sha256:bfe626e41c4cfc6cadbb8e35bd97aa4d8ac57f6531b6dae0ae55ce8709d76835",
-				"DTPlatformBuild": "sha256:74035020eb9f32b52b28a2ccda4253aac77393f65e13550019a53987eaa80326",
+				"DTPlatformBuild": "sha256:4bb903404834b764b1d68ed5651f3a22c54b5b70ed6740f6c1f86f3cc42596c8",
 				"DTPlatformName": "sha256:0f0f22429c06476c9d4bcadfb386f05e7c9bcba6c25d068119524136527d0cd7",
-				"DTPlatformVersion": "sha256:7942d97a28a9134d4bb0cd51ac46fd1895975ac8a2473d72769bbb5ee3c5d20d",
-				"DTSDKBuild": "sha256:74035020eb9f32b52b28a2ccda4253aac77393f65e13550019a53987eaa80326",
-				"DTSDKName": "sha256:61b1628f7561c8361f09049b7b714a5710b9a5ad658caf7b253d68e42def2096",
-				"DTXcode": "sha256:412e7ca2308afdabded09c300f9a9466c5d72a2f6c56e74db62286a58a6070cd",
-				"DTXcodeBuild": "sha256:76a8d2ec9cd6d6586001612ff3ada40faae8c32a0300ad7d3a4f9dbda4bb71f8",
+				"DTPlatformVersion": "sha256:3ffece898b02d7a706d0ce147eadea70d026b8736bd0ae2c2c7196e42b24967e",
+				"DTSDKBuild": "sha256:4bb903404834b764b1d68ed5651f3a22c54b5b70ed6740f6c1f86f3cc42596c8",
+				"DTSDKName": "sha256:ffae1d450f411628304e89e839566bf050bbd76cb6aacefec51aceebb74c39bd",
+				"DTXcode": "sha256:68eda3cd1cc98f92e24596771803fbba2a92081ba49c23f592d42eb78b1086df",
+				"DTXcodeBuild": "sha256:b5979d1920b6988f3b3165e70793ee15381cd1cfd05ef4718eaa0161e58b5f1c",
 				"LSMinimumSystemVersion": "sha256:69ea545193d038098e933d7adfa2f02da9c9c21dc0856b0cbdb34586c9020498"
 			},
 			"type": "plist"
@@ -762,18 +762,18 @@
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 			"structure_sha256": "83714977fb926b049f59f3ebf63d454fc0a221c2d9f203dd2eb6fed2a735a287",
 			"type": "macho",
-			"unsigned_masked_sha256": "369ca97875d3f8ddf1766b2930221c5efb7700e3f1f86a3f83f9c1caf9d5c0bd",
-			"unsigned_sha256": "3d7c67ecc640008d72cf5841ec095ca22781cb69fa2782534292690f6f8d28ad",
-			"uuids": "arm64:AD53889C-FCD6-364E-BB20-318DCD9DF733"
+			"unsigned_masked_sha256": "ccd8327b90d21653240b482856488cb31829c7e9907d38de88fa076acc601170",
+			"unsigned_sha256": "8b443def5cfb59f57fad558a64195e0c895a86715acd7b80e6f6a6109bcaa1f9",
+			"uuids": "arm64:0BC4EE42-5389-3A2B-B0C1-E912FAF362CA"
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
 			"type": "dir"
 		},
 		{
-			"catalog_sha256": "9b51caecf22107f66c445265d473419463b02c6739ef5605ce82bad6d72598d0",
+			"catalog_sha256": "f8e7bd112dd5a6cbe5617a9dce309fd09cb7bbd77f23b94496205bdf8b53abbe",
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources/Assets.car",
-			"sha256": "454cca75ec312a666c72f13ed08491344aad5aeac7e5438ba71aa03558e537ad",
+			"sha256": "6743547400b1b6ba0e59c7adbbf658d8a5cf7f100786a41bfced71b7f0725ad5",
 			"type": "file"
 		},
 		{
@@ -794,9 +794,9 @@
 			"type": "file"
 		},
 		{
-			"catalog_sha256": "3895ef8ccd173ce380c903e571e59281f69a6c409335e855378f427e3f5bc7d8",
+			"catalog_sha256": "fba61cfada8b00cefe14696e4f833140b7d17a6e53b2599413e75b780ba7a6bf",
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "9d56e2b6a42854c9f1dd9a71afecf8a91992a62fce9f6c05d1eb02926e769bf9",
+			"sha256": "45c3b3bdd48c6550da62761a60fefee945d38f16befe61e92d24b92e382f3d62",
 			"type": "file"
 		},
 		{
@@ -819,15 +819,15 @@
 			"type": "dir"
 		},
 		{
-			"order_free_sha256": "f0b16cd09a5696cdf78d21d7b8e571829ae243e3f2810fbc6d7111711d5adaa2",
+			"order_free_sha256": "cf9ae01abd7891b70016fe82899e51be7d92246d601f7b97627ac3d0c8dd895f",
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "172ab8a9a2bdb521f849f110f8bcbc6a49d8732a9f295f7c71f46bc69af04648",
+			"sha256": "9a3e5b7c46e2a1f8aea36614755dd0c7a134680112a856836f8800299c40af58",
 			"type": "file"
 		},
 		{
-			"order_free_sha256": "2843a9fcb60316043a4cc567168ba2313a663118d21f0393059af7261d36eb2b",
+			"order_free_sha256": "8ee6636cf605b575981dd7a3abf31005a90cf398bf4768681272cd0544992650",
 			"path": "Contents/Resources/Metadata.appintents/version.json",
-			"sha256": "b63d0f4e634b566140765350e2f4f27c80d481175e3e395f0f7bcd5b9c04f45c",
+			"sha256": "5d4cac196a0746b2ddda5ece2b2fb6786f58ba887056c901b9d3e59158a1a58e",
 			"type": "file"
 		},
 		{
@@ -1029,9 +1029,9 @@
 			"path": "Contents/Resources/bin/yen-pdfthumb",
 			"structure_sha256": "cea80e29a661c1be1863774280c2324e46e7f05b12a78add1f6c1a707e22bc47",
 			"type": "macho",
-			"unsigned_masked_sha256": "e752fdf225be7c1ed1ce791890d59e0b81af4700212a8363beecd43dc3e6a6c8",
-			"unsigned_sha256": "48daba9beb88fe6ddc46ae92bc123d90564b76dbd026cfabdf43f2564189763e",
-			"uuids": "arm64:0150DD50-7001-3C22-A947-33EC48CBDF75"
+			"unsigned_masked_sha256": "1730c029e33ce9ba135f5e1deb86f1b522bd5ef2d560a8b2b245218d8b4fadfe",
+			"unsigned_sha256": "2c384f5c6d954275ba89cfd53109fda84a4d5273c4c52c9c28a4c27bc4b39065",
+			"uuids": "arm64:A5099C53-8446-3B5C-8F66-7ABDEC71891C"
 		},
 		{
 			"path": "Contents/Resources/bin/yen-quicklook",
@@ -1042,17 +1042,17 @@
 			"path": "Contents/Resources/bin/yen-svgthumb",
 			"structure_sha256": "0b8121ef4ea06232c7d226bfee21a10d0dd272942a80721702ef6c4dbc77552b",
 			"type": "macho",
-			"unsigned_masked_sha256": "95969e6f68311ff3bac9e9102e1d9499f65eeea5ca9b646f2594668de4d37f42",
-			"unsigned_sha256": "111bf1e4e5c85c20f690de92054bbc149339d4a974a6699b2394440bb620384a",
-			"uuids": "arm64:6491BA86-FAFA-3C55-AAF6-2C69D0B787EE"
+			"unsigned_masked_sha256": "994812778800976e24e212b24e7e43d8faba373c7edd5176802edbb8457d720f",
+			"unsigned_sha256": "8c8f10b88c8bbcb68d5a12daa77dc529445d6d9b6e72a221b37d2a977f1fc849",
+			"uuids": "arm64:16D708FA-1074-3151-A715-54216E7BD30F"
 		},
 		{
 			"path": "Contents/Resources/bin/yen-vidthumb",
 			"structure_sha256": "08a4231fe7820905c1c7db1881bbb6647fee882413ad6ce35c85e30680bee3c3",
 			"type": "macho",
-			"unsigned_masked_sha256": "1714848a59afa351d843c71bf75a334fd61a15f9cc831f3939a8a2aa5044efbf",
-			"unsigned_sha256": "8a429d9696b7da6fcd744ab688c427cc202883d91cae6d3e341242c03592ccb3",
-			"uuids": "arm64:5CCEA27C-3F64-3906-91C7-5FE9426BE528"
+			"unsigned_masked_sha256": "7c144ea2254142e232f820b043d90a71414374ee53c506c7db40337dc2d72b2e",
+			"unsigned_sha256": "dffe0d2deb1552e51c9a15604fd34161dbb8a522fd721efe3bbb62ef6d225272",
+			"uuids": "arm64:F8D8F81E-695C-3FCE-84DE-F3D88A71E5FD"
 		},
 		{
 			"path": "Contents/Resources/bin/yen-yazi-edit",
@@ -1167,7 +1167,7 @@
 		},
 		{
 			"path": "Contents/Resources/commands/core/web",
-			"sha256": "7f0fb679b104f520ef3f98a9e865e36c4e26d73a32532bd8fa993654988ac2a8",
+			"sha256": "6919cf2108dc19a680b56f7ad449154043a129fe28a3227dd87d02728cf1f047",
 			"type": "file"
 		},
 		{
@@ -8583,7 +8583,7 @@
 				"under_root": 8
 			}
 		},
-		"info_commit": "b195df3",
+		"info_commit": "89092a0",
 		"signatures": {
 			".": "adhoc",
 			"Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": "adhoc",
@@ -8608,8 +8608,8 @@
 	},
 	"host_inputs": {
 		"files": 1227,
-		"sha256": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285"
+		"sha256": "sha256:88cca6af2fc02049b95057dcfd3e0bc202cf505ace9d826af3d01ca3cae07499"
 	},
-	"manifest_sha256": "211883b5f5699fb9ee95c0ab822b28a42f02bd906afed858f67512f1dcd04768",
-	"tar_sha256": "17eaff6ae1956d04918eaca951ab0620f28876c5f1f3e83d4f34398dcd53cd44"
+	"manifest_sha256": "73defb6806a13dbb62dd6104f2a4062d22bd3d602153dc4f0de700ee4e686fe5",
+	"tar_sha256": "c8d327f572b02c2262ca4626e42848593ee9ca21dbfc306fe23ff5df5212c836"
 }
