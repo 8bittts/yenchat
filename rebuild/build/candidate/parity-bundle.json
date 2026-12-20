@@ -707,9 +707,9 @@
 			"path": "Contents/MacOS/yen",
 			"structure_sha256": "711e7d1bda0359b3456abab32d251c75458f05466d291e42ce48b54322933c7a",
 			"type": "macho",
-			"unsigned_masked_sha256": "63b835a649b735b15eb6fa31c0d36ddd5fc08c878f12203ac3b3e43daa4f3598",
-			"unsigned_sha256": "81061a98e27ec3ac16f4ae910d63707ea92ce6d0b660049eef3cc83fce1dbbe2",
-			"uuids": "arm64:98A9EC4F-0B07-34AA-909A-72DAB263DFF2"
+			"unsigned_masked_sha256": "fd7b4b82cccdc34fe8dcd367a4f837a5aa60b4172a50f72a45068f886766dae9",
+			"unsigned_sha256": "92b236db5af78e12ea2d817204afc3bff37826042a6d7a91c51603da0f2c9080",
+			"uuids": "arm64:4A60EFA5-C35E-3ABA-BCAE-633BBB2877BE"
 		},
 		{
 			"path": "Contents/PkgInfo",
@@ -762,9 +762,9 @@
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 			"structure_sha256": "83714977fb926b049f59f3ebf63d454fc0a221c2d9f203dd2eb6fed2a735a287",
 			"type": "macho",
-			"unsigned_masked_sha256": "ccd8327b90d21653240b482856488cb31829c7e9907d38de88fa076acc601170",
-			"unsigned_sha256": "8b443def5cfb59f57fad558a64195e0c895a86715acd7b80e6f6a6109bcaa1f9",
-			"uuids": "arm64:0BC4EE42-5389-3A2B-B0C1-E912FAF362CA"
+			"unsigned_masked_sha256": "d11422e5a6b42f562c70d8b5b06922a9fad667f4ff623f835b05a5f52126bc1c",
+			"unsigned_sha256": "b48727a2a8a48e43f33f0d5158436cfda88e15df7d2a89d34a704ed72b6ca1d6",
+			"uuids": "arm64:491A1C49-83DA-3E44-8F54-408C5D9D02E3"
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
@@ -796,7 +796,7 @@
 		{
 			"catalog_sha256": "fba61cfada8b00cefe14696e4f833140b7d17a6e53b2599413e75b780ba7a6bf",
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "45c3b3bdd48c6550da62761a60fefee945d38f16befe61e92d24b92e382f3d62",
+			"sha256": "c9027077c178b43141f2281368d5e660f8e9e123f9161794547b44562afebb62",
 			"type": "file"
 		},
 		{
@@ -8610,6 +8610,6 @@
 		"files": 1227,
 		"sha256": "sha256:88cca6af2fc02049b95057dcfd3e0bc202cf505ace9d826af3d01ca3cae07499"
 	},
-	"manifest_sha256": "73defb6806a13dbb62dd6104f2a4062d22bd3d602153dc4f0de700ee4e686fe5",
-	"tar_sha256": "c8d327f572b02c2262ca4626e42848593ee9ca21dbfc306fe23ff5df5212c836"
+	"manifest_sha256": "ad4547a94d9db5a43ec63080274fd947a7fa076d66c35537e6a3a1a79eaa4c9a",
+	"tar_sha256": "e38e1ffdc4402fc6fb778580cc1e6825deea432ace843db545686ebafbc956e8"
 }
