@@ -68,11 +68,13 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
   A second account must be logged in to the guest's own screen, and a person answers each privacy prompt in the guest's System Settings.
   Adding the Keychain decoy over SSH fails with `User interaction is not allowed.`, so that check needs the guest's own session.
   The guest runs settled the preferences domain, both custom icon keys and config includes (`101-guest-isolation.ts`); keep each negative control failing for its fixed reason.
-- [ ] Renew the provisional 1.313 runtime evidence and all three candidate captures from `23c6734b` with sessions off, sessions on and bash.
-  Replace the three unobserved reference shell fields with actual readings.
-  Run 1.313 web commands only in an isolated guest with no other YEN because that CLI broadcasts.
-  Test splits in two windows and with the terminal unfocused, and observe `yen reload` from a pane.
-  For `ECA-terminal-links`, observe both default handlers opening and prove each negative click hits the same target with a positive control.
+- [ ] Capture the five web and link runtime rows on a build with the `yen web` fix and a front window.
+  `ECA-web-status`, `ECA-web-open`, `ECA-web-open-split` and `ECA-web-stateful-targets` pass only on the provisional host record, and `ECA-terminal-links` is pending; the other 34 runtime rows rest on guest captures of the signed candidate.
+  The guest base image holds Setup Assistant in front, so finish it there with a person or run these rows on the Mac's screen.
+  Run 1.313 web commands only in an isolated guest with no other YEN because that CLI broadcasts; its `yen web` needs a `python3` there.
+  Test splits in two windows and with the terminal unfocused.
+  For `ECA-terminal-links`, observe both default handlers opening and prove each negative click hits the same target with a positive control; name each process LaunchServices starts for the hand-off, which is not a holder of the run.
+  Judge `yen reload` from a pane in a row; the guest records hold the readings.
   Clean up only processes identified by the fixture home.
   Reconcile all written state and update the infrastructure, security and public contracts before phase exit.
 
