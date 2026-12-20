@@ -81,6 +81,19 @@ export function runIdOf(mode: GuestMode): string {
 	return mode.entryShell === "bash" ? "rc-bash" : "rc-off";
 }
 
+/**
+ * The stand-in release domain's content (`defaults read`, kept raw in the
+ * evidence), its plist size and its top-level keys, read before the launch and
+ * after the run, so the record shows what the copy wrote there.
+ */
+const DOMAIN_STATE = `domain_state() {
+  f="$HOME/Library/Preferences/com.yenchat.yen.plist"
+  if defaults read com.yenchat.yen > "${RC}/domain-$1.txt" 2>&1; then echo "release_domain_$1=present"; else echo "release_domain_$1=absent"; fi
+  if [ -e "$f" ]; then echo "release_domain_$1_bytes=$(stat -f %z "$f")"; else echo "release_domain_$1_bytes=none"; fi
+  echo "release_domain_$1_keys=$(sed -nE 's/^    "?([^" ][^"=]*[^" =]|[^" =])"? = .*/\\1/p' "${RC}/domain-$1.txt" | sort | paste -s -d, -)"
+}
+`;
+
 function toolsScript(sha: string): string {
 	return `set -e
 cd "${RUN_DIR}"
@@ -90,6 +103,7 @@ tar -xzf tools.tgz -C "${RC}/tools"
 echo "bun=$("${RC}/tools/bun" --version)"
 if [ -e /Applications/YEN.app ] || ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
 if xcode-select -p > /dev/null 2>&1; then echo "developer_tools=present"; else echo "developer_tools=absent"; fi
+${DOMAIN_STATE}domain_state before
 echo "marker=rc-tools"
 `;
 }
@@ -142,6 +156,7 @@ echo "marker=rc-capture"
  */
 function logsScript(): string {
 	return `cd "${RC}"
+${DOMAIN_STATE}domain_state after
 pid=$(sed -n 's/^RAN|runtime-launch|pid=\\([0-9]*\\).*/\\1/p' capture.log | head -1)
 m=$(( ( $(date +%s) - $(cat t0) ) / 60 + 2 ))
 log show --last "\${m}m" --info --style compact --predicate 'subsystem == "com.apple.TCC"' > tcc-all.txt 2> tcc-err.txt
@@ -162,7 +177,7 @@ log show --last "\${m}m" --info --style compact --predicate 'process == "yenveri
 echo "reload_signal_lines=$(wc -l < reload-log.txt | tr -d ' ')"
 echo "clt_installer_processes=$(ps -A -o comm= | grep -c 'Install Command Line Developer Tools')"
 echo "yenverify_left=$(ps -A -o comm= | grep -c '/yenverify$')"
-tar -czf "${RUN_DIR}/evidence.tgz" capture.log tcc-err.txt tcc-ax.txt tcc-ax-ids.txt tcc-ax-msg.txt tcc-copy.txt reload-log.txt work
+tar -czf "${RUN_DIR}/evidence.tgz" capture.log domain-before.txt domain-after.txt tcc-err.txt tcc-ax.txt tcc-ax-ids.txt tcc-ax-msg.txt tcc-copy.txt reload-log.txt work
 echo "marker=rc-logs"
 `;
 }
