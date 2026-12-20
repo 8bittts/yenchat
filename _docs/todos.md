@@ -64,11 +64,10 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
   Check engine, zmx, dependency and link maps against each revision, including the signed offline inputs.
   Compare the resulting artifact with the signed candidate record before reusing any result.
   Reject foreign paths, stale frameworks, wrong headers, undeclared files and incremental builds that retain removed sources.
-- [ ] Prove the remaining isolation cases with disposable guest clones and separate synthetic homes.
-  Cover clipboard, config includes, both custom icon keys, the preferences domain and system grants.
-  Check the target bundle and PID, decoys, canaries, untouched control, saved state, Keychain, processes and sockets.
-  Keep provider logs and installed apps out of fixtures and allow only one writer per PTY.
-  Require each negative control to fail for its intended reason and check operator state before and after shared Mac runs.
+- [ ] Prove the last two isolation cells, clipboard and system grants for a second account, and the Keychain decoy, with a person at the guest's screen.
+  A second account must be logged in to the guest's own screen, and a person answers each privacy prompt in the guest's System Settings.
+  Adding the Keychain decoy over SSH fails with `User interaction is not allowed.`, so that check needs the guest's own session.
+  The guest runs settled the preferences domain, both custom icon keys and config includes (`101-guest-isolation.ts`); keep each negative control failing for its fixed reason.
 - [ ] Renew the provisional 1.313 runtime evidence and all three candidate captures from `23c6734b` with sessions off, sessions on and bash.
   Replace the three unobserved reference shell fields with actual readings.
   Run 1.313 web commands only in an isolated guest with no other YEN because that CLI broadcasts.
