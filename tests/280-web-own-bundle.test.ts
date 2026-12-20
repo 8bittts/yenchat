@@ -379,3 +379,117 @@ describe("yen web from a bundle that cannot name its executable", () => {
 		});
 	}
 });
+
+// The CLI reads the app's JSON answer with the base system only: on a Mac
+// without the Command Line Tools, /usr/bin/python3 is a shim that prints the
+// xcode-select note and asks to install the tools. Each outcome below is the
+// answer contract the CLI has always kept: an accepted answer prints its
+// message and the acknowledged executable and exits 0, a rejected one prints
+// its message (or a default) to stderr and exits 2, and an answer it cannot
+// read exits 3.
+describe("yen web reads the app's answer without python3", () => {
+	let app: CliBundle;
+	let exe = "";
+	let posted = "";
+	const NOTE =
+		"xcode-select: note: No developer tools were found, requesting install.";
+	beforeEach(() => {
+		app = new CliBundle(undefined, "YEN.app");
+		app.infoPlist({ CFBundleExecutable: "yen" });
+		exe = executable(join(app.contents, "MacOS/yen"));
+		posted = join(app.root, "posted.json");
+		app.onPath("ps", `printf '1 %s\\n' '${realpathSync(exe)}'`);
+		app.onPath("python3", `echo '${NOTE}' >&2\nexit 1`);
+		osascript("");
+	});
+	afterEach(() => app.remove());
+
+	/** The osascript stand-in, then `after` once the answer is written. */
+	const osascript = (after: string) =>
+		app.onPath(
+			"osascript",
+			`'${process.execPath}' '${JXA_POST}' '${posted}' "$@" || exit $?\n${after}`,
+		);
+	const answer = (reply: string, args = ["web", "reload"]) => {
+		const r = app.run(args, { env: { YEN_TEST_REPLY: reply } });
+		return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+	};
+	const noPython = () =>
+		expect(app.calls().filter((c) => c[0] === "python3")).toEqual([]);
+
+	test("an accepted answer prints its message without the surrounding spaces", () => {
+		expect(answer('{"accepted":true,"message":"  Reloaded  "}')).toEqual({
+			status: 0,
+			stdout: "Reloaded\n",
+			stderr: "",
+		});
+		expect(answer('{"accepted":true}')).toEqual({
+			status: 0,
+			stdout: "",
+			stderr: "",
+		});
+		noPython();
+	});
+
+	test("an accepted answer prints the executable that acknowledged it", () => {
+		const reply = JSON.stringify({
+			accepted: true,
+			message: 'Browser "split" is open',
+			acknowledged_executable_path: realpathSync(exe),
+		});
+		expect(answer(reply, ["web", "status"])).toEqual({
+			status: 0,
+			stdout: `Browser "split" is open\nacknowledged_executable=${realpathSync(exe)}\n`,
+			stderr: "",
+		});
+		noPython();
+	});
+
+	test("a rejected answer prints its message to stderr and exits 2", () => {
+		expect(
+			answer('{"accepted":false,"message":"no browser split is open"}'),
+		).toEqual({
+			status: 2,
+			stdout: "",
+			stderr: "yen web: no browser split is open\n",
+		});
+		noPython();
+	});
+
+	test("a rejected answer without a message, or with no accepted field, says it was rejected", () => {
+		for (const reply of ['{"accepted":false}', '{"message":"   "}', "{}"]) {
+			expect([reply, answer(reply)]).toEqual([
+				reply,
+				{ status: 2, stdout: "", stderr: "yen web: command was rejected\n" },
+			]);
+		}
+		noPython();
+	});
+
+	test("malformed JSON exits 3 and says the answer could not be read", () => {
+		const r = answer("not json");
+		expect([r.status, r.stdout]).toEqual([3, ""]);
+		expect(r.stderr).toStartWith("yen web: could not read app response: ");
+		expect(r.stderr).not.toContain("xcode-select");
+		noPython();
+	});
+
+	test("an answer file the CLI cannot open exits 3 and says the answer could not be read", () => {
+		osascript('chmod 000 "$YEN_WEB_RESPONSE_PATH"');
+		const r = answer('{"accepted":true,"message":"ok"}');
+		expect([r.status, r.stdout]).toEqual([3, ""]);
+		expect(r.stderr).toStartWith("yen web: could not read app response: ");
+		expect(r.stderr).not.toContain("xcode-select");
+		noPython();
+	});
+
+	test("an answer that never arrives is reported as not acknowledged", () => {
+		osascript(': > "$YEN_WEB_RESPONSE_PATH"');
+		expect(answer('{"accepted":true,"message":"ok"}')).toEqual({
+			status: 1,
+			stdout: "",
+			stderr: "yen web: YEN.app did not acknowledge the browser command\n",
+		});
+		noPython();
+	});
+});
