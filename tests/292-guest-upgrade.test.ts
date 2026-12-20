@@ -6,7 +6,9 @@ import {
 import type { Sample, TrapAnswer } from "../scripts/rebuild/lib/guest-survival";
 import {
 	browseScript,
+	cliPinsScript,
 	collectUpgradeScript,
+	controlWaitScript,
 	dockReadScript,
 	faultScript,
 	iconScript,
@@ -43,6 +45,8 @@ import {
 } from "../scripts/rebuild/lib/guest-upgrade-judge";
 
 const ALT = "xterm-256color";
+const CORE_IDE = "/Applications/YEN.app/Contents/Resources/commands/core/ide";
+const CLI_LIB = "Contents/Resources/lib/ide/common.sh";
 const F = (sha: string) => `F 0644 10 ${sha}`;
 
 function sample(over: {
@@ -168,10 +172,10 @@ function record(): UpgradeRecord {
 			root_pid: "700",
 			root_bin_dir: CLI_DIR,
 			root_project: "project",
-			cli_path_sha256: "cand",
-			watch_1: "ide detect --cached --format env|yes|0.4",
+			cli_lib_sha256: "cand",
+			watch_1: `ide detect --cached --format env|yes|0.4|${CORE_IDE}`,
 		},
-		cli_pins: { release: "rel", candidate: "cand" },
+		cli_pins: { file: CLI_LIB, release: "rel", candidate: "cand" },
 		sessions: {
 			kept_pid: 700,
 			digest: "d",
@@ -353,11 +357,18 @@ describe("guest upgrade judge", () => {
 	test("the kept shell's call passes only through the candidate's CLI at the bundle path, seen under that shell", () => {
 		expect(judge(KEPT, record()).outcome).toBe("pass");
 		const same = record();
-		same.cli_pins = { release: "cand", candidate: "cand" };
+		same.cli_pins = { file: CLI_LIB, release: "cand", candidate: "cand" };
 		expect(judge(KEPT, same).reason).toContain("not the candidate's");
+		const old = record();
+		(old.kept_cli as Record<string, string>).cli_lib_sha256 = "rel";
+		expect(judge(KEPT, old).reason).toContain("not the candidate's");
+		const elsewhere = record();
+		(elsewhere.kept_cli as Record<string, string>).watch_1 =
+			"ide detect --cached --format env|yes|0.4|other";
+		expect(judge(KEPT, elsewhere).reason).toContain("no detect call");
 		const unseen = record();
 		(unseen.kept_cli as Record<string, string>).watch_1 =
-			"ide detect --cached --format env|no|0.4";
+			`ide detect --cached --format env|no|0.4|${CORE_IDE}`;
 		expect(judge(KEPT, unseen).reason).toContain("no detect call");
 		const gone = record();
 		(gone.kept_cli as Record<string, string>).root_pid = "none";
@@ -540,5 +551,29 @@ describe("guest upgrade media folder times", () => {
 			launches: { "1": 0, "2": 71 },
 		});
 		expect(() => homeMediaOf("dir Movies soon\n")).toThrow("home media line");
+	});
+});
+
+describe("guest upgrade kept-shell watcher and the control clone", () => {
+	test("the watcher also matches the command the wrapper execs, keeps its full bundle path, and pins the detect library", () => {
+		const s = keptCliScript();
+		expect(s).toContain("commands/core/");
+		expect(s).toContain(
+			"/Applications/YEN.app/Contents/Resources/lib/ide/common.sh",
+		);
+		expect(s).toContain("cli_lib_sha256=");
+		expect(cliPinsScript()).toContain("Contents/Resources/lib/ide/common.sh");
+	});
+
+	test("U1b repeats U1, and the control clone runs the same timeline with no YEN", () => {
+		expect(UPGRADE_RUNS["up-u1b"]).toEqual(UPGRADE_RUNS["up-u1"] as never);
+		expect(UPGRADE_RUNS["up-c0"]).toMatchObject({
+			control: true,
+			home: "current",
+		});
+		const w = controlWaitScript("s2", 183);
+		expect(w).toContain("sleep");
+		expect(w).toContain("marker=up-wait-s2");
+		expect(w).not.toMatch(/YEN\.app|open -a/);
 	});
 });
