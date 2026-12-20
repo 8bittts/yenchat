@@ -17,6 +17,10 @@ import {
 	writtenOut,
 } from "../scripts/rebuild/57-host-bundle";
 import {
+	appIntentsFindings,
+	settlementOf,
+} from "../scripts/rebuild/58-host-exit";
+import {
 	catalogFacts,
 	importFacts,
 	jsonFacts,
@@ -61,8 +65,7 @@ const cause = (): ToolchainCause => ({
 	},
 	imports: {
 		[EXE]: {
-			only_host: ["_new"],
-			weak: true,
+			only_host: [{ name: "_new", library: "AppIntents", weak: true }],
 			minos: "27.0",
 			ls_minimum_system_version: "27.0",
 		},
@@ -119,8 +122,8 @@ const refCatalog = () =>
 
 const OTOOL =
 	"Load command 9\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 1\n    minos 27.0\n      sdk 27.3\n";
-const weakLine = (s: string) =>
-	`                 (undefined) weak external ${s} (from AppIntents)`;
+const weakLine = (s: string, from = "AppIntents") =>
+	`                 (undefined) weak external ${s} (from ${from})`;
 
 const facts = (
 	over: {
@@ -143,6 +146,7 @@ const facts = (
 		[EXE]: importFacts(
 			over.nm ?? [weakLine("_new"), "(undefined) external _old (from X)"],
 			over.otool ?? OTOOL,
+			new Set([nameDigest("_new")]),
 		),
 	},
 	reference: {
@@ -319,16 +323,61 @@ describe("App Intents JSON", () => {
 });
 
 describe("imports", () => {
-	test("a listed import that is not weak fails, and a cause that calls it strong fails", () => {
+	const listedAs = (entry: {
+		name: string;
+		library: string;
+		weak: boolean;
+	}) => {
+		const c = cause();
+		c.imports[EXE] = {
+			only_host: [entry],
+			minos: "27.0",
+			ls_minimum_system_version: "27.0",
+		};
+		return c;
+	};
+
+	test("a listed import the executable imports strongly fails", () => {
 		expect(
 			toolchainFindings(
-				input({ facts: facts({ nm: ["(undefined) external _new (from X)"] }) }),
+				input({
+					facts: facts({ nm: ["(undefined) external _new (from AppIntents)"] }),
+				}),
 			),
 		).toEqual([`toolchain:27B52-27C47: ${EXE}: _new is not a weak import`]);
-		const c = cause();
-		(c.imports[EXE] as { weak: boolean }).weak = false;
-		expect(toolchainFindings(input({ cause: c }))).toEqual([
-			`toolchain:27B52-27C47: ${EXE}: a strong new import is not a toolchain difference`,
+	});
+
+	test("a cause that lists a strong import fails", () => {
+		expect(
+			toolchainFindings(
+				input({
+					cause: listedAs({ name: "_new", library: "AppIntents", weak: false }),
+				}),
+			),
+		).toEqual([
+			`toolchain:27B52-27C47: ${EXE}: _new is listed as strong; a strong new import is not a toolchain difference`,
+		]);
+	});
+
+	test("a listed import from another library fails", () => {
+		expect(
+			toolchainFindings(
+				input({ facts: facts({ nm: [weakLine("_new", "PhotosUI")] }) }),
+			),
+		).toEqual([
+			`toolchain:27B52-27C47: ${EXE}: _new is imported from PhotosUI, not AppIntents`,
+		]);
+	});
+
+	test("a listed import the snapshot does not hold as new fails", () => {
+		expect(
+			toolchainFindings(
+				input({
+					cause: listedAs({ name: "_gone", library: "AppIntents", weak: true }),
+				}),
+			),
+		).toEqual([
+			`toolchain:27B52-27C47: ${EXE}: _gone is not a new import of the host`,
 		]);
 	});
 
@@ -352,12 +401,99 @@ describe("imports", () => {
 		]);
 	});
 
-	test("the import facts read weak names from nm -m and minos from LC_BUILD_VERSION", () => {
-		expect(importFacts([weakLine("_b"), weakLine("_a"), "x"], OTOOL)).toEqual({
-			weak_imports: [nameDigest("_a"), nameDigest("_b")].sort(),
+	test("the import facts read each new import's library and weakness from nm -m, and minos from LC_BUILD_VERSION", () => {
+		const nm = [
+			weakLine("_b", "PhotosUI"),
+			weakLine("_a"),
+			"                 (undefined) external _c (from Foundation)",
+			"                 (undefined) weak external _d (from AppKit)",
+			"x",
+		];
+		expect(
+			importFacts(nm, OTOOL, new Set(["_a", "_b", "_c"].map(nameDigest))),
+		).toEqual({
+			new_imports: {
+				[nameDigest("_a")]: { library: "AppIntents", weak: true },
+				[nameDigest("_b")]: { library: "PhotosUI", weak: true },
+				[nameDigest("_c")]: { library: "Foundation", weak: false },
+			},
 			minos: "27.0",
 		});
-		expect(() => importFacts([], "nothing")).toThrow("LC_BUILD_VERSION");
+		expect(() => importFacts([], "nothing", new Set())).toThrow(
+			"LC_BUILD_VERSION",
+		);
+	});
+});
+
+describe("58's App Intents row with a toolchain cause", () => {
+	// The candidate builds with another toolchain than the reference bundle,
+	// so its App Intents files differ in the toolchain's fields; the row
+	// accepts such a path only when the toolchain cause lists it and holds.
+	const results = new Map([
+		[VJ, "difference"],
+		[AD, "difference"],
+		["Contents/Resources/Metadata.appintents/Other.json", "equal"],
+	]);
+	const paths = [...results.keys()];
+	const settled = (over: Partial<ToolchainInput> = {}) => [
+		settlementOf(
+			"toolchain:27B52-27C47",
+			cause(),
+			toolchainFindings(input(over)),
+		),
+	];
+
+	test("the two files with only the listed toolchain fields different pass, and the row names what it rests on", () => {
+		expect(appIntentsFindings(results, paths, settled())).toEqual({
+			findings: [],
+			rests_on: [{ cause: "toolchain:27B52-27C47", paths: [AD, VJ] }],
+		});
+	});
+
+	test("a file with any other field or value different fails", () => {
+		const other = settled({
+			facts: facts({
+				vj: '{"platformFamily":"macOS","toolsVersion":"27C47","version":"4.0"}',
+			}),
+		});
+		const value = settled({
+			facts: facts({
+				vj: '{"platformFamily":"iOS","toolsVersion":"27C47","version":"3.0"}',
+			}),
+		});
+		for (const s of [other, value])
+			expect(appIntentsFindings(results, paths, s).findings).toEqual([
+				`${AD}: the toolchain cause toolchain:27B52-27C47 does not hold (1 finding)`,
+				`${VJ}: the toolchain cause toolchain:27B52-27C47 does not hold (1 finding)`,
+			]);
+	});
+
+	test("a path the cause does not list fails", () => {
+		const extra = new Map([
+			...results,
+			["Contents/Resources/Metadata.appintents/Other.json", "difference"],
+		]);
+		expect(appIntentsFindings(extra, paths, settled()).findings).toEqual([
+			"Contents/Resources/Metadata.appintents/Other.json: neither equal nor equal under a rule",
+		]);
+		expect(appIntentsFindings(results, paths, []).findings).toEqual([
+			`${VJ}: neither equal nor equal under a rule`,
+			`${AD}: neither equal nor equal under a rule`,
+		]);
+	});
+
+	test("the row fails when the cause's toolchain pair is not the recorded one", () => {
+		const s = settled({
+			referenceToolchain: { xcode_build: "27A1", sdk_build: "26A1" },
+		});
+		expect(appIntentsFindings(results, paths, s).findings).toHaveLength(2);
+		expect(appIntentsFindings(results, paths, s).rests_on).toEqual([]);
+	});
+
+	test("no App Intents path is a finding", () => {
+		expect(appIntentsFindings(results, [], settled()).findings).toEqual([
+			"no App Intents path recorded",
+		]);
 	});
 });
 
@@ -475,18 +611,39 @@ describe("the committed toolchain cause", () => {
 		});
 	});
 
-	test("names exactly the 6 weak imports the SDK adds to the app executable", () => {
+	test("names exactly the 6 weak imports the SDK adds to the app executable, with their libraries", () => {
+		const appIntents = (name: string) => ({
+			name,
+			library: "AppIntents",
+			weak: true,
+		});
+		const photosUI = (name: string) => ({
+			name,
+			library: "PhotosUI",
+			weak: true,
+		});
 		expect(c.imports).toEqual({
 			[EXE]: {
 				only_host: [
-					"_$s10AppIntents0A6EntityP20authenticationPolicyAA020IntentAuthenticationE0OvgZTq",
-					"_$s10AppIntents0A6EntityPAAE20authenticationPolicyAA020IntentAuthenticationE0OvgZ",
-					"_$s8PhotosUI30PHPickerViewControllerDelegateP29pickerDidPerformPrimaryActionyySo0cdE0CFTq",
-					"_$s8PhotosUI30PHPickerViewControllerDelegateP31pickerDidPerformSecondaryActionyySo0cdE0CFTq",
-					"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE29pickerDidPerformPrimaryActionyySo0cdE0CF",
-					"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE31pickerDidPerformSecondaryActionyySo0cdE0CF",
+					appIntents(
+						"_$s10AppIntents0A6EntityP20authenticationPolicyAA020IntentAuthenticationE0OvgZTq",
+					),
+					appIntents(
+						"_$s10AppIntents0A6EntityPAAE20authenticationPolicyAA020IntentAuthenticationE0OvgZ",
+					),
+					photosUI(
+						"_$s8PhotosUI30PHPickerViewControllerDelegateP29pickerDidPerformPrimaryActionyySo0cdE0CFTq",
+					),
+					photosUI(
+						"_$s8PhotosUI30PHPickerViewControllerDelegateP31pickerDidPerformSecondaryActionyySo0cdE0CFTq",
+					),
+					photosUI(
+						"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE29pickerDidPerformPrimaryActionyySo0cdE0CF",
+					),
+					photosUI(
+						"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE31pickerDidPerformSecondaryActionyySo0cdE0CF",
+					),
 				],
-				weak: true,
 				minos: "27.0",
 				ls_minimum_system_version: "27.0",
 			},
