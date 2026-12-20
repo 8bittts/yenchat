@@ -37,7 +37,8 @@ export interface UpgradeRecord {
 	icon: ByLabel<Record<string, string>>;
 	live: ByLabel<Record<string, string>>;
 	kept_cli: Record<string, string> | null;
-	cli_pins: { release: string; candidate: string } | null;
+	/** The digest of the detect library (`file`) in each staged bundle. */
+	cli_pins: { file: string; release: string; candidate: string } | null;
 	sessions: {
 		kept_pid: number;
 		digest: string;
@@ -56,6 +57,11 @@ export interface UpgradeRecord {
 	browse: { ran: boolean; at_prompt: boolean } | null;
 	dock: Record<string, string> | null;
 	crash: ByLabel<string[]>;
+	/** Each home media folder's birth and each launch's start, in seconds from the first launch (or the control's start). */
+	home_media?: {
+		dirs: Record<string, number | null>;
+		launches: Record<string, number>;
+	};
 }
 
 export interface Verdict {
@@ -386,6 +392,12 @@ function liveAtLaunch(r: UpgradeRecord): boolean {
 	return !!s && s.prelaunch.daemon.alive && r.live.l1?.socket === "socket";
 }
 
+/** The installed bundle's wrapper and the command it execs, the paths a detect call may run from. */
+export const WATCHED_PATHS = [
+	"/Applications/YEN.app/Contents/Resources/bin/yen",
+	"/Applications/YEN.app/Contents/Resources/commands/core/ide",
+];
+
 function keptCliFailures(r: UpgradeRecord): string[] {
 	const k = r.kept_cli;
 	const s = r.sessions;
@@ -398,14 +410,17 @@ function keptCliFailures(r: UpgradeRecord): string[] {
 		out.push("YEN_BIN_DIR is not the bundle's bin folder");
 	if (
 		!r.cli_pins ||
-		k.cli_path_sha256 !== r.cli_pins.candidate ||
+		k.cli_lib_sha256 !== r.cli_pins.candidate ||
 		r.cli_pins.candidate === r.cli_pins.release
 	)
 		out.push("the CLI at the resolved path is not the candidate's");
 	if (k.root_project !== "project")
 		out.push("YEN_PROJECT_ROOT is not the project folder");
 	const calls = Object.entries(k).filter(
-		([key, v]) => key.startsWith("watch_") && /^ide detect\b.*\|yes\|/.test(v),
+		([key, v]) =>
+			key.startsWith("watch_") &&
+			/^ide detect\b.*\|yes\|[0-9.-]+\|/.test(v) &&
+			WATCHED_PATHS.includes(v.slice(v.lastIndexOf("|") + 1)),
 	);
 	if (calls.length === 0)
 		out.push("no detect call under the kept shell was seen");

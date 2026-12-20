@@ -642,19 +642,22 @@ Each run writes `rebuild/guest/upgrade/<run>.json`, and the offline mode judges 
 | `up-u4` | current | the same with three faults after 1.313 quits: one byte added to `~/.ssh/config`, one preference key deleted, and the recorded session daemon ended |
 | `up-u2a` | older-forms | 1.313 launched twice with a Dock tile read between, then once with `YEN_CONFIG_PATH` |
 | `up-u2b` | older-forms | the same with the candidate in place before the first launch |
+| `up-u1b` | current | `up-u1` again; the offline judge reads this record, and `up-u1` stays as evidence outside the repository |
+| `up-c0` | current | the control clone: no YEN installed or launched, the home read where `up-u1` read it after its first launch |
 
 The transition is a quit the app handles, `ditto` of the staged signed bundle over `/Applications/YEN.app`, and a launch by path.
 The record names it in `transition.method`, so the Sparkle rehearsal can repeat the same rows through the updater with the same runner.
 A row whose contract is the update transport itself, such as `UPG-home.install-location`, stays pending until that rehearsal.
 
 Text reaches the kept 1.313 shell through `zmx send` from the session's own 1.313 copy, so the next prompt is a real prompt of that shell.
-The `chpwd` hook of 1.313's zsh integration starts `yen ide detect` in the background; a process watcher records each call's command, whether it runs under the kept shell, and its time after the `cd`.
-`UPG-kept-shell-cli` passes when the call runs under the kept shell, `$YEN_BIN_DIR` is the bundle's `Resources/bin`, its CLI digest is the candidate's, and the next prompt exports `YEN_PROJECT_ROOT`.
+The `chpwd` hook of 1.313's zsh integration starts `yen ide detect` in the background; `bin/yen` execs `commands/core/ide`, so a process watcher records each call of either path with its full path in the installed bundle, whether it runs under the kept shell, and its time after the `cd`.
+`UPG-kept-shell-cli` passes when the call runs under the kept shell, `$YEN_BIN_DIR` is the bundle's `Resources/bin`, a watched call ran from the installed bundle, the digest of `lib/ide/common.sh` there at the prompt equals the candidate's staged copy and differs from 1.313's (`bin/yen` itself is the same file in both), and the next prompt exports `YEN_PROJECT_ROOT`.
 
 A row is judged only on its own transition: preference and file rows from the 1.313 snapshot to the candidate snapshot, and the downgrade from the candidate snapshot to the 1.313 snapshot after it.
 A preference or Application Support row whose stored value held stays `pending` with the reason `display owed`, and its verdict on the stored state is in `state`.
 `--checklist` writes `rebuild/upgrade/display-checklist.md`, one line per owed setting with its fixture value and where it shows, for one manual pass.
 The session rows judge only a session alive at the candidate launch; with none they stay pending.
+Each record times the home media folders against the launches, and the control clone `up-c0` shows whether macOS makes `~/Movies/TV` without YEN.
 In `up-u4` each fault must fail its own rows for its stated reason and nothing else (`controlResults`).
 
 ### Shipping branch

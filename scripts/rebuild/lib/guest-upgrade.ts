@@ -24,6 +24,8 @@ export const KEPT_CLI_WAIT_SECONDS = 60;
 /** The config file a release launch names in `YEN_CONFIG_PATH`, and the `term` it sets. */
 export const ALT_CONFIG = `${UP_DIR}/alt-config.yen`;
 export const ALT_TERM = "xterm-256color";
+/** The detect library the kept shell's CLI call loads: `bin/yen` is the same file in 1.313 and the candidate, this one is not. */
+export const CLI_LIB = "Contents/Resources/lib/ide/common.sh";
 
 /** How the run moves between builds; the record keeps it in `transition.method` so a Sparkle rehearsal can repeat the rows. */
 export const TRANSITION_METHOD = {
@@ -128,18 +130,19 @@ perl -MTime::HiRes=time -e '
     my %pp; my %args;
     for (qx(/bin/ps -axww -o pid=,ppid=,args=)) { next unless /^\\s*(\\d+)\\s+(\\d+)\\s+(.*)$/; $pp{$1} = $2; $args{$1} = $3; }
     for my $p (keys %args) {
-      next if $seen{$p};
-      next unless $args{$p} =~ m{/Contents/Resources/bin/yen(\\s|$)};
-      $seen{$p} = 1;
+      next unless $args{$p} =~ m{(\\S*/Contents/Resources/(?:bin/yen|commands/core/([a-z-]+)))(?:\\s+(.*))?$};
+      my ($path, $sub, $rest) = ($1, $2, $3 // "");
+      next if $seen{"$p $path"};
+      $seen{"$p $path"} = 1;
       my @chain; my $q = $pp{$p}; for (1 .. 8) { last unless defined $q && $q > 1; push @chain, $q; $q = $pp{$q}; }
-      my ($cmd) = $args{$p} =~ m{/Contents/Resources/bin/yen\\s*(.*)$};
-      printf $o "%.3f|%d|%s|%s\\n", scalar(time), $p, join(",", @chain), $cmd;
+      my $cmd = defined $sub ? "$sub $rest" : $rest; $cmd =~ tr/|/ /; $cmd =~ s/\\s+$//;
+      $path = "other" unless $path =~ m{^/Applications/YEN\\.app/Contents/Resources/(bin/yen|commands/core/[a-z-]+)$};
+      printf $o "%.3f|%d|%s|%s|%s\\n", scalar(time), $p, join(",", @chain), $cmd, $path;
     }
     select(undef, undef, undef, 0.02);
   }' "${U}/watch.txt" ${KEPT_CLI_WAIT_SECONDS} > /dev/null 2>&1 &
 w=$!
 sleep 1
-echo "cli_path_sha256=$(shasum -a 256 /Applications/YEN.app/Contents/Resources/bin/yen | cut -d' ' -f1)"
 date +%s > "${U}/cd-at.txt"
 ${send(`cd ${UP_PROJECT}`)}
 i=0
@@ -164,6 +167,7 @@ while [ $n -lt 3 ]; do
   ${send("")}
   sleep 3; n=$((n+1))
 done
+echo "cli_lib_sha256=$(shasum -a 256 "/Applications/YEN.app/${CLI_LIB}" | cut -d' ' -f1)"
 kill "$w" 2> /dev/null || true
 wait "$w" 2> /dev/null || true
 if [ -s "${U}/root.txt" ]; then
@@ -174,7 +178,7 @@ if [ -s "${U}/root.txt" ]; then
 else echo "root_pid=none"; fi
 echo "root_tries=$n"
 echo "watch_lines=$(wc -l < "${U}/watch.txt" | tr -d ' ')"
-awk -F'|' -v sp="$spid" -v t0="$(cat "${U}/cd-at.txt")" '{ n = split($3, c, ","); under = "no"; for (k = 1; k <= n; k++) if (c[k] == sp) under = "yes"; printf "watch_%d=%s|%s|%.1f\\n", NR, $4, under, $1 - t0 }' "${U}/watch.txt"
+awk -F'|' -v sp="$spid" -v t0="$(cat "${U}/cd-at.txt")" '{ n = split($3, c, ","); under = "no"; for (k = 1; k <= n; k++) if (c[k] == sp) under = "yes"; printf "watch_%d=%s|%s|%.1f|%s\\n", NR, $4, under, $1 - t0, $5 }' "${U}/watch.txt"
 echo "marker=up-kept-cli"
 `;
 }
@@ -411,7 +415,7 @@ echo "marker=up-quit-${label}"
 export function cliPinsScript(): string {
 	return `set -e
 for k in release candidate; do
-  f="${RUN_DIR}/stage/$k/YEN.app/Contents/Resources/bin/yen"
+  f="${RUN_DIR}/stage/$k/YEN.app/${CLI_LIB}"
   if [ -f "$f" ]; then echo "cli_$k=$(shasum -a 256 "$f" | cut -d' ' -f1)"; else echo "cli_$k=none"; fi
 done
 echo "marker=up-cli-pins"
@@ -437,5 +441,29 @@ i=0; while pgrep -x yazi > /dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1));
 echo "yazi_gone=$(pgrep -x yazi > /dev/null && echo no || echo yes)"
 sleep 2
 echo "marker=up-browse"
+`;
+}
+
+/** The control clone's start, written where a first launch would write it; nothing is installed or launched. */
+export function controlStartScript(): string {
+	return `set -e
+mkdir -p "${SV_DIR}"
+date +%s > "${SV_DIR}/t0.txt"
+echo "app_installed=$(test -e /Applications/YEN.app && echo yes || echo no)"
+echo "yen_processes=$(pgrep -x yen | wc -l | tr -d ' ')"
+echo "marker=up-control-start"
+`;
+}
+
+/** The control clone: wait until `offset` seconds after the recorded start. */
+export function controlWaitScript(label: string, offset: number): string {
+	need(LABEL.test(label), "label");
+	need(Number.isInteger(offset) && offset >= 0 && offset <= 900, "offset");
+	return `set -e
+t0=$(cat "${SV_DIR}/t0.txt")
+d=$((t0 + ${offset} - $(date +%s)))
+if [ "$d" -gt 0 ]; then sleep "$d"; fi
+echo "wait_seconds=$d"
+echo "marker=up-wait-${label}"
 `;
 }

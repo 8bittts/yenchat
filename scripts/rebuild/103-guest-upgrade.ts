@@ -90,8 +90,11 @@ import {
 import {
 	ALT_TERM,
 	browseScript,
+	CLI_LIB,
 	cliPinsScript,
 	collectUpgradeScript,
+	controlStartScript,
+	controlWaitScript,
 	dockReadScript,
 	faultScript,
 	iconScript,
@@ -146,17 +149,41 @@ export interface UpgradePlan {
 	downgrade: boolean;
 	configPath: boolean;
 	browse: boolean;
+	/** A control clone: the same home and timeline with no YEN installed or launched. */
+	control?: boolean;
 }
 
+const U1_PLAN: UpgradePlan = {
+	home: "current",
+	sessions: true,
+	start: "release",
+	faults: [],
+	downgrade: true,
+	configPath: false,
+	browse: true,
+};
+
+/** The main sessions run the offline judge reads; up-u1 is kept as evidence outside the repository. */
+export const MAIN_RUN = "up-u1b";
+/** When the control clone reads the home, in seconds after its start: where up-u1 took s1, s2 and s3 after its first launch. */
+export const CONTROL_POINTS: Record<string, number> = {
+	s1: 66,
+	s2: 183,
+	s3: 243,
+};
+
 export const UPGRADE_RUNS: Record<string, UpgradePlan> = {
-	"up-u1": {
+	"up-u1": { ...U1_PLAN },
+	"up-u1b": { ...U1_PLAN },
+	"up-c0": {
 		home: "current",
-		sessions: true,
+		sessions: false,
 		start: "release",
 		faults: [],
-		downgrade: true,
+		downgrade: false,
 		configPath: false,
-		browse: true,
+		browse: false,
+		control: true,
 	},
 	"up-u4": {
 		home: "current",
@@ -605,6 +632,7 @@ function byPrefix(
 
 /** The record's transition: the method in a field of its own, so a Sparkle rehearsal can repeat the rows, and the build of each launch. */
 export function transitionOf(plan: UpgradePlan): UpgradeRecord["transition"] {
+	if (plan.control) return { method: { ...TRANSITION_METHOD }, builds: [] };
 	const builds: string[] = plan.sessions
 		? ["release", "candidate", ...(plan.downgrade ? ["release"] : [])]
 		: [plan.start, plan.start, ...(plan.configPath ? [plan.start] : [])];
@@ -673,6 +701,7 @@ function buildRecord(
 			: null,
 		cli_pins: pinsKv
 			? {
+					file: CLI_LIB,
 					release: pinsKv.get("cli_release") ?? "none",
 					candidate: pinsKv.get("cli_candidate") ?? "none",
 				}
@@ -699,6 +728,20 @@ function buildRecord(
 	};
 }
 
+/** The control clone: the fixture home, nothing installed or launched, and the home read where up-u1 read it. */
+function controlFlow(run: Run): string[] {
+	run.g("up-home", upHomeScript("", false));
+	run.snapshot("s0", false);
+	const start = run.g("up-control-start", controlStartScript());
+	if (start.get("app_installed") !== "no" || start.get("yen_processes") !== "0")
+		throw new Error("the control clone has YEN installed or running");
+	for (const [label, offset] of Object.entries(CONTROL_POINTS)) {
+		run.g(`up-wait-${label}`, controlWaitScript(label, offset), offset + 120);
+		run.snapshot(label, false);
+	}
+	return ["s0", ...Object.keys(CONTROL_POINTS)];
+}
+
 function guestPart(
 	ctx: Context,
 	plan: UpgradePlan,
@@ -712,11 +755,16 @@ function guestPart(
 		run.g("tools", toolsScript());
 		run.g("sv-tools", survivalToolsScript());
 		pushFixture(ctx);
-		const flow = plan.sessions
-			? sessionsFlow(run, ctx, plan, built, pins)
-			: null;
-		const floor = plan.sessions ? null : floorFlow(run, ctx, plan, built, pins);
-		const labels = flow?.labels ?? floor?.labels ?? [];
+		const flow =
+			plan.sessions && !plan.control
+				? sessionsFlow(run, ctx, plan, built, pins)
+				: null;
+		const floor =
+			plan.sessions || plan.control
+				? null
+				: floorFlow(run, ctx, plan, built, pins);
+		const control = plan.control ? controlFlow(run) : null;
+		const labels = flow?.labels ?? floor?.labels ?? control ?? [];
 		const collected = collect(ctx, labels, scratch);
 		return {
 			user: id.get("user") ?? "",
@@ -851,7 +899,7 @@ export function judgeAll(root: string): {
 		coverage: m.coverage,
 	};
 	const verdicts = rows.map((r) =>
-		judgeRow(r, { ...base, main: records["up-u1"] ?? null }, ALT_TERM),
+		judgeRow(r, { ...base, main: records[MAIN_RUN] ?? null }, ALT_TERM),
 	);
 	const controls = records["up-u4"]
 		? rows.map((r) =>
@@ -879,6 +927,17 @@ function report(root: string, writeList: boolean): void {
 		);
 	for (const v of verdicts.filter((x) => x.outcome === "fail"))
 		console.log(`FAIL|${v.id}|${v.reason}`);
+	for (const r of Object.values(readUpgradeRecords(root)))
+		if (r.home_media)
+			console.log(
+				`HOME-MEDIA|${r.run}|${Object.entries(r.home_media.dirs)
+					.map(([d, s]) => `${d}=${s ?? "absent"}`)
+					.join(" ")}|launches=${
+					Object.entries(r.home_media.launches)
+						.map(([n, s]) => `${n}@${s}`)
+						.join(",") || "none"
+				}`,
+			);
 	if (controls)
 		for (const c of controlResults(controls))
 			console.log(
