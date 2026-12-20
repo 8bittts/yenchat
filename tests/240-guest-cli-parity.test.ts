@@ -1011,10 +1011,11 @@ describe("the candidate stores the official icon's Dock tile record and 1.313 st
 	});
 });
 
-describe("1.313's command home kept the crash reporter's session file in the run that put the candidate first", () => {
+describe("either app's command home can keep the crash reporter's session file beside its run's lock", () => {
 	const SENTRY = CLI_CAUSES.filter((c) => c.id === "crash-reporter-run-left");
 	const LOCK = ".cache/yen/sentry/<uuid>.run.lock";
 	const SESSION = ".cache/yen/sentry/<uuid>.run/session.json";
+	const OTHER = ".cache/yen/sentry/<uuid>.run/other.json";
 	const homes = (first: App, files: Record<App, string[]>): CliRecord => {
 		const r = record(first);
 		r.home_files = files;
@@ -1025,45 +1026,52 @@ describe("1.313's command home kept the crash reporter's session file in the run
 	const lock = [LOCK];
 	const kept = [LOCK, SESSION];
 	const UNNAMED = "home-files/paths: a difference with no named cause";
+	const plain = { release: lock, candidate: lock };
 
-	test("on 1.313 in the reverse run", () => {
-		expect(
-			judge(
-				homes("release", { release: lock, candidate: lock }),
-				homes("candidate", { release: kept, candidate: lock }),
-			),
-		).toEqual([]);
-	});
-	test("on the candidate it is a finding", () => {
-		expect(
-			judge(
-				homes("release", { release: lock, candidate: lock }),
-				homes("candidate", { release: lock, candidate: kept }),
-			),
-		).toEqual([
-			`${CLI_REVERSE}: ${UNNAMED}`,
-			"cause crash-reporter-run-left explains no difference",
-		]);
-	});
-	test("not in the run that put 1.313 first", () => {
-		expect(
-			judge(
-				homes("release", { release: kept, candidate: lock }),
-				homes("candidate", { release: kept, candidate: lock }),
-			),
-		).toEqual([`${CLI_RECORD}: ${UNNAMED}`]);
-	});
-	test("not without its run's lock, and no other file of the run", () => {
-		for (const release of [
-			[SESSION],
-			[LOCK, ".cache/yen/sentry/<uuid>.run/other.json"],
-		])
+	// The file stays in about 4 of 10 command homes, in either app and either order.
+	const pairs: [string, Record<App, string[]>, Record<App, string[]>][] = [
+		["on 1.313 in the reverse run", plain, { release: kept, candidate: lock }],
+		[
+			"on the candidate in the reverse run",
+			plain,
+			{ release: lock, candidate: kept },
+		],
+		[
+			"on 1.313 in the run that put 1.313 first",
+			{ release: kept, candidate: lock },
+			plain,
+		],
+		[
+			"on the candidate in the run that put 1.313 first",
+			{ release: lock, candidate: kept },
+			plain,
+		],
+		[
+			"on one app in each run",
+			{ release: lock, candidate: kept },
+			{ release: kept, candidate: lock },
+		],
+		["in both homes of a run", { release: kept, candidate: kept }, plain],
+		["in no home of either run", plain, plain],
+	];
+	for (const [name, parity, reverse] of pairs)
+		test(name, () => {
 			expect(
-				judge(
-					homes("release", { release: lock, candidate: lock }),
-					homes("candidate", { release, candidate: lock }),
-				),
-			).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+				judge(homes("release", parity), homes("candidate", reverse)),
+			).toEqual([]);
+		});
+
+	test("not without its run's lock, and no other file of the run, on either app", () => {
+		for (const app of APPS)
+			for (const files of [[SESSION], [LOCK, OTHER]]) {
+				const reverse = { ...plain, [app]: files };
+				expect(
+					judge(homes("release", plain), homes("candidate", reverse)),
+				).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+				expect(
+					judge(homes("release", reverse), homes("candidate", plain)),
+				).toContain(`${CLI_RECORD}: ${UNNAMED}`);
+			}
 		// The session file alone, where no command home kept a lock.
 		expect(
 			judge(
@@ -1071,6 +1079,19 @@ describe("1.313's command home kept the crash reporter's session file in the run
 				homes("candidate", { release: [SESSION], candidate: [] }),
 			),
 		).toContain(`${CLI_REVERSE}: ${UNNAMED}`);
+	});
+
+	test("every other cause still reports when it explains no difference", () => {
+		const found = findings(
+			homes("release", plain),
+			CLI_CAUSES,
+			[],
+			homes("candidate", plain),
+		);
+		for (const c of CLI_CAUSES)
+			if (c.id === "crash-reporter-run-left")
+				expect(found).not.toContain(`cause ${c.id} explains no difference`);
+			else expect(found).toContain(`cause ${c.id} explains no difference`);
 	});
 });
 
