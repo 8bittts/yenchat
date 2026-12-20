@@ -407,6 +407,30 @@ const exit = (label: string, code: number) => ({
 	expect: String(code),
 });
 
+/** The wrapper groups of ruling Q2: each name passes itself to the CLI, which routes the aliases to the primary command and its bundled binary. */
+export const WRAPPER_GROUPS = {
+	btop: { names: ["btop", "monitor", "resources"], bin: "btop" },
+	fastfetch: { names: ["fastfetch", "fetch", "fast"], bin: "fastfetch" },
+	yengit: { names: ["yengit", "lazygit", "gitlazy", "gityen"], bin: "lazygit" },
+} as const;
+export type WrapperGroup = keyof typeof WRAPPER_GROUPS;
+
+/** The calls of one group from the in-app integration and the `yen init` wrappers in both shells, and the refusals with neither folder set. */
+const groupCalls = (g: WrapperGroup) => [
+	yes(`zsh-integration-${g}.calls`),
+	yes(`bash-integration-${g}.calls`),
+	yes(`zsh-init-${g}.calls`),
+	yes(`bash-init-${g}.calls`),
+	{
+		label: `zsh-unset-${g}.refused`,
+		expect: String(WRAPPER_GROUPS[g].names.length),
+	},
+	{
+		label: `bash-unset-${g}.refused`,
+		expect: String(WRAPPER_GROUPS[g].names.length),
+	},
+];
+
 /**
  * The checks of the CLI contract script that each fact reads, one fact per
  * ECA row, with the value each must give. The texts and exit codes come from
@@ -447,6 +471,35 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		yes("zsh-unset.text"),
 		exit("bash-unset", 127),
 		yes("bash-unset.text"),
+	],
+	"wrapper-btop": [
+		...groupCalls("btop"),
+		exit("monitor", 0),
+		yes("monitor.bundled"),
+		exit("resources", 0),
+		yes("resources.bundled"),
+	],
+	"wrapper-fastfetch": [
+		...groupCalls("fastfetch"),
+		exit("fetch", 0),
+		yes("fetch.bundled"),
+		exit("fast", 0),
+		yes("fast.bundled"),
+	],
+	"wrapper-yengit": [
+		...groupCalls("yengit"),
+		exit("lazygit-route", 0),
+		yes("lazygit-route.bundled"),
+		exit("gitlazy-route", 0),
+		yes("gitlazy-route.bundled"),
+		exit("gityen-route", 0),
+		yes("gityen-route.bundled"),
+	],
+	"init-wrapper-set": [
+		yes("set.zsh-integration"),
+		yes("set.bash-integration"),
+		yes("set.zsh-init"),
+		yes("set.bash-init"),
 	],
 	"btop-fastfetch-run": [
 		exit("fastfetch", 0),
@@ -868,7 +921,8 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// Fixed before the first run: `init bash` is asked where `init zsh` is,
 	// and the other way round, `init zsh` for fish and `init bash` for tcsh;
 	// the shells source neither the integration nor the `yen init` output, so
-	// the fake on PATH answers; `YEN_LIB` names a copy of the CLI whose `bin`
+	// the fake on PATH answers; the wrapper sets are compared with each other's
+	// list, and the yengit aliases ask `yen help`; `YEN_LIB` names a copy of the CLI whose `bin`
 	// holds stand-ins; the macOS stand-in prints 27.0; `yen bios` gets a logo
 	// source of the user's, then `--pipe` alone, and the passthrough cases a
 	// flag that is not a logo source; the bundled lazygit stays for the refused

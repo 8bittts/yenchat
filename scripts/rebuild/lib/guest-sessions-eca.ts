@@ -1,6 +1,6 @@
 // The judge table of the shell and CLI (ECA) rows that the CLI contract run
 // observes (`_docs/16-rebuild.md` → Session contracts and faults in the
-// guest): each of the 18 rows takes its outcome from its own fact of
+// guest): each row takes its outcome from its own fact of
 // `se-cli-contracts`, with the control `se-cli-contracts-control`. The same
 // writer as the ESS rows (`99-guest-sessions.ts`) changes only these rows'
 // status, evidence, candidate evidence and notes; a failing fact keeps a row
@@ -26,6 +26,8 @@ const CONTROL = "se-cli-contracts-control";
 export const ECA_REMARKS: Record<string, string> = {
 	"ECA-init-fish":
 		"Code supports fish; 12-commands → Terminal Commands and Shell Integration say init prints for zsh or bash only.",
+	"ECA-init-wrapper-set":
+		"The in-app integration also defines yenide, yenwhy and `??`, which the doc list omits.",
 	"ECA-suggest-hidden-builtin":
 		"Hidden builtin: no owner doc names it; 12-commands → Adding New Commands names suggest_command() only. The command matches a part of a name and not a misspelling: `sesions` prints nothing in both builds.",
 	"ECA-suggest-list-baseline":

@@ -7,7 +7,11 @@
 
 import { APP_PATH } from "./guest-run";
 import { IN_PLACE_UNLAUNCHED, SE_DIR } from "./guest-sessions";
-import { CLI_WRAPPERS } from "./guest-sessions-plan";
+import {
+	CLI_WRAPPERS,
+	WRAPPER_GROUPS,
+	type WrapperGroup,
+} from "./guest-sessions-plan";
 
 /** The texts the checks look for, from the ECA rows and the reference tests they cite. */
 export const CLI_TEXT = {
@@ -15,6 +19,7 @@ export const CLI_TEXT = {
 	fishLine: `fish_add_path ${APP_PATH}/Contents/Resources/bin`,
 	tcsh: "Unknown shell: tcsh\nSupported: zsh, bash, fish\n",
 	notFound: "browse: YEN CLI not found",
+	notFoundTail: "YEN CLI not found (YEN_BIN_DIR/YEN_RESOURCES_DIR unavailable)",
 	floor: "YEN requires macOS 27.0 or later.\n",
 	unknown: [
 		"Unknown command: frobnicate",
@@ -88,7 +93,8 @@ printf '%s\\n' "$l" >> "\${YEN_STUB_LOG:-/dev/null}"`,
 	"YEN_CLI_STUB",
 )}for n in browse files fm; do printf '#!/bin/sh\\necho FAKE\\n' > "$F/$n"; done
 for n in fastfetch btop; do printf '#!/bin/sh\\ntouch "%s/path-copy-ran"\\necho FAKE\\n' "$W" > "$F/$n"; done
-chmod 755 "$S/yen" "$F/browse" "$F/files" "$F/fm" "$F/fastfetch" "$F/btop"
+for n in monitor resources fetch fast yengit lazygit gitlazy gityen; do printf '#!/bin/sh\\necho FAKE\\n' > "$F/$n"; done
+chmod 755 "$S/yen" "$F"/*
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
@@ -142,14 +148,34 @@ ${heredoc('"$W/e-tcsh"', CLI_TEXT.tcsh.replace(/\n$/, ""), "YEN_CLI_TCSH")}${ok(
 `;
 }
 
-/** One wrapper case: a shell file that sources `source` (none in the control) and calls the three names. Only the wrappers' calls are compared: the bash integration also asks `yen ide detect` for its automatic context. */
+/** The names a wrapper case calls, the file of the calls it expects, and the suffix of its labels. */
+interface Calls {
+	names: readonly string[];
+	expected: string;
+	suffix: string;
+}
+const BROWSE: Calls = {
+	names: ["browse", "files", "fm"],
+	expected: '"$W/e-calls"',
+	suffix: "",
+};
+const groupCalls = (g: WrapperGroup): Calls => ({
+	names: WRAPPER_GROUPS[g].names,
+	expected: `"$W/e-calls-${g}"`,
+	suffix: `-${g}`,
+});
+
+/** One wrapper case: a shell file that sources `source` (none in the control) and calls each name with `a 'b c'`. Only the wrappers' calls are compared: the bash integration also asks `yen ide detect` for its automatic context. A group case also needs no FAKE in its output. */
 function wrapperCase(
-	name: string,
+	base: string,
 	shell: "zsh" | "bash",
 	source: string,
 	control: boolean,
 	afterSource = "",
+	calls: Calls = BROWSE,
 ): string {
+	const name = `${base}${calls.suffix}`;
+	const noFake = calls === BROWSE ? "" : ` && ! grep -q FAKE "$O/${name}.out"`;
 	const file = `"$W/w-${name}.sh"`;
 	const run =
 		shell === "zsh"
@@ -158,13 +184,66 @@ function wrapperCase(
 	return `cat > ${file} <<EOF_W
 YEN_BIN_DIR='$S'
 export YEN_STUB_LOG='$O/${name}.log'
-${control ? "" : `. '${source}'\n${afterSource}`}browse a 'b c'
-files a 'b c'
-fm a 'b c'
+${control ? "" : `. '${source}'\n${afterSource}`}${calls.names.map((n) => `${n} a 'b c'`).join("\n")}
 EOF_W
 env -i HOME="$H" PATH="$F:/usr/bin:/bin" ${run} < /dev/null > "$O/${name}.out" 2>&1 || true
-${ok(`${name}.calls`, `grep "^browse|" "$O/${name}.log" 2> /dev/null | cmp -s "$W/e-calls" -`)}
+${ok(`${name}.calls`, `grep -E "^(${calls.names.join("|")})\\|" "$O/${name}.log" 2> /dev/null | cmp -s ${calls.expected} -${noFake}`)}
 `;
+}
+
+/** A group with neither folder set: each in-app wrapper must print its own refusal and return 127; the count says how many did. */
+function unsetGroup(
+	shell: "zsh" | "bash",
+	source: string,
+	control: boolean,
+	g: WrapperGroup,
+): string {
+	const name = `${shell}-unset-${g}`;
+	const file = `"$W/w-${name}.sh"`;
+	const names = WRAPPER_GROUPS[g].names;
+	const run =
+		shell === "zsh"
+			? `/bin/zsh -f ${file}`
+			: `/bin/bash --noprofile --norc -ic ". '$W/w-${name}.sh'"`;
+	return `cat > ${file} <<EOF_W
+unset YEN_BIN_DIR YEN_RESOURCES_DIR
+${control ? "" : `. '${source}'\n`}${names.map((n) => `${n} x; echo "rc_${n}=\\$?"`).join("\n")}
+EOF_W
+env -i HOME="$H" PATH="$F:/usr/bin:/bin" ${run} < /dev/null > "$O/${name}.out" 2>&1 || true
+n=0
+for w in ${names.join(" ")}; do if grep -qxF "$w: ${CLI_TEXT.notFoundTail}" "$O/${name}.out" && grep -qx "rc_$w=127" "$O/${name}.out"; then n=$((n+1)); fi; done
+echo "c_${name}.refused=$n"
+`;
+}
+
+/** Reads a shell file and prints each single-line app wrapper as `<name> <what it passes>` and each retirement stub as `<name> retired`, sorted. */
+const SET_PL = String.raw`use strict; use warnings;
+my %out;
+while (<>) {
+  chomp;
+  if (/^(?:function )?([a-z]+)(?:\(\))? \{ _yen_run_app_command (.+?) "\$@"; \}$/) { $out{$1} = $2; next }
+  if (/^([a-z]+)\(\) \{ yen (.+?) "\$@"; \}$/) { $out{$1} = $2; next }
+  if (/^(?:function )?([a-z]+)(?:\(\))? \{ (?:_yen_retired_companion_command ([a-z]+);|echo "([a-z]+): retired YEN companion command; [^"]*" >&2; return 127;) \}$/) { $out{$1} = 'retired' if ($2 // $3) eq $1; next }
+}
+print "$_ $out{$_}\n" for sort keys %out;`;
+
+/** What each wrapper passes: files and fm pass browse, yenide and yenwhy pass ide, the others their own name. */
+const PASSES: Record<string, string> = {
+	files: "browse",
+	fm: "browse",
+	yenide: "ide",
+	yenwhy: "ide explain --last",
+};
+const RETIRED = ["chat", "mail", "email", "calendar"];
+/** The wrapper set of the in-app integration (`inApp`) or of `yen init`, in the checker's order. */
+export function wrapperSet(inApp: boolean): string {
+	const names = [...CLI_WRAPPERS, ...(inApp ? ["yenide", "yenwhy"] : [])];
+	return [
+		...names.map((n) => `${n} ${PASSES[n] ?? n}`),
+		...RETIRED.map((n) => `${n} retired`),
+	]
+		.sort()
+		.join("\n");
 }
 
 /** The integration with neither folder set: the wrapper must refuse with 127. */
@@ -195,7 +274,24 @@ function wrapperChecks(control: boolean): string {
 	const bash = "$R/yen/shell-integration/bash/yen.bash";
 	const stubFirst = `PATH='$S':\\$PATH\n`;
 	return `${heredoc('"$W/e-calls"', ["browse|a|b c|", "browse|a|b c|", "browse|a|b c|"].join("\n"), "YEN_CLI_CALLS")}${wrapperCase("zsh-integration", "zsh", zsh, control)}${wrapperCase("bash-integration", "bash", bash, control)}${wrapperCase("zsh-init", "zsh", "$O/init-zsh-ref.out", control, stubFirst)}${wrapperCase("bash-init", "bash", "$O/init-bash-ref.out", control, stubFirst)}${ok("fake.never", `! cat "$O/zsh-integration.out" "$O/bash-integration.out" "$O/zsh-init.out" "$O/bash-init.out" | grep -q FAKE`)}
-${unsetCase("zsh-unset", "zsh", zsh, control)}${unsetCase("bash-unset", "bash", bash, control)}`;
+${unsetCase("zsh-unset", "zsh", zsh, control)}${unsetCase("bash-unset", "bash", bash, control)}${(
+	Object.keys(WRAPPER_GROUPS) as WrapperGroup[]
+)
+	.map(
+		(g) =>
+			`${heredoc(
+				`"$W/e-calls-${g}"`,
+				WRAPPER_GROUPS[g].names.map((n) => `${n}|a|b c|`).join("\n"),
+				"YEN_CLI_CALLS",
+			)}${wrapperCase("zsh-integration", "zsh", zsh, control, "", groupCalls(g))}${wrapperCase("bash-integration", "bash", bash, control, "", groupCalls(g))}${wrapperCase("zsh-init", "zsh", "$O/init-zsh-ref.out", control, stubFirst, groupCalls(g))}${wrapperCase("bash-init", "bash", "$O/init-bash-ref.out", control, stubFirst, groupCalls(g))}${unsetGroup("zsh", zsh, control, g)}${unsetGroup("bash", bash, control, g)}`,
+	)
+	.join(
+		"",
+	)}${heredoc('"$W/set.pl"', SET_PL, "YEN_CLI_SET")}${heredoc('"$W/e-set-app"', wrapperSet(!control), "YEN_CLI_SET_APP")}${heredoc('"$W/e-set-init"', wrapperSet(control), "YEN_CLI_SET_INIT")}${ok("set.zsh-integration", `perl "$W/set.pl" "${zsh}" | cmp -s "$W/e-set-app" -`)}
+${ok("set.bash-integration", `perl "$W/set.pl" "${bash}" | cmp -s "$W/e-set-app" -`)}
+${ok("set.zsh-init", `perl "$W/set.pl" "$O/init-zsh-ref.out" | cmp -s "$W/e-set-init" -`)}
+${ok("set.bash-init", `perl "$W/set.pl" "$O/init-bash-ref.out" | cmp -s "$W/e-set-init" -`)}
+`;
 }
 
 function toolChecks(control: boolean): string {
@@ -206,12 +302,13 @@ for t in fastfetch btop; do printf '#!/bin/sh\\necho stand-in\\n' > "$C/bin/$t";
 CL="$C/lib"
 `
 			: ""
-	}for t in fastfetch btop; do
+	}for t in fastfetch btop monitor resources fetch fast; do
+  case "$t" in monitor|resources) b=btop ;; fetch|fast) b=fastfetch ;; *) b="$t" ;; esac
   rc=0
   env -i HOME="$H" PATH="$P" NODE_ENV=test SHELLOPTS=xtrace \${CL:+YEN_LIB=$CL} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$t" --version < /dev/null > "$O/$t.out" 2> "$O/$t.trace" || rc=$?
   echo "c_$t.exit=$rc"
   ran=$(awk '$1 ~ /^[+]+$/ && $2 == "exec" { p = $3 } END { print p }' "$O/$t.trace")
-  if [ "$ran" = "$B/$t" ]; then echo "c_$t.bundled=yes"; else echo "c_$t.bundled=no"; fi
+  if [ "$ran" = "$B/$b" ]; then echo "c_$t.bundled=yes"; else echo "c_$t.bundled=no"; fi
 done
 CL=""
 ${ok("path-copy.never", `[ ! -e "$W/path-copy-ran" ]`)}
@@ -331,6 +428,13 @@ cli yengit /dev/null yengit --version
 echo "c_yengit.exit=$(rc yengit)"
 ${ok("yengit.bundled", `tail -1 "$K/bin/lazygit.log" 2> /dev/null | grep -q -- '--version|$'`)}
 ${ok("yengit.path-unused", `[ ! -e "$W/path-lazygit.log" ]`)}
+for t in lazygit gitlazy gityen; do
+  n0=$(wc -l < "$K/bin/lazygit.log" 2> /dev/null || echo 0)
+  cli "$t-route" /dev/null ${control ? "help" : '"$t"'} --version
+  n1=$(wc -l < "$K/bin/lazygit.log" 2> /dev/null || echo 0)
+  echo "c_$t-route.exit=$(rc "$t-route")"
+  if [ "$n1" -eq $((n0 + 1)) ] && tail -1 "$K/bin/lazygit.log" | grep -q -- '--version|$'; then echo "c_$t-route.bundled=yes"; else echo "c_$t-route.bundled=no"; fi
+done
 ${control ? "" : 'mv "$K/bin/lazygit" "$K/lazygit.off"\n'}cli yengit-refused /dev/null yengit --version
 echo "c_yengit-refused.exit=$(rc yengit-refused)"
 ${ok("yengit-refused.text", `has yengit-refused '${CLI_TEXT.lazygitMissing}' && [ ! -e "$W/path-lazygit.log" ]`)}

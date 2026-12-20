@@ -1956,6 +1956,7 @@
 					"help-per-command",
 					"init-bash",
 					"init-fish",
+					"init-wrapper-set",
 					"init-zsh",
 					"intentional-end",
 					"interrupted",
@@ -2000,6 +2001,9 @@
 					"working-directory",
 					"wrapped-rows",
 					"wrapper-browse",
+					"wrapper-btop",
+					"wrapper-fastfetch",
+					"wrapper-yengit",
 					"xtversion",
 					"yengit-launch"
 				],
