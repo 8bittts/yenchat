@@ -56,6 +56,7 @@ import {
 	structureFindings,
 	structurePaths,
 	themeFindings,
+	toolchainWrittenOut,
 	writtenOut,
 } from "../scripts/rebuild/57-host-bundle";
 import {
@@ -127,7 +128,7 @@ describe("committed host bundle comparison", () => {
 		expect(forMacho.map((r) => r.key.replace(/^content:/, ""))).toEqual(
 			structurePaths(snap.host, snap.reference),
 		);
-		expect(structureFindings(snap, recorded)).toEqual([]);
+		expect(structureFindings(snap, recorded, recorded)).toEqual([]);
 		// The record gives the size of each difference, and no library differs.
 		const sizes = JSON.parse(read(RECORD_FILE)).structure_differences as Record<
 			string,
@@ -158,7 +159,7 @@ describe("committed host bundle comparison", () => {
 		const outcomes = new Map(
 			compareBundles(snap.host, snap.reference).map((o) => [o.path, o]),
 		);
-		const keys = new Set(recorded.map((r) => r.key));
+		const keys = new Set(toolchainWrittenOut(recorded).map((r) => r.key));
 		expect(bnd.length).toBe(484);
 		for (const r of bnd) {
 			expect(`${r.path} ${hostMechanism(r.producer) !== null}`).toBe(
