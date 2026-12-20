@@ -16,7 +16,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 yen="$repo/yen-cli/bin/yen"
 zmx="$repo/yen-terminal/customizations/vendor/zmx/zmx"
-probe="$repo/scripts/manual/35-remote-attach-probe.py"
+probe="$repo/scripts/manual/35-remote-attach-probe.pl"
 old_cli=""
 [[ "${1:-}" == --old-cli && -n "${2:-}" ]] && old_cli="$2"
 [[ -x "$zmx" ]] || { echo "FAIL: vendored zmx missing at $zmx" >&2; exit 1; }
@@ -154,7 +154,7 @@ check "session listed as detached" detached "$(awk -F'\t' -v id="$session" '$1 =
 
 for cut in kill stall; do
     YEN_SSH_BIN="$base/bin-ok" YEN_REMOTE_APP="$home/Applications/YEN.app" \
-        python3 -I "$probe" "$yen" "$session" "$sshd_pid" "$cut" "$base/probe.log"
+        /usr/bin/perl "$probe" "$yen" "$session" "$sshd_pid" "$cut" "$base/probe.log"
     check "reattach after the link is cut ($cut)" 0 "$?"
 done
 cat "$base/probe.log"

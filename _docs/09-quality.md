@@ -161,7 +161,8 @@ It needs no Tailscale, no `sudo` and no change to `~/.ssh` or the system sshd.
   Four more configs carry settings a user may have: `RemoteCommand`, `RequestTTY force`, a `LocalForward` that cannot bind with `ExitOnForwardFailure yes`, and a `ProxyJump` through the same sshd.
   Two controls prove the last two matter: plain ssh fails with that forward, and a jump host that refuses the key breaks the listing.
 - The session is created with the vendored zmx under `/tmp/yrl.*`, so socket paths stay under 103 bytes, and every `ZMX_*` variable is dropped first.
-- `35-remote-attach-probe.py` attaches in a pty, then cuts the link twice: it kills the sshd connection child, and it stops the grandchild that carries the traffic so only the 30-second keepalive notices.
+- `35-remote-attach-probe.pl` attaches in a pty from `/usr/bin/script`, then cuts the link twice: it kills the sshd connection child, and it stops the grandchild that carries the traffic so only the 30-second keepalive notices.
+  It needs only the system perl, so the loopback peer runs on a Mac without the Command Line Tools and without python3.
   Each pass requires the ticks the session prints to keep counting after the reattach.
 - The script kills only the sshd it started and the session it created, and removes its directory on exit.
 
