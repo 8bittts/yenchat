@@ -6,9 +6,13 @@
 // tree that holds them.
 
 import { type Row, sha256 } from "../../lib/rebuild-data";
+import { type DeclaredMacho, installName } from "./build-audit";
+import { prebuiltPath } from "./build-maps";
 import { ENGINE_LIBRARY } from "./candidate-root";
 import type { CodeDifference } from "./engine-code";
 import type { HostInputs } from "./host-inputs";
+import type { Toolchain } from "./toolchain-cause";
+import { type ToolchainUuids, toolchainUuidMap } from "./toolchain-uuids";
 import type { EngineDecl } from "./tracked-host";
 
 export const CLM_ROWS = "rebuild/rows/candidate-link-map.jsonl";
@@ -55,10 +59,61 @@ export interface MapCause {
 const same = (a: unknown, b: unknown) =>
 	JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/**
+ * How the maps are compared. Across two toolchains (`versionFree`) a linked
+ * library counts by its install name and weak flag, as the 87 audit compares
+ * it (`installName`), because each SDK stamps its own current versions; on
+ * one toolchain pair the versions must match too.
+ */
+export interface MapCompare {
+	versionFree: boolean;
+}
+
+const linkedNames = (v: unknown) =>
+	[...new Set(((v as string[] | undefined) ?? []).map(installName))].sort();
+
+function sameField(
+	field: string,
+	a: unknown,
+	b: unknown,
+	how: MapCompare,
+): boolean {
+	if (field === "linked" && how.versionFree)
+		return same(linkedNames(a), linkedNames(b));
+	return same(a, b);
+}
+
+/** Each library present in both entries whose current version moved, by install name. */
+export function movedVersions(
+	candidate: unknown,
+	reference: unknown,
+): { library: string; candidate: string; reference: string }[] {
+	const version = (e: string) =>
+		/ (\d+(?:\.\d+)*)(?:, weak)?$/.exec(e)?.[1] ?? "";
+	const byName = (v: unknown) =>
+		new Map(
+			((v as string[] | undefined) ?? []).map((e) => [
+				installName(e),
+				version(e),
+			]),
+		);
+	const c = byName(candidate);
+	const r = byName(reference);
+	return [...c]
+		.filter(([name, v]) => r.has(name) && r.get(name) !== v)
+		.map(([library, v]) => ({
+			library,
+			candidate: v,
+			reference: r.get(library) as string,
+		}))
+		.sort((a, b) => a.library.localeCompare(b.library));
+}
+
 /** The differences between two maps, entry by entry. */
 export function mapDifferences(
 	candidate: Row[],
 	reference: Row[],
+	how: MapCompare = { versionFree: false },
 ): MapDifference[] {
 	const ref = new Map(reference.map((r) => [keyOf(r), r]));
 	const cand = new Map(candidate.map((r) => [keyOf(r), r]));
@@ -71,7 +126,8 @@ export function mapDifferences(
 			continue;
 		}
 		for (const field of COMPARED[String(row.kind)] ?? [])
-			if (!same(row[field], other[field])) out.push({ ...base, field });
+			if (!sameField(field, row[field], other[field], how))
+				out.push({ ...base, field });
 	}
 	for (const [key, row] of ref)
 		if (!cand.has(key))
@@ -141,6 +197,37 @@ function matches(c: MapCause, d: MapDifference): boolean {
 	);
 }
 
+/**
+ * The reference map with the 87 toolchain cause of the thumbnail tools'
+ * UUIDs applied (`lib/toolchain-uuids.ts`): each path the cause names takes
+ * the recorded candidate UUIDs while the cause holds for it; otherwise it
+ * keeps its UUIDs and the cause is a finding. No second list is kept here.
+ */
+export function toolchainUuidRows(
+	reference: Row[],
+	record: ToolchainUuids | null,
+	toolchains: { reference: Toolchain; host: Toolchain },
+): { rows: Row[]; findings: string[] } {
+	const rows = reference.map((r) => ({ ...r }));
+	const declared: DeclaredMacho[] = rows
+		.filter((r) => r.kind === "macho")
+		.map((r) => ({
+			path: String(r.subject),
+			linked: (r.linked as string[]) ?? [],
+			uuids: (r.uuids as DeclaredMacho["uuids"]) ?? [],
+			uuid_must_match: prebuiltPath(String(r.subject)),
+		}));
+	const map = toolchainUuidMap(declared, record, toolchains);
+	for (const d of map.declared) {
+		const row = rows.find((r) => r.kind === "macho" && r.subject === d.path);
+		if (row) row.uuids = d.uuids;
+	}
+	return {
+		rows,
+		findings: map.findings.map((f) => `${f.where}: ${f.detail}`),
+	};
+}
+
 /** A difference with no cause, a cause with no text, and a cause that matches nothing each fail. */
 export function causeFindings(
 	differences: MapDifference[],
@@ -166,8 +253,9 @@ export function clmRows(
 	candidate: Row[],
 	reference: Row[],
 	causes: MapCause[],
+	how: MapCompare = { versionFree: false },
 ): Row[] {
-	const diffs = mapDifferences(candidate, reference);
+	const diffs = mapDifferences(candidate, reference, how);
 	const ref = new Map(reference.map((r) => [keyOf(r), r]));
 	const causeOf = (group: string, subject: string) =>
 		causes
@@ -184,8 +272,14 @@ export function clmRows(
 			.filter((d) => d.group === group && d.subject === subject)
 			.map((d) => d.field);
 		const { id: _id, owner: _owner, evidence: _evidence, ...rest } = r;
+		const other = side === "candidate" ? ref.get(keyOf(r)) : undefined;
+		const moved =
+			how.versionFree && r.kind === "macho" && other
+				? movedVersions(r.linked, other.linked)
+				: [];
 		return {
 			...rest,
+			...(moved.length > 0 && { linked_versions_moved: moved }),
 			causes: causeOf(group, subject),
 			differs,
 			evidence: "executed",
@@ -220,6 +314,8 @@ export interface CandidateRecord {
 	};
 	unregistered: string;
 	isolation_failures: string[];
+	/** The toolchain the root built with (`toolchainFacts`). */
+	toolchain?: Toolchain;
 }
 
 export interface CandidateControls {
@@ -264,7 +360,10 @@ function commitFindings(r: CandidateRecord): string[] {
  * byte comparison (`code`) is judged by it, and one without it says nothing
  * about the code bytes.
  */
-export function codeFindings(code: CodeDifference): string[] {
+export function codeFindings(
+	code: CodeDifference,
+	covered: Covered = null,
+): string[] {
 	if (!(code.bytes > 0 && code.members > 0))
 		return ["the receipt compared no code of the rebuilt engine library"];
 	return [
@@ -273,14 +372,27 @@ export function codeFindings(code: CodeDifference): string[] {
 			: [
 					"the code comparison found libraries that do not hold the same members",
 				]),
-		...Object.entries(code.differing).map(
-			([section, members]) =>
-				`the rebuilt engine library holds other bytes in ${section}: ${members.join(", ")}`,
-		),
+		...Object.entries(code.differing)
+			.filter(
+				([section, members]) =>
+					!(
+						covered &&
+						section === covered.section &&
+						members.length === 1 &&
+						members[0] === covered.member
+					),
+			)
+			.map(
+				([section, members]) =>
+					`the rebuilt engine library holds other bytes in ${section}: ${members.join(", ")}`,
+			),
 	];
 }
 
-function differenceFindings(difference: unknown): string[] {
+/** The one member and section a holding engine shader cause covers (`lib/engine-shader-cause.ts`), or none. */
+export type Covered = { section: string; member: string } | null;
+
+function differenceFindings(difference: unknown, covered: Covered): string[] {
 	const s = (
 		difference as {
 			sections?: {
@@ -314,17 +426,21 @@ function differenceFindings(difference: unknown): string[] {
 			`the rebuilt engine library differs in size outside its debug sections: ${outside.join(", ")}`,
 		);
 	const code = (difference as { code?: CodeDifference }).code;
-	if (code) out.push(...codeFindings(code));
+	if (code) out.push(...codeFindings(code, covered));
 	return out;
 }
 
-function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
+function engineRecordFindings(
+	r: CandidateRecord,
+	decl: EngineDecl,
+	covered: Covered,
+): string[] {
 	const out: string[] = [];
 	const { library, findings } = r.engine.admission;
 	if (!["equal", "structure"].includes(library) || findings.length > 0)
 		out.push(`the engine was not admitted (${library})`);
 	if (library === "structure")
-		out.push(...differenceFindings(r.engine.library_difference));
+		out.push(...differenceFindings(r.engine.library_difference, covered));
 	const recorded = new Map(r.engine.files.map((x) => [x.path, x]));
 	for (const f of decl.files) {
 		const built = recorded.get(f.path);
@@ -368,6 +484,7 @@ export function rootFindings(
 	current: HostInputs,
 	decl: EngineDecl,
 	pins: string,
+	covered: Covered = null,
 ): string[] {
 	const out = [...commitFindings(r)];
 	if (r.vendored_pins_sha256 !== pins)
@@ -379,7 +496,7 @@ export function rootFindings(
 		r.host_inputs.files !== current.files
 	)
 		out.push("the root was built from other host inputs than this tree holds");
-	out.push(...engineRecordFindings(r, decl));
+	out.push(...engineRecordFindings(r, decl, covered));
 	if (!/^unregistered=\d+ remaining=0$/.test(r.unregistered))
 		out.push("the LaunchServices cleanup left a record");
 	if (r.isolation_failures.length > 0) out.push("the root's isolation failed");
@@ -399,9 +516,11 @@ export function recordFindings(input: {
 	decl: EngineDecl;
 	/** `vendoredPinsSha256` of the record's commit's baseline pins. */
 	pins: string;
+	/** What a holding engine shader cause covers. */
+	covered?: Covered;
 }): string[] {
 	const { record: r, audit, controls, current, decl, pins } = input;
-	const out = rootFindings(r, current, decl, pins);
+	const out = rootFindings(r, current, decl, pins, input.covered ?? null);
 	if (audit.findings.length > 0) out.push("the audit holds findings");
 	if (audit.bundle_paths !== r.bundle.files)
 		out.push("the audit read another bundle than the receipt");

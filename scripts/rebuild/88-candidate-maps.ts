@@ -22,32 +22,47 @@ import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
 import { rowId } from "./25-build-audit";
 import { commitVendorPins, vendoredPinsSha256 } from "./lib/build-root";
 import { buildFiles, LATER_BUILDS } from "./lib/candidate-builds";
-import { CANDIDATE_DIR } from "./lib/candidate-root";
+import { CANDIDATE_DIR, ENGINE_LIBRARY } from "./lib/candidate-root";
 import {
 	CANDIDATE_AUDIT,
 	CANDIDATE_CONTROLS,
 } from "./lib/candidate-root-audit";
-import { CANDIDATE_RECORD } from "./lib/candidate-root-build";
+import {
+	CANDIDATE_RECORD,
+	CANDIDATE_TOOLCHAIN,
+} from "./lib/candidate-root-build";
 import {
 	type CandidateControls,
 	type CandidateRecord,
 	CLM_ROWS,
+	type Covered,
 	causeFindings,
 	clmRows,
 	MAP_CAUSES,
+	type MapCompare,
 	mapDifferences,
 	type PinnedCopy,
 	pinnedReferenceMap,
 	recordFindings,
 	rootFindings,
+	toolchainUuidRows,
 } from "./lib/candidate-root-check";
+import {
+	ENGINE_SHADER,
+	type EngineShaderCause,
+	shaderCauseFindings,
+} from "./lib/engine-shader-cause";
 import { writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import { type HostInputs, hostInputs } from "./lib/host-inputs";
+import type { Toolchain } from "./lib/toolchain-cause";
+import { TOOLCHAIN_UUIDS, type ToolchainUuids } from "./lib/toolchain-uuids";
 import { ENGINE_FILE, type EngineDecl } from "./lib/tracked-host";
 
 export const MAP_COMPARE = `${CANDIDATE_DIR}/map-compare.json`;
 const DLM_ROWS = "rebuild/rows/dependency-link-map.jsonl";
+/** The reference root whose audit wrote the `DLM` rows. */
+const REFERENCE_ROOT = "rebuild/build/root-a.json";
 
 function readJson<T>(path: string): T {
 	const full = join(REPO_ROOT, path);
@@ -125,20 +140,68 @@ export function laterReceiptFindings(
 	current: HostInputs,
 	decl: EngineDecl,
 	pinsAt: (commit: string) => string,
+	covered: Covered = null,
 ): string[] {
 	return LATER_BUILDS.flatMap((build) => {
 		const path = join(root, buildFiles(build).receipt);
 		if (!existsSync(path)) return [];
 		const record = JSON.parse(readFileSync(path, "utf8")) as CandidateRecord;
-		return rootFindings(record, current, decl, pinsAt(record.commit)).map(
-			(f) => `build ${build}: ${f}`,
-		);
+		return rootFindings(
+			record,
+			current,
+			decl,
+			pinsAt(record.commit),
+			covered,
+		).map((f) => `build ${build}: ${f}`);
 	});
 }
 
 /** The digest of the vendor pins at a commit of this repository. */
 function pinsAt(commit: string): string {
 	return vendoredPinsSha256(commitVendorPins(REPO_ROOT, commit));
+}
+
+interface Toolchains {
+	reference: Toolchain;
+	host: Toolchain;
+}
+
+/** The reference record's toolchain and the candidate's pinned one, which the toolchain causes name. */
+function causeToolchains(): Toolchains {
+	const t = readJson<{
+		toolchain: { xcode: { build: string }; sdk: { build: string } };
+	}>("rebuild/reference.json").toolchain;
+	return {
+		reference: { xcode_build: t.xcode.build, sdk_build: t.sdk.build },
+		host: {
+			xcode_build: CANDIDATE_TOOLCHAIN.xcode_build,
+			sdk_build: CANDIDATE_TOOLCHAIN.sdk_build,
+		},
+	};
+}
+
+/** Linked libraries count without versions only when the candidate and the reference root were built on other toolchains. */
+function mapCompare(record: CandidateRecord): MapCompare {
+	const of = (t: Toolchain | undefined) => `${t?.xcode_build}/${t?.sdk_build}`;
+	const reference = readJson<{ toolchain?: Toolchain }>(
+		REFERENCE_ROOT,
+	).toolchain;
+	return { versionFree: of(record.toolchain) !== of(reference) };
+}
+
+const optional = <T>(path: string): T | null =>
+	existsSync(join(REPO_ROOT, path)) ? readJson<T>(path) : null;
+
+/** The engine library each record names: the declaration, the first receipt and a second build's receipt. */
+function engineLibraries(record: CandidateRecord, decl: EngineDecl) {
+	const lib = (files: { path: string; sha256: string }[] | undefined) =>
+		files?.find((f) => f.path === ENGINE_LIBRARY)?.sha256 ?? "";
+	const second = optional<CandidateRecord>(buildFiles("2").receipt);
+	return {
+		declared: lib(decl.files),
+		first: lib(record.engine.files),
+		second: second ? lib(second.engine.files) : undefined,
+	};
 }
 
 function main(): void {
@@ -148,6 +211,13 @@ function main(): void {
 	const controls = readJson<CandidateControls>(CANDIDATE_CONTROLS);
 	const decl = readJson<EngineDecl>(ENGINE_FILE);
 	const current = hostInputs(REPO_ROOT);
+	const toolchains = causeToolchains();
+	const how = mapCompare(record);
+	const shader = shaderCauseFindings(
+		optional<EngineShaderCause>(ENGINE_SHADER),
+		engineLibraries(record, decl),
+		toolchains,
+	);
 	const judged = [
 		...recordFindings({
 			record,
@@ -156,8 +226,10 @@ function main(): void {
 			current,
 			decl,
 			pins: pinsAt(record.commit),
+			covered: shader.covered,
 		}),
-		...laterReceiptFindings(REPO_ROOT, current, decl, pinsAt),
+		...laterReceiptFindings(REPO_ROOT, current, decl, pinsAt, shader.covered),
+		...shader.findings,
 	];
 	const candidate = candidateMap(audit);
 	// Vendored paths are judged against the built commit's pins, the rest against 1.313.
@@ -167,12 +239,18 @@ function main(): void {
 		audit.vendored_copies ?? [],
 	);
 	judged.push(...pinned.findings);
-	const reference = pinned.rows;
+	const uuids = toolchainUuidRows(
+		pinned.rows,
+		optional<ToolchainUuids>(TOOLCHAIN_UUIDS),
+		toolchains,
+	);
+	judged.push(...uuids.findings);
+	const reference = uuids.rows;
 	if (candidate.length === 0 || reference.length === 0)
 		throw new Error("a map is empty");
-	const differences = mapDifferences(candidate, reference);
+	const differences = mapDifferences(candidate, reference, how);
 	const causes = causeFindings(differences, MAP_CAUSES);
-	const rows = clmRows(candidate, reference, MAP_CAUSES);
+	const rows = clmRows(candidate, reference, MAP_CAUSES, how);
 	const stale = writeOrCheck(
 		REPO_ROOT,
 		[
@@ -182,6 +260,9 @@ function main(): void {
 				canonicalJson({
 					causes: MAP_CAUSES,
 					differences,
+					linked_compared: how.versionFree
+						? "install names and weak flags: the recorded toolchains differ"
+						: "install names with versions: one toolchain pair",
 					evidence: "executed",
 					sides: { candidate: candidate.length, reference: reference.length },
 				}),

@@ -121,6 +121,21 @@ function sections(member: Member): Section[] {
 	return out;
 }
 
+/** The bytes of one section of the one member of a static library with that name. */
+export function memberSection(
+	library: string,
+	member: string,
+	section: string,
+): Buffer {
+	const found = archiveMembers(library).filter((m) => m.name === member);
+	if (found.length !== 1)
+		throw new Error(`${library}: ${found.length} members named ${member}`);
+	const s = sections(found[0] as Member).filter((x) => x.name === section);
+	if (s.length !== 1)
+		throw new Error(`${member}: ${s.length} sections named ${section}`);
+	return (s[0] as Section).bytes;
+}
+
 export interface CodeDifference {
 	/** Bytes compared outside the debug sections, of the declared library. */
 	bytes: number;

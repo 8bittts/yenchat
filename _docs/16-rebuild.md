@@ -1673,6 +1673,12 @@ The link map compares install names without their versions, a weak link with its
 The release link map was captured from a 27B52 build and the candidate builds with 27C47 and SDK 26C57, so the three thumbnail tools under `Contents/Resources/bin/` take new UUIDs.
 One cause covers exactly those paths (`rebuild/build/candidate/toolchain-uuids.json`, `lib/toolchain-uuids.ts`): it names both toolchains, the release's UUIDs and the UUIDs the candidate root and the tracked host build gave, and it holds only for that toolchain pair while the two builds agree.
 `87 --toolchain-uuids --host-app <tracked host YEN.app>` writes it and refuses when the two builds, made in different folders, give other UUIDs; any other path whose UUID must match and does not stays a finding (`tests/297-candidate-toolchain-links.test.ts`).
+`88` reads the same cause for those paths, and compares linked libraries by install name and weak flag only when the candidate's recorded toolchain is not the reference root's (`root-a.json`); on one toolchain pair the versions must match, and the moved versions stay in each `CLM` row as `linked_versions_moved` (`tests/298-candidate-maps-toolchain.test.ts`).
+The engine embeds its compiled Metal shader library in `yen_zcu.o`'s `__TEXT,__const`, and the candidate's Metal compiler writes other bytecode and function hashes for the same shader source.
+One cause covers that member and section only (`rebuild/build/candidate/engine-shader.json`, `lib/engine-shader-cause.ts`).
+`86 --work <dir> --shader-cause --second <dir 2>` finds the container from its own header (the `MTLB` magic and the length field at offset 0x10) and refuses a differing byte outside it, a section of another size, and any other member or section that differs.
+The proof is a second engine build on the candidate toolchain in another folder (`86 --build 2`) whose code and shader bytes equal the first build's; the generator reads both libraries and both receipts, and the record carries the second build, because the committed tree keeps one build (`tests/243-candidate-second-build.test.ts`).
+Bytes do not prove that the two compilers' shaders draw the same picture; that needs a rendering comparison of the two builds in a running app, and the record says so.
 A build log is read without the disk watchdog's `BUDGET_OTHER` lines, which list busy programs outside the build and can name one in the home folder; a line of any other form counts.
 The candidate root has no finding over 4,585 path arguments, 52,892 Zig inputs, 18 Mach-O files, 1,710 bundle paths and 403 compiled sources (`rebuild/build/candidate/audit.json`).
 The app executable has 533 debug map entries, all in the candidate root, and names the root 1,067 times, as each reference root's executable names its own; the audit allows a root's own path, and whether a signed release keeps these entries is not checked.
@@ -1701,6 +1707,8 @@ bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <s
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --toolchain-uuids --host-app <tracked host YEN.app>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --controls --vt-header <vt.h>
+bun scripts/rebuild/86-candidate-root.ts --work <dir 2> --inputs <dir> --commit <sha> --build 2
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --shader-cause --second <dir 2>
 bun scripts/rebuild/88-candidate-maps.ts --check
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <dir>
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove

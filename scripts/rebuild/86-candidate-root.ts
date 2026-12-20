@@ -26,6 +26,10 @@
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs. The archive
 //     is an input of later guest runs: keep it outside temporary storage.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --shader-cause --second <dir 2>
+//     Write rebuild/build/candidate/engine-shader.json from the declared engine
+//     library and the libraries of the first build and of the second build
+//     (--build 2) in another folder (lib/engine-shader-cause.ts).
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
 // Prints RAN|candidate-root|... or FAIL|candidate-root|<reason> and exit 1.
 
@@ -95,6 +99,7 @@ import {
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
 	CANDIDATE_HOST_TOOLS,
+	CANDIDATE_TOOLCHAIN,
 	candidateHostTools,
 	canonicalCheckout,
 	checkCandidateToolchain,
@@ -104,7 +109,13 @@ import {
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
-import { codeDifferences } from "./lib/engine-code";
+import { codeDifferences, memberSection } from "./lib/engine-code";
+import {
+	ENGINE_SHADER,
+	SHADER_MEMBER,
+	SHADER_SECTION,
+	shaderCauseRecord,
+} from "./lib/engine-shader-cause";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
@@ -733,6 +744,85 @@ function packMode(keep: string): void {
 	console.log(`RAN|candidate-root|pack record ${pack}`);
 }
 
+/**
+ * Write the engine shader cause (`lib/engine-shader-cause.ts`) from the
+ * declared engine library, the first build's (`--work`) and a second build's
+ * in another folder (`--second`, `86 --build 2`). Each library's digest must
+ * be the one its receipt or the declaration names.
+ */
+function shaderCauseMode(second: string): void {
+	const roots = [argValue("--work") ?? "", second].map((w) =>
+		rootIn(realpathSync(w), NAME),
+	);
+	if (roots[0] === roots[1]) throw new Error("the two builds share one folder");
+	const decl = JSON.parse(
+		readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
+	) as EngineDecl;
+	const named = (files: { path: string; sha256: string }[]) =>
+		files.find((f) => f.path === ENGINE_LIBRARY)?.sha256 ?? "";
+	const receipt = (build: string | undefined) =>
+		JSON.parse(
+			readFileSync(join(REPO_ROOT, buildFiles(build).receipt), "utf8"),
+		) as {
+			commit: string;
+			host_inputs: { sha256: string };
+			toolchain: Record<string, string>;
+			engine: { files: { path: string; sha256: string }[] };
+		};
+	const [one, two] = [receipt(undefined), receipt("2")];
+	for (const key of ["xcode_build", "sdk_build", "zig"])
+		if (one.toolchain[key] !== two.toolchain[key])
+			throw new Error(`the second build's ${key} is not the first build's`);
+	if (
+		one.commit !== two.commit ||
+		one.host_inputs.sha256 !== two.host_inputs.sha256
+	)
+		throw new Error("the second build is of another commit or host inputs");
+	const libraries = {
+		declared: named(decl.files),
+		first: named(one.engine.files),
+		second: named(two.engine.files),
+	};
+	const paths = {
+		declared: join(REPO_ROOT, decl.artifact, ENGINE_LIBRARY),
+		first: join(roots[0] as string, "src", decl.artifact, ENGINE_LIBRARY),
+		second: join(roots[1] as string, "src", decl.artifact, ENGINE_LIBRARY),
+	};
+	for (const k of ["declared", "first", "second"] as const)
+		if (fileDigest(paths[k]) !== libraries[k])
+			throw new Error(`the ${k} library is not the one its record names`);
+	const t = JSON.parse(
+		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
+	) as { toolchain: { xcode: { build: string }; sdk: { build: string } } };
+	const section = (p: string) =>
+		memberSection(p, SHADER_MEMBER, SHADER_SECTION);
+	const record = shaderCauseRecord({
+		declaredSection: section(paths.declared),
+		rebuiltSection: section(paths.first),
+		secondSection: section(paths.second),
+		declaredToRebuilt: codeDifferences(paths.declared, paths.first),
+		rebuiltToSecond: codeDifferences(paths.first, paths.second),
+		libraries,
+		reference: {
+			xcode_build: t.toolchain.xcode.build,
+			sdk_build: t.toolchain.sdk.build,
+		},
+		host: {
+			xcode_build: CANDIDATE_TOOLCHAIN.xcode_build,
+			sdk_build: CANDIDATE_TOOLCHAIN.sdk_build,
+		},
+	});
+	record.second_build = {
+		...record.second_build,
+		commit: two.commit,
+		host_inputs: two.host_inputs.sha256,
+	};
+	writeOrCheck(REPO_ROOT, [[ENGINE_SHADER, canonicalJson(record)]], false);
+	console.log(
+		`RAN|candidate-root|shader-cause differing_bytes=${record.differing_bytes} container=${record.container.offset}+${record.container.length} section_size=${record.section_size} second_build=equal out=${ENGINE_SHADER}`,
+	);
+}
+
 function removeMode(): void {
 	const work = realpathSync(argValue("--work") ?? "");
 	const root = rootIn(work, NAME);
@@ -748,8 +838,13 @@ function removeMode(): void {
 
 function main(): void {
 	const keep = argValue("--pack");
+	const second = argValue("--second");
 	if (process.argv.includes("--engine-structure")) structureMode();
-	else if (process.argv.includes("--remove")) removeMode();
+	else if (process.argv.includes("--shader-cause")) {
+		if (!second)
+			throw new Error("--second <the second build's work folder> is required");
+		shaderCauseMode(second);
+	} else if (process.argv.includes("--remove")) removeMode();
 	else if (keep) packMode(keep);
 	else buildMode();
 }

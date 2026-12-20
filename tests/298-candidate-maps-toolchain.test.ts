@@ -35,7 +35,7 @@ function section(offset: number, length: number, fill: number, size = 4096) {
 	const b = Buffer.alloc(size, 0x11);
 	b.write("MTLB", offset, "latin1");
 	b.writeBigUInt64LE(BigInt(length), offset + 0x10);
-	b.fill(fill, offset + 0x58, offset + length);
+	b.fill(fill, offset + 0x58, Math.min(size, offset + length));
 	return b;
 }
 
@@ -137,7 +137,11 @@ describe("the generator of the shader cause", () => {
 });
 
 describe("the shader cause in 88", () => {
-	const receipt = {
+	const receipt: {
+		first: string;
+		second?: string | undefined;
+		declared: string;
+	} = {
 		first: "sha256:f",
 		second: "sha256:s",
 		declared: "sha256:d",
@@ -195,12 +199,25 @@ describe("the shader cause in 88", () => {
 		}
 	});
 
-	test("it does not hold without the second build", () => {
-		const j = judged(shaderCauseRecord(input()), { second: undefined });
+	test("it does not hold without the second build's library in the record", () => {
+		const r = shaderCauseRecord(
+			input({
+				libraries: { declared: "sha256:d", first: "sha256:f", second: "" },
+			}),
+		);
+		const j = judged(r, { second: undefined });
 		expect(j.covered).toBeNull();
 		expect(j.findings).toEqual([
-			"the engine shader cause does not hold: no second build's receipt names its library",
+			"the engine shader cause does not hold: the record names no second build's library",
 		]);
+	});
+
+	test("the committed tree keeps one build, so the record alone carries the second build", () => {
+		// tests/243: the tree holds no file of a later build; a second receipt,
+		// when one is committed, must name the recorded library.
+		expect(
+			judged(shaderCauseRecord(input()), { second: undefined }).covered,
+		).not.toBeNull();
 	});
 });
 
@@ -234,7 +251,11 @@ describe("linked libraries in 88", () => {
 		]);
 		const added = [
 			row(
-				[...(cand[0]?.linked as string[]), "/usr/lib/libz.1.dylib 1.2.12"],
+				[
+					`${APPKIT} 2775.30.113`,
+					`${METAL} 384.7.0, weak`,
+					"/usr/lib/libz.1.dylib 1.2.12",
+				],
 				"c",
 			),
 		];
