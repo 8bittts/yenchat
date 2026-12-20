@@ -112,6 +112,10 @@ describe("guest fixture", () => {
 				);
 			expect(config(guest.home)).not.toContain("initial-window = false");
 			expect(existsSync(join(guest.out, "guest"))).toBe(true);
+			expect(readFileSync(join(guest.out, "relay"), "utf8")).toContain(
+				'/usr/bin/osascript "$P1_OUT/relay-req"',
+			);
+			expect(existsSync(join(host.out, "relay"))).toBe(false);
 			expect(config(host.home)).toContain("initial-window = false");
 			expect(existsSync(join(host.out, "guest"))).toBe(false);
 		} finally {
