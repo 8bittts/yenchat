@@ -636,14 +636,57 @@ export function derivedFacts(
 	};
 }
 
-/** The record fields a collection does not reproduce; empty when the collection is the record's own. */
+/**
+ * Keys the derivation gained after U2a and U2b were written, each with the
+ * commit that added it; a regeneration allows these as extra derived keys and
+ * no others.
+ */
+export const REGENERATION_ADDED_KEYS: Record<string, string> = {
+	"dirs.Movies": "b52813cd",
+};
+
+const KEYED_FIELDS = new Set(["entries", "dirs", "domain_changes"]);
+
+/** One key map's keys that differ, are missing from the derivation, or are extra and not on the named list. */
+function keyFailures(
+	field: string,
+	held: Record<string, unknown>,
+	derived: Record<string, unknown>,
+	added: Record<string, string>,
+): string[] {
+	const out = Object.keys(held)
+		.filter(
+			(k) =>
+				!(k in derived) ||
+				canonicalJson(held[k] ?? null) !== canonicalJson(derived[k] ?? null),
+		)
+		.map((k) => `${field}.${k}`);
+	for (const k of Object.keys(derived))
+		if (!(k in held) && !added[`${field}.${k}`]) out.push(`${field}.${k}`);
+	return out;
+}
+
+/**
+ * The record keys a collection does not reproduce; empty when the collection
+ * is the record's own. Key maps are tied key by key and home_media as one
+ * value; `added` names derived keys a record may lack (`REGENERATION_ADDED_KEYS`).
+ */
 export function tieFailures(
 	record: UpgradeRecord,
 	derived: DerivedFacts,
+	added: Record<string, string> = {},
 ): string[] {
-	return TIED_FIELDS.filter(
-		(k) =>
-			canonicalJson(record[k] ?? null) !== canonicalJson(derived[k] ?? null),
+	return TIED_FIELDS.flatMap((k) =>
+		KEYED_FIELDS.has(k)
+			? keyFailures(
+					k,
+					(record[k] ?? {}) as Record<string, unknown>,
+					(derived[k] ?? {}) as Record<string, unknown>,
+					added,
+				)
+			: canonicalJson(record[k] ?? null) === canonicalJson(derived[k] ?? null)
+				? []
+				: [k],
 	);
 }
 
@@ -1129,7 +1172,7 @@ export function regeneratedRecord(
 	wallpaper: Record<string, WallpaperEntryFacts[] | null>,
 	archiveSha256: string,
 ): UpgradeRecord {
-	const failures = tieFailures(record, derived);
+	const failures = tieFailures(record, derived, REGENERATION_ADDED_KEYS);
 	if (failures.length > 0)
 		throw new Error(
 			`${record.run}: the collection does not reproduce the record's ${failures.join(", ")}`,
