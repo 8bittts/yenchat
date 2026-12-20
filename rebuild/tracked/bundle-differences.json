@@ -1,7 +1,7 @@
 {
 	"differences": [
 		{
-			"cause": "Nine overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/WebPreview/WebPreviewCommands.swift opens a preview in the window that owns the surface which asked for it: the sourceSurfaceID field and the sourceWindowResolver property arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods, background-image-decode and app-support-main-bundle patches): the app-support-main-bundle patch (scripts/lib/patches/app-support-main-bundle.new) asks the Objective-C runtime for the running bundle's identifier, so the class and selector names NSBundle, mainBundle and bundleIdentifier arrive, and the other two patches add no compared string. The linked libraries and the sections are the reference's.",
+			"cause": "Nine overlay sources under macos/Sources changed after the commit the reference bundle was built at, and the host compiles the current files. Features/GitDrawer/GitDrawerSnapshotService.swift reads the developer-tools folder before it starts git: three paths, one selector and two reflection names. App/AppDelegate.swift holds the action, the outlet and the two alert texts of Make YEN the Default Terminal, and now applies the custom app icon at launch through the inherited AppIconUpdater (Features/Custom App Icon/AppIcon.swift), which links the CustomYENIconApplied key, the com.yenchat.yen.iconDidChange notification, its distributed-notification selector and the Data coding conformances. Helpers/NotificationSoundManager.swift holds BellAudioPlayer, which plays the file of bell-features = audio: its class, queue label and field names. Features/Settings/ThemeConfigRepair.swift holds the engine's and the shipped name of the renamed theme. Features/Settings/SettingsController.swift and Features/Settings/TerminalBackgroundImageStore.swift build the Application Support path from the bundle identifier, so the two literal paths with com.yenchat.yen leave and the two prefixes arrive. Features/WebPreview/WebPreviewCommands.swift opens a preview in the window that owns the surface which asked for it: the sourceSurfaceID field and the sourceWindowResolver property arrive. Features/Settings/SettingsThemeCatalog.swift adds no name. The engine library also changed (the embedded cursor-mods, background-image-decode and app-support-main-bundle patches): the app-support-main-bundle patch (scripts/lib/patches/app-support-main-bundle.new) asks the Objective-C runtime for the running bundle's identifier, so the class and selector names NSBundle, mainBundle and bundleIdentifier arrive, and the other two patches add no compared string. The linked libraries and the sections are the reference's. The build-toolchain cause (toolchain:27B52-27C47) names the 6 further imports the 27.3 SDK adds.",
 			"key": "content:Contents/MacOS/yen",
 			"structure": {
 				"imported": {
@@ -164,6 +164,127 @@
 		{
 			"cause": "The bundle driver writes the short commit of the checkout it runs in (scripts/lib/bundle-resource-phases/02-cli-resources.sh, get_git_commit); the reference bundle was built at an earlier commit than the host, so the values differ whenever the two commits do.",
 			"key": "plist:Contents/Info.plist#YENCommit"
+		},
+		{
+			"cause": "The reference bundle was built with Xcode 27.2 (27B52, SDK 26B118) on macOS 26B131, the host with the candidate's Xcode 27.3 (27C47, SDK 26C57) on macOS 26C62. Xcode writes its build, the SDK's and the build machine's into each Info.plist, its version into the asset catalog header and the App Intents metadata, and the 27.3 SDK adds 6 weak imports to the app executable for protocol requirements with default implementations (AppEntity.authenticationPolicy, PHPickerViewControllerDelegate's primary and secondary actions); the deployment target stays macOS 27.0.",
+			"key": "toolchain:27B52-27C47",
+			"toolchain": {
+				"catalog_header": {
+					"Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources/Assets.car": [
+						"AssetStorageVersion",
+						"Authoring Tool",
+						"MainVersion"
+					],
+					"Contents/Resources/Assets.car": [
+						"AssetStorageVersion",
+						"Authoring Tool",
+						"MainVersion"
+					]
+				},
+				"host": {
+					"sdk_build": "26C57",
+					"xcode_build": "27C47"
+				},
+				"imports": {
+					"Contents/MacOS/yen": {
+						"ls_minimum_system_version": "27.0",
+						"minos": "27.0",
+						"only_host": [
+							"_$s10AppIntents0A6EntityP20authenticationPolicyAA020IntentAuthenticationE0OvgZTq",
+							"_$s10AppIntents0A6EntityPAAE20authenticationPolicyAA020IntentAuthenticationE0OvgZ",
+							"_$s8PhotosUI30PHPickerViewControllerDelegateP29pickerDidPerformPrimaryActionyySo0cdE0CFTq",
+							"_$s8PhotosUI30PHPickerViewControllerDelegateP31pickerDidPerformSecondaryActionyySo0cdE0CFTq",
+							"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE29pickerDidPerformPrimaryActionyySo0cdE0CF",
+							"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE31pickerDidPerformSecondaryActionyySo0cdE0CF"
+						],
+						"weak": true
+					}
+				},
+				"json": {
+					"Contents/Resources/Metadata.appintents/extract.actionsdata": {
+						"/generator/version": {
+							"host": "27C47",
+							"reference": "27B52"
+						}
+					},
+					"Contents/Resources/Metadata.appintents/version.json": {
+						"/platformFamily": {
+							"host": "macOS",
+							"reference": null
+						},
+						"/toolsVersion": {
+							"host": "27C47",
+							"reference": "27B52"
+						}
+					}
+				},
+				"plist": {
+					"Contents/Info.plist": {
+						"BuildMachineOSBuild": {
+							"host": "26C62",
+							"reference": "26B131"
+						},
+						"DTPlatformBuild": {
+							"host": "26C57",
+							"reference": "26B118"
+						},
+						"DTPlatformVersion": {
+							"host": "27.3",
+							"reference": "27.2"
+						},
+						"DTSDKBuild": {
+							"host": "26C57",
+							"reference": "26B118"
+						},
+						"DTSDKName": {
+							"host": "macosx27.3",
+							"reference": "macosx27.2"
+						},
+						"DTXcode": {
+							"host": "2730",
+							"reference": "2720"
+						},
+						"DTXcodeBuild": {
+							"host": "27C47",
+							"reference": "27B52"
+						}
+					},
+					"Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist": {
+						"BuildMachineOSBuild": {
+							"host": "26C62",
+							"reference": "26B131"
+						},
+						"DTPlatformBuild": {
+							"host": "26C57",
+							"reference": "26B118"
+						},
+						"DTPlatformVersion": {
+							"host": "27.3",
+							"reference": "27.2"
+						},
+						"DTSDKBuild": {
+							"host": "26C57",
+							"reference": "26B118"
+						},
+						"DTSDKName": {
+							"host": "macosx27.3",
+							"reference": "macosx27.2"
+						},
+						"DTXcode": {
+							"host": "2730",
+							"reference": "2720"
+						},
+						"DTXcodeBuild": {
+							"host": "27C47",
+							"reference": "27B52"
+						}
+					}
+				},
+				"reference": {
+					"sdk_build": "26B118",
+					"xcode_build": "27B52"
+				}
+			}
 		}
 	]
 }

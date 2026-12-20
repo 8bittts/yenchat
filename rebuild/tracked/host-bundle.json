@@ -1,22 +1,20 @@
 {
 	"built_at": {
-		"host": "b195df3a",
+		"host": "fe6f79c6",
 		"reference": "44849a1"
 	},
 	"by_result": {
-		"difference": 1245,
-		"equal": 441,
-		"rule": 24
+		"difference": 1250,
+		"equal": 438,
+		"rule": 22
 	},
 	"by_rule": {
-		"app-intents-order": 1,
-		"asset-catalog-time": 1,
-		"macho-signature": 15,
-		"macho-structure": 1,
+		"macho-signature": 12,
+		"macho-structure": 4,
 		"signature": 6
 	},
-	"differences": 1245,
-	"host_inputs": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285",
+	"differences": 1263,
+	"host_inputs": "sha256:88cca6af2fc02049b95057dcfd3e0bc202cf505ace9d826af3d01ca3cae07499",
 	"host_paths": 1710,
 	"reference_paths": 484,
 	"required_resources": {
@@ -25,7 +23,7 @@
 		"removed_class": "terminfo"
 	},
 	"rows": 1710,
-	"rows_sha256": "c859d3631b8134000ced4d505823a1149ef3979650f2c7cbaafabeb9a3f6199d",
+	"rows_sha256": "7665f607ac53c67175d46c42ce98e791aa849d6d4d2e12025999757e9b9a5625",
 	"rules": {
 		"app-intents-order": "App Intents metadata is compared as JSON with object keys and array elements sorted, because its lists follow build order.",
 		"asset-catalog-time": "An asset catalog is compared by `assetutil --info` without its Timestamp, which records the build time, and without the name and digest of each app-icon rendition, which every icon export renews.",
@@ -36,7 +34,7 @@
 	"structure_differences": {
 		"Contents/MacOS/yen": {
 			"imported": {
-				"only_host": 6,
+				"only_host": 12,
 				"only_reference": 0
 			},
 			"literals.__cstring": {
