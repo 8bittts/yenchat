@@ -1,8 +1,9 @@
 // Upgrade acceptance rows (`_docs/16-rebuild.md` → Upgrade from 1.313): one
 // `upgrade-acceptance` row (UPG) per must-carry and per must-not-touch UPS
 // row, one per compatibility path that still acts on 1.313 state (a
-// `reaches-floor` UPF row), one for a live session started under 1.313, and
-// one for a downgrade back to 1.313. Each row names its fixture from
+// `reaches-floor` UPF row), one for a live session started under 1.313, one
+// for a downgrade back to 1.313, one for the kept 1.313 shell calling the
+// candidate CLI and one for a release launch with `YEN_CONFIG_PATH`. Each row names its fixture from
 // `rebuild/upgrade/fixture-manifest.json` (a UPF row's comes from its
 // `floor_coverage`: a synthetic home or capture steps), the expected result, the check
 // kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
@@ -327,6 +328,38 @@ const EXTRA_ROWS: Row[] = [
 		owner: "_docs/05-infrastructure.md",
 		reference_evidence:
 			"UPF-restoration.terminal-versions (source-inspected): 1.313 rejects a terminal state version above 9, so a candidate that raises it loses the windows on downgrade.",
+		status: "pending",
+	},
+	{
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: "signed-app",
+		cites: ["UPS-session.records", "UPS-home.install-location"],
+		evidence: "source-inspected",
+		expected:
+			"After the candidate replaces 1.313 and reattaches the UPG-live-session pane, the kept 1.313 shell runs `cd` into a project folder at its next prompt: its shell integration calls `$YEN_BIN_DIR/yen ide detect`, which now resolves to the candidate's bundled CLI, and the shell exports that folder as `YEN_PROJECT_ROOT` at the prompt after.",
+		fixture:
+			"The UPG-live-session pane after the candidate has launched, and a project folder outside the home with a package.json.",
+		id: "UPG-kept-shell-cli",
+		owner: "_docs/12-commands.md",
+		reference_evidence:
+			"1.313's zsh integration (yen-integration.zsh) runs `_yen_ide_start_detect` from its chpwd hook through `_yen_run_app_command`, which calls `$YEN_BIN_DIR/yen`; the engine sets YEN_BIN_DIR to the bundle's Resources/bin when the pane starts.",
+		status: "pending",
+	},
+	{
+		candidate_evidence: null,
+		carry: "must-carry",
+		check: "signed-app",
+		cites: ["UPS-config.app-support", "UPS-config.xdg"],
+		evidence: "source-inspected",
+		expected:
+			"Launched by path with `YEN_CONFIG_PATH` naming another config file, the signed candidate loads that file instead of the default files, so a new pane gets that file's `term`; 1.313's release build ignores the variable, so its new pane gets the default files' `term`.",
+		fixture:
+			"The older-forms home after both launches of UPG-floor.pref.custom-icon-v1, with sessions off and a config file outside the default folders that sets `term`.",
+		id: "UPG-release-config-path",
+		owner: "_docs/05-infrastructure.md",
+		reference_evidence:
+			"1.313's AppDelegate passes YEN_CONFIG_PATH to the engine only in a Debug build; the shipping build passes it in every build (`_docs/16-rebuild.md` → What the rows show).",
 		status: "pending",
 	},
 ];

@@ -741,7 +741,7 @@
 			"name": "upgrade-below-floor"
 		},
 		{
-			"description": "Generated upgrade acceptance rows: one per must-carry and per must-not-touch UPS row, with its fixture from rebuild/upgrade/fixture-manifest.json, one per reaches-floor UPF row, plus a live session started under 1.313 and a downgrade to 1.313 (scripts/rebuild/63-upgrade-acceptance.ts, rebuild/upgrade/acceptance.json).",
+			"description": "Generated upgrade acceptance rows: one per must-carry and per must-not-touch UPS row, with its fixture from rebuild/upgrade/fixture-manifest.json, one per reaches-floor UPF row, plus a live session started under 1.313, a downgrade to 1.313, the kept 1.313 shell calling the candidate CLI and a release launch with YEN_CONFIG_PATH (scripts/rebuild/63-upgrade-acceptance.ts, rebuild/upgrade/acceptance.json).",
 			"enums": {
 				"carry": [
 					"must-carry",

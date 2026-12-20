@@ -622,7 +622,7 @@ Three rows stay capture-only: a delivered notification and a saved Shortcuts ent
 
 ### Acceptance rows
 
-`63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update) and `UPG-downgrade` (1.313 reinstalled over the candidate).
+`63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update), `UPG-downgrade` (1.313 reinstalled over the candidate), `UPG-kept-shell-cli` (the kept 1.313 shell calls the candidate CLI at its next prompt) and `UPG-release-config-path` (a release launch with `YEN_CONFIG_PATH`).
 It also writes one `UPG-floor.<key>` row per `reaches-floor` `UPF` row, so a later phase cannot drop a compatibility path without a failing row.
 That row compares the candidate with 1.313 on the same fixture; where 1.313 itself looks wrong, the row says so and waits for the operator to rule.
 A ruling is the action of the `BDF` row that links the `UPF` row: when it is `fix`, `RULED_FLOOR` in `63` gives the fixed result the candidate must show, and the row names the `BDF` row in `expected` and `reference_evidence`.
