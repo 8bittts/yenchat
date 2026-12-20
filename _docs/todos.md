@@ -135,10 +135,12 @@ The operator decided that this version ships on the extracted host with the pinn
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
   Check for lost input, leaks, hangs, crashes and stranded processes.
   Check typed input, clipboard, sleep and wake with a person, leaks on an unhardened build and opt-in network activity outside the offline guest.
-- [ ] Record outcomes for all 98 pending upgrade rows, including 91 signed, three automated, three human and one hardware check.
-  Measure a custom Dock icon through downgrade, split opacity migration, old icon cache removal and release behavior with `YEN_CONFIG_PATH`.
-  Observe a kept 1.313 shell calling the candidate CLI at its next prompt and cover IDE records and agent state.
-  Add a row or record an operator decision for any uncovered outcome.
+- [ ] Close the 71 pending upgrade rows: 54 display rows, 12 checks with a person, three automated rows, one hardware row and one update transport row.
+  The other 29 of the 100 rows pass in the guest, where the signed candidate replaces 1.313 in place.
+  Walk `rebuild/upgrade/display-checklist.md` with a person at the guest's screen; the stored state of all 54 display rows already passes.
+  Run the three automated rows (agent state, IDE records and IDE trust) in a guest base that has the Command Line Tools.
+  Click a notification that 1.313 delivered after the update, and add a native test that decodes a legacy-only notification payload, because no test covers that route.
+  Phase 6 repeats every passing row with the update delivered through Sparkle and closes the transport row. [Upgrade runs in the guest](16-rebuild.md#upgrade-runs-in-the-guest)
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -151,7 +153,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Recheck every new shipping decision and renew records invalidated by integration.
   Require clean gates and review the full merge before moving product changes onto the shipping line.
 - [ ] Land the kept `yen web` fixes with the next candidate build.
-  The local branch `rebuild-webcli` holds them: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
+  The local ref `refs/keep/webcli-fix` holds them, 12 commits on top of `rebuild`: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
   Merging them makes the candidate records stale, so merge only when a candidate can be built.
   Then prove in a guest without the Command Line Tools that `yen web status` and `yen web open` answer and no install window opens.
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
