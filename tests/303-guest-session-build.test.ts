@@ -204,6 +204,13 @@ describe("each condition of each build fact", () => {
 			},
 		],
 		[
+			"a session copy with the candidate's own name, which the reaper keeps as current",
+			"copy-kept",
+			(r) => {
+				use(r).same_as_current = true;
+			},
+		],
+		[
 			"the planted copy kept",
 			"unnamed-deleted",
 			(r) => {
