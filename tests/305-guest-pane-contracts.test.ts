@@ -78,7 +78,7 @@ const record = (id: string, checks: Record<string, string>): PaneRecord => ({
 	copy: { commit: COMMIT, version: "2.000", exe_sha256: "0".repeat(64) },
 	checks,
 	steps: Object.fromEntries(
-		[1, 2, 3].map((n) => [`pc-end-${n}`, { [`ended_${n}`]: "yes" }]),
+		LAUNCHES.map((_, i) => [`pc-end-${i + 1}`, { [`ended_${i + 1}`]: "yes" }]),
 	),
 });
 const goodChecks = (): Record<string, string> =>
@@ -215,6 +215,15 @@ describe("the pane contract runs (ruling Q5)", () => {
 		expect(paneFindings(r, COMMIT)).toEqual([
 			"pc-candidate: the copy carries commit fffffff, not abc1234",
 			"pc-candidate: launch 2 did not end by SIGTERM",
+		]);
+	});
+
+	test("every launch, the privacy launch too, must end by SIGTERM", () => {
+		const r = record("pc-candidate", goodChecks());
+		expect(paneFindings(r, COMMIT)).toEqual([]);
+		delete r.steps[`pc-end-${LAUNCHES.length}`];
+		expect(paneFindings(r, COMMIT)).toEqual([
+			`pc-candidate: launch ${LAUNCHES.length} did not end by SIGTERM`,
 		]);
 	});
 
