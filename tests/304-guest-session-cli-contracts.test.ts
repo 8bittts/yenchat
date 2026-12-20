@@ -14,6 +14,7 @@ import {
 	CLI_TEXT,
 	cliContractsBody,
 	cliContractsScript,
+	terminalCommands,
 } from "../scripts/rebuild/lib/guest-sessions-cli";
 import {
 	ECA_FILE,
@@ -66,6 +67,9 @@ const BASELINE = readFileSync(
 	"utf8",
 );
 const builtins = baselineBuiltins(BASELINE);
+const COMMANDS = terminalCommands(
+	readFileSync(join(ROOT, "_docs/12-commands.md"), "utf8"),
+);
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
 const good = (run = RUN) =>
 	JSON.parse(canonicalJson(simulatedRecord(run, pins))) as SessionCaseRecord;
@@ -346,7 +350,7 @@ describe("the CLI contract script", () => {
 	test("parses as sh", () => {
 		for (const control of [false, true]) {
 			const r = spawnSync("/bin/sh", ["-n"], {
-				input: cliContractsScript(control, builtins),
+				input: cliContractsScript(control, builtins, COMMANDS),
 				encoding: "utf8",
 			});
 			expect(r.stderr).toBe("");
@@ -355,7 +359,7 @@ describe("the CLI contract script", () => {
 	});
 
 	test("runs the installed bundle's CLI and prints its marker", () => {
-		const text = cliContractsScript(false, builtins);
+		const text = cliContractsScript(false, builtins, COMMANDS);
 		expect(text).toContain(
 			'Y="/Applications/YEN.app/Contents/Resources/bin/yen"',
 		);
@@ -365,15 +369,15 @@ describe("the CLI contract script", () => {
 
 	test("uses no sudo, no system setting and no process name", () => {
 		for (const control of [false, true])
-			expect(cliContractsScript(control, builtins)).not.toMatch(
+			expect(cliContractsScript(control, builtins, COMMANDS)).not.toMatch(
 				/sudo|systemsetup|launchctl|pkill|killall|pgrep -f|python/,
 			);
 	});
 
 	test("refuses a baseline line that would break its quoting", () => {
-		expect(() => cliContractsScript(false, "commands+=(it's)")).toThrow(
-			/^unsafe /,
-		);
+		expect(() =>
+			cliContractsScript(false, "commands+=(it's)", COMMANDS),
+		).toThrow(/^unsafe /);
 	});
 });
 
@@ -420,11 +424,16 @@ describe("the CLI contract script against the checkout's CLI", () => {
 				"esac",
 			].join("\n"),
 		);
-		const body = cliContractsBody(control, builtins, {
-			app: join(app.root, "YEN.app"),
-			dir: join(app.root, "run"),
-			defaults,
-		});
+		const body = cliContractsBody(
+			control,
+			builtins,
+			{
+				app: join(app.root, "YEN.app"),
+				dir: join(app.root, "run"),
+				defaults,
+			},
+			COMMANDS,
+		);
 		const r = spawnSync("/bin/sh", ["-c", body], {
 			encoding: "utf8",
 			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
@@ -498,14 +507,14 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		),
 	];
 
-	test("names exactly the 22 rows of the CLI facts, each by its fact and the control", () => {
+	test("names exactly the 25 rows of the CLI facts, each by its fact and the control", () => {
 		expect(ECA_FILE).toBe(ECA_PATH);
 		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
 			Object.keys(CLI_FACTS)
 				.map((f) => `ECA-${f}`)
 				.sort(),
 		);
-		expect(Object.keys(ECA_JUDGES)).toHaveLength(22);
+		expect(Object.keys(ECA_JUDGES)).toHaveLength(25);
 		for (const [id, j] of Object.entries(ECA_JUDGES)) {
 			expect(j.by).toEqual([
 				{ run: RUN, facts: [id.replace(/^ECA-/, "")] },
@@ -585,7 +594,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		expect(got.notes).toContain(`${RUN} awaits its first record`);
 	});
 
-	test("changes only the 22 rows, and only their outcome fields", () => {
+	test("changes only the 25 rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of ecaText(text, allHold(), new Map()).trim().split("\n")) {
@@ -767,5 +776,79 @@ describe("the wrapper rows (ruling Q2)", () => {
 		expect(expectOf("wrapper-yengit", "bash-unset-yengit.refused")).toBe("4");
 		expect(expectOf("wrapper-btop", "monitor.bundled")).toBe("yes");
 		expect(expectOf("wrapper-btop", "monitor.exit")).toBe("0");
+	});
+});
+
+// The lead's item 1 after S9l: help-and-usage from the Terminal Commands table
+// of the commands doc, usage-report with the synthetic report of tests/258,
+// and web-fail-closed with a listener, all in the CLI contract run.
+
+describe("the help, usage and web facts of the CLI run", () => {
+	test("take the listing from the Terminal Commands table, aliases as primary (alias1, alias2)", () => {
+		expect(COMMANDS).toEqual([
+			"help (commands)",
+			"version",
+			"init",
+			"web",
+			"ide",
+			"agents",
+			"pane",
+			"usage",
+			"sessions",
+			"browse (files, fm)",
+			"btop (monitor, resources)",
+			"fastfetch (fetch, fast)",
+			"bios",
+			"yengit (lazygit, gitlazy, gityen)",
+			"config (settings, prefs, preferences)",
+			"config reset",
+			"reload",
+			"update",
+		]);
+		// `y` is a shell function of YEN-launched shells, not a `yen` command.
+		expect(COMMANDS).not.toContain("y");
+		expect(() => terminalCommands("# no table\n")).toThrow(/Terminal Commands/);
+		const script = cliContractsScript(false, builtins, COMMANDS);
+		for (const c of COMMANDS) expect(script).toContain(`\n${c}\n`);
+	});
+
+	test("read the checks the rows and tests/258 state", () => {
+		const labels = (f: string) =>
+			CLI_FACTS[f]?.map((c) => `${c.label}=${c.expect}`);
+		expect(labels("help-and-usage")).toEqual([
+			"help-yen.exit=0",
+			"help-help.exit=0",
+			"help-long.exit=0",
+			"help-short.exit=0",
+			"help-commands.exit=0",
+			"help.same=yes",
+			"help.listed=yes",
+		]);
+		expect(labels("usage-report")).toEqual([
+			"usage.exit=0",
+			"usage.text=yes",
+			"usage-json.exit=0",
+			"usage-json.same=yes",
+			"usage-here.exit=0",
+			"usage-here.text=yes",
+			"usage-missing.exit=1",
+			"usage-missing.text=yes",
+			"usage-bad.exit=2",
+		]);
+		expect(labels("web-fail-closed")).toEqual([
+			"web-down.count=5",
+			"web-script.exit=1",
+			"web-bad.count=6",
+			"web-help.exit=0",
+			"web-help.text=yes",
+			"web.posted=0",
+			"web.sentinel=1",
+		]);
+		const script = cliContractsScript(false, builtins, COMMANDS);
+		expect(script).toContain("Today: 5,001,234 tokens");
+		expect(script).toContain("1,234 tokens today in ~/work");
+		expect(script).toContain("Show Token Usage");
+		expect(script).toContain("YEN.app is not running");
+		expect(script).toContain("com.yenchat.yen.webCommand");
 	});
 });

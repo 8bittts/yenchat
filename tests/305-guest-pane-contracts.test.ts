@@ -63,6 +63,7 @@ const PANE_ROWS = [
 	"yenide-yenwhy",
 	"version",
 	"pane-hook",
+	"resources-missing",
 ];
 const COMMIT = "abc1234";
 const record = (id: string, checks: Record<string, string>): PaneRecord => ({
@@ -140,7 +141,7 @@ describe("the pane-hook row (ruling Q4)", () => {
 });
 
 describe("the pane contract runs (ruling Q5)", () => {
-	test("judge the 9 pane rows and the pane halves of version and pane-hook", () => {
+	test("judge the 9 pane rows, the pane halves of version and pane-hook, and resources-missing", () => {
 		expect(Object.keys(PANE_FACTS).sort()).toEqual([...PANE_ROWS].sort());
 		for (const fact of PANE_ROWS)
 			expect({ fact, status: rowOf(`ECA-${fact}`).status }).toEqual({
@@ -328,7 +329,7 @@ describe("the pane run scripts", () => {
 });
 
 describe("the ECA rows of the pane runs", () => {
-	test("name exactly the 11 rows, each by its fact and the control", () => {
+	test("name exactly the 12 rows, each by its fact and the control", () => {
 		expect(Object.keys(PANE_JUDGES).sort()).toEqual(
 			PANE_ROWS.map((f) => `ECA-${f}`).sort(),
 		);
@@ -346,7 +347,7 @@ describe("the ECA rows of the pane runs", () => {
 		}
 	});
 
-	test("change only the 11 rows, and only their outcome fields", () => {
+	test("change only the 12 rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of paneRowsText(text, []).trim().split("\n")) {
@@ -448,4 +449,36 @@ describe("the line feeder in an interactive zsh", () => {
 		);
 		rmSync(d, { recursive: true, force: true });
 	}, 20_000);
+});
+
+// The lead's item 1 after S9l: resources-missing runs in the pane run's clone,
+// which never installs a YEN.app; the session runs install 1.313 at
+// /Applications in their first step, so the CLI copied alone would find it.
+
+describe("the resources-missing fact of the pane run", () => {
+	test("reads the exit, the error, the three solutions and the empty Applications folders", () => {
+		expect(PANE_FACTS["resources-missing"]).toEqual([
+			{ label: "res-missing.no-app", expect: "yes" },
+			{ label: "res-missing.exit", expect: "1" },
+			{ label: "res-missing.text", expect: "yes" },
+			{ label: "res-missing.solutions", expect: "3" },
+		]);
+	});
+
+	test("runs the copied CLI alone before the first launch, and the control copies its lib too", () => {
+		const names = (control: boolean) =>
+			paneSteps("a".repeat(64), control).map((s) => s.name);
+		const at = names(false).indexOf("pc-resources");
+		expect(at).toBeGreaterThan(names(false).indexOf("pc-app"));
+		expect(at).toBeLessThan(names(false).indexOf("pc-launch-1"));
+		const script = (control: boolean) =>
+			paneSteps("a".repeat(64), control).find((s) => s.name === "pc-resources")
+				?.script ?? "";
+		expect(script(false)).toContain("test ! -e /Applications/YEN.app");
+		expect(script(false)).toContain("Error: Cannot locate YEN resources");
+		expect(script(false)).toContain("env -i");
+		expect(script(false)).not.toContain("YEN_LIB=");
+		expect(script(false)).not.toContain('cp -R "$A/lib"');
+		expect(script(true)).toContain('cp -R "$A/lib"');
+	});
 });
