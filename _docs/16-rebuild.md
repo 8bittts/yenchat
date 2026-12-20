@@ -2058,7 +2058,8 @@ The facts are `init-zsh`, `init-bash`, `init-fish`, `wrapper-browse`, `btop-fast
 The bios and lazygit checks run the candidate's `lib` and `commands` from a copy (`YEN_LIB`) whose `bin` holds recording stand-ins, as tests/258 does; `browse` runs from the installed app.
 A stand-in `yen` records each call in one write, because the bash integration starts its own `yen ide detect` beside a wrapper's call; bash traces the system tools, so the trace names the binary `exec` ran.
 The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
-The facts reach the SCF rows only; no generator writes these ECA rows yet.
+`lib/guest-sessions-eca.ts` is the judge table of the 18 ECA rows of these facts, written with the ESS rows by `99-guest-sessions.ts`.
+Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.

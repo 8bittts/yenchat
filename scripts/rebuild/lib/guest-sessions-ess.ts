@@ -44,6 +44,8 @@ export interface EssJudge {
 	by: EssBy[];
 	/** A row that stays pending names what it waits for; `by` then judges only the half a run observes. */
 	waits?: { for: Wait; reason: string };
+	/** An authored remark the row keeps after its outcome. */
+	remark?: string;
 }
 
 /** One row of the session-case rows (SCF) as the judgment reads it. */
@@ -353,6 +355,15 @@ export function essJudgment(
 	scf: ScfRow[],
 	notStanding: Map<string, string>,
 ): EssOutcome {
+	const out = outcome(judge, scf, notStanding);
+	return judge.remark ? { ...out, notes: `${out.notes} ${judge.remark}` } : out;
+}
+
+function outcome(
+	judge: EssJudge,
+	scf: ScfRow[],
+	notStanding: Map<string, string>,
+): EssOutcome {
 	const why = blocked(judge.by, scf, notStanding);
 	const by = listed(judge.by.map(described));
 	const pending = (notes: string): EssOutcome => ({
@@ -389,13 +400,23 @@ export function essText(
 	scf: ScfRow[],
 	notStanding: Map<string, string>,
 ): string {
+	return judgedText(text, ESS_JUDGES, scf, notStanding);
+}
+
+/** A rows file with the outcome fields of every row a judge table names; the other rows stay as they are. */
+export function judgedText(
+	text: string,
+	judges: Record<string, EssJudge>,
+	scf: ScfRow[],
+	notStanding: Map<string, string>,
+): string {
 	const rows = text
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as Row);
 	return canonicalJsonl(
 		rows.map((row) => {
-			const judge = ESS_JUDGES[String(row.id)];
+			const judge = judges[String(row.id)];
 			return judge ? { ...row, ...essJudgment(judge, scf, notStanding) } : row;
 		}),
 	);
@@ -425,8 +446,11 @@ export function notStandingOf(
 	return out;
 }
 
-/** The ESS rows file that the committed session records give. */
-export function essFor(root: string): string {
+/** The SCF rows and the runs that do not stand, from the committed session records. */
+export function judgedInputs(root: string): {
+	scf: ScfRow[];
+	notStanding: Map<string, string>;
+} {
 	const files = readCases(root);
 	const rows = caseRows(files);
 	const findings = caseFindings(files, rows, readPins(root), []);
@@ -436,11 +460,13 @@ export function essFor(root: string): string {
 		.split("\n")
 		.filter(Boolean)
 		.map((l) => JSON.parse(l) as ScfRow);
-	return essText(
-		readFileSync(join(root, ESS_FILE), "utf8"),
-		scf,
-		notStandingOf(ids, findings),
-	);
+	return { scf, notStanding: notStandingOf(ids, findings) };
+}
+
+/** The ESS rows file that the committed session records give. */
+export function essFor(root: string): string {
+	const { scf, notStanding } = judgedInputs(root);
+	return essText(readFileSync(join(root, ESS_FILE), "utf8"), scf, notStanding);
 }
 
 /** A finding when the committed ESS rows differ from what the table gives. */
