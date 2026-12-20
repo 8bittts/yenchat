@@ -13,6 +13,7 @@ import {
 	LAUNCH_SETTLE_SECONDS,
 	LOOPBACK_FACTS,
 	PLANTED_SESSION,
+	REAPER_QUIT,
 	type SessionPlan,
 	XTVERSION_HEX,
 } from "./guest-sessions-plan";
@@ -1069,6 +1070,58 @@ const judgeLoopback: Judge = (r) => {
 	];
 };
 
+// ---- the reaper's grace across a quit ----
+
+/** The time of a watch's `end <t>` line. */
+function watchEnd(w: Watch | undefined): number {
+	const line = (w?.events ?? []).find((e) => /^end [\d.]+$/.test(e));
+	return line === undefined ? Number.NaN : Number(line.slice(4));
+}
+
+/** NSTimer may fire a sweep up to a fifth of an interval late (PersistentSessionReaper.start). */
+const TIMER_TOLERANCE = 0.2;
+
+const judgeReaper: Judge = (r, plan) => {
+	const interval = plan.interval ?? Number.NaN;
+	const grace = plan.grace ?? Number.NaN;
+	const first = Math.min(LAUNCH_SETTLE_SECONDS, interval);
+	const w1 = watched(r.watches?.t1?.events ?? []);
+	const w2 = watched(r.watches?.t2?.events ?? []);
+	const relaunch = r.launches?.[1]?.t ?? Number.NaN;
+	const quit = relaunch - watchEnd(r.watches?.t1);
+	const ended = (w2.o?.ended ?? Number.NaN) - relaunch;
+	// Seen at the relaunch's first sweep, ended at the sweep a grace later, or one or two intervals after it.
+	const low = first + grace - 1;
+	const high = first + grace + (2 + TIMER_TOLERANCE) * interval + 1;
+	const o = sessionOf(r, "t1", "o");
+	// Watched alive through the first launch, which ends before the grace.
+	const kept = w1.o !== undefined && w1.o.ended === null && o.daemon.alive;
+	const x = sessionOf(r, "t1", "x");
+	const wx = w1.x;
+	const n = (v: number) => (Number.isFinite(v) ? v.toFixed(0) : "none");
+	return [
+		facts("x", "t1")(
+			"not-adopted",
+			wx !== undefined &&
+				wx.client === null &&
+				wx.ended === null &&
+				x.daemon.alive &&
+				x.client.count === 0,
+			`other copy's orphan: client ${wx?.client === null || wx === undefined ? "none" : `at ${wx.client}`}, daemon ${x.daemon.alive && wx?.ended === null ? "alive" : "gone"}, ${x.client.count} clients at the look`,
+		),
+		facts("run", "t2")(
+			"long-quit",
+			quit >= REAPER_QUIT.contract,
+			`quit ${n(quit)} s, planned ${REAPER_QUIT.contract} s`,
+		),
+		facts("o", "t2")(
+			"restarted",
+			kept && ended >= low && ended <= high,
+			`${kept ? "lived through the first launch" : "did not live through the first launch"}, ended ${n(ended)} s after the relaunch, of ${n(low)} to ${n(high)} s`,
+		),
+	];
+};
+
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
@@ -1077,6 +1130,7 @@ const JUDGES: Record<SessionPlan["family"], Judge> = {
 	limit: judgeLimit,
 	ops: judgeOps,
 	loopback: judgeLoopback,
+	reaper: judgeReaper,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */

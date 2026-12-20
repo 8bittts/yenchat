@@ -74,6 +74,7 @@ const FAULT_STATE: Record<Fault, string> = {
 	"malformed-record": "malformed",
 	"stale-socket": "stale",
 	"other-owner": "other",
+	"own-owner": "own",
 	"aged-records": "aged",
 	"locked-owner": "locked",
 };

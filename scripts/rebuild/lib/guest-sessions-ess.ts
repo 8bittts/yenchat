@@ -69,6 +69,8 @@ const OPS_CONTROL = { run: "se-ops-control", facts: [] };
 const LOOP = "se-cli-loopback";
 const LOOP_CONTROL = { run: "se-cli-loopback-control", facts: [] };
 const RELAUNCH_CONTROL = { run: "se-relaunch-control", facts: [] };
+const REAPER = "se-reaper-restart";
+const REAPER_CONTROL = { run: "se-reaper-restart-control", facts: [] };
 const SURVIVAL = ["daemon", "shell", "trap", "counter", "client"];
 
 const ops = (...facts: string[]): EssBy[] => [{ run: OPS, facts }, OPS_CONTROL];
@@ -143,6 +145,13 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	"ESS-remote-exit-14": toolsWith(loop("attach-never-creates")),
 	"ESS-remote-exit-15": toolsWith(loop("failure-classes")),
 	"ESS-remote-exit-16": toolsWith(loop("failure-classes")),
+	// Judged by the reaper runs, at the interval and grace scaled by ruling 2.
+	"ESS-reaper-ends-orphans-after-grace": {
+		by: [{ run: REAPER, facts: ["restarted", "long-quit"] }, REAPER_CONTROL],
+	},
+	"ESS-orphan-of-other-copy-not-adopted": {
+		by: [{ run: REAPER, facts: ["not-adopted"] }, REAPER_CONTROL],
+	},
 	// Judged by the committed session records.
 	"ESS-quit-detaches": {
 		by: [{ run: "se-relaunch-candidate", facts: SURVIVAL }, RELAUNCH_CONTROL],
@@ -227,17 +236,9 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"The row attaches to a session on a consenting second Mac on the same tailnet.",
 	),
 	// A guest run that is not coded: each goes to the lead as a question.
-	"ESS-orphan-of-other-copy-not-adopted": waits(
-		"a guest run that is not coded",
-		"The operations run meets the other copy's orphan only with the preference off, so it cannot tell adoption from the preference.",
-	),
 	"ESS-quit-skips-remote-pane": waits(
 		"a guest run that is not coded",
 		"No run opens a remote pane in the app on the loopback peer.",
-	),
-	"ESS-reaper-ends-orphans-after-grace": waits(
-		"a guest run that is not coded",
-		"No run holds an orphan through a quit longer than three intervals; ruling 2 keeps a quit shorter than three intervals as its control.",
 	),
 	"ESS-remote-pane-restore": waits(
 		"a guest run that is not coded",

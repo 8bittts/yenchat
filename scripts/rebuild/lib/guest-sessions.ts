@@ -523,6 +523,7 @@ export const FAULTS = [
 	"other-owner",
 	"aged-records",
 	"locked-owner",
+	"own-owner",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -543,6 +544,9 @@ echo "fault_state=$(kill -0 "$daemon" 2> /dev/null && echo alive || { [ -S "$Z/$
 echo "fault_state=other"`,
 	"aged-records": `for s in zmx owner tty; do [ -e "$Z/$uuid.$s" ] && touch -t "$(date -v-30M +%Y%m%d%H%M)" "$Z/$uuid.$s" || true; done
 echo "fault_state=aged"`,
+	// This copy's bundle and a process that is not running it: an orphan this copy was showing.
+	"own-owner": `printf '%s\\n%s\\n%s\\n' ${DOMAIN} "${APP_PATH}" 1 > "$Z/$uuid.owner"
+echo "fault_state=own"`,
 	"locked-owner": `chflags uchg "$Z/$uuid.owner"
 echo "fault_state=$(ls -lO "$Z/$uuid.owner" | grep -q uchg && echo locked || echo open)"`,
 };

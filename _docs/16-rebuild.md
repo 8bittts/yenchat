@@ -2037,6 +2037,12 @@ Each `PASS` or `FAIL` line of a planned check comes back with its actual and exp
 A second step starts a session with each app's own `zmx` in a home of its own, writes its build record as the app does, kills its daemon, and lists it with that app's CLI under a 10 s limit: `stale-not-live` needs neither listing to show it live, and `stale-parity` needs the same exit status, the same listing with the UUID and start time replaced, and the same socket left behind.
 The control (`--control`) gives the unknown host the trusted key, the jump case the refusing jump host, starts no session before the listing, starts one under the id the attach asks for, and keeps the candidate's stale daemon alive, so every loopback fact must fail.
 
+`se-reaper-restart` and its control are the `reaper` family: the candidate with the reaper interval and grace at 20 s and 60 s, which scale the row's 5 s and 20 s, because at 5 s the control's quit would have to end within about 4 s of the last watch, below the overhead of one ssh step.
+Two orphans start with zmx while no app runs: `o` has no owner record, and `x` has one that names another copy.
+The first launch is watched past its first sweep, the app quits for 45 s, so the relaunch's first sweep comes more than three intervals after the last one, and the relaunch is watched for 140 s.
+`restarted` needs `o` alive through the first launch and ended a grace after the relaunch's first sweep, within two intervals and the timer's tolerance; `long-quit` needs the planned quit; `not-adopted` needs `x` alive with no client.
+The control quits for 5 s, so observation goes on and `o` ends sooner, and gives `x` this copy's owner record (`own-owner`), so the first sweep reopens it; all three facts must fail.
+
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
 Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, or a guest run that is not coded.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.

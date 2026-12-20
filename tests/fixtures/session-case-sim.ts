@@ -60,6 +60,8 @@ interface Session {
 	records: boolean;
 	aged: boolean;
 	otherOwner: boolean;
+	/** No owner record: a session zmx started with no app, which no copy reopens. */
+	ownerless: boolean;
 	orphanSince: number | null;
 	folder: string;
 	text: boolean;
@@ -116,6 +118,8 @@ class SimulatedClone implements Steps {
 	private interval: number;
 	private grace: number;
 	private lastSweep: string | null = null;
+	/** When the last sweep of any launch ran, which persists across launches as the app's does. */
+	private lastSweepAt: number | null = null;
 	private fakeHome: string | null = null;
 	private launchFolder: string | null = null;
 	private lastPid = 0;
@@ -202,11 +206,20 @@ class SimulatedClone implements Steps {
 		}
 		const orphans = this.all
 			.filter((s) => s.ended === null && !s.client && s.persistent)
-			.filter((s) => !s.otherOwner && ["file", "absent"].includes(s.zmx))
+			.filter((s) => ["file", "absent"].includes(s.zmx))
 			.sort((a, b) => (a.id < b.id ? -1 : 1));
-		const adopt = first ? orphans.splice(0, ADOPTION_LIMIT) : [];
+		// Only an orphan this copy was showing is reopened.
+		const mine = orphans.filter((s) => !s.otherOwner && !s.ownerless);
+		const adopt = first ? mine.slice(0, ADOPTION_LIMIT) : [];
 		this.adopting = adopt;
+		// A sweep more than three intervals after the last restarts observation.
+		const watched =
+			this.lastSweepAt !== null &&
+			this.t - this.lastSweepAt <= 3 * this.interval;
+		this.lastSweepAt = this.t;
 		for (const s of orphans) {
+			if (!watched) s.orphanSince = null;
+			if (adopt.includes(s)) continue;
 			s.orphanSince ??= this.t;
 			if (this.t - s.orphanSince >= this.grace) this.finish(s);
 		}
@@ -345,6 +358,7 @@ class SimulatedClone implements Steps {
 			records: persistent,
 			aged: false,
 			otherOwner: false,
+			ownerless: false,
 			orphanSince: null,
 			folder,
 			text: false,
@@ -563,6 +577,7 @@ class SimulatedClone implements Steps {
 			},
 			"other-owner": () => {
 				s.otherOwner = true;
+				s.ownerless = false;
 				return "other";
 			},
 			"aged-records": () => {
@@ -572,6 +587,12 @@ class SimulatedClone implements Steps {
 			"locked-owner": () => {
 				s.locked = true;
 				return "locked";
+			},
+			"own-owner": () => {
+				s.otherOwner = false;
+				s.ownerless = false;
+				s.ownerPid = 1;
+				return "own";
 			},
 		};
 		this.seen.faults.push({ label, fault, state: apply[fault]() });
@@ -717,6 +738,7 @@ class SimulatedClone implements Steps {
 		this.advance(2);
 		const s = this.newSession(label, `work/${label}`, true, true);
 		s.zmx = "absent";
+		s.ownerless = true;
 		this.record(s);
 	}
 

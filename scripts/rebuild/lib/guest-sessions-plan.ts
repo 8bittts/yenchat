@@ -29,7 +29,8 @@ export type Family =
 	| "interrupt"
 	| "limit"
 	| "ops"
-	| "loopback";
+	| "loopback"
+	| "reaper";
 
 export interface Pane {
 	label: string;
@@ -291,6 +292,45 @@ const loopback = (control = false): SessionPlan => ({
 });
 
 /**
+ * How long the reaper runs leave the app quit between their two launches.
+ * The row's fixture shortens the interval and grace to 5 s and 20 s; these
+ * runs use 20 s and 60 s, the same contract scaled (ruling 2), because at
+ * 5 s the control's quit would have to end within about 4 s of the last
+ * watch to keep the sweep gap at three intervals, below the overhead of one
+ * ssh step. The first sweep comes min(30 s, interval) after a launch
+ * (01-architecture), so a 45 s quit puts the first sweep of the relaunch more
+ * than three intervals after the last sweep, and observation restarts; a 5 s
+ * quit keeps it under three intervals, and observation goes on.
+ */
+export const REAPER_QUIT = { contract: 45, control: 5 } as const;
+/** The first launch is watched past its first sweep (20 s) and quit before the second (40 s). */
+export const REAPER_FIRST_WATCH = 25;
+/** The relaunch is watched past the latest end: the first sweep, the grace, two intervals and the timer's tolerance. */
+export const REAPER_LAST_WATCH = 140;
+
+/**
+ * The reaper's grace across a quit: two orphans started with zmx while no app
+ * runs. `o` has no owner record and is watched to its end; `x` has an owner
+ * record naming another copy, so no window opens for it. The control quits
+ * for less than three intervals and gives `x` this copy's owner record.
+ */
+const reaper = (control = false): SessionPlan => ({
+	family: "reaper",
+	start: "candidate",
+	control,
+	config: [NEW_WINDOW, NO_RESTORE],
+	interval: 20,
+	grace: 60,
+	panes: [
+		{ label: "o", by: "orphan" },
+		{ label: "x", by: "orphan" },
+	],
+	relaunches: [{ to: "candidate", end: "quit" }],
+	faults: [{ label: "x", fault: control ? "own-owner" : "other-owner" }],
+	repairs: [],
+});
+
+/**
  * The checks of the loopback script that each loopback fact reads, with the
  * value each must give; the exit codes are those of `_docs/01-architecture.md`
  * → Remote attach. `null` is the start time of the first listing, which must
@@ -361,6 +401,8 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-ops-control": ops("release", true),
 	"se-cli-loopback": loopback(),
 	"se-cli-loopback-control": loopback(true),
+	"se-reaper-restart": reaper(),
+	"se-reaper-restart-control": reaper(true),
 };
 
 /**
@@ -378,6 +420,8 @@ export const AWAITING: Record<string, string> = {
 	"se-upgrade-killone": CODED,
 	"se-cli-loopback": CODED,
 	"se-cli-loopback-control": CODED,
+	"se-reaper-restart": CODED,
+	"se-reaper-restart-control": CODED,
 };
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
@@ -518,6 +562,7 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 		"long-path-ephemeral",
 	],
 	loopback: [...Object.keys(LOOPBACK_FACTS), "stale-not-live", "stale-parity"],
+	reaper: ["not-adopted", "long-quit", "restarted"],
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -603,6 +648,15 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 		["run", "attach-never-creates"],
 		["run", "stale-not-live"],
 		["run", "stale-parity"],
+	],
+	// Fixed before the first run: the quit lasts less than three intervals,
+	// so observation goes on and the orphan ends sooner than a grace after
+	// the relaunch's first sweep; and the other copy's orphan gets this
+	// copy's owner record, so the first sweep reopens it.
+	reaper: [
+		["o", "restarted"],
+		["run", "long-quit"],
+		["x", "not-adopted"],
 	],
 };
 

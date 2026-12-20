@@ -14,6 +14,9 @@ import {
 	LONG_HOME,
 	type Pane,
 	PLANTED_SESSION,
+	REAPER_FIRST_WATCH,
+	REAPER_LAST_WATCH,
+	REAPER_QUIT,
 	type SessionPlan,
 	SHORT_HOME,
 } from "./guest-sessions-plan";
@@ -317,6 +320,25 @@ const opsFlow: Flow = (run, plan) => {
 	run.end("kill", "t4");
 };
 
+/**
+ * Two orphans, a launch that watches past the first sweep, a quit of the
+ * planned length, and a relaunch watched past the grace.
+ */
+const reaperFlow: Flow = (run, plan) => {
+	run.orphan("o");
+	run.orphan("x");
+	faultsOf(run, plan, "x");
+	run.launch(null);
+	run.watch("t1", REAPER_FIRST_WATCH, "watch");
+	run.look("t1");
+	run.end("quit", "t1");
+	run.wait(plan.control ? REAPER_QUIT.control : REAPER_QUIT.contract);
+	run.launch(null);
+	run.watch("t2", REAPER_LAST_WATCH, "watch");
+	run.look("t2");
+	run.end("kill", "t2");
+};
+
 /** No pane and no launch: the CLI and zmx of the installed candidate against the loopback sshd. */
 const loopbackFlow: Flow = (run, plan) => {
 	run.loopback(plan.control);
@@ -330,4 +352,5 @@ export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	limit: limitFlow,
 	ops: opsFlow,
 	loopback: loopbackFlow,
+	reaper: reaperFlow,
 };

@@ -1923,7 +1923,7 @@
 			"name": "session-survival"
 		},
 		{
-			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit, operations and loopback runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
+			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit, operations, loopback and reaper runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
 			"enums": {
 				"cause": [
 					"inherited-marker",
@@ -1951,7 +1951,9 @@
 					"list-detached",
 					"login-shell",
 					"long-path-ephemeral",
+					"long-quit",
 					"new-tab-ephemeral",
+					"not-adopted",
 					"own-session",
 					"owner-rewritten",
 					"pane-id",
@@ -1962,6 +1964,7 @@
 					"records",
 					"records-removed",
 					"repaired",
+					"restarted",
 					"scrollback",
 					"shell",
 					"split-windows",

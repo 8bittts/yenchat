@@ -99,7 +99,7 @@ describe("the reaper runs", () => {
 
 	test("judge the grace, the restart and the other copy's orphan", () => {
 		expect([...(FAMILY_FACTS.reaper ?? [])].sort()).toEqual(
-			["kept-in-grace", "long-quit", "not-adopted", "restarted"].sort(),
+			["long-quit", "not-adopted", "restarted"].sort(),
 		);
 	});
 
@@ -107,7 +107,7 @@ describe("the reaper runs", () => {
 		expect(judge(good(), planOf(RUN)).filter((f) => !f.holds)).toEqual([]);
 	});
 
-	test("the control breaks the restart, the quit and the other copy's orphan, and keeps the grace", () => {
+	test("the control breaks the restart, the quit and the other copy's orphan", () => {
 		expect(
 			[...(CONTROL_FAILS.reaper ?? [])].map(([s, f]) => `${s}.${f}`).sort(),
 		).toEqual(["o.restarted", "run.long-quit", "x.not-adopted"]);
@@ -144,7 +144,7 @@ describe("each condition of each reaper fact", () => {
 		["no end at all", "restarted", endAt("t2", "o", null)],
 		[
 			"an end inside the first launch",
-			"kept-in-grace",
+			"restarted",
 			(r) => endAt("t1", "o", must(r.launches[0]).t + 22)(r),
 		],
 		[
@@ -207,6 +207,7 @@ describe("the check of the reaper runs", () => {
 			findings(CONTROL, (r) => {
 				const w = must(r.watches.t1);
 				w.events = w.events.filter((e) => !/ x daemon=1 client=1$/.test(e));
+				must(must(r.looks.t1).sessions?.x).client.count = 0;
 			}),
 		).toContain("the control does not fail x not-adopted");
 	});
@@ -226,7 +227,7 @@ describe("the ESS rows the reaper runs judge", () => {
 	test("judge the grace row and the other-copy row with the control", () => {
 		expect(ESS_JUDGES["ESS-reaper-ends-orphans-after-grace"]).toEqual({
 			by: [
-				{ run: RUN, facts: ["kept-in-grace", "restarted", "long-quit"] },
+				{ run: RUN, facts: ["restarted", "long-quit"] },
 				{ run: CONTROL, facts: [] },
 			],
 		});
