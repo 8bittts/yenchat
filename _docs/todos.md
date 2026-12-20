@@ -31,8 +31,8 @@ A public release uses the existing release process and its own acceptance decisi
 
 #### Batch order
 
-1. Restore the build inputs.
-   The clean roots unblock the earlier phase checks.
+1. Build the new candidate on Xcode 27.3.
+   The clean candidate roots unblock the earlier phase checks, and every guest record renews against the new candidate.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -58,12 +58,16 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
-- [ ] Restore separate clean roots, caches and homes for 1.313 and the candidate before resuming.
-  The installed Xcode is 27.3 (27C47) and the declared inputs pin 27B52, so no root builds until Xcode 27.2 is installed beside it and the root environment passes `DEVELOPER_DIR`.
+- [ ] Build clean candidate roots on Xcode 27.3 and keep 1.313 as recorded facts.
+  Decision: the candidate and 2.000 build on the installed Xcode 27.3 (27C47), and no 1.313 root is rebuilt.
+  The 1.313 records keep 27B52, because the rollback proof binds the declared inputs and their toolchain, and this Mac no longer runs the macOS that built 1.313.
+  Give the candidate root its own toolchain pin, checked by `86`, and leave `24` and the rollback checks unchanged.
+  Merge `rebuild-webcli` first; the merge head is the app commit of the new candidate.
   The official artifact check (`10`) and the offline rebuild (`27`) pass with the installed tools.
   Check engine, zmx, dependency and link maps against each revision, including the signed offline inputs.
-  Compare the resulting artifact with the signed candidate record before reusing any result.
+  Explain the seven Info.plist build keys that differ from the reference bundle.
   Reject foreign paths, stale frameworks, wrong headers, undeclared files and incremental builds that retain removed sources.
+  Sign the new candidate, then renew the 34 guest records that name the old one before reusing any result.
 - [ ] Prove the last two isolation cells, clipboard and system grants for a second account, and the Keychain decoy, with a person at the guest's screen.
   A second account must be logged in to the guest's own screen, and a person answers each privacy prompt in the guest's System Settings.
   Adding the Keychain decoy over SSH fails with `User interaction is not allowed.`, so that check needs the guest's own session.
@@ -122,6 +126,8 @@ The operator decided that this version ships on the extracted host with the pinn
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
+  The session operations runs (`se-ops-*`) are coded and not run; `99 --check` lists their three records as awaiting.
+  Run them, the upgrade run with one daemon killed and the loopback SSH run on the new candidate, so no guest run is done twice.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return, because the restoration save holds a closed pane's view that long in the candidate.
@@ -154,7 +160,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Require clean gates and review the full merge before moving product changes onto the shipping line.
 - [ ] Land the kept `yen web` fixes with the next candidate build.
   The branch `rebuild-webcli` holds them, 12 commits on top of an earlier `rebuild` commit: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
-  Merging them makes the candidate records stale, so merge only when a candidate can be built.
+  Merging them makes the candidate records stale, so merge them as the first step of the new candidate build.
   Then prove in a guest without the Command Line Tools that `yen web status` and `yen web open` answer and no install window opens.
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
   Its version is `2.000`, build number 2000; `is_valid_release_version` refuses a form such as `2.0`.
