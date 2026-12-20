@@ -18,9 +18,12 @@ import {
 import {
 	DOCK_TILE_RELEASE_DOMAIN,
 	dockTileReleaseDomainCause,
+	GUEST_RUN_GUARD_LINES,
+	guestMark,
 	loadRuntimeCapture,
 	RUNTIME_CAPTURE_JUDGES,
 	type RuntimeCapture,
+	withGuestMark,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const root = join(import.meta.dir, "..");
@@ -46,6 +49,8 @@ function guestRecord(
 		after?: Facts | undefined;
 		isolation?: string | undefined;
 		host?: string;
+		problems?: string[];
+		deleted?: boolean | undefined;
 	} = {},
 ): RuntimeCapture {
 	const changed = over.changed ?? [RELEASE_DOMAIN_PLIST];
@@ -60,9 +65,14 @@ function guestRecord(
 			...((hostOff as unknown as { capture: object }).capture ?? {}),
 			host: over.host ?? "guest",
 			isolation_record: "rebuild/guest/isolation/candidate.json",
+			run_problems: over.problems ?? [...GUEST_RUN_GUARD_LINES],
 		},
 		operator_state: { changed_paths: changed.length, changed },
-		guest: { release_domain: domain },
+		guest: {
+			release_domain: domain,
+			cleanup:
+				"deleted" in over ? { deleted: over.deleted } : { deleted: true },
+		},
 		...("isolation" in over
 			? over.isolation === undefined
 				? {}
@@ -300,5 +310,100 @@ describe("the facts the cause reads", () => {
 			"utf8",
 		);
 		expect(runner).toContain("release_domain: releaseDomainOf(seen)");
+	});
+});
+
+describe("the provisional mark follows the cause", () => {
+	const EXPLAINED = {
+		cause: DOCK_TILE_RELEASE_DOMAIN,
+		problems: [...GUEST_RUN_GUARD_LINES],
+	};
+
+	test("the run guard's two lines name the release plist", () => {
+		expect(GUEST_RUN_GUARD_LINES).toEqual([
+			`operator state changed: ${RELEASE_DOMAIN_PLIST}`,
+			`run guard: operator root changed: $HOME/${RELEASE_DOMAIN_PLIST}`,
+		]);
+	});
+
+	test("drops the mark when the cause explains every run problem and the clone was deleted", () => {
+		expect(guestMark(guestRecord())).toEqual({
+			provisional: false,
+			explained_by: EXPLAINED,
+		});
+	});
+
+	test("a run with no problem and a deleted clone carries no mark and names no cause", () => {
+		expect(guestMark(guestRecord({ problems: [] }))).toEqual({
+			provisional: false,
+			explained_by: null,
+		});
+	});
+
+	test("keeps the mark for any unexplained problem", () => {
+		for (const r of [
+			guestRecord({
+				problems: [...GUEST_RUN_GUARD_LINES, "the probe did not finish"],
+			}),
+			guestRecord({ problems: ["operator state changed: .zshrc"] }),
+			guestRecord({
+				after: { state: "present", bytes: 70, keys: ["NSWindow Frame x"] },
+			}),
+			guestRecord({ isolation: "isolated" }),
+			guestRecord({ changed: [RELEASE_DOMAIN_PLIST, ".zshrc"] }),
+		]) {
+			expect(guestMark(r)).toEqual({ provisional: true, explained_by: null });
+		}
+	});
+
+	test("keeps the mark when the clone was not deleted or its cleanup is missing", () => {
+		for (const r of [
+			guestRecord({ deleted: false }),
+			guestRecord({ deleted: undefined }),
+			guestRecord({ problems: [], deleted: false }),
+		]) {
+			expect(guestMark(r).provisional).toBe(true);
+		}
+	});
+
+	test("the record gets the mark from its own facts and the named isolation record", () => {
+		const dir = mkdtempSync(join(tmpdir(), "mark-290-"));
+		mkdirSync(join(dir, "rebuild/guest/isolation"), { recursive: true });
+		const { guest_isolation: _drop, ...record } = guestRecord() as Record<
+			string,
+			unknown
+		>;
+		const write = (domain: string) =>
+			writeFileSync(
+				join(dir, "rebuild/guest/isolation/candidate.json"),
+				JSON.stringify({ judgment: { domain } }),
+			);
+		write("not-isolated");
+		const marked = withGuestMark(record, dir);
+		const capture = marked.capture as Record<string, unknown>;
+		expect(capture.provisional).toBe(false);
+		expect(capture.explained_by).toEqual(EXPLAINED);
+		expect(capture.run_problems).toEqual([...GUEST_RUN_GUARD_LINES]);
+		expect("guest_isolation" in marked).toBe(false);
+		write("isolated");
+		const kept = withGuestMark(marked, dir).capture as Record<string, unknown>;
+		expect(kept.provisional).toBe(true);
+		expect("explained_by" in kept).toBe(false);
+	});
+
+	test("102 marks each record when it writes it, re-marks with --mark, and --check refuses a mark its facts do not give", () => {
+		const runner = readFileSync(
+			join(root, "scripts/rebuild/102-guest-runtime-capture.ts"),
+			"utf8",
+		);
+		expect(
+			runner.match(/withGuestMark\(/g)?.length ?? 0,
+		).toBeGreaterThanOrEqual(3);
+		expect(runner).toContain('process.argv.includes("--mark")');
+		const readme = readFileSync(
+			join(root, "scripts/00-scripts-readme.md"),
+			"utf8",
+		);
+		expect(readme).toContain("rebuild/102-guest-runtime-capture.ts --mark");
 	});
 });
