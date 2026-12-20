@@ -26,6 +26,10 @@
 		"candidate": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
 		"release": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b"
 	},
+	"collection": {
+		"archive_sha256": "2053b47f1b03882e3744c867a65d20bbf21d96f3a92b83b1dd37b70bb7c38eb2",
+		"pinned": "added at regeneration, after entries, dirs, domain_changes and home_media derived again from this archive matched the record"
+	},
 	"config_keys": {
 		".config/yen/config": [
 			"background-blur-radius",
@@ -4638,5 +4642,91 @@
 			"launch": "open -a /Applications/YEN.app (launch by path)",
 			"replace": "ditto of the staged signed bundle over /Applications/YEN.app"
 		}
+	},
+	"wallpaper": {
+		"f0": [
+			{
+				"displayID": 1,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 3,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			},
+			{
+				"displayID": 2,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			}
+		],
+		"f1": [
+			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"f2": [
+			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"f3": [
+			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"f4": [
+			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		]
 	}
 }
