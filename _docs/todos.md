@@ -31,8 +31,8 @@ A public release uses the existing release process and its own acceptance decisi
 
 #### Batch order
 
-1. Build the new candidate on Xcode 27.3.
-   The clean candidate roots unblock the earlier phase checks, and every guest record renews against the new candidate.
+1. Renew every guest record against the Xcode 27.3 candidate and judge the renewed records.
+   The candidate is built and signed, and the earlier phase checks and every guest row rest on it.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -58,21 +58,26 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
-- [ ] Build clean candidate roots on Xcode 27.3 and keep 1.313 as recorded facts.
-  Decision: the candidate and 2.000 build on the installed Xcode 27.3 (27C47), and no 1.313 root is rebuilt.
-  The 1.313 records keep 27B52, because the rollback proof binds the declared inputs and their toolchain, and this Mac no longer runs the macOS that built 1.313.
-  Give the candidate root its own toolchain pin, checked by `86`, and leave `24` and the rollback checks unchanged.
-  Merge `rebuild-webcli` first; the merge head is the app commit of the new candidate.
-  The official artifact check (`10`) and the offline rebuild (`27`) pass with the installed tools.
-  Check engine, zmx, dependency and link maps against each revision, including the signed offline inputs.
-  Explain the seven Info.plist build keys that differ from the reference bundle.
-  Reject foreign paths, stale frameworks, wrong headers, undeclared files and incremental builds that retain removed sources.
-  Sign the new candidate, then renew the 34 guest records that name the old one before reusing any result.
+- [ ] Renew the 34 guest records against the Xcode 27.3 candidate and judge them.
+  The candidate of app commit `89092a06` is built on Xcode 27.3 (27C47), packed and signed with the Developer ID; `rebuild/build/candidate/signed.json` names it, and 1.313 stays recorded facts on 27B52.
+  One build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
+  After the guest runs, write the rows offline, then run every `--check`, with `49` last.
+  Until the records are renewed, the tests that judge the committed guest records fail because the records name the earlier candidate.
+  Rerun alone each test file that failed only under load.
+  A Homebrew upgrade of `node` or `python3` makes the candidate host-tools pin stale; renew it with `86 --trace-tools` before the next build.
+- [ ] Decide how a later build of one commit is admitted on Xcode 27.3.
+  Two builds of one commit at one path differ in 1,071 bytes of the main executable: `LC_UUID`, and which of two GOT slots bound to `_objc_msgSend` each stub loads.
+  Look first for a link setting or an input order that fixes the slot choice; otherwise write a proof that sets exactly these bytes aside, with a failing test first.
+  Until then `sameBuildFindings` admits no second build, and the pair fixture stays the Xcode 27.2 pair.
+- [ ] Make the tools base for the guest rows that need developer tools.
+  Mount the host's Xcode read-only into a guest clone and point `DEVELOPER_DIR` at it through a link named `Xcode.app`.
+  A person runs `sudo xcodebuild -license accept` and `sudo xcodebuild -runFirstLaunch` once in that guest; without the accepted license every tool except `xcodebuild -version` exits 69.
+  Keep that guest as a second base, then prove that the license carries to its clones and that XCTest runs there.
 - [ ] Prove the last two isolation cells, clipboard and system grants for a second account, and the Keychain decoy, with a person at the guest's screen.
   A second account must be logged in to the guest's own screen, and a person answers each privacy prompt in the guest's System Settings.
   Adding the Keychain decoy over SSH fails with `User interaction is not allowed.`, so that check needs the guest's own session.
   The guest runs settled the preferences domain, both custom icon keys and config includes (`101-guest-isolation.ts`); keep each negative control failing for its fixed reason.
-- [ ] Capture the five web and link runtime rows on a build with the `yen web` fix and a front window.
+- [ ] Capture the five web and link runtime rows on the new candidate with a front window.
   `ECA-web-status`, `ECA-web-open`, `ECA-web-open-split` and `ECA-web-stateful-targets` pass only on the provisional host record, and `ECA-terminal-links` is pending; the other 34 runtime rows rest on guest captures of the signed candidate.
   The guest base image holds Setup Assistant in front, so finish it there with a person or run these rows on the Mac's screen.
   Run 1.313 web commands only in an isolated guest with no other YEN because that CLI broadcasts; its `yen web` needs a `python3` there.
@@ -126,11 +131,13 @@ The operator decided that this version ships on the extracted host with the pinn
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
-  The session operations runs (`se-ops-*`) are coded and not run; `99 --check` lists their three records as awaiting.
-  Run them, the upgrade run with one daemon killed and the loopback SSH run on the new candidate, so no guest run is done twice.
+  Coded and not run, with their records listed as awaiting by `99 --check`: the session operations runs (`se-ops-*`), the upgrade run with one daemon killed (`se-upgrade-killone`) and the loopback SSH runs (`se-cli-loopback`, `se-cli-loopback-control`).
+  Run them on the new candidate after the renewal queue, then write the rows with `99`.
+  `scripts/rebuild/lib/guest-sessions-ess.ts` names what judges each of the 72 pending rows or what the row waits for: the tools base, a person, the second Mac, another signed identity, the 2.000 build, or a guest run still to be coded.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return, because the restoration save holds a closed pane's view that long in the candidate.
+  Compare the rendered picture of 1.313 and the candidate in a running app for text cells, images, backgrounds and full-screen passes: the Xcode 27.3 Metal compiler gives other shader bytecode from the same source, and bytes cannot show that the picture is the same.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
 - [ ] **Shell, CLI and automation.** Test installed bundle paths, bash and zsh integration, external shell initialization, prompts, PATH, terminfo, clipboard, CLI exit codes and output, IDE commands, helper launches, AppleScript event codes and Shortcuts grants.
   Verify allowed, denied and disabled actions.
@@ -144,7 +151,7 @@ The operator decided that this version ships on the extracted host with the pinn
 - [ ] Close the 71 pending upgrade rows: 54 display rows, 12 checks with a person, three automated rows, one hardware row and one update transport row.
   The other 29 of the 100 rows pass in the guest, where the signed candidate replaces 1.313 in place.
   Walk `rebuild/upgrade/display-checklist.md` with a person at the guest's screen; the stored state of all 54 display rows already passes.
-  Run the three automated rows (agent state, IDE records and IDE trust) in a guest base that has the Command Line Tools.
+  Run the three automated rows (agent state, IDE records and IDE trust) in the tools base.
   Click a notification that 1.313 delivered after the update, and add a native test that decodes a legacy-only notification payload, because no test covers that route.
   Phase 6 repeats every passing row with the update delivered through Sparkle and closes the transport row. [Upgrade runs in the guest](16-rebuild.md#upgrade-runs-in-the-guest)
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
@@ -158,10 +165,10 @@ The operator decided that this version ships on the extracted host with the pinn
   Retain the undo-timeout patch retirement, the bounded zmx queue and the CLI targeting fixes.
   Recheck every new shipping decision and renew records invalidated by integration.
   Require clean gates and review the full merge before moving product changes onto the shipping line.
-- [ ] Land the kept `yen web` fixes with the next candidate build.
-  The branch `rebuild-webcli` holds them, 12 commits on top of an earlier `rebuild` commit: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
-  Merging them makes the candidate records stale, so merge them as the first step of the new candidate build.
-  Then prove in a guest without the Command Line Tools that `yen web status` and `yen web open` answer and no install window opens.
+- [ ] Prove the `yen web` fix in a guest without the Command Line Tools.
+  The candidate carries the fix: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
+  Prove that `yen web status` and `yen web open` answer and no install window opens.
+  Decide whether 1.313 users get the fix before 2.000.
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
   Its version is `2.000`, build number 2000; `is_valid_release_version` refuses a form such as `2.0`.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
