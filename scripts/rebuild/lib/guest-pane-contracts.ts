@@ -777,7 +777,7 @@ export function paneFindings(r: PaneRecord, commit: string): string[] {
 		out.push(
 			`${r.id}: the copy carries commit ${r.copy.commit}, not ${commit}`,
 		);
-	for (const n of [1, 2, 3])
+	for (const n of LAUNCHES.map((_, i) => i + 1))
 		if (r.steps[`pc-end-${n}`]?.[`ended_${n}`] !== "yes")
 			out.push(`${r.id}: launch ${n} did not end by SIGTERM`);
 	if (plan.control)
