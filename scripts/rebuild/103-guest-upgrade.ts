@@ -93,6 +93,8 @@ import {
 	CLI_LIB,
 	cliPinsScript,
 	collectUpgradeScript,
+	controlAppQuitScript,
+	controlAppScript,
 	controlStartScript,
 	controlWaitScript,
 	dockReadScript,
@@ -151,6 +153,8 @@ export interface UpgradePlan {
 	browse: boolean;
 	/** A control clone: the same home and timeline with no YEN installed or launched. */
 	control?: boolean;
+	/** In a control clone, a system app launched where the main run launches YEN. */
+	controlApp?: string;
 }
 
 const U1_PLAN: UpgradePlan = {
@@ -165,6 +169,16 @@ const U1_PLAN: UpgradePlan = {
 
 /** The main sessions run the offline judge reads; up-u1 is kept as evidence outside the repository. */
 export const MAIN_RUN = "up-u1b";
+/** The fault run whose controls the offline judge checks; up-u4 stays as evidence. */
+export const CONTROL_RUN = "up-u4b";
+/** The no-YEN control clones the named macOS causes rest on. */
+export const NO_YEN_RUNS = ["up-c0", "up-c1"];
+/** Where up-u1b launched YEN, quit it and read the home, in seconds after its first launch; the TextEdit control repeats it. */
+export const CONTROL_APP_TIMELINE = [
+	{ launch: 0, quit: 61, label: "s1", read: 65 },
+	{ launch: 72, quit: 124, label: "s2", read: 129 },
+	{ launch: 137, quit: 183, label: "s3", read: 188 },
+];
 /** When the control clone reads the home, in seconds after its start: where up-u1 took s1, s2 and s3 after its first launch. */
 export const CONTROL_POINTS: Record<string, number> = {
 	s1: 66,
@@ -175,6 +189,26 @@ export const CONTROL_POINTS: Record<string, number> = {
 export const UPGRADE_RUNS: Record<string, UpgradePlan> = {
 	"up-u1": { ...U1_PLAN },
 	"up-u1b": { ...U1_PLAN },
+	"up-u4b": {
+		home: "current",
+		sessions: true,
+		start: "release",
+		faults: [...UPGRADE_FAULTS],
+		downgrade: true,
+		configPath: false,
+		browse: false,
+	},
+	"up-c1": {
+		home: "current",
+		sessions: false,
+		start: "release",
+		faults: [],
+		downgrade: false,
+		configPath: false,
+		browse: false,
+		control: true,
+		controlApp: "TextEdit",
+	},
 	"up-c0": {
 		home: "current",
 		sessions: false,
@@ -689,7 +723,8 @@ function buildRecord(
 			]),
 		),
 		entries,
-		dirs: childNames(trees, [...parentDirs(files), "."]),
+		dirs: childNames(trees, [...parentDirs(files), ".", "Movies"]),
+		...(plan.control ? { control_app: plan.controlApp ?? null } : {}),
 		prefs,
 		domain_changes: diffs,
 		config_keys: configKeys,
@@ -729,17 +764,44 @@ function buildRecord(
 }
 
 /** The control clone: the fixture home, nothing installed or launched, and the home read where up-u1 read it. */
-function controlFlow(run: Run): string[] {
+function controlFlow(run: Run, app?: string): string[] {
 	run.g("up-home", upHomeScript("", false));
 	run.snapshot("s0", false);
 	const start = run.g("up-control-start", controlStartScript());
 	if (start.get("app_installed") !== "no" || start.get("yen_processes") !== "0")
 		throw new Error("the control clone has YEN installed or running");
+	if (app) return controlAppTimeline(run, app);
 	for (const [label, offset] of Object.entries(CONTROL_POINTS)) {
 		run.g(`up-wait-${label}`, controlWaitScript(label, offset), offset + 120);
 		run.snapshot(label, false);
 	}
 	return ["s0", ...Object.keys(CONTROL_POINTS)];
+}
+
+/** The control clone with another app: launch, quit and read the home where up-u1b did with YEN. */
+function controlAppTimeline(run: Run, app: string): string[] {
+	CONTROL_APP_TIMELINE.forEach((p, i) => {
+		const launch = `launch${i + 1}`;
+		run.g(
+			`up-wait-${launch}`,
+			controlWaitScript(launch, p.launch),
+			p.launch + 120,
+		);
+		run.g(`up-control-app-${launch}`, controlAppScript(launch, app), 120);
+		run.g(
+			`up-wait-quit${i + 1}`,
+			controlWaitScript(`quit${i + 1}`, p.quit),
+			p.quit + 120,
+		);
+		run.g(`up-control-quit-${launch}`, controlAppQuitScript(launch), 120);
+		run.g(
+			`up-wait-${p.label}`,
+			controlWaitScript(p.label, p.read),
+			p.read + 120,
+		);
+		run.snapshot(p.label, false);
+	});
+	return ["s0", ...CONTROL_APP_TIMELINE.map((p) => p.label)];
 }
 
 function guestPart(
@@ -763,7 +825,7 @@ function guestPart(
 			plan.sessions || plan.control
 				? null
 				: floorFlow(run, ctx, plan, built, pins);
-		const control = plan.control ? controlFlow(run) : null;
+		const control = plan.control ? controlFlow(run, plan.controlApp) : null;
 		const labels = flow?.labels ?? floor?.labels ?? control ?? [];
 		const collected = collect(ctx, labels, scratch);
 		return {
@@ -897,16 +959,32 @@ export function judgeAll(root: string): {
 		floorRelease: records["up-u2a"] ?? null,
 		floorCandidate: records["up-u2b"] ?? null,
 		coverage: m.coverage,
+		noYen: NO_YEN_RUNS.flatMap((n) => (records[n] ? [records[n]] : [])),
 	};
 	const verdicts = rows.map((r) =>
 		judgeRow(r, { ...base, main: records[MAIN_RUN] ?? null }, ALT_TERM),
 	);
-	const controls = records["up-u4"]
+	const controls = records[CONTROL_RUN]
 		? rows.map((r) =>
-				judgeRow(r, { ...base, main: records["up-u4"] ?? null }, ALT_TERM),
+				judgeRow(r, { ...base, main: records[CONTROL_RUN] ?? null }, ALT_TERM),
 			)
 		: null;
 	return { verdicts, controls, rows };
+}
+
+/** Each record's home media folder births and launch times. */
+function printHomeMedia(root: string): void {
+	for (const r of Object.values(readUpgradeRecords(root)))
+		if (r.home_media)
+			console.log(
+				`HOME-MEDIA|${r.run}|${Object.entries(r.home_media.dirs)
+					.map(([d, s]) => `${d}=${s ?? "absent"}`)
+					.join(" ")}|launches=${
+					Object.entries(r.home_media.launches)
+						.map(([n, s]) => `${n}@${s}`)
+						.join(",") || "none"
+				}`,
+			);
 }
 
 function report(root: string, writeList: boolean): void {
@@ -925,21 +1003,15 @@ function report(root: string, writeList: boolean): void {
 				.map(([k, n]) => `${k}=${n}`)
 				.join(" ")}`,
 		);
+	for (const v of [...verdicts, ...(controls ?? [])].filter((x) => x.cause))
+		console.log(
+			`CAUSE|${v.run}|${v.id}|${v.cause?.id}|rests_on=${v.cause?.rests_on.join(",")}|${v.cause?.entries.join(",")}`,
+		);
 	for (const v of verdicts.filter((x) => x.outcome === "fail"))
 		console.log(`FAIL|${v.id}|${v.reason}`);
-	for (const r of Object.values(readUpgradeRecords(root)))
-		if (r.home_media)
-			console.log(
-				`HOME-MEDIA|${r.run}|${Object.entries(r.home_media.dirs)
-					.map(([d, s]) => `${d}=${s ?? "absent"}`)
-					.join(" ")}|launches=${
-					Object.entries(r.home_media.launches)
-						.map(([n, s]) => `${n}@${s}`)
-						.join(",") || "none"
-				}`,
-			);
+	printHomeMedia(root);
 	if (controls)
-		for (const c of controlResults(controls))
+		for (const c of controlResults(controls, CONTROL_RUN))
 			console.log(
 				`CONTROL|${c.fault}|${c.pass ? "pass" : "fail"}|failed=${c.failed.join(",") || "none"}`,
 			);

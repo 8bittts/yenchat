@@ -467,3 +467,46 @@ echo "wait_seconds=$d"
 echo "marker=up-wait-${label}"
 `;
 }
+
+const CONTROL_APP = /^[A-Za-z]{1,30}$/;
+const LAUNCH_LABEL = /^launch([1-9])$/;
+
+/**
+ * The control clone's stand-in launch: open a system app that is not YEN by
+ * name, record its pid, and write `open-stderr-<n>.txt` so the launch is timed
+ * like a YEN launch.
+ */
+export function controlAppScript(label: string, app: string): string {
+	const m = LAUNCH_LABEL.exec(label);
+	need(m !== null, "launch label");
+	need(CONTROL_APP.test(app), "app name");
+	const S = SV_DIR;
+	return `set -e
+if pgrep -x yen > /dev/null; then echo "yen_running=yes"; exit 1; fi
+open -a ${app} 2> "${S}/open-stderr-${m?.[1]}.txt" && echo "open_exit=0" || echo "open_exit=$?"
+pid=""
+i=0
+while [ -z "$pid" ] && [ $i -lt 60 ]; do pid=$(pgrep -x ${app} | head -1 || true); [ -n "$pid" ] || sleep 0.5; i=$((i+1)); done
+test -n "$pid"
+echo "app_pid=$pid"
+echo "$pid" > "${S}/control-app-pid.txt"
+echo "marker=up-control-app-${label}"
+`;
+}
+
+/** End the control app with a quit it handles (`quit.js`) by its recorded pid; after 40 s the pid is killed. */
+export function controlAppQuitScript(label: string): string {
+	need(LABEL.test(label), "label");
+	const S = SV_DIR;
+	return `set -e
+app=$(cat "${S}/control-app-pid.txt")
+kill -0 "$app"
+q=$(perl -e 'alarm 20; exec @ARGV' /usr/bin/osascript -l JavaScript "${S}/quit.js" "$app" 2> /dev/null || echo error)
+echo "quit_request=$q"
+i=0
+while kill -0 "$app" 2> /dev/null && [ $i -lt 80 ]; do sleep 0.5; i=$((i+1)); done
+if kill -0 "$app" 2> /dev/null; then kill -KILL "$app"; echo "ended_by=quit-timeout-kill"; else echo "ended_by=quit"; fi
+sleep 3
+echo "marker=up-control-quit-${label}"
+`;
+}

@@ -644,6 +644,8 @@ Each run writes `rebuild/guest/upgrade/<run>.json`, and the offline mode judges 
 | `up-u2b` | older-forms | the same with the candidate in place before the first launch |
 | `up-u1b` | current | `up-u1` again; the offline judge reads this record, and `up-u1` stays as evidence outside the repository |
 | `up-c0` | current | the control clone: no YEN installed or launched, the home read where `up-u1` read it after its first launch |
+| `up-c1` | current | the control clone with TextEdit launched and quit where `up-u1b` launched and quit YEN |
+| `up-u4b` | current | `up-u4` again with the named causes in place; the offline judge checks its controls, and `up-u4` stays as evidence |
 
 The transition is a quit the app handles, `ditto` of the staged signed bundle over `/Applications/YEN.app`, and a launch by path.
 The record names it in `transition.method`, so the Sparkle rehearsal can repeat the same rows through the updater with the same runner.
@@ -658,7 +660,9 @@ A preference or Application Support row whose stored value held stays `pending` 
 `--checklist` writes `rebuild/upgrade/display-checklist.md`, one line per owed setting with its fixture value and where it shows, for one manual pass.
 The session rows judge only a session alive at the candidate launch; with none they stay pending.
 Each record times the home media folders against the launches, and the control clone `up-c0` shows whether macOS makes `~/Movies/TV` without YEN.
-In `up-u4` each fault must fail its own rows for its stated reason and nothing else (`controlResults`).
+Two named causes pass a row only with a no-YEN control that shows the same thing: `macos-media-library` covers exactly a new `Movies` with `Movies/TV`, and `macos-maintained-preferences` covers only the keys in `MAINTAINED_KEYS`, where the Dock keys need a control that launched another app.
+The verdict names the cause and the control records it rests on in `cause`.
+In `up-u4b` each fault must fail its own rows for its stated reason, and no other row judged from that run fails (`controlResults`); a floor row is judged from the floor runs, so it is never a control's stray.
 
 ### Shipping branch
 

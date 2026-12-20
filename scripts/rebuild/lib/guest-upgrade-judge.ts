@@ -57,6 +57,8 @@ export interface UpgradeRecord {
 	browse: { ran: boolean; at_prompt: boolean } | null;
 	dock: Record<string, string> | null;
 	crash: ByLabel<string[]>;
+	/** In a no-YEN control clone, the app launched where the main run launches YEN. */
+	control_app?: string | null;
 	/** Each home media folder's birth and each launch's start, in seconds from the first launch (or the control's start). */
 	home_media?: {
 		dirs: Record<string, number | null>;
@@ -72,6 +74,14 @@ export interface Verdict {
 	state?: "pass" | "fail";
 	run: string | null;
 	facts: string[];
+	/** A named cause that explains the run's differences, and the no-YEN control records it rests on. */
+	cause?: NamedCause;
+}
+
+export interface NamedCause {
+	id: "macos-media-library" | "macos-maintained-preferences";
+	rests_on: string[];
+	entries: string[];
 }
 
 export interface Row {
@@ -93,6 +103,8 @@ export interface JudgeContext {
 	floorRelease: UpgradeRecord | null;
 	floorCandidate: UpgradeRecord | null;
 	coverage: Record<string, Coverage>;
+	/** The no-YEN control clones (`up-c0`, `up-c1`), which the named macOS causes rest on. */
+	noYen?: UpgradeRecord[];
 }
 
 /** Rows whose contract is about the update transport itself; a `ditto` transition does not close them. */
@@ -297,15 +309,94 @@ function configRow(row: Row, ctx: JudgeContext): Verdict {
 	]);
 }
 
+/** The only new home entries `macos-media-library` explains: macOS's media library makes them with no YEN (`up-c0`). */
+const MEDIA_LIBRARY_ENTRIES = ["Movies", "Movies/TV"];
+
+/** The exact preference keys `macos-maintained-preferences` explains; each must change in a no-YEN control. */
+export const MAINTAINED_KEYS = [
+	"host~NSGlobalDomain com.apple.gms.availability.unifiedReasons",
+	"host~NSGlobalDomain com.apple.gms.availability.useCaseReadiness",
+	"host~NSGlobalDomain com.apple.gms.enhancedSiri.lastUpdated",
+	"host~NSGlobalDomain com.apple.gms.enhancedSiri.reasons",
+	"user~com.apple.dock mod-count",
+	"user~com.apple.dock recent-apps",
+];
+/** Keys a launch changes: only a control that launched another app (`control_app`) proves them. */
+const LAUNCH_KEYS = new Set([
+	"user~com.apple.dock mod-count",
+	"user~com.apple.dock recent-apps",
+]);
+
+/** The no-YEN control records: a run with no build in its transition. */
+function noYenControls(ctx: JudgeContext): UpgradeRecord[] {
+	return (ctx.noYen ?? []).filter((r) => r.transition.builds.length === 0);
+}
+
+/** Whether a no-YEN control shows Movies appear in the home and Movies/TV made. */
+function controlMadeMedia(c: UpgradeRecord): boolean {
+	const byLabel = Object.values(c.dirs["."] ?? {});
+	const first = byLabel[0] ?? [];
+	return (
+		!first.includes("Movies") &&
+		byLabel.some((names) => (names ?? []).includes("Movies")) &&
+		c.home_media?.dirs.Movies != null &&
+		c.home_media?.dirs["Movies/TV"] != null
+	);
+}
+
+/** `macos-media-library` when the new entries are exactly Movies and Movies/TV and a no-YEN control shows the same. */
+function mediaLibraryCause(
+	r: UpgradeRecord,
+	fresh: string[],
+	ctx: JudgeContext,
+	b: string,
+): NamedCause | null {
+	if (fresh.length !== 1 || fresh[0] !== "./Movies") return null;
+	if (
+		r.home_media?.dirs.Movies == null ||
+		r.home_media.dirs["Movies/TV"] == null
+	)
+		return null;
+	const inMovies = r.dirs.Movies?.[b];
+	if (inMovies && inMovies.some((n) => n !== "TV")) return null;
+	const proof = noYenControls(ctx).filter(controlMadeMedia);
+	if (proof.length === 0) return null;
+	return {
+		id: "macos-media-library",
+		rests_on: proof.map((c) => c.run),
+		entries: MEDIA_LIBRARY_ENTRIES,
+	};
+}
+
+/** The no-YEN controls that show one maintained key change, or none when the key is outside the list. */
+function maintainedProof(ctx: JudgeContext, key: string): string[] {
+	if (!MAINTAINED_KEYS.includes(key)) return [];
+	return noYenControls(ctx)
+		.filter((c) => !LAUNCH_KEYS.has(key) || !!c.control_app)
+		.filter((c) =>
+			Object.values(c.domain_changes).some((changes) =>
+				changes.some((x) => `${x.domain} ${x.key}` === key),
+			),
+		)
+		.map((c) => c.run);
+}
+
 function untouchedRow(row: Row, ctx: JudgeContext): Verdict {
 	const r = ctx.main;
 	if (!r) return pending(row.id, "no sessions run record");
 	const files = coverageOf(ctx, row).files;
 	const failures = fileFailures(r, files, "s1", "s2");
-	for (const dir of new Set(files.map(parentOf)))
-		for (const n of newSiblings(r, dir, "s1", "s2"))
-			failures.push(`${dir}/${n}: new beside it`);
-	return verdict(row.id, r.run, failures);
+	const fresh = [...new Set(files.map(parentOf))].flatMap((dir) =>
+		newSiblings(r, dir, "s1", "s2").map((n) => `${dir}/${n}`),
+	);
+	const cause = mediaLibraryCause(r, fresh, ctx, "s2");
+	if (!cause) {
+		failures.push(...fresh.map((f) => `${f}: new beside it`));
+		return verdict(row.id, r.run, failures);
+	}
+	const fact = `${cause.entries.join(" and ")} new: ${cause.id}, shown without YEN in ${cause.rests_on.join(", ")}`;
+	const v = verdict(row.id, r.run, failures, [fact]);
+	return v.outcome === "pass" ? { ...v, cause } : v;
 }
 
 /** Entries under the roots, as `path=fact`, for one label. */
@@ -356,11 +447,26 @@ function domainRow(row: Row, ctx: JudgeContext): Verdict {
 	const changes = (r.domain_changes["s1-s2"] ?? []).filter((c) =>
 		domains.includes(c.domain.replace(/^(user|host)~/, "")),
 	);
-	return verdict(
-		row.id,
-		r.run,
-		changes.map((c) => `${c.domain}${c.key ? ` ${c.key}` : ""}: ${c.change}`),
+	const text = (c: (typeof changes)[number]) =>
+		`${c.domain}${c.key ? ` ${c.key}` : ""}: ${c.change}`;
+	const proofs = changes.map((c) =>
+		maintainedProof(ctx, `${c.domain} ${c.key}`),
 	);
+	const open = changes.filter((_, i) => (proofs[i] ?? []).length === 0);
+	const explained = changes.filter((_, i) => (proofs[i] ?? []).length > 0);
+	const facts = explained.map(
+		(c) => `${text(c)} (macos-maintained-preferences)`,
+	);
+	const v = verdict(row.id, r.run, open.map(text), facts);
+	if (v.outcome !== "pass" || explained.length === 0) return v;
+	return {
+		...v,
+		cause: {
+			id: "macos-maintained-preferences",
+			rests_on: [...new Set(proofs.flat())].sort(),
+			entries: explained.map((c) => `${c.domain} ${c.key}`),
+		},
+	};
 }
 
 function prefsDomainRow(row: Row, ctx: JudgeContext): Verdict {
@@ -726,37 +832,51 @@ export interface ControlResult {
 }
 
 /** What each fault of the control run must fail, and nothing else. */
-export const CONTROL_EXPECT: Record<
-	string,
-	{ rows: string[]; reason: RegExp }
-> = {
-	"ssh-byte": { rows: ["UPG-external.ssh-config"], reason: /digest changed/ },
+/**
+ * Each fault's rows and the reason each must fail for, fixed before the run.
+ * The kept-shell reason changed after up-u4: the candidate rebuilds a killed
+ * session under the same name with a new socket and shell, and that shell
+ * answers (`_docs/16-rebuild.md` → Upgrade runs in the guest).
+ */
+export const CONTROL_EXPECT: Record<string, Record<string, RegExp>> = {
+	"ssh-byte": { "UPG-external.ssh-config": /digest changed/ },
 	"pref-delete": {
-		rows: ["UPG-pref.com.yenchat.yen.paneStyle"],
-		reason: /value missing after the transition/,
+		"UPG-pref.com.yenchat.yen.paneStyle": /value missing after the transition/,
 	},
 	"daemon-kill": {
-		rows: ["UPG-live-session", "UPG-kept-shell-cli"],
-		reason: /daemon gone|kept shell gone/,
+		"UPG-live-session": /daemon gone/,
+		"UPG-kept-shell-cli": /another shell answered/,
 	},
 };
 
-/** Each control's result: its rows fail with its reason, and no row outside every control's set fails. */
-export function controlResults(verdicts: Verdict[]): ControlResult[] {
+/**
+ * Each control's result: its rows fail for their reasons, and no other row
+ * judged from the control's own run fails. A row judged from another run's
+ * record (the floor rows) is not the control's evidence.
+ */
+export function controlResults(
+	verdicts: Verdict[],
+	controlRun: string,
+): ControlResult[] {
 	const failed = verdicts.filter((v) => v.outcome === "fail");
 	const expectedAll = new Set(
-		Object.values(CONTROL_EXPECT).flatMap((c) => c.rows),
+		Object.values(CONTROL_EXPECT).flatMap((c) => Object.keys(c)),
 	);
-	const strays = failed.filter((v) => !expectedAll.has(v.id)).map((v) => v.id);
+	const strays = failed
+		.filter((v) => v.run === controlRun && !expectedAll.has(v.id))
+		.map((v) => v.id);
 	return Object.entries(CONTROL_EXPECT).map(([fault, c]) => {
-		const mine = failed.filter((v) => c.rows.includes(v.id));
+		const rows = Object.keys(c);
+		const mine = failed.filter(
+			(v) => rows.includes(v.id) && v.run === controlRun,
+		);
 		const ok =
-			mine.length === c.rows.length &&
-			mine.every((v) => c.reason.test(v.reason)) &&
+			mine.length === rows.length &&
+			mine.every((v) => (c[v.id] as RegExp).test(v.reason)) &&
 			strays.length === 0;
 		return {
 			fault,
-			expected: c.rows,
+			expected: rows,
 			failed: [...mine.map((v) => v.id), ...strays.map((s) => `stray:${s}`)],
 			pass: ok,
 		};
