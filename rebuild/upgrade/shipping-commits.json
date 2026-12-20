@@ -569,9 +569,31 @@
 				"UPG-live-session",
 				"UPG-session.binaries"
 			]
+		},
+		{
+			"commit": "97f385e997e443a660d66d8a2dccf2dfe3f5a71f",
+			"paths": [
+				"yen-cli/commands/core/web"
+			],
+			"reason": "yen web reads the app's JSON answer with /usr/bin/plutil instead of python3, which is a developer-tools shim on a Mac without the Command Line Tools; the printed text and exit statuses stay the same. The answer is a temporary file under /tmp for one command, so no file, preference or session record an upgrade carries changes.",
+			"subject": "Read the yen web answer with plutil instead of python3",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "ab016bf0f225b2e4468fe4c5a6dc018a32404fe8",
+			"paths": [
+				"yen-cli/commands/core/web"
+			],
+			"reason": "yen web reads the app's JSON answer with /usr/bin/plutil instead of python3, which is a developer-tools shim on a Mac without the Command Line Tools; the printed text and exit statuses stay the same. The answer is a temporary file under /tmp for one command, so no file, preference or session record an upgrade carries changes.",
+			"subject": "Trim only the ends of each field in the yen web answer",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
 		}
 	],
-	"count": 31,
+	"count": 33,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
