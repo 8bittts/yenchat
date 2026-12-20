@@ -4,10 +4,28 @@ import {
 	ISOLATION_STEPS,
 	type IsolationFacts,
 	judgeIsolation,
+	type Phase,
 } from "../scripts/rebuild/101-guest-isolation";
 
 const RELEASE_PLIST =
 	"FAIL|run-guard|after|operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist";
+const ZSHRC = "FAIL|run-guard|after|operator root changed: $HOME/.zshrc";
+const ICON2 = "4f1c";
+
+/** A guarded phase: the plug-in holders, the guard's lines and each icon key before and after. */
+function phase(
+	holders: string[],
+	after: string[],
+	icon: [string, string] = ["present", "present"],
+	icon2: [string, string] = [ICON2, ICON2],
+): Phase {
+	return {
+		plugin_holders: holders,
+		after_passed: after.every((l) => !l.startsWith("FAIL")),
+		after,
+		keys: { CustomYENIcon: icon, CustomYENIcon2: icon2 },
+	};
+}
 
 /** A run in which every case and every negative control came out as the plan expects. */
 function clean(): IsolationFacts {
@@ -17,12 +35,16 @@ function clean(): IsolationFacts {
 			show_config: "17",
 		},
 		phases: {
-			running: { plugin_loaded: false, after_passed: true, after: ["RAN"] },
-			docked: { plugin_loaded: true, after_passed: true, after: ["RAN"] },
+			running: phase([], ["RAN"]),
+			docked: phase(["/usr/libexec/dockhelper"], ["RAN"]),
 		},
-		keychain_unchanged: true,
+		keychain: { decoy: "added", unchanged: true, error: "" },
 		pasteboard_unchanged: true,
-		nc1: { plugin_loaded: true, after_passed: false, after: [RELEASE_PLIST] },
+		nc1: phase(
+			["/usr/libexec/dockhelper"],
+			[RELEASE_PLIST],
+			["present", "absent"],
+		),
 		nc2: {
 			plan: [
 				"FAIL|run-guard|check-plan|verify: config-file /Users/Shared/yen-iso-include in /Users/Shared/ifx/n2/Library/Application Support/com.yenchat.yen/config.yen resolves outside the fixture home",
@@ -52,50 +74,92 @@ function clean(): IsolationFacts {
 describe("the isolation judge reads only the run's facts", () => {
 	test("a run where each case holds and each control fails for its reason settles every case", () => {
 		expect(judgeIsolation(clean())).toEqual({
+			domain: "isolated",
 			icon: "isolated",
+			icon2: "isolated",
 			includes: "refused",
 			clipboard: "own",
+			keychain: "unchanged",
 			findings: [],
 		});
 	});
 
-	test("a verify-copy phase that changed the release domain is not isolated", () => {
+	test("a verify-copy phase that removed CustomYENIcon from the release domain is not isolated for the domain and that key only", () => {
 		const f = clean();
-		f.phases.docked = {
-			plugin_loaded: true,
-			after_passed: false,
-			after: [RELEASE_PLIST],
-		};
-		expect(judgeIsolation(f).icon).toBe("not-isolated");
+		f.phases.running = phase(
+			["/usr/libexec/dockhelper"],
+			[RELEASE_PLIST],
+			["present", "absent"],
+		);
+		const judged = judgeIsolation(f);
+		expect([judged.domain, judged.icon, judged.icon2]).toEqual([
+			"not-isolated",
+			"not-isolated",
+			"isolated",
+		]);
+		expect(judged.findings).toEqual([]);
 	});
 
-	test("a release copy whose plug-in never loaded, or whose change the guard missed, settles nothing", () => {
+	test("CustomYENIcon2 is judged from its own reading", () => {
+		const changed = clean();
+		changed.phases.docked = phase(
+			["/usr/libexec/dockhelper"],
+			[RELEASE_PLIST],
+			["present", "present"],
+			[ICON2, "9e2a"],
+		);
+		expect(judgeIsolation(changed).icon2).toBe("not-isolated");
+		const unplanted = clean();
+		unplanted.phases.running = phase(
+			[],
+			["RAN"],
+			["present", "present"],
+			["absent", "absent"],
+		);
+		expect(judgeIsolation(unplanted).icon2).toBe("not-settled");
+	});
+
+	test("a key not planted before a phase settles nothing for that key", () => {
+		const f = clean();
+		f.phases.docked = phase(
+			["/usr/libexec/dockhelper"],
+			["RAN"],
+			["absent", "absent"],
+		);
+		expect(judgeIsolation(f).icon).toBe("not-settled");
+	});
+
+	test("a release copy whose plug-in never loaded, or whose change the guard or the key reading missed, settles nothing", () => {
 		const unloaded = clean();
-		unloaded.nc1 = { plugin_loaded: false, after_passed: true, after: ["RAN"] };
+		unloaded.nc1 = phase([], [RELEASE_PLIST], ["present", "absent"]);
+		expect(judgeIsolation(unloaded).domain).toBe("not-settled");
 		expect(judgeIsolation(unloaded).icon).toBe("not-settled");
 		const missed = clean();
-		missed.nc1 = { plugin_loaded: true, after_passed: true, after: ["RAN"] };
-		expect(judgeIsolation(missed).icon).toBe("not-settled");
+		missed.nc1 = phase(
+			["/usr/libexec/dockhelper"],
+			["RAN"],
+			["present", "absent"],
+		);
+		expect(judgeIsolation(missed).domain).toBe("not-settled");
+		const kept = clean();
+		kept.nc1 = phase(["/usr/libexec/dockhelper"], [RELEASE_PLIST]);
+		expect(judgeIsolation(kept).icon).toBe("not-settled");
 		const other = clean();
-		other.nc1 = {
-			plugin_loaded: true,
-			after_passed: false,
-			after: ["FAIL|run-guard|after|operator root changed: $HOME/.zshrc"],
-		};
-		expect(judgeIsolation(other).icon).toBe("not-settled");
+		other.nc1 = phase(
+			["/usr/libexec/dockhelper"],
+			[ZSHRC],
+			["present", "absent"],
+		);
+		expect(judgeIsolation(other).domain).toBe("not-settled");
 	});
 
 	test("a verify-copy phase that failed for another reason settles nothing and is a finding", () => {
 		const f = clean();
-		f.phases.running = {
-			plugin_loaded: false,
-			after_passed: false,
-			after: ["FAIL|run-guard|after|operator root changed: $HOME/.zshrc"],
-		};
+		f.phases.running = phase([], [ZSHRC]);
 		const judged = judgeIsolation(f);
-		expect(judged.icon).toBe("not-settled");
+		expect(judged.domain).toBe("not-settled");
 		expect(judged.findings).toEqual([
-			"running: the run guard failed: FAIL|run-guard|after|operator root changed: $HOME/.zshrc",
+			`running: the run guard failed: ${ZSHRC}`,
 		]);
 	});
 
@@ -122,17 +186,33 @@ describe("the isolation judge reads only the run's facts", () => {
 		expect(judgeIsolation(blind).clipboard).toBe("not-settled");
 	});
 
+	test("the keychain counts only when the decoy item was added", () => {
+		const failed = clean();
+		failed.keychain = {
+			decoy: "failed",
+			unchanged: true,
+			error:
+				"security: SecKeychainItemCreateFromContent: User interaction is not allowed.",
+		};
+		expect(judgeIsolation(failed).keychain).toBe("not-tested");
+		expect(judgeIsolation(failed).findings).toEqual([]);
+		const changed = clean();
+		changed.keychain.unchanged = false;
+		expect(judgeIsolation(changed).keychain).toBe("changed");
+		expect(judgeIsolation(changed).findings).toEqual([
+			"the decoy keychain item changed",
+		]);
+	});
+
 	test("each other negative control must fail for its own reason", () => {
 		const f = clean();
 		f.nc3.after = [f.nc3.after[0] as string];
 		f.nc4.pid = "";
 		f.nc5.plan = ["RAN|run-guard|check-plan backends=2"];
-		f.keychain_unchanged = false;
 		expect(judgeIsolation(f).findings).toEqual([
 			"nc3: the guard did not name both the control copy and the canary",
 			"nc4: the target guard did not refuse the decoy pid and the decoy bundle",
 			"nc5: the plan guard did not refuse two backends on one session folder",
-			"the decoy keychain item changed",
 		]);
 	});
 });
@@ -147,6 +227,28 @@ describe("the guest steps", () => {
 				status: 0,
 			});
 			expect(s.script).toContain(`echo "marker=${s.name}"`);
+		}
+	});
+
+	test("each guarded phase plants both icon keys again and reads each before and after", () => {
+		const names = ["iso-running", "iso-docked", "iso-nc1"];
+		for (const name of names) {
+			const s = ISOLATION_STEPS.find((x) => x.name === name)?.script ?? "";
+			expect({ name, plants: s.includes("plant_icons") }).toEqual({
+				name,
+				plants: true,
+			});
+			for (const key of [
+				"icon_before",
+				"icon_after",
+				"icon2_before",
+				"icon2_after",
+			])
+				expect({ name, key, read: s.includes(`echo "${key}=`) }).toEqual({
+					name,
+					key,
+					read: true,
+				});
 		}
 	});
 });
