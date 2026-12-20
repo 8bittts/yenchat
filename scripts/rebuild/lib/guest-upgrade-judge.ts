@@ -134,12 +134,12 @@ export const PERSON_ROWS: Record<string, string> = {
 		"person: a colorized icon record 1.313 leaves in place, made in Settings",
 	"UPG-home.claude-statusline-block":
 		"person: the token menu reading the block's report in both builds",
+	"UPG-floor.notification.legacy-userinfo":
+		"person: by operator decision, click a notification 1.313 delivered with the legacy keys, on each user",
 };
 
-export const DECISION_ROWS: Record<string, string> = {
-	"UPG-floor.notification.legacy-userinfo":
-		"operator decision: which source can still deliver the legacy payload",
-};
+/** Rows that wait on an operator decision; none today, because the operator ruled legacy-userinfo a check for a person. */
+export const DECISION_ROWS: Record<string, string> = {};
 
 const CHECK_REASON: Record<string, string> = {
 	automated:

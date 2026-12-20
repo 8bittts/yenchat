@@ -399,7 +399,10 @@ describe("committed upgrade sets", () => {
 				`UPG-floor.${String(row.id).slice("UPF-".length)}`,
 			]);
 			expect(rows[0]?.carry).toBe("must-carry");
-			expect(rows[0]?.evidence).toBe(row.evidence);
+			// A row the guest judge passed was executed; a pending row keeps the path's evidence.
+			expect(rows[0]?.evidence).toBe(
+				rows[0]?.status === "pass" ? "executed" : row.evidence,
+			);
 		}
 		// UPG-downgrade names a below-floor row in its reference text only.
 		for (const row of below) expect(citing(row.id)).toEqual([]);

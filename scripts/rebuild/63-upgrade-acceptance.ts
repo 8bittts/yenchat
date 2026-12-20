@@ -6,7 +6,8 @@
 // candidate CLI and one for a release launch with `YEN_CONFIG_PATH`. Each row names its fixture from
 // `rebuild/upgrade/fixture-manifest.json` (a UPF row's comes from its
 // `floor_coverage`: a synthetic home or capture steps), the expected result, the check
-// kind, and starts `pending`; a Phase 2 run fills the candidate evidence.
+// kind, and starts `pending`; the judge step then writes each outcome from
+// the committed guest upgrade records (`lib/upgrade-outcomes.ts`).
 // A floor row whose 1.313 behavior the operator ruled a defect to fix expects
 // the fix instead of 1.313's state (`RULED_FLOOR`); the ruling is the `fix`
 // action of the BDF row it names (`72-baseline-defects.ts`).
@@ -27,6 +28,7 @@ import { FIXTURE_RECORD } from "./62-fixture-home";
 import { DEFECTS } from "./72-baseline-defects";
 import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
+import { upgradeOutcomes } from "./lib/upgrade-outcomes";
 
 export const ACCEPTANCE_ROWS = "rebuild/rows/upgrade-acceptance.jsonl";
 export const ACCEPTANCE_RECORD = "rebuild/upgrade/acceptance.json";
@@ -399,8 +401,9 @@ export function acceptanceOutput(
 	coverage: Record<string, CoverageEntry>,
 	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
+	judge: (rows: Row[]) => Row[] = (rows) => rows,
 ): { rowsText: string; recordText: string } {
-	const rows = acceptanceRows(stateRows, coverage, floorCoverage, floor);
+	const rows = judge(acceptanceRows(stateRows, coverage, floorCoverage, floor));
 	const rowsText = canonicalJsonl(rows);
 	const count = (field: string) => {
 		const out: Record<string, number> = {};
@@ -449,6 +452,8 @@ function main(): void {
 		readRows(REPO_ROOT, STATE_ROWS),
 		readCoverage(REPO_ROOT),
 		readFloorCoverage(REPO_ROOT),
+		floorRows(),
+		(rows) => upgradeOutcomes(REPO_ROOT, rows),
 	);
 	let stale = 0;
 	for (const [path, text] of [

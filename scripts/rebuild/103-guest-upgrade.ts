@@ -13,14 +13,17 @@
 // transition method in `transition.method`.
 //
 // Usage:
-//   bun scripts/rebuild/103-guest-upgrade.ts --run <up-u1|up-u4|up-u2a|up-u2b>
+//   bun scripts/rebuild/103-guest-upgrade.ts --run <up-run>
 //     --ssh <target> --work <scratch dir> --forbid <user>,<host> --tar <candidate tar> [--baseline yen-ref-base]
-//   bun scripts/rebuild/103-guest-upgrade.ts [--check] [--forbid <user>,<host>]
+//   bun scripts/rebuild/103-guest-upgrade.ts [--check | --checklist]
 //
 // The offline mode judges every acceptance row from the committed records and
 // prints the group table, each failure, each control's result and the size of
-// the display checklist (`lib/guest-upgrade-judge.ts`); it writes no row. With
-// `--checklist` it also writes `rebuild/upgrade/display-checklist.md`.
+// the display checklist (`lib/guest-upgrade-judge.ts`); it writes no row
+// (`63-upgrade-acceptance.ts` writes the outcomes through
+// `lib/upgrade-outcomes.ts`). `--checklist` also writes
+// `rebuild/upgrade/display-checklist.md`; `--check` fails on a failed row, a
+// control that is missing or not as fixed in advance, or a stale checklist.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -88,7 +91,6 @@ import {
 	readPins,
 } from "./lib/guest-survival-check";
 import {
-	ALT_TERM,
 	browseScript,
 	CLI_LIB,
 	cliPinsScript,
@@ -132,7 +134,6 @@ import {
 	controlResults,
 	DISPLAY_OWED,
 	groupOf,
-	judgeRow,
 	RENAMED_KEYS,
 	type Row,
 	UPGRADE_DIR,
@@ -142,6 +143,21 @@ import {
 } from "./lib/guest-upgrade-judge";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { buildFixture, type HomeVariant } from "./lib/upgrade-fixture";
+import {
+	CHECKLIST,
+	CONTROL_RUN,
+	judgeRows,
+	readUpgradeRecords,
+	upgradeCheckFindings,
+} from "./lib/upgrade-outcomes";
+
+export {
+	CHECKLIST,
+	CONTROL_RUN,
+	MAIN_RUN,
+	NO_YEN_RUNS,
+	readUpgradeRecords,
+} from "./lib/upgrade-outcomes";
 
 export interface UpgradePlan {
 	home: HomeVariant;
@@ -167,12 +183,6 @@ const U1_PLAN: UpgradePlan = {
 	browse: true,
 };
 
-/** The main sessions run the offline judge reads; up-u1 is kept as evidence outside the repository. */
-export const MAIN_RUN = "up-u1b";
-/** The fault run whose controls the offline judge checks; up-u4 stays as evidence. */
-export const CONTROL_RUN = "up-u4b";
-/** The no-YEN control clones the named macOS causes rest on. */
-export const NO_YEN_RUNS = ["up-c0", "up-c1"];
 /** Where up-u1b launched YEN, quit it and read the home, in seconds after its first launch; the TextEdit control repeats it. */
 export const CONTROL_APP_TIMELINE = [
 	{ launch: 0, quit: 61, label: "s1", read: 65 },
@@ -250,7 +260,6 @@ export const UPGRADE_RUNS: Record<string, UpgradePlan> = {
 
 /** The config line every run adds: a built-in custom icon, so the icon rows have one to apply. */
 export const OVERLAY = ["macos-icon = blueprint"];
-export const CHECKLIST = "rebuild/upgrade/display-checklist.md";
 
 const SESSION_LABELS: Record<string, string> = {
 	s0: "fixture placed, before the first launch",
@@ -930,46 +939,14 @@ function runUpgrade(forbid: string[]): void {
 	console.log(`RAN|guest-upgrade|run=${name} deleted=${after.deleted}`);
 }
 
-/** The committed records by run name. */
-export function readUpgradeRecords(
-	root: string,
-): Record<string, UpgradeRecord> {
-	const dir = join(root, UPGRADE_DIR);
-	if (!existsSync(dir)) return {};
-	const out: Record<string, UpgradeRecord> = {};
-	for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) {
-		const r = JSON.parse(readFileSync(join(dir, f), "utf8")) as UpgradeRecord;
-		if (r.kind === UPGRADE_KIND) out[r.run] = r;
-	}
-	return out;
-}
-
-/** Every row's verdict with the main run, and the control run's verdicts. */
+/** Every row's verdict with the main run, and the control run's verdicts, over the written rows. */
 export function judgeAll(root: string): {
 	verdicts: Verdict[];
 	controls: Verdict[] | null;
 	rows: Row[];
 } {
-	const records = readUpgradeRecords(root);
 	const rows = readRows(root, ACCEPTANCE_ROWS) as unknown as Row[];
-	const m = JSON.parse(readFileSync(join(root, FIXTURE_RECORD), "utf8")) as {
-		coverage: Record<string, Coverage>;
-	};
-	const base = {
-		floorRelease: records["up-u2a"] ?? null,
-		floorCandidate: records["up-u2b"] ?? null,
-		coverage: m.coverage,
-		noYen: NO_YEN_RUNS.flatMap((n) => (records[n] ? [records[n]] : [])),
-	};
-	const verdicts = rows.map((r) =>
-		judgeRow(r, { ...base, main: records[MAIN_RUN] ?? null }, ALT_TERM),
-	);
-	const controls = records[CONTROL_RUN]
-		? rows.map((r) =>
-				judgeRow(r, { ...base, main: records[CONTROL_RUN] ?? null }, ALT_TERM),
-			)
-		: null;
-	return { verdicts, controls, rows };
+	return { ...judgeRows(root, rows), rows };
 }
 
 /** Each record's home media folder births and launch times. */
@@ -987,7 +964,27 @@ function printHomeMedia(root: string): void {
 			);
 }
 
-function report(root: string, writeList: boolean): void {
+/** The offline check: print each finding and exit non-zero when there is one. */
+function failOnFindings(
+	root: string,
+	verdicts: Verdict[],
+	controls: Verdict[] | null,
+	text: string,
+): void {
+	const path = join(root, CHECKLIST);
+	const findings = upgradeCheckFindings(
+		verdicts,
+		controls,
+		text,
+		existsSync(path) ? readFileSync(path, "utf8") : null,
+	);
+	for (const f of findings) console.error(`FINDING|${f}`);
+	if (findings.length === 0) return;
+	console.error(`FAIL|guest-upgrade|findings=${findings.length}`);
+	process.exit(1);
+}
+
+function report(root: string, mode: "report" | "checklist" | "check"): void {
 	const { verdicts, controls, rows } = judgeAll(root);
 	const groups = new Map<string, Record<string, number>>();
 	rows.forEach((row, i) => {
@@ -1021,7 +1018,8 @@ function report(root: string, writeList: boolean): void {
 		rows,
 		base(root),
 	);
-	if (writeList) writeChecked(CHECKLIST, text);
+	if (mode === "checklist") writeChecked(CHECKLIST, text);
+	if (mode === "check") failOnFindings(root, verdicts, controls, text);
 	console.log(
 		`RAN|guest-upgrade|rows=${rows.length} pass=${verdicts.filter((v) => v.outcome === "pass").length} fail=${verdicts.filter((v) => v.outcome === "fail").length} pending=${verdicts.filter((v) => v.outcome === "pending").length} checklist=${owed.length}`,
 	);
@@ -1045,7 +1043,12 @@ function main(): void {
 		runUpgrade(forbid);
 		return;
 	}
-	report(REPO_ROOT, process.argv.includes("--checklist"));
+	const mode = process.argv.includes("--checklist")
+		? "checklist"
+		: process.argv.includes("--check")
+			? "check"
+			: "report";
+	report(REPO_ROOT, mode);
 }
 
 if (import.meta.main) main();
