@@ -11,6 +11,7 @@ import {
 	type HistoryFacts,
 	INHERITED,
 	LAUNCH_SETTLE_SECONDS,
+	LOOPBACK_FACTS,
 	PLANTED_SESSION,
 	type SessionPlan,
 	XTVERSION_HEX,
@@ -138,6 +139,30 @@ export interface FoundShell extends InPlace {
 	path_bytes: number | null;
 }
 
+/** One check line of the loopback script: the value it saw and the value it wanted. */
+export interface LoopbackCheck {
+	actual: string;
+	expected: string;
+}
+
+/** One app's CLI listing a socket whose daemon was killed. */
+export interface StaleListing {
+	exit: number | null;
+	/** The session's state in the listing, or `absent`. */
+	state: string;
+	/** The listing with the session's UUID and start time replaced. */
+	output_sha256: string;
+	/** Whether the socket was still there after the listing. */
+	socket_after: string;
+}
+
+/** What the loopback steps saw: the script's checks by label, its exit status, and the two listings. */
+export interface LoopbackSeen extends InPlace {
+	exit: number | null;
+	checks: Record<string, LoopbackCheck>;
+	stale: { release: StaleListing; candidate: StaleListing } | null;
+}
+
 export interface SessionCaseRecord {
 	kind: string;
 	id: string;
@@ -178,6 +203,8 @@ export interface SessionCaseRecord {
 	found?: Record<string, FoundShell>;
 	/** The reaper's last sweep, by stage, as the app's preference held it. */
 	stamps?: Record<string, string | null>;
+	/** The loopback steps; absent in records of the other families. */
+	loopback?: LoopbackSeen | null;
 	facts: FactResult[];
 }
 
@@ -975,6 +1002,73 @@ const judgeOps: Judge = (r, plan) => [
 	longPathFact(r),
 ];
 
+// ---- the loopback SSH fixture ----
+
+/** A listing state that is a live session (01-architecture: attached or detached). */
+const LIVE_STATES = ["attached", "detached"];
+/** The listing never started (126, 127) or ran past its limit (SIGALRM, 142). */
+const NOT_LISTED = [126, 127, 142];
+
+const checkText = (c: LoopbackCheck | undefined) =>
+	c === undefined ? "missing" : c.actual === "" ? "empty" : c.actual;
+
+/** One group of the loopback script's checks: each gave its planned value, and the start time is the first listing's and not empty. */
+function checksHold(
+	l: LoopbackSeen | null,
+	checks: { label: string; expect: string | null }[],
+): boolean {
+	if (l === null) return false;
+	return checks.every(({ label, expect }) => {
+		const c = l.checks[label];
+		if (c === undefined) return false;
+		return expect === null
+			? c.actual !== "" && c.actual === c.expected
+			: c.actual === expect;
+	});
+}
+
+const judgeLoopback: Judge = (r) => {
+	const l = r.loopback ?? null;
+	const fact = facts("run", "loopback");
+	const s = l?.stale ?? null;
+	const listed = (x: StaleListing) =>
+		x.exit !== null && !NOT_LISTED.includes(x.exit);
+	return [
+		...Object.entries(LOOPBACK_FACTS).map(([name, checks]) =>
+			fact(
+				name,
+				checksHold(l, checks),
+				l === null
+					? "no loopback run"
+					: checks
+							.map((c) => `${c.label}: ${checkText(l.checks[c.label])}`)
+							.join("; "),
+			),
+		),
+		fact(
+			"stale-not-live",
+			s !== null &&
+				!LIVE_STATES.includes(s.release.state) &&
+				!LIVE_STATES.includes(s.candidate.state),
+			s
+				? `1.313 ${s.release.state}, candidate ${s.candidate.state}`
+				: "no listing",
+		),
+		fact(
+			"stale-parity",
+			s !== null &&
+				listed(s.release) &&
+				listed(s.candidate) &&
+				s.release.exit === s.candidate.exit &&
+				s.release.output_sha256 === s.candidate.output_sha256 &&
+				s.release.socket_after === s.candidate.socket_after,
+			s
+				? `exit ${s.release.exit ?? "none"} and ${s.candidate.exit ?? "none"}, listing ${s.release.output_sha256 === s.candidate.output_sha256 ? "equal" : "differs"}, socket after ${s.release.socket_after} and ${s.candidate.socket_after}`
+				: "no listing",
+		),
+	];
+};
+
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
@@ -982,6 +1076,7 @@ const JUDGES: Record<SessionPlan["family"], Judge> = {
 	interrupt: judgeInterrupt,
 	limit: judgeLimit,
 	ops: judgeOps,
+	loopback: judgeLoopback,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */

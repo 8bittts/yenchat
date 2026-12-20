@@ -65,6 +65,8 @@ export interface Steps {
 	/** Make a fake home with the app's config for a launch. */
 	home(path: string, config: string[]): void;
 	wait(seconds: number): void;
+	/** Run the loopback script and the stale socket listings; the control breaks one input of each. */
+	loopback(control: boolean): void;
 }
 
 type Flow = (run: Steps, plan: SessionPlan) => void;
@@ -315,6 +317,11 @@ const opsFlow: Flow = (run, plan) => {
 	run.end("kill", "t4");
 };
 
+/** No pane and no launch: the CLI and zmx of the installed candidate against the loopback sshd. */
+const loopbackFlow: Flow = (run, plan) => {
+	run.loopback(plan.control);
+};
+
 export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	contracts: contractsFlow,
 	relaunch: relaunchFlow,
@@ -322,4 +329,5 @@ export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	interrupt: interruptFlow,
 	limit: limitFlow,
 	ops: opsFlow,
+	loopback: loopbackFlow,
 };

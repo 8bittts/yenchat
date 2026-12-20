@@ -94,6 +94,7 @@ class Replay implements Steps {
 	readonly commands: ({ name: string } & Beside)[] = [];
 	readonly found: ({ key: string } & Beside)[] = [];
 	readonly stamps: string[] = [];
+	readonly loopbacks: Beside[] = [];
 	private now: Beside;
 
 	constructor(
@@ -202,6 +203,9 @@ class Replay implements Steps {
 	}
 	wait(): void {
 		// No observation.
+	}
+	loopback(): void {
+		this.loopbacks.push({ ...this.now });
 	}
 }
 
@@ -328,6 +332,11 @@ function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
 			),
 		],
 		["stamps", sameSet(Object.keys(r.stamps ?? {}), want.stamps)],
+		[
+			"loopback steps",
+			(r.loopback !== undefined && r.loopback !== null) ===
+				want.loopbacks.length > 0,
+		],
 	];
 	const out = held
 		.filter(([, ok]) => !ok)
@@ -416,6 +425,9 @@ function besideFindings(
 				...lengthFindings(w.stage, got),
 			];
 		}),
+		...want.loopbacks.flatMap((w) =>
+			r.loopback ? placeFindings(r, "the loopback", r.loopback, w, pins) : [],
+		),
 		...want.found.flatMap((f) => {
 			const got = r.found?.[f.key];
 			return got ? placeFindings(r, `found shell ${f.key}`, got, f, pins) : [];

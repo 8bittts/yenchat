@@ -217,7 +217,8 @@ describe("the check of the killed run", () => {
 			.filter((r) => r.run === RUN);
 		const killed = rows.filter(
 			(r) =>
-				r.session === "a" && (SURVIVE as readonly string[]).includes(r.fact),
+				r.session === "a" &&
+				(SURVIVE as readonly string[]).includes(r.fact ?? ""),
 		);
 		expect(killed.length).toBe(SURVIVE.length);
 		for (const r of killed)

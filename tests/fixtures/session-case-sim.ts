@@ -24,6 +24,7 @@ import {
 	ADOPTION_LIMIT,
 	expectedHistory,
 	INHERITED,
+	LOOPBACK_FACTS,
 	type Pane,
 	SESSION_RUNS,
 	type SessionPlan,
@@ -101,6 +102,7 @@ class SimulatedClone implements Steps {
 		apple_events: { requests: 4, prompts: 0 },
 		found: {},
 		stamps: {},
+		loopback: null,
 	};
 	private t = 0;
 	private pid = 1000;
@@ -733,6 +735,49 @@ class SimulatedClone implements Steps {
 
 	wait(seconds: number): void {
 		this.advance(seconds);
+	}
+
+	/**
+	 * The loopback script's checks as a CLI that keeps the remote attach
+	 * contract gives them, and the control's breaks: the trusted key for the
+	 * unknown host, the refusing jump host, no session, a live session under
+	 * the missing id, and a live socket in the candidate's home.
+	 */
+	loopback(control: boolean): void {
+		this.advance(60);
+		const started = control ? "" : String(1_900_000_000 + Math.floor(this.t));
+		const broken: Record<string, string> = control
+			? {
+					"unknown host key under BatchMode": "0",
+					"ProxyJump through a jump host": "16",
+					"session listed as detached": "",
+					"reattach after the link is cut (kill)": "1",
+					"reattach after the link is cut (stall)": "1",
+					"same session, same start time": "",
+					"attach to a session the peer does not have": "142",
+					"the attach created no socket on the peer": "socket",
+				}
+			: {};
+		const checks = Object.fromEntries(
+			Object.values(LOOPBACK_FACTS)
+				.flat()
+				.map(({ label, expect }) => {
+					const want = expect ?? started;
+					return [label, { actual: broken[label] ?? want, expected: want }];
+				}),
+		);
+		const stale = (live: boolean) => ({
+			exit: 0,
+			state: live ? "detached" : "absent",
+			output_sha256: sha256(live ? "live" : "stale"),
+			socket_after: live ? "socket" : "absent",
+		});
+		this.seen.loopback = {
+			...this.place(),
+			exit: control ? 1 : 0,
+			checks,
+			stale: { release: stale(false), candidate: stale(control) },
+		};
 	}
 
 	/** What the collected folder gives a real run: each shell's counter and environment. */

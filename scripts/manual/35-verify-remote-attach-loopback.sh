@@ -1,7 +1,7 @@
 #!/bin/bash
 # Verify `yen sessions --host` end to end against a private loopback sshd.
 #
-# Usage: scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <path to a yen without --porcelain>]
+# Usage: scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <path to a yen without --porcelain>] [--control]
 #
 # Stands in for a second Mac: an unprivileged sshd on 127.0.0.1 with a
 # temporary host key and authorized_keys, a throwaway home whose
@@ -11,14 +11,29 @@
 # child killed, then stopped until keepalives fire) and requires the same
 # session to come back. Nothing outside the temporary directory changes: no
 # ~/.ssh, no system sshd, no Tailscale. Exits 0 only when every check passes.
+#
+# YEN_LOOPBACK_CLI and YEN_LOOPBACK_ZMX name another CLI and zmx, such as an
+# installed app's bundled copies; the checkout's are the default. --control
+# breaks one input of each group of checks, so each group must fail: the
+# unknown host gets the trusted key, the jump case goes through the jump host
+# that refuses the key, no session is started before the listing, and the id
+# the attach asks for has a live session.
 set -u
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-yen="$repo/yen-cli/bin/yen"
-zmx="$repo/yen-terminal/customizations/vendor/zmx/zmx"
+yen="${YEN_LOOPBACK_CLI:-$repo/yen-cli/bin/yen}"
+zmx="${YEN_LOOPBACK_ZMX:-$repo/yen-terminal/customizations/vendor/zmx/zmx}"
 probe="$repo/scripts/manual/35-remote-attach-probe.pl"
 old_cli=""
-[[ "${1:-}" == --old-cli && -n "${2:-}" ]] && old_cli="$2"
+control=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --old-cli) [[ -n "${2:-}" ]] || { echo "usage: $0 [--old-cli <yen>] [--control]" >&2; exit 2; }; old_cli="$2"; shift 2 ;;
+        --control) control=1; shift ;;
+        *) echo "usage: $0 [--old-cli <yen>] [--control]" >&2; exit 2 ;;
+    esac
+done
+[[ -x "$yen" ]] || { echo "FAIL: CLI missing at $yen" >&2; exit 1; }
 [[ -x "$zmx" ]] || { echo "FAIL: vendored zmx missing at $zmx" >&2; exit 1; }
 for name in $(env | sed -n 's/^\(ZMX_[A-Za-z_]*\)=.*/\1/p'); do unset "$name"; done
 
@@ -27,9 +42,12 @@ base="$(mktemp -d /tmp/yrl.XXXXXXXX)"
 home="$base/h"
 sshd_pid=""
 session="$(uuidgen)"
+missing="$(uuidgen)"
 failures=0
 cleanup() {
-    [[ -S "$home/.local/state/yen/zmx/$session" ]] && env -i HOME="$home" ZMX_DIR="$home/.local/state/yen/zmx" "$zmx" kill "$session" > /dev/null 2>&1
+    for id in "$session" "$missing"; do
+        [[ -S "$home/.local/state/yen/zmx/$id" ]] && env -i HOME="$home" ZMX_DIR="$home/.local/state/yen/zmx" "$zmx" kill "$id" > /dev/null 2>&1
+    done
     [[ -n "$sshd_pid" ]] && kill "$sshd_pid" 2> /dev/null
     rm -r -f "$base"
 }
@@ -96,7 +114,11 @@ Host yen-loop
 EOF
 }
 ssh_config "$base/client_key" "$base/known_hosts" > "$base/ssh_ok"
-ssh_config "$base/client_key" "$base/known_hosts_empty" > "$base/ssh_unknown"
+if [[ $control -eq 1 ]]; then
+    ssh_config "$base/client_key" "$base/known_hosts" > "$base/ssh_unknown"
+else
+    ssh_config "$base/client_key" "$base/known_hosts_empty" > "$base/ssh_unknown"
+fi
 ssh_config "$base/client_key" "$base/known_hosts_changed" > "$base/ssh_changed"
 ssh_config "$base/other_key" "$base/known_hosts" > "$base/ssh_denied"
 ssh_config "$base/client_key" "$base/known_hosts" "$((port == 65535 ? port - 1 : port + 1))" > "$base/ssh_refused"
@@ -139,15 +161,22 @@ echo "== the user's ssh config"
 check "RemoteCommand in the config" 0 "$(listing remotecommand)"
 check "RequestTTY force in the config" 0 "$(listing tty)"
 check "a LocalForward that cannot bind" 0 "$(listing forward)"
-check "ProxyJump through a jump host" 0 "$(listing jump)"
+if [[ $control -eq 1 ]]; then
+    check "ProxyJump through a jump host" 0 "$(listing badjump)"
+else
+    check "ProxyJump through a jump host" 0 "$(listing jump)"
+fi
 check "control: the jump host is on the path (its key refused)" 16 "$(listing badjump)"
 /usr/bin/ssh -F "$base/ssh_forward" -o BatchMode=yes yen-loop true > /dev/null 2>&1
 check "control: plain ssh with that LocalForward fails" 255 "$?"
 
 echo "== list and attach"
-env -i PATH="$PATH" HOME="$home" ZMX_DIR="$home/.local/state/yen/zmx" "$zmx" run "$session" -d \
-    /bin/bash --noprofile --norc -c 'i=0; while :; do i=$((i + 1)); echo tick-$i; sleep 1; done' > /dev/null
-sleep 1
+start_ticks() {
+    env -i PATH="$PATH" HOME="$home" ZMX_DIR="$home/.local/state/yen/zmx" "$zmx" run "$1" -d \
+        /bin/bash --noprofile --norc -c 'i=0; while :; do i=$((i + 1)); echo tick-$i; sleep 1; done' > /dev/null
+    sleep 1
+}
+[[ $control -eq 1 ]] || start_ticks "$session"
 check "list" 0 "$(listing ok)"
 started="$(awk -F'\t' -v id="$session" '$1 == id { print $3 }' "$base/list.out")"
 check "session listed as detached" detached "$(awk -F'\t' -v id="$session" '$1 == id { print $2 }' "$base/list.out")"
@@ -161,6 +190,13 @@ cat "$base/probe.log"
 
 check "list after reconnects" 0 "$(listing ok)"
 check "same session, same start time" "$started" "$(awk -F'\t' -v id="$session" '$1 == id { print $3 }' "$base/list.out")"
+
+echo "== an attach never creates a session"
+[[ $control -eq 1 ]] && start_ticks "$missing"
+YEN_SSH_BIN="$base/bin-ok" YEN_REMOTE_APP="$home/Applications/YEN.app" \
+    /usr/bin/perl -e 'alarm 20; exec @ARGV or exit 127' "$yen" sessions attach --host yen-loop "$missing" < /dev/null > "$base/list.out" 2> "$base/list.err"
+check "attach to a session the peer does not have" 14 "$?"
+check "the attach created no socket on the peer" absent "$([[ -S "$home/.local/state/yen/zmx/$missing" ]] && echo socket || echo absent)"
 
 echo "failures=$failures"
 [[ $failures -eq 0 ]]

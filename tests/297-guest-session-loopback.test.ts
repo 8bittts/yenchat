@@ -232,7 +232,10 @@ describe("each condition of each loopback fact", () => {
 			"a check the run never printed",
 			"failure-classes",
 			(r) => {
-				delete must(r.loopback).checks["changed host key"];
+				const l = must(r.loopback);
+				l.checks = Object.fromEntries(
+					Object.entries(l.checks).filter(([k]) => k !== "changed host key"),
+				);
 			},
 		],
 		[
@@ -449,8 +452,8 @@ describe("the loopback scripts", () => {
 		const control = loopbackScript(true, script35, probe);
 		expect(run).toContain("YEN_LOOPBACK_CLI=");
 		expect(run).toContain("YEN_LOOPBACK_ZMX=");
-		expect(run).not.toContain("--control");
-		expect(control).toContain("--control");
+		expect(run).not.toContain('loopback.sh" --control');
+		expect(control).toContain('loopback.sh" --control');
 	});
 
 	test("use no sudo, no system ssh setting, no relaxed host-key check and no process name", () => {

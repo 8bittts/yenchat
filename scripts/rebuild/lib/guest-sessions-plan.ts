@@ -28,7 +28,8 @@ export type Family =
 	| "faults"
 	| "interrupt"
 	| "limit"
-	| "ops";
+	| "ops"
+	| "loopback";
 
 export interface Pane {
 	label: string;
@@ -272,6 +273,67 @@ const ops = (start: AppKind, control = false): SessionPlan => ({
 	lateReaper: { interval: 5, grace: 5 },
 });
 
+/**
+ * The loopback SSH fixture (`_docs/09-quality.md` → Loopback SSH Peer): the
+ * loopback script with the candidate's bundled CLI and zmx against an sshd
+ * the guest's user starts on 127.0.0.1, then a stale socket listed by both
+ * apps' CLIs. No pane, no launch and no Apple event.
+ */
+const loopback = (control = false): SessionPlan => ({
+	family: "loopback",
+	start: "candidate",
+	control,
+	config: [],
+	panes: [],
+	relaunches: [],
+	faults: [],
+	repairs: [],
+});
+
+/**
+ * The checks of the loopback script that each loopback fact reads, with the
+ * value each must give; the exit codes are those of `_docs/01-architecture.md`
+ * → Remote attach. `null` is the start time of the first listing, which must
+ * not be empty.
+ */
+export const LOOPBACK_FACTS: Record<
+	string,
+	{ label: string; expect: string | null }[]
+> = {
+	"failure-classes": [
+		{ label: "unknown host key under BatchMode", expect: "11" },
+		{ label: "changed host key", expect: "15" },
+		{ label: "no key signs in without a prompt", expect: "16" },
+		{ label: "connection refused", expect: "10" },
+		{ label: "YEN not installed on the peer", expect: "12" },
+	],
+	"user-config": [
+		{ label: "RemoteCommand in the config", expect: "0" },
+		{ label: "RequestTTY force in the config", expect: "0" },
+		{ label: "a LocalForward that cannot bind", expect: "0" },
+		{ label: "ProxyJump through a jump host", expect: "0" },
+		{
+			label: "control: the jump host is on the path (its key refused)",
+			expect: "16",
+		},
+		{ label: "control: plain ssh with that LocalForward fails", expect: "255" },
+	],
+	"list-detached": [
+		{ label: "list", expect: "0" },
+		{ label: "session listed as detached", expect: "detached" },
+	],
+	reattach: [
+		{ label: "reattach after the link is cut (kill)", expect: "0" },
+		{ label: "reattach after the link is cut (stall)", expect: "0" },
+		{ label: "list after reconnects", expect: "0" },
+		{ label: "same session, same start time", expect: null },
+	],
+	"attach-never-creates": [
+		{ label: "attach to a session the peer does not have", expect: "14" },
+		{ label: "the attach created no socket on the peer", expect: "absent" },
+	],
+};
+
 /** One clone per run, one guest at a time; the record is `rebuild/guest/sessions/<run>.json`. */
 export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-contracts-release": contracts("release"),
@@ -297,6 +359,8 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-ops-release": ops("release"),
 	"se-ops-candidate": ops("candidate"),
 	"se-ops-control": ops("release", true),
+	"se-cli-loopback": loopback(),
+	"se-cli-loopback-control": loopback(true),
 };
 
 /** Declared runs that have not run yet: `--check` counts them and needs no record for them. */
@@ -305,6 +369,8 @@ export const AWAITING: string[] = [
 	"se-ops-candidate",
 	"se-ops-control",
 	"se-upgrade-killone",
+	"se-cli-loopback",
+	"se-cli-loopback-control",
 ];
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
@@ -444,6 +510,7 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 		"reaper-off",
 		"long-path-ephemeral",
 	],
+	loopback: [...Object.keys(LOOPBACK_FACTS), "stale-not-live", "stale-parity"],
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -514,6 +581,21 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 		["p", "client"],
 		["o", "reaper-off"],
 		["l", "long-path-ephemeral"],
+	],
+	// Fixed before the first run: the unknown host gets the trusted key, so it
+	// signs in (0, not 11); the jump case goes through the jump host that
+	// refuses the key (16, not 0); no session is started, so none is listed
+	// and none can come back; the id the attach asks for has a live session,
+	// so its socket exists; and the candidate's stale socket keeps its daemon,
+	// so it lists live and its listing differs from 1.313's.
+	loopback: [
+		["run", "failure-classes"],
+		["run", "user-config"],
+		["run", "list-detached"],
+		["run", "reattach"],
+		["run", "attach-never-creates"],
+		["run", "stale-not-live"],
+		["run", "stale-parity"],
 	],
 };
 

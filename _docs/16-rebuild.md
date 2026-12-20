@@ -2030,6 +2030,12 @@ The restore gives that pane a new session under the same UUID, so the run asks t
 The killed session's daemon, shell, trap and counter facts must fail, and its row names the cause `killed-before-relaunch`; a survival fact of it that holds is a finding, because the check then cannot tell it from the session the restore built.
 Its `fresh-shell` fact needs a new shell in `work/a` under the pane's UUID with a daemon and a socket, and every fact of the other three panes and the layout must hold.
 
+`se-cli-loopback` and its control are the `loopback` family: no pane and no launch, only the installed candidate's bundled `yen` and `zmx`.
+The run writes the loopback script and its probe into the clone and runs the script with `YEN_LOOPBACK_CLI` and `YEN_LOOPBACK_ZMX` set to those two files (`09-quality.md` → Loopback SSH Peer), so the sshd is the guest user's own on 127.0.0.1, with no `sudo` and no Remote Login.
+Each `PASS` or `FAIL` line of a planned check comes back with its actual and expected value, and `LOOPBACK_FACTS` fixes the value each check must give: the five failure classes, the user's ssh config cases and their two controls, the listing, the reattach after both cuts with the first listing's start time, and an attach to a missing session that exits 14 and leaves no socket.
+A second step starts a session with each app's own `zmx` in a home of its own, writes its build record as the app does, kills its daemon, and lists it with that app's CLI under a 10 s limit: `stale-not-live` needs neither listing to show it live, and `stale-parity` needs the same exit status, the same listing with the UUID and start time replaced, and the same socket left behind.
+The control (`--control`) gives the unknown host the trusted key, the jump case the refusing jump host, starts no session before the listing, starts one under the id the attach asks for, and keeps the candidate's stale daemon alive, so every loopback fact must fail.
+
 Each pane shell keeps the nonce, counter and `SIGUSR1` answer of the survival runs, and `SIGUSR2` asks it to run one command of a fixed list inside it.
 Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
 The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.

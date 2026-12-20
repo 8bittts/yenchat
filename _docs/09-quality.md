@@ -151,7 +151,7 @@ The last line is a `SUMMARY` with the counts; `tests/181-zmx-daemon-shutdown.tes
 
 ## Loopback SSH Peer
 
-`scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <yen>]` stands in for a second Mac when testing remote attach (`01-architecture.md` → Remote attach).
+`scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <yen>] [--control]` stands in for a second Mac when testing remote attach (`01-architecture.md` → Remote attach).
 It needs no Tailscale, no `sudo` and no change to `~/.ssh` or the system sshd.
 - An unprivileged `/usr/sbin/sshd -f <config>` listens on 127.0.0.1 at a random high port with a temporary host key, `UsePAM no`, `StrictModes no` and a temporary `authorized_keys`.
   Its `environment="HOME=..."` option, allowed by `PermitUserEnvironment yes`, gives the login a throwaway home, because sshd otherwise uses the real one.
@@ -164,7 +164,10 @@ It needs no Tailscale, no `sudo` and no change to `~/.ssh` or the system sshd.
 - `35-remote-attach-probe.pl` attaches in a pty from `/usr/bin/script`, then cuts the link twice: it kills the sshd connection child, and it stops the grandchild that carries the traffic so only the 30-second keepalive notices.
   It needs only the system perl, so the loopback peer runs on a Mac without the Command Line Tools and without python3.
   Each pass requires the ticks the session prints to keep counting after the reattach.
-- The script kills only the sshd it started and the session it created, and removes its directory on exit.
+- An attach to an id with no session must exit 14 and leave no socket on the peer.
+- `YEN_LOOPBACK_CLI` and `YEN_LOOPBACK_ZMX` replace this checkout's CLI and vendored zmx, so the guest run tests an installed app's bundled copies (`16-rebuild.md` → Session contracts and faults in the guest).
+  `--control` breaks one input of each group of checks: the unknown host gets the trusted key, the jump case uses the refusing jump host, no session is started before the listing, and the missing id gets a live session.
+- The script kills only the sshd it started and the sessions it created, and removes its directory on exit.
 
 The script exercises real OpenSSH and zmx on one Mac.
 The CLI approval tests in `tests/184-cli-sessions-tailscale-check.test.ts` cover delayed approval, denial, deadline expiry and another check after a dropped link.

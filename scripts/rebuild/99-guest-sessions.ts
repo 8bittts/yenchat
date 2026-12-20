@@ -16,7 +16,7 @@
 //   bun scripts/rebuild/99-guest-sessions.ts --check   # judge the committed records offline
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
@@ -57,6 +57,7 @@ import {
 	historyScript,
 	killSessionScript,
 	launchSessionsScript,
+	loopbackScript,
 	type OpsAction,
 	openPaneScript,
 	orphanSessionScript,
@@ -68,6 +69,7 @@ import {
 	sessionHomeScript,
 	sessionToolsScript,
 	splitFileScript,
+	staleListScript,
 	sweepStampScript,
 	type WatchMode,
 	watchScript,
@@ -92,7 +94,9 @@ import {
 	inPlace,
 	layoutOf,
 	lookOf,
+	loopbackOf,
 	paneRecord,
+	staleOf,
 	stampOf,
 } from "./lib/guest-sessions-parse";
 import {
@@ -143,6 +147,7 @@ export type Observed = Pick<
 	| "apple_events"
 	| "found"
 	| "stamps"
+	| "loopback"
 >;
 
 /** Read one file of a collected `se` tar; null when the run wrote none. */
@@ -171,6 +176,7 @@ class CaseRun implements Steps {
 		apple_events: { requests: 0, prompts: 0 },
 		found: {},
 		stamps: {},
+		loopback: null,
 	};
 	private current: AppKind = "release";
 	private readonly histories: [string, string][] = [];
@@ -416,6 +422,22 @@ class CaseRun implements Steps {
 		if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60)
 			throw new Error("unsafe wait");
 		this.g(`se-wait-${seconds}`, `sleep ${seconds}\necho "marker=se-wait"\n`);
+	}
+
+	loopback(control: boolean): void {
+		const text = (name: string) =>
+			readFileSync(join(REPO_ROOT, "scripts/manual", name), "utf8");
+		const kv = this.g(
+			"se-loopback",
+			loopbackScript(
+				control,
+				text("35-verify-remote-attach-loopback.sh"),
+				text("35-remote-attach-probe.pl"),
+			),
+			900,
+		);
+		const stale = this.g("se-stale", staleListScript(control), 300);
+		this.seen.loopback = { ...loopbackOf(kv), stale: staleOf(stale) };
 	}
 
 	end(method: EndMethod, lookStage: string): void {

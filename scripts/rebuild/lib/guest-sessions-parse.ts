@@ -12,9 +12,13 @@ import type {
 	Info,
 	InPlace,
 	Look,
+	LoopbackCheck,
+	LoopbackSeen,
 	PaneRecord,
 	SessionLook,
+	StaleListing,
 } from "./guest-sessions-judge";
+import { LOOPBACK_FACTS } from "./guest-sessions-plan";
 import type { ProcessFact } from "./guest-survival";
 
 type Markers = Map<string, string>;
@@ -299,4 +303,70 @@ export function foundOf(kv: Markers): FoundShell {
 export function stampOf(kv: Markers): string | null {
 	const v = kv.get("stamp") ?? "";
 	return /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}$/.test(v) ? v : null;
+}
+
+/** The labels of the loopback script's checks that the plan reads. */
+const LOOPBACK_LABELS = new Set(
+	Object.values(LOOPBACK_FACTS)
+		.flat()
+		.map((c) => c.label),
+);
+
+/** A check value: empty, a word, or `other` for anything else, such as a path. */
+const checkValue = (v: string): string =>
+	v === "" ? "" : /^[A-Za-z0-9._-]{1,40}$/.test(v) ? v : "other";
+
+/** One `PASS: <label> (<value>)` or `FAIL: <label>: expected <value>, got <value>` line. */
+function checkLine(
+	line: string,
+): { label: string; actual: string; expected: string } | null {
+	const pass = line.match(/^PASS: (.+) \((.*)\)$/);
+	if (pass)
+		return {
+			label: pass[1] as string,
+			actual: pass[2] as string,
+			expected: pass[2] as string,
+		};
+	const fail = line.match(/^FAIL: (.+): expected (.*), got ?(.*)$/);
+	if (fail)
+		return {
+			label: fail[1] as string,
+			actual: fail[3] as string,
+			expected: fail[2] as string,
+		};
+	return null;
+}
+
+/** The loopback script's exit status and its planned checks; a later line of a label wins. */
+export function loopbackOf(kv: Markers): LoopbackSeen {
+	const checks: Record<string, LoopbackCheck> = {};
+	for (const [key, line] of kv) {
+		if (!/^l_\d+$/.test(key)) continue;
+		const c = checkLine(line);
+		if (c === null || !LOOPBACK_LABELS.has(c.label)) continue;
+		checks[c.label] = {
+			actual: checkValue(c.actual),
+			expected: checkValue(c.expected),
+		};
+	}
+	return {
+		...inPlace(kv),
+		exit: num(kv.get("loopback_exit")),
+		checks,
+		stale: null,
+	};
+}
+
+/** Each app's listing of the stale socket. */
+export function staleOf(kv: Markers): {
+	release: StaleListing;
+	candidate: StaleListing;
+} {
+	const listing = (app: string): StaleListing => ({
+		exit: num(kv.get(`stale_${app}_exit`)),
+		state: word(kv.get(`stale_${app}_state`)),
+		output_sha256: digest(kv.get(`stale_${app}_sha256`)) ?? "none",
+		socket_after: word(kv.get(`stale_${app}_socket`)),
+	});
+	return { release: listing("release"), candidate: listing("candidate") };
 }
