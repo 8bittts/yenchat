@@ -167,6 +167,17 @@ describe("the CLI contract runs", () => {
 		expect(expectOf("pane-clear-and-usage", "pane-help.exit")).toBe("0");
 	});
 
+	test("count the bios, lazygit and browse cases from the rows and test 258", () => {
+		// 258: six config and structure forms; thirteen logo-source flags, each bare and with `=value`.
+		expect(expectOf("bios-logo", "bios-layout.forms")).toBe("6");
+		expect(expectOf("bios-logo-passthrough", "bios-pass.exact")).toBe("26");
+		expect(expectOf("yengit-launch", "yengit-refused.exit")).toBe("1");
+		expect(expectOf("yengit-launch", "yengit-fallback.exit")).toBe("0");
+		// `yen browse`, `yen files` and `yen fm`.
+		expect(expectOf("browse-without-integration", "browse.routes")).toBe("3");
+		expect(CLI_TEXT.lazygitMissing).toBe("lazygit is not available.");
+	});
+
 	test("hold every fact on a record that keeps the contract", () => {
 		expect(judge(good(), planOf(RUN)).filter((f) => !f.holds)).toEqual([]);
 	});
@@ -366,6 +377,13 @@ describe("the CLI contract script against the checkout's CLI", () => {
 		bundles.push(app);
 		app.script(join(app.resources, "bin/fastfetch"), 'echo "fastfetch 2.0"');
 		app.script(join(app.resources, "bin/btop"), 'echo "btop 1.4"');
+		// The browse launcher, with a stand-in for the file browser it starts.
+		cpSync(
+			join(ROOT, "yen-terminal/customizations/bin/browse"),
+			join(app.resources, "bin/browse"),
+		);
+		app.script(join(app.resources, "bin/yazi"), "exit 0");
+		mkdirSync(join(app.resources, "yazi-config"), { recursive: true });
 		const shells = join(app.resources, "yen/shell-integration");
 		mkdirSync(join(shells, "zsh"), { recursive: true });
 		mkdirSync(join(shells, "bash"), { recursive: true });
