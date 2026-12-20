@@ -1,7 +1,7 @@
 {
 	"bundle": {
 		"files": 1710,
-		"manifest_sha256": "73defb6806a13dbb62dd6104f2a4062d22bd3d602153dc4f0de700ee4e686fe5",
+		"manifest_sha256": "ad4547a94d9db5a43ec63080274fd947a7fa076d66c35537e6a3a1a79eaa4c9a",
 		"yen_commit": "89092a0"
 	},
 	"bundle_manifest": [
@@ -15,7 +15,7 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "b87eb825b30447f7c981c8719a619bab6e94481d43b95a3cc5042b91f08f8a50",
+			"sha256": "1550a66e483675497d86b0399e0b8f3cc69d9aae364df96bfab4f5f62146f1af",
 			"size": 372235,
 			"type": "file"
 		},
@@ -625,8 +625,8 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "8a9552412c2f532d14ae36bac60257ee9bc9924e453616e5a6ff25e4968124fa",
-			"size": 32883840,
+			"sha256": "bd25c889ca213ccca127b8cd9ec87515ef980c7b5de9757836cb480ca4f098f0",
+			"size": 32864704,
 			"type": "file"
 		},
 		{
@@ -669,8 +669,8 @@
 		},
 		{
 			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"sha256": "8bf378223c22289d5710600a8e131dcfa02a11ff3cdcd8e2a75ac46390c389d4",
-			"size": 237840,
+			"sha256": "afab41577c12c48205e497b53c8801f9d90fbeefaa25c9498595ab71164689c0",
+			"size": 237520,
 			"type": "file"
 		},
 		{
@@ -695,7 +695,7 @@
 		},
 		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "45c3b3bdd48c6550da62761a60fefee945d38f16befe61e92d24b92e382f3d62",
+			"sha256": "c9027077c178b43141f2281368d5e660f8e9e123f9161794547b44562afebb62",
 			"size": 8599384,
 			"type": "file"
 		},
@@ -9867,26 +9867,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3870860,
+		"root_kb": 3864780,
 		"steps": [
 			{
-				"free_kb": 427130860,
+				"free_kb": 400176672,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 426991764,
+				"free_kb": 399981680,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 426052916,
+				"free_kb": 399325660,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 424188564,
+				"free_kb": 399319860,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 423595960,
+				"free_kb": 397619408,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9914,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "cbaeadef2a6dfae6518c23b1a7ba608dd7760a67dbbdfe0860ba5ecf8973ebe7",
-				"size": 151183360
+				"sha256": "5e1c321152329b5e03ddc496b35475dac085440f910268eccfbf9a84ed70f7d6",
+				"size": 150952080
 			}
 		],
 		"files_differing": [
@@ -9939,7 +9939,7 @@
 				},
 				"rebuilt": {
 					"build_tree": 269,
-					"zig": 707
+					"zig": 1756
 				}
 			},
 			"sections": {
@@ -9995,8 +9995,8 @@
 		{
 			"added": 0,
 			"changed": 0,
-			"entries_after": 20,
-			"entries_before": 20,
+			"entries_after": 21,
+			"entries_before": 21,
 			"files_naming_root": 0,
 			"location": "operator DerivedData",
 			"named_changes": [],
@@ -10026,7 +10026,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 2
+			"written_files": 4
 		},
 		{
 			"added": 0,
@@ -10089,10 +10089,10 @@
 			"written_files": 0
 		},
 		{
-			"added": 0,
-			"changed": 6,
-			"entries_after": 366,
-			"entries_before": 366,
+			"added": 1,
+			"changed": 8,
+			"entries_after": 369,
+			"entries_before": 368,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
@@ -10101,7 +10101,7 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 17
+			"written_files": 31
 		}
 	],
 	"isolation_failures": [],
