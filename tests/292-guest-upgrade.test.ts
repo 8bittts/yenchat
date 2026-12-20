@@ -6,6 +6,7 @@ import { readRows } from "../scripts/rebuild/60-persisted-state";
 import { ACCEPTANCE_ROWS } from "../scripts/rebuild/63-upgrade-acceptance";
 import {
 	guestHomeOf,
+	regeneratedRecord,
 	tieFailures,
 	transitionOf,
 	UPGRADE_RUNS,
@@ -1108,5 +1109,39 @@ describe("guest upgrade wallpaper facts from a collection", () => {
 			}),
 		).toEqual(["home_media"]);
 		expect(tieFailures(r, { ...derived, entries: {} })).toEqual(["entries"]);
+	});
+});
+
+describe("guest upgrade record regeneration", () => {
+	const wallpaper = { f1: [{ displayID: 1, displayUUID: false }] };
+	const derivedOf = (r: UpgradeRecord) => ({
+		entries: r.entries,
+		dirs: r.dirs,
+		domain_changes: r.domain_changes,
+		home_media: r.home_media ?? null,
+	});
+
+	test("the record gains the wallpaper entries and an archive pin marked as added at regeneration", () => {
+		const r = record();
+		const next = regeneratedRecord(r, derivedOf(r), wallpaper, "ab".repeat(32));
+		expect(next.wallpaper).toEqual(wallpaper);
+		expect(next.collection?.archive_sha256).toBe("ab".repeat(32));
+		expect(next.collection?.pinned).toContain("regeneration");
+		expect({ ...next, wallpaper: undefined, collection: undefined }).toEqual({
+			...r,
+			wallpaper: undefined,
+			collection: undefined,
+		});
+	});
+
+	test("a collection from another run is refused, naming each field it does not reproduce", () => {
+		const r = record();
+		const other = record();
+		other.run = "up-u1b";
+		other.home_media = { dirs: { Movies: 99 }, launches: { "1": 1 } };
+		other.domain_changes = { "f0-f1": [] };
+		expect(() =>
+			regeneratedRecord(r, derivedOf(other), wallpaper, "ab".repeat(32)),
+		).toThrow("domain_changes, home_media");
 	});
 });
