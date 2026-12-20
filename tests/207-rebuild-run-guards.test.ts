@@ -21,7 +21,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
 	buildRunGuards,
 	committedResults,
@@ -782,6 +782,41 @@ describe("the plan guard refuses a plan before anything starts", () => {
 		ref.provider_logs = [reader];
 		expect(planProblems(p, needs)).toContain(
 			`reference: provider log ${reader} resolves into the operator's home`,
+		);
+	});
+
+	test("a fixture config that includes a file outside the fixture home is refused", () => {
+		const p = plan("p-include");
+		const ref = at(p, reference);
+		const config = ref.config;
+		const decoy = join(folder("p-include", "shared"), "include");
+		writeFileSync(decoy, "font-size = 23\n");
+		const inside = join(ref.fixture_home, "include");
+		writeFileSync(inside, "font-size = 17\n");
+		const base = readFileSync(config, "utf8");
+		writeFileSync(config, `${base}config-file = ${inside}\n`);
+		expect(planProblems(p, needs)).toEqual([]);
+		writeFileSync(config, `${base}config-file = "${decoy}"\n`);
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config-file ${decoy} in ${config} resolves outside the fixture home`,
+		]);
+		writeFileSync(
+			config,
+			`${base}config-file = ?${relative(dirname(config), decoy)}\n`,
+		);
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config-file ${decoy} in ${config} resolves outside the fixture home`,
+		]);
+		writeFileSync(inside, `config-file = ${decoy}\n`);
+		writeFileSync(config, `${base}config-file = ${inside}\n`);
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config-file ${decoy} in ${inside} resolves outside the fixture home`,
+		]);
+		const { HOME: _, ...noHome } = ref.env;
+		ref.env = noHome;
+		writeFileSync(config, `${base}config-file = ~/.config/yen/extra\n`);
+		expect(planProblems(p, needs)).toContain(
+			`reference: config-file ${join(p.operator_home, ".config/yen/extra")} in ${config} resolves outside the fixture home`,
 		);
 	});
 
