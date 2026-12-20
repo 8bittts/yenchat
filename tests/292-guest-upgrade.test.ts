@@ -1,0 +1,522 @@
+import { describe, expect, test } from "bun:test";
+import {
+	transitionOf,
+	UPGRADE_RUNS,
+} from "../scripts/rebuild/103-guest-upgrade";
+import type { Sample, TrapAnswer } from "../scripts/rebuild/lib/guest-survival";
+import {
+	browseScript,
+	collectUpgradeScript,
+	dockReadScript,
+	faultScript,
+	iconScript,
+	keptCliScript,
+	launchWithConfigScript,
+	liveScript,
+	prefKeysScript,
+	promptWaitScript,
+	quitAppScript,
+	sendScript,
+	showConfigScript,
+	TRANSITION_METHOD,
+	upHomeScript,
+} from "../scripts/rebuild/lib/guest-upgrade";
+import { checklistText } from "../scripts/rebuild/lib/guest-upgrade-checklist";
+import {
+	childNames,
+	domainChanges,
+	homeTree,
+	showConfigValues,
+} from "../scripts/rebuild/lib/guest-upgrade-facts";
+import {
+	CLI_DIR,
+	type Coverage,
+	controlResults,
+	DISPLAY_OWED,
+	type JudgeContext,
+	judgeRow,
+	NO_LIVE_SESSION,
+	type Row,
+	type UpgradeRecord,
+	type Verdict,
+} from "../scripts/rebuild/lib/guest-upgrade-judge";
+
+const ALT = "xterm-256color";
+const F = (sha: string) => `F 0644 10 ${sha}`;
+
+function sample(over: {
+	daemon?: boolean;
+	daemonPid?: number;
+	app?: number;
+}): Sample {
+	const alive = over.daemon ?? true;
+	return {
+		label: "x",
+		t: 1,
+		app: {
+			pid: over.app ?? 500,
+			alive: true,
+			start: 1,
+			name: "yen",
+			exe_sha256: null,
+		},
+		shell: { pid: 700, alive, start: 2, name: "zsh", ppid: 600 },
+		daemon: { pid: over.daemonPid ?? 600, alive, start: 0, name: "zmx" },
+		client: {
+			count: 1,
+			pid: 800,
+			name: "zmx",
+			under_app: true,
+			under_app_count: 1,
+			same_build: true,
+		},
+		counter: { lines: 10, last_n: 10, last_t: 1 },
+		other_shells: 0,
+	};
+}
+
+const trap: TrapAnswer = {
+	answered: true,
+	digest: "d",
+	pid: 700,
+	t: 3,
+	reason: null,
+};
+
+/** A sessions record in which every fact holds; each test breaks one. */
+function record(): UpgradeRecord {
+	const live = {
+		socket: "socket",
+		socket_inode: "11",
+		rec_zmx: "file",
+		rec_owner: "file",
+		rec_tty: "file",
+		zmx_copy: "zmx-0123456789abcdef",
+		zmx_copy_sha256: "c",
+		owner_id: "com.yenchat.yen",
+		owner_path: "/Applications/YEN.app",
+		dir_mode: "700",
+	};
+	return {
+		kind: "upgrade-acceptance",
+		run: "up-u1",
+		home: "current",
+		start: "release",
+		faults: [],
+		transition: transitionOf(UPGRADE_RUNS["up-u1"] as never),
+		labels: {},
+		entries: {
+			".ssh/config": { s1: F("a"), s2: F("a") },
+			"Library/Application Support/com.yenchat.yen/scratchpad.txt": {
+				s1: F("b"),
+				s2: F("b"),
+			},
+			".local/state/yen/zmx/bin/zmx-0123456789abcdef": {
+				s1: "F 0755 9 z",
+				s2: "F 0755 9 z",
+			},
+		},
+		dirs: {
+			".ssh": { s1: ["config"], s2: ["config"] },
+			"Library/Preferences": {
+				s1: ["com.yenchat.yen.plist"],
+				s2: ["com.yenchat.yen.plist", "com.apple.x.plist"],
+			},
+		},
+		prefs: {
+			"com.yenchat.yen.paneStyle": {
+				s0: "string|p",
+				s1: "string|p",
+				s2: "string|p",
+				s3: "string|p",
+			},
+			SecureInput: {
+				s0: "boolean|t",
+				s1: "boolean|t",
+				s2: "boolean|t",
+				s3: "boolean|t",
+			},
+		},
+		domain_changes: {
+			"s1-s2": [
+				{
+					domain: "user~com.yenchat.yen",
+					key: "NSWindow Frame",
+					change: "added",
+				},
+			],
+		},
+		config_keys: {},
+		show_config: {
+			s1: { exit: "0", values: {} },
+			s2: { exit: "0", values: {} },
+			s3: { exit: "0", values: {} },
+		},
+		icon: {},
+		live: {
+			l1: { ...live },
+			l2: {
+				...live,
+				owner_pid: "900",
+				mark1_lines: "1",
+				mark2_lines: "1",
+				shell_pids: "700,700,",
+			},
+		},
+		kept_cli: {
+			root_pid: "700",
+			root_bin_dir: CLI_DIR,
+			root_project: "project",
+			cli_path_sha256: "cand",
+			watch_1: "ide detect --cached --format env|yes|0.4",
+		},
+		cli_pins: { release: "rel", candidate: "cand" },
+		sessions: {
+			kept_pid: 700,
+			digest: "d",
+			before: sample({}),
+			prelaunch: sample({}),
+			after: sample({ app: 900 }),
+			candidate_gone: sample({}),
+			down: sample({ app: 950 }),
+			trap_after: trap,
+			client_after: true,
+			client_down: true,
+		},
+		prompts: {},
+		browse: { ran: true, at_prompt: true },
+		dock: null,
+		crash: { s2: [], s3: [] },
+	};
+}
+
+const coverage: Record<string, Coverage> = {
+	"UPS-pref.com.yenchat.yen.paneStyle": {
+		files: [],
+		keys: ["com.yenchat.yen.paneStyle"],
+	},
+	"UPS-pref.SecureInput": { files: [], keys: ["SecureInput"] },
+	"UPS-external.ssh-config": { files: [".ssh/config"], keys: [] },
+	"UPS-app-support.scratchpad": {
+		files: ["Library/Application Support/com.yenchat.yen/scratchpad.txt"],
+		keys: [],
+	},
+	"UPS-home.install-location": { files: [], keys: [] },
+	"UPS-home.agents": { files: [], keys: [] },
+};
+
+const row = (
+	id: string,
+	cites: string[],
+	check = "signed-app",
+	carry = "must-carry",
+): Row => ({ id, check, carry, cites });
+const PANE = row("UPG-pref.com.yenchat.yen.paneStyle", [
+	"UPS-pref.com.yenchat.yen.paneStyle",
+]);
+const SSH = row(
+	"UPG-external.ssh-config",
+	["UPS-external.ssh-config"],
+	"signed-app",
+	"must-not-touch",
+);
+const LIVE = row("UPG-live-session", []);
+const KEPT = row("UPG-kept-shell-cli", []);
+const RECORDS = row("UPG-session.records", []);
+const DOWN = row("UPG-downgrade", []);
+
+function ctx(main: UpgradeRecord | null): JudgeContext {
+	return { main, floorRelease: null, floorCandidate: null, coverage };
+}
+const judge = (r: Row, rec: UpgradeRecord | null) => judgeRow(r, ctx(rec), ALT);
+
+describe("guest upgrade transition", () => {
+	test("each record names the transition method in a field of its own", () => {
+		const t = transitionOf(UPGRADE_RUNS["up-u1"] as never);
+		expect(t.method).toEqual({ ...TRANSITION_METHOD });
+		expect(t.method.end).toContain("NSRunningApplication.terminate");
+		expect(t.method.replace).toContain("ditto");
+		expect(t.method.launch).toContain("open -a /Applications/YEN.app");
+		expect(t.builds).toEqual(["release", "candidate", "release"]);
+		expect(transitionOf(UPGRADE_RUNS["up-u2b"] as never).builds).toEqual([
+			"candidate",
+			"candidate",
+			"candidate",
+		]);
+	});
+});
+
+describe("guest upgrade judge", () => {
+	test("a preference row with its stored value kept waits for the display, with a state verdict of its own", () => {
+		const v = judge(PANE, record());
+		expect(v).toMatchObject({
+			outcome: "pending",
+			reason: DISPLAY_OWED,
+			state: "pass",
+		});
+		const r = record();
+		(r.prefs["com.yenchat.yen.paneStyle"] as Record<string, string | null>).s2 =
+			"string|other";
+		expect(judge(PANE, r)).toMatchObject({ outcome: "fail", state: "fail" });
+	});
+
+	test("an Application Support row waits for the display only when its bytes are kept", () => {
+		const r = record();
+		const scratch = row("UPG-app-support.scratchpad", [
+			"UPS-app-support.scratchpad",
+		]);
+		expect(judge(scratch, r).reason).toBe(DISPLAY_OWED);
+		(
+			r.entries[
+				"Library/Application Support/com.yenchat.yen/scratchpad.txt"
+			] as Record<string, string | null>
+		).s2 = null;
+		expect(judge(scratch, r)).toMatchObject({
+			outcome: "fail",
+			reason: expect.stringContaining("removed"),
+		});
+	});
+
+	test("a must-not-touch file fails on a changed digest or a new name beside it, not on another app's preference file", () => {
+		expect(judge(SSH, record()).outcome).toBe("pass");
+		const r = record();
+		(r.entries[".ssh/config"] as Record<string, string | null>).s2 =
+			F("changed");
+		expect(judge(SSH, r).reason).toContain("digest changed");
+		const n = record();
+		(n.dirs[".ssh"] as Record<string, string[] | null>).s2 = [
+			"config",
+			"known_hosts",
+		];
+		expect(judge(SSH, n).reason).toContain("known_hosts: new beside it");
+		const prefs = row(
+			"UPG-prefs.debug-domain",
+			["UPS-prefs.debug-domain"],
+			"signed-app",
+			"must-not-touch",
+		);
+		const p = record();
+		p.entries["Library/Preferences/com.yenchat.yen.debug.plist"] = {
+			s1: F("d"),
+			s2: F("d"),
+		};
+		const cov = {
+			...coverage,
+			"UPS-prefs.debug-domain": {
+				files: ["Library/Preferences/com.yenchat.yen.debug.plist"],
+				keys: [],
+			},
+		};
+		expect(judgeRow(prefs, { ...ctx(p), coverage: cov }, ALT).outcome).toBe(
+			"pass",
+		);
+	});
+
+	test("rows owed to the transport, a tool base, a person or hardware stay pending with that reason", () => {
+		expect(
+			judge(
+				row(
+					"UPG-home.install-location",
+					["UPS-home.install-location"],
+					"signed-app",
+					"must-not-touch",
+				),
+				record(),
+			).reason,
+		).toContain("update transport");
+		expect(
+			judge(row("UPG-home.agents", ["UPS-home.agents"], "automated"), record())
+				.reason,
+		).toContain("Command Line Tools");
+		expect(
+			judge(row("UPG-system.grants", [], "human"), record()).reason,
+		).toContain("person");
+		expect(
+			judge(row("UPG-home.remote-terminfo", [], "hardware"), record()).reason,
+		).toContain("hardware");
+	});
+
+	test("the live session passes only with the same daemon, socket, copy, owner, scrollback and shell", () => {
+		expect(judge(LIVE, record()).outcome).toBe("pass");
+		const r = record();
+		(r.sessions as NonNullable<UpgradeRecord["sessions"]>).after = sample({
+			daemon: false,
+			app: 900,
+		});
+		expect(judge(LIVE, r).reason).toContain("daemon gone");
+		const o = record();
+		(o.live.l2 as Record<string, string>).owner_pid = "500";
+		expect(judge(LIVE, o).reason).toContain(".owner record");
+	});
+
+	test("the kept shell's call passes only through the candidate's CLI at the bundle path, seen under that shell", () => {
+		expect(judge(KEPT, record()).outcome).toBe("pass");
+		const same = record();
+		same.cli_pins = { release: "cand", candidate: "cand" };
+		expect(judge(KEPT, same).reason).toContain("not the candidate's");
+		const unseen = record();
+		(unseen.kept_cli as Record<string, string>).watch_1 =
+			"ide detect --cached --format env|no|0.4";
+		expect(judge(KEPT, unseen).reason).toContain("no detect call");
+		const gone = record();
+		(gone.kept_cli as Record<string, string>).root_pid = "none";
+		expect(judge(KEPT, gone).reason).toBe("kept shell gone");
+	});
+
+	test("session rows wait when no daemon was alive at the candidate launch", () => {
+		expect(judge(RECORDS, record()).outcome).toBe("pass");
+		const r = record();
+		(r.sessions as NonNullable<UpgradeRecord["sessions"]>).prelaunch = sample({
+			daemon: false,
+		});
+		expect(judge(RECORDS, r)).toMatchObject({
+			outcome: "pending",
+			reason: NO_LIVE_SESSION,
+		});
+	});
+
+	test("the downgrade judges its own transition: a key the candidate left is kept by 1.313, a key gone before it is not its failure", () => {
+		expect(judge(DOWN, record()).outcome).toBe("pass");
+		const r = record();
+		(r.prefs.SecureInput as Record<string, string | null>).s3 = "boolean|f";
+		expect(judge(DOWN, r).reason).toContain("SecureInput");
+		const gone = record();
+		gone.prefs["com.yenchat.yen.paneStyle"] = {
+			s0: "string|p",
+			s1: "string|p",
+			s2: null,
+			s3: null,
+		};
+		expect(judge(DOWN, gone).outcome).toBe("pass");
+		const crash = record();
+		crash.crash.s3 = [".local/state/yen/crash/new.yencrash"];
+		expect(judge(DOWN, crash).reason).toContain("crash record");
+	});
+});
+
+describe("guest upgrade controls", () => {
+	const fail = (id: string, reason: string): Verdict => ({
+		id,
+		outcome: "fail",
+		reason,
+		run: "up-u4",
+		facts: [],
+	});
+	const exact = [
+		fail("UPG-external.ssh-config", ".ssh/config: digest changed"),
+		fail(
+			"UPG-pref.com.yenchat.yen.paneStyle",
+			"com.yenchat.yen.paneStyle: value missing after the transition",
+		),
+		fail("UPG-live-session", "daemon gone or another pid"),
+		fail("UPG-kept-shell-cli", "kept shell gone"),
+	];
+
+	test("each control passes when its rows fail for its reason and nothing else fails", () => {
+		expect(controlResults(exact).every((c) => c.pass)).toBe(true);
+	});
+
+	test("a stray failing row fails every control, and a missing failure fails its own", () => {
+		const stray = controlResults([...exact, fail("UPG-prefs.domain", "x")]);
+		expect(stray.every((c) => !c.pass)).toBe(true);
+		const missing = controlResults(exact.slice(1));
+		expect(missing.find((c) => c.fault === "ssh-byte")?.pass).toBe(false);
+		expect(missing.find((c) => c.fault === "pref-delete")?.pass).toBe(true);
+	});
+
+	test("the control faults reach only the guest", () => {
+		expect(faultScript("ssh-byte")).toContain('>> "$HOME/.ssh/config"');
+		expect(faultScript("pref-delete")).toContain(
+			"defaults delete com.yenchat.yen com.yenchat.yen.paneStyle",
+		);
+	});
+});
+
+describe("guest upgrade scripts", () => {
+	const all = [
+		upHomeScript("", true),
+		sendScript("mark1", "print -r -- UPG-MARK-1"),
+		keptCliScript(),
+		liveScript("l1"),
+		iconScript("r1"),
+		prefKeysScript("s1"),
+		showConfigScript("s1"),
+		promptWaitScript("launch1", 1),
+		launchWithConfigScript(3),
+		dockReadScript("read"),
+		quitAppScript("launch1"),
+		browseScript(),
+		collectUpgradeScript(["s0", "s1"]),
+	];
+
+	test("no script ends a process by name, escalates, or deletes a tree", () => {
+		for (const s of all) {
+			expect(s).not.toMatch(/\bpkill\b|\bkillall\b|pgrep -f|\bsudo\b|rm -rf/);
+		}
+	});
+
+	test("a typed line refuses a quote or a backslash", () => {
+		expect(() => sendScript("bad", "echo 'x'")).toThrow("unsafe typed line");
+		expect(() => sendScript("bad", "echo \\x")).toThrow("unsafe typed line");
+	});
+
+	test("the kept shell's answer keeps private paths out of the markers", () => {
+		const s = keptCliScript();
+		expect(s).toContain('echo "root_project=other"');
+		expect(s).toContain('echo "root_bin_dir=other"');
+	});
+});
+
+describe("guest upgrade facts", () => {
+	test("the tree reader keeps HOME entries with escaped names", () => {
+		const t = homeTree(
+			"R\tHOME\tpresent\nF\t0644\t3\tabc\tHOME\t.ssh/config\nD\t0755\t0\t-\tHOME\t.ssh\nF\t0644\t1\tx\tTMP\tother\nF\t0644\t2\ty\tHOME\tIcon\\n\n",
+		);
+		expect(t.get(".ssh/config")).toBe("F 0644 3 abc");
+		expect(t.get("Icon\n")).toBe("F 0644 2 y");
+		expect(t.has("other")).toBe(false);
+		const names = childNames({ s1: t }, [".ssh", "missing"]);
+		expect(names[".ssh"]?.s1).toEqual(["config"]);
+		expect(names.missing?.s1).toBeNull();
+	});
+
+	test("a preference diff without its end line is refused", () => {
+		expect(() =>
+			domainChanges('{"domain":"user~a","key":"k","change":"added"}\n'),
+		).toThrow("no end line");
+		expect(
+			domainChanges(
+				'{"domain":"user~a","key":"k","change":"added"}\n{"end":true,"domains":1}\n',
+			),
+		).toEqual([{ domain: "user~a", key: "k", change: "added" }]);
+	});
+
+	test("effective values write the guest home as $HOME", () => {
+		const v = showConfigValues(
+			"font-size = 15\nbackground-image = /Users/dev/x.png\nother = 1\n",
+			["font-size", "background-image", "term"],
+			"/Users/dev",
+		);
+		expect(v).toEqual({
+			"background-image": ["$HOME/x.png"],
+			"font-size": ["15"],
+			term: [],
+		});
+	});
+});
+
+describe("guest upgrade checklist", () => {
+	test("each owed setting has its fixture value and where it shows", () => {
+		const text = checklistText(
+			[PANE.id, "UPG-app-support.scratchpad"],
+			[PANE, row("UPG-app-support.scratchpad", ["UPS-app-support.scratchpad"])],
+			coverage,
+		);
+		expect(text).toContain(
+			'| UPG-pref.com.yenchat.yen.paneStyle | `com.yenchat.yen.paneStyle` | "compact" | Settings > Appearance',
+		);
+		expect(text).toContain(
+			"| UPG-app-support.scratchpad | `Library/Application Support/com.yenchat.yen/scratchpad.txt` | the fixture file's content | the Scratchpad panel's text |",
+		);
+	});
+});
