@@ -1,5 +1,5 @@
 {
-	"candidate_commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
+	"candidate_commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
 	"evidence": "executed",
 	"files": {
 		"tests/100-ide-s3n-benchmark-harness.test.ts": {
@@ -1186,6 +1186,7 @@
 			"none": {
 				"broken": false,
 				"failed": [
+					"(unhandled error)",
 					"a session socket with no daemon > is listed once as unreachable, then is gone"
 				],
 				"passed": 0,
@@ -2139,19 +2140,19 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:74da1d3b871a645fe34f4cceb029524b447a8569f245b61d26221f1d8c59f285",
+	"host_inputs": "sha256:88cca6af2fc02049b95057dcfd3e0bc202cf505ace9d826af3d01ca3cae07499",
 	"host_load": {
-		"end": 8.67,
+		"end": 14.84,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 11.07,
-		"samples": 10,
-		"start": 3.06
+		"peak": 33.4,
+		"samples": 12,
+		"start": 14.92
 	},
 	"product": {
 		"candidate": {
 			"files": 114,
-			"sha256": "0d8a5a452c778f259c3aa636bcddcba4f08d794ff006e0149432a94b0fdde2f6"
+			"sha256": "cfde814b608400264e21c8930c71743e9a175b1ff998b871db5950647d4da3c2"
 		},
 		"release": {
 			"files": 114,
