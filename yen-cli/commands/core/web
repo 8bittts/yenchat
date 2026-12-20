@@ -140,36 +140,40 @@ post_web_command() {
     return "${status}"
 }
 
+# The app's answer is JSON: `accepted`, `message` and, for a targeted command,
+# `acknowledged_executable_path`. The base system's plutil reads it; python3 is
+# a developer-tools shim on a Mac without the Command Line Tools. A missing
+# field reads as empty.
+response_field() {
+    /usr/bin/plutil -extract "$1" raw -o - "$2" 2>/dev/null || true
+}
+
 read_response() {
     local response_path="$1"
-    python3 - "${response_path}" <<'PY'
-import json
-import sys
+    local error message accepted acknowledged_executable_path
 
-path = sys.argv[1]
-try:
-    with open(path, "r", encoding="utf-8") as handle:
-        payload = json.load(handle)
-except Exception as exc:
-    print(f"yen web: could not read app response: {exc}", file=sys.stderr)
-    sys.exit(3)
-
-message = str(payload.get("message", "")).strip()
-accepted = bool(payload.get("accepted", False))
-acknowledged_executable_path = str(payload.get("acknowledged_executable_path", "")).strip()
-if accepted:
-    if message:
-        print(message)
-    if acknowledged_executable_path:
-        print(f"acknowledged_executable={acknowledged_executable_path}")
-    sys.exit(0)
-
-if message:
-    print(f"yen web: {message}", file=sys.stderr)
-else:
-    print("yen web: command was rejected", file=sys.stderr)
-sys.exit(2)
-PY
+    if ! error=$(/usr/bin/plutil -convert xml1 -o /dev/null "${response_path}" 2>&1); then
+        echo "yen web: could not read app response: ${error}" >&2
+        return 3
+    fi
+    message=$(trim_whitespace "$(response_field message "${response_path}")")
+    accepted=$(response_field accepted "${response_path}")
+    acknowledged_executable_path=$(trim_whitespace "$(response_field acknowledged_executable_path "${response_path}")")
+    if [[ "${accepted}" == "true" ]]; then
+        if [[ -n "${message}" ]]; then
+            printf "%s\n" "${message}"
+        fi
+        if [[ -n "${acknowledged_executable_path}" ]]; then
+            printf "acknowledged_executable=%s\n" "${acknowledged_executable_path}"
+        fi
+        return 0
+    fi
+    if [[ -n "${message}" ]]; then
+        echo "yen web: ${message}" >&2
+    else
+        echo "yen web: command was rejected" >&2
+    fi
+    return 2
 }
 
 send_and_wait() {
