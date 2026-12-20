@@ -33,6 +33,7 @@ A public release uses the existing release process and its own acceptance decisi
 
 1. Renew every guest record against the Xcode 27.3 candidate and judge the renewed records.
    The candidate is built and signed, and the earlier phase checks and every guest row rest on it.
+   Then run the coded guest runs of the sessions, shell and privacy areas in one unattended queue and write their rows.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -131,9 +132,11 @@ The operator decided that this version ships on the extracted host with the pinn
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
-  Coded and not run, with their records listed as awaiting by `99 --check`: the session operations runs (`se-ops-*`), the upgrade run with one daemon killed (`se-upgrade-killone`) and the loopback SSH runs (`se-cli-loopback`, `se-cli-loopback-control`).
-  Run them on the new candidate after the renewal queue, then write the rows with `99`.
-  `scripts/rebuild/lib/guest-sessions-ess.ts` names what judges each of the 72 pending rows or what the row waits for: the tools base, a person, the second Mac, another signed identity, the 2.000 build, or a guest run still to be coded.
+  Coded and not run, with their records listed as awaiting by `99 --check`: the session operations runs (`se-ops-*`), the upgrade run with one daemon killed (`se-upgrade-killone`), the loopback SSH runs (`se-cli-loopback`), the reaper runs across a quit (`se-reaper-restart`) and the runs that keep each session on the zmx build that created it (`se-zmx-build`); each of the last three has a control.
+  Run them on the new candidate after the renewal queue, then write the rows with `99`; they judge 23 of the 72 pending rows.
+  `scripts/rebuild/lib/guest-sessions-ess.ts` names what judges each pending row or what the row waits for: the tools base (38 rows), a person (13), and one row each for the second Mac, another signed identity, a guest probe of the window names and the 2.000 build.
+  A remote pane opens only from the palette or the Hosts sidebar, so the three remote pane rows wait for a person.
+  If zmx ends a session when its client hangs up, the `killed` fact of `se-zmx-build` fails; if the candidate's zmx has the bytes of 1.313's, its `copy-kept` fact fails by design and `same_as_current` in the record shows it.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return, because the restoration save holds a closed pane's view that long in the candidate.
@@ -143,11 +146,18 @@ The operator decided that this version ships on the extracted host with the pinn
   Verify allowed, denied and disabled actions.
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
   Confirm automatic bash integration, real key and mouse effects, Shortcuts grants, clipboard access and malformed saved windows in the running app.
+  Of the 92 rows of this area, 16 pass and 76 are pending.
+  Coded and not run: `se-cli-contracts` in `99` judges 25 rows from the installed CLI and shell integration with no pane, and `104-guest-pane-contracts.ts` (`pc-candidate`, `pc-control`) judges 12 rows in a pane with sessions off.
+  The agent, IDE, update check, native web and Git rows (38) wait for the tools base, and `ECA-terminal-links` stays with the runtime capture writer.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
   Check for lost input, leaks, hangs, crashes and stranded processes.
   Check typed input, clipboard, sleep and wake with a person, leaks on an unhardened build and opt-in network activity outside the offline guest.
+  Coded and not run, 7 rows in all: three facts in `se-cli-contracts` (fixed SSH options, no password prompt on the remote path, the listing helper's digest), the token usage launch in `104`, the one-hour watch `105-guest-telemetry-watch.ts` (`tw-control`, `tw-candidate`) and the session directory run `106-guest-session-dir.ts` (`sd-candidate`, `sd-control`).
+  `EPV-session-dir-modes` needs the records of both `se-cli-contracts` and `106`.
+  `EPV-session-dir-private` stays pending for a person until its clause about a file owned by another user is judged, because that file needs root or a second account.
+  The clipboard read with `clipboard-read = ask` opens a prompt, so it waits for a person; the deny case is a fact in the `104` record.
 - [ ] Close the 71 pending upgrade rows: 54 display rows, 12 checks with a person, three automated rows, one hardware row and one update transport row.
   The other 29 of the 100 rows pass in the guest, where the signed candidate replaces 1.313 in place.
   Walk `rebuild/upgrade/display-checklist.md` with a person at the guest's screen; the stored state of all 54 display rows already passes.
