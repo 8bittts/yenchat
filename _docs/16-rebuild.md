@@ -1851,16 +1851,16 @@ The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so o
 The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
 XTVERSION is asked by a full-screen program in the old session, and both apps give the same reply, so the reply does not tell which app answered.
 
-Every fact of the nine runs that hold the candidate holds but one, and every fact of 1.313's five runs holds but one:
-- `limit`, candidate: the counter of pane `s10` wrote one number three times within 0.03 s of its last look's `SIGUSR1` and then counted on (`counter-tick-at-look`).
-  That run's pane fragment, which wrote in its traps, in plain zsh with no app and no guest, did the same once in 1,983 signals sent within 0.06 s of its `TMOUT` tick, so the break is the harness's and not the app's.
-  The cause holds only when each break of the pane's series is a tick of at most 5 centiseconds within 0.1 s of one of the pane's look times, and the count between the first and last look advanced by the elapsed seconds within 2.
+Every fact of the nine runs that hold the candidate holds, and every fact of 1.313's five runs holds but one:
 - `contracts`: a pane with an explicit command runs in the session that the launch planted in 1.313's environment and outlives the app (`inherited-marker`); the candidate keeps the contract.
 - `relaunch`: both apps restore the two windows with their splits, and all four sessions have a client within 2.1 s of the launch; `se-upgrade` does the same within 5.1 s in both directions, with the scrollback, the wrapped rows and the XTVERSION reply.
 - `faults`: the session with a missing client record reattaches at once, those with an unreadable or a malformed record live on detached and reattach after the record is put back, and the stale socket is cleared.
   In the upgrade run, the candidate reaches the session with no record through its own `zmx` and the others through the copy that their record names; a run with two protocol versions does not exist.
 - `interrupt`: a launch killed with one of seven sessions back loses none, and the next launch brings all seven back.
 - `limit`: the first sweep reopens the eight sessions with the lowest UUIDs, and the three past the limit wait for the grace and then end.
+
+An earlier `limit` run of the candidate broke one fact: the counter of pane `s10` wrote one number three times within 0.03 s of its last look's `SIGUSR1`, and the cause `counter-tick-at-look` named that run's pane fragment, which wrote in its traps and did the same once in 1,983 signals in plain zsh with no app.
+The signal-safe fragment replaced it, the renewed run held every fact, and the cause was retired.
 
 Each family is one run per app, so the times are observations and not a budget.
 No run has a crash record or a privacy prompt.
@@ -1869,7 +1869,6 @@ The expected values come from [Persistent sessions](01-architecture.md) or from 
 The reaper brings sessions back in the order of their random UUIDs, so the interrupted runs compare the sessions by that order and not by label: in each of the four runs the lowest UUID comes back first.
 A control breaks each fact of its family on purpose, and each must fail.
 `CAUSES` in `lib/guest-sessions-plan.ts` names one result of 1.313 that breaks the contract: a pane with an explicit command runs in the session that the launch planted in the app's environment and outlives the app; the candidate must keep that fact.
-It also names the counter break above; an entry of `CAUSES` can carry a fact of its own that `--check` reads in the record, and an entry whose fact does not hold explains nothing.
 `99 --check` replays each plan's steps, judges the facts again from the observations and fails on each of these (`tests/241-guest-session-cases.test.ts`):
 
 - a run with no record, an unfinished run, a clone left behind, another plan or another app than the pins;

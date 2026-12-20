@@ -40,7 +40,6 @@ import {
 	caseFindings,
 	caseRows,
 	checkCases,
-	readCases,
 	traits,
 } from "../scripts/rebuild/lib/guest-sessions-check";
 import {
@@ -61,7 +60,6 @@ import {
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
-	counterBreaksAtLooks,
 	expectedHistory,
 	FAMILY_FACTS,
 	FIXTURE_TEXT,
@@ -73,7 +71,6 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
 import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
 
@@ -666,6 +663,17 @@ describe("what needs a cause", () => {
 			expect(broken("se-upgrade", change)).toEqual([finding]);
 		});
 
+	test("a counter that broke", () => {
+		const change: Change = (r) => {
+			must(r.counters.a).breaks = 1;
+		};
+		// A break in the series fails the counter fact of each stage it spans.
+		expect(broken("se-upgrade", change)).toEqual([
+			expect.stringMatching(/^a\.t1\.counter fails with no cause: /),
+			expect.stringMatching(/^a\.t2\.counter fails with no cause: /),
+		]);
+	});
+
 	test("a control whose app crashed proves nothing", () => {
 		const change: Change = (r) => {
 			look(r, "t1").crashes.ips = 1;
@@ -723,10 +731,7 @@ describe("the marker 1.313 leaves in its process environment", () => {
 	const fact = "e.gone.ephemeral-command";
 
 	test("is a named cause, and 1.313's result and the candidate's stand with it", () => {
-		expect(CAUSES.map((c) => c.id)).toEqual([
-			"inherited-marker",
-			"counter-tick-at-look",
-		]);
+		expect(CAUSES.map((c) => c.id)).toEqual(["inherited-marker"]);
 		expect(judged("se-contracts-release", inherited)).toEqual([]);
 	});
 
@@ -765,102 +770,6 @@ describe("the marker 1.313 leaves in its process environment", () => {
 		).toEqual([
 			`cause inherited-marker is unused: se-contracts-release ${fact}`,
 			`cause inherited-marker is unused: se-contracts-candidate fact.${fact}`,
-		]);
-	});
-});
-
-describe("the counter that the look's signal broke", () => {
-	const COMMITTED = JSON.parse(
-		readFileSync(join(ROOT, `${SESSIONS_DIR}/se-limit-candidate.json`), "utf8"),
-	) as SessionCaseRecord;
-	const copy = () => JSON.parse(JSON.stringify(COMMITTED)) as SessionCaseRecord;
-	const counter = (r: SessionCaseRecord) => must(r.counters.s10);
-	/** Replace the counter's ticks from index `at` with `ticks`, keeping the count of lines. */
-	const withTicks = (r: SessionCaseRecord, at: number, ticks: number[]) => {
-		const all = counter(r).ticks.split(" ").map(Number);
-		all.splice(at, ticks.length, ...ticks);
-		counter(r).ticks = all.join(" ");
-		return r;
-	};
-	const breakAt = counter(COMMITTED)
-		.ticks.split(" ")
-		.map(Number)
-		.findIndex((d) => d <= 5);
-
-	test("the committed run: one number written three times within 0.03 s of the last look's signal", () => {
-		expect(counter(COMMITTED).breaks).toBe(2);
-		expect(
-			counter(COMMITTED)
-				.ticks.split(" ")
-				.slice(breakAt - 1, breakAt + 3),
-		).toEqual(["101", "0", "3", "98"]);
-		expect(counterBreaksAtLooks(COMMITTED, "s10")).toBeNull();
-	});
-	test("from the plain-zsh run: the same number three times, ticks of 1 and 18 cs, 0.06 s from the signal, is wider than the cause", () => {
-		// The repro wrote 284 at 285.429, 285.441 and 285.624 s; the cause keeps to ticks of at most 5 cs.
-		const r = withTicks(copy(), breakAt - 1, [103, 1, 18, 82]);
-		expect(counterBreaksAtLooks(r, "s10")).toBe(
-			"2 breaks and 1 ticks of at most 5 cs",
-		);
-	});
-	test("refuses the same breaks away from every look", () => {
-		const r = withTicks(copy(), breakAt - 1, [101, 100, 100, 100]);
-		withTicks(r, 60, [50, 0, 3, 47]);
-		expect(counterBreaksAtLooks(r, "s10")).toMatch(
-			/^a short tick at [0-9.]+ s is 0\.1 s or more from every look$/,
-		);
-	});
-	test("refuses a series that stopped counting between the looks", () => {
-		const r = copy();
-		must(must(r.looks.t1).sessions.s10).counter.n = 60;
-		expect(counterBreaksAtLooks(r, "s10")).toBe(
-			"the count advanced 52 in 124.59 s",
-		);
-	});
-	test("refuses a series with no break, and a skipped number that no short tick shows", () => {
-		const none = copy();
-		counter(none).breaks = 0;
-		expect(counterBreaksAtLooks(none, "s10")).toBe("the series has no break");
-		const more = copy();
-		counter(more).breaks = 3;
-		expect(counterBreaksAtLooks(more, "s10")).toBe(
-			"3 breaks and 2 ticks of at most 5 cs",
-		);
-	});
-	test("in the committed records: holds, and is reported as not holding once the breaks move away from the looks", () => {
-		const files = readCases(ROOT);
-		const real = (fs: CaseFile[]) =>
-			caseFindings(fs, caseRows(fs, CAUSES), readPins(ROOT), [], CAUSES);
-		expect(real(files)).toEqual([]);
-		const moved = files.map((f) => {
-			if (!f.path.endsWith("/se-limit-candidate.json")) return f;
-			const r = withTicks(
-				JSON.parse(f.text) as SessionCaseRecord,
-				breakAt - 1,
-				[101, 100, 100, 100],
-			);
-			withTicks(r, 60, [50, 0, 3, 47]);
-			return { ...f, text: canonicalJson(r) };
-		});
-		const got = real(moved);
-		expect(got).toContain(
-			`${SESSIONS_DIR}/se-limit-candidate.json: s10.t1.counter fails with no cause: 8 at 49.04 s, then 132 at 173.63 s`,
-		);
-		expect(
-			got.filter((f) =>
-				f.startsWith("cause counter-tick-at-look does not hold"),
-			),
-		).toHaveLength(2);
-	});
-	test("explains only se-limit-candidate's s10, and a refuted entry is reported as such", () => {
-		const COUNTER = CAUSES.filter((c) => c.id === "counter-tick-at-look");
-		const got = findings(
-			changed("", () => undefined),
-			COUNTER,
-		);
-		expect(got).toEqual([
-			"cause counter-tick-at-look is unused: se-limit-candidate s10.t1.counter",
-			"cause counter-tick-at-look is unused: se-limit-candidate fact.*.t1.counter",
 		]);
 	});
 });

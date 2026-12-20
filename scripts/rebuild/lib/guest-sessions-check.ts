@@ -502,28 +502,15 @@ const controlFindings = (plan: SessionPlan, facts: FactResult[]): string[] =>
 /** The causes, with the entries that explained a result. */
 class CauseTable {
 	private readonly used = new Set<object>();
-	private readonly refutations = new Map<object, string>();
 	constructor(private readonly causes: Cause[]) {}
 
-	/** The entry explains the result unless its own fact is refuted in the record. */
-	private holds(
-		e: { refuted?: (r: SessionCaseRecord) => string | null },
-		record: SessionCaseRecord,
-	): boolean {
-		const why = e.refuted?.(record) ?? null;
-		if (why === null) {
-			this.used.add(e);
-			return true;
-		}
-		this.refutations.set(e, why);
-		return false;
-	}
-
-	failing(run: string, f: Failure, record: SessionCaseRecord): string | null {
+	failing(run: string, f: Failure): string | null {
 		for (const c of this.causes)
 			for (const e of c.fails)
-				if (e.run === run && e.fact === f.name && e.observed === f.observed)
-					return this.holds(e, record) ? c.id : null;
+				if (e.run === run && e.fact === f.name && e.observed === f.observed) {
+					this.used.add(e);
+					return c.id;
+				}
 		return null;
 	}
 
@@ -531,7 +518,6 @@ class CauseTable {
 		run: string,
 		trait: string,
 		values: { release: string; candidate: string },
-		record: SessionCaseRecord,
 	): string | null {
 		for (const c of this.causes)
 			for (const e of c.differs)
@@ -540,8 +526,10 @@ class CauseTable {
 					e.trait === trait &&
 					e.release === values.release &&
 					e.candidate === values.candidate
-				)
-					return this.holds(e, record) ? c.id : null;
+				) {
+					this.used.add(e);
+					return c.id;
+				}
 		return null;
 	}
 
@@ -555,12 +543,7 @@ class CauseTable {
 				return [`cause ${c.id} is unused: it names no result`];
 			return names
 				.filter(([e]) => !this.used.has(e))
-				.map(([e, name]) => {
-					const why = this.refutations.get(e);
-					return why === undefined
-						? `cause ${c.id} is unused: ${name}`
-						: `cause ${c.id} does not hold: ${name}: ${why}`;
-				});
+				.map(([, name]) => `cause ${c.id} is unused: ${name}`);
 		});
 	}
 }
@@ -590,7 +573,7 @@ function recordFindings(
 		...(claim === said ? [] : ["the facts are not those of the observations"]),
 		...controlFindings(plan, facts),
 		...failuresOf(r, plan, want, facts)
-			.filter((f) => causes.failing(r.id, f, r) === null)
+			.filter((f) => causes.failing(r.id, f) === null)
 			.map((f) => `${f.name} fails with no cause: ${f.observed}`),
 	];
 }
@@ -709,8 +692,7 @@ function pairFindings(
 			const [x, y] = [was[name] ?? "absent", now[name] ?? "absent"];
 			if (
 				x === y ||
-				causes.differing(candidate, name, { release: x, candidate: y }, b) !==
-					null
+				causes.differing(candidate, name, { release: x, candidate: y }) !== null
 			)
 				return [];
 			return [
@@ -791,11 +773,10 @@ function recordRows(f: CaseFile, causes: CauseTable): Row[] {
 		cause:
 			fact.holds || plan.control
 				? "none"
-				: (causes.failing(
-						r.id,
-						{ name: factName(fact), observed: fact.observed },
-						r,
-					) ?? "none"),
+				: (causes.failing(r.id, {
+						name: factName(fact),
+						observed: fact.observed,
+					}) ?? "none"),
 		control: plan.control ? "yes" : "no",
 		fact: fact.fact,
 		observed: fact.observed,
