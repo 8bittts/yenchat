@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
 import {
+	loadRuntimeCapture,
 	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
 	RUNTIME_CAPTURE_ROW_SETS,
@@ -36,7 +37,7 @@ const HANDOFF_DELIVERED = {
 };
 
 describe("runtime capture judges", () => {
-	test("the committed candidate capture satisfies every sessions-off judge but the hand-off half of terminal links", () => {
+	test("the host sessions-off capture backs only the web and link rows, and satisfies them but the hand-off half of terminal links", () => {
 		const ids = runtimeCaptureJudgeIdsForFile(
 			"rebuild/captures/candidate-runtime.json",
 		);
@@ -45,6 +46,23 @@ describe("runtime capture judges", () => {
 				id === "ECA-terminal-links" ? HANDOFF_UNOBSERVED : [],
 			);
 		}
+		expect(ids.sort()).toEqual([
+			"ECA-terminal-links",
+			"ECA-web-open",
+			"ECA-web-open-split",
+			"ECA-web-stateful-targets",
+			"ECA-web-status",
+		]);
+	});
+
+	test("the guest sessions-off record satisfies every sessions-off judge it backs", () => {
+		const path = "rebuild/captures/guest/candidate-runtime.json";
+		const ids = runtimeCaptureJudgeIdsForFile(path);
+		for (const { id, findings } of runtimeCaptureFindings(
+			loadRuntimeCapture(root, path),
+			ids,
+		))
+			expect(`${id}: ${findings.join("; ")}`).toBe(`${id}: `);
 		expect(ids.sort()).toEqual([
 			"ECA-feature-cursor",
 			"ECA-feature-path",
@@ -55,11 +73,6 @@ describe("runtime capture judges", () => {
 			"ECA-pane-report-applied",
 			"ECA-reload",
 			"ECA-shell-entry-zsh",
-			"ECA-terminal-links",
-			"ECA-web-open",
-			"ECA-web-open-split",
-			"ECA-web-stateful-targets",
-			"ECA-web-status",
 			"ECA-welcome-once",
 			"ECA-y-cd-on-quit",
 			"EID-colorterm",
@@ -84,12 +97,9 @@ describe("runtime capture judges", () => {
 		]);
 	});
 
-	test("the committed bash entry capture satisfies the bash judge", () => {
-		const path = "rebuild/captures/candidate-runtime-bash.json";
-		if (!existsSync(join(root, path))) return;
-		const captureBash = JSON.parse(
-			readFileSync(join(root, path), "utf8"),
-		) as RuntimeCapture;
+	test("the guest bash entry record satisfies the bash judge", () => {
+		const path = "rebuild/captures/guest/candidate-runtime-bash.json";
+		const captureBash = loadRuntimeCapture(root, path);
 		const ids = runtimeCaptureJudgeIdsForFile(path);
 		expect(ids.sort()).toEqual(["ECA-shell-entry-bash"]);
 		for (const { findings } of runtimeCaptureFindings(captureBash, ids)) {
@@ -97,12 +107,9 @@ describe("runtime capture judges", () => {
 		}
 	});
 
-	test("the committed sessions-on capture satisfies every sessions-on judge", () => {
-		const path = "rebuild/captures/candidate-runtime-sessions-on.json";
-		if (!existsSync(join(root, path))) return;
-		const captureOn = JSON.parse(
-			readFileSync(join(root, path), "utf8"),
-		) as RuntimeCapture;
+	test("the guest sessions-on record satisfies every sessions-on judge", () => {
+		const path = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
+		const captureOn = loadRuntimeCapture(root, path);
 		const ids = runtimeCaptureJudgeIdsForFile(path);
 		expect(ids.sort()).toEqual([
 			"ESS-login-shell-under-zmx",
