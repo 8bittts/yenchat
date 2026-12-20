@@ -272,7 +272,7 @@ function buildFixtureTar(
 	return { tar: tar.stdout, buildPath };
 }
 
-function committedManifest(
+export function committedManifest(
 	variant: HomeVariant,
 ): { path: string; kind: string; size: number; sha256: string }[] {
 	const record = JSON.parse(
@@ -299,7 +299,7 @@ export interface Context {
 	steps: Step[];
 }
 
-function pushFixture(ctx: Context): Record<string, unknown> {
+export function pushFixture(ctx: Context): Record<string, unknown> {
 	const { target, clone, params, work, steps } = ctx;
 	if (params.fixture === "fresh") {
 		if (params.config.length > 0) {
