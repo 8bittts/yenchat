@@ -41,6 +41,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import {
 	bundleManifest,
+	checkCandidateToolchain,
 	memberSections,
 	pathCounts,
 	sectionSizeDifferences,
@@ -436,6 +437,57 @@ describe("the candidate root unregisters its app products", () => {
 			"";
 		expect(build).toContain("buildInCandidateRoot(layout.root, () =>");
 		expect(build.match(/rootSteps\(/g)?.length).toBe(1);
+	});
+});
+
+describe("the candidate toolchain pin", () => {
+	const candidate = { zig: "0.17.0", xcode_build: "27C47", sdk_build: "26C57" };
+	const reference = (
+		JSON.parse(
+			readFileSync(join(ROOT, "rebuild/build/declared-inputs.json"), "utf8"),
+		) as { toolchain: Record<string, string> }
+	).toolchain;
+
+	test("the candidate builds on Xcode 27C47, SDK 26C57 and Zig 0.17.0", () => {
+		expect(() =>
+			checkCandidateToolchain({
+				...candidate,
+				sdk_version: "27.3",
+				swift: "swiftlang-x",
+			}),
+		).not.toThrow();
+	});
+
+	test("each other tool build fails, naming the tool and the candidate pin", () => {
+		for (const [key, other] of [
+			["zig", "0.16.0"],
+			["xcode_build", "27B52"],
+			["sdk_build", "26B118"],
+		] as const)
+			expect(() =>
+				checkCandidateToolchain({ ...candidate, [key]: other }),
+			).toThrow(`toolchain ${key} is ${other}; the candidate pins`);
+		const { zig: _zig, ...noZig } = candidate;
+		expect(() => checkCandidateToolchain(noZig)).toThrow("toolchain zig is");
+	});
+
+	test("the pin is the candidate's own, not the reference's declared toolchain", () => {
+		expect(reference.xcode_build).not.toBe(candidate.xcode_build);
+		expect(() => checkCandidateToolchain(reference)).toThrow(
+			"the candidate pins",
+		);
+	});
+
+	test("86 checks its root against the candidate pin only", () => {
+		const text = readFileSync(
+			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
+			"utf8",
+		);
+		const build =
+			/\nfunction buildMode\(\): void \{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ??
+			"";
+		expect(build).toContain("checkCandidateToolchain(toolchain)");
+		expect(text).not.toMatch(/\bcheckToolchain\b/);
 	});
 });
 
