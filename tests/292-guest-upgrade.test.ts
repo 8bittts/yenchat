@@ -8,6 +8,8 @@ import {
 	browseScript,
 	cliPinsScript,
 	collectUpgradeScript,
+	controlAppQuitScript,
+	controlAppScript,
 	controlWaitScript,
 	dockReadScript,
 	faultScript,
@@ -38,6 +40,7 @@ import {
 	DISPLAY_OWED,
 	type JudgeContext,
 	judgeRow,
+	MAINTAINED_KEYS,
 	NO_LIVE_SESSION,
 	type Row,
 	type UpgradeRecord,
@@ -411,7 +414,7 @@ describe("guest upgrade controls", () => {
 		id,
 		outcome: "fail",
 		reason,
-		run: "up-u4",
+		run: "up-u4b",
 		facts: [],
 	});
 	const exact = [
@@ -421,17 +424,54 @@ describe("guest upgrade controls", () => {
 			"com.yenchat.yen.paneStyle: value missing after the transition",
 		),
 		fail("UPG-live-session", "daemon gone or another pid"),
-		fail("UPG-kept-shell-cli", "kept shell gone"),
+		fail(
+			"UPG-kept-shell-cli",
+			"another shell answered; no detect call under the kept shell was seen",
+		),
 	];
 
+	test("a row judged from another run's record is not a stray of the control, but a row of the control's own run is", () => {
+		const floor: Verdict = {
+			id: "UPG-floor.wallpaper.schema-1-2",
+			outcome: "fail",
+			reason: "x",
+			run: "up-u2a+up-u2b",
+			facts: [],
+		};
+		expect(
+			controlResults([...exact, floor], "up-u4b").every((c) => c.pass),
+		).toBe(true);
+		const own: Verdict = {
+			...floor,
+			id: "UPG-home.shell-startup",
+			run: "up-u4b",
+		};
+		expect(
+			controlResults([...exact, own], "up-u4b").every((c) => !c.pass),
+		).toBe(true);
+	});
+
+	test("the kept-shell row of the daemon fault expects the shell the candidate rebuilt to answer, not the old reason", () => {
+		const old = exact.map((v) =>
+			v.id === "UPG-kept-shell-cli" ? { ...v, reason: "kept shell gone" } : v,
+		);
+		expect(
+			controlResults(old, "up-u4b").find((c) => c.fault === "daemon-kill")
+				?.pass,
+		).toBe(false);
+	});
+
 	test("each control passes when its rows fail for its reason and nothing else fails", () => {
-		expect(controlResults(exact).every((c) => c.pass)).toBe(true);
+		expect(controlResults(exact, "up-u4b").every((c) => c.pass)).toBe(true);
 	});
 
 	test("a stray failing row fails every control, and a missing failure fails its own", () => {
-		const stray = controlResults([...exact, fail("UPG-prefs.domain", "x")]);
+		const stray = controlResults(
+			[...exact, fail("UPG-prefs.domain", "x")],
+			"up-u4b",
+		);
 		expect(stray.every((c) => !c.pass)).toBe(true);
-		const missing = controlResults(exact.slice(1));
+		const missing = controlResults(exact.slice(1), "up-u4b");
 		expect(missing.find((c) => c.fault === "ssh-byte")?.pass).toBe(false);
 		expect(missing.find((c) => c.fault === "pref-delete")?.pass).toBe(true);
 	});
@@ -575,5 +615,144 @@ describe("guest upgrade kept-shell watcher and the control clone", () => {
 		expect(w).toContain("sleep");
 		expect(w).toContain("marker=up-wait-s2");
 		expect(w).not.toMatch(/YEN\.app|open -a/);
+	});
+});
+
+describe("guest upgrade named causes", () => {
+	const SHELL = row(
+		"UPG-home.shell-startup",
+		["UPS-home.shell-startup"],
+		"signed-app",
+		"must-not-touch",
+	);
+	const DOCK = row(
+		"UPG-prefs.system-dock-trackpad",
+		["UPS-prefs.system-dock-trackpad"],
+		"signed-app",
+		"must-not-touch",
+	);
+	const cov = {
+		...coverage,
+		"UPS-home.shell-startup": { files: [".zshrc"], keys: [] },
+		"UPS-prefs.system-dock-trackpad": { files: [], keys: [] },
+	};
+	const home = [".zshrc", "Library"];
+	const media = (tv: number | null) => ({
+		dirs: {
+			Movies: tv === null ? null : 120,
+			"Movies/TV": tv,
+			Music: null,
+			Pictures: null,
+		},
+		launches: { "1": 0 },
+	});
+
+	function main(extra: string[], tv: number | null = 120): UpgradeRecord {
+		const r = record();
+		r.run = "up-u4b";
+		r.entries[".zshrc"] = { s1: F("z"), s2: F("z") };
+		r.dirs["."] = { s1: home, s2: [...home, ...extra] };
+		r.home_media = media(tv);
+		return r;
+	}
+	function control(
+		name: string,
+		changes: { domain: string; key: string; change: string }[],
+		app?: string,
+	): UpgradeRecord {
+		const r = record();
+		r.run = name;
+		r.transition = { method: r.transition.method, builds: [] };
+		r.dirs["."] = { s1: home, s2: [...home, "Movies"] };
+		r.home_media = media(177);
+		r.domain_changes = { "s1-s2": changes };
+		if (app) (r as UpgradeRecord & { control_app?: string }).control_app = app;
+		return r;
+	}
+	const gms = {
+		domain: "host~NSGlobalDomain",
+		key: "com.apple.gms.availability.unifiedReasons",
+		change: "changed",
+	};
+	const dock = {
+		domain: "user~com.apple.dock",
+		key: "recent-apps",
+		change: "changed",
+	};
+	const c0 = control("up-c0", [gms]);
+	const c1 = control(
+		"up-c1",
+		[
+			gms,
+			dock,
+			{ domain: "user~com.apple.dock", key: "mod-count", change: "changed" },
+		],
+		"TextEdit",
+	);
+	const judgeWith = (r: Row, rec: UpgradeRecord, noYen: UpgradeRecord[]) =>
+		judgeRow(
+			r,
+			{
+				main: rec,
+				floorRelease: null,
+				floorCandidate: null,
+				coverage: cov,
+				noYen,
+			},
+			ALT,
+		);
+
+	test("a new Movies folder with Movies/TV passes under macos-media-library only with a no-YEN control that shows it", () => {
+		const v = judgeWith(SHELL, main(["Movies"]), [c0]);
+		expect(v).toMatchObject({
+			outcome: "pass",
+			cause: { id: "macos-media-library", rests_on: ["up-c0"] },
+		});
+		expect(judgeWith(SHELL, main(["Movies"]), []).outcome).toBe("fail");
+		expect(
+			judgeWith(SHELL, main(["Movies", "Pictures"]), [c0]).reason,
+		).toContain("Pictures");
+		expect(judgeWith(SHELL, main(["Movies"], null), [c0]).outcome).toBe("fail");
+	});
+
+	test("macOS-maintained keys pass only from the exact list, each shown changing in a no-YEN control; the Dock keys need a control that launched another app", () => {
+		const r = main([]);
+		r.domain_changes = { "s1-s2": [gms] };
+		expect(judgeWith(DOCK, r, [c0])).toMatchObject({
+			outcome: "pass",
+			cause: { id: "macos-maintained-preferences", rests_on: ["up-c0"] },
+		});
+		r.domain_changes = { "s1-s2": [gms, dock] };
+		expect(judgeWith(DOCK, r, [c0]).reason).toContain("recent-apps");
+		expect(judgeWith(DOCK, r, [c0, c1])).toMatchObject({
+			outcome: "pass",
+			cause: { id: "macos-maintained-preferences" },
+		});
+		r.domain_changes = {
+			"s1-s2": [
+				gms,
+				{ domain: "user~com.apple.dock", key: "autohide", change: "changed" },
+			],
+		};
+		expect(judgeWith(DOCK, r, [c0, c1]).reason).toContain("autohide");
+		expect(MAINTAINED_KEYS).toEqual([
+			"host~NSGlobalDomain com.apple.gms.availability.unifiedReasons",
+			"host~NSGlobalDomain com.apple.gms.availability.useCaseReadiness",
+			"host~NSGlobalDomain com.apple.gms.enhancedSiri.lastUpdated",
+			"host~NSGlobalDomain com.apple.gms.enhancedSiri.reasons",
+			"user~com.apple.dock mod-count",
+			"user~com.apple.dock recent-apps",
+		]);
+	});
+
+	test("the control clone with another app launches it where the main run launches YEN, and ends it by pid", () => {
+		expect(UPGRADE_RUNS["up-c1"]).toMatchObject({
+			control: true,
+			controlApp: "TextEdit",
+		});
+		const s = controlAppScript("launch1", "TextEdit");
+		expect(s).toContain("open -a TextEdit");
+		expect(s).not.toMatch(/YEN\.app|tell application/);
+		expect(controlAppQuitScript("launch1")).toContain("quit.js");
 	});
 });
