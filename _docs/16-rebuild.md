@@ -622,7 +622,7 @@ Three rows stay capture-only: a delivered notification and a saved Shortcuts ent
 
 ### Acceptance rows
 
-`63` writes one `pending` `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update), `UPG-downgrade` (1.313 reinstalled over the candidate), `UPG-kept-shell-cli` (the kept 1.313 shell calls the candidate CLI at its next prompt) and `UPG-release-config-path` (a release launch with `YEN_CONFIG_PATH`).
+`63` writes one `UPG` row per must-carry and per must-not-touch `UPS` row, plus `UPG-live-session` (a session started under 1.313 reattaches after the Sparkle update), `UPG-downgrade` (1.313 reinstalled over the candidate), `UPG-kept-shell-cli` (the kept 1.313 shell calls the candidate CLI at its next prompt) and `UPG-release-config-path` (a release launch with `YEN_CONFIG_PATH`).
 It also writes one `UPG-floor.<key>` row per `reaches-floor` `UPF` row, so a later phase cannot drop a compatibility path without a failing row.
 That row compares the candidate with 1.313 on the same fixture; where 1.313 itself looks wrong, the row says so and waits for the operator to rule.
 A ruling is the action of the `BDF` row that links the `UPF` row: when it is `fix`, `RULED_FLOOR` in `63` gives the fixed result the candidate must show, and the row names the `BDF` row in `expected` and `reference_evidence`.
@@ -630,11 +630,12 @@ A ruling is the action of the `BDF` row that links the `UPF` row: when it is `fi
 Three floor rows carry a ruling: `UPG-floor.config.split-opacity-drop` expects the candidate to keep a hand-written `unfocused-split-opacity` line, `UPG-floor.pref.custom-icon-v1` expects it not to apply a custom icon to the bundle again after the Dock tile plug-in has run, and `UPG-floor.icon.colorized-v0` expects it to replace an older `CustomYENIcon2` record with the record of the configured icon.
 Its `fixture` comes from the row's `floor_coverage` entry: a synthetic row names the form, the homes and their files and keys, and a capture-only row keeps its Phase 2 steps and the reason.
 `check` is `automated` for CLI-owned state the candidate's `yen` can read from a copy of the fixture, `human` for system grants and a saved shortcut, `hardware` for the remote terminfo, and `signed-app` otherwise.
+Each row starts `pending`, and the judge step then writes its outcome from the committed guest upgrade records (Upgrade runs in the guest).
 
 ### Upgrade runs in the guest
 
 `scripts/rebuild/103-guest-upgrade.ts --run <run>` judges the `UPG` rows on the signed candidate in a disposable guest clone (`lib/guest-upgrade.ts`, `lib/guest-upgrade-facts.ts`, `lib/guest-upgrade-judge.ts`).
-Each run writes `rebuild/guest/upgrade/<run>.json`, and the offline mode judges every row from those records and writes no row.
+Each run writes `rebuild/guest/upgrade/<run>.json`, and the offline mode judges every row from those records and writes no row; `63` writes the outcomes.
 
 | Run | Home | What it does |
 | --- | --- | --- |
@@ -648,7 +649,8 @@ Each run writes `rebuild/guest/upgrade/<run>.json`, and the offline mode judges 
 | `up-u4b` | current | `up-u4` again with the named causes in place; the offline judge checks its controls, and `up-u4` stays as evidence |
 
 The transition is a quit the app handles, `ditto` of the staged signed bundle over `/Applications/YEN.app`, and a launch by path.
-The record names it in `transition.method`, so the Sparkle rehearsal can repeat the same rows through the updater with the same runner.
+It puts a plain copy in place of Sparkle's download, signature check, install and relaunch, so it proves what the candidate does with the state 1.313 left, not how an update reaches the Mac.
+The record names it in `transition.method`, and each passing row names that field in `transition`, so Phase 6 repeats the same rows through Sparkle with the same runner and only the method changes.
 A row whose contract is the update transport itself, such as `UPG-home.install-location`, stays pending until that rehearsal.
 
 Text reaches the kept 1.313 shell through `zmx send` from the session's own 1.313 copy, so the next prompt is a real prompt of that shell.
@@ -660,9 +662,32 @@ A preference or Application Support row whose stored value held stays `pending` 
 `--checklist` writes `rebuild/upgrade/display-checklist.md`, one line per owed setting with its fixture value and where it shows, for one manual pass.
 The session rows judge only a session alive at the candidate launch; with none they stay pending.
 Each record times the home media folders against the launches, and the control clone `up-c0` shows whether macOS makes `~/Movies/TV` without YEN.
-Two named causes pass a row only with a no-YEN control that shows the same thing: `macos-media-library` covers exactly a new `Movies` with `Movies/TV`, and `macos-maintained-preferences` covers only the keys in `MAINTAINED_KEYS`, where the Dock keys need a control that launched another app.
+Two named causes pass a row only with a no-YEN control that shows the same thing, and each covers an exact list:
+
+- `macos-media-library` covers a new `Movies` folder that holds only `TV`, and nothing else; both control clones make both folders with no YEN installed.
+- `macos-maintained-preferences` covers only the keys in `MAINTAINED_KEYS`: `com.apple.gms.availability.unifiedReasons`, `com.apple.gms.availability.useCaseReadiness`, `com.apple.gms.enhancedSiri.lastUpdated` and `com.apple.gms.enhancedSiri.reasons` in `NSGlobalDomain`, which change in `up-c0` with no app launched, and `recent-apps` and `mod-count` in `com.apple.dock`, which need a control that launched another app and change in `up-c1` when TextEdit launches.
+
 The verdict names the cause and the control records it rests on in `cause`.
 In `up-u4b` each fault must fail its own rows for its stated reason, and no other row judged from that run fails (`controlResults`); a floor row is judged from the floor runs, so it is never a control's stray.
+
+`UPG-floor.wallpaper.schema-1-2` compares `desktopFiles` as an unordered set.
+The writer maps a Swift Dictionary, whose order differs from one process to the next, and the reader looks each entry up by display with no positional read, so the order is no contract.
+Entries match by display number and space fields, and every other field must be equal.
+`displayUUID` counts only by whether each matching entry has one, because the live display UUID is random in each clone.
+The entries come from the run's preferences export (`wallpaperEntriesOf`), and a record without them leaves the row pending.
+
+The records hold three facts about both apps, each a difference that the code explains:
+
+- A release build of 1.313 ignores `YEN_CONFIG_PATH`, so its shell gets `TERM=xterm-yen`; the candidate honors it in every build, so the fixture config's `term = xterm-256color` applies (`UPG-release-config-path`).
+- After the Dock tile plug-in reads the icon and removes `CustomYENIcon`, 1.313 writes the key again and applies the icon again at its next launch; the candidate moves `CustomYENIcon` to `CustomYENIcon2` at its first launch (the upstream `AppIconUpdater`) and does not apply the icon again after the plug-in read (`UPG-floor.pref.custom-icon-v1`).
+- After the session daemon is killed, the candidate rebuilds the session under the same name with a new socket and a new shell, and that shell answers the kept-shell prompt, so in the `daemon-kill` control `UPG-kept-shell-cli` fails with `another shell answered`.
+
+`63` writes each outcome through `lib/upgrade-outcomes.ts`.
+A pass names its record in `candidate_evidence`, every record it rests on in `records`, the transition method field in `transition`, and a named cause in `cause`; a floor pass cites the candidate's floor record.
+A pending row keeps its reason in `notes`, and a `display owed` row also cites its record and carries the stored-state verdict in `state`.
+A pass or fail whose record is missing stops `63`, so no row closes by inference.
+`UPG-floor.notification.legacy-userinfo` waits on a person, by the operator's decision.
+`103 --check` fails on a failed row, on a control that is missing or not as fixed in advance, and on a stale checklist.
 
 ### Shipping branch
 
