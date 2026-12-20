@@ -99,8 +99,9 @@ describe("committed host bundle comparison", () => {
 		expect(canonicalJson(record)).toBe(read(RECORD_FILE));
 		expect(snap.host.length).toBe(484 + themes.length);
 		expect(snap.reference.length).toBe(484);
-		// One entry names every engine theme.
-		expect(record.differences).toBe(recorded.length - 1 + themes.length);
+		// One entry names every engine theme, and one each key the build
+		// toolchain writes; every other entry names one difference.
+		expect(record.differences).toBe(writtenOut(recorded, themes).length);
 	});
 
 	test("the snapshot names the commit each bundle was built at", () => {
