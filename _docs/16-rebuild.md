@@ -499,6 +499,20 @@ bun scripts/rebuild/51-native-test-record.ts --work "$W"
 bun scripts/rebuild/52-compare-native-lane.ts --lane native-fast --result "$W/lanes/native-fast/capture.json"
 ```
 
+### Dispositions of the tests no lane ran
+
+`native-test-dispositions` (`NTP`) is authored: one row per suite of the 106 declared tests with a `lane` null row in `native-tests-not-executed`, with the reason read from the test source.
+Its `route` is `lane` (a lane that runs it with no real desktop input, microphone or network), `prerequisite` (what a lane cannot give, and `run_at`: `signed-verify-copy`, `by-hand` or `hardware-check`) or `retired` (`retired_by` names the evidence that it left the rebuilt app).
+74 go to a lane: 68 upstream unit tests to `native-fast`, and the 6 `WebPreviewRepresentableTests` cases to `native-browser`, whose isolated invocation was added after the reference commit.
+32 need a prerequisite: the 22 YENUITests cases and `BenchmarkTests` by hand, and the 9 microphone cases as a hardware check with the test host's microphone grant.
+None is retired, because every source is still compiled into the rebuilt app.
+`52-compare-native-lane.ts --dispositions` fails when a not-executed identifier has no disposition or two, when a lane route names a lane that does not exist or cannot run unattended, when a route lacks its fields, and when a row names an identifier the record does not hold.
+After `51` regenerates the record, rerun the check and add or move the named identifiers by hand; rows stay canonical (`canonicalJsonl`) and `tests/195` runs the same check with its negative controls.
+
+```bash
+bun scripts/rebuild/52-compare-native-lane.ts --dispositions
+```
+
 ## Upgrade from 1.313
 
 The floor: an upgrade accepts the state, config and live sessions of 1.313 and every later release, and nothing older.
