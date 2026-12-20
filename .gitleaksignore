@@ -52,3 +52,27 @@ ba31bceeca14b768e6afb68bcac1ab3a58f81fff:rebuild/tracked/bundle-snapshot.json:ge
 # The same two values at the commit that consolidates the weekend rebuild work
 9922a60554bd5d03278990475e7b550bda90c6be:rebuild/guest/sessions/se-interrupt-control.json:square-access-token:2066
 9922a60554bd5d03278990475e7b550bda90c6be:tests/263-ide-command-contracts.test.ts:generic-api-key:299
+
+# Sealed file digests in the host bundle snapshot: the file names hold key, Secret or Token (nib keyed objects, keymap.toml, theme names)
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:11171
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:11172
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:11216
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:11217
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:11552
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12078
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12079
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12512
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12671
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12672
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:12990
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:13516
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:13517
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:13950
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14109
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14110
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14312
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14313
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14357
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14358
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14635
+87bca47a3c7b76b4b52c53ea4f896467d0b60f86:rebuild/tracked/bundle-snapshot.json:generic-api-key:14847
