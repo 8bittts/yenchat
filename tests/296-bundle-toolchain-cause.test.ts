@@ -206,9 +206,10 @@ describe("the toolchain cause holds", () => {
 			)[0],
 		).toContain("the candidate pins 27D1/26D1");
 		const c = cause();
-		(
-			c.plist[PL] as Record<string, { host: string; reference: string }>
-		).DTXcodeBuild.host = "27C48";
+		c.plist[PL] = {
+			...c.plist[PL],
+			DTXcodeBuild: { host: "27C48", reference: "27B52" },
+		};
 		expect(toolchainFindings(input({ cause: c }))).toContain(
 			`toolchain:27B52-27C47: ${PL}#DTXcodeBuild is not the named toolchains' value`,
 		);

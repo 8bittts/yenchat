@@ -52,6 +52,7 @@ import {
 	SNAPSHOT_FILE,
 	type Snapshot,
 	type StructureDelta,
+	toolchainWrittenOut,
 } from "./57-host-bundle";
 import { offlineVerdict } from "./100-offline-matrix";
 import { writeChecked } from "./lib/checked-write";
@@ -244,8 +245,9 @@ function snapshotPlist(root: string): {
 }
 
 function recordedDifferences(root: string): Recorded[] {
-	return readJson<{ differences: Recorded[] }>(root, DIFFERENCES_FILE)
-		.differences;
+	return toolchainWrittenOut(
+		readJson<{ differences: Recorded[] }>(root, DIFFERENCES_FILE).differences,
+	);
 }
 
 /** Each matrix set's rows, read as the fields the summary needs. */

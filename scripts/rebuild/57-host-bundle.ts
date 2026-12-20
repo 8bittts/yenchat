@@ -38,10 +38,23 @@ import {
 	type EngineTheme,
 	THEMES_PHASE,
 } from "./lib/bundled-themes";
+import { CANDIDATE_TOOLCHAIN } from "./lib/candidate-root-build";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
 import { type HostInputs, workInputs } from "./lib/host-inputs";
+import {
+	catalogFacts,
+	importFacts,
+	jsonFacts,
+	type PathFacts,
+	type Toolchain,
+	type ToolchainCause,
+	type ToolchainFacts,
+	toolchainFindings,
+	toolchainKeys,
+	toolchainStructures,
+} from "./lib/toolchain-cause";
 import { REF_TREE } from "./lib/tracked-host";
 import { rowId } from "./lib/tree";
 
@@ -90,6 +103,8 @@ export interface Snapshot {
 	structure_deltas?: Record<string, StructureDelta> | undefined;
 	/** The host inputs the host bundle was built from (54's stamp); 58 compares them with the tree. */
 	host_inputs?: HostInputs | undefined;
+	/** What the build-toolchain cause judges (`lib/toolchain-cause.ts`). */
+	toolchain_facts?: ToolchainFacts | undefined;
 	host: SnapEntry[];
 	reference: SnapEntry[];
 	required_resources: { host: GateRun; removed_class: string; copy: GateRun };
@@ -103,6 +118,12 @@ export interface Recorded {
 	 * in place of one entry for each; `key` then names the folder.
 	 */
 	every?: "engine-theme" | undefined;
+	/**
+	 * The build-toolchain cause (`lib/toolchain-cause.ts`): it stands for each
+	 * key it lists, in place of one entry for each; `key` then names the pair
+	 * of toolchains.
+	 */
+	toolchain?: ToolchainCause | undefined;
 	/**
 	 * For a Mach-O file whose structure differs: per structure part, the
 	 * strings only one bundle holds. The check accepts the cause only when
@@ -178,12 +199,14 @@ export function catalogNormalized(info: unknown[]): unknown[] {
 	});
 }
 
-function catalogDigest(full: string): string {
+function catalogInfo(full: string): unknown[] {
 	const r = spawnSync("assetutil", ["--info", full], { encoding: "utf8" });
 	if (r.status !== 0) throw new Error(`assetutil --info failed: ${r.stderr}`);
-	return sha256(
-		canonicalJson(catalogNormalized(JSON.parse(r.stdout) as unknown[])),
-	);
+	return JSON.parse(r.stdout) as unknown[];
+}
+
+function catalogDigest(full: string): string {
+	return sha256(canonicalJson(catalogNormalized(catalogInfo(full))));
 }
 
 const LC_SEGMENT_64 = 0x19;
@@ -438,12 +461,14 @@ function partFindings(
 export function structureFindings(
 	snap: Pick<Snapshot, "host" | "reference" | "structure_deltas">,
 	recorded: Recorded[],
+	listed: Recorded[] = [],
 ): string[] {
 	const deltas = snap.structure_deltas ?? {};
 	const paths = structurePaths(snap.host, snap.reference);
 	const byKey = new Map(recorded.map((r) => [r.key, r]));
+	const extra = toolchainImports(listed);
 	const out = paths.flatMap((path) =>
-		pathFindings(`content:${path}`, deltas[path], byKey),
+		pathFindings(`content:${path}`, deltas[path], byKey, extra[path]),
 	);
 	const machos = new Set(
 		[...snap.host, ...snap.reference]
@@ -470,11 +495,38 @@ export function structureFindings(
 	return out;
 }
 
+type NamedStructure = NonNullable<Recorded["structure"]>;
+
+/** The strings two causes name for one file, part by part. */
+function mergedStructure(a: NamedStructure, b: NamedStructure): NamedStructure {
+	const out: NamedStructure = {};
+	for (const part of new Set([...Object.keys(a), ...Object.keys(b)]))
+		out[part] = {
+			only_host: [...(a[part]?.only_host ?? []), ...(b[part]?.only_host ?? [])],
+			only_reference: [
+				...(a[part]?.only_reference ?? []),
+				...(b[part]?.only_reference ?? []),
+			],
+		};
+	return out;
+}
+
+/** The imports the toolchain causes name, per Mach-O path. */
+function toolchainImports(listed: Recorded[]): Record<string, NamedStructure> {
+	const out: Record<string, NamedStructure> = {};
+	for (const r of listed)
+		if (r.toolchain)
+			for (const [path, s] of Object.entries(toolchainStructures(r.toolchain)))
+				out[path] = mergedStructure(out[path] ?? {}, s);
+	return out;
+}
+
 /** The findings of one file whose structures differ, against the snapshot's difference and the recorded cause. */
 function pathFindings(
 	key: string,
 	delta: StructureDelta | undefined,
 	byKey: Map<string, Recorded>,
+	extra: NonNullable<Recorded["structure"]> = {},
 ): string[] {
 	if (!delta)
 		return [
@@ -487,7 +539,11 @@ function pathFindings(
 	// A difference with no cause at all is `differenceFindings`' finding.
 	const cause = byKey.get(key);
 	return cause
-		? partFindings(key, delta, namedDelta(cause.structure ?? {}))
+		? partFindings(
+				key,
+				delta,
+				namedDelta(mergedStructure(cause.structure ?? {}, extra)),
+			)
 		: [];
 }
 
@@ -642,12 +698,21 @@ export function differenceFindings(
 	return out;
 }
 
-/** The recorded differences with the entry for every engine theme written out, one for each theme. */
+/** The recorded differences with the toolchain cause written out, one for each key it lists. */
+export function toolchainWrittenOut(recorded: Recorded[]): Recorded[] {
+	return recorded.flatMap((r) =>
+		r.toolchain
+			? toolchainKeys(r.toolchain).map((key) => ({ key, cause: r.cause }))
+			: [r],
+	);
+}
+
+/** The recorded differences with the entry for every engine theme and the toolchain cause written out. */
 export function writtenOut(
 	recorded: Recorded[],
 	themes: EngineTheme[],
 ): Recorded[] {
-	return recorded.flatMap((r) =>
+	return toolchainWrittenOut(recorded).flatMap((r) =>
 		r.every === "engine-theme"
 			? themes.map((t) => ({ key: `only-host:${t.path}`, cause: r.cause }))
 			: [r],
@@ -886,6 +951,10 @@ export function snapshot(root: string, work: string): Snapshot {
 			built_at: { host: builtAt(app), reference: builtAt(ref) },
 			host_inputs: hostInputs,
 			structure_deltas: deltas,
+			toolchain_facts: {
+				host: bundleFacts(app, host, structurePaths(host, reference)),
+				reference: bundleFacts(ref, reference, []),
+			},
 			host,
 			reference,
 			required_resources: requiredResources(app, root, scratch),
@@ -893,6 +962,65 @@ export function snapshot(root: string, work: string): Snapshot {
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}
+}
+
+/** The facts the toolchain cause judges: each asset catalog, each App Intents JSON file, and each Mach-O file named. */
+function bundleFacts(
+	bundle: string,
+	entries: SnapEntry[],
+	machos: string[],
+): Record<string, PathFacts> {
+	const out: Record<string, PathFacts> = {};
+	for (const e of entries) {
+		const full = join(bundle, e.path);
+		if (e.path.endsWith("/Assets.car")) {
+			const info = catalogInfo(full);
+			out[e.path] = catalogFacts(info, catalogNormalized(info));
+		} else if (e.type === "file" && isAppIntents(e.path)) {
+			const facts = jsonFacts(readFileSync(full, "utf8"));
+			if (facts) out[e.path] = facts;
+		}
+	}
+	for (const path of machos)
+		out[path] = importFacts(
+			toolLines("nm", ["-m", join(bundle, path)]),
+			toolLines("otool", ["-l", join(bundle, path)]).join("\n"),
+		);
+	return out;
+}
+
+/** The reference bundle's toolchain as `rebuild/reference.json` records it. */
+function referenceToolchain(root: string): Toolchain {
+	const t = (
+		JSON.parse(readFileSync(join(root, "rebuild/reference.json"), "utf8")) as {
+			toolchain: { xcode: { build: string }; sdk: { build: string } };
+		}
+	).toolchain;
+	return { xcode_build: t.xcode.build, sdk_build: t.sdk.build };
+}
+
+/** Each way a recorded toolchain cause does not hold for the snapshot. */
+function toolchainCauseFindings(
+	root: string,
+	snap: Snapshot,
+	listed: Recorded[],
+): string[] {
+	return listed.flatMap((r) =>
+		r.toolchain
+			? toolchainFindings({
+					key: r.key,
+					cause: r.toolchain,
+					host: snap.host,
+					reference: snap.reference,
+					facts: snap.toolchain_facts,
+					referenceToolchain: referenceToolchain(root),
+					hostToolchain: {
+						xcode_build: CANDIDATE_TOOLCHAIN.xcode_build,
+						sdk_build: CANDIDATE_TOOLCHAIN.sdk_build,
+					},
+				})
+			: [],
+	);
 }
 
 function hbnRows(
@@ -959,7 +1087,8 @@ export function evaluate(root: string, recordedOverride?: Recorded[]): Result {
 	const outcomes = compareBundles(snap.host, snap.reference);
 	const findings = [
 		...differenceFindings(outcomes, recorded),
-		...structureFindings(snap, recorded),
+		...structureFindings(snap, recorded, listed),
+		...toolchainCauseFindings(root, snap, listed),
 		...themeFindings(themes, snap.host),
 		...bndFindings(bnd, snap.host, outcomes, added),
 		...gateFindings(snap.required_resources),

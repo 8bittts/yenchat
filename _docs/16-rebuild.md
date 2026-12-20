@@ -2880,6 +2880,21 @@ The cause lists those strings in clear text (`structure`), and the check fails u
 A Mach-O file with no structure to compare cannot be recorded, and neither can a difference in order or count alone (`tests/219-rebuild-host-bundle.test.ts`).
 The snapshot also runs `verify_bundle_required_resources` on the host bundle and on an APFS clone without `terminfo`, which must fail on that class; the clone is unregistered and removed.
 
+#### Build toolchain
+
+The reference bundle was built with Xcode 27B52 and SDK 26B118, the host with the candidate's 27C47 and SDK 26C57, and Xcode writes its own version into the bundle.
+One cause in `bundle-differences.json` covers those places (`toolchain`, `scripts/rebuild/lib/toolchain-cause.ts`), and it holds only while its two toolchains are the ones `rebuild/reference.json` records and the candidate pins (`CANDIDATE_TOOLCHAIN`).
+It lists each place exactly, and anything else that differs stays a finding (`tests/296-bundle-toolchain-cause.test.ts`):
+
+- The app's and the Dock tile plug-in's `Info.plist`: the 7 keys `BuildMachineOSBuild`, `DTPlatformBuild`, `DTPlatformVersion`, `DTSDKBuild`, `DTSDKName`, `DTXcode` and `DTXcodeBuild`, each with its value in each bundle.
+- Both `Assets.car` files: only the header fields `AssetStorageVersion`, `Authoring Tool` and `MainVersion`; every other entry must be equal under the asset-catalog rule.
+  That rule leaves out the name and the digest of each app-icon rendition the build exports, because the name holds a new identifier, the exporting process id and a counter at every build, and the encoded image's digest changes with it, also between two builds on one toolchain; the rendition's size, scale, encoding, compression and size on disk are compared, and so is every other rendition with its digest.
+- `Metadata.appintents/version.json`: `toolsVersion`, and the key `platformFamily` with the value `macOS`, which 27C47 adds.
+- `Metadata.appintents/extract.actionsdata`: only `/generator/version`.
+- `Contents/MacOS/yen`: 6 imports the SDK adds for protocol requirements with default implementations, `AppEntity.authenticationPolicy` (2) and `PHPickerViewControllerDelegate`'s primary and secondary actions (4), on top of the strings the source cause names.
+  Each is a weak import (`nm -m`), and the deployment target is macOS 27.0 in both `LC_BUILD_VERSION` and `LSMinimumSystemVersion`, so a system library that lacks one leaves it unbound instead of stopping the launch.
+The snapshot keeps what the cause is judged on (`toolchain_facts`): each catalog header key and the digest of the other entries, each App Intents toolchain field and the order-free digest of the rest, and the weak imports and deployment target of each Mach-O file whose structure differs.
+
 `54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
 Without `--clean` the run is refused unless an earlier build in the work folder compiled the file, so an incremental receipt starts from a build that held it.
 
