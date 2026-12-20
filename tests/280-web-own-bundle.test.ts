@@ -431,6 +431,19 @@ describe("yen web reads the app's answer without python3", () => {
 		noPython();
 	});
 
+	test("a message keeps the spaces inside it and loses only those at its ends", () => {
+		const reply = JSON.stringify({
+			accepted: false,
+			message: "\n\t first line\n   second line  \n",
+		});
+		expect(answer(reply)).toEqual({
+			status: 2,
+			stdout: "",
+			stderr: "yen web: first line\n   second line\n",
+		});
+		noPython();
+	});
+
 	test("an accepted answer prints the executable that acknowledged it", () => {
 		const reply = JSON.stringify({
 			accepted: true,
