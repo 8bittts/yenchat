@@ -836,6 +836,30 @@ What the rows show:
 bun scripts/rebuild/14-state-isolation.ts --check
 ```
 
+### State isolation in the guest
+
+`101-guest-isolation.ts` proves in a disposable clone of the guest baseline the cases a shared Mac cannot: whether a verify copy reaches the release preference domain through the Dock tile plug-in, whether a fixture config can load an include outside its fixture, and whether the guest's pasteboard is its own.
+The guest user's home stands in for the operator's home, so the run guard (`15-run-guard.ts`, pushed with bun and the committed guard sources) hashes it as on a shared Mac.
+One run is one app: its verify copy from `scripts/manual/18-make-verify-copy.sh`, made on the host from the signed copy or the release DMG, and the same app with the release identifier.
+
+The run plants decoys in the stand-in home: the release domain with `CustomYENIcon` and `CustomYENIcon2`, a saved-state canary, a keychain item under the release token-usage service, a config include in `/Users/Shared` and a pasteboard token.
+It runs the verify copy through the guards twice, once only running and once kept in the Dock, and reads which process holds a tile plug-in with `lsof`.
+The negative controls, each with the reason it must fail for:
+
+- the release copy kept in the Dock: its plug-in deletes `CustomYENIcon` from the release domain, so the write guard names `Library/Preferences/com.yenchat.yen.plist`; when no plug-in loads or the guard passes, the icon case is `not-settled`;
+- a fixture config naming the decoy include: the plan guard refuses the `config-file`, and the engine's `+show-config` shows the decoy's value;
+- one byte in the control copy and one in a canary: the write guard names both;
+- the Dock's pid and the release copy as targets: the target guard refuses the pid and the release identifier;
+- two backends on one session folder: the plan guard refuses them;
+- a harness copy to the pasteboard: the digest changes.
+
+`judgeIsolation` reads only the record's facts: the icon case is `isolated` when both verify phases passed and the release copy's control failed on the release domain, and `not-isolated` when a verify phase failed on it.
+
+```bash
+bun scripts/rebuild/101-guest-isolation.ts --run --app reference|candidate --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app> --release <YEN.app>
+bun scripts/rebuild/101-guest-isolation.ts --check --forbid <ssh-user>,<host>
+```
+
 ## Disposable macOS guest
 
 `rebuild/guest/evaluation.json` records what a Lima macOS guest on the operator's second Mac can do as the disposable system of Phase 2: the template defaults, the image size, the host's disk, memory, swap and load before, during, idle and after, the time and run count of each stage, each capability as worked, partly, failed or not tried, and a `baseline` block that says for each thing the isolation plan asks of a guest whether it is met, not met or not tested.
