@@ -1208,7 +1208,7 @@ A session daemon double-forks and is reparented to launchd, so the parent tree m
 ### Plan guard
 
 A plan names, per backend, the bundle, the fixture home and config, the session folder, the PTYs and session sockets it writes, the provider logs its token readers read, and its launch environment.
-It is refused when two backends write one PTY, session socket, fixture home or bundle, or the same or nested session folders; when a path resolves outside its fixture home after symlinks; when a provider or token-reader path resolves into the operator's home, or the fixture home lies inside it; when the config's last value of a key in the record's `harness.<host>.config-key` differs, such as `auto-update`; when `YEN_CONFIG_PATH` names another file than the plan's config; or, on a shared Mac, when a variable of the shared-Mac list is missing or points outside the fixture home.
+It is refused when two backends write one PTY, session socket, fixture home or bundle, or the same or nested session folders; when a path resolves outside its fixture home after symlinks; when a provider or token-reader path resolves into the operator's home, or the fixture home lies inside it; when the config's last value of a key in the record's `harness.<host>.config-key` differs, such as `auto-update`; when `YEN_CONFIG_PATH` names another file than the plan's config; when the config, directly or through an included file, loads a `config-file` that resolves outside the fixture home (`~/` counts as the plan's `HOME`, or the operator's home when the plan sets none); or, on a shared Mac, when a variable of the shared-Mac list is missing or points outside the fixture home.
 
 ### Checks
 

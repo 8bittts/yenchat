@@ -5,8 +5,9 @@
 // starts when two backends write one PTY, socket, session folder, fixture or
 // bundle; when a fixture path leaves its root after symlinks; when a provider
 // or token-reader path resolves into the operator's home; when the fixture
-// config does not turn the update feed off; or when the environment misses a
-// variable of the shared-Mac list.
+// config does not turn the update feed off, or a config-file it loads leaves
+// the fixture home; or when the environment misses a variable of the
+// shared-Mac list.
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -175,6 +176,52 @@ function locationProblems(backend: Backend, plan: RunPlan): string[] {
 	return problems;
 }
 
+/** The paths of a config's `config-file` lines as written: a leading `?` and surrounding quotes removed, an empty reset skipped. */
+function includePaths(text: string): string[] {
+	const out: string[] = [];
+	for (const raw of text.split("\n")) {
+		const line = raw.trim();
+		const at = line.indexOf("=");
+		if (line.startsWith("#") || line.slice(0, at).trim() !== "config-file")
+			continue;
+		let value = line.slice(at + 1).trim();
+		if (value.startsWith("?")) value = value.slice(1);
+		if (value.length > 1 && value.startsWith('"') && value.endsWith('"'))
+			value = value.slice(1, -1);
+		if (value !== "") out.push(value);
+	}
+	return out;
+}
+
+/**
+ * Every file the fixture config loads through `config-file`, followed into the
+ * included files that exist, must stay inside the fixture home. The engine
+ * resolves a path against the including file's folder and `~/` against HOME,
+ * which is the operator's home when the plan does not set it.
+ */
+function includeProblems(backend: Backend, plan: RunPlan): string[] {
+	const root = resolveReal(backend.fixture_home);
+	const home = backend.env.HOME ?? plan.operator_home;
+	const problems: string[] = [];
+	const seen = new Set<string>();
+	const queue = [backend.config];
+	for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+		if (seen.has(file) || !existsSync(file)) continue;
+		seen.add(file);
+		for (const written of includePaths(readFileSync(file, "utf8"))) {
+			const path = written.startsWith("~/")
+				? join(home, written.slice(2))
+				: resolve(dirname(file), written);
+			if (within(root, resolveReal(path))) queue.push(path);
+			else
+				problems.push(
+					`config-file ${path} in ${file} resolves outside the fixture home`,
+				);
+		}
+	}
+	return problems;
+}
+
 /** The fixture config must exist, be the file YEN_CONFIG_PATH names, and hold each required key. */
 function configProblems(backend: Backend, needs: PlanRequirements): string[] {
 	const configVar = backend.env.YEN_CONFIG_PATH;
@@ -204,6 +251,7 @@ function backendProblems(
 	return [
 		...locationProblems(backend, plan),
 		...configProblems(backend, needs),
+		...includeProblems(backend, plan),
 		...envProblems,
 	].map((problem) => `${backend.name}: ${problem}`);
 }

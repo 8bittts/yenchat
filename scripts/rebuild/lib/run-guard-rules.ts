@@ -430,6 +430,15 @@ export const RULES: GuardRule[] = [
 		iso_rule: PROVIDER,
 	},
 	{
+		key: "plan.config-include",
+		guard: "plan",
+		rule: "Refuse a fixture config that loads, directly or through another include, a config-file that resolves outside the fixture home.",
+		mistake:
+			"A run whose config reads a file another account or the operator can write.",
+		test: "a fixture config that includes a file outside the fixture home is refused",
+		iso_rule: "ISO-config.includes",
+	},
+	{
 		key: "plan.update-feed",
 		guard: "plan",
 		rule: "Refuse a fixture config whose last auto-update line is not off, or that misses another key the isolation record requires.",
