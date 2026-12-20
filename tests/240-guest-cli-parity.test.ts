@@ -80,6 +80,8 @@ const TREE_FILES = [
 	"rebuild/build/candidate/parity-bundle.json",
 	"rebuild/rows/candidate-link-map.jsonl",
 	"rebuild/rows/clean-root-builds.jsonl",
+	"rebuild/tracked/bundle-differences.json",
+	"rebuild/tracked/bundle-snapshot.json",
 ];
 
 const D = (n: number) => n.toString(16).padStart(64, "0");

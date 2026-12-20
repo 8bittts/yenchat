@@ -5,7 +5,7 @@
 // its own. It covers a file of another record only when that record's bytes
 // are the bytes the snapshot judged.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	DIFFERENCES_FILE,
@@ -45,8 +45,10 @@ const plistsOf = (entries: Snapshot["host"]) =>
 		entries.flatMap((e) => (e.plist_keys ? [[e.path, e.plist_keys]] : [])),
 	);
 
-/** The recorded toolchain cause, judged; null when the records hold none. More than one throws. */
+/** The recorded toolchain cause, judged; null when the records hold none or are absent. More than one throws. */
 export function readBundleToolchain(root: string): BundleToolchain | null {
+	// No record of the cause covers nothing, so every judge keeps its findings.
+	if (!existsSync(join(root, DIFFERENCES_FILE))) return null;
 	const listed = json<{ differences: Recorded[] }>(
 		root,
 		DIFFERENCES_FILE,
