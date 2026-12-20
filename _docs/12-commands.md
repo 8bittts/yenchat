@@ -47,6 +47,8 @@ The retired names `chat`, `mail`, `email` and `calendar` print a retirement erro
 
 `yengit` uses bundled `lazygit`; `yengit review` and `yen ide pr-review` print plain unified diffs through `less` on a terminal; the desktop PR Review and merge-conflict previews color raw diffs natively.
 Dev mode uses `customizations/vendor/lazygit`; a system copy is used only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
+`yengit` (through `lazygit`) and `yengit review` need the system `git`, which is not bundled; on a Mac without the Command Line Tools, macOS offers to install them on first use.
+`yen agents` needs a local `python3` for every subcommand except `list` and `help`, and the system `git` for a project's branch and dirty state; neither is bundled, and on a Mac without the Command Line Tools, macOS offers to install them on first use.
 
 `yen update` verifies `version.json` against `version.sig` with an OpenSSL 3 binary that supports raw Ed25519 (Homebrew, MacPorts, or `YEN_UPDATE_OPENSSL_BIN`); Sparkle still installs.
 `yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
