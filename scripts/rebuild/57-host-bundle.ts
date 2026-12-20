@@ -45,9 +45,11 @@ import { argValue, REPO_ROOT } from "./lib/host";
 import { type HostInputs, workInputs } from "./lib/host-inputs";
 import {
 	catalogFacts,
+	catalogReader,
 	importFacts,
 	jsonFacts,
 	type PathFacts,
+	sealFacts,
 	type Toolchain,
 	type ToolchainCause,
 	type ToolchainFacts,
@@ -65,6 +67,8 @@ export const ROWS_FILE = "rebuild/rows/host-bundle.jsonl";
 const BND_FILE = "rebuild/rows/bundle-paths.jsonl";
 const OWNER = "_docs/16-rebuild.md";
 const REFERENCE_BUNDLE = `${REF_TREE}/zig-out/YEN.app`;
+/** A bundle's signature record, whose seals the toolchain facts keep. */
+const SEAL_RECORD = "/_CodeSignature/CodeResources";
 const HOST_PRODUCT = "dd/Build/Products/ReleaseLocal/YEN.app";
 const REQUIRED_GATE = "scripts/lib/bundle-required-resources.sh";
 /** The class the negative control removes from a copy of the host bundle. */
@@ -85,6 +89,8 @@ export interface SnapEntry {
 	structure_sha256?: string | undefined;
 	/** Asset catalog: digest of `assetutil --info` without its build-time line. */
 	catalog_sha256?: string | undefined;
+	/** Asset catalog: the version of the tool that made the dump (`catalogReader`); a digest compares only with one the same reader made. */
+	catalog_reader?: string | undefined;
 	/** App Intents metadata: digest with keys and array elements sorted. */
 	order_free_sha256?: string | undefined;
 	plist_keys?: Record<string, string> | undefined;
@@ -203,10 +209,6 @@ function catalogInfo(full: string): unknown[] {
 	const r = spawnSync("assetutil", ["--info", full], { encoding: "utf8" });
 	if (r.status !== 0) throw new Error(`assetutil --info failed: ${r.stderr}`);
 	return JSON.parse(r.stdout) as unknown[];
-}
-
-function catalogDigest(full: string): string {
-	return sha256(canonicalJson(catalogNormalized(catalogInfo(full))));
 }
 
 const LC_SEGMENT_64 = 0x19;
@@ -590,8 +592,11 @@ export function snapBundle(
 			sha256: e.type === "plist" ? undefined : e.sha256,
 		};
 		if (e.plist) out.plist_keys = plistKeys(e.plist);
-		if (e.path.endsWith("/Assets.car"))
-			out.catalog_sha256 = catalogDigest(join(bundle, e.path));
+		if (e.path.endsWith("/Assets.car")) {
+			const info = catalogInfo(join(bundle, e.path));
+			out.catalog_sha256 = sha256(canonicalJson(catalogNormalized(info)));
+			out.catalog_reader = catalogReader(info);
+		}
 		if (isAppIntents(e.path)) out.order_free_sha256 = e.json_order_free_sha256;
 		return out;
 	});
@@ -964,7 +969,36 @@ export function snapshot(root: string, work: string): Snapshot {
 	}
 }
 
-/** The facts the toolchain cause judges: each asset catalog, each App Intents JSON file, and the new imports and deployment target of each Mach-O file named. */
+/** The toolchain facts of one bundle path, or undefined when the cause reads none of it. */
+function pathFacts(e: SnapEntry, full: string): PathFacts | undefined {
+	if (e.path.endsWith("/Assets.car")) {
+		const info = catalogInfo(full);
+		return {
+			...catalogFacts(info, catalogNormalized(info)),
+			file_sha256: sha256(readFileSync(full)),
+		};
+	}
+	if (e.type === "file" && isAppIntents(e.path)) {
+		const facts = jsonFacts(readFileSync(full, "utf8"));
+		return facts && { ...facts, file_sha256: sha256(readFileSync(full)) };
+	}
+	if (e.type === "plist") return { file_sha256: sha256(readFileSync(full)) };
+	if (e.type === "signature" && e.path.endsWith(SEAL_RECORD)) {
+		const bytes = readFileSync(full);
+		return {
+			file_sha256: sha256(bytes),
+			seals: sealFacts(bytes.toString("utf8")),
+		};
+	}
+	return undefined;
+}
+
+/**
+ * The facts the toolchain cause judges: each asset catalog, each App Intents
+ * JSON file, the new imports and deployment target of each Mach-O file named,
+ * and the bytes of each property list and the seals of each signature record,
+ * which bind another record of the same files to these facts.
+ */
 function bundleFacts(
 	bundle: string,
 	entries: SnapEntry[],
@@ -973,14 +1007,8 @@ function bundleFacts(
 ): Record<string, PathFacts> {
 	const out: Record<string, PathFacts> = {};
 	for (const e of entries) {
-		const full = join(bundle, e.path);
-		if (e.path.endsWith("/Assets.car")) {
-			const info = catalogInfo(full);
-			out[e.path] = catalogFacts(info, catalogNormalized(info));
-		} else if (e.type === "file" && isAppIntents(e.path)) {
-			const facts = jsonFacts(readFileSync(full, "utf8"));
-			if (facts) out[e.path] = facts;
-		}
+		const facts = pathFacts(e, join(bundle, e.path));
+		if (facts) out[e.path] = facts;
 	}
 	for (const path of machos)
 		out[path] = importFacts(

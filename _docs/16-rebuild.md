@@ -1973,6 +1973,7 @@ Three more causes name what the candidate does on purpose, and each holds only f
 
 The static part compares the bundled CLI, the shell integration, terminfo, the scripting definition, the intents metadata and the helper executables by the committed manifests, and cites the `CLM` or `CRB` row that already judges a file.
 Twelve files differ without such a row, and each has exactly one cause in `STATIC_CAUSES`, whose fact names the change and the test that runs it.
+The Dock tile plug-in's `Info.plist`, `Assets.car` and `CodeResources` and `Metadata.appintents/version.json` differ by the build toolchain alone, and the one build-toolchain cause covers them ([Build toolchain](#build-toolchain)).
 `lib/ide/common.sh` and `lib/ide/workspace-identity.sh` hold the two detect fixes that landed after 1.313 (`BDF-app.first-prompt-folder-access`, `BDF-app.first-prompt-developer-tools-dialog`), and the zsh and bash integrations give the detect file a random name that only its owner can read (`detect-file-private`).
 The others are the LSP initialize limit (`lsp-init-timeout`), the debugger's process ID in the launching state (`debug-start-pid`), the changed-files plan (`changed-files-scope`), the missing-python reason (`missing-python-named`), the target and source pane of `yen web` taken from the CLI's own bundle (`web-own-bundle`), and the copy's own folder for `yen update` and `yen config reset` (`copy-own-folder`).
 `--check` fails on a differing file with no cause, on a cause that names a file that does not differ, and on a file that two causes name.
@@ -2911,6 +2912,13 @@ It lists each place exactly, and anything else that differs stays a finding (`te
   The cause lists each with its library and as weak, and the snapshot reads both from the built executable (`nm -m`); a strong one, one from another library or one the executable does not import new is a finding.
   The deployment target is macOS 27.0 in both `LC_BUILD_VERSION` and `LSMinimumSystemVersion`, so a system library that lacks one leaves it unbound instead of stopping the launch.
 The snapshot keeps what the cause is judged on (`toolchain_facts`): each catalog header key and the digest of the other entries, each App Intents toolchain field and the order-free digest of the rest, and the library and weakness of each import only the host has, with the deployment target, of each Mach-O file whose structure differs.
+It also keeps the SHA-256 of each such file, of each property list and of each `_CodeSignature/CodeResources`, with the digest of each sealed entry and of the record's rules and frame, so another record of the same bytes can be tied to what 57 judged.
+Each catalog digest carries the version of the tool that made the dump (`catalog_reader`, the dump's `DumpToolVersion`), because the dump of one file changes with the reader.
+Every other judge that meets a covered file reads this one cause through `scripts/rebuild/lib/bundle-toolchain.ts` and keeps no list of its own (`tests/300-toolchain-cause-judges.test.ts`):
+
+- The matrix `IAC-bundle-plist` row accepts a listed key of the app's `Info.plist` only at the cause's value on each side, while the cause holds and the candidate root was built on the cause's host toolchain; any other key that differs is a finding.
+- The guest CLI static part accepts a covered file only when the release's and the candidate's bytes are the ones the snapshot's reference and host hold; a property list must differ in exactly the listed keys.
+  A bundle's `CodeResources` is derived: it stands only when the sealed entries that differ are exactly the covered files it seals, and every other entry and rule is equal.
 
 `54-tracked-build.ts --drop <path>` takes one overlay Swift source out of the plan for one run and records the build in `rebuild/tracked/drop-builds.json`; a fresh and an incremental build each compile the target without it, where the reference's incremental build still compiles a removed overlay file (`rebuild/build/controls.json`, `removed-source`).
 Without `--clean` the run is refused unless an earlier build in the work folder compiled the file, so an incremental receipt starts from a build that held it.
@@ -3063,6 +3071,7 @@ A file that passes with no product file tests a script or a document of the repo
 A bundle carries no copy of a compiled source, so the overlays and the thumbnail helpers come from the sources of each build: the host inputs bind them to the candidate, and the app commit binds them to 1.313.
 
 Six rows ask about a signed or a running app, and `scripts/rebuild/lib/matrix-records.ts` judges them from the committed records: the fingerprint scan, the login shell of a persistent pane, and the architecture, entitlements, `Info.plist` and structure of the bundle (`tests/260-matrix-records.test.ts`).
+The `Info.plist` row reads the build-toolchain cause for its 7 keys ([Build toolchain](#build-toolchain)).
 A row a record judges is counted by that record alone, also when its test ran on both builds, and a failure of that test is still a finding (`tests/256-offline-matrix.test.ts`).
 
 The tests of 185 rows ran on both builds, and the records judge 6 more.

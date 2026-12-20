@@ -17,6 +17,11 @@ import {
 	type Row,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
+import {
+	type BundleToolchain,
+	fileToolchainFindings,
+	readBundleToolchain,
+} from "./bundle-toolchain";
 import { addedThemes, RENAMED_THEME, THEMES_DIR } from "./bundled-themes";
 import {
 	candidateLeft,
@@ -948,9 +953,16 @@ export function staticTable(root: string): StaticEntry[] {
 	};
 	const cand = new Map(candRoot.bundle_manifest.map((e) => [e.path, e]));
 	const links = judgingRows(root);
+	const toolchain = readBundleToolchain(root);
 	const paths = [...new Set([...ref.keys(), ...cand.keys()])].sort();
 	return paths.flatMap((path) => {
-		const entry = staticEntry(path, ref.get(path), cand.get(path), links);
+		const entry = staticEntry(
+			path,
+			ref.get(path),
+			cand.get(path),
+			links,
+			toolchain,
+		);
 		return entry ? [entry] : [];
 	});
 }
@@ -964,12 +976,31 @@ function compareResult(
 	return a.sha256 === b.sha256 ? "equal" : "differs";
 }
 
+/** The toolchain cause's key when it covers this differing file (`lib/bundle-toolchain.ts`), else null. */
+function toolchainCause(
+	toolchain: BundleToolchain | null,
+	path: string,
+	result: StaticEntry["result"],
+	a: ManifestEntry | undefined,
+	b: ManifestEntry | undefined,
+): string | null {
+	if (!toolchain || result !== "differs") return null;
+	const found = fileToolchainFindings(
+		toolchain,
+		path,
+		a?.sha256 ?? null,
+		b?.sha256 ?? null,
+	);
+	return found && found.length === 0 ? toolchain.key : null;
+}
+
 /** One box file, or null for a path outside the box or a folder or link. */
 function staticEntry(
 	path: string,
 	a: ManifestEntry | undefined,
 	b: ManifestEntry | undefined,
 	links: Map<string, string>,
+	toolchain: BundleToolchain | null = null,
 ): StaticEntry | null {
 	const group = groupOf(path);
 	if (!group || (a ?? b)?.type !== "file") return null;
@@ -978,7 +1009,8 @@ function staticEntry(
 	const cause =
 		result === "equal" || judged
 			? null
-			: (STATIC_CAUSES.find((c) => c.paths.includes(path))?.id ?? null);
+			: (STATIC_CAUSES.find((c) => c.paths.includes(path))?.id ??
+				toolchainCause(toolchain, path, result, a, b));
 	return {
 		path,
 		group,

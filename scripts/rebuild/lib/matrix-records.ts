@@ -5,6 +5,11 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	type BundleToolchain,
+	plistToolchainKeys,
+	readBundleToolchain,
+} from "./bundle-toolchain";
 
 interface Entry {
 	path: string;
@@ -38,6 +43,8 @@ export interface MatrixRecords {
 	shells: { candidate: ShellRecord; release: ShellRecord };
 	/** The shipping gate's list of files that may hold a second architecture. */
 	archExempt: string[];
+	/** The build-toolchain cause, which covers the keys it lists at its values (`lib/bundle-toolchain.ts`). */
+	toolchain?: BundleToolchain | null | undefined;
 }
 
 const INFO = "Contents/Info.plist";
@@ -79,6 +86,7 @@ export function readMatrixRecords(root: string): MatrixRecords {
 		},
 		signed: json<{ items: CodeItem[] }>("rebuild/build/candidate/signed.json")
 			.items,
+		toolchain: readBundleToolchain(root),
 	};
 }
 
@@ -91,9 +99,14 @@ function plistFindings(r: MatrixRecords): string[] {
 	const keys = r.bundle.find((e) => e.path === INFO)?.plist_keys ?? {};
 	const want = Object.entries(r.releaseKeys);
 	if (want.length === 0) return ["no key of the release was read"];
+	const covered = new Set(
+		plistToolchainKeys(r.toolchain, INFO, keys, r.releaseKeys).covered,
+	);
 	return [
 		...want
-			.filter(([k, v]) => !BUILD_KEYS.includes(k) && keys[k] !== v)
+			.filter(
+				([k, v]) => !BUILD_KEYS.includes(k) && keys[k] !== v && !covered.has(k),
+			)
 			.map(([k]) => `${k} is missing or has another value`),
 		...BUILD_KEYS.filter((k) => !(k in keys)).map((k) => `${k} is missing`),
 		...REMOVED_KEYS.filter((k) => k in keys).map((k) => `${k} is back`),

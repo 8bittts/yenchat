@@ -303,7 +303,9 @@ describe("a bundle's CodeResources", () => {
 		expect(staticFindings(staticTable(ROOT))).toEqual([]);
 		const tile = staticTable(ROOT).filter((e) => e.path.startsWith(TILE));
 		expect(
-			tile.filter((e) => e.result !== "equal").map((e) => [e.path, e.cause]),
+			tile
+				.filter((e) => e.result !== "equal" && !e.judged_by)
+				.map((e) => [e.path, e.cause]),
 		).toEqual(
 			[TILE_INFO, TILE_CAR, TILE_SEAL]
 				.sort()

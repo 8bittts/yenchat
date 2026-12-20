@@ -44,6 +44,56 @@ export interface PathFacts {
 	new_imports?: Record<string, NewImport> | undefined;
 	/** Mach-O: the deployment target of LC_BUILD_VERSION. */
 	minos?: string | undefined;
+	/** The file's SHA-256, which binds another record of the same bytes to these facts. */
+	file_sha256?: string | undefined;
+	/** Signature record: what it seals (`sealFacts`). */
+	seals?: SealFacts | undefined;
+}
+
+/** What a `_CodeSignature/CodeResources` seals: one digest per `files` and `files2` entry, and one of the rest. */
+export interface SealFacts {
+	/** By `files:<path>` and `files2:<path>`, the digest of the entry's value. */
+	entries: Record<string, string>;
+	/** The record with the bodies of `files` and `files2` removed: the rules and the frame. */
+	rest_sha256: string;
+}
+
+const SEAL_SECTION =
+	/\n\t<key>(files2?)<\/key>\n\t<dict>\n([\s\S]*?\n)?\t<\/dict>(?=\n)/g;
+const SEAL_ENTRY = /\t\t<key>([^<]+)<\/key>\n((?:\t\t(?!<key>).*\n)*)/y;
+
+/** The seal facts of a CodeResources as codesign writes it; anything it cannot read throws. */
+export function sealFacts(text: string): SealFacts {
+	const entries: Record<string, string> = {};
+	for (const m of text.matchAll(SEAL_SECTION)) {
+		const [, section = "", body = ""] = m;
+		SEAL_ENTRY.lastIndex = 0;
+		while (SEAL_ENTRY.lastIndex < body.length) {
+			const e = SEAL_ENTRY.exec(body);
+			if (!e || e[0] === "")
+				throw new Error(`CodeResources: cannot read the ${section} entries`);
+			entries[`${section}:${e[1]}`] = sha256(e[2] ?? "");
+		}
+	}
+	return {
+		entries,
+		rest_sha256: sha256(
+			text.replace(SEAL_SECTION, "\n\t<key>$1</key>\n\t<dict>\n\t</dict>"),
+		),
+	};
+}
+
+/** The version of the tool that made an `assetutil --info` dump: its header's DumpToolVersion. */
+export function catalogReader(info: unknown[]): string {
+	const headers = info.filter(
+		(e) => !!e && typeof e === "object" && CATALOG_HEADER_MARK in e,
+	) as Record<string, unknown>[];
+	const v = headers.length === 1 ? headers[0]?.DumpToolVersion : undefined;
+	if (typeof v !== "number" && typeof v !== "string")
+		throw new Error(
+			"an asset catalog dump needs exactly one header with a DumpToolVersion",
+		);
+	return String(v);
 }
 
 export interface NewImport {
