@@ -25,6 +25,7 @@ import { checklistText } from "../scripts/rebuild/lib/guest-upgrade-checklist";
 import {
 	childNames,
 	domainChanges,
+	homeMediaOf,
 	homeTree,
 	showConfigValues,
 } from "../scripts/rebuild/lib/guest-upgrade-facts";
@@ -518,5 +519,26 @@ describe("guest upgrade checklist", () => {
 		expect(text).toContain(
 			"| UPG-app-support.scratchpad | `Library/Application Support/com.yenchat.yen/scratchpad.txt` | the fixture file's content | the Scratchpad panel's text |",
 		);
+	});
+});
+
+describe("guest upgrade media folder times", () => {
+	test("the collection records when Movies and Movies/TV were made and when each launch began, from the first launch", () => {
+		const s = collectUpgradeScript(["s0", "s1"]);
+		expect(s).toContain('stat -f %B "$HOME/$d"');
+		expect(s).toContain("open-stderr-");
+		expect(s).toContain("home-media.txt");
+	});
+
+	test("the times read back as seconds from the first launch, or absent", () => {
+		expect(
+			homeMediaOf(
+				"dir Movies 95\ndir Movies/TV 96\ndir Music absent\nlaunch 1 0\nlaunch 2 71\n",
+			),
+		).toEqual({
+			dirs: { Movies: 95, "Movies/TV": 96, Music: null },
+			launches: { "1": 0, "2": 71 },
+		});
+		expect(() => homeMediaOf("dir Movies soon\n")).toThrow("home media line");
 	});
 });
