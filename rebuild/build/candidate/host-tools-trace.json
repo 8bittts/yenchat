@@ -1,0 +1,53 @@
+{
+	"calls": {
+		"git": 7,
+		"msgfmt": 68,
+		"msgunfmt": 34,
+		"node": 1,
+		"python3": 91
+	},
+	"evidence": "executed",
+	"not_seen": "A call by absolute path bypasses the wrappers, and Xcode runs its own tools from its folders; a system tool outside the listed ones is not logged.",
+	"system_tools_listed": [
+		"/usr/bin/curl",
+		"/usr/bin/git",
+		"/usr/bin/make",
+		"/usr/bin/perl",
+		"/usr/bin/python3",
+		"/usr/bin/rsync",
+		"/usr/bin/ruby"
+	],
+	"tools": [
+		{
+			"name": "git",
+			"path": "/usr/bin/git",
+			"sha256": "0c2d1a7dffa9727e074befbde948a8bf517dbbf877c1b4f5ff8c068fe5c0914e",
+			"version": "git version 2.54.0 (Apple Git-157)"
+		},
+		{
+			"name": "msgfmt",
+			"path": "/opt/homebrew/Cellar/gettext/1.0/bin/msgfmt",
+			"sha256": "f7d14d684c193497c08a3dcf6c89ef6d80a9cdf95d1e1e89dcdf0b10af9f2f37",
+			"version": "msgfmt (GNU gettext-tools) 1.0"
+		},
+		{
+			"name": "msgunfmt",
+			"path": "/opt/homebrew/Cellar/gettext/1.0/bin/msgunfmt",
+			"sha256": "03c3ca2f799aca02b56adce816b48199dca3ef5947e23618e9dfe0fcd5b5b6b7",
+			"version": "msgunfmt (GNU gettext-tools) 1.0"
+		},
+		{
+			"name": "node",
+			"path": "/opt/homebrew/Cellar/node/26.15.1_1/bin/node",
+			"sha256": "d43ee9b814f9cfa96b87fb42325cedeecd7f16d4e3883f823dcf3f4073241cc9",
+			"version": "v26.15.1"
+		},
+		{
+			"name": "python3",
+			"path": "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/bin/python3.15",
+			"sha256": "635ed205310195dfe5d70eea5dce52c138e315fab289c90b1f61f7e79072308e",
+			"version": "Python 3.15.3"
+		}
+	],
+	"wrapped": 640
+}
