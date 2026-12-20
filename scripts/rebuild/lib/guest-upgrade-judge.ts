@@ -60,6 +60,8 @@ export interface UpgradeRecord {
 	crash: ByLabel<string[]>;
 	/** The desktopFiles entries at each snapshot, from the preferences export (`wallpaperEntriesOf`). */
 	wallpaper?: ByLabel<WallpaperEntryFacts[] | null>;
+	/** The digest of the run's collection archive (`up.tgz`); `pinned` says when a pin was added after the run (`REGENERATION_PIN`). */
+	collection?: { archive_sha256: string; pinned?: string };
 	/** In a no-YEN control clone, the app launched where the main run launches YEN. */
 	control_app?: string | null;
 	/** Each home media folder's birth and each launch's start, in seconds from the first launch (or the control's start). */

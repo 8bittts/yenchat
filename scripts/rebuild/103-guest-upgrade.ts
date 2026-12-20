@@ -16,6 +16,7 @@
 //   bun scripts/rebuild/103-guest-upgrade.ts --run <up-run>
 //     --ssh <target> --work <scratch dir> --forbid <user>,<host> --tar <candidate tar> [--baseline yen-ref-base]
 //   bun scripts/rebuild/103-guest-upgrade.ts [--check | --checklist]
+//   bun scripts/rebuild/103-guest-upgrade.ts --regenerate <up-run> --archive <up.tgz> --forbid <user>,<host>
 //
 // The offline mode judges every acceptance row from the committed records and
 // prints the group table, each failure, each control's result and the size of
@@ -26,13 +27,17 @@
 // control that is missing or not as fixed in advance, or a stale checklist.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
@@ -128,6 +133,8 @@ import {
 	prefFacts,
 	prefKeys,
 	showConfigValues,
+	type WallpaperEntryFacts,
+	wallpaperEntriesOf,
 } from "./lib/guest-upgrade-facts";
 import {
 	type Coverage,
@@ -585,6 +592,95 @@ function parentDirs(files: string[]): string[] {
 	];
 }
 
+/** The record fields derived from a collection's own files; equal fields tie a collection to its record. */
+export interface DerivedFacts {
+	entries: UpgradeRecord["entries"];
+	dirs: UpgradeRecord["dirs"];
+	domain_changes: UpgradeRecord["domain_changes"];
+	home_media: UpgradeRecord["home_media"] | null;
+}
+
+const TIED_FIELDS = [
+	"entries",
+	"dirs",
+	"domain_changes",
+	"home_media",
+] as const;
+
+/** The home tree, folder, preference-change and media facts of a collection, by tree label. */
+export function derivedFacts(
+	collected: string,
+	labels: string[],
+): DerivedFacts {
+	const trees = Object.fromEntries(
+		labels.map((l) => [
+			l,
+			homeTree(readFileSync(join(collected, "out", `tree-${l}.txt`), "utf8")),
+		]),
+	);
+	const files = [...coverageFiles(), ".zshenv"];
+	const diffs: UpgradeRecord["domain_changes"] = {};
+	for (const f of readdirSync(join(collected, "up")).filter((x) =>
+		x.startsWith("prefs-diff-"),
+	))
+		diffs[f.replace(/^prefs-diff-|\.txt$/g, "")] = domainChanges(
+			readFileSync(join(collected, "up", f), "utf8"),
+		);
+	return {
+		entries: keptEntries(trees, files),
+		dirs: childNames(trees, [...parentDirs(files), ".", "Movies"]),
+		domain_changes: diffs,
+		home_media: homeMediaOf(
+			readFileSync(join(collected, "up", "home-media.txt"), "utf8"),
+		),
+	};
+}
+
+/** The record fields a collection does not reproduce; empty when the collection is the record's own. */
+export function tieFailures(
+	record: UpgradeRecord,
+	derived: DerivedFacts,
+): string[] {
+	return TIED_FIELDS.filter(
+		(k) =>
+			canonicalJson(record[k] ?? null) !== canonicalJson(derived[k] ?? null),
+	);
+}
+
+/** The guest home: the one login keychain path the collection's keychain listings name. */
+export function guestHomeOf(collected: string): string {
+	const homes = new Set<string>();
+	for (const f of readdirSync(join(collected, "out")).filter((x) =>
+		x.startsWith("keychain-"),
+	))
+		for (const m of readFileSync(join(collected, "out", f), "utf8").matchAll(
+			/"(\/Users\/[^/"]+)\/Library\/Keychains\/login\.keychain-db"/g,
+		))
+			homes.add(m[1] as string);
+	if (homes.size !== 1)
+		throw new Error(
+			`the collection names ${homes.size} homes, not one guest home`,
+		);
+	return [...homes][0] as string;
+}
+
+/** Each label's desktopFiles entries, from the collection's exported preferences converted with plutil. */
+export function wallpaperOf(
+	collected: string,
+	labels: string[],
+	home: string,
+): Record<string, WallpaperEntryFacts[] | null> {
+	return Object.fromEntries(
+		labels.map((l) => {
+			const file = join(collected, "up", `prefs-${l}.plist`);
+			if (!existsSync(file)) throw new Error(`no ${file}`);
+			const xml = spawnSync("plutil", ["-convert", "xml1", "-o", "-", file]);
+			if (xml.status !== 0) throw new Error(`plutil could not read ${file}`);
+			return [l, wallpaperEntriesOf(xml.stdout.toString("utf8"), home)];
+		}),
+	);
+}
+
 interface Raw {
 	user: string;
 	host: string;
@@ -690,23 +786,8 @@ function buildRecord(
 	configKeys: Record<string, string[]>,
 	meta: Record<string, unknown>,
 ): UpgradeRecord & Record<string, unknown> {
-	const trees = Object.fromEntries(
-		raw.labels.map((l) => [
-			l,
-			homeTree(
-				readFileSync(join(raw.collected, "out", `tree-${l}.txt`), "utf8"),
-			),
-		]),
-	);
-	const files = [...coverageFiles(), ".zshenv"];
-	const entries = keptEntries(trees, files);
-	const diffs: Record<string, ReturnType<typeof domainChanges>> = {};
-	for (const f of readdirSync(join(raw.collected, "up")).filter((x) =>
-		x.startsWith("prefs-diff-"),
-	))
-		diffs[f.replace(/^prefs-diff-|\.txt$/g, "")] = domainChanges(
-			readFileSync(join(raw.collected, "up", f), "utf8"),
-		);
+	const derived = derivedFacts(raw.collected, raw.labels);
+	const entries = derived.entries;
 	const prefs = prefFacts(
 		Object.fromEntries(
 			raw.prefLabels.map((l) => [
@@ -732,10 +813,10 @@ function buildRecord(
 			]),
 		),
 		entries,
-		dirs: childNames(trees, [...parentDirs(files), ".", "Movies"]),
+		dirs: derived.dirs,
 		...(plan.control ? { control_app: plan.controlApp ?? null } : {}),
 		prefs,
-		domain_changes: diffs,
+		domain_changes: derived.domain_changes,
 		config_keys: configKeys,
 		show_config: showConfigPart(raw, configKeys),
 		icon: byPrefix(raw, "up-icon-"),
@@ -763,9 +844,13 @@ function buildRecord(
 		dock: raw.run.kv["up-dock-read"]
 			? markersWith(raw.run.kv["up-dock-read"])
 			: null,
-		home_media: homeMediaOf(
-			readFileSync(join(raw.collected, "up", "home-media.txt"), "utf8"),
-		),
+		...(derived.home_media ? { home_media: derived.home_media } : {}),
+		wallpaper: wallpaperOf(raw.collected, raw.prefLabels, raw.home),
+		collection: {
+			archive_sha256: createHash("sha256")
+				.update(readFileSync(join(raw.collected, "..", "up.tgz")))
+				.digest("hex"),
+		},
 		crash: Object.fromEntries(raw.labels.map((l) => [l, crashOf(entries, l)])),
 		pins: { release: pins.release, candidate: pins.candidate },
 		...meta,
@@ -1033,8 +1118,83 @@ function base(root: string): Record<string, Coverage> {
 	).coverage;
 }
 
+/** What a regenerated record says about its archive pin. */
+export const REGENERATION_PIN =
+	"added at regeneration, after entries, dirs, domain_changes and home_media derived again from this archive matched the record";
+
+/** A committed record with its run's wallpaper entries and archive pin; another run's collection is refused by field. */
+export function regeneratedRecord(
+	record: UpgradeRecord,
+	derived: DerivedFacts,
+	wallpaper: Record<string, WallpaperEntryFacts[] | null>,
+	archiveSha256: string,
+): UpgradeRecord {
+	const failures = tieFailures(record, derived);
+	if (failures.length > 0)
+		throw new Error(
+			`${record.run}: the collection does not reproduce the record's ${failures.join(", ")}`,
+		);
+	return {
+		...record,
+		wallpaper,
+		collection: { archive_sha256: archiveSha256, pinned: REGENERATION_PIN },
+	};
+}
+
+/**
+ * Regenerate a committed record from its run's collection archive: unpack
+ * `up.tgz` into a temporary folder, tie it to the record, read the wallpaper
+ * entries from it, and pin the digest of those same bytes.
+ */
+function regenerate(run: string, archive: string, forbid: string[]): void {
+	const path = `${UPGRADE_DIR}/${run}.json`;
+	const record = JSON.parse(
+		readFileSync(join(REPO_ROOT, path), "utf8"),
+	) as UpgradeRecord;
+	if (record.run !== run)
+		throw new Error(`${path} is the record of ${record.run}`);
+	const bytes = readFileSync(archive);
+	const collected = mkdtempSync(join(tmpdir(), "up-regenerate-"));
+	try {
+		if (spawnSync("tar", ["-xzf", archive, "-C", collected]).status !== 0)
+			throw new Error("the collection archive did not unpack");
+		const home = guestHomeOf(collected);
+		const next = regeneratedRecord(
+			record,
+			derivedFacts(collected, Object.keys(record.crash)),
+			wallpaperOf(collected, Object.keys(record.labels), home),
+			createHash("sha256").update(bytes).digest("hex"),
+		);
+		const text = canonicalJson(next);
+		const findings = privateTokenFindings(text, {
+			privacy: machinePrivacyContext(),
+			forbid: [...forbid, home.slice("/Users/".length)],
+		});
+		if (findings.length > 0)
+			throw new Error(
+				`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
+			);
+		writeChecked(path, text);
+	} finally {
+		rmSync(collected, { recursive: true, force: true });
+	}
+	console.log(
+		`RAN|guest-upgrade|regenerated=${run} tied=${TIED_FIELDS.join(",")}`,
+	);
+}
+
 function main(): void {
 	const forbid = forbidFromArgs();
+	const again = argValue("--regenerate");
+	if (again !== undefined) {
+		const archive = argValue("--archive");
+		if (!archive || forbid.length === 0)
+			throw new Error(
+				"--regenerate needs --archive <up.tgz> and --forbid <guest-host user>,<guest-host name>",
+			);
+		regenerate(again, archive, forbid);
+		return;
+	}
 	if (argValue("--run") !== undefined) {
 		if (forbid.length === 0)
 			throw new Error(
