@@ -24,6 +24,12 @@ import {
 	ecaText,
 } from "../scripts/rebuild/lib/guest-sessions-eca";
 import {
+	EPV_FILE,
+	EPV_JUDGES,
+	epvFindings,
+	epvText,
+} from "../scripts/rebuild/lib/guest-sessions-epv";
+import {
 	type EssJudge,
 	essJudgment,
 	type ScfRow,
@@ -36,6 +42,7 @@ import { cliOf } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	AWAITING,
 	CLI_FACTS,
+	CLI_PRIVACY_ROWS,
 	CLI_WRAPPERS,
 	CONTROL_FAILS,
 	FAMILY_FACTS,
@@ -513,10 +520,11 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		),
 	];
 
-	test("names exactly the 25 rows of the CLI facts, each by its fact and the control", () => {
+	test("names exactly the 25 rows of the CLI facts that are not privacy facts, each by its fact and the control", () => {
 		expect(ECA_FILE).toBe(ECA_PATH);
 		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
 			Object.keys(CLI_FACTS)
+				.filter((f) => !(f in CLI_PRIVACY_ROWS))
 				.map((f) => `ECA-${f}`)
 				.sort(),
 		);
@@ -856,5 +864,129 @@ describe("the help, usage and web facts of the CLI run", () => {
 		expect(script).toContain("Show Token Usage");
 		expect(script).toContain("YEN.app is not running");
 		expect(script).toContain("com.yenchat.yen.webCommand");
+	});
+});
+
+// S9m (Phase 5 privacy and reliability): three privacy facts of the CLI run,
+// judged into EPV rows by their own table. A fake ssh stands in for every
+// connection, so no host key is touched, and nothing answers a real prompt.
+
+describe("the privacy facts of the CLI run", () => {
+	const EPV_PATH = "rebuild/rows/entry-privacy.jsonl";
+	type EpvRow = Record<string, unknown> & { id: string; notes?: string };
+	const epvRows = (): EpvRow[] =>
+		readFileSync(join(ROOT, EPV_PATH), "utf8")
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as EpvRow);
+
+	test("map each privacy fact to its EPV row", () => {
+		expect(CLI_PRIVACY_ROWS).toEqual({
+			"privacy-ssh-options": "EPV-ssh-options-fixed",
+			"privacy-remote-password": "EPV-remote-no-password",
+			"privacy-listing-digest": "EPV-listing-helper-digest",
+		});
+		for (const f of Object.keys(CLI_PRIVACY_ROWS))
+			expect(CLI_FACTS[f]).toBeDefined();
+	});
+
+	test("read the checks the rows and tests/172, 173 and 176 state", () => {
+		const labels = (f: string) =>
+			CLI_FACTS[f]?.map((c) => `${c.label}=${c.expect}`);
+		expect(labels("privacy-ssh-options")).toEqual([
+			"ssh-list.exit=0",
+			"ssh-list.options=yes",
+			"ssh-list.stdin=empty",
+			"ssh-attach.exit=0",
+			"ssh-attach.options=yes",
+			"ssh-attach.stdin=yes",
+		]);
+		expect(labels("privacy-remote-password")).toEqual([
+			"pw-list.exit=16",
+			"pw-list.prompted=no",
+			"pw-list.read=none",
+			"pw-attach.exit=16",
+			"pw-attach.prompted=yes",
+			"pw-attach.read=yes",
+			"pw.stored=no",
+		]);
+		expect(labels("privacy-listing-digest")).toEqual([
+			"digest.exit=2",
+			"digest.listed=MissingBuild",
+			"digest.ran=no",
+		]);
+	});
+
+	test("send every --host call to the fake ssh and never relax a host key", () => {
+		for (const control of [false, true]) {
+			const script = cliContractsScript(control, builtins, COMMANDS);
+			const hostLines = script.split("\n").filter((l) => l.includes("--host"));
+			expect(hostLines.length).toBeGreaterThan(0);
+			for (const l of hostLines)
+				expect(l).toMatch(/^SB="\$W\/ssh-[a-z]+\/ssh" cli /);
+			expect(script).not.toContain("StrictHostKeyChecking=no");
+			expect(script).not.toContain("tccutil");
+		}
+	});
+
+	test("name exactly the three EPV rows, each by its fact and the control", () => {
+		expect(EPV_FILE).toBe(EPV_PATH);
+		expect(Object.keys(EPV_JUDGES).sort()).toEqual(
+			Object.values(CLI_PRIVACY_ROWS).sort(),
+		);
+		for (const [fact, id] of Object.entries(CLI_PRIVACY_ROWS))
+			expect(EPV_JUDGES[id]?.by).toEqual([
+				{ run: "se-cli-contracts", facts: [fact] },
+				{ run: "se-cli-contracts-control", facts: [] },
+			]);
+	});
+
+	test("change only the three rows, and only their outcome fields", () => {
+		const text = readFileSync(join(ROOT, EPV_PATH), "utf8");
+		const before = new Map(epvRows().map((r) => [r.id, r]));
+		const hold = Object.keys(CLI_PRIVACY_ROWS).flatMap((fact) =>
+			[false, true].map((control) => ({
+				run: control ? "se-cli-contracts-control" : "se-cli-contracts",
+				session: "cli",
+				stage: "run",
+				fact,
+				result: control ? "fails" : "holds",
+				cause: "none",
+				observed: "label yes",
+				record: `${SESSIONS_DIR}/${control ? "se-cli-contracts-control" : "se-cli-contracts"}.json`,
+			})),
+		) as ScfRow[];
+		const out = epvText(text, hold, new Map()).trim().split("\n");
+		expect(out).toHaveLength(before.size);
+		for (const line of out) {
+			const row = JSON.parse(line) as EpvRow;
+			const old = before.get(row.id) as EpvRow;
+			const strip = (r: EpvRow) => {
+				const {
+					status: _s,
+					evidence: _e,
+					candidate_evidence: _c,
+					notes: _n,
+					...rest
+				} = r;
+				return rest;
+			};
+			expect(strip(row)).toEqual(strip(old));
+			if (!EPV_JUDGES[row.id]) expect(row).toEqual(old);
+			else expect(row.status).toBe("pass");
+		}
+	});
+
+	test("is what the table gives for the committed records", () => {
+		expect(epvFindings(ROOT)).toEqual([]);
+	});
+
+	test("is written by the session writer, and its check is in the receipt", () => {
+		const src = readFileSync(
+			join(ROOT, "scripts/rebuild/99-guest-sessions.ts"),
+			"utf8",
+		);
+		expect(src).toContain("writeChecked(EPV_FILE, epvFor(REPO_ROOT));");
+		expect(src).toContain('epv=${epv.length === 0 ? "current" : "stale"}');
 	});
 });
