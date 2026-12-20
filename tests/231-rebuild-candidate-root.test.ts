@@ -6,6 +6,7 @@
 // compiler, and nothing here builds or runs the app.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -21,6 +22,9 @@ import {
 	buildMarginKb,
 	engineGate,
 	privateSpelling,
+	scratchOf,
+	toolsFolder,
+	traceToolsProblem,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import {
@@ -41,6 +45,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import {
 	bundleManifest,
+	candidateHostTools,
 	checkCandidateToolchain,
 	memberSections,
 	pathCounts,
@@ -58,6 +63,8 @@ import {
 import type { EngineDecl, HostFile } from "../scripts/rebuild/lib/tracked-host";
 
 const ROOT = join(import.meta.dir, "..");
+const sha256Of = (path: string) =>
+	createHash("sha256").update(readFileSync(path)).digest("hex");
 const temps: string[] = [];
 function temp(): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-231-"));
@@ -488,6 +495,121 @@ describe("the candidate toolchain pin", () => {
 			"";
 		expect(build).toContain("checkCandidateToolchain(toolchain)");
 		expect(text).not.toMatch(/\bcheckToolchain\b/);
+	});
+});
+
+describe("the candidate host-tools pin", () => {
+	const PIN = "rebuild/build/candidate/host-tools-trace.json";
+	/** A tree with a pinned tool, and a 1.313 list whose only tool is missing. */
+	const tree = (tools?: (real: string, sha: string) => unknown[]) => {
+		const root = temp();
+		const real = join(root, "bin-real", "tool");
+		mkdirSync(join(root, "bin-real"), { recursive: true });
+		writeFileSync(real, "#!/bin/sh\necho tool 1.0\n", { mode: 0o755 });
+		const sha = sha256Of(real);
+		mkdirSync(join(root, "rebuild/build/candidate"), { recursive: true });
+		writeFileSync(
+			join(root, "rebuild/build/declared-inputs.json"),
+			JSON.stringify({
+				host_tools: [
+					{
+						name: "old",
+						path: join(root, "gone/old"),
+						sha256: "0".repeat(64),
+						version: "old 1",
+					},
+				],
+			}),
+		);
+		if (tools)
+			writeFileSync(
+				join(root, PIN),
+				JSON.stringify({
+					calls: { tool: 1 },
+					tools: tools(real, sha),
+				}),
+			);
+		return { root, real, sha, work: join(root, "work") };
+	};
+	const tool = (path: string, sha: string) => ({
+		name: "tool",
+		path,
+		sha256: sha,
+		version: "tool 1.0",
+	});
+
+	test("a build writes a wrapper for each pinned tool and never reads the 1.313 list", () => {
+		const t = tree((real, sha) => [tool(real, sha)]);
+		expect(candidateHostTools(t.root)).toEqual([tool(t.real, t.sha)]);
+		const dir = toolsFolder(t.work, t.root);
+		expect(readFileSync(join(dir, "tool"), "utf8")).toContain(
+			JSON.stringify(t.real),
+		);
+		expect(spawnSync("/bin/ls", [dir], { encoding: "utf8" }).stdout).toBe(
+			"tool\n",
+		);
+	});
+
+	test("a pinned tool whose bytes changed fails the build", () => {
+		const t = tree((real) => [tool(real, "f".repeat(64))]);
+		expect(() => toolsFolder(t.work, t.root)).toThrow(
+			`host tool tool: ${t.real} no longer has its declared digest`,
+		);
+	});
+
+	test("a pinned tool whose path moved, as a Homebrew upgrade moves it, fails the build", () => {
+		const t = tree((real, sha) => [
+			tool(real.replace("bin-real", "bin-older"), sha),
+		]);
+		expect(() => toolsFolder(t.work, t.root)).toThrow("is missing");
+	});
+
+	test("without the candidate pin a build fails and does not fall back to the 1.313 list", () => {
+		const t = tree();
+		expect(() => toolsFolder(t.work, t.root)).toThrow(PIN);
+		const empty = tree(() => []);
+		expect(() => toolsFolder(empty.work, empty.root)).toThrow("no host tools");
+	});
+
+	test("54 and 86 read the candidate pin, not the declared host tools", () => {
+		const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+		const host = read("scripts/rebuild/54-tracked-build.ts");
+		const root = read("scripts/rebuild/86-candidate-root.ts");
+		expect(host).not.toContain("declared-inputs.json");
+		expect(host).toContain("candidateHostTools(root)");
+		expect(root).not.toContain("manifest.host_tools");
+		expect(root.match(/candidateHostTools\(\)/g)?.length).toBeGreaterThan(0);
+	});
+
+	test("54 traces only as a scratch build: never recorded and never stamped as the plan's build", () => {
+		expect(traceToolsProblem(["--trace-tools", "/w/tools"])).toBeNull();
+		expect(traceToolsProblem(["--trace-tools", "/w/tools", "--record"])).toBe(
+			"--trace-tools is a trace build and cannot be recorded",
+		);
+		expect(
+			scratchOf({
+				drop: undefined,
+				dropTest: undefined,
+				trace: "/w/tools",
+				through: 5,
+				last: 5,
+			}),
+		).toBe("--trace-tools");
+	});
+
+	test("the committed pin lists exactly the tools its trace ran, each with path, version and digest", () => {
+		const pin = JSON.parse(readFileSync(join(ROOT, PIN), "utf8")) as {
+			calls: Record<string, number>;
+			tools: { name: string; path: string; version: string; sha256: string }[];
+		};
+		expect(pin.tools.map((t) => t.name).sort()).toEqual(
+			Object.keys(pin.calls).sort(),
+		);
+		for (const t of pin.tools) {
+			expect(t.path.startsWith("/")).toBe(true);
+			expect(t.version.length).toBeGreaterThan(0);
+			expect(t.sha256).toMatch(/^[0-9a-f]{64}$/);
+		}
 	});
 });
 
