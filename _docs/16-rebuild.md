@@ -1747,9 +1747,11 @@ Every file the record seals by SHA-256 must have the receipt's digest, every oth
 The app executable holds the SHA-256 of the signature record once, in its own signature.
 With the first build's record digest in that place, the second executable has exactly the first executable's SHA-256, so the two executables differ in those 32 bytes only and their entitlements are equal.
 
-On Xcode 27.3 two builds of one commit at one path differ in 1,071 bytes of the app executable with their signatures removed: 16 bytes of `LC_UUID`, and in each of the 1,054 Objective-C stubs and the one `_objc_msgSend` stub, which of two `__got` slots bound to `libobjc/_objc_msgSend` it loads.
-The rest of both executables is byte-equal (`codesign --remove-signature`, `cmp`, `otool -v -s __TEXT __objc_stubs` and `dyld_info -fixups` on the two archives' executables), and of the other files only the app's signature record and `Assets.car`, whose `catalog_sha256` is equal, differ.
-No proof admits that difference yet, so on Xcode 27.3 a later build of a commit is not admitted as that commit's candidate.
+On Xcode 27.3 (27C47) two builds of one commit at one path differ in 1,071 bytes of `Contents/MacOS/yen` with signatures removed: the 16 bytes of `LC_UUID`, and one byte in each of 1,054 `__objc_stubs` stubs and one `__stubs` stub, which load one or the other of two GOT slots that both bind `_objc_msgSend`.
+Everything else is byte-equal.
+The two Xcode 27.2 builds of the pair fixture have equal unsigned bytes.
+So on 27.3 a later build of a commit is not admitted as the first build; the choice between a link setting that fixes the slot order and a proof that sets these bytes aside is open.
+The comparison used `codesign --remove-signature`, `cmp`, `otool -v -s __TEXT __objc_stubs` and `dyld_info -fixups` on the two archives' executables, and of the other files only the app's signature record and `Assets.car`, whose `catalog_sha256` is equal, differ.
 
 `admittedBuilds` gives the digests of each build together and throws when a build's records disagree or a later build is not equal.
 A guest record names its archive by the tar, and its manifest, commit and executable digests must be of that same archive (`pinsOfBuild` in `scripts/rebuild/lib/guest-survival-check.ts`); digests of two archives in one record fail.
