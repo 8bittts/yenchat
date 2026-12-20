@@ -2054,18 +2054,21 @@ The control removes that copy (`missing-copy`), so the listing cannot reach `a` 
 
 `se-cli-contracts` and its control are the `cli` family: no pane and no launch, the installed candidate's `bin/yen` and shell integration run from a synthetic home with `NODE_ENV=test`, stand-ins on PATH, and `/usr/bin/defaults` for the reset check (`lib/guest-sessions-cli.ts`).
 Each fact is one pending ECA row of `rebuild/rows/entry-shell-cli.jsonl`, and `CLI_FACTS` lists the checks it reads and the value each must give, quoted from the row or the reference test it cites (tests/258, 51 and 150).
-The facts are `init-zsh`, `init-bash`, `init-fish`, `init-wrapper-set`, `wrapper-browse`, `wrapper-btop`, `wrapper-fastfetch`, `wrapper-yengit`, `btop-fastfetch-run`, `macos-floor`, `bios-logo`, `bios-logo-passthrough`, `yengit-launch`, `browse-without-integration`, `unknown-command`, `help-per-command`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
+The facts are `init-zsh`, `init-bash`, `init-fish`, `init-wrapper-set`, `wrapper-browse`, `wrapper-btop`, `wrapper-fastfetch`, `wrapper-yengit`, `btop-fastfetch-run`, `macos-floor`, `bios-logo`, `bios-logo-passthrough`, `yengit-launch`, `browse-without-integration`, `unknown-command`, `help-per-command`, `help-and-usage`, `usage-report`, `web-fail-closed`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
 The bios and lazygit checks run the candidate's `lib` and `commands` from a copy (`YEN_LIB`) whose `bin` holds recording stand-ins, as tests/258 does; `browse` runs from the installed app.
+The help listing must name each public command of the Terminal Commands table of `_docs/12-commands.md`; the usage checks read the synthetic report of tests/258, dated by the guest's clock.
+The web checks run with no YEN process under a listener of the web command's notification, which a sentinel it hears proves live; a desk run gives the listener a name no app hears.
 Each wrapper passes its own name to the CLI, as 1.313 does, and the CLI routes the alias: the wrapper facts read the stand-in's calls, and the real CLI's trace or the lazygit stand-in for the route.
 A stand-in `yen` records each call in one write, because the bash integration starts its own `yen ide detect` beside a wrapper's call; bash traces the system tools, so the trace names the binary `exec` ran.
 The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
-`lib/guest-sessions-eca.ts` is the judge table of the 22 ECA rows of these facts, written with the ESS rows by `99-guest-sessions.ts`.
+`lib/guest-sessions-eca.ts` is the judge table of the 25 ECA rows of these facts, written with the ESS rows by `99-guest-sessions.ts`.
 Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
 
 `104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, and three launches that differ only in `shell-integration-features` (`lib/guest-pane-contracts.ts`).
 Each pane opens through LaunchServices in its own folder, and its `.zshrc` feeds the folder's lines to the line editor from `zle-line-init`, so each line runs as a typed command with a real prompt between lines; no key, mouse or clipboard event is sent.
-It judges the 9 pane rows and version and pane-hook: the version comes from the copy's Info.plist, and the hook's directory must be `/tmp` or `/private/tmp`, which a listener reads from the posted report.
-The generator writes those 11 ECA rows through its own table (`PANE_JUDGES`) and leaves every other row alone; no run has a record yet.
+It judges the 9 pane rows, version, pane-hook and resources-missing: the version comes from the copy's Info.plist, and the hook's directory must be `/tmp` or `/private/tmp`, which a listener reads from the posted report.
+Before the first launch, the copy's `bin/yen` runs alone from a new folder with no `YEN_LIB` and a home without an Applications folder; the step also checks that this clone has no `/Applications/YEN.app`, because the pane run never installs one.
+The generator writes those 12 ECA rows through its own table (`PANE_JUDGES`) and leaves every other row alone; no run has a record yet.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.

@@ -400,6 +400,10 @@ describe("the CLI contract script against the checkout's CLI", () => {
 			join(app.resources, "bin/browse"),
 		);
 		app.script(join(app.resources, "bin/yazi"), "exit 0");
+		// The bundle names its executable, as the installed app does, so the
+		// web commands look for that process; none runs.
+		app.infoPlist({ CFBundleExecutable: "yen" });
+		app.script(join(app.contents, "MacOS/yen"), "exit 0");
 		mkdirSync(join(app.resources, "yazi-config"), { recursive: true });
 		const shells = join(app.resources, "yen/shell-integration");
 		mkdirSync(join(shells, "zsh"), { recursive: true });
@@ -431,6 +435,8 @@ describe("the CLI contract script against the checkout's CLI", () => {
 				app: join(app.root, "YEN.app"),
 				dir: join(app.root, "run"),
 				defaults,
+				// A name no app hears, so the sentinel reaches no app on this Mac.
+				web: "com.yenchat.yen.webCommand.desk-test",
 			},
 			COMMANDS,
 		);

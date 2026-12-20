@@ -35,7 +35,42 @@ export const CLI_TEXT = {
 	notDirectory: "not a directory",
 	paneUsage: "Run 'yen pane --help' for usage.",
 	lazygitMissing: "lazygit is not available.",
+	usageMissing: "Show Token Usage",
+	webDown: "YEN.app is not running",
 } as const;
+
+/** The name the CLI posts a web command under; the listener also hears `<name>.probe`, the sentinel's. */
+export const WEB_COMMAND = "com.yenchat.yen.webCommand";
+
+/**
+ * The public `yen` commands of the Terminal Commands table of
+ * `_docs/12-commands.md`, aliases written `primary (alias1, alias2)`. The
+ * `y` row is left out: it is a function of YEN-launched shells, not a `yen`
+ * command, so the CLI's listing does not name it.
+ */
+export function terminalCommands(doc: string): string[] {
+	const start = doc.indexOf("\n## Terminal Commands\n");
+	if (start < 0)
+		throw new Error("the commands doc has no Terminal Commands table");
+	const end = doc.indexOf("\n## ", start + 1);
+	const rows = doc
+		.slice(start, end < 0 ? undefined : end)
+		.split("\n")
+		.filter((l) => l.startsWith("| `"))
+		.map((l) => l.split(" | ").map((c) => c.replace(/^\| |\s*\|$/g, "")));
+	const out: string[] = [];
+	for (const [cell = "", description = "", visible = ""] of rows) {
+		if (visible.trim() !== "Yes") continue;
+		if (description.includes("only in YEN-launched shells")) continue;
+		const text = cell.replaceAll("`", "");
+		for (const c of text.split(/, (?![^()]*\))/)) out.push(c.trim());
+	}
+	if (out.length === 0)
+		throw new Error("the Terminal Commands table lists no command");
+	for (const c of out)
+		need(/^[a-z]+( [a-z]+)?( \([a-z]+(, [a-z]+)*\))?$/.test(c), "command");
+	return out;
+}
 
 /** The pane the `yen pane` checks name; no app has it. */
 const SURFACE = "5E0F7A52-1D3C-4B8E-9F21-0A6B3C4D5E6F";
@@ -63,6 +98,8 @@ export interface CliPlace {
 	app: string;
 	dir: string;
 	defaults: string;
+	/** The web command name the listener hears; a desk run gives its own, so no post reaches an app on that Mac. */
+	web?: string;
 }
 
 const GUEST: CliPlace = {
@@ -84,7 +121,7 @@ const SETUP = `H="$W/home"; S="$W/stub"; F="$W/fake"; V="$W/floor"; O="$W/out"; 
 mkdir "$W"
 mkdir -p "$H" "$S" "$F" "$V" "$O" "$C/bin"
 P="$S:$F:/usr/bin:/bin:/usr/sbin:/sbin"
-PP=""; SID=""; CL=""; XT=""; FB=""; TD=""
+PP=""; SID=""; CL=""; XT=""; FB=""; TD=""; UR=""
 ${heredoc(
 	'"$S/yen"',
 	`#!/bin/sh
@@ -98,7 +135,7 @@ chmod 755 "$S/yen" "$F"/*
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
-  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
+  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
   perl -pi -e 's/\\e\\[[0-9;]*m//g' "$O/$_n.out"
   echo "$rc" > "$O/$_n.rc"
 }
@@ -470,6 +507,166 @@ ${ok("help-nope.text", `has help-nope '${CLI_TEXT.helpNope}'`)}
 `;
 }
 
+const HELP_FORMS: [string, string][] = [
+	["help-yen", ""],
+	["help-help", "help"],
+	["help-long", "--help"],
+	["help-short", "-h"],
+	["help-commands", "commands"],
+];
+
+/** The five help forms give one listing that names each public command of the commands doc. */
+function listingChecks(control: boolean, commands: string[]): string {
+	const runs = HELP_FORMS.map(
+		([n, arg]) => `cli ${n} /dev/null ${control ? "frobnicate" : arg}`,
+	).join("\n");
+	const exits = HELP_FORMS.map(([n]) => `echo "c_${n}.exit=$(rc ${n})"`).join(
+		"\n",
+	);
+	const same = HELP_FORMS.slice(1)
+		.map(([n]) => `cmp -s "$O/help-yen.out" "$O/${n}.out"`)
+		.join(" && ");
+	return `${heredoc('"$W/commands"', commands.join("\n"), "YEN_COMMANDS")}${runs}
+${exits}
+${ok("help.same", `[ -s "$O/help-yen.out" ] && ${same}`)}
+l=yes
+while IFS= read -r c; do perl -e '$c = shift; while (<>) { $f = 1 if index($_, "  $c  ") == 0 } exit !$f' "$c" "$O/help-yen.out" || l=no; done < "$W/commands"
+echo "c_help.listed=$l"
+`;
+}
+
+/** The synthetic report of tests/258, dated today in the clock the CLI reads, in a home given by its resolved path. */
+function usageChecks(control: boolean): string {
+	const report = control ? '"$W/no-report.json"' : '"$W/report.json"';
+	return `HS="$H"
+H=$(cd "$H" && pwd -P)
+mkdir -p "$H/work"
+day=$(env -i PATH="$P" date +%Y-%m-%d)
+stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cat > "$W/report.json" <<YEN_REPORT
+{
+   "day": "$day",
+   "folders": [
+      { "path": "$H/work", "tokens": 1200 },
+      { "path": "$H/work/inner", "tokens": 34 },
+      { "path": "$H/workshop", "tokens": 5000000 }
+   ],
+   "sources": 2,
+   "tools": [
+      { "limits": [{ "label": "5-hour", "percent": 41.6 }], "name": "Tool One", "tokens": 5001000 },
+      { "limits": [], "name": "Tool Two", "tokens": 234 }
+   ],
+   "total": 5001234,
+   "updatedAt": "$stamp"
+}
+
+YEN_REPORT
+UR=${report}
+cli usage /dev/null usage
+cli usage-json /dev/null usage --json
+(cd "$H/work" && cli usage-here /dev/null usage --here)
+UR="$W/report.json"
+cli usage-bad /dev/null usage --bogus
+UR="$W/no-report.json"
+cli usage-missing /dev/null usage
+UR=""
+H="$HS"
+echo "c_usage.exit=$(rc usage)"
+${ok("usage.text", `perl -0ne 'exit !(/\\AToday: 5,001,234 tokens\\n/ && /Tool One +5,001,000 +5-hour 42%/ && /Tool Two +234\\n/ && /5,000,000 +~\\/workshop/ && /1,200 +~\\/work\\n/)' "$O/usage.out"`)}
+echo "c_usage-json.exit=$(rc usage-json)"
+${ok("usage-json.same", `cmp -s "$W/report.json" "$O/usage-json.out"`)}
+echo "c_usage-here.exit=$(rc usage-here)"
+${ok("usage-here.text", `printf '1,234 tokens today in ~/work\\n' | cmp -s - "$O/usage-here.out"`)}
+echo "c_usage-missing.exit=$(rc usage-missing)"
+${ok("usage-missing.text", `has usage-missing '${CLI_TEXT.usageMissing}'`)}
+echo "c_usage-bad.exit=$(rc usage-bad)"
+`;
+}
+
+const WEB_LISTEN = `ObjC.import("Foundation");
+function run(argv) {
+  var out = argv[0], stop = argv[1], name = argv[2];
+  var lines = [];
+  function save() {
+    $.NSString.alloc.initWithUTF8String(lines.join("\\n") + (lines.length ? "\\n" : "")).writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
+  }
+  ObjC.registerSubclass({
+    name: "CLIWebListener",
+    methods: {
+      "got:": {
+        types: ["void", ["id"]],
+        implementation: function (n) { lines.push(n.name.js); save(); },
+      },
+    },
+  });
+  var l = $.CLIWebListener.alloc.init;
+  var center = $.NSDistributedNotificationCenter.defaultCenter;
+  center.addObserverSelectorNameObject(l, "got:", name, $());
+  center.addObserverSelectorNameObject(l, "got:", name + ".probe", $());
+  save();
+  var fm = $.NSFileManager.defaultManager;
+  var end = Date.now() + parseFloat(argv[3]) * 1000;
+  while (!fm.fileExistsAtPath(stop) && Date.now() < end) {
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.2));
+  }
+}`;
+
+const WEB_POST = `ObjC.import("Foundation");
+function run(argv) {
+  $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately(argv[0], "", $({ sentinel: "1" }), true);
+}`;
+
+const WEB_BAD = [
+	"back --target bogus",
+	"open --target focused",
+	"open --bogus",
+	"open https://a.example https://b.example",
+	"reload https://a.example",
+	"browse",
+];
+
+/**
+ * With no YEN process the web commands fail before they post, and bad input
+ * fails first; a listener of the command's name, which the sentinel proves
+ * live, hears no post.
+ */
+function webChecks(control: boolean, web: string): string {
+	const down = ["open", "back", "forward", "reload", "close"]
+		.map(
+			(a) =>
+				`cli web-${a} /dev/null web ${a}
+if [ "$(rc web-${a})" = 1 ] && has web-${a} '${CLI_TEXT.webDown}'; then d=$((d+1)); fi`,
+		)
+		.join("\n");
+	const bad = WEB_BAD.map(
+		(args, i) => `cli web-bad-${i + 1} /dev/null web ${args}
+if [ "$(rc web-bad-${i + 1})" = 2 ]; then b=$((b+1)); fi`,
+	).join("\n");
+	const sentinel = control ? '"$WN"' : '"$WN.probe"';
+	return `WN="${web}"
+${heredoc('"$W/web-listen.js"', WEB_LISTEN, "YEN_WEB_LISTEN")}${heredoc('"$W/web-post.js"', WEB_POST, "YEN_WEB_POST")}osascript -l JavaScript "$W/web-listen.js" "$O/web-heard" "$W/web-stop" "$WN" 120 > /dev/null 2>&1 &
+LP=$!
+n=0; while [ ! -f "$O/web-heard" ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done
+d=0; b=0
+${down}
+cli web-script /dev/null web open 'javascript:alert(1)'
+${bad}
+cli web-help /dev/null web --help
+osascript -l JavaScript "$W/web-post.js" ${sentinel} > /dev/null 2>&1 || true
+n=0; while [ ! -s "$O/web-heard" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+sleep 1
+: > "$W/web-stop"
+wait "$LP" || true
+echo "c_web-down.count=$d"
+echo "c_web-script.exit=$(rc web-script)"
+echo "c_web-bad.count=$b"
+echo "c_web-help.exit=$(rc web-help)"
+${ok("web-help.text", `has web-help '${CLI_TEXT.helpWeb}'`)}
+echo "c_web.posted=$(grep -cxF -- "$WN" "$O/web-heard" || true)"
+echo "c_web.sentinel=$(grep -cxF -- "$WN.probe" "$O/web-heard" || true)"
+`;
+}
+
 const CONFIG_FORMS = [
 	["config"],
 	["settings"],
@@ -574,9 +771,14 @@ export function cliContractsBody(
 	control: boolean,
 	builtins: string,
 	at: CliPlace,
+	commands: string[],
 ): string {
-	for (const [what, v] of Object.entries(at))
+	const { web = WEB_COMMAND, ...paths } = at;
+	for (const [what, v] of Object.entries(paths))
 		need(/^\/[A-Za-z0-9._/-]+$/.test(v), what);
+	need(/^[A-Za-z0-9.-]+$/.test(web), "notification name");
+	for (const c of commands)
+		need(/^[a-z]+( [a-z]+)?( \([a-z]+(, [a-z]+)*\))?$/.test(c), "command");
 	need(SAFE.test(builtins) && !builtins.includes("'"), "baseline line");
 	return `set -e
 R="${at.app}/Contents/Resources"
@@ -585,13 +787,17 @@ Y="${at.app}/Contents/Resources/bin/yen"
 W="${at.dir}"
 DEFAULTS="${at.defaults}"
 test -x "$Y"
-${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
+${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${listingChecks(control, commands)}${usageChecks(control)}${webChecks(control, web)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
 }
 
 /** The guest step: the bundle in place, the checks against the installed app, and the marker. */
-export function cliContractsScript(control: boolean, builtins: string): string {
+export function cliContractsScript(
+	control: boolean,
+	builtins: string,
+	commands: string[],
+): string {
 	return `set -e
 ${IN_PLACE_UNLAUNCHED}
-${cliContractsBody(control, builtins, GUEST)}echo "marker=se-cli-contracts"
+${cliContractsBody(control, builtins, GUEST, commands)}echo "marker=se-cli-contracts"
 `;
 }

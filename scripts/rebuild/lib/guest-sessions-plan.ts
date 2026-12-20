@@ -569,6 +569,35 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		yes("pane-unknown.text"),
 		exit("pane-help", 0),
 	],
+	"help-and-usage": [
+		exit("help-yen", 0),
+		exit("help-help", 0),
+		exit("help-long", 0),
+		exit("help-short", 0),
+		exit("help-commands", 0),
+		yes("help.same"),
+		yes("help.listed"),
+	],
+	"usage-report": [
+		exit("usage", 0),
+		yes("usage.text"),
+		exit("usage-json", 0),
+		yes("usage-json.same"),
+		exit("usage-here", 0),
+		yes("usage-here.text"),
+		exit("usage-missing", 1),
+		yes("usage-missing.text"),
+		exit("usage-bad", 2),
+	],
+	"web-fail-closed": [
+		{ label: "web-down.count", expect: "5" },
+		exit("web-script", 1),
+		{ label: "web-bad.count", expect: "6" },
+		exit("web-help", 0),
+		yes("web-help.text"),
+		{ label: "web.posted", expect: "0" },
+		{ label: "web.sentinel", expect: "1" },
+	],
 };
 /**
  * The checks of the loopback script that each loopback fact reads, with the
@@ -931,8 +960,10 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// command's help; each config form gets an unknown word and the unknown
 	// word none; the reset answers `y` before `n`; `frobnicate` is suggested for `sess`; the
 	// baseline loses its last builtin; the report and the missing-directory
-	// check swap their directories; and `yen pane --help` replaces both usage
-	// errors.
+	// check swap their directories; `yen pane --help` replaces both usage
+	// errors; each help form gets `frobnicate`; the usage report the first
+	// three usage checks name does not exist; and the listener's sentinel is
+	// posted under the web command's own name.
 	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
 };
 

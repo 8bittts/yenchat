@@ -81,7 +81,11 @@ import {
 	watchScript,
 } from "./lib/guest-sessions";
 import { caseRows, checkCases, readCases } from "./lib/guest-sessions-check";
-import { baselineBuiltins, cliContractsScript } from "./lib/guest-sessions-cli";
+import {
+	baselineBuiltins,
+	cliContractsScript,
+	terminalCommands,
+} from "./lib/guest-sessions-cli";
 import { ECA_FILE, ecaFindings, ecaFor } from "./lib/guest-sessions-eca";
 import { ESS_FILE, essFindings, essFor } from "./lib/guest-sessions-ess";
 import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
@@ -478,7 +482,13 @@ class CaseRun implements Steps {
 		);
 		const kv = this.g(
 			"se-cli-contracts",
-			cliContractsScript(control, baselineBuiltins(baseline)),
+			cliContractsScript(
+				control,
+				baselineBuiltins(baseline),
+				terminalCommands(
+					readFileSync(join(REPO_ROOT, "_docs/12-commands.md"), "utf8"),
+				),
+			),
 			600,
 		);
 		this.seen.cli = cliOf(kv);

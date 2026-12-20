@@ -100,6 +100,12 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		eq("exit.left", "0"),
 	],
 	"resources-dir-only": [yes("res.synthetic"), yes("res.path-unused")],
+	"resources-missing": [
+		yes("res-missing.no-app"),
+		exit("res-missing", 1),
+		yes("res-missing.text"),
+		eq("res-missing.solutions", "3"),
+	],
 };
 export const PANE_LABELS = new Set(
 	Object.values(PANE_FACTS).flatMap((c) => c.map((x) => x.label)),
@@ -545,6 +551,23 @@ echo "marker=pc-collect"
 `;
 }
 
+/** The CLI entry script copied alone to a new folder, run with no YEN_LIB and a home with no Applications folder; this clone never installs a YEN.app, which the step checks. The control copies the bundle's lib beside it. */
+export function resourcesScript(control: boolean): string {
+	return `set -e
+A="${PC_APP}/Contents/Resources"
+T="${P}/res-alone"
+mkdir -p "$T/bin" "$T/home"
+cp "$A/bin/yen" "$T/bin/yen"
+${control ? 'cp -R "$A/lib" "$T/lib"\n' : ""}if test ! -e /Applications/YEN.app && test ! -e "$T/home/Applications/YEN.app"; then echo "p_res-missing.no-app=yes"; else echo "p_res-missing.no-app=no"; fi
+rc=0
+env -i HOME="$T/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin perl -e 'alarm 30; exec @ARGV or exit 127' "$T/bin/yen" version > "$T/out" 2>&1 || rc=$?
+echo "p_res-missing.exit=$rc"
+if grep -qxF "Error: Cannot locate YEN resources" "$T/out"; then echo "p_res-missing.text=yes"; else echo "p_res-missing.text=no"; fi
+echo "p_res-missing.solutions=$(grep -cE '^  [123]\\. ' "$T/out" || true)"
+echo "marker=pc-resources"
+`;
+}
+
 export interface PaneStep {
 	name: string;
 	script: string;
@@ -556,6 +579,7 @@ export function paneSteps(appSha: string, control: boolean): PaneStep[] {
 	return [
 		{ name: "pc-tools", script: toolsScript(control), seconds: 120 },
 		{ name: "pc-app", script: appScript(appSha), seconds: 300 },
+		{ name: "pc-resources", script: resourcesScript(control), seconds: 60 },
 		...LAUNCHES.flatMap((l, i) => [
 			{
 				name: `pc-launch-${i + 1}`,

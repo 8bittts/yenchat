@@ -6,9 +6,10 @@
 // guest steps are `lib/guest-pane-contracts.ts`; the record goes to
 // `rebuild/guest/pane-contracts/<run>.json`. Without `--run`, the generator
 // writes the ECA rows its table names (`PANE_JUDGES`): the 9 rows that need a
-// pane of a running app, and version and pane-hook. A row passes only when its
-// fact holds in `pc-candidate` and both records stand; a failing fact keeps
-// the row pending, because a fail goes to the lead before it reaches a row.
+// pane of a running app, version, pane-hook and resources-missing. A row
+// passes only when its fact holds in `pc-candidate` and both records stand; a
+// failing fact keeps the row pending, because a fail goes to the lead before
+// it reaches a row.
 //
 // Usage:
 //   bun scripts/rebuild/104-guest-pane-contracts.ts --run <pc-run> --ssh <target>
