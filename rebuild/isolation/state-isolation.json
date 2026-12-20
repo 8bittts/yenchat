@@ -607,8 +607,8 @@
 	"counts": {
 		"by_evidence": {
 			"executed": 7,
-			"source-inspected": 106,
-			"unverified": 6
+			"source-inspected": 110,
+			"unverified": 2
 		},
 		"by_row_kind": {
 			"class": 4,
@@ -619,14 +619,14 @@
 			"second_user": {
 				"host": 106,
 				"not-isolated": 2,
-				"override": 1,
-				"unverified": 3
+				"override": 2,
+				"unverified": 2
 			},
 			"shared_mac": {
 				"host": 0,
-				"not-isolated": 12,
-				"override": 97,
-				"unverified": 3
+				"not-isolated": 14,
+				"override": 98,
+				"unverified": 0
 			},
 			"vm": {
 				"host": 110,
@@ -697,6 +697,9 @@
 			},
 			"config-key": {
 				"auto-update": "off"
+			},
+			"fixture": {
+				"config-file": "only paths inside the fixture home"
 			}
 		},
 		"shared_mac": {
@@ -1236,7 +1239,7 @@
 			"ISO-class.update-feed"
 		]
 	},
-	"set_digest": "783cb13902622373a3a20a13044b842f2aa8fd512ef7e87e4bbd401b781239ed",
+	"set_digest": "b87aa95f6715b7c0878088f243351a4ab2b00fa3762ffecf262615ce553e8d8b",
 	"shared_mac_unredirected": [
 		{
 			"id": "ISO-external.file-browser",
@@ -1270,18 +1273,13 @@
 		},
 		{
 			"id": "ISO-pref.CustomYENIcon",
-			"mode": "unverified",
-			"reason": "Whether the Dock loads the verify copy's plug-in, and so writes the operator's release domain, is not observed; the before-and-after hash of that domain would detect it."
-		},
-		{
-			"id": "ISO-pref.CustomYENIcon2",
-			"mode": "unverified",
-			"reason": "Whether the Dock loads the verify copy's plug-in, and so writes the operator's release domain, is not observed; the before-and-after hash of that domain would detect it."
+			"mode": "not-isolated",
+			"reason": "In a guest with each app's verify copy running, and again kept in the Dock, the Dock's tile extension loaded the copy's plug-in, CustomYENIcon went from present to absent, and the write guard failed on the release plist; the only observed write is the removal of the legacy key CustomYENIcon, which the release app's own plug-in removes at every read."
 		},
 		{
 			"id": "ISO-prefs.domain",
-			"mode": "unverified",
-			"reason": "Whether the Dock loads the verify copy's plug-in, and so writes the operator's release domain, is not observed; the before-and-after hash of that domain would detect it."
+			"mode": "not-isolated",
+			"reason": "In a guest with each app's verify copy running, and again kept in the Dock, the Dock's tile extension loaded the copy's plug-in, CustomYENIcon went from present to absent, and the write guard failed on the release plist; the only observed write is the removal of the legacy key CustomYENIcon, which the release app's own plug-in removes at every read."
 		},
 		{
 			"id": "ISO-prefs.system-dock-trackpad",
@@ -1321,11 +1319,6 @@
 	],
 	"unsafe": {
 		"second_user": [
-			{
-				"class": "configuration",
-				"id": "ISO-config.includes",
-				"mode": "unverified"
-			},
 			{
 				"class": "app-lookups",
 				"id": "ISO-home.install-location",
@@ -1376,17 +1369,12 @@
 			{
 				"class": "preferences",
 				"id": "ISO-pref.CustomYENIcon",
-				"mode": "unverified"
-			},
-			{
-				"class": "preferences",
-				"id": "ISO-pref.CustomYENIcon2",
-				"mode": "unverified"
+				"mode": "not-isolated"
 			},
 			{
 				"class": "preferences",
 				"id": "ISO-prefs.domain",
-				"mode": "unverified"
+				"mode": "not-isolated"
 			},
 			{
 				"class": "system-settings",
@@ -1436,7 +1424,6 @@
 		"second_user": [
 			"app-lookups",
 			"clipboard",
-			"configuration",
 			"privacy-grants",
 			"ssh-configuration"
 		],
