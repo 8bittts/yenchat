@@ -412,11 +412,14 @@ describe("yen web reads the app's answer without python3", () => {
 		);
 	const answer = (reply: string, args = ["web", "reload"]) => {
 		const r = app.run(args, { env: { YEN_TEST_REPLY: reply } });
-		// The CLI leaves the answer file behind when it exits non-zero.
-		const left = userInfo()?.response_path;
-		if (left) rmSync(left, { force: true });
+		// A run that leaves its answer file is recorded, and the file removed,
+		// so a failing run does not litter /tmp.
+		const answerFile = userInfo()?.response_path;
+		leftBehind = answerFile ? existsSync(answerFile) : false;
+		if (answerFile) rmSync(answerFile, { force: true });
 		return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 	};
+	let leftBehind = false;
 	const userInfo = () =>
 		existsSync(posted)
 			? (JSON.parse(readFileSync(posted, "utf8")) as Record<string, string>)
@@ -501,6 +504,28 @@ describe("yen web reads the app's answer without python3", () => {
 		expect(r.stderr).toStartWith("yen web: could not read app response: ");
 		expect(r.stderr).not.toContain("xcode-select");
 		noPython();
+	});
+
+	test("every answer the CLI reads leaves no answer file in /tmp", () => {
+		const cases: [string, string, number][] = [
+			["accepted", '{"accepted":true,"message":"ok"}', 0],
+			["rejected", '{"accepted":false,"message":"no"}', 2],
+			["rejected without a message", '{"accepted":false}', 2],
+			["malformed", "not json", 3],
+		];
+		for (const [label, reply, status] of cases) {
+			expect([label, answer(reply).status, leftBehind]).toEqual([
+				label,
+				status,
+				false,
+			]);
+		}
+		osascript('chmod 000 "$YEN_WEB_RESPONSE_PATH"');
+		expect(["unreadable", answer("{}").status, leftBehind]).toEqual([
+			"unreadable",
+			3,
+			false,
+		]);
 	});
 
 	test("an answer that never arrives is reported as not acknowledged", () => {
