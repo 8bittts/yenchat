@@ -190,14 +190,37 @@
 						"ls_minimum_system_version": "27.0",
 						"minos": "27.0",
 						"only_host": [
-							"_$s10AppIntents0A6EntityP20authenticationPolicyAA020IntentAuthenticationE0OvgZTq",
-							"_$s10AppIntents0A6EntityPAAE20authenticationPolicyAA020IntentAuthenticationE0OvgZ",
-							"_$s8PhotosUI30PHPickerViewControllerDelegateP29pickerDidPerformPrimaryActionyySo0cdE0CFTq",
-							"_$s8PhotosUI30PHPickerViewControllerDelegateP31pickerDidPerformSecondaryActionyySo0cdE0CFTq",
-							"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE29pickerDidPerformPrimaryActionyySo0cdE0CF",
-							"_$s8PhotosUI30PHPickerViewControllerDelegatePAAE31pickerDidPerformSecondaryActionyySo0cdE0CF"
-						],
-						"weak": true
+							{
+								"library": "AppIntents",
+								"name": "_$s10AppIntents0A6EntityP20authenticationPolicyAA020IntentAuthenticationE0OvgZTq",
+								"weak": true
+							},
+							{
+								"library": "AppIntents",
+								"name": "_$s10AppIntents0A6EntityPAAE20authenticationPolicyAA020IntentAuthenticationE0OvgZ",
+								"weak": true
+							},
+							{
+								"library": "PhotosUI",
+								"name": "_$s8PhotosUI30PHPickerViewControllerDelegateP29pickerDidPerformPrimaryActionyySo0cdE0CFTq",
+								"weak": true
+							},
+							{
+								"library": "PhotosUI",
+								"name": "_$s8PhotosUI30PHPickerViewControllerDelegateP31pickerDidPerformSecondaryActionyySo0cdE0CFTq",
+								"weak": true
+							},
+							{
+								"library": "PhotosUI",
+								"name": "_$s8PhotosUI30PHPickerViewControllerDelegatePAAE29pickerDidPerformPrimaryActionyySo0cdE0CF",
+								"weak": true
+							},
+							{
+								"library": "PhotosUI",
+								"name": "_$s8PhotosUI30PHPickerViewControllerDelegatePAAE31pickerDidPerformSecondaryActionyySo0cdE0CF",
+								"weak": true
+							}
+						]
 					}
 				},
 				"json": {

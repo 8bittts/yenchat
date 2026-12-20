@@ -11120,38 +11120,56 @@
 		"host": {
 			"Contents/MacOS/yen": {
 				"minos": "27.0",
-				"weak_imports": [
-					"sha256:006c75ea02d4194e8b7ed603985a73891530f4bd4eb7357944b84c74293f7ef6",
-					"sha256:03ef5d333c2404955284ef3124283fd3d619bbb23c576c435c503f56082bdb77",
-					"sha256:0b9cb7ed04201cb125ebbb90739ccd1041939844acd3b7a7394c552961ffd106",
-					"sha256:0f0043a7492ec91cd42b855a77e8fbd179d848aa4897a07889c98ed9c3d16629",
-					"sha256:1ba1e418570c14cafb0038b898209689a7c946d7338287e98be1f3a7db6e9b91",
-					"sha256:1fa4ab26f398967f24f43dbd2cba627b5d473946293a838d6afb6d99d80a8d91",
-					"sha256:2403e8188e8bcbabf7cc66176e395904324731b00126681325afa9008ef25aac",
-					"sha256:27578ca59b44626d401fe695505324e24373ea42a4034563db74a59c5f41a85b",
-					"sha256:339d2fa7c3451282a2df7f76fc752343f74ac0e80ba85ff3956af45d1f737a3b",
-					"sha256:38f73e86a4ef42fd4e8204e35221ecc3b093b3003b00752855eda1c255227b7a",
-					"sha256:40459a27252c6115d7fb0f623040981fc7a5effa15b4ebe093aeeb6b9e4c85f9",
-					"sha256:42092344a448933787e990d3877a61c15c8e487dd47ef6289800afaabc2ca15b",
-					"sha256:62aaeae89845ed0dd608b265debacb5ff1d101c74307c27997a341edf147de5b",
-					"sha256:6486e2fd1948b37ac533b7d24b4cc63930712a5936d6e91431d9b9076f19651b",
-					"sha256:65aa06be6f87c165917d5dddcc2d11574b8170f550fff4668183ffacf8e044cd",
-					"sha256:6daaa3b356ae56170cdccd922cb1eb81004bcadbf696788f76b411cb6ec655d4",
-					"sha256:88e163b72fe83c92728468fd0e304859769bdc70e1866dd27c912a38113983e9",
-					"sha256:8f2028a3e054f4681e8537c27525af3c6f8984d7943ae272ae7fd15a8529d0c6",
-					"sha256:945a20043bf2be38375c6030e80d9021ad45332092f5e0b60d58188e18f75491",
-					"sha256:98a1c00b3dd1701e13df8a935519d12cdf9e5b196e85365a7549c5eb45112bb3",
-					"sha256:9a2885340585a18c3581cbaecf3be012728d2592d41b3b7cc65298d909befa40",
-					"sha256:9dc55bb90928f0e0e6d0e25cb3ff56767e652859c5373f340c09186789c4f1b6",
-					"sha256:a01037f70f10a62b665c02569ab8cf58f7946dae68b6379f2d260b56f27bfbd9",
-					"sha256:ae03dcb3cc79b4d8600be9ec318f8249d1dd10e55ccc6604b9e694785db4e0e8",
-					"sha256:ae0c1c982711b97a9c212a7ecb357a71a4cb81973350ed048f34a1f5704ee5f0",
-					"sha256:ae4365affb875fb586935cb3b655b491adb6ff21f1c4f4f7d2c9aa3586fd03a6",
-					"sha256:b1281c7a2b3f9bd38297dbc27eb4909da543851ff1e8bba87140f8056e88c1ca",
-					"sha256:b708b4188b4146922e93c96b88d285271382156b5a3a9daa8f77d5d98ab53f18",
-					"sha256:d21b8f1647f2fb6c40109143dd48bc28c46b906a029dc54f740192c494e4782d",
-					"sha256:e656ae4c6c0ba7fe5094364b530aaf3a0bc53bdc26983dd4b1dbfd581e3ed7dc"
-				]
+				"new_imports": {
+					"sha256:322578e4bdd1ecf33dbc5f2b1489be760edc29d72c181394cfb1fda5584fa7f9": {
+						"library": "Foundation",
+						"weak": false
+					},
+					"sha256:55e959898c8bcae9bbeba8d9efcbd9c54db497debf6ad66e03148949bbbc1e43": {
+						"library": "Foundation",
+						"weak": false
+					},
+					"sha256:65aa06be6f87c165917d5dddcc2d11574b8170f550fff4668183ffacf8e044cd": {
+						"library": "PhotosUI",
+						"weak": true
+					},
+					"sha256:7d18fc90006d7b893cbdfb8f7d8b11e9bba6491468057343e2ddf3955ded8b9c": {
+						"library": "libswiftUniformTypeIdentifiers",
+						"weak": false
+					},
+					"sha256:8f2028a3e054f4681e8537c27525af3c6f8984d7943ae272ae7fd15a8529d0c6": {
+						"library": "PhotosUI",
+						"weak": true
+					},
+					"sha256:902b785140c236c63d02442ce9ac397b403298fcba29c8c9deaef17ceeac801d": {
+						"library": "libswiftUniformTypeIdentifiers",
+						"weak": false
+					},
+					"sha256:97677140e65f0790e832403693d13319f9e58851a26b4d29cc05a12591d5c79a": {
+						"library": "Foundation",
+						"weak": false
+					},
+					"sha256:9a2885340585a18c3581cbaecf3be012728d2592d41b3b7cc65298d909befa40": {
+						"library": "AppIntents",
+						"weak": true
+					},
+					"sha256:ae03dcb3cc79b4d8600be9ec318f8249d1dd10e55ccc6604b9e694785db4e0e8": {
+						"library": "PhotosUI",
+						"weak": true
+					},
+					"sha256:ae0c1c982711b97a9c212a7ecb357a71a4cb81973350ed048f34a1f5704ee5f0": {
+						"library": "AppIntents",
+						"weak": true
+					},
+					"sha256:ae4365affb875fb586935cb3b655b491adb6ff21f1c4f4f7d2c9aa3586fd03a6": {
+						"library": "PhotosUI",
+						"weak": true
+					},
+					"sha256:bf10f560f751fc7644da9c2698064c0f8837af35d997299596c464dfecf4970d": {
+						"library": "libswiftDispatch",
+						"weak": false
+					}
+				}
 			},
 			"Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources/Assets.car": {
 				"catalog_body_sha256": "816970d6e0d3ec5756a7cd7b5fdeed8c7a03fb35d1afb1a0ccd13ee2ff3d56b3",
@@ -11199,7 +11217,7 @@
 			},
 			"Contents/Resources/bin/zmx": {
 				"minos": "15.0",
-				"weak_imports": []
+				"new_imports": {}
 			}
 		},
 		"reference": {
