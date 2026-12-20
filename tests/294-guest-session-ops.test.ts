@@ -570,9 +570,13 @@ describe("runs awaiting their first record", () => {
 		text: canonicalJson(good(name)),
 	}));
 
-	test("are the operations runs", () => {
-		expect([...AWAITING].sort()).toEqual(
-			["se-ops-candidate", "se-ops-control", "se-ops-release"].sort(),
+	test("include the operations runs", () => {
+		expect(AWAITING).toEqual(
+			expect.arrayContaining([
+				"se-ops-candidate",
+				"se-ops-control",
+				"se-ops-release",
+			]),
 		);
 	});
 

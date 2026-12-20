@@ -2025,6 +2025,11 @@ Each family has a run of 1.313, a run of the candidate and a control, and every 
 - `interrupt`: the app is killed after the first and before the last of seven sessions is back; the session of the interrupted launch's own window is the eighth.
 - `limit`: eleven sessions in two windows with splits, with a sweep each 10 s and a grace of 40 s.
 
+`se-upgrade-killone` is the `relaunch` plan of `se-upgrade` with one relaunch, to the candidate by a quit, and the daemon of pane `a` ended while no app runs (`killed` in the plan).
+The restore gives that pane a new session under the same UUID, so the run asks the old shell nothing after the relaunch and finds the pane's fresh shell in its folder instead.
+The killed session's daemon, shell, trap and counter facts must fail, and its row names the cause `killed-before-relaunch`; a survival fact of it that holds is a finding, because the check then cannot tell it from the session the restore built.
+Its `fresh-shell` fact needs a new shell in `work/a` under the pane's UUID with a daemon and a socket, and every fact of the other three panes and the layout must hold.
+
 Each pane shell keeps the nonce, counter and `SIGUSR1` answer of the survival runs, and `SIGUSR2` asks it to run one command of a fixed list inside it.
 Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
 The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.

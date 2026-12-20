@@ -58,6 +58,12 @@ export interface SessionPlan {
 	repairs: string[];
 	/** The reaper keys set before the third launch, not at the start. */
 	lateReaper?: { interval: number; grace: number };
+	/**
+	 * The session whose daemon the harness ends before the relaunch in a run
+	 * that is not a control: its survival facts must fail, and its pane is
+	 * judged by the fresh shell the restore gives it.
+	 */
+	killed?: string;
 }
 
 const NEW_WINDOW = "macos-dock-drop-behavior = new-window";
@@ -102,6 +108,22 @@ const relaunch = (
 	faults: control ? [{ label: "a", fault: "stale-socket" }] : [],
 	repairs: [],
 });
+
+/**
+ * An upgrade by a quit with the daemon of `a` ended while no app runs. The
+ * candidate restores the pane and starts a new session under the same name
+ * (01-architecture: "A restored pane whose session died gets a fresh shell in
+ * its saved directory"), so only the recorded PIDs, the nonce and the counter
+ * tell the killed session from the one the restore built.
+ */
+const killone = (): SessionPlan => ({
+	...relaunch("release", ["candidate"]),
+	faults: [{ label: "a", fault: "stale-socket" }],
+	killed: "a",
+});
+
+/** Why a survival fact of the killed session fails, in its row. */
+export const KILLED_CAUSE = "killed-before-relaunch";
 
 /** The sessions whose daemon a fault leaves alive, with whether the contract reattaches them. */
 export const FAULT_SESSIONS: Record<string, { reattached: boolean }> = {
@@ -259,6 +281,7 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-relaunch-candidate": relaunch("candidate", ["candidate"]),
 	"se-upgrade": relaunch("release", ["candidate", "release"]),
 	"se-relaunch-control": relaunch("release", ["release"], true),
+	"se-upgrade-killone": killone(),
 	"se-faults-release": faults("release", "release"),
 	"se-faults-candidate": faults("candidate", "candidate"),
 	"se-faults-upgrade": faults("release", "candidate"),
@@ -281,6 +304,7 @@ export const AWAITING: string[] = [
 	"se-ops-release",
 	"se-ops-candidate",
 	"se-ops-control",
+	"se-upgrade-killone",
 ];
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */

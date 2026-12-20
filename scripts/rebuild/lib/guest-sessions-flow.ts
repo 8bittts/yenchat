@@ -112,9 +112,17 @@ const contractsFlow: Flow = (run, plan) => {
 	run.ephemeral("gone");
 };
 
-/** Ask every pane for its folder, its full-screen program's replies and the text its daemon holds. */
+/**
+ * Ask every pane for its folder, its full-screen program's replies and the
+ * text its daemon holds. After a relaunch the killed session's shell is gone,
+ * so its pane is found as the fresh shell in its folder instead.
+ */
 const askAll = (run: Steps, plan: SessionPlan, stage: string) => {
 	for (const p of plan.panes) {
+		if (stage !== "t0" && p.label === plan.killed) {
+			run.find(stage, p.label, p.label);
+			continue;
+		}
 		run.info(stage, p.label);
 		run.history(stage, p.label);
 		// The control asked `c` while no app ran; that answer stands.

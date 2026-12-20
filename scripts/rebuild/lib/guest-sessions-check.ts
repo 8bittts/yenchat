@@ -32,6 +32,7 @@ import {
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
+	KILLED_CAUSE,
 	LAUNCH_SETTLE_SECONDS,
 	PAIRS,
 	type Pane,
@@ -42,6 +43,7 @@ import {
 	SESSIONS_KIND,
 	SESSIONS_ROWS,
 	type SessionPlan,
+	SURVIVE,
 } from "./guest-sessions-plan";
 import type { AppKind, EndMethod } from "./guest-survival";
 import {
@@ -528,7 +530,13 @@ function appFailures(r: SessionCaseRecord, want: Replay): Failure[] {
 	return [...looks, ...watches];
 }
 
-/** Everything of one record that fails and needs a cause. A control's facts fail on purpose. */
+/** A survival fact of the session the plan kills before the relaunch, which fails on purpose. */
+const isKilled = (plan: SessionPlan, f: FactResult): boolean =>
+	plan.killed !== undefined &&
+	f.session === plan.killed &&
+	(SURVIVE as readonly string[]).includes(f.fact);
+
+/** Everything of one record that fails and needs a cause. A control's facts, and the killed session's survival facts, fail on purpose. */
 function failuresOf(
 	r: SessionCaseRecord,
 	plan: SessionPlan,
@@ -539,10 +547,18 @@ function failuresOf(
 		...appFailures(r, want),
 		...commandFailures(r, plan, want),
 		...(plan.control ? [] : facts)
-			.filter((f) => !f.holds)
+			.filter((f) => !f.holds && !isKilled(plan, f))
 			.map((f) => ({ name: factName(f), observed: f.observed })),
 	];
 }
+
+/** A survival fact of the killed session that holds: the check could not tell it from the session the restore built. */
+const killedFindings = (plan: SessionPlan, facts: FactResult[]): string[] =>
+	facts
+		.filter((f) => f.holds && isKilled(plan, f))
+		.map(
+			(f) => `the killed session ${f.session} holds ${f.fact}: ${f.observed}`,
+		);
 
 const controlFindings = (plan: SessionPlan, facts: FactResult[]): string[] =>
 	(plan.control ? CONTROL_FAILS[plan.family] : [])
@@ -630,6 +646,7 @@ function recordFindings(
 		...eventFindings(r, plan),
 		...(claim === said ? [] : ["the facts are not those of the observations"]),
 		...controlFindings(plan, facts),
+		...killedFindings(plan, facts),
 		...failuresOf(r, plan, want, facts)
 			.filter((f) => causes.failing(r.id, f) === null)
 			.map((f) => `${f.name} fails with no cause: ${f.observed}`),
@@ -834,6 +851,21 @@ export function caseFindings(
 	return out;
 }
 
+/** The cause a fact's row names: none for a fact that holds or a control's, the planned kill, or the cause table's entry. */
+function rowCause(
+	run: string,
+	plan: SessionPlan,
+	fact: FactResult,
+	causes: CauseTable,
+): string {
+	if (fact.holds || plan.control) return "none";
+	if (isKilled(plan, fact)) return KILLED_CAUSE;
+	return (
+		causes.failing(run, { name: factName(fact), observed: fact.observed }) ??
+		"none"
+	);
+}
+
 function recordRows(f: CaseFile, causes: CauseTable): Row[] {
 	const r = parse(f);
 	const plan = SESSION_RUNS[r.id];
@@ -843,13 +875,7 @@ function recordRows(f: CaseFile, causes: CauseTable): Row[] {
 		owner: OWNER,
 		evidence: "executed",
 		apps: [plan.start, ...plan.relaunches.map((x) => x.to)].join(" "),
-		cause:
-			fact.holds || plan.control
-				? "none"
-				: (causes.failing(r.id, {
-						name: factName(fact),
-						observed: fact.observed,
-					}) ?? "none"),
+		cause: rowCause(r.id, plan, fact, causes),
 		control: plan.control ? "yes" : "no",
 		fact: fact.fact,
 		observed: fact.observed,

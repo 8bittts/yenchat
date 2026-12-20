@@ -76,7 +76,8 @@ describe("the upgrade with one daemon killed", () => {
 	test("fails the killed session's survival facts and holds every other fact", () => {
 		const facts = judge(good(), planOf(RUN));
 		const killed = facts.filter(
-			(f) => f.session === "a" && (SURVIVE as readonly string[]).includes(f.fact),
+			(f) =>
+				f.session === "a" && (SURVIVE as readonly string[]).includes(f.fact),
 		);
 		expect(killed.map((f) => f.fact).sort()).toEqual([...SURVIVE].sort());
 		expect(killed.every((f) => !f.holds)).toBe(true);
@@ -172,9 +173,9 @@ describe("the check of the killed run", () => {
 				t.daemon = { ...g.daemon };
 			}),
 		);
-		expect(out.filter((f) => f.startsWith("the killed session a holds"))).toEqual([
-			expect.stringMatching(/^the killed session a holds daemon: /),
-		]);
+		expect(
+			out.filter((f) => f.startsWith("the killed session a holds")),
+		).toEqual([expect.stringMatching(/^the killed session a holds daemon: /)]);
 	});
 
 	test("needs a cause for a failing fact of another session", () => {
@@ -215,7 +216,8 @@ describe("the check of the killed run", () => {
 			.map((l) => JSON.parse(l) as Record<string, string>)
 			.filter((r) => r.run === RUN);
 		const killed = rows.filter(
-			(r) => r.session === "a" && (SURVIVE as readonly string[]).includes(r.fact),
+			(r) =>
+				r.session === "a" && (SURVIVE as readonly string[]).includes(r.fact),
 		);
 		expect(killed.length).toBe(SURVIVE.length);
 		for (const r of killed)

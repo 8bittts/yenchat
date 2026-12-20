@@ -1923,10 +1923,11 @@
 			"name": "session-survival"
 		},
 		{
-			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt and limit runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
+			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit and operations runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
 			"enums": {
 				"cause": [
 					"inherited-marker",
+					"killed-before-relaunch",
 					"none"
 				],
 				"control": [
@@ -1936,16 +1937,23 @@
 				"fact": [
 					"adopted",
 					"client",
+					"close-ends",
 					"counter",
 					"daemon",
 					"environment",
 					"ephemeral-command",
+					"fresh-shell",
 					"intentional-end",
 					"interrupted",
 					"layout",
 					"login-shell",
+					"long-path-ephemeral",
+					"new-tab-ephemeral",
 					"own-session",
+					"owner-rewritten",
 					"pane-id",
+					"quit-ends",
+					"reaper-off",
 					"reattached",
 					"records",
 					"records-removed",
@@ -1956,6 +1964,7 @@
 					"stale-cleared",
 					"timed-end",
 					"trap",
+					"undo-keeps",
 					"waits",
 					"working-directory",
 					"wrapped-rows",
@@ -1966,13 +1975,16 @@
 					"holds"
 				],
 				"stage": [
+					"closed",
 					"ended",
 					"g2",
 					"gone",
 					"open",
 					"swept",
 					"t1",
-					"t2"
+					"t2",
+					"t3",
+					"t4"
 				]
 			},
 			"fields": [

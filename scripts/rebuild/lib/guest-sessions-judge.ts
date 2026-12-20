@@ -531,12 +531,49 @@ function relaunchSessionFacts(
 	];
 }
 
+/**
+ * The killed session's survival facts, which must fail, and the fresh shell
+ * the restore gives its pane: a new shell in the saved folder, under the
+ * pane's own UUID with a daemon and a socket (01-architecture: "A restored
+ * pane whose session died gets a fresh shell in its saved directory").
+ */
+function killedSessionFacts(
+	r: SessionCaseRecord,
+	label: string,
+	k: number,
+): FactResult[] {
+	const stage = `t${k}`;
+	const pane = paneOf(r, label);
+	const f = r.found?.[`${stage}.${label}`] ?? NO_SHELL;
+	return [
+		...survives(r, label, [`t${k - 1}`, `g${k}`, stage]),
+		facts(label, stage)(
+			"fresh-shell",
+			f.found &&
+				f.pid !== null &&
+				f.pid !== pane.pid &&
+				f.folder === `work/${label}` &&
+				f.session !== null &&
+				f.session === pane.session &&
+				f.under_zmx &&
+				f.socket === "socket",
+			f.found
+				? `${f.pid === pane.pid ? "the old shell" : "a new shell"}: ${foundText(f)}`
+				: "not found",
+		),
+	];
+}
+
 const judgeRelaunch: Judge = (r, plan) =>
 	plan.relaunches.flatMap((_, i) => {
 		const k = i + 1;
 		const [was, now] = [r.layouts?.t0, r.layouts?.[`t${k}`]];
 		return [
-			...plan.panes.flatMap((p) => relaunchSessionFacts(r, p.label, k)),
+			...plan.panes.flatMap((p) =>
+				p.label === plan.killed
+					? killedSessionFacts(r, p.label, k)
+					: relaunchSessionFacts(r, p.label, k),
+			),
 			{
 				session: "run",
 				stage: `t${k}`,
