@@ -209,3 +209,24 @@ export function markersWith(
 			.map(([k, v]) => [k.slice(prefix.length), v]),
 	);
 }
+
+/** The home media folders the collection times. */
+export const HOME_MEDIA_DIRS = ["Movies", "Movies/TV", "Music", "Pictures"];
+
+/** `home-media.txt`: each media folder's birth and each launch's start, in seconds from the first launch. */
+export function homeMediaOf(text: string): {
+	dirs: Record<string, number | null>;
+	launches: Record<string, number>;
+} {
+	const dirs: Record<string, number | null> = {};
+	const launches: Record<string, number> = {};
+	for (const line of text.split("\n").filter(Boolean)) {
+		const m = /^(dir|launch) (\S+) (-?\d+|absent)$/.exec(line);
+		if (!m || (m[1] === "launch" && m[3] === "absent"))
+			throw new Error(`home media line ${line}`);
+		const value = m[3] === "absent" ? null : Number(m[3]);
+		if (m[1] === "dir") dirs[m[2] as string] = value;
+		else launches[m[2] as string] = value as number;
+	}
+	return { dirs, launches };
+}

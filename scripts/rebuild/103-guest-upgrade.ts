@@ -114,6 +114,7 @@ import {
 	childNames,
 	configKeysOf,
 	domainChanges,
+	homeMediaOf,
 	homeTree,
 	keptEntries,
 	markersWith,
@@ -689,6 +690,9 @@ function buildRecord(
 		dock: raw.run.kv["up-dock-read"]
 			? markersWith(raw.run.kv["up-dock-read"])
 			: null,
+		home_media: homeMediaOf(
+			readFileSync(join(raw.collected, "up", "home-media.txt"), "utf8"),
+		),
 		crash: Object.fromEntries(raw.labels.map((l) => [l, crashOf(entries, l)])),
 		pins: { release: pins.release, candidate: pins.candidate },
 		...meta,

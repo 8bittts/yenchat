@@ -13,6 +13,7 @@
 
 import { RUN_DIR } from "./guest-run";
 import { SV_DIR } from "./guest-survival";
+import { HOME_MEDIA_DIRS } from "./guest-upgrade-facts";
 
 export const UP_DIR = `${RUN_DIR}/up`;
 /** The project folder the kept shell changes into: outside the home, so 1.313's home-rooted detect never covers it. */
@@ -365,6 +366,16 @@ export function collectUpgradeScript(labels: string[]): string {
 	const pairs = labels.slice(1).map((l, i) => [labels[i], l]);
 	return `set -e
 ${pairs.map(([a, b]) => `osascript -l JavaScript "${R}/prefs-diff.js" "${R}/prefs-${a}" "${R}/prefs-${b}" > "${UP_DIR}/prefs-diff-${a}-${b}.txt" 2> /dev/null || echo '{"error":true}' > "${UP_DIR}/prefs-diff-${a}-${b}.txt"`).join("\n")}
+t0=$(cat "${SV_DIR}/t0.txt" 2> /dev/null || echo 0)
+{
+  for d in ${HOME_MEDIA_DIRS.join(" ")}; do
+    if [ -e "$HOME/$d" ]; then echo "dir $d $(( $(stat -f %B "$HOME/$d") - t0 ))"; else echo "dir $d absent"; fi
+  done
+  for f in "${SV_DIR}"/open-stderr-*.txt; do
+    [ -e "$f" ] || continue
+    n=$(basename "$f" .txt); echo "launch \${n#open-stderr-} $(( $(stat -f %B "$f") - t0 ))"
+  done
+} > "${UP_DIR}/home-media.txt"
 log show --style syslog --info --start "$(date -r "$(cat "${SV_DIR}/t0.txt")" "+%Y-%m-%d %H:%M:%S")" --predicate 'process == "yen" OR subsystem BEGINSWITH "com.yenchat"' > "${UP_DIR}/app-log.txt" 2> /dev/null || true
 tar -czf - -C "${R}" up sv out
 `;
