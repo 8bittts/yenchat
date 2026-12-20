@@ -479,6 +479,21 @@ describe("yen web reads the app's answer without python3", () => {
 		noPython();
 	});
 
+	test("a message that starts with -n or holds a backslash prints as written", () => {
+		const message = "-n stays \\c and \\n stay";
+		expect(answer(JSON.stringify({ accepted: false, message }))).toEqual({
+			status: 2,
+			stdout: "",
+			stderr: `yen web: ${message}\n`,
+		});
+		expect(answer(JSON.stringify({ accepted: true, message }))).toEqual({
+			status: 0,
+			stdout: `${message}\n`,
+			stderr: "",
+		});
+		noPython();
+	});
+
 	test("a rejected answer without a message, or with no accepted field, says it was rejected", () => {
 		for (const reply of ['{"accepted":false}', '{"message":"   "}', "{}"]) {
 			expect([reply, answer(reply)]).toEqual([
