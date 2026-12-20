@@ -598,6 +598,35 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		{ label: "web.posted", expect: "0" },
 		{ label: "web.sentinel", expect: "1" },
 	],
+	"privacy-ssh-options": [
+		exit("ssh-list", 0),
+		yes("ssh-list.options"),
+		{ label: "ssh-list.stdin", expect: "empty" },
+		exit("ssh-attach", 0),
+		yes("ssh-attach.options"),
+		yes("ssh-attach.stdin"),
+	],
+	"privacy-remote-password": [
+		exit("pw-list", 16),
+		{ label: "pw-list.prompted", expect: "no" },
+		{ label: "pw-list.read", expect: "none" },
+		exit("pw-attach", 16),
+		yes("pw-attach.prompted"),
+		yes("pw-attach.read"),
+		{ label: "pw.stored", expect: "no" },
+	],
+	"privacy-listing-digest": [
+		exit("digest", 2),
+		{ label: "digest.listed", expect: "MissingBuild" },
+		{ label: "digest.ran", expect: "no" },
+	],
+};
+
+/** The privacy facts of the CLI run and the EPV row each one judges (`lib/guest-sessions-epv.ts`); every other CLI fact judges its ECA row. */
+export const CLI_PRIVACY_ROWS: Record<string, string> = {
+	"privacy-ssh-options": "EPV-ssh-options-fixed",
+	"privacy-remote-password": "EPV-remote-no-password",
+	"privacy-listing-digest": "EPV-listing-helper-digest",
 };
 /**
  * The checks of the loopback script that each loopback fact reads, with the
@@ -962,8 +991,10 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// baseline loses its last builtin; the report and the missing-directory
 	// check swap their directories; `yen pane --help` replaces both usage
 	// errors; each help form gets `frobnicate`; the usage report the first
-	// three usage checks name does not exist; and the listener's sentinel is
-	// posted under the web command's own name.
+	// three usage checks name does not exist; the listener's sentinel is
+	// posted under the web command's own name; the ssh stand-in records the
+	// argv without ForwardAgent=no; the password-only peer accepts the key
+	// instead; and the named zmx copy keeps the bytes its name was taken from.
 	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
 };
 

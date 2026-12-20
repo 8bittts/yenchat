@@ -5,7 +5,8 @@
 // writer as the ESS rows (`99-guest-sessions.ts`) changes only these rows'
 // status, evidence, candidate evidence and notes; a failing fact keeps a row
 // pending, because a fail goes to the lead before it reaches a row file. The
-// rows the runtime captures own (`lib/runtime-capture-judges.ts`) are not here.
+// rows the runtime captures own (`lib/runtime-capture-judges.ts`) are not here,
+// and neither are the privacy facts, whose EPV rows `lib/guest-sessions-epv.ts` judges.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import {
 	judgedText,
 	type ScfRow,
 } from "./guest-sessions-ess";
-import { CLI_FACTS } from "./guest-sessions-plan";
+import { CLI_FACTS, CLI_PRIVACY_ROWS } from "./guest-sessions-plan";
 
 export const ECA_FILE = "rebuild/rows/entry-shell-cli.jsonl";
 
@@ -35,18 +36,20 @@ export const ECA_REMARKS: Record<string, string> = {
 };
 
 export const ECA_JUDGES: Record<string, EssJudge> = Object.fromEntries(
-	Object.keys(CLI_FACTS).map((fact) => {
-		const id = `ECA-${fact}`;
-		const remark = ECA_REMARKS[id];
-		const judge: EssJudge = {
-			by: [
-				{ run: RUN, facts: [fact] },
-				{ run: CONTROL, facts: [] },
-			],
-			...(remark ? { remark } : {}),
-		};
-		return [id, judge];
-	}),
+	Object.keys(CLI_FACTS)
+		.filter((fact) => !(fact in CLI_PRIVACY_ROWS))
+		.map((fact) => {
+			const id = `ECA-${fact}`;
+			const remark = ECA_REMARKS[id];
+			const judge: EssJudge = {
+				by: [
+					{ run: RUN, facts: [fact] },
+					{ run: CONTROL, facts: [] },
+				],
+				...(remark ? { remark } : {}),
+			};
+			return [id, judge];
+		}),
 );
 
 /** The ECA rows file with the table's rows judged from the SCF rows. */

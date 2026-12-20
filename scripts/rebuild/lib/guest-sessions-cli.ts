@@ -121,7 +121,7 @@ const SETUP = `H="$W/home"; S="$W/stub"; F="$W/fake"; V="$W/floor"; O="$W/out"; 
 mkdir "$W"
 mkdir -p "$H" "$S" "$F" "$V" "$O" "$C/bin"
 P="$S:$F:/usr/bin:/bin:/usr/sbin:/sbin"
-PP=""; SID=""; CL=""; XT=""; FB=""; TD=""; UR=""
+PP=""; SID=""; CL=""; XT=""; FB=""; TD=""; UR=""; SB=""
 ${heredoc(
 	'"$S/yen"',
 	`#!/bin/sh
@@ -135,7 +135,7 @@ chmod 755 "$S/yen" "$F"/*
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
-  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
+  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} \${SB:+YEN_SSH_BIN=$SB} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
   perl -pi -e 's/\\e\\[[0-9;]*m//g' "$O/$_n.out"
   echo "$rc" > "$O/$_n.rc"
 }
@@ -667,6 +667,106 @@ echo "c_web.sentinel=$(grep -cxF -- "$WN.probe" "$O/web-heard" || true)"
 `;
 }
 
+/**
+ * The ssh stand-in. Its folder's name is its mode: `ok` records argv and
+ * stdin and answers a listing with the porcelain header; `strip` records the
+ * argv without ForwardAgent=no; `pw` is a peer that offers only a password:
+ * like ssh it never prompts under BatchMode, and otherwise prompts once and
+ * reads the answer from its stdin. Nothing connects anywhere.
+ */
+const FAKE_SSH = `#!/bin/bash
+d=\${0%/*}
+mode=\${d##*/}
+k=attach
+for a in "$@"; do [ "$a" = BatchMode=yes ] && k=list; done
+for a in "$@"; do [ "$mode" = ssh-strip ] && [ "$a" = ForwardAgent=no ] && continue; printf '%s\\n' "$a"; done > "$d/$k.argv"
+if [ "$mode" = ssh-pw ]; then
+  if [ "$k" = list ]; then echo no > "$d/$k.prompted"; ans=$(cat); else printf 'peer password: ' >&2; echo yes > "$d/$k.prompted"; IFS= read -r ans || true; fi
+  printf '%s' "$ans" > "$d/$k.read"
+  echo 'Permission denied (publickey,password).' >&2
+  exit 255
+fi
+cat > "$d/$k.stdin"
+if [ "$k" = list ]; then printf 'yen-sessions\\t1\\n'; fi
+exit 0`;
+
+/** Exit 0 when an argv file holds every fixed option of tests/176 and no host-key override; a listing also has BatchMode, an attach a tty and no BatchMode. */
+const SSH_OPTIONS_PL = `my ($file, $kind) = @ARGV;
+open(my $f, "<", $file) or exit 1;
+chomp(my @a = <$f>);
+my (%o, $dash);
+for (my $i = 0; $i < @a; $i++) {
+  if ($a[$i] eq "--") { $dash = $i; last }
+  if ($a[$i] eq "-o") { my ($k, $v) = split /=/, $a[$i + 1], 2; $o{$k} = $v; $i++ }
+}
+exit 1 unless defined $dash && @a == $dash + 3 && $a[$dash + 1] eq "peer";
+my %fixed = (RemoteCommand => "none", ConnectTimeout => "10", ServerAliveInterval => "10", ServerAliveCountMax => "3", ControlMaster => "no", ControlPath => "none", ForwardAgent => "no", ForwardX11 => "no", ClearAllForwardings => "yes");
+for (keys %fixed) { exit 1 unless defined $o{$_} && $o{$_} eq $fixed{$_} }
+for (qw(StrictHostKeyChecking UserKnownHostsFile GlobalKnownHostsFile UpdateHostKeys CheckHostIP)) { exit 1 if exists $o{$_} }
+if ($kind eq "list") { exit 1 unless ($o{BatchMode} // "") eq "yes" }
+else { exit 1 if exists $o{BatchMode}; exit 1 unless grep { $_ eq "-t" } @a[0 .. $dash] }
+exit 0`;
+
+const SESSION_ID = "9C1D2E3F-4A5B-4C6D-8E7F-0A1B2C3D4E5F";
+const ANSWER = "pv-answer-7f3e";
+
+/**
+ * The privacy facts (`CLI_PRIVACY_ROWS`): the ssh options of every
+ * connection, a peer that offers only a password, and the listing helper's
+ * digest check. Every `--host` call goes to the ssh stand-in; the listing
+ * helper's session folder is short, under /tmp, so its socket path fits.
+ */
+function privacyChecks(control: boolean): string {
+	const opts = control ? "ssh-strip" : "ssh-ok";
+	const pw = control ? "ssh-ok" : "ssh-pw";
+	return `mkdir -p "$W/ssh-ok" "$W/ssh-strip" "$W/ssh-pw"
+${heredoc('"$W/ssh-ok/ssh"', FAKE_SSH, "YEN_FAKE_SSH")}cp "$W/ssh-ok/ssh" "$W/ssh-strip/ssh"
+cp "$W/ssh-ok/ssh" "$W/ssh-pw/ssh"
+chmod 755 "$W/ssh-ok/ssh" "$W/ssh-strip/ssh" "$W/ssh-pw/ssh"
+${heredoc('"$W/ssh-options.pl"', SSH_OPTIONS_PL, "YEN_SSH_OPTIONS")}printf 'typed\\n' > "$W/typed"
+printf '%s\\n' '${ANSWER}' > "$W/answer"
+SB="$W/${opts}/ssh" cli ssh-list "$W/typed" sessions list --porcelain --host peer
+SB="$W/${opts}/ssh" cli ssh-attach "$W/typed" sessions attach --host peer ${SESSION_ID}
+SB=""
+echo "c_ssh-list.exit=$(rc ssh-list)"
+${ok("ssh-list.options", `perl "$W/ssh-options.pl" "$W/${opts}/list.argv" list`)}
+if [ -f "$W/${opts}/list.stdin" ] && [ ! -s "$W/${opts}/list.stdin" ]; then echo "c_ssh-list.stdin=empty"; else echo "c_ssh-list.stdin=other"; fi
+echo "c_ssh-attach.exit=$(rc ssh-attach)"
+${ok("ssh-attach.options", `perl "$W/ssh-options.pl" "$W/${opts}/attach.argv" attach`)}
+${ok("ssh-attach.stdin", `printf 'typed\\n' | cmp -s - "$W/${opts}/attach.stdin"`)}
+SB="$W/${pw}/ssh" cli pw-list "$W/answer" sessions list --porcelain --host peer
+SB="$W/${pw}/ssh" cli pw-attach "$W/answer" sessions attach --host peer ${SESSION_ID}
+SB=""
+echo "c_pw-list.exit=$(rc pw-list)"
+echo "c_pw-list.prompted=$(cat "$W/${pw}/list.prompted" 2> /dev/null || echo none)"
+if [ -f "$W/${pw}/list.read" ] && [ ! -s "$W/${pw}/list.read" ]; then echo "c_pw-list.read=none"; else echo "c_pw-list.read=other"; fi
+echo "c_pw-attach.exit=$(rc pw-attach)"
+${ok("pw-attach.prompted", `[ "$(cat "$W/${pw}/attach.prompted" 2> /dev/null)" = yes ]`)}
+${ok("pw-attach.read", `[ "$(cat "$W/${pw}/attach.read" 2> /dev/null)" = '${ANSWER}' ]`)}
+if grep -rqF -- '${ANSWER}' "$H" 2> /dev/null; then echo "c_pw.stored=yes"; else echo "c_pw.stored=no"; fi
+SD=$(mktemp -d /tmp/yen-pv.XXXXXX)
+mkdir "$SD/bin"
+printf '#!/bin/sh\\n: > "%s/digest-ran"\\n' "$W" > "$W/zmx-copy"
+chmod 755 "$W/zmx-copy"
+hex=$(shasum -a 256 < "$W/zmx-copy" | cut -c1-16)
+cp "$W/zmx-copy" "$SD/bin/zmx-$hex"
+${
+	control
+		? ""
+		: `printf '# changed after naming\\n' >> "$SD/bin/zmx-$hex"
+`
+}printf '%s' "$SD/bin/zmx-$hex" > "$SD/${SESSION_ID}.zmx"
+perl -MIO::Socket::UNIX -e 'IO::Socket::UNIX->new(Type => SOCK_STREAM(), Local => $ARGV[0], Listen => 1) or exit 1' "$SD/${SESSION_ID}"
+rc=0
+env -i HOME="$H" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash "$R/lib/list-pane-sessions.sh" "$SD" "$B/zmx" > "$O/digest.out" 2>&1 || rc=$?
+echo "c_digest.exit=$rc"
+listed=$(sed -n 's/^name=${SESSION_ID}	err=\\([A-Za-z]*\\)$/\\1/p' "$O/digest.out" | head -1)
+echo "c_digest.listed=\${listed:-none}"
+if [ -e "$W/digest-ran" ]; then echo "c_digest.ran=yes"; else echo "c_digest.ran=no"; fi
+find "$SD" -depth -delete
+`;
+}
+
 const CONFIG_FORMS = [
 	["config"],
 	["settings"],
@@ -787,7 +887,7 @@ Y="${at.app}/Contents/Resources/bin/yen"
 W="${at.dir}"
 DEFAULTS="${at.defaults}"
 test -x "$Y"
-${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${listingChecks(control, commands)}${usageChecks(control)}${webChecks(control, web)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
+${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${listingChecks(control, commands)}${usageChecks(control)}${webChecks(control, web)}${privacyChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
 }
 
 /** The guest step: the bundle in place, the checks against the installed app, and the marker. */
