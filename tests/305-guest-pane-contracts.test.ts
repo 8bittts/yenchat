@@ -1,0 +1,406 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	PANE_JUDGES,
+	paneFindingsOf,
+	paneRowsText,
+} from "../scripts/rebuild/104-guest-pane-contracts";
+import {
+	checksOf,
+	filesOf,
+	HOOK_DIRS,
+	judgePane,
+	LAUNCHES,
+	PANE_FACTS,
+	type PaneRecord,
+	PC_RUNS,
+	paneFindings,
+	paneLines,
+	paneSteps,
+	SESSIONS_KEY,
+	ZSHRC,
+} from "../scripts/rebuild/lib/guest-pane-contracts";
+import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
+import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+
+// The pane contracts of the candidate in a guest clone (ruling Q5): the 9 ECA
+// rows that need a pane of a running app, and the pane halves of the version
+// row (ruling Q3) and the pane-hook row (ruling Q4). Coded and tested here; no
+// run has a record yet.
+
+const ROOT = join(import.meta.dir, "..");
+const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
+type Row = Record<string, unknown> & { id: string };
+const ecaRows = (): Row[] =>
+	readFileSync(join(ROOT, ECA_PATH), "utf8")
+		.trim()
+		.split("\n")
+		.map((l) => JSON.parse(l) as Row);
+const rowOf = (id: string) => {
+	const r = ecaRows().find((x) => x.id === id);
+	if (!r) throw new Error(`no row ${id}`);
+	return r;
+};
+const PANE_ROWS = [
+	"feature-ssh-env",
+	"feature-ssh-terminfo",
+	"ide-auto-context",
+	"ide-auto-history-env",
+	"ide-cleanup-on-exit",
+	"resources-dir-only",
+	"retired-commands",
+	"wrapper-bios",
+	"yenide-yenwhy",
+	"version",
+	"pane-hook",
+];
+const COMMIT = "abc1234";
+const record = (id: string, checks: Record<string, string>): PaneRecord => ({
+	id,
+	control: PC_RUNS[id]?.control ?? false,
+	copy: { commit: COMMIT, version: "2.000", exe_sha256: "0".repeat(64) },
+	checks,
+	steps: Object.fromEntries(
+		[1, 2, 3].map((n) => [`pc-end-${n}`, { [`ended_${n}`]: "yes" }]),
+	),
+});
+const goodChecks = (): Record<string, string> =>
+	Object.fromEntries(
+		Object.values(PANE_FACTS).flatMap((cs) =>
+			cs.map((c) => [
+				c.label,
+				typeof c.expect === "string" ? c.expect : (c.expect[0] as string),
+			]),
+		),
+	);
+
+describe("the version row (ruling Q3)", () => {
+	test("states the bundle's version from its Info.plist, not a literal release", () => {
+		const r = rowOf("ECA-version");
+		const text = `${r.contract} ${r.expected} ${r.fixture}`;
+		expect(String(r.contract)).toContain(
+			"print `yen` and the bundle's version",
+		);
+		expect(text).toContain("CFBundleShortVersionString");
+		expect(text).toContain("Info.plist");
+		expect(text).not.toContain("1.313");
+		expect(text).toContain("YEN_VERSION and TERM_PROGRAM_VERSION");
+	});
+
+	test("reads the version from the copy's Info.plist in the pane", () => {
+		const main = paneLines("main", false).join("\n");
+		expect(main).toContain('/Contents/Info" CFBundleShortVersionString)');
+		expect(main).not.toContain("1.313");
+	});
+});
+
+describe("the pane-hook row (ruling Q4)", () => {
+	test("states the shell's own directory and the two forms the judge accepts", () => {
+		const r = rowOf("ECA-pane-hook");
+		const text = `${r.contract} ${r.expected} ${r.fixture}`;
+		expect(text).toContain("as the shell reports it");
+		expect(text).toContain("`/tmp`");
+		expect(text).toContain("`/private/tmp`");
+		expect(text).toContain("nothing else");
+		expect(text).toContain("hook payload has no absolute new_cwd");
+		expect(text).toContain("hook payload on stdin is not JSON");
+	});
+
+	test("accepts the given path or its resolved form, nothing else", () => {
+		expect([...HOOK_DIRS]).toEqual(["/tmp", "/private/tmp"]);
+		const hookHolds = (dir: string) => {
+			const c = goodChecks();
+			c["hook.directory"] = dir;
+			return judgePane(record("pc-candidate", c)).find(
+				(f) => f.fact === "pane-hook",
+			)?.holds;
+		};
+		expect(hookHolds("/tmp")).toBe(true);
+		expect(hookHolds("/private/tmp")).toBe(true);
+		for (const d of ["/private/tmp/x", "/var", "tmp", "", "/tmp/"])
+			expect({ d, holds: hookHolds(d) }).toEqual({ d, holds: false });
+	});
+
+	test("builds the payload from the shell's own $PWD after cd /tmp", () => {
+		const main = paneLines("main", false);
+		const cd = main.indexOf("cd /tmp");
+		expect(cd).toBeGreaterThan(-1);
+		expect(main[cd + 1]).toContain(`printf '{"new_cwd":"%s"}' "$PWD"`);
+	});
+});
+
+describe("the pane contract runs (ruling Q5)", () => {
+	test("judge the 9 pane rows and the pane halves of version and pane-hook", () => {
+		expect(Object.keys(PANE_FACTS).sort()).toEqual([...PANE_ROWS].sort());
+		for (const fact of PANE_ROWS)
+			expect({ fact, status: rowOf(`ECA-${fact}`).status }).toEqual({
+				fact,
+				status: "pending",
+			});
+	});
+
+	test("run the candidate and a control of it", () => {
+		expect(PC_RUNS).toEqual({
+			"pc-candidate": { control: false },
+			"pc-control": { control: true },
+		});
+	});
+
+	test("keep persistent sessions off in every launch", () => {
+		const steps = paneSteps("a".repeat(64), false);
+		const launches = steps.filter((s) => s.name.startsWith("pc-launch-"));
+		expect(launches).toHaveLength(LAUNCHES.length);
+		for (const s of launches)
+			expect(s.script).toContain(
+				`defaults write com.yenchat.yenverify ${SESSIONS_KEY} -bool false`,
+			);
+	});
+
+	test("hold every fact on a record that keeps the contract", () => {
+		expect(
+			judgePane(record("pc-candidate", goodChecks())).filter((f) => !f.holds),
+		).toEqual([]);
+		expect(paneFindings(record("pc-candidate", goodChecks()), COMMIT)).toEqual(
+			[],
+		);
+	});
+
+	for (const [fact, checks] of Object.entries(PANE_FACTS))
+		for (const { label } of checks)
+			test(`${fact} fails when ${label} gives another value or none`, () => {
+				const c = goodChecks();
+				c[label] = "other";
+				expect(
+					judgePane(record("pc-candidate", c)).find((f) => f.fact === fact)
+						?.holds,
+				).toBe(false);
+				delete c[label];
+				expect(
+					judgePane(record("pc-candidate", c)).find((f) => f.fact === fact)
+						?.holds,
+				).toBe(false);
+			});
+
+	test("a control that holds a fact does not stand", () => {
+		expect(paneFindings(record("pc-control", goodChecks()), COMMIT)).toContain(
+			"pc-control: the control does not fail version",
+		);
+	});
+
+	test("a copy of another commit, or a launch not ended by SIGTERM, does not stand", () => {
+		const r = record("pc-candidate", goodChecks());
+		r.copy.commit = "fffffff";
+		r.steps["pc-end-2"] = { ended_2: "no" };
+		expect(paneFindings(r, COMMIT)).toEqual([
+			"pc-candidate: the copy carries commit fffffff, not abc1234",
+			"pc-candidate: launch 2 did not end by SIGTERM",
+		]);
+	});
+
+	test("keep only known labels, and read an unsafe value as other", () => {
+		expect(
+			checksOf({
+				"p_hook.directory": "/private/tmp",
+				"p_hook.surface": "same",
+				"p_bios.calls": "yes; rm",
+				p_unknown: "yes",
+				version: "x",
+			}),
+		).toEqual({
+			"hook.directory": "/private/tmp",
+			"hook.surface": "same",
+			"bios.calls": "other",
+		});
+	});
+});
+
+describe("the control of the pane runs", () => {
+	test("changes one input of each fact", () => {
+		const lines = (label: string, control: boolean) =>
+			paneLines(label, control).join("\n");
+		for (const label of LAUNCHES.flatMap((l) => l.panes)) {
+			if (["sshenv", "sshti", "res", "alias"].includes(label)) continue;
+			expect({
+				label,
+				differs: lines(label, true) !== lines(label, false),
+			}).toEqual({
+				label,
+				differs: true,
+			});
+		}
+		const env = (control: boolean) => filesOf(control)["$HOME/.zshenv"];
+		expect(env(false)).toContain('YEN_RESOURCES_DIR="$PC/res"');
+		expect(env(true)).not.toContain("YEN_RESOURCES_DIR");
+		expect(env(false)).toContain("alias '??'='print user-alias'");
+		expect(env(true)).not.toContain("user-alias");
+		const config = (control: boolean) =>
+			paneSteps("a".repeat(64), control)
+				.filter((s) => s.name.startsWith("pc-launch-"))
+				.map((s) => s.script)
+				.join("\n");
+		expect(config(false)).toContain("shell-integration-features = ssh-env");
+		expect(config(false)).toContain(
+			"shell-integration-features = ssh-terminfo",
+		);
+		expect(config(true)).not.toContain("shell-integration-features");
+	});
+});
+
+describe("the pane run scripts", () => {
+	const scratch = realpathSync(mkdtempSync(join(tmpdir(), "pc-")));
+	const steps = [
+		...paneSteps("a".repeat(64), false),
+		...paneSteps("a".repeat(64), true),
+	];
+
+	test("each step ends with its marker and parses as sh", () => {
+		for (const s of steps) {
+			expect(s.script.trim().endsWith(`echo "marker=${s.name}"`)).toBe(true);
+			const f = join(scratch, `${s.name}.sh`);
+			writeFileSync(f, s.script);
+			expect({
+				step: s.name,
+				rc: spawnSync("/bin/sh", ["-n", f]).status,
+			}).toEqual({ step: s.name, rc: 0 });
+		}
+	});
+
+	test("send no event, kill nothing by name and ask for nothing", () => {
+		const all = steps.map((s) => s.script).join("\n");
+		for (const bad of [
+			/\bsudo\b/,
+			/\bpkill\b/,
+			/\bkillall\b/,
+			/pgrep -f/,
+			/python/,
+			/System Events/,
+			/tccutil/,
+		])
+			expect({ bad: String(bad), found: bad.test(all) }).toEqual({
+				bad: String(bad),
+				found: false,
+			});
+	});
+
+	test("the shell files and every pane's lines parse as zsh", () => {
+		for (const control of [false, true])
+			for (const [path, text] of Object.entries(filesOf(control))) {
+				if (!/\.(lines)$|zsh(rc|env)$/.test(path)) continue;
+				const f = join(scratch, "z.zsh");
+				writeFileSync(f, text);
+				expect({ path, rc: spawnSync("/bin/zsh", ["-n", f]).status }).toEqual({
+					path,
+					rc: 0,
+				});
+			}
+		expect(ZSHRC).toContain("zle -N zle-line-init _pc_feed");
+	});
+
+	test("the listener compiles as JavaScript for Automation", () => {
+		const f = join(scratch, "listen.js");
+		writeFileSync(
+			f,
+			filesOf(false)[
+				Object.keys(filesOf(false)).find((k) =>
+					k.endsWith("listen.js"),
+				) as string
+			] as string,
+		);
+		const r = spawnSync("/usr/bin/osacompile", [
+			"-l",
+			"JavaScript",
+			"-o",
+			join(scratch, "l.scpt"),
+			f,
+		]);
+		expect(r.status).toBe(0);
+	});
+});
+
+describe("the ECA rows of the pane runs", () => {
+	test("name exactly the 11 rows, each by its fact and the control", () => {
+		expect(Object.keys(PANE_JUDGES).sort()).toEqual(
+			PANE_ROWS.map((f) => `ECA-${f}`).sort(),
+		);
+		for (const [id, j] of Object.entries(PANE_JUDGES))
+			expect(j.by).toEqual([
+				{ run: "pc-candidate", facts: [id.replace(/^ECA-/, "")] },
+				{ run: "pc-control", facts: [] },
+			]);
+	});
+
+	test("share no row with the CLI run's table or the runtime captures", () => {
+		for (const id of Object.keys(PANE_JUDGES)) {
+			expect(ECA_JUDGES[id]).toBeUndefined();
+			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeUndefined();
+		}
+	});
+
+	test("change only the 11 rows, and only their outcome fields", () => {
+		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
+		const before = new Map(ecaRows().map((r) => [r.id, r]));
+		for (const line of paneRowsText(text, []).trim().split("\n")) {
+			const row = JSON.parse(line) as Row;
+			const old = before.get(row.id) as Row;
+			const strip = (r: Row) => {
+				const {
+					status: _s,
+					evidence: _e,
+					candidate_evidence: _c,
+					notes: _n,
+					...rest
+				} = r;
+				return rest;
+			};
+			expect(strip(row)).toEqual(strip(old));
+			if (!PANE_JUDGES[row.id]) expect(row).toEqual(old);
+		}
+	});
+
+	test("pass a row only when its fact holds and the control stands", () => {
+		const good = record("pc-candidate", goodChecks());
+		const control = record("pc-control", {});
+		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
+		const rows = paneRowsText(text, [good, control], COMMIT)
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as Row);
+		expect(rows.find((r) => r.id === "ECA-version")).toMatchObject({
+			status: "pass",
+			evidence: "executed",
+		});
+		const bad = record("pc-candidate", { ...goodChecks(), "version.cli": "2" });
+		const pending = paneRowsText(text, [bad, control], COMMIT)
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as Row)
+			.find((r) => r.id === "ECA-version");
+		expect(pending?.status).toBe("pending");
+		expect(String(pending?.notes)).toContain("a fail goes to the lead");
+	});
+
+	test("are what the table gives for the committed records", () => {
+		expect(paneFindingsOf(ROOT)).toEqual([]);
+	});
+
+	test("the new script has its row in the scripts index", () => {
+		const index = readFileSync(
+			join(ROOT, "scripts/00-scripts-readme.md"),
+			"utf8",
+		);
+		expect(index).toContain(
+			"| `rebuild/104-guest-pane-contracts.ts --run <pc-run>",
+		);
+		expect(index).toContain(
+			"| `rebuild/104-guest-pane-contracts.ts [--check]`",
+		);
+	});
+});
