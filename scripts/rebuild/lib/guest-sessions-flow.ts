@@ -10,6 +10,9 @@ import type {
 	WatchMode,
 } from "./guest-sessions";
 import {
+	BUILD_STAGE,
+	BUILD_WATCH,
+	COPIES_STAGE,
 	INHERITED,
 	LONG_HOME,
 	type Pane,
@@ -70,6 +73,10 @@ export interface Steps {
 	wait(seconds: number): void;
 	/** Run the loopback script and the stale socket listings; the control breaks one input of each. */
 	loopback(control: boolean): void;
+	/** List, attach to and end one session with the installed app's CLI while no app runs. */
+	build(label: string, stage: string): void;
+	/** Read the names of the zmx copies under `bin/`. */
+	copies(stage: string): void;
 }
 
 type Flow = (run: Steps, plan: SessionPlan) => void;
@@ -339,6 +346,28 @@ const reaperFlow: Flow = (run, plan) => {
 	run.end("kill", "t2");
 };
 
+/**
+ * Two panes under 1.313, a kill, the faults, the candidate installed, one
+ * session used with the candidate's CLI, and a relaunch watched past its
+ * second sweep before the copies are read.
+ */
+const buildFlow: Flow = (run, plan) => {
+	const label = plan.panes[0]?.label ?? "";
+	run.launch(label);
+	openAll(run, plan);
+	run.look("t0");
+	run.end("kill", "t0");
+	for (const f of plan.faults) run.fault(f.label, f.fault);
+	run.look("g1");
+	run.replace(plan.relaunches[0]?.to ?? plan.start);
+	run.build(label, BUILD_STAGE);
+	run.launch(null);
+	run.watch(COPIES_STAGE, BUILD_WATCH, "watch");
+	run.copies(COPIES_STAGE);
+	run.look(COPIES_STAGE);
+	run.end("kill", COPIES_STAGE);
+};
+
 /** No pane and no launch: the CLI and zmx of the installed candidate against the loopback sshd. */
 const loopbackFlow: Flow = (run, plan) => {
 	run.loopback(plan.control);
@@ -353,4 +382,5 @@ export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	ops: opsFlow,
 	loopback: loopbackFlow,
 	reaper: reaperFlow,
+	build: buildFlow,
 };

@@ -30,7 +30,8 @@ export type Family =
 	| "limit"
 	| "ops"
 	| "loopback"
-	| "reaper";
+	| "reaper"
+	| "build";
 
 export interface Pane {
 	label: string;
@@ -330,6 +331,40 @@ const reaper = (control = false): SessionPlan => ({
 	repairs: [],
 });
 
+/** The stage of the build run's CLI step, and of its copy listing. */
+export const BUILD_STAGE = "cli";
+export const COPIES_STAGE = "t1";
+/** The relaunch is watched past its first two sweeps, at 10 s and 20 s, before the copies are read. */
+export const BUILD_WATCH = 25;
+
+/**
+ * Each session's own zmx build: two sessions 1.313 started, the candidate
+ * installed over it, one session used with the candidate's CLI while no app
+ * runs, and a copy no record names planted beside the sessions' copy. The
+ * control names the planted copy in `k`'s record and removes the copy `a`
+ * records, so the CLI falls back to the bundled zmx and both copies flip.
+ */
+const zmxBuild = (control = false): SessionPlan => ({
+	family: "build",
+	start: "release",
+	control,
+	config: [NEW_WINDOW, NO_RESTORE],
+	interval: 10,
+	grace: 600,
+	panes: [
+		{ label: "a", by: "launch" },
+		{ label: "k", by: "open" },
+	],
+	relaunches: [{ to: "candidate", end: "kill" }],
+	faults: control
+		? [
+				{ label: "k", fault: "named-copy" },
+				{ label: "a", fault: "missing-copy" },
+			]
+		: [{ label: "k", fault: "unnamed-copy" }],
+	repairs: [],
+});
+
 /**
  * The checks of the loopback script that each loopback fact reads, with the
  * value each must give; the exit codes are those of `_docs/01-architecture.md`
@@ -403,6 +438,8 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-cli-loopback-control": loopback(true),
 	"se-reaper-restart": reaper(),
 	"se-reaper-restart-control": reaper(true),
+	"se-zmx-build": zmxBuild(),
+	"se-zmx-build-control": zmxBuild(true),
 };
 
 /**
@@ -422,6 +459,8 @@ export const AWAITING: Record<string, string> = {
 	"se-cli-loopback-control": CODED,
 	"se-reaper-restart": CODED,
 	"se-reaper-restart-control": CODED,
+	"se-zmx-build": CODED,
+	"se-zmx-build-control": CODED,
 };
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
@@ -563,6 +602,7 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 	],
 	loopback: [...Object.keys(LOOPBACK_FACTS), "stale-not-live", "stale-parity"],
 	reaper: ["not-adopted", "long-quit", "restarted"],
+	build: ["listed", "attached", "killed", "copy-kept", "unnamed-deleted"],
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -657,6 +697,16 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 		["o", "restarted"],
 		["run", "long-quit"],
 		["x", "not-adopted"],
+	],
+	// Fixed before the first run: the copy `a` records is removed, so the
+	// listing cannot reach it and the attach and the kill run the bundled zmx;
+	// and the planted copy is named by `k`'s record, so the reaper keeps it.
+	build: [
+		["a", "listed"],
+		["a", "attached"],
+		["a", "killed"],
+		["run", "copy-kept"],
+		["run", "unnamed-deleted"],
 	],
 };
 

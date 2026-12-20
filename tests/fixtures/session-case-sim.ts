@@ -3,11 +3,12 @@ import {
 	buildRecord,
 	type Observed,
 } from "../../scripts/rebuild/99-guest-sessions";
-import type {
-	Fault,
-	OpsAction,
-	PaneCommand,
-	WatchMode,
+import {
+	type Fault,
+	type OpsAction,
+	type PaneCommand,
+	UNNAMED_COPY,
+	type WatchMode,
 } from "../../scripts/rebuild/lib/guest-sessions";
 import {
 	FLOWS,
@@ -44,6 +45,8 @@ import {
 // is no evidence for either app; only a run in the guest is.
 
 const ZMX = "zmx-0123456789abcdef";
+/** The candidate's own copy, which its reaper makes at a sweep. */
+const CANDIDATE_ZMX = "zmx-fedcba9876543210";
 const DAY = 86_400;
 
 interface Session {
@@ -105,8 +108,16 @@ class SimulatedClone implements Steps {
 		found: {},
 		stamps: {},
 		loopback: null,
+		builds: {},
+		copies: {},
 	};
 	private t = 0;
+	/** The copy the sessions 1.313 started record, removed. */
+	private copyGone = false;
+	/** A copy under `bin/` no build made: `named` when a record names it. */
+	private plant: "unnamed" | "named" | null = null;
+	/** Whether a candidate's sweep made its own copy. */
+	private candidateCopy = false;
 	private pid = 1000;
 	private installed: AppKind = "release";
 	private app: {
@@ -198,7 +209,14 @@ class SimulatedClone implements Steps {
 		this.finish(s);
 	}
 
+	/** Copies no record names are deleted; the current build's copy is made. */
+	private sweepCopies(): void {
+		if (this.plant === "unnamed") this.plant = null;
+		if (this.installed === "candidate") this.candidateCopy = true;
+	}
+
 	private sweep(first: boolean): void {
+		this.sweepCopies();
 		this.lastSweep = `2030-01-01 00:${String(Math.floor(this.t / 60) % 60).padStart(2, "0")}:${String(Math.floor(this.t) % 60).padStart(2, "0")} +0000`;
 		for (const s of this.all) {
 			if (s.ended !== null) s.socket = false;
@@ -217,6 +235,11 @@ class SimulatedClone implements Steps {
 			this.lastSweepAt !== null &&
 			this.t - this.lastSweepAt <= 3 * this.interval;
 		this.lastSweepAt = this.t;
+		this.age(orphans, adopt, watched);
+	}
+
+	/** Each orphan not reopened ends a grace after it was first seen, counted again after a gap. */
+	private age(orphans: Session[], adopt: Session[], watched: boolean): void {
 		for (const s of orphans) {
 			if (!watched) s.orphanSince = null;
 			if (adopt.includes(s)) continue;
@@ -594,6 +617,18 @@ class SimulatedClone implements Steps {
 				s.ownerPid = 1;
 				return "own";
 			},
+			"unnamed-copy": () => {
+				this.plant = "unnamed";
+				return "unnamed";
+			},
+			"named-copy": () => {
+				this.plant = "named";
+				return "named";
+			},
+			"missing-copy": () => {
+				this.copyGone = true;
+				return "missing";
+			},
 		};
 		this.seen.faults.push({ label, fault, state: apply[fault]() });
 	}
@@ -803,6 +838,45 @@ class SimulatedClone implements Steps {
 	}
 
 	/** What the collected folder gives a real run: each shell's counter and environment. */
+	/** The CLI runs the copy the record names, or the bundled zmx when it is gone, whose listing cannot reach the session. */
+	build(label: string, stage: string): void {
+		this.advance(3);
+		const s = this.at(label);
+		const ran = this.copyGone ? "zmx" : ZMX;
+		this.finish(s);
+		s.records = false;
+		this.seen.builds = {
+			...this.seen.builds,
+			[`${stage}.${label}`]: {
+				...this.place(),
+				copy: ZMX,
+				same_as_current: false,
+				list_exit: this.copyGone ? 2 : 0,
+				listed: this.copyGone ? "unreachable" : "detached",
+				attach_client: ran,
+				attached_state: "attached",
+				daemon_after_attach: true,
+				kill_exit: 0,
+				said_ended: true,
+				kill_ran: ran,
+				daemon_after_kill: false,
+			},
+		};
+	}
+
+	copies(stage: string): void {
+		this.advance(1);
+		const names = [
+			...(this.copyGone ? [] : [ZMX]),
+			...(this.candidateCopy ? [CANDIDATE_ZMX] : []),
+			...(this.plant ? [UNNAMED_COPY] : []),
+		].sort();
+		this.seen.copies = {
+			...this.seen.copies,
+			[stage]: { ...this.place(), t: this.t, names },
+		};
+	}
+
 	collect(): Observed {
 		for (const s of this.recorded) {
 			const n = Math.floor((s.ended ?? this.t) - s.start);

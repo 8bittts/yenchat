@@ -2045,6 +2045,13 @@ The first launch is watched past its first sweep, the app quits for 45 s, so the
 `restarted` needs `o` alive through the first launch and ended a grace after the relaunch's first sweep, within two intervals and the timer's tolerance; `long-quit` needs the planned quit; `not-adopted` needs `x` alive with no client.
 The control quits for 5 s, so observation goes on and `o` ends sooner, and gives `x` this copy's owner record (`own-owner`), so the first sweep reopens it; all three facts must fail.
 
+`se-zmx-build` and its control are the `build` family: two panes under 1.313, an app kill, then the candidate installed over 1.313.
+With no app running, the candidate's CLI lists session `a`, attaches to it in a terminal that `script` gives, and ends it; bash traces the kill, so the trace names the zmx it ran.
+`listed` needs a detached row; `attached` and `killed` need the attached client and the kill to run the copy `a`'s record names.
+A copy no record names (`unnamed-copy`) is planted beside the sessions' copy, and the relaunch is watched past two sweeps before `bin/` is read.
+`copy-kept` needs the copy of `a` and `k` still there under a name that is not the candidate's own, and `unnamed-deleted` needs the planted copy gone.
+The control removes that copy (`missing-copy`), so the listing cannot reach `a` and the CLI falls back to the bundled zmx, and names the planted copy in `k`'s record (`named-copy`), so the reaper keeps it; all five facts must fail.
+
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
 Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, a guest run that is not coded, or a guest probe of the window names.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.

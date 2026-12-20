@@ -514,6 +514,9 @@ echo "marker=se-sample-${tag}"
 `;
 }
 
+/** A digest-shaped copy under `bin/` that no build made: the reaper deletes it unless a record names it. */
+export const UNNAMED_COPY = "zmx-ffffffffffffffff";
+
 /** The faults a session's state gets while no app runs. */
 export const FAULTS = [
 	"missing-record",
@@ -524,6 +527,9 @@ export const FAULTS = [
 	"aged-records",
 	"locked-owner",
 	"own-owner",
+	"unnamed-copy",
+	"named-copy",
+	"missing-copy",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -547,6 +553,22 @@ echo "fault_state=aged"`,
 	// This copy's bundle and a process that is not running it: an orphan this copy was showing.
 	"own-owner": `printf '%s\\n%s\\n%s\\n' ${DOMAIN} "${APP_PATH}" 1 > "$Z/$uuid.owner"
 echo "fault_state=own"`,
+	// A copy of the session's copy under a name no record holds.
+	"unnamed-copy": `C=$(head -1 "$Z/$uuid.zmx")
+case "$C" in "$Z/bin/zmx-"????????????????) ;; *) exit 1 ;; esac
+cp "$C" "$Z/bin/${UNNAMED_COPY}"
+echo "fault_state=$([ -x "$Z/bin/${UNNAMED_COPY}" ] && echo unnamed || echo absent)"`,
+	// The same copy, named by this session's record.
+	"named-copy": `C=$(head -1 "$Z/$uuid.zmx")
+case "$C" in "$Z/bin/zmx-"????????????????) ;; *) exit 1 ;; esac
+cp "$C" "$Z/bin/${UNNAMED_COPY}"
+printf '%s\\n' "$Z/bin/${UNNAMED_COPY}" > "$Z/$uuid.zmx"
+echo "fault_state=$([ -x "$Z/bin/${UNNAMED_COPY}" ] && echo named || echo absent)"`,
+	// The copy the session's record names, removed.
+	"missing-copy": `C=$(head -1 "$Z/$uuid.zmx")
+case "$C" in "$Z/bin/zmx-"????????????????) ;; *) exit 1 ;; esac
+/bin/rm "$C"
+echo "fault_state=$([ -e "$C" ] && echo present || echo missing)"`,
 	"locked-owner": `chflags uchg "$Z/$uuid.owner"
 echo "fault_state=$(ls -lO "$Z/$uuid.owner" | grep -q uchg && echo locked || echo open)"`,
 };
@@ -934,6 +956,76 @@ i=0
 while [ ! -S "$Z/$u" ] && [ $i -lt 40 ]; do sleep 0.25; i=$((i+1)); done
 echo "orphan_socket=$([ -S "$Z/$u" ] && echo socket || echo absent)"
 echo "marker=se-orphan-${label}"
+`;
+}
+
+/**
+ * Use one session with the installed app's CLI while no app runs: list it,
+ * attach to it in a terminal that `script` gives, find the attached client
+ * in the process table, detach by hanging the client up, and end the session
+ * with the CLI traced by bash, so the trace names the zmx the kill ran. Only
+ * base names leave the guest; the trace is removed.
+ */
+export function buildUseScript(label: string, tag: string): string {
+	need(LABEL.test(label), "label");
+	need(LABEL.test(tag), "tag");
+	const O = `${SE_DIR}/build-${label}`;
+	const base = `sed 's#.*/##' | grep -Ex 'zmx(-[0-9a-f]{16})?' || echo none`;
+	return `set -e
+${lineOf(label)}
+${IN_PLACE}
+Z="$HOME/${ZMX_STATE}"
+test -x "${BUNDLED_CLI}"
+copy=$(head -1 "$Z/$uuid.zmx" 2> /dev/null | ${base})
+echo "copy=$copy"
+current="zmx-$(shasum -a 256 < "${APP_PATH}/Contents/Resources/bin/zmx" | cut -c1-16)"
+echo "same_as_current=$([ "$copy" = "$current" ] && echo yes || echo no)"
+list() {
+  rc=0
+  env -u ZMX_SESSION perl -e 'alarm 20; exec @ARGV or exit 127' "${BUNDLED_CLI}" sessions list --porcelain < /dev/null > "${O}.$1" 2> "${O}.$1.err" || rc=$?
+  echo "$1_exit=$rc"
+  echo "$1_state=$(awk -F'\\t' -v id="$uuid" '$1 == id { print $2; f = 1 } END { if (!f) print "absent" }' "${O}.$1")"
+}
+list list
+n=$((7000 + $(od -An -N1 -tu1 /dev/urandom | tr -d ' ')))
+/bin/sleep "$n" | env -u ZMX_SESSION /usr/bin/script -q /dev/null "${BUNDLED_CLI}" sessions attach "$uuid" > /dev/null 2>&1 &
+held=$!
+c=""; i=0
+while [ -z "$c" ] && [ $i -lt 40 ]; do c=$(ps -axww -o pid=,args= | awk -v u="$uuid" -v d="$daemon" '$1 != d && $3 == "attach" && $4 == u { print $1; exit }'); [ -n "$c" ] || sleep 0.25; i=$((i+1)); done
+if [ -n "$c" ]; then
+  echo "attach_client=$(ps -o args= -p "$c" | awk '{ print $1 }' | ${base})"
+  list attached
+  kill -HUP "$c" 2> /dev/null || true
+  i=0; while kill -0 "$c" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+else
+  echo "attach_client=none"; echo "attached_exit=none"; echo "attached_state=none"
+fi
+kill "$held" 2> /dev/null || true
+s=$(ps -axo pid=,args= | awk -v n="$n" '$2 == "/bin/sleep" && $3 == n { print $1; exit }')
+[ -z "$s" ] || kill "$s" 2> /dev/null || true
+wait 2> /dev/null || true
+echo "daemon_after_attach=$(kill -0 "$daemon" 2> /dev/null && echo alive || echo gone)"
+rc=0
+env -u ZMX_SESSION SHELLOPTS=xtrace perl -e 'alarm 20; exec @ARGV' "${BUNDLED_CLI}" sessions kill "$uuid" < /dev/null > "${O}.kill" 2> "${O}.trace" || rc=$?
+echo "kill_exit=$rc"
+echo "said_ended=$(grep -q "^Ended session $uuid" "${O}.kill" && echo yes || echo no)"
+echo "kill_ran=$(awk -v u="$uuid" '/^[+]/ && $NF == u && $(NF-1) == "kill" { p = $(NF-2) } END { print p }' "${O}.trace" | ${base})"
+/bin/rm -f "${O}.trace"
+i=0; while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+echo "daemon_after_kill=$(kill -0 "$daemon" 2> /dev/null && echo alive || echo gone)"
+echo "marker=se-build-${label}"
+`;
+}
+
+/** The names of the zmx copies under `bin/`, and when they were read. */
+export function copiesScript(tag: string): string {
+	need(LABEL.test(tag), "tag");
+	return `set -e
+${IN_PLACE}
+Z="$HOME/${ZMX_STATE}"
+echo "copies_t=$(perl -MTime::HiRes=time -e "printf '%.2f', time - $(cat "${SV_DIR}/t0.txt")")"
+echo "copies=$(ls "$Z/bin" 2> /dev/null | grep -Ex 'zmx-[0-9a-f]{16}' | sort | paste -sd, -)"
+echo "marker=se-copies-${tag}"
 `;
 }
 

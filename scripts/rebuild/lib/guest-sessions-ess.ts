@@ -252,14 +252,16 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"The window names after the rollback are read from a pane, with a bad config line that must show the Configuration Errors window as the control; nothing is coded until the probe.",
 		[{ run: "se-upgrade", facts: SURVIVAL }, RELAUNCH_CONTROL],
 	),
-	"ESS-zmx-build-per-session": waits(
-		"a guest run that is not coded",
-		"The faults upgrade run lists and attaches through the recorded copy; no run kills that session with the candidate or watches the reaper delete an unnamed copy.",
-		[
-			{ run: "se-faults-upgrade", facts: ["reattached", "repaired"] },
-			{ run: "se-faults-control", facts: [] },
+	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
+	"ESS-zmx-build-per-session": {
+		by: [
+			{
+				run: "se-zmx-build",
+				facts: ["listed", "attached", "killed", "copy-kept", "unnamed-deleted"],
+			},
+			{ run: "se-zmx-build-control", facts: [] },
 		],
-	),
+	},
 	// The tools base.
 	"ESS-attach-exit-status": tools("tests/180 runs against the bundle's CLI."),
 	"ESS-cli-attach-local": tools("tests/165 runs against the bundle's CLI."),

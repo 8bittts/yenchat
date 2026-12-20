@@ -1923,7 +1923,7 @@
 			"name": "session-survival"
 		},
 		{
-			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit, operations, loopback and reaper runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
+			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit, operations, loopback, reaper and zmx build runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
 			"enums": {
 				"cause": [
 					"inherited-marker",
@@ -1937,8 +1937,10 @@
 				"fact": [
 					"adopted",
 					"attach-never-creates",
+					"attached",
 					"client",
 					"close-ends",
+					"copy-kept",
 					"counter",
 					"daemon",
 					"environment",
@@ -1947,8 +1949,10 @@
 					"fresh-shell",
 					"intentional-end",
 					"interrupted",
+					"killed",
 					"layout",
 					"list-detached",
+					"listed",
 					"login-shell",
 					"long-path-ephemeral",
 					"long-quit",
@@ -1974,6 +1978,7 @@
 					"timed-end",
 					"trap",
 					"undo-keeps",
+					"unnamed-deleted",
 					"user-config",
 					"waits",
 					"working-directory",
@@ -1985,6 +1990,7 @@
 					"holds"
 				],
 				"stage": [
+					"cli",
 					"closed",
 					"ended",
 					"g2",

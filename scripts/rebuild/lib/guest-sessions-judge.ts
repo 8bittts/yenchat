@@ -3,9 +3,11 @@
 // observations, so the run and `99 --check` reach the same facts.
 
 import { sha256 } from "../../lib/rebuild-data";
-import type { WatchMode } from "./guest-sessions";
+import { UNNAMED_COPY, type WatchMode } from "./guest-sessions";
 import {
 	ADOPTION_LIMIT,
+	BUILD_STAGE,
+	COPIES_STAGE,
 	expectedHistory,
 	FAULT_SESSIONS,
 	type HistoryFacts,
@@ -164,6 +166,33 @@ export interface LoopbackSeen extends InPlace {
 	stale: { release: StaleListing; candidate: StaleListing } | null;
 }
 
+/** One session used with the installed app's CLI while no app runs. */
+export interface BuildUse extends InPlace {
+	/** The base name of the copy the session's record named before the kill. */
+	copy: string | null;
+	/** Whether that copy has the name of the installed app's own zmx. */
+	same_as_current: boolean;
+	list_exit: number | null;
+	/** The session's state in the porcelain listing, or `absent`. */
+	listed: string;
+	/** The base name of the client the CLI's attach started. */
+	attach_client: string | null;
+	/** The session's state in a listing while that client ran. */
+	attached_state: string;
+	daemon_after_attach: boolean;
+	kill_exit: number | null;
+	said_ended: boolean;
+	/** The base name of the zmx the traced kill ran. */
+	kill_ran: string | null;
+	daemon_after_kill: boolean;
+}
+
+/** The digest-named copies under `bin/`, read `t` seconds after the first launch. */
+export interface CopiesSeen extends InPlace {
+	t: number;
+	names: string[];
+}
+
 export interface SessionCaseRecord {
 	kind: string;
 	id: string;
@@ -206,6 +235,10 @@ export interface SessionCaseRecord {
 	stamps?: Record<string, string | null>;
 	/** The loopback steps; absent in records of the other families. */
 	loopback?: LoopbackSeen | null;
+	/** The sessions used with the CLI, by `<stage>.<label>`; absent in records of the other families. */
+	builds?: Record<string, BuildUse>;
+	/** The copy listings, by stage; absent in records of the other families. */
+	copies?: Record<string, CopiesSeen>;
 	facts: FactResult[];
 }
 
@@ -1122,6 +1155,94 @@ const judgeReaper: Judge = (r, plan) => {
 	];
 };
 
+// ---- each session's own zmx build ----
+
+/** A copy listing after the relaunch's first sweep, at min(30 s, interval). */
+function sweptCopies(r: SessionCaseRecord, plan: SessionPlan) {
+	const seen = r.copies?.[COPIES_STAGE];
+	const relaunch = r.launches?.[1]?.t ?? Number.NaN;
+	const first = Math.min(LAUNCH_SETTLE_SECONDS, plan.interval ?? Number.NaN);
+	const after = (seen?.t ?? Number.NaN) - relaunch;
+	return {
+		names: seen?.names ?? [],
+		swept: after >= first + 1,
+		when: `read ${Number.isFinite(after) ? after.toFixed(0) : "never"} s after the relaunch`,
+	};
+}
+
+const alive = (v: boolean | undefined) => (v ? "alive" : "gone");
+
+/** The CLI listed the session through its own copy, attached with that copy, and ended it with that copy. */
+function cliFacts(u: BuildUse | undefined): [string, boolean, string][] {
+	const copy = u?.copy ?? null;
+	const ranCopy = (ran: string | null | undefined) =>
+		copy !== null && ran === copy;
+	return [
+		[
+			"listed",
+			u?.list_exit === 0 && u.listed === "detached",
+			`list exit ${u?.list_exit ?? "none"}, row ${u?.listed ?? "none"}`,
+		],
+		[
+			"attached",
+			ranCopy(u?.attach_client) &&
+				u?.attached_state === "attached" &&
+				u.daemon_after_attach,
+			`client ${u?.attach_client ?? "none"} of record ${copy ?? "none"}, row ${u?.attached_state ?? "none"}, daemon ${alive(u?.daemon_after_attach)} after the detach`,
+		],
+		[
+			"killed",
+			ranCopy(u?.kill_ran) &&
+				u?.kill_exit === 0 &&
+				u.said_ended &&
+				!u.daemon_after_kill,
+			`kill ran ${u?.kill_ran ?? "none"} of record ${copy ?? "none"}, exit ${u?.kill_exit ?? "none"}, ${u?.said_ended ? "said ended" : "did not say ended"}, daemon ${alive(u?.daemon_after_kill)}`,
+		],
+	];
+}
+
+/** After a sweep, the session's copy is still there and the planted copy is gone. */
+function copyFacts(
+	r: SessionCaseRecord,
+	plan: SessionPlan,
+	u: BuildUse | undefined,
+): [string, boolean, string][] {
+	const { names, swept, when } = sweptCopies(r, plan);
+	const copy = u?.copy ?? null;
+	const kept = copy !== null && names.includes(copy);
+	// The reaper keeps the current build's copy anyway, so only another name shows the record kept it.
+	const own = u?.same_as_current === true;
+	const planted = r.faults.some(
+		(f) =>
+			(f.fault === "unnamed-copy" && f.state === "unnamed") ||
+			(f.fault === "named-copy" && f.state === "named"),
+	);
+	const stays = names.includes(UNNAMED_COPY);
+	return [
+		[
+			"copy-kept",
+			kept && swept && !own,
+			`${copy ?? "no copy"} ${kept ? "kept" : "absent"}${own ? ", the candidate's own copy" : ""}, ${when}`,
+		],
+		[
+			"unnamed-deleted",
+			planted && swept && !stays,
+			`${planted ? "planted" : "not planted"}, ${stays ? "kept" : "absent"}, ${when}`,
+		],
+	];
+}
+
+const judgeBuild: Judge = (r, plan) => {
+	const label = plan.panes[0]?.label ?? "";
+	const u = r.builds?.[`${BUILD_STAGE}.${label}`];
+	const cli = facts(label, BUILD_STAGE);
+	const run = facts("run", COPIES_STAGE);
+	return [
+		...cliFacts(u).map(([name, ok, seen]) => cli(name, ok, seen)),
+		...copyFacts(r, plan, u).map(([name, ok, seen]) => run(name, ok, seen)),
+	];
+};
+
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
@@ -1131,6 +1252,7 @@ const JUDGES: Record<SessionPlan["family"], Judge> = {
 	ops: judgeOps,
 	loopback: judgeLoopback,
 	reaper: judgeReaper,
+	build: judgeBuild,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */

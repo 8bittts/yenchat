@@ -5,7 +5,9 @@
 
 import { SE_DIR } from "./guest-sessions";
 import type {
+	BuildUse,
 	CommandResult,
+	CopiesSeen,
 	CounterLine,
 	Ephemeral,
 	FoundShell,
@@ -354,6 +356,40 @@ export function loopbackOf(kv: Markers): LoopbackSeen {
 		exit: num(kv.get("loopback_exit")),
 		checks,
 		stale: null,
+	};
+}
+
+/** A zmx base name: the bundled `zmx` or a digest-named copy; anything else is null. */
+const zmxName = (v: string | undefined): string | null =>
+	v !== undefined && /^zmx(-[0-9a-f]{16})?$/.test(v) ? v : null;
+
+/** One session used with the CLI: its row before and while attached, the attached client, and the traced kill. */
+export function buildUseOf(kv: Markers): BuildUse {
+	return {
+		...inPlace(kv),
+		copy: zmxName(kv.get("copy")),
+		same_as_current: kv.get("same_as_current") === "yes",
+		list_exit: num(kv.get("list_exit")),
+		listed: word(kv.get("list_state")),
+		attach_client: zmxName(kv.get("attach_client")),
+		attached_state: word(kv.get("attached_state")),
+		daemon_after_attach: kv.get("daemon_after_attach") === "alive",
+		kill_exit: num(kv.get("kill_exit")),
+		said_ended: kv.get("said_ended") === "yes",
+		kill_ran: zmxName(kv.get("kill_ran")),
+		daemon_after_kill: kv.get("daemon_after_kill") === "alive",
+	};
+}
+
+/** The digest-named copies under `bin/` and when they were read. */
+export function copiesOf(kv: Markers): CopiesSeen {
+	return {
+		...inPlace(kv),
+		t: num(kv.get("copies_t")) ?? Number.NaN,
+		names: (kv.get("copies") ?? "")
+			.split(",")
+			.filter((n) => /^zmx-[0-9a-f]{16}$/.test(n))
+			.sort(),
 	};
 }
 

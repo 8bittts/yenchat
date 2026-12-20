@@ -50,8 +50,10 @@ import {
 	appleEventsScript,
 	askScript,
 	backupRecordsScript,
+	buildUseScript,
 	closeFileScript,
 	collectSessionsScript,
+	copiesScript,
 	ephemeralScript,
 	type Fault,
 	fakeHomeScript,
@@ -89,7 +91,9 @@ import {
 import {
 	answerInfo,
 	answerScreen,
+	buildUseOf,
 	commandResult,
+	copiesOf,
 	counterLine,
 	environmentOf,
 	ephemeralOf,
@@ -152,6 +156,8 @@ export type Observed = Pick<
 	| "found"
 	| "stamps"
 	| "loopback"
+	| "builds"
+	| "copies"
 >;
 
 /** Read one file of a collected `se` tar; null when the run wrote none. */
@@ -181,6 +187,8 @@ class CaseRun implements Steps {
 		found: {},
 		stamps: {},
 		loopback: null,
+		builds: {},
+		copies: {},
 	};
 	private current: AppKind = "release";
 	private readonly histories: [string, string][] = [];
@@ -426,6 +434,19 @@ class CaseRun implements Steps {
 		if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60)
 			throw new Error("unsafe wait");
 		this.g(`se-wait-${seconds}`, `sleep ${seconds}\necho "marker=se-wait"\n`);
+	}
+
+	build(label: string, stage: string): void {
+		const kv = this.g(`se-build-${label}`, buildUseScript(label, stage));
+		this.seen.builds = {
+			...this.seen.builds,
+			[`${stage}.${label}`]: buildUseOf(kv),
+		};
+	}
+
+	copies(stage: string): void {
+		const kv = this.g(`se-copies-${stage}`, copiesScript(stage));
+		this.seen.copies = { ...this.seen.copies, [stage]: copiesOf(kv) };
 	}
 
 	loopback(control: boolean): void {

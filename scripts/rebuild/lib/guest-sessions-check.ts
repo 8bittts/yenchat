@@ -75,6 +75,9 @@ const FAULT_STATE: Record<Fault, string> = {
 	"stale-socket": "stale",
 	"other-owner": "other",
 	"own-owner": "own",
+	"unnamed-copy": "unnamed",
+	"named-copy": "named",
+	"missing-copy": "missing",
 	"aged-records": "aged",
 	"locked-owner": "locked",
 };
@@ -96,6 +99,8 @@ class Replay implements Steps {
 	readonly found: ({ key: string } & Beside)[] = [];
 	readonly stamps: string[] = [];
 	readonly loopbacks: Beside[] = [];
+	readonly builds: ({ key: string } & Beside)[] = [];
+	readonly copyLists: ({ stage: string } & Beside)[] = [];
 	private now: Beside;
 
 	constructor(
@@ -207,6 +212,12 @@ class Replay implements Steps {
 	}
 	loopback(): void {
 		this.loopbacks.push({ ...this.now });
+	}
+	build(label: string, stage: string): void {
+		this.builds.push({ key: `${stage}.${label}`, ...this.now });
+	}
+	copies(stage: string): void {
+		this.copyLists.push({ stage, ...this.now });
 	}
 }
 
@@ -338,6 +349,20 @@ function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
 			(r.loopback !== undefined && r.loopback !== null) ===
 				want.loopbacks.length > 0,
 		],
+		[
+			"build steps",
+			sameSet(
+				Object.keys(r.builds ?? {}),
+				want.builds.map((b) => b.key),
+			),
+		],
+		[
+			"copy listings",
+			sameSet(
+				Object.keys(r.copies ?? {}),
+				want.copyLists.map((c) => c.stage),
+			),
+		],
 	];
 	const out = held
 		.filter(([, ok]) => !ok)
@@ -425,6 +450,18 @@ function besideFindings(
 				...placeFindings(r, `watch ${w.stage}`, got, w, pins),
 				...lengthFindings(w.stage, got),
 			];
+		}),
+		...want.builds.flatMap((w) => {
+			const got = r.builds?.[w.key];
+			return got
+				? placeFindings(r, `the build step ${w.key}`, got, w, pins)
+				: [];
+		}),
+		...want.copyLists.flatMap((w) => {
+			const got = r.copies?.[w.stage];
+			return got
+				? placeFindings(r, `the copy listing ${w.stage}`, got, w, pins)
+				: [];
 		}),
 		...want.loopbacks.flatMap((w) =>
 			r.loopback ? placeFindings(r, "the loopback", r.loopback, w, pins) : [],
