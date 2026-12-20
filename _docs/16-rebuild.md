@@ -1788,9 +1788,12 @@ A cause can also state a fact of the whole record that `--check` reads in every 
 - `first-launch-position`: the first launch in a clone saves no `NSWindowLastPosition`, whichever app it is, and the same launch of the second app saves one.
   Each other launch saves the same position in both apps or none in both, so each app saves it in 29 of 46 launches.
   Why the first launch saves none is not established.
-- `crash-reporter-run-left`: in `cli-reverse.json` 1.313's command home keeps the crash reporter's session file of an unclosed run beside its lock, where the other three command homes keep the lock only.
-  Every launch of both apps, each ended with `SIGTERM`, lists such a file outside the roots, and none wrote a crash record, so the file marks a run the reporter did not close; why only this run kept it after its last command is not established.
+- `crash-reporter-run-left`: in the earlier `cli-reverse.json` 1.313's command home kept the crash reporter's session file of an unclosed run beside its lock, where the other three command homes kept the lock only.
+  Every launch of both apps, each ended with `SIGTERM`, lists such a file outside the roots, and none wrote a crash record, so the file marks a run the reporter did not close.
   The cause holds for 1.313 in that run only, for that exact path beside its lock.
+  The renewed records do not repeat it: the candidate's command home in `cli-parity.json` keeps the file, and no home in `cli-reverse.json` does.
+  In both pairs the app that ran second kept it, in 2 of 8 command homes, so the file follows neither one app nor one order.
+  `98 --check` reports two findings for it, the candidate's file with no named cause and the cause that explains no difference, until a run shows what keeps the file.
 
 Three more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
 - `icon-record`: the candidate stores the Dock tile icon record `CustomYENIcon2` when its icon update runs, which is when the icon name or the build differs from the last one applied, and only after `NSWorkspace.setIcon` succeeds; 1.313 never stores it (`BDF-app.dock-tile-record-never-written`).

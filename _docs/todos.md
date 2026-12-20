@@ -108,7 +108,9 @@ The operator decided that this version ships on the extracted host with the pinn
   Preserve the 8 valid automation records unless their inputs change.
   Rerun the full suite, including the 12 failed guest tests.
   Resolve the skipped generated inventory comparison against the restored vendor inputs.
-- [ ] Explain the late first pane, the different terminal retention intervals and the extra crash reporter session file in `cli-reverse`.
+- [ ] Explain the late first pane, the different terminal retention intervals and the extra crash reporter session file in a command home.
+  The renewed CLI records move the session file from 1.313 in `cli-reverse` to the candidate in `cli-parity`, so `98 --check` reports two findings.
+  Show what keeps the file with a run of each app's last command, then state the cause from that run and bring `98 --check` back to no finding.
   Retire a recorded cause only when a fresh run resolves it or shows it no longer occurs.
 
 ##### Product acceptance
