@@ -8,7 +8,8 @@
 // The snapshot keeps the facts the judge needs (`ToolchainFacts`): for an
 // asset catalog its header keys and the digest of its renditions, for an App
 // Intents JSON file the toolchain fields and the digest of the rest, and for a
-// Mach-O file whose structure differs its weak imports and deployment target.
+// Mach-O file whose structure differs the library and weakness of each import
+// only the host has, read from the built executable, and its deployment target.
 
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { orderFreeJsonDigest } from "./build-compare";
@@ -39,10 +40,15 @@ export interface PathFacts {
 	json_pointers?: Record<string, string> | undefined;
 	/** App Intents JSON: order-free digest without the toolchain fields. */
 	json_rest_sha256?: string | undefined;
-	/** Mach-O: the digest of each weakly imported symbol name, sorted. */
-	weak_imports?: string[] | undefined;
+	/** Mach-O: each import only the host has, by the digest of its name, with its library and weakness (`nm -m`). */
+	new_imports?: Record<string, NewImport> | undefined;
 	/** Mach-O: the deployment target of LC_BUILD_VERSION. */
 	minos?: string | undefined;
+}
+
+export interface NewImport {
+	library: string;
+	weak: boolean;
 }
 
 export interface ToolchainFacts {
@@ -69,12 +75,11 @@ export interface ToolchainCause {
 		string,
 		Record<string, { host: string | null; reference: string | null }>
 	>;
-	/** Per Mach-O file, the imports only the host has, which must be weak, and the deployment target. */
+	/** Per Mach-O file, the imports only the host has, each with its library and weak, and the deployment target. */
 	imports: Record<
 		string,
 		{
-			only_host: string[];
-			weak: boolean;
+			only_host: ({ name: string } & NewImport)[];
 			minos: string;
 			ls_minimum_system_version: string;
 		}
@@ -146,16 +151,31 @@ export function jsonFacts(text: string): PathFacts | undefined {
 	};
 }
 
-/** The facts of a Mach-O file: weak imports from `nm -m`, the deployment target from `otool -l`. */
-export function importFacts(nmLines: string[], otool: string): PathFacts {
-	const weak = nmLines
-		.map((l) => /\(undefined\) weak external (\S+)/.exec(l)?.[1])
-		.filter((s): s is string => !!s)
-		.map(nameDigest)
-		.sort();
+/**
+ * The facts of a Mach-O file: the library and weakness of each import whose
+ * name digest is in `only` (the imports only the host has), from `nm -m`, and
+ * the deployment target from `otool -l`.
+ */
+export function importFacts(
+	nmLines: string[],
+	otool: string,
+	only: Set<string>,
+): PathFacts {
+	const found: [string, NewImport][] = [];
+	for (const line of nmLines) {
+		const m = /\(undefined\) (weak )?external (\S+) \(from ([^)]+)\)/.exec(
+			line,
+		);
+		const name = m?.[2];
+		if (!m || !name || !only.has(nameDigest(name))) continue;
+		found.push([nameDigest(name), { library: m[3] as string, weak: !!m[1] }]);
+	}
 	const minos = /cmd LC_BUILD_VERSION[\s\S]*?\n\s*minos (\S+)/.exec(otool)?.[1];
 	if (!minos) throw new Error("no LC_BUILD_VERSION deployment target");
-	return { weak_imports: weak, minos };
+	return {
+		new_imports: Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1))),
+		minos,
+	};
 }
 
 /** The difference keys the cause covers, one per property-list key and one per content path. */
@@ -176,7 +196,7 @@ export function toolchainStructures(
 	return Object.fromEntries(
 		Object.entries(c.imports).map(([p, i]) => [
 			p,
-			{ imported: { only_host: i.only_host } },
+			{ imported: { only_host: i.only_host.map((x) => x.name) } },
 		]),
 	);
 }
@@ -327,6 +347,24 @@ function jsonFindings(i: ToolchainInput, facts: ToolchainFacts): string[] {
 
 type ImportListed = ToolchainCause["imports"][string];
 
+/** One listed import against the executable's own facts for it. */
+function listedImportFindings(
+	at: string,
+	listed: NewImport,
+	fact: NewImport | undefined,
+): string[] {
+	if (!listed.weak)
+		return [
+			`${at} is listed as strong; a strong new import is not a toolchain difference`,
+		];
+	if (!fact) return [`${at} is not a new import of the host`];
+	const out: string[] = [];
+	if (!fact.weak) out.push(`${at} is not a weak import`);
+	if (fact.library !== listed.library)
+		out.push(`${at} is imported from ${fact.library}, not ${listed.library}`);
+	return out;
+}
+
 function importPathFindings(
 	key: string,
 	path: string,
@@ -334,17 +372,16 @@ function importPathFindings(
 	h: PathFacts | undefined,
 	lsMinimum: string | undefined,
 ): string[] {
-	if (!h?.weak_imports || !h.minos)
+	if (!h?.new_imports || !h.minos)
 		return [`${key}: the snapshot holds no import facts for ${path}`];
-	const out: string[] = [];
-	if (!c.weak)
-		out.push(
-			`${key}: ${path}: a strong new import is not a toolchain difference`,
-		);
-	const weak = new Set(h.weak_imports);
-	for (const name of c.only_host)
-		if (!weak.has(nameDigest(name)))
-			out.push(`${key}: ${path}: ${name} is not a weak import`);
+	const facts = h.new_imports;
+	const out = c.only_host.flatMap((x) =>
+		listedImportFindings(
+			`${key}: ${path}: ${x.name}`,
+			x,
+			facts[nameDigest(x.name)],
+		),
+	);
 	if (h.minos !== c.minos)
 		out.push(
 			`${key}: ${path}: the deployment target is ${h.minos}, not ${c.minos}`,

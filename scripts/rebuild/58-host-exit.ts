@@ -52,6 +52,7 @@ import {
 	SNAPSHOT_FILE,
 	type Snapshot,
 	type StructureDelta,
+	toolchainCauseFindings,
 	toolchainWrittenOut,
 } from "./57-host-bundle";
 import { offlineVerdict } from "./100-offline-matrix";
@@ -91,6 +92,7 @@ import {
 } from "./lib/host-inputs";
 import { OFFLINE_RECORD } from "./lib/offline-matrix";
 import { restoreOnSignal } from "./lib/scratch-restore";
+import type { ToolchainCause } from "./lib/toolchain-cause";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -549,6 +551,51 @@ export function unsettledFindings(
 		.map((p) => `${p}: neither equal nor equal under a rule`);
 }
 
+/** A recorded toolchain cause, the App Intents paths it lists, and what 57 finds against it. */
+export interface ToolchainSettlement {
+	cause: string;
+	paths: string[];
+	findings: string[];
+}
+
+export function settlementOf(
+	key: string,
+	cause: ToolchainCause,
+	findings: string[],
+): ToolchainSettlement {
+	return { cause: key, paths: Object.keys(cause.json).sort(), findings };
+}
+
+/**
+ * The App Intents paths the comparison leaves neither equal nor equal under a
+ * rule. The candidate builds with another toolchain than the reference
+ * bundle, so a path is also accepted when a toolchain cause lists it and 57
+ * finds nothing against that cause; the row names each cause it rests on.
+ */
+export function appIntentsFindings(
+	results: Map<string, string>,
+	paths: string[],
+	settled: ToolchainSettlement[],
+): { findings: string[]; rests_on: { cause: string; paths: string[] }[] } {
+	const findings = unsettledFindings(results, paths, "App Intents path");
+	const out: string[] = [];
+	const rests = new Map<string, string[]>();
+	for (const f of findings) {
+		const path = f.replace(/: neither equal nor equal under a rule$/, "");
+		const s = settled.find((x) => x.paths.includes(path));
+		if (!s || f === path) out.push(f);
+		else if (s.findings.length > 0)
+			out.push(
+				`${path}: the toolchain cause ${s.cause} does not hold (${s.findings.length} finding${s.findings.length === 1 ? "" : "s"})`,
+			);
+		else rests.set(s.cause, [...(rests.get(s.cause) ?? []), path]);
+	}
+	return {
+		findings: out,
+		rests_on: [...rests].map(([cause, p]) => ({ cause, paths: p.sort() })),
+	};
+}
+
 /**
  * The Mach-O paths whose linked libraries are not shown equal. A path the
  * comparison settles is equal. A path with a recorded structure difference
@@ -573,6 +620,27 @@ export function libraryFindings(
 			);
 	}
 	return out;
+}
+
+/** Each recorded toolchain cause with what 57 finds against it. */
+function toolchainSettlements(
+	root: string,
+	snap: Snapshot,
+): ToolchainSettlement[] {
+	return readJson<{ differences: Recorded[] }>(
+		root,
+		DIFFERENCES_FILE,
+	).differences.flatMap((r) =>
+		r.toolchain
+			? [
+					settlementOf(
+						r.key,
+						r.toolchain,
+						toolchainCauseFindings(root, snap, [r]),
+					),
+				]
+			: [],
+	);
 }
 
 export function bundlePart(finding: string): string {
@@ -600,6 +668,11 @@ function bundleRows(
 		p.includes("/Metadata.appintents/"),
 	);
 	const own = (id: string) => findings.filter((f) => bundlePart(f) === id);
+	const intentsJudged = appIntentsFindings(
+		results,
+		intents,
+		toolchainSettlements(root, snap),
+	);
 	const records = [
 		SNAPSHOT_FILE,
 		DIFFERENCES_FILE,
@@ -634,13 +707,14 @@ function bundleRows(
 		}),
 		hex("diff-app-intents", "Diff the two bundles' App Intents metadata.", {
 			...tie.open,
-			findings: [
-				...own("diff-app-intents"),
-				...unsettledFindings(results, intents, "App Intents path"),
-			],
+			findings: [...own("diff-app-intents"), ...intentsJudged.findings],
 			checks,
 			records,
-			facts: { ...tie.facts, app_intents_paths: intents.length },
+			facts: {
+				...tie.facts,
+				app_intents_paths: intents.length,
+				rests_on: intentsJudged.rests_on,
+			},
 		}),
 		hex("diff-linked-libraries", "Diff the two bundles' linked libraries.", {
 			...tie.open,

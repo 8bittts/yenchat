@@ -952,7 +952,7 @@ export function snapshot(root: string, work: string): Snapshot {
 			host_inputs: hostInputs,
 			structure_deltas: deltas,
 			toolchain_facts: {
-				host: bundleFacts(app, host, structurePaths(host, reference)),
+				host: bundleFacts(app, host, structurePaths(host, reference), deltas),
 				reference: bundleFacts(ref, reference, []),
 			},
 			host,
@@ -964,11 +964,12 @@ export function snapshot(root: string, work: string): Snapshot {
 	}
 }
 
-/** The facts the toolchain cause judges: each asset catalog, each App Intents JSON file, and each Mach-O file named. */
+/** The facts the toolchain cause judges: each asset catalog, each App Intents JSON file, and the new imports and deployment target of each Mach-O file named. */
 function bundleFacts(
 	bundle: string,
 	entries: SnapEntry[],
 	machos: string[],
+	deltas: Record<string, StructureDelta> = {},
 ): Record<string, PathFacts> {
 	const out: Record<string, PathFacts> = {};
 	for (const e of entries) {
@@ -985,6 +986,7 @@ function bundleFacts(
 		out[path] = importFacts(
 			toolLines("nm", ["-m", join(bundle, path)]),
 			toolLines("otool", ["-l", join(bundle, path)]).join("\n"),
+			new Set(deltas[path]?.imported?.only_host ?? []),
 		);
 	return out;
 }
@@ -1000,7 +1002,7 @@ function referenceToolchain(root: string): Toolchain {
 }
 
 /** Each way a recorded toolchain cause does not hold for the snapshot. */
-function toolchainCauseFindings(
+export function toolchainCauseFindings(
 	root: string,
 	snap: Snapshot,
 	listed: Recorded[],

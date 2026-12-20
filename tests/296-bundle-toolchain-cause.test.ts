@@ -463,8 +463,8 @@ describe("58's App Intents row with a toolchain cause", () => {
 		});
 		for (const s of [other, value])
 			expect(appIntentsFindings(results, paths, s).findings).toEqual([
-				`${AD}: the toolchain cause toolchain:27B52-27C47 does not hold (1 finding)`,
 				`${VJ}: the toolchain cause toolchain:27B52-27C47 does not hold (1 finding)`,
+				`${AD}: the toolchain cause toolchain:27B52-27C47 does not hold (1 finding)`,
 			]);
 	});
 
