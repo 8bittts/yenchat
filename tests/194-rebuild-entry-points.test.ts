@@ -151,13 +151,17 @@ describe("entry-point acceptance coverage", () => {
 		}
 	});
 
-	test("terminal identity has a provisional row for each captured value", () => {
+	test("terminal identity has a row for each captured value, citing the guest 1.313 record", () => {
 		const capture = JSON.parse(
 			readFileSync(
-				join(repoRoot, "rebuild/captures/reference-runtime.json"),
+				join(repoRoot, "rebuild/captures/guest/reference-runtime.json"),
 				"utf8",
 			),
-		) as { shell: { yen_variables: Record<string, string> } };
+		) as {
+			capture: { provisional: boolean };
+			shell: { yen_variables: Record<string, string> };
+		};
+		expect(capture.capture.provisional).toBe(false);
 		const identity = readEntryData(repoRoot).acceptance.filter((r) =>
 			String(r.id).startsWith("EID-"),
 		);
@@ -179,9 +183,9 @@ describe("entry-point acceptance coverage", () => {
 			expect(named(word).length).toBeGreaterThan(0);
 		}
 		for (const row of identity) {
-			expect(String(row.notes)).toContain("Provisional");
+			expect(String(row.notes)).not.toContain("Provisional");
 			expect(row.reference_evidence).toBe(
-				"rebuild/captures/reference-runtime.json",
+				"rebuild/captures/guest/reference-runtime.json",
 			);
 		}
 	});
