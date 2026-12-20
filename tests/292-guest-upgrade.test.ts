@@ -6,6 +6,7 @@ import { readRows } from "../scripts/rebuild/60-persisted-state";
 import { ACCEPTANCE_ROWS } from "../scripts/rebuild/63-upgrade-acceptance";
 import {
 	guestHomeOf,
+	REGENERATION_ADDED_KEYS,
 	regeneratedRecord,
 	tieFailures,
 	transitionOf,
@@ -1108,7 +1109,10 @@ describe("guest upgrade wallpaper facts from a collection", () => {
 				home_media: { dirs: { Movies: 1 }, launches: {} },
 			}),
 		).toEqual(["home_media"]);
-		expect(tieFailures(r, { ...derived, entries: {} })).toEqual(["entries"]);
+		// Key maps are tied key by key; home_media is one value.
+		expect(tieFailures(r, { ...derived, entries: {} })).toEqual(
+			Object.keys(r.entries).map((k) => `entries.${k}`),
+		);
 	});
 });
 
@@ -1142,6 +1146,55 @@ describe("guest upgrade record regeneration", () => {
 		other.domain_changes = { "f0-f1": [] };
 		expect(() =>
 			regeneratedRecord(r, derivedOf(other), wallpaper, "ab".repeat(32)),
-		).toThrow("domain_changes, home_media");
+		).toThrow(/domain_changes\.s1-s2, domain_changes\.f0-f1, home_media$/);
+	});
+});
+
+describe("guest upgrade regeneration tie with keys added after the records", () => {
+	const derivedOf = (r: UpgradeRecord) => ({
+		entries: r.entries,
+		dirs: r.dirs,
+		domain_changes: r.domain_changes,
+		home_media: r.home_media ?? null,
+	});
+	const movies = { s1: null, s2: ["TV"] };
+
+	test("the named list holds exactly dirs.Movies with the commit that added it", () => {
+		expect(REGENERATION_ADDED_KEYS).toEqual({ "dirs.Movies": "b52813cd" });
+	});
+
+	test("a derived key on the named list is allowed, and the record keeps no such key", () => {
+		const r = record();
+		const d = { ...derivedOf(r), dirs: { ...r.dirs, Movies: movies } };
+		expect(tieFailures(r, d, REGENERATION_ADDED_KEYS)).toEqual([]);
+		const next = regeneratedRecord(r, d, {}, "ab".repeat(32));
+		expect(next.dirs).toEqual(r.dirs);
+		expect("Movies" in next.dirs).toBe(false);
+	});
+
+	test("an extra derived key off the list refuses, and so does any extra key in the strict tie", () => {
+		const r = record();
+		const music = { ...derivedOf(r), dirs: { ...r.dirs, Music: movies } };
+		expect(tieFailures(r, music, REGENERATION_ADDED_KEYS)).toEqual([
+			"dirs.Music",
+		]);
+		const withMovies = { ...derivedOf(r), dirs: { ...r.dirs, Movies: movies } };
+		expect(tieFailures(r, withMovies)).toEqual(["dirs.Movies"]);
+	});
+
+	test("a key the record holds that the derivation lacks refuses", () => {
+		const r = record();
+		const { ".ssh": _gone, ...rest } = r.dirs;
+		expect(
+			tieFailures(r, { ...derivedOf(r), dirs: rest }, REGENERATION_ADDED_KEYS),
+		).toEqual(["dirs..ssh"]);
+		expect(() =>
+			regeneratedRecord(
+				r,
+				{ ...derivedOf(r), dirs: rest },
+				{},
+				"ab".repeat(32),
+			),
+		).toThrow("dirs..ssh");
 	});
 });
