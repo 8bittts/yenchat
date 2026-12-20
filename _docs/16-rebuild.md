@@ -843,17 +843,21 @@ The guest user's home stands in for the operator's home, so the run guard (`15-r
 One run is one app: its verify copy from `scripts/manual/18-make-verify-copy.sh`, made on the host from the signed copy or the release DMG, and the same app with the release identifier.
 
 The run plants decoys in the stand-in home: the release domain with `CustomYENIcon` and `CustomYENIcon2`, a saved-state canary, a keychain item under the release token-usage service, a config include in `/Users/Shared` and a pasteboard token.
-It runs the verify copy through the guards twice, once only running and once kept in the Dock, and reads which process holds a tile plug-in with `lsof`.
+It runs the verify copy through the guards twice, once only running and once kept in the Dock.
+Before each guarded phase it plants both icon keys again and reads each with `defaults read` before and after, and it names each process other than the copy that holds a tile plug-in, from `lsof` and `ps -p <pid> -o comm=`.
+The keychain check counts only when `security add-generic-password` added the decoy; over SSH it cannot (`User interaction is not allowed.`), so the record says `not-tested`.
 The negative controls, each with the reason it must fail for:
 
-- the release copy kept in the Dock: its plug-in deletes `CustomYENIcon` from the release domain, so the write guard names `Library/Preferences/com.yenchat.yen.plist`; when no plug-in loads or the guard passes, the icon case is `not-settled`;
+- the release copy launched under a guest plan: its plug-in deletes `CustomYENIcon` from the release domain, so the key reads absent after and the write guard names `Library/Preferences/com.yenchat.yen.plist`; when no other process holds its plug-in, the guard passes or the key stays, the domain and `CustomYENIcon` are `not-settled`;
 - a fixture config naming the decoy include: the plan guard refuses the `config-file`, and the engine's `+show-config` shows the decoy's value;
 - one byte in the control copy and one in a canary: the write guard names both;
 - the Dock's pid and the release copy as targets: the target guard refuses the pid and the release identifier;
 - two backends on one session folder: the plan guard refuses them;
 - a harness copy to the pasteboard: the digest changes.
 
-`judgeIsolation` reads only the record's facts: the icon case is `isolated` when both verify phases passed and the release copy's control failed on the release domain, and `not-isolated` when a verify phase failed on it.
+`judgeIsolation` reads only the record's facts: the domain is `isolated` when both verify phases passed and the release copy's control failed on the release domain, and `not-isolated` when a verify phase failed on it; each icon key is judged from its own reading.
+The Dock's tile extension loads the verify copy's plug-in, which removes `CustomYENIcon` from the release domain, so the release domain and that key are not isolated on a shared Mac, while `CustomYENIcon2` is isolated for writes.
+That result is accepted as it is: the plug-in names the release domain as upstream's plug-in names its own, its only write is the removal of a legacy key that the release app removes itself, and no code changes for it.
 
 ```bash
 bun scripts/rebuild/101-guest-isolation.ts --run --app reference|candidate --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app> --release <YEN.app>
