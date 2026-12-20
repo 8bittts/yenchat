@@ -613,9 +613,20 @@
 			"surfaces": [],
 			"unchanged": {},
 			"upg": []
+		},
+		{
+			"commit": "1fc35a92ff9a4add782df0062be3759bf49a20ed",
+			"paths": [
+				"yen-cli/commands/core/web"
+			],
+			"reason": "Merges rebuild-webcli. Its diff against the first parent is the yen web change of 97f385e9, ab016bf0, 165dde1e and 92f9775c, each decided here: the answer is read with plutil, trimmed only at its ends and deleted after every answer, and the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.",
+			"subject": "Merge rebuild-webcli: the yen web fix without python3 into the candidate.",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
 		}
 	],
-	"count": 35,
+	"count": 36,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
