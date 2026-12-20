@@ -1783,17 +1783,18 @@ A cause explains a whole difference, or one item that only one app lists in a li
 A list difference stands only when each of its items has exactly one cause, so a first launch that differs by the saved position and by the icon record names both causes, and an item no cause claims stays a finding.
 A cause can also state a fact of the whole record that `--check` reads in every run, whether or not the cause explains a difference there.
 
-- `detect-file-left`: 1.313's first prompt's `yen-ide-detect` file stays in the temporary folder after 12 of 46 launches (`BDF-app.detect-file-left-at-hang-up`).
+- `detect-file-left`: 1.313's first prompt's `yen-ide-detect` file stays in the temporary folder after 11 of 46 launches (`BDF-app.detect-file-left-at-hang-up`).
   The candidate has the fix (`tests/254-detect-file-hang-up.test.ts`), left no such file in any of its 46 launches, and one such file in any launch of either run is a finding.
 - `first-launch-position`: the first launch in a clone saves no `NSWindowLastPosition`, whichever app it is, and the same launch of the second app saves one.
   Each other launch saves the same position in both apps or none in both, so each app saves it in 29 of 46 launches.
   Why the first launch saves none is not established.
-- `crash-reporter-run-left`: in the earlier `cli-reverse.json` 1.313's command home kept the crash reporter's session file of an unclosed run beside its lock, where the other three command homes kept the lock only.
-  Every launch of both apps, each ended with `SIGTERM`, lists such a file outside the roots, and none wrote a crash record, so the file marks a run the reporter did not close.
-  The cause holds for 1.313 in that run only, for that exact path beside its lock.
-  The renewed records do not repeat it: the candidate's command home in `cli-parity.json` keeps the file, and no home in `cli-reverse.json` does.
-  In both pairs the app that ran second kept it, in 2 of 8 command homes, so the file follows neither one app nor one order.
-  `98 --check` reports two findings for it, the candidate's file with no named cause and the cause that explains no difference, until a run shows what keeps the file.
+- `crash-reporter-run-left`: either app's command home can keep the crash reporter's session file of one run beside that run's lock, in either run.
+  Each app-executable command starts a reporter run with its own folder and lock, and the file is the session of the last start that removed the earlier run folders, so it needs earlier app-executable commands in the same home.
+  In a diagnostic guest run it stays in 8 of 20 full plan passes (1.313 5 of 10, the candidate 3 of 10, in both orders) and in none of 160 single commands in a fresh home.
+  Duration and load do not separate the starts that keep it, and why only part of the starts do is not established.
+  Every launch of both apps, each ended with `SIGTERM`, lists such a file outside the roots (92 of 92), and none wrote a crash record, so the file marks a run the engine's reporter did not close in either app, not a difference between the apps.
+  The cause claims that exact path beside its run's lock and no other file of the run folder.
+  Because the file stays in about 4 of 10 homes, a pair of records in which no home or every home keeps it is expected, so the cause carries `intermittent` and `--check` does not report it as unused.
 
 Three more causes name what the candidate does on purpose, and each holds only for the exact values that both apps must give (`tests/240-guest-cli-parity.test.ts`):
 - `icon-record`: the candidate stores the Dock tile icon record `CustomYENIcon2` when its icon update runs, which is when the icon name or the build differs from the last one applied, and only after `NSWorkspace.setIcon` succeeds; 1.313 never stores it (`BDF-app.dock-tile-record-never-written`).

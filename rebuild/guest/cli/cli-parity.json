@@ -2846,7 +2846,7 @@
 		},
 		{
 			"candidate": ".cache/yen/sentry/<uuid>.run.lock,.cache/yen/sentry/<uuid>.run/session.json,.config/yen/ide/non-interference-slo.tsv,.config/yen/ide/timeline.log,.config/yen/ide/trusted-debug-projects,.config/yen/ide/trusted-devcontainer-projects,.config/yen/ide/trusted-env-projects,.config/yen/ide/trusted-lsp-projects,.config/yen/ide/trusted-share-projects,.config/yen/ide/trusted-workflow-projects,.config/yen/ide/verify/flaky-ledger.tsv",
-			"cause": null,
+			"cause": "crash-reporter-run-left",
 			"field": "paths",
 			"release": ".cache/yen/sentry/<uuid>.run.lock,.config/yen/ide/non-interference-slo.tsv,.config/yen/ide/timeline.log,.config/yen/ide/trusted-debug-projects,.config/yen/ide/trusted-devcontainer-projects,.config/yen/ide/trusted-env-projects,.config/yen/ide/trusted-lsp-projects,.config/yen/ide/trusted-share-projects,.config/yen/ide/trusted-workflow-projects,.config/yen/ide/verify/flaky-ledger.tsv",
 			"subject": "home-files"

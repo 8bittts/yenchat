@@ -126,6 +126,8 @@ export interface Cause {
 	claims?: (e: Element, d: Difference, first: App | null) => boolean;
 	/** Why the cause's fact does not hold in a record, one reason per launch or file; checked in every record whether or not the cause explains a difference there. */
 	refuted?: (record: CliRecord) => string[];
+	/** The difference shows in some runs and not in others, so a pair of records that shows none is expected and the cause is not reported unused. */
+	intermittent?: true;
 }
 
 /** One item that only one app lists in a list-valued fact. */
@@ -269,19 +271,15 @@ function iconRecordRefuted(record: CliRecord): string[] {
 
 const SENTRY_RUN = ".cache/yen/sentry/<uuid>.run";
 
-/** The crash reporter's session file of an unclosed run in 1.313's command home, beside that run's lock, in the run that put the candidate first. */
-function releaseSentrySession(
-	e: Element,
-	d: Difference,
-	first: App | null,
-): boolean {
+/** The crash reporter's session file of an unclosed run in either app's command home, beside that run's lock, in either run. */
+function sentrySession(e: Element, d: Difference): boolean {
 	return (
-		first === "candidate" &&
 		d.subject === "home-files" &&
 		d.field === "paths" &&
-		e.app === "release" &&
 		e.item === `${SENTRY_RUN}/session.json` &&
-		listed(d.release).includes(`${SENTRY_RUN}.lock`)
+		listed(e.app === "release" ? d.release : d.candidate).includes(
+			`${SENTRY_RUN}.lock`,
+		)
 	);
 }
 
@@ -378,8 +376,9 @@ export const CLI_CAUSES: Cause[] = [
 	},
 	{
 		id: "crash-reporter-run-left",
-		fact: "In the run that put the candidate first, 1.313's command home holds the crash reporter's session file of an unclosed run beside that run's lock; the candidate's holds the lock only, and in the other run both hold the lock only. Every launch of both apps, each ended with SIGTERM, lists such a session file outside the snapshot roots (92 of 92), and no launch wrote a crash record, so the file marks a run the crash reporter did not close, not a crash. The engine's CLI actions exit without closing the reporter, which writes the file from its own start-up thread. Why only this run of 1.313 kept the file after its last command is not established.",
-		claims: releaseSentrySession,
+		fact: "Either app's command home can keep the crash reporter's session file of one run beside that run's lock, in either run. Each app-executable command starts a reporter run with its own folder and lock, and the file is the session of the last start that removed the earlier run folders, so it needs earlier app-executable commands in the same home. In a diagnostic guest run it stays in 8 of 20 full plan passes (1.313 5 of 10, the candidate 3 of 10, in both orders) and in none of 160 single commands in a fresh home; duration and load do not separate the starts that keep it, and why only part of the starts do is not established. Every launch of both apps, each ended with SIGTERM, lists such a session file outside the snapshot roots (92 of 92), and no launch wrote a crash record, so the file marks a run the engine's reporter did not close in either app, not a crash and not a difference between the apps. The cause claims that exact path beside its run's lock and no other file of the run folder, and because the file stays in about 4 of 10 homes, a pair of records in which no home or every home keeps it is expected.",
+		claims: sentrySession,
+		intermittent: true,
 	},
 	{
 		id: "engine-themes",
@@ -1232,7 +1231,7 @@ function causeFindings(
 	);
 	for (const c of causes) {
 		const idle = held.filter((h) => !h.used.has(c.id));
-		if (idle.length === held.length)
+		if (idle.length === held.length && !c.intermittent)
 			out.push(`cause ${c.id} explains no difference`);
 		else if (c.order)
 			for (const h of idle)
