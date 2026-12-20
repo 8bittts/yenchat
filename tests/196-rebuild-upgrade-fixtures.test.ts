@@ -346,6 +346,22 @@ describe("committed upgrade sets", () => {
 		const ids = upg.map((row) => row.id);
 		expect(ids).toContain("UPG-live-session");
 		expect(ids).toContain("UPG-downgrade");
+		// The backlog names both outcomes; each is observed on the signed
+		// candidate in a guest, so each is a signed-app row of its own.
+		for (const id of ["UPG-kept-shell-cli", "UPG-release-config-path"]) {
+			const row = upg.find((u) => u.id === id);
+			expect(row?.check).toBe("signed-app");
+			expect(row?.carry).toBe("must-carry");
+			expect((row?.cites as string[] | undefined)?.length ?? 0).toBeGreaterThan(
+				1,
+			);
+		}
+		expect(
+			String(upg.find((u) => u.id === "UPG-kept-shell-cli")?.expected),
+		).toContain("next prompt");
+		expect(
+			String(upg.find((u) => u.id === "UPG-release-config-path")?.expected),
+		).toContain("YEN_CONFIG_PATH");
 		expect(new Set(upg.map((row) => row.status))).toEqual(new Set(["pending"]));
 		// Negative control: a guarded row without fixture coverage stops the generator.
 		const partial = { ...coverage };
