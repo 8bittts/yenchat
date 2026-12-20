@@ -1025,12 +1025,15 @@ describe("a tree", () => {
 		const report = tree("good", files, caseRows(files, []));
 		expect(report.errors).toEqual([]);
 		expect(report.status).toBe(0);
-		expect(report.receipt).toContain("RAN|guest-sessions|records=19 of 19");
+		const n = Object.keys(SESSION_RUNS).length;
+		expect(report.receipt).toContain(`RAN|guest-sessions|records=${n} of ${n}`);
 	});
 	test("with no record fails", () => {
 		const report = tree("empty", [], "");
 		expect(report.status).toBe(1);
-		expect(report.receipt).toContain("FAIL|guest-sessions|records=0 of 19");
+		expect(report.receipt).toContain(
+			`FAIL|guest-sessions|records=0 of ${Object.keys(SESSION_RUNS).length}`,
+		);
 	});
 	test("with no rows fails", () => {
 		expect(tree("no-rows", files, null).errors).toEqual([
