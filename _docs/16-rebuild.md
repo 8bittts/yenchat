@@ -176,6 +176,39 @@ It never signals any other new holder: it records it as unowned, and when one st
 `handoff.txt` records only counts, the click each process followed, whether its app is the scheme's default handler, and whether that handler ran before the clicks; a handler that ran before receives the click in the operator's own session, so that scheme reads `not observed`, and a click that never ran reads `not clicked`.
 The terminal-links row passes only when both hand-off clicks ran, the hand-off record exists with no stuck process and no unowned holder, and each scheme reads `started the default handler`; `not observed`, `not clicked` and `started no process` keep it pending.
 
+### Captures in the guest
+
+`scripts/rebuild/102-guest-runtime-capture.ts --run` runs `04-capture-runtime.ts --guest` in a disposable clone of the guest baseline that holds no other YEN, one clone per run, deleted after it ([Disposable macOS guest](#disposable-macos-guest)).
+It pushes bun, the committed capture sources (`GUEST_TOOL_PATHS`) and a verify copy made on the host by `18-make-verify-copy.sh`, and writes the record to `rebuild/captures/guest/`: `reference-runtime.json` for 1.313, and `candidate-runtime.json`, `candidate-runtime-sessions-on.json` and `candidate-runtime-bash.json` for the candidate.
+In guest mode the fixture keeps the app's first window, the probe pane runs the copy's own dictionary script for the window count (the fixture's `relay` program), the harness sends no Apple Event, and the copy stops by `SIGTERM` to its recorded pid.
+A guest run reads no front app, sends no `yen web` command and makes no split or link click, so its record holds no web or link facts; the probe also runs `yen reload` from its pane (`shell.yen_reload_own_*`).
+The runner keeps the TCC log's Accessibility requests, the copy's reload log lines and any Command Line Tools installer as raw lines in the evidence.
+It reads the stand-in release domain `com.yenchat.yen` with `defaults read` before the launch and after the run, and the record keeps each reading's state, plist size and top-level keys (`guest.release_domain`) and the changed paths (`operator_state.changed`).
+`--check` fails on a record whose digest, `host: guest`, provisional mark or privacy is wrong (`tests/289-guest-runtime-capture.test.ts`, `tests/290-dock-tile-release-domain.test.ts`).
+
+The copy's Dock tile plug-in writes the release domain, which a guest cannot isolate, so a guest run has one changed operator root and two run problems for it.
+The named cause `dock-tile-release-domain` (`scripts/rebuild/lib/runtime-capture-judges.ts`) explains them only when the record shows all four:
+1. The changed paths are exactly `Library/Preferences/com.yenchat.yen.plist`.
+2. Before the launch the domain did not exist, or held only the keys it holds after plus `CustomYENIcon`.
+3. After the run it holds no key that it lacked before, read with `defaults read`, with the plist's size recorded.
+4. `rebuild/guest/isolation/<app>.json` judges the domain `not-isolated` for that app.
+
+Any other changed path, a gained key or a missing fact keeps the finding, and a host record never meets the cause.
+The run guard's lines stay in `capture.run_problems`, and `capture.explained_by` names the cause that explains them.
+A guest record drops `capture.provisional` only when its clone was deleted and the cause explains every run problem (`withGuestMark`); `--mark` derives the mark again from each record's own facts without a run.
+
+The 34 non-web rows of `entry-identity`, `entry-sessions` and `entry-shell-cli` read the guest records and cite `rebuild/captures/guest/reference-runtime.json` as their reference, except a row that names a test as its reference (`13-runtime-capture-rows.ts`, `tests/291-guest-row-move.test.ts`).
+The web, split-focus and link rows (`ECA-web-status`, `ECA-web-open`, `ECA-web-open-split`, `ECA-web-stateful-targets` and `ECA-terminal-links`) stay on the host record, which stays provisional; they wait for a build with the `yen web` fix and a front window.
+In the 1.313 copy, `yen reload` from a pane exits 1 with "Could not find YEN process", because its CLI looks for the release executable name; the candidate's reload reaches the copy.
+At the first prompt the 1.313 copy runs `ide detect`, which starts `python3` and, in a guest without the developer tools, the Command Line Tools installer; the candidate starts neither.
+Both apps request Accessibility at each launch, because the default global Quick Terminal keybind makes `GlobalEventTap.enable` ask.
+
+```bash
+bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate [--sessions on] [--entry-shell bash] --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app>
+bun scripts/rebuild/102-guest-runtime-capture.ts --mark --forbid <ssh-user>,<host>
+bun scripts/rebuild/102-guest-runtime-capture.ts --check --forbid <ssh-user>,<host>
+```
+
 ## Source inventory
 
 `05-source-inventory.ts` explains every file of the generated tree (`yen-terminal/ghostty`) by replaying the overlay pipeline, not by reading a directory.
@@ -377,7 +410,7 @@ Five authored `acceptance` sets hold one row per contract, grouped by the Phase 
 A sixth, `entry-ide-flags` (`EIF`), covers the flags and enum words of `yen ide`, one row per subcommand or flag family and reference test.
 Each row adds `contract` and `cites`, the universe IDs it covers, to the acceptance fields, and `notes` where the code and an owner doc disagree or a fixture is still owed.
 Rows start `pending` with `source-inspected` evidence; `reference_evidence` names a tracked test, check script or capture, or is `null`.
-The `entry-identity` rows come from `rebuild/captures/reference-runtime.json` and are provisional, because that capture ran with persistent sessions off.
+The `entry-identity` rows come from the guest records, with `rebuild/captures/guest/reference-runtime.json` as their reference ([Captures in the guest](#captures-in-the-guest)).
 
 An `EIF` row's `reference_evidence` names the test file under `tests/` that passes or asserts every cited flag or word as a literal token.
 A token ends at whitespace, a double quote, a backtick or the punctuation of usage text, so a word inside a shell stub, a path or an escape does not count; comments, regular expressions and `test` and `describe` titles never count.
