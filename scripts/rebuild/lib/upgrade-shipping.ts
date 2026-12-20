@@ -171,6 +171,12 @@ const ZMX_WITH_STRING_GATES =
 const RELOAD_OWN_BUNDLE =
 	"yen reload and yen config reset signal the app processes of the executable the CLI's own bundle names, and skip a CLI action of that executable. In the release that executable is the app the reference signaled, so an upgraded install reloads the same process. No file, preference or session record changes.";
 
+const WEB_ANSWER_PLUTIL =
+	"yen web reads the app's JSON answer with /usr/bin/plutil instead of python3, which is a developer-tools shim on a Mac without the Command Line Tools; the printed text and exit statuses stay the same. The answer is a temporary file under /tmp for one command, so no file, preference or session record an upgrade carries changes.";
+
+const WEB_ANSWER_CLEANUP =
+	"yen web deletes its one-command answer file under /tmp after a rejected or unreadable answer, as it already did after an accepted one, and prints the error lines with printf; the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -354,6 +360,22 @@ export const DECISIONS: Record<string, Decision> = {
 				"UPS-session.socket-dir",
 			].map((id) => [id, OWN_BUNDLE_LIBS_ONLY]),
 		),
+	},
+	"97f385e997e443a660d66d8a2dccf2dfe3f5a71f": {
+		upg: [],
+		reason: WEB_ANSWER_PLUTIL,
+	},
+	ab016bf0f225b2e4468fe4c5a6dc018a32404fe8: {
+		upg: [],
+		reason: WEB_ANSWER_PLUTIL,
+	},
+	"165dde1e3d1cf7062d3a4396146240464ae4b393": {
+		upg: [],
+		reason: WEB_ANSWER_CLEANUP,
+	},
+	"92f9775cb74102014364e4df02dc2ed0ecb1e4ab": {
+		upg: [],
+		reason: WEB_ANSWER_CLEANUP,
 	},
 };
 
