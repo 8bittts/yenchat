@@ -10,6 +10,7 @@ import {
 } from "../scripts/lib/rebuild-data";
 import { testsFromResults } from "../scripts/rebuild/50-native-lanes";
 import {
+	dispositionFindings,
 	recordedSkips,
 	recordedTests,
 	report,
@@ -29,7 +30,8 @@ import { declaredTests } from "../scripts/rebuild/lib/swift-tests";
 // digest its generator wrote, each lane is defined by its script at the
 // reference app commit, every executed identifier traces to a declaration,
 // and the lane comparison fails on a missing, skipped, failed or empty run,
-// including a failure or skip of a test the record does not hold.
+// including a failure or skip of a test the record does not hold. Every
+// declared test no executed lane ran has exactly one authored disposition.
 
 const repoRoot = process.cwd();
 const SETS = {
@@ -578,5 +580,107 @@ describe("the lane comparison", () => {
 			expect(skips.size).toBe(l.counts.skipped ?? 0);
 			for (const reason of skips.values()) expect(reason).toBeTruthy();
 		}
+	});
+});
+
+describe("native test dispositions", () => {
+	// Every declared test no executed lane ran (a not-executed row with lane
+	// null) has one authored disposition: a lane that can run it unattended, a
+	// prerequisite a lane cannot give, or its retirement from the rebuilt app.
+	const DISPOSITIONS = "rebuild/rows/native-test-dispositions.jsonl";
+	const parse = (text: string) =>
+		text
+			.split("\n")
+			.filter(Boolean)
+			.map((line) => JSON.parse(line) as Row);
+	const gaps = parse(setTexts["native-tests-not-executed"] ?? "").filter(
+		(r) => r.lane === null,
+	);
+	const authored = parse(readFileSync(join(repoRoot, DISPOSITIONS), "utf8"));
+	const copy = () => authored.map((r) => structuredClone(r));
+	const problems = (gapRows: Row[], dispositions: Row[]) =>
+		dispositionFindings(gapRows, dispositions).map(
+			(f) => `${f.where}: ${f.problem}`,
+		);
+	const laneRow = () => {
+		const row = authored.find((r) => r.route === "lane");
+		if (!row) throw new Error("no lane disposition");
+		return row;
+	};
+
+	test("the set is registered, canonical and valid", () => {
+		const spec = readRegistry(repoRoot).sets.find(
+			(s) => s.name === "native-test-dispositions",
+		);
+		expect(spec?.file).toBe("rows/native-test-dispositions.jsonl");
+		if (!spec) return;
+		expect(validateRowSetFile(repoRoot, spec).findings).toEqual([]);
+	});
+
+	test("every not-executed identifier has exactly one disposition", () => {
+		expect(gaps.length).toBe(summary.counts.not_executed);
+		expect(problems(gaps, authored)).toEqual([]);
+	});
+
+	test("an identifier with no disposition fails and is named", () => {
+		const rows = copy();
+		const row = rows[0] as Row;
+		const [dropped, ...rest] = row.identifiers as string[];
+		row.identifiers = rest;
+		expect(problems(gaps, rows)).toContain(`${dropped}: no disposition`);
+	});
+
+	test("an identifier with two dispositions fails and is named", () => {
+		const rows = copy();
+		const [first, second] = rows as [Row, Row];
+		const id = (first.identifiers as string[])[0] as string;
+		second.identifiers = [...(second.identifiers as string[]), id];
+		expect(problems(gaps, rows)).toContain(`${id}: 2 dispositions`);
+	});
+
+	test("a lane that does not exist fails", () => {
+		const rows = copy();
+		const row = rows.find((r) => r.id === laneRow().id) as Row;
+		row.lane = "native-nightly";
+		expect(problems(gaps, rows)).toContain(
+			`${row.id}: lane native-nightly does not exist`,
+		);
+	});
+
+	test("a lane that cannot run unattended fails", () => {
+		const rows = copy();
+		const row = rows.find((r) => r.id === laneRow().id) as Row;
+		row.lane = "native-ui";
+		expect(problems(gaps, rows)).toContain(
+			`${row.id}: lane native-ui cannot run unattended`,
+		);
+	});
+
+	test("an identifier the record does not hold fails", () => {
+		const rows = copy();
+		const row = rows[0] as Row;
+		const extra = `YENTests/${row.suite}/notInTheRecord()`;
+		row.identifiers = [...(row.identifiers as string[]), extra];
+		expect(problems(gaps, rows)).toContain(
+			`${row.id}: ${extra} is not a not-executed identifier of the record`,
+		);
+	});
+
+	test("a prerequisite without where it runs fails", () => {
+		const rows = copy();
+		const row = rows.find((r) => r.route === "prerequisite") as Row;
+		row.run_at = null;
+		expect(problems(gaps, rows)).toContain(
+			`${row.id}: prerequisite without run_at`,
+		);
+	});
+
+	test("an empty record or an empty set fails", () => {
+		expect(problems([], authored)).toContain(
+			"native-tests-not-executed: no not-executed identifiers",
+		);
+		expect(problems(gaps, [])).toContain(
+			"native-test-dispositions: no dispositions",
+		);
 	});
 });
