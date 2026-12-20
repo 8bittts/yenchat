@@ -656,7 +656,7 @@ function check(forbid: string[]): void {
 			judgment: IsolationJudgment;
 		};
 		const j = judgeIsolation(record.facts);
-		if (JSON.stringify(j) !== JSON.stringify(record.judgment))
+		if (canonicalJson(j) !== canonicalJson(record.judgment))
 			problems.push(`${file}: the stored judgment differs`);
 		for (const f of privateTokenFindings(text, {
 			privacy: machinePrivacyContext(),
@@ -664,7 +664,7 @@ function check(forbid: string[]): void {
 		}))
 			problems.push(`${file}: ${f.problem}`);
 		console.log(
-			`JUDGED|${file}|icon=${j.icon} includes=${j.includes} clipboard=${j.clipboard} findings=${j.findings.join("; ") || "none"}`,
+			`JUDGED|${file}|domain=${j.domain} icon=${j.icon} icon2=${j.icon2} includes=${j.includes} clipboard=${j.clipboard} keychain=${j.keychain} findings=${j.findings.join("; ") || "none"}`,
 		);
 	}
 	for (const p of problems) console.error(`FAIL|guest-isolation|${p}`);
