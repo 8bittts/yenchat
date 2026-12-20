@@ -5,6 +5,7 @@ import {
 } from "../../scripts/rebuild/99-guest-sessions";
 import type {
 	Fault,
+	OpsAction,
 	PaneCommand,
 	WatchMode,
 } from "../../scripts/rebuild/lib/guest-sessions";
@@ -14,6 +15,7 @@ import {
 } from "../../scripts/rebuild/lib/guest-sessions-flow";
 import type {
 	Answer,
+	FoundShell,
 	InPlace,
 	SessionCaseRecord,
 	SessionLook,
@@ -61,7 +63,20 @@ interface Session {
 	folder: string;
 	text: boolean;
 	marked: boolean;
+	/** A pane the harness recorded; the others are only found. */
+	recorded: boolean;
+	/** When a close took it out of its window, while undo can bring it back. */
+	closedAt: number | null;
+	ownerPid: number;
+	locked: boolean;
+	found: boolean;
 }
+
+const UNDO_SECONDS = 5;
+const CLOSE_GRACE_SECONDS = 2;
+const SOCKET_LIMIT = 103;
+/** The bytes `<home>/.local/state/yen/zmx/<UUID>` adds to the home. */
+const SOCKET_TAIL = 58;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const uuidOf = (text: string) =>
@@ -84,11 +99,23 @@ class SimulatedClone implements Steps {
 		ephemeral: null,
 		faults: [],
 		apple_events: { requests: 4, prompts: 0 },
+		found: {},
+		stamps: {},
 	};
 	private t = 0;
 	private pid = 1000;
 	private installed: AppKind = "release";
-	private app: { pid: number; start: number; sweeps: number } | null = null;
+	private app: {
+		pid: number;
+		start: number;
+		sweeps: number;
+		reaper: boolean;
+	} | null = null;
+	private interval: number;
+	private grace: number;
+	private lastSweep: string | null = null;
+	private fakeHome: string | null = null;
+	private launchFolder: string | null = null;
 	private lastPid = 0;
 	private on = true;
 	private marked = false;
@@ -100,7 +127,14 @@ class SimulatedClone implements Steps {
 		private readonly name: string,
 		private readonly plan: SessionPlan,
 		private readonly pins: Pins,
-	) {}
+	) {
+		this.interval = plan.interval ?? 600;
+		this.grace = plan.grace ?? DAY;
+	}
+
+	private get recorded(): Session[] {
+		return this.all.filter((s) => s.recorded);
+	}
 
 	private at(label: string): Session {
 		const s = this.all.find((x) => x.label === label);
@@ -131,13 +165,20 @@ class SimulatedClone implements Steps {
 		return alive;
 	}
 
-	/** Move the clock, and run each sweep of the reaper that falls due. */
+	/** Move the clock, end the closed panes undo can no longer bring back, and run each sweep of the reaper that falls due. */
 	private advance(seconds: number): void {
 		this.t = round(this.t + seconds);
-		const every = this.plan.interval ?? 600;
+		for (const s of this.all)
+			if (
+				s.closedAt !== null &&
+				this.t >= s.closedAt + UNDO_SECONDS + CLOSE_GRACE_SECONDS
+			)
+				this.closeNow(s);
+		const every = this.interval;
 		const first = Math.min(30, every);
 		while (
-			this.app &&
+			this.app?.reaper &&
+			this.on &&
 			this.t >= this.app.start + first + this.app.sweeps * every
 		) {
 			this.app.sweeps++;
@@ -145,7 +186,14 @@ class SimulatedClone implements Steps {
 		}
 	}
 
+	/** The app ends the session; the reaper removes its records later. */
+	private closeNow(s: Session): void {
+		s.closedAt = null;
+		this.finish(s);
+	}
+
 	private sweep(first: boolean): void {
+		this.lastSweep = `2030-01-01 00:${String(Math.floor(this.t / 60) % 60).padStart(2, "0")}:${String(Math.floor(this.t) % 60).padStart(2, "0")} +0000`;
 		for (const s of this.all) {
 			if (s.ended !== null) s.socket = false;
 			if (!s.socket && s.aged) s.records = false;
@@ -158,7 +206,7 @@ class SimulatedClone implements Steps {
 		this.adopting = adopt;
 		for (const s of orphans) {
 			s.orphanSince ??= this.t;
-			if (this.t - s.orphanSince >= (this.plan.grace ?? DAY)) this.finish(s);
+			if (this.t - s.orphanSince >= this.grace) this.finish(s);
 		}
 	}
 
@@ -168,6 +216,7 @@ class SimulatedClone implements Steps {
 		const s = this.adopting.shift();
 		if (!s) return;
 		s.client = true;
+		if (!s.locked && this.app) s.ownerPid = this.app.pid;
 		this.windows.push([s.label]);
 	}
 
@@ -177,10 +226,12 @@ class SimulatedClone implements Steps {
 		s.socket = false;
 	}
 
-	private stopApp(): void {
+	private stopApp(quit = false): void {
 		this.app = null;
 		this.adopting = [];
 		for (const s of this.all) {
+			// A quit ends the panes a close took out; a crash runs nothing.
+			if (quit && s.closedAt !== null) this.closeNow(s);
 			s.client = false;
 			if (!s.persistent && s.ended === null) s.ended = this.t;
 		}
@@ -194,12 +245,14 @@ class SimulatedClone implements Steps {
 		this.installed = kind;
 	}
 
-	launch(_folder: string | null, env: Record<string, string> = {}): void {
+	launch(folder: string | null, env: Record<string, string> = {}): void {
 		this.advance(2);
 		this.pid += 10;
-		this.app = { pid: this.pid, start: this.t, sweeps: 0 };
+		this.app = { pid: this.pid, start: this.t, sweeps: 0, reaper: this.on };
 		this.lastPid = this.pid;
 		this.marked = env.YEN_SE_MARK === INHERITED;
+		this.fakeHome = env.CFFIXED_USER_HOME ?? null;
+		this.launchFolder = folder;
 		const restores =
 			this.seen.launches.length > 0 &&
 			!this.plan.config.includes("window-save-state = never");
@@ -209,52 +262,99 @@ class SimulatedClone implements Steps {
 			t: this.t,
 			restored_state: restores,
 		});
-		if (restores)
-			for (const s of this.all) s.client = s.ended === null && s.persistent;
+		if (restores) this.restore();
 		else this.windows = [];
+	}
+
+	/** Each window comes back: a live session reattaches, and a pane whose session died gets a new shell in its folder. */
+	private restore(): void {
+		for (const s of [...this.all]) {
+			if (s.ended === null && s.persistent) {
+				s.client = true;
+				if (!s.locked) s.ownerPid = this.pid;
+			}
+		}
+		for (const label of this.windows.flat()) {
+			const s = this.at(label);
+			if (s.ended === null) continue;
+			this.pid += 3;
+			this.all.push({
+				...s,
+				persistent: this.on,
+				shell: this.pid,
+				daemon: this.pid - 1,
+				start: this.t,
+				ended: null,
+				client: this.on,
+				socket: this.on,
+				records: this.on,
+				recorded: false,
+				found: false,
+				ownerPid: this.pid,
+			});
+		}
 	}
 
 	end(method: EndMethod, _lookStage: string): void {
 		this.advance(1);
-		this.stopApp();
+		this.stopApp(method === "quit");
 		this.seen.ends.push({ method, ended_by: method });
 	}
 
 	open(p: Pane): void {
 		if (p.by === "split") this.command("split", p.from ?? "", "script");
 		this.advance(3);
-		this.pid += 3;
-		const s: Session = {
-			label: p.label,
-			id: uuidOf(`${this.name} ${p.label}`),
-			persistent: this.on,
-			shell: this.pid,
-			daemon: this.pid - 1,
-			start: this.t - 3,
-			ended: null,
-			client: this.on,
-			socket: this.on,
-			zmx: "file",
-			records: this.on,
-			aged: false,
-			otherOwner: false,
-			orphanSince: null,
-			folder: `work/${p.label}`,
-			text: false,
-			marked: this.marked,
-		};
-		this.all.push(s);
+		const s = this.newSession(p.label, `work/${p.label}`, this.on, true);
 		const window = this.windows.find((w) => w.includes(p.from ?? ""));
 		if (window) window.push(p.label);
 		else this.windows.push([p.label]);
+		this.record(s);
+	}
+
+	private record(s: Session): void {
 		this.seen.panes.push({
-			label: p.label,
+			label: s.label,
 			digest: sha256(s.id),
 			pid: s.shell,
 			session: s.persistent ? s.id : null,
 			daemon_pid: s.daemon,
 			nonce_type: "scalar",
 		});
+	}
+
+	private newSession(
+		label: string,
+		folder: string,
+		persistent: boolean,
+		recorded: boolean,
+	): Session {
+		this.pid += 3;
+		const s: Session = {
+			label,
+			id: uuidOf(`${this.name} ${label}`),
+			persistent,
+			shell: this.pid,
+			daemon: this.pid - 1,
+			start: this.t - 3,
+			ended: null,
+			client: persistent && this.app !== null,
+			socket: persistent,
+			zmx: "file",
+			records: persistent,
+			aged: false,
+			otherOwner: false,
+			orphanSince: null,
+			folder,
+			text: false,
+			marked: this.marked,
+			recorded,
+			closedAt: null,
+			ownerPid: this.app?.pid ?? 0,
+			locked: false,
+			found: false,
+		};
+		this.all.push(s);
+		return s;
 	}
 
 	ask(label: string, command: PaneCommand, stage: string, arg = ""): void {
@@ -380,7 +480,7 @@ class SimulatedClone implements Steps {
 			owner: {
 				id: true,
 				path: !s.otherOwner,
-				pid: s.otherOwner ? 1 : this.lastPid,
+				pid: s.otherOwner ? 1 : s.ownerPid,
 			},
 			tty_path: `/dev/ttys${s.shell}`,
 		};
@@ -402,14 +502,14 @@ class SimulatedClone implements Steps {
 			sockets: this.all.filter((s) => s.socket).length,
 			crashes: { ips: 0, yencrash: 0 },
 			sessions: Object.fromEntries(
-				this.all.map((s) => [s.label, this.sessionLook(s)]),
+				this.recorded.map((s) => [s.label, this.sessionLook(s)]),
 			),
 		};
 	}
 
 	/** The lines a poll prints: each session whose daemon or client changed. */
 	private changes(last: Map<string, string>): string[] {
-		return this.all.flatMap((s) => {
+		return this.recorded.flatMap((s) => {
 			const now = `daemon=${s.ended === null ? 1 : 0} client=${s.client ? 1 : 0}`;
 			if (last.get(s.label) === now) return [];
 			last.set(s.label, now);
@@ -426,7 +526,7 @@ class SimulatedClone implements Steps {
 		while (this.t < until && !killed) {
 			this.attachNext();
 			events.push(...this.changes(last));
-			const live = this.all.filter((s) => s.ended === null);
+			const live = this.recorded.filter((s) => s.ended === null);
 			const held = live.filter((s) => s.client).length;
 			if (mode === "all" && held === live.length) break;
 			killed = mode === "kill" && held >= 1 && held < live.length;
@@ -467,6 +567,10 @@ class SimulatedClone implements Steps {
 				s.aged = true;
 				return "aged";
 			},
+			"locked-owner": () => {
+				s.locked = true;
+				return "locked";
+			},
 		};
 		this.seen.faults.push({ label, fault, state: apply[fault]() });
 	}
@@ -499,9 +603,141 @@ class SimulatedClone implements Steps {
 		this.at(label).zmx = "file";
 	}
 
+	act(from: string, _action: OpsAction, stage: string, label: string): void {
+		if (!this.command(stage, from, "script")) return;
+		this.advance(2);
+		this.newSession(label, this.at(from).folder, this.on, false);
+		const window = this.windows.find((w) => w.includes(from));
+		if (window) window.push(label);
+		this.find(stage, label, null);
+	}
+
+	private layoutNow(stage: string): void {
+		this.seen.layouts[stage] = this.windows.map((w) => [
+			w.map((l) => this.at(l).id),
+		]);
+	}
+
+	close(label: string, from: string, stage: string): void {
+		if (!this.command(stage, from, "script")) return;
+		const s = this.at(label);
+		s.closedAt = this.t;
+		s.client = false;
+		this.windows = this.windows
+			.map((w) => w.filter((l) => l !== label))
+			.filter((w) => w.length > 0);
+		this.layoutNow(stage);
+	}
+
+	undo(from: string, stage: string): void {
+		if (!this.command(stage, from, "script")) return;
+		const back = this.all
+			.filter((s) => s.closedAt !== null && this.t < s.closedAt + UNDO_SECONDS)
+			.at(-1);
+		if (back) {
+			back.closedAt = null;
+			back.client = true;
+			this.windows.find((w) => w.includes(from))?.push(back.label);
+		}
+		this.layoutNow(stage);
+	}
+
+	kill(label: string, stage: string): void {
+		this.advance(0.5);
+		const s = this.at(label);
+		this.finish(s);
+		s.records = false;
+		this.seen.commands.push({
+			...this.place(),
+			stage,
+			label,
+			command: "kill",
+			asked: "yes",
+			exit: 0,
+		});
+	}
+
+	find(stage: string, label: string, folder: string | null): void {
+		this.advance(1);
+		const home = this.fakeHome;
+		if (
+			folder !== null &&
+			folder === this.launchFolder &&
+			!this.all.some((s) => s.folder === `work/${folder}` && !s.recorded)
+		) {
+			const fits = home === null || home.length + SOCKET_TAIL <= SOCKET_LIMIT;
+			const s = this.newSession(
+				label,
+				`work/${folder}`,
+				this.on && fits,
+				false,
+			);
+			this.windows.push([label]);
+			s.start = this.t;
+		}
+		const s = this.all.find(
+			(x) =>
+				!x.recorded &&
+				!x.found &&
+				x.ended === null &&
+				(folder === null || x.folder === `work/${folder}`),
+		);
+		const shell: FoundShell = s
+			? {
+					...this.place(),
+					found: true,
+					pid: s.shell,
+					folder: s.folder,
+					session: s.persistent ? s.id : null,
+					surface: s.id,
+					under_app: !s.persistent,
+					under_zmx: s.persistent,
+					socket: s.persistent ? "socket" : "absent",
+					path_bytes: (home?.length ?? 20) + SOCKET_TAIL,
+				}
+			: {
+					...this.place(),
+					found: false,
+					pid: null,
+					folder: "none",
+					session: null,
+					surface: null,
+					under_app: false,
+					under_zmx: false,
+					socket: "none",
+					path_bytes: null,
+				};
+		if (s) s.found = true;
+		this.seen.found = { ...this.seen.found, [`${stage}.${label}`]: shell };
+	}
+
+	orphan(label: string): void {
+		this.advance(2);
+		const s = this.newSession(label, `work/${label}`, true, true);
+		s.zmx = "absent";
+		this.record(s);
+	}
+
+	stamp(stage: string): void {
+		this.seen.stamps = { ...this.seen.stamps, [stage]: this.lastSweep };
+	}
+
+	reaper(interval: number, grace: number): void {
+		this.interval = interval;
+		this.grace = grace;
+	}
+
+	home(): void {
+		// The model reads the home from the launch.
+	}
+
+	wait(seconds: number): void {
+		this.advance(seconds);
+	}
+
 	/** What the collected folder gives a real run: each shell's counter and environment. */
 	collect(): Observed {
-		for (const s of this.all) {
+		for (const s of this.recorded) {
 			const n = Math.floor((s.ended ?? this.t) - s.start);
 			this.seen.counters[s.label] = {
 				n: 1,

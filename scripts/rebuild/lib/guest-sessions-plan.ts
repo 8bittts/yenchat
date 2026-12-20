@@ -5,7 +5,7 @@
 // Persistent sessions, or from what 1.313 does, never from the candidate.
 
 import { canonicalLine, sha256 } from "../../lib/rebuild-data";
-import type { Fault } from "./guest-sessions";
+import { type Fault, SE_DIR } from "./guest-sessions";
 import type { AppKind, EndMethod } from "./guest-survival";
 
 export const SESSIONS_KIND = "session-cases";
@@ -27,12 +27,13 @@ export type Family =
 	| "relaunch"
 	| "faults"
 	| "interrupt"
-	| "limit";
+	| "limit"
+	| "ops";
 
 export interface Pane {
 	label: string;
-	/** `launch` opens with the app, `open` through LaunchServices, `split` through the AppleScript of a pane. */
-	by: "launch" | "open" | "split";
+	/** `launch` opens with the app, `open` through LaunchServices, `split` through the AppleScript of a pane, `orphan` with zmx and no app. */
+	by: "launch" | "open" | "split" | "orphan";
 	from?: string;
 	direction?: "right" | "down";
 }
@@ -55,6 +56,8 @@ export interface SessionPlan {
 	faults: { label: string; fault: Fault }[];
 	/** The sessions whose record is put back before the last relaunch. */
 	repairs: string[];
+	/** The reaper keys set before the third launch, not at the start. */
+	lateReaper?: { interval: number; grace: number };
 }
 
 const NEW_WINDOW = "macos-dock-drop-behavior = new-window";
@@ -201,6 +204,52 @@ const limit = (start: AppKind, to: AppKind, control = false): SessionPlan => ({
 	repairs: [],
 });
 
+/** The fake home of the last launch: its socket path passes the 103-byte limit (01-architecture). */
+export const LONG_HOME = `${SE_DIR}/home-long-${"x".repeat(24)}`;
+/** The control home, whose socket path stays within the limit. */
+export const SHORT_HOME = `${SE_DIR}/home-s`;
+/** Folders a pane opens in that are not a recorded pane: the pane of the last launch. */
+export const OPS_FOLDERS = ["l"];
+
+/**
+ * The operations a person does in a running app, each with one control break:
+ * split and tab, undo of a close, close, close then quit, a session ended
+ * while no app runs, the owner record, the preference read at pane creation,
+ * the reaper with the preference off, and a socket path past the limit.
+ */
+const ops = (start: AppKind, control = false): SessionPlan => ({
+	family: "ops",
+	start,
+	control,
+	// No quit question: the rows are about sessions, not about confirmations.
+	config: [NEW_WINDOW, "confirm-close-surface = false"],
+	// A sweep soon after a close, so the records of the ended session go while the app runs.
+	interval: 10,
+	panes: [
+		{ label: "a", by: "launch" },
+		{ label: "u", by: "split", from: "a", direction: "right" },
+		{ label: "k", by: "split", from: "a", direction: "down" },
+		{ label: "q", by: "split", from: "u", direction: "down" },
+		{ label: "d", by: "open" },
+		{ label: "p", by: "open" },
+		{ label: "o", by: "orphan" },
+	],
+	relaunches: [
+		{ to: start, end: "quit" },
+		{ to: start, end: "quit" },
+		{ to: start, end: "quit" },
+	],
+	faults: [
+		// The control keeps the first launch from rewriting the owner record of `a`.
+		...(control ? [{ label: "a", fault: "locked-owner" as const }] : []),
+		// As if 10 minutes passed: the reaper removes the records of an ended session only then.
+		{ label: "k", fault: "aged-records" },
+		{ label: "o", fault: "other-owner" },
+	],
+	repairs: [],
+	lateReaper: { interval: 5, grace: 5 },
+});
+
 /** One clone per run, one guest at a time; the record is `rebuild/guest/sessions/<run>.json`. */
 export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-contracts-release": contracts("release"),
@@ -222,7 +271,17 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-limit-candidate": limit("candidate", "candidate"),
 	"se-limit-upgrade": limit("release", "candidate"),
 	"se-limit-control": limit("release", "release", true),
+	"se-ops-release": ops("release"),
+	"se-ops-candidate": ops("candidate"),
+	"se-ops-control": ops("release", true),
 };
+
+/** Declared runs that have not run yet: `--check` counts them and needs no record for them. */
+export const AWAITING: string[] = [
+	"se-ops-release",
+	"se-ops-candidate",
+	"se-ops-control",
+];
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>
@@ -235,6 +294,7 @@ export const PAIRS: [string, string][] = [
 	["se-faults-release", "se-faults-candidate"],
 	["se-interrupt-release", "se-interrupt-candidate"],
 	["se-limit-release", "se-limit-candidate"],
+	["se-ops-release", "se-ops-candidate"],
 ];
 
 // ---- the fixture text ----
@@ -347,6 +407,19 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 	faults: [...SURVIVE, "reattached", "stale-cleared", "repaired"],
 	interrupt: [...SURVIVE, "interrupted", "client"],
 	limit: [...SURVIVE, "split-windows", "adopted", "waits", "timed-end"],
+	ops: [
+		"own-session",
+		"undo-keeps",
+		"close-ends",
+		"quit-ends",
+		"fresh-shell",
+		"owner-rewritten",
+		"new-tab-ephemeral",
+		...SURVIVE,
+		"client",
+		"reaper-off",
+		"long-path-ephemeral",
+	],
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -401,6 +474,22 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 		["run", "adopted"],
 		["run", "waits"],
 		["run", "timed-end"],
+	],
+	ops: [
+		["run", "own-session"],
+		["u", "undo-keeps"],
+		["k", "close-ends"],
+		["q", "quit-ends"],
+		["d", "fresh-shell"],
+		["a", "owner-rewritten"],
+		["n", "new-tab-ephemeral"],
+		["p", "daemon"],
+		["p", "shell"],
+		["p", "trap"],
+		["p", "counter"],
+		["p", "client"],
+		["o", "reaper-off"],
+		["l", "long-path-ephemeral"],
 	],
 };
 

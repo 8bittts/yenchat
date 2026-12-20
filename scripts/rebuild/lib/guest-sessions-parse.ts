@@ -8,6 +8,7 @@ import type {
 	CommandResult,
 	CounterLine,
 	Ephemeral,
+	FoundShell,
 	Info,
 	InPlace,
 	Look,
@@ -150,18 +151,22 @@ export function lookOf(kv: Markers, panes: PaneRecord[]): Look {
 	};
 }
 
+/** The run's own folder a shell named, or `other`. */
+function folderOf(pwd: string): string {
+	const folder = pwd.startsWith(`${SE_DIR}/work/`)
+		? pwd.slice(SE_DIR.length + 1)
+		: "other";
+	return /^work\/[a-z0-9-]+$/.test(folder) ? folder : "other";
+}
+
 /** What the shell said of itself, or null when it did not answer. */
 export function answerInfo(kv: Markers): Info | null {
 	if (kv.get("asked") !== "yes") return null;
 	const at = (k: string) => kv.get(`out_${k}`) ?? "";
 	const [rows, cols] = at("size").split(" ").map(Number);
-	const pwd = at("pwd");
 	const tty = at("tty");
-	const folder = pwd.startsWith(`${SE_DIR}/work/`)
-		? pwd.slice(SE_DIR.length + 1)
-		: "other";
 	return {
-		folder: /^work\/[a-z0-9-]+$/.test(folder) ? folder : "other",
+		folder: folderOf(at("pwd")),
 		session: uuid(at("session")),
 		surface: uuid(at("surface")),
 		marker: word(at("marker")),
@@ -270,4 +275,28 @@ export function ephemeralOf(live: Markers, gone: Markers): Ephemeral {
 		under_zmx: live.get("eph_under_zmx") === "yes",
 		alive_after_app: gone.get("eph_alive") !== "no",
 	};
+}
+
+/** A shell no step recorded, as the find step saw it; `found` is false when none or several appeared. */
+export function foundOf(kv: Markers): FoundShell {
+	const at = (k: string) => kv.get(k);
+	const yes = at("found") === "yes";
+	return {
+		...inPlace(kv),
+		found: yes,
+		pid: yes ? num(at("pid")) : null,
+		folder: yes ? folderOf(at("out_pwd") ?? "") : "none",
+		session: uuid(at("out_session")),
+		surface: uuid(at("out_surface")),
+		under_app: at("under_app") === "yes",
+		under_zmx: at("under_zmx") === "yes",
+		socket: yes ? word(at("socket")) : "none",
+		path_bytes: num(at("path_bytes")),
+	};
+}
+
+/** When the reaper last swept, as `defaults` prints a date, or null. */
+export function stampOf(kv: Markers): string | null {
+	const v = kv.get("stamp") ?? "";
+	return /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}$/.test(v) ? v : null;
 }

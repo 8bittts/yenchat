@@ -41,8 +41,8 @@ import {
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	SESSIONS_ROWS,
-	SHORT_HOME,
 	type SessionPlan,
+	SHORT_HOME,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
@@ -220,37 +220,37 @@ describe("each condition of each operation fact", () => {
 		],
 		[
 			"a pane the close left in its window",
-			"k.closed.close-ends",
+			"k.swept.close-ends",
 			(r) => {
 				must(r.layouts["closed-k"]).push([[id(r, "k")]]);
 			},
 		],
 		[
 			"a daemon left",
-			"k.closed.close-ends",
+			"k.swept.close-ends",
 			(r) => {
 				seen(r, "closed", "k").daemon.alive = true;
 			},
 		],
 		[
 			"a shell left",
-			"k.closed.close-ends",
+			"k.swept.close-ends",
 			(r) => {
 				seen(r, "closed", "k").shell.alive = true;
 			},
 		],
 		[
 			"a socket left",
-			"k.closed.close-ends",
+			"k.swept.close-ends",
 			(r) => {
 				seen(r, "closed", "k").socket = "socket";
 			},
 		],
 		...(["zmx", "owner", "tty"] as const).map((k): [string, string, Change] => [
 			`a ${k} record left`,
-			"k.closed.close-ends",
+			"k.swept.close-ends",
 			(r) => {
-				seen(r, "closed", "k").records[k] = "file";
+				seen(r, "swept", "k").records[k] = "file";
 			},
 		]),
 		[
@@ -498,7 +498,9 @@ describe("the operations record", () => {
 		expect(
 			findings(
 				files((r) => {
-					delete must(r.found)["t2.n"];
+					r.found = Object.fromEntries(
+						Object.entries(must(r.found)).filter(([k]) => k !== "t2.n"),
+					);
 				}),
 			),
 		).toContain("the found shells are not the plan's");

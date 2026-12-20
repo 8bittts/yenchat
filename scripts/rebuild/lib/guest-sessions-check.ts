@@ -28,6 +28,7 @@ import {
 	watched,
 } from "./guest-sessions-judge";
 import {
+	AWAITING,
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
@@ -72,6 +73,7 @@ const FAULT_STATE: Record<Fault, string> = {
 	"stale-socket": "stale",
 	"other-owner": "other",
 	"aged-records": "aged",
+	"locked-owner": "locked",
 };
 
 /** The steps of a plan with no clone: what its record must hold, in order. */
@@ -88,6 +90,8 @@ class Replay implements Steps {
 		mode: WatchMode;
 	} & Beside)[] = [];
 	readonly commands: ({ name: string } & Beside)[] = [];
+	readonly found: ({ key: string } & Beside)[] = [];
+	readonly stamps: string[] = [];
 	private now: Beside;
 
 	constructor(
@@ -113,7 +117,11 @@ class Replay implements Steps {
 		if (p.by === "split") this.ask(p.from ?? "", "script", "split");
 		this.panes.push(p.label);
 	}
-	ask(label: string, command: PaneCommand | "history", stage: string): void {
+	ask(
+		label: string,
+		command: PaneCommand | "history" | "kill",
+		stage: string,
+	): void {
 		this.commands.push({ name: `${stage}.${label}.${command}`, ...this.now });
 	}
 	info(stage: string, label: string): void {
@@ -159,6 +167,39 @@ class Replay implements Steps {
 	}
 	repair(): void {
 		// The `repaired` fact shows it.
+	}
+	act(from: string, _action: string, stage: string, label: string): void {
+		this.ask(from, "script", stage);
+		this.find(stage, label);
+	}
+	close(_label: string, from: string, stage: string): void {
+		this.ask(from, "script", stage);
+		this.layouts.push(stage);
+	}
+	undo(from: string, stage: string): void {
+		this.ask(from, "script", stage);
+		this.layouts.push(stage);
+	}
+	kill(label: string, stage: string): void {
+		this.ask(label, "kill", stage);
+	}
+	find(stage: string, label: string): void {
+		this.found.push({ key: `${stage}.${label}`, ...this.now });
+	}
+	orphan(label: string): void {
+		this.panes.push(label);
+	}
+	stamp(stage: string): void {
+		this.stamps.push(stage);
+	}
+	reaper(): void {
+		// The preference: the reaper fact reads the interval from the plan.
+	}
+	home(): void {
+		// The fake home: the long-path fact reads the socket path.
+	}
+	wait(): void {
+		// No observation.
 	}
 }
 
@@ -277,6 +318,14 @@ function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
 				want.faults,
 			),
 		],
+		[
+			"found shells",
+			sameSet(
+				Object.keys(r.found ?? {}),
+				want.found.map((f) => f.key),
+			),
+		],
+		["stamps", sameSet(Object.keys(r.stamps ?? {}), want.stamps)],
 	];
 	const out = held
 		.filter(([, ok]) => !ok)
@@ -365,6 +414,10 @@ function besideFindings(
 				...lengthFindings(w.stage, got),
 			];
 		}),
+		...want.found.flatMap((f) => {
+			const got = r.found?.[f.key];
+			return got ? placeFindings(r, `found shell ${f.key}`, got, f, pins) : [];
+		}),
 		...want.commands.flatMap((c, i) => {
 			const got = r.commands[i];
 			if (!got) return [];
@@ -380,7 +433,12 @@ function besideFindings(
 }
 
 /** The families whose panes send Apple events. */
-const SCRIPTED: SessionPlan["family"][] = ["contracts", "relaunch", "limit"];
+const SCRIPTED: SessionPlan["family"][] = [
+	"contracts",
+	"relaunch",
+	"limit",
+	"ops",
+];
 
 function eventFindings(r: SessionCaseRecord, plan: SessionPlan): string[] {
 	const out: string[] = [];
@@ -640,6 +698,7 @@ export function traits(
 	for (const [stage, windows] of Object.entries(r.layouts))
 		add(`layout.${stage}`, layoutShape(windows));
 	addAnswers(r, add);
+	addFound(r, add);
 	for (const w of want.watches) {
 		const launched = r.launches[(w.launch ?? 0) - 1]?.t ?? Number.NaN;
 		const events = watched(r.watches[w.stage]?.events ?? []);
@@ -664,6 +723,18 @@ function addLooks(
 		for (const [label, s] of Object.entries(look.sessions))
 			add(`files.${stage}.${who(label)}`, filesText(s));
 	}
+}
+
+/** What each found shell was: never its PID, UUID or path length. */
+function addFound(
+	r: SessionCaseRecord,
+	add: (name: string, value: string) => void,
+): void {
+	for (const [key, f] of Object.entries(r.found ?? {}))
+		add(
+			`found.${key}`,
+			`${f.found} ${f.folder} ${f.session ? "session" : "none"} zmx ${f.under_zmx} app ${f.under_app} ${f.socket}`,
+		);
 }
 
 function addAnswers(
@@ -743,13 +814,15 @@ export function caseFindings(
 	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
+	awaiting: string[] = AWAITING,
 ): string[] {
 	const table = new CauseTable(causes);
 	const records = new Map<string, SessionCaseRecord>();
 	const ids = files.map((f) => parse(f).id);
 	const out = Object.keys(SESSION_RUNS).flatMap((id) => {
 		const n = ids.filter((x) => x === id).length;
-		return n === 1 ? [] : [`${id}: ${n} committed records, not 1`];
+		if (n === 1 || (n === 0 && awaiting.includes(id))) return [];
+		return [`${id}: ${n} committed records, not 1`];
 	});
 	for (const f of files) {
 		const { found, record } = fileFindings(f, pins, forbid, table);
@@ -812,12 +885,22 @@ export function checkCases(
 	root: string,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
+	awaiting: string[] = AWAITING,
 ): { status: number; errors: string[]; receipt: string } {
 	const files = readCases(root);
 	const path = join(root, SESSIONS_ROWS);
 	const rows = existsSync(path) ? readFileSync(path, "utf8") : "";
-	const findings = caseFindings(files, rows, readPins(root), forbid, causes);
-	const counts = `records=${files.length} of ${Object.keys(SESSION_RUNS).length} rows=${rows.split("\n").filter(Boolean).length} causes=${causes.length} findings=${findings.length}`;
+	const findings = caseFindings(
+		files,
+		rows,
+		readPins(root),
+		forbid,
+		causes,
+		awaiting,
+	);
+	const ids = new Set(files.map((f) => parse(f).id));
+	const missing = awaiting.filter((id) => !ids.has(id)).length;
+	const counts = `records=${files.length} of ${Object.keys(SESSION_RUNS).length} awaiting=${missing} rows=${rows.split("\n").filter(Boolean).length} causes=${causes.length} findings=${findings.length}`;
 	const failed = findings.length > 0;
 	return {
 		status: failed ? 1 : 0,

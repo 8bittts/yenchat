@@ -3,12 +3,19 @@
 // a clone, and the check replays them to learn what a record must hold and
 // which bundle each result must come from.
 
-import type { Fault, PaneCommand, WatchMode } from "./guest-sessions";
+import type {
+	Fault,
+	OpsAction,
+	PaneCommand,
+	WatchMode,
+} from "./guest-sessions";
 import {
 	INHERITED,
+	LONG_HOME,
 	type Pane,
 	PLANTED_SESSION,
 	type SessionPlan,
+	SHORT_HOME,
 } from "./guest-sessions-plan";
 import type { AppKind, EndMethod } from "./guest-survival";
 
@@ -34,6 +41,30 @@ export interface Steps {
 	pause(): void;
 	backup(): void;
 	repair(label: string): void;
+	/** Ask the app, from pane `from`, for a split or a tab made from it, and find the new shell as `label`. */
+	act(from: string, action: OpsAction, stage: string, label: string): void;
+	/** Close pane `label` from pane `from` and keep the panes the app lists after it as layout `<stage>`. */
+	close(label: string, from: string, stage: string): void;
+	/** Undo from pane `from` and keep the panes the app lists after it as layout `<stage>`. */
+	undo(from: string, stage: string): void;
+	/** End a session with the installed app's CLI while no app runs. */
+	kill(label: string, stage: string): void;
+	/** Find a shell no step recorded, in `work/<folder>` when given. */
+	find(
+		stage: string,
+		label: string,
+		folder: string | null,
+		home?: string,
+	): void;
+	/** Start a session with zmx while no app runs, and record it as a pane. */
+	orphan(label: string): void;
+	/** Read when the reaper last swept. */
+	stamp(stage: string): void;
+	/** Set the reaper's interval and grace for the launches that follow. */
+	reaper(interval: number, grace: number): void;
+	/** Make a fake home with the app's config for a launch. */
+	home(path: string, config: string[]): void;
+	wait(seconds: number): void;
 }
 
 type Flow = (run: Steps, plan: SessionPlan) => void;
@@ -184,10 +215,103 @@ const limitFlow: Flow = (run, plan) => {
 	run.end("kill", "t1");
 };
 
+/** What the undo waits after a close; the control waits past the 5-second undo window. */
+const UNDO_AFTER = { contract: 1, control: 8 };
+/** Past the undo window and the 2-second grace the app adds before it ends a closed pane's session. */
+const CLOSE_SETTLE_SECONDS = 12;
+/** One and a half sweeps at the 10-second interval of the operations runs. */
+const SWEEP_WAIT_SECONDS = 15;
+const OPS_LAST_CONFIG = [
+	"macos-dock-drop-behavior = new-window",
+	"confirm-close-surface = false",
+	"window-save-state = never",
+];
+
+const panesOf = (plan: SessionPlan, ...labels: string[]) =>
+	labels.map((l) => {
+		const p = plan.panes.find((x) => x.label === l);
+		if (!p) throw new Error(`no pane ${l} in the plan`);
+		return p;
+	});
+const faultsOf = (run: Steps, plan: SessionPlan, label: string) => {
+	for (const f of plan.faults.filter((x) => x.label === label))
+		run.fault(f.label, f.fault);
+};
+
+/** The first launch: a pane, a split and a tab made from it, undo of a close, a close, and a close just before the quit. */
+const opsFirst = (run: Steps, plan: SessionPlan) => {
+	const c = plan.control;
+	const [a, u, k, q, d] = panesOf(plan, "a", "u", "k", "q", "d") as Pane[];
+	run.launch("a");
+	run.open(a as Pane);
+	// The pane id the actions name, and what the first pane says of its session.
+	run.info("open", "a");
+	// The control makes the split and the tab with the preference off.
+	if (c) run.sessions(false);
+	run.act("a", "new_split:right", "open", "s");
+	run.act("a", "new_tab", "open", "t");
+	if (c) run.sessions(true);
+	for (const p of [u, k, q, d] as Pane[]) run.open(p);
+	run.look("open");
+	run.close("u", "a", "closed-u");
+	run.wait(c ? UNDO_AFTER.control : UNDO_AFTER.contract);
+	run.undo("a", "undo");
+	// The control closes neither `k` nor `q`.
+	if (!c) run.close("k", "a", "closed-k");
+	run.wait(CLOSE_SETTLE_SECONDS);
+	run.look("closed");
+	faultsOf(run, plan, "k");
+	run.wait(SWEEP_WAIT_SECONDS);
+	run.look("swept");
+	if (!c) run.close("q", "a", "closed-q");
+	run.end("quit", "swept");
+};
+
+const opsFlow: Flow = (run, plan) => {
+	const c = plan.control;
+	const [p] = panesOf(plan, "p") as Pane[];
+	opsFirst(run, plan);
+	// The control leaves the session of `d` alive.
+	if (!c) run.kill("d", "g1");
+	faultsOf(run, plan, "a");
+	run.look("g1");
+	run.launch(null);
+	run.watch("t1", 20, "watch");
+	run.find("t1", "d", "d");
+	run.look("t1");
+	run.layoutFromProbe("t1");
+	// The control opens `p` with the preference off and the tab with it on, and leaves it on.
+	if (c) run.sessions(false);
+	run.open(p as Pane);
+	run.info("t2", "p");
+	run.sessions(c);
+	run.act("p", "new_tab", "t2", "n");
+	run.look("t2");
+	run.end("quit", "t2");
+	const late = plan.lateReaper ?? { interval: 5, grace: 5 };
+	run.reaper(late.interval, late.grace);
+	run.orphan("o");
+	faultsOf(run, plan, "o");
+	run.stamp("g3");
+	run.launch(null);
+	run.watch("t3", 30, "watch");
+	run.look("t3");
+	run.stamp("t3");
+	run.end("quit", "t3");
+	run.sessions(true);
+	const home = c ? SHORT_HOME : LONG_HOME;
+	run.home(home, OPS_LAST_CONFIG);
+	run.launch("l", { CFFIXED_USER_HOME: home });
+	run.find("t4", "l", "l", home);
+	run.look("t4");
+	run.end("kill", "t4");
+};
+
 export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	contracts: contractsFlow,
 	relaunch: relaunchFlow,
 	faults: faultsFlow,
 	interrupt: interruptFlow,
 	limit: limitFlow,
+	ops: opsFlow,
 };

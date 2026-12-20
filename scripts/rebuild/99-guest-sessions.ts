@@ -43,23 +43,32 @@ import {
 	sessionsScript,
 } from "./lib/guest-run";
 import {
+	actionFileScript,
 	appleEventsScript,
 	askScript,
 	backupRecordsScript,
+	closeFileScript,
 	collectSessionsScript,
 	ephemeralScript,
 	type Fault,
+	fakeHomeScript,
 	faultScript,
+	findShellScript,
 	historyScript,
+	killSessionScript,
 	launchSessionsScript,
+	type OpsAction,
 	openPaneScript,
+	orphanSessionScript,
 	type PaneCommand,
+	reaperPrefsScript,
 	repairScript,
 	sampleSessionsScript,
 	scriptFilesScript,
 	sessionHomeScript,
 	sessionToolsScript,
 	splitFileScript,
+	sweepStampScript,
 	type WatchMode,
 	watchScript,
 } from "./lib/guest-sessions";
@@ -79,14 +88,17 @@ import {
 	environmentOf,
 	ephemeralOf,
 	eventsOf,
+	foundOf,
 	inPlace,
 	layoutOf,
 	lookOf,
 	paneRecord,
+	stampOf,
 } from "./lib/guest-sessions-parse";
 import {
 	FIXTURE_TEXT,
 	historyFacts,
+	OPS_FOLDERS,
 	type Pane,
 	planDigest,
 	SESSION_RUNS,
@@ -129,6 +141,8 @@ export type Observed = Pick<
 	| "ephemeral"
 	| "faults"
 	| "apple_events"
+	| "found"
+	| "stamps"
 >;
 
 /** Read one file of a collected `se` tar; null when the run wrote none. */
@@ -155,6 +169,8 @@ class CaseRun implements Steps {
 		ephemeral: null,
 		faults: [],
 		apple_events: { requests: 0, prompts: 0 },
+		found: {},
+		stamps: {},
 	};
 	private current: AppKind = "release";
 	private readonly histories: [string, string][] = [];
@@ -223,6 +239,8 @@ class CaseRun implements Steps {
 	}
 
 	open(p: Pane): void {
+		if (p.by === "orphan")
+			throw new Error(`${p.label} is an orphan, not a pane to open`);
 		if (p.by === "split") {
 			const from = this.seen.panes.find((x) => x.label === p.from);
 			if (!from?.session || !p.from)
@@ -320,6 +338,84 @@ class CaseRun implements Steps {
 			fault,
 			state: kv.get("fault_state") ?? "none",
 		});
+	}
+
+	/** The pane id a pane's AppleScript names: its last told surface, else its session. */
+	private surfaceOf(label: string): string {
+		const told = Object.values(this.seen.answers)
+			.map((a) => a[label]?.info?.surface ?? null)
+			.filter((x): x is string => x !== null)
+			.at(-1);
+		const id = told ?? this.seen.panes.find((p) => p.label === label)?.session;
+		if (!id) throw new Error(`no pane id for ${label}`);
+		return id;
+	}
+
+	act(from: string, action: OpsAction, stage: string, label: string): void {
+		this.g(
+			`se-action-${label}`,
+			actionFileScript(`act-${label}`, this.surfaceOf(from), action),
+		);
+		// A refused action is an observation: the find then sees no shell.
+		this.ask(from, "script", stage, `act-${label}`);
+		this.find(stage, label, null);
+	}
+
+	close(label: string, from: string, stage: string): void {
+		this.g(`se-close-${label}`, closeFileScript(label, this.surfaceOf(label)));
+		const kv = this.ask(from, "script", stage, `close-${label}`);
+		this.seen.layouts[stage] = layoutOf(kv);
+	}
+
+	undo(from: string, stage: string): void {
+		this.g(
+			"se-action-undo",
+			actionFileScript("undo", this.surfaceOf(from), "undo"),
+		);
+		const kv = this.ask(from, "script", stage, "undo");
+		this.seen.layouts[stage] = layoutOf(kv);
+	}
+
+	kill(label: string, stage: string): void {
+		const kv = this.g(`se-kill-${label}`, killSessionScript(label, stage));
+		this.seen.commands.push(commandResult(kv, stage, label, "kill"));
+	}
+
+	find(stage: string, label: string, folder: string | null, home?: string) {
+		const kv = this.g(
+			`se-find-${stage}-${label}`,
+			findShellScript(stage, label, folder, 45, home ?? null),
+			200,
+		);
+		this.seen.found = {
+			...this.seen.found,
+			[`${stage}.${label}`]: foundOf(kv),
+		};
+	}
+
+	orphan(label: string): void {
+		this.g(`se-orphan-${label}`, orphanSessionScript(label));
+		const kv = this.g(`se-open-${label}`, openPaneScript(label, false));
+		this.seen.panes.push(paneRecord(label, kv));
+	}
+
+	stamp(stage: string): void {
+		const kv = this.g(`se-stamp-${stage}`, sweepStampScript(stage));
+		this.seen.stamps = { ...this.seen.stamps, [stage]: stampOf(kv) };
+	}
+
+	reaper(interval: number, grace: number): void {
+		this.g("se-reaper", reaperPrefsScript(interval, grace));
+	}
+
+	home(path: string, config: string[]): void {
+		this.g("se-fake-home", fakeHomeScript(path, config));
+	}
+
+	wait(seconds: number): void {
+		if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60)
+			throw new Error("unsafe wait");
+		this.g(`se-wait-${seconds}`, `sleep ${seconds}\necho "marker=se-wait"\n`);
 	}
 
 	end(method: EndMethod, lookStage: string): void {
@@ -420,6 +516,7 @@ function guestPart(
 			...plan.panes.map((p) => p.label),
 			"e",
 			...plan.relaunches.map((_, i) => `probe-t${i + 1}`),
+			...(plan.family === "ops" ? OPS_FOLDERS : []),
 		];
 		run.g("se-tools", sessionToolsScript(labels, FIXTURE_TEXT));
 		run.g("se-scripts", scriptFilesScript());

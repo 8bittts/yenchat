@@ -10,6 +10,7 @@
 // command of a fixed list inside the shell. No key, mouse or clipboard event
 // is ever sent: the harness signals only shells whose PID it recorded.
 
+import { BUNDLED_CLI } from "./guest-cli";
 import { paneWake } from "./guest-pane-wake";
 import { APP_PATH, RUN_DIR } from "./guest-run";
 import { APP_EXECUTABLE, SV_CLI_WRAPPER_DIR, SV_DIR } from "./guest-survival";
@@ -25,6 +26,8 @@ export const COMMAND_WAIT_SECONDS = 25;
 const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
 const FOLDER = /^\/[A-Za-z0-9._/-]+$/;
 const DOMAIN = "com.yenchat.yen";
+/** A fake home of the run, for `CFFIXED_USER_HOME`. */
+const HOME_DIR = new RegExp(`^${SE_DIR}/home-[a-z-]+$`);
 
 function need(ok: boolean, what: string): void {
 	if (!ok) throw new Error(`unsafe ${what}`);
@@ -327,7 +330,10 @@ export function launchSessionsScript(
 	need(Number.isInteger(index) && index >= 1 && index <= 99, "launch index");
 	if (folder !== null) need(LABEL.test(folder), "folder");
 	const flags = Object.entries(env).map(([k, v]) => {
-		need(/^[A-Z_]+$/.test(k) && /^[A-Za-z0-9._-]+$/.test(v), "variable");
+		need(
+			/^[A-Z_]+$/.test(k) && (/^[A-Za-z0-9._-]+$/.test(v) || HOME_DIR.test(v)),
+			"variable",
+		);
 		return `--env ${k}=${v}`;
 	});
 	const what = folder === null ? "" : ` "${SE_DIR}/work/${folder}"`;
@@ -509,6 +515,7 @@ export const FAULTS = [
 	"stale-socket",
 	"other-owner",
 	"aged-records",
+	"locked-owner",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -529,6 +536,8 @@ echo "fault_state=$(kill -0 "$daemon" 2> /dev/null && echo alive || { [ -S "$Z/$
 echo "fault_state=other"`,
 	"aged-records": `for s in zmx owner tty; do [ -e "$Z/$uuid.$s" ] && touch -t "$(date -v-30M +%Y%m%d%H%M)" "$Z/$uuid.$s" || true; done
 echo "fault_state=aged"`,
+	"locked-owner": `chflags uchg "$Z/$uuid.owner"
+echo "fault_state=$(ls -lO "$Z/$uuid.owner" | grep -q uchg && echo locked || echo open)"`,
 };
 
 /** Put one fault into the state of one recorded session of this clone. */
@@ -610,7 +619,7 @@ end tell
 end timeout`;
 
 /** One line per window: `tab <pane id> ... tab <pane id> ...`. */
-const LAYOUT = tell(`set out to ""
+const LAYOUT_BODY = `set out to ""
 repeat with w in windows
 repeat with t in tabs of w
 set out to out & "tab "
@@ -620,7 +629,8 @@ end repeat
 end repeat
 set out to out & linefeed
 end repeat
-return out`);
+return out`;
+const LAYOUT = tell(LAYOUT_BODY);
 
 /** The program of the explicit-command pane: it says who it is and stays. */
 const EPHEMERAL_SH = `echo "$$ \${ZMX_SESSION:-none} \${YEN_SURFACE_ID:-none}" > "${SE_DIR}/ephemeral.txt"
@@ -739,5 +749,193 @@ R="$HOME/${ZMX_STATE}/$uuid.zmx"
 cp "${SE_DIR}/backup/$uuid.zmx" "$R"
 cmp "${SE_DIR}/backup/$uuid.zmx" "$R"
 echo "marker=se-repair-${label}"
+`;
+}
+
+// ---- the operations runs ----
+
+/** The actions a pane asks the app for, by the command palette's names. */
+export const OPS_ACTIONS = ["new_split:right", "new_tab", "undo"] as const;
+export type OpsAction = (typeof OPS_ACTIONS)[number];
+
+/**
+ * Write the AppleScript a pane runs to ask the app for one action on a pane,
+ * named by its UUID: a split or a tab made from that pane, as Command-D and
+ * Command-T do, or undo, which then returns the app's panes.
+ */
+export function actionFileScript(
+	name: string,
+	from: string,
+	action: OpsAction,
+): string {
+	need(LABEL.test(name), "name");
+	need(UUID_RE.test(from), "pane id");
+	need(OPS_ACTIONS.includes(action), "action");
+	const ask = `perform action "${action}" on terminal id "${from}"`;
+	const body =
+		action === "undo" ? `${ask}\ndelay 0.5\n${LAYOUT_BODY}` : `return ${ask}`;
+	return `set -e
+${write(`${SE_DIR}/${name}.applescript`, tell(body), "YEN_AS")}
+echo "marker=se-action-${name}"
+`;
+}
+
+/** Write the AppleScript that closes one pane, named by its UUID, and returns the app's panes after it. */
+export function closeFileScript(label: string, uuid: string): string {
+	need(LABEL.test(label), "label");
+	need(UUID_RE.test(uuid), "pane id");
+	const body = `close terminal id "${uuid}"\ndelay 0.5\n${LAYOUT_BODY}`;
+	return `set -e
+${write(`${SE_DIR}/close-${label}.applescript`, tell(body), "YEN_AS")}
+echo "marker=se-close-${label}"
+`;
+}
+
+/**
+ * Find the one live shell that ran the fragment and that no step recorded
+ * yet, in `work/<folder>` when a folder is given, and print what it said of
+ * itself, its ancestors, and its socket under the home the app used. A shell
+ * found once is never found again. `found=no` when none or more than one
+ * appeared within the wait.
+ */
+export function findShellScript(
+	tag: string,
+	label: string,
+	folder: string | null,
+	seconds: number,
+	home: string | null,
+): string {
+	need(LABEL.test(tag), "tag");
+	need(LABEL.test(label), "label");
+	if (folder !== null) need(LABEL.test(folder), "folder");
+	need(Number.isInteger(seconds) && seconds > 0 && seconds <= 120, "wait");
+	if (home !== null) need(HOME_DIR.test(home), "home");
+	const inFolder =
+		folder === null
+			? ""
+			: `\n    grep -qx "pwd=${SE_DIR}/work/${folder}" "$d/info.txt" || continue`;
+	return `set -e
+${IN_PLACE}
+app=$(cat "${SV_DIR}/app-pid.txt")
+H="${home ?? "$HOME"}"
+touch "${SE_DIR}/found.txt" "${SE_DIR}/sessions.txt"
+candidates() {
+  for d in "${SE_DIR}"/p/*; do
+    p=\${d##*/}
+    [ -f "$d/set.txt" ] && [ -f "$d/counter.txt" ] && [ -f "$d/info.txt" ] || continue
+    kill -0 "$p" 2> /dev/null || continue
+    awk -v p="$p" '$3 == p { f = 1 } END { exit !f }' "${SE_DIR}/sessions.txt" && continue
+    grep -qx "$p" "${SE_DIR}/found.txt" && continue${inFolder}
+    echo "$p"
+  done
+  return 0
+}
+pid=""
+n=0
+i=0
+while [ $i -lt ${seconds * 4} ]; do
+  c=$(candidates || true)
+  n=$( [ -z "$c" ] && echo 0 || printf '%s\\n' "$c" | wc -l | tr -d ' ')
+  if [ "$n" = 1 ]; then pid=$c; break; fi
+  sleep 0.25
+  i=$((i+1))
+done
+echo "candidates=$n"
+echo "found=$([ -n "$pid" ] && echo yes || echo no)"
+if [ -n "$pid" ]; then
+  echo "$pid" >> "${SE_DIR}/found.txt"
+  echo "${label} $pid" >> "${SE_DIR}/found-labels.txt"
+  echo "pid=$pid"
+  sed 's/^/out_/' "${SE_DIR}/p/$pid/info.txt"
+  surface=$(sed -n 's/^surface=//p' "${SE_DIR}/p/$pid/info.txt")
+  perl -e '${ANCESTORS_PL}' "$pid" "$app" | sed 's/^eph_//'
+  S="$H/${ZMX_STATE}/$surface"
+  echo "socket=$([ -S "$S" ] && echo socket || echo absent)"
+  echo "path_bytes=$(printf '%s' "$S" | wc -c | tr -d ' ')"
+fi
+echo "marker=se-find-${tag}-${label}"
+`;
+}
+
+/** End one recorded session with the installed app's own CLI while no app runs, as a person would from another terminal. */
+export function killSessionScript(label: string, tag: string): string {
+	need(LABEL.test(label), "label");
+	need(LABEL.test(tag), "tag");
+	const out = `${SE_DIR}/kill-${label}`;
+	return `set -e
+${lineOf(label)}
+${IN_PLACE}
+test -x "${BUNDLED_CLI}"
+rc=0
+env -u ZMX_SESSION perl -e 'alarm 20; exec @ARGV' "${BUNDLED_CLI}" sessions kill "$uuid" < /dev/null > "${out}.out" 2> "${out}.err" || rc=$?
+echo "asked=yes"
+echo "exit=$rc"
+echo "said_ended=$(grep -q "^Ended session $uuid" "${out}.out" && echo yes || echo no)"
+i=0
+while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+echo "marker=se-kill-${tag}-${label}"
+`;
+}
+
+const LAST_SWEEP_KEY = "com.yenchat.yen.persistentSessionReaperLastSweep";
+
+/** Print when the reaper last swept, from the app's own preference, or `none`. */
+export function sweepStampScript(tag: string): string {
+	need(LABEL.test(tag), "tag");
+	return `set -e
+echo "stamp=$(defaults read ${DOMAIN} ${LAST_SWEEP_KEY} 2> /dev/null || echo none)"
+echo "marker=se-stamp-${tag}"
+`;
+}
+
+/** Set the reaper's interval and orphan grace for the launches that follow. */
+export function reaperPrefsScript(interval: number, grace: number): string {
+	for (const v of [interval, grace])
+		need(Number.isInteger(v) && v > 0 && v < 100_000, "preference");
+	return `set -e
+defaults write ${DOMAIN} ${PREF_KEYS.interval} -float ${interval}
+defaults write ${DOMAIN} ${PREF_KEYS.grace} -float ${grace}
+echo "pref_interval=$(defaults read ${DOMAIN} ${PREF_KEYS.interval})"
+echo "pref_grace=$(defaults read ${DOMAIN} ${PREF_KEYS.grace})"
+echo "marker=se-reaper"
+`;
+}
+
+/**
+ * Start a detached session in `work/<label>` with the installed app's bundled
+ * zmx while no app runs, as a session another copy left behind. `zmx run`
+ * creates the session with a shell of its own choosing and types the command
+ * into it, so the command replaces that shell with a login zsh, which runs the
+ * fragment. The harness then records it like a pane.
+ */
+export function orphanSessionScript(label: string): string {
+	need(LABEL.test(label), "label");
+	return `set -e
+if pgrep -x yen > /dev/null; then echo "app_before=yes"; exit 1; fi
+Z="$HOME/${ZMX_STATE}"
+B="${APP_PATH}/Contents/Resources/bin/zmx"
+test -x "$B"
+test -d "$Z"
+u=$(uuidgen)
+cd "${SE_DIR}/work/${label}"
+env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$B" run "$u" -d exec /bin/zsh -il < /dev/null > /dev/null 2>&1
+i=0
+while [ ! -S "$Z/$u" ] && [ $i -lt 40 ]; do sleep 0.25; i=$((i+1)); done
+echo "orphan_socket=$([ -S "$Z/$u" ] && echo socket || echo absent)"
+echo "marker=se-orphan-${label}"
+`;
+}
+
+/** Make a fake home for `CFFIXED_USER_HOME` with the app's config in it. */
+export function fakeHomeScript(home: string, config: string[]): string {
+	need(HOME_DIR.test(home), "home");
+	for (const line of config)
+		need(/^[a-z-]+ = [A-Za-z0-9:/._-]+$/.test(line), "config line");
+	return `set -e
+C="${home}/Library/Application Support/${DOMAIN}"
+mkdir -p "$C" "${home}/.local/state"
+${config.map((l) => `printf '%s\\n' '${l}' >> "$C/config.yen"`).join("\n")}
+echo "config_lines=$(wc -l < "$C/config.yen" | tr -d ' ')"
+echo "marker=se-fake-home"
 `;
 }

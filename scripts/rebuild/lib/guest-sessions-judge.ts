@@ -10,6 +10,7 @@ import {
 	FAULT_SESSIONS,
 	type HistoryFacts,
 	INHERITED,
+	LAUNCH_SETTLE_SECONDS,
 	PLANTED_SESSION,
 	type SessionPlan,
 	XTVERSION_HEX,
@@ -122,6 +123,21 @@ export interface Ephemeral {
 	alive_after_app: boolean;
 }
 
+/** A shell no step recorded, found by the folder it opened in or as the only new one. */
+export interface FoundShell extends InPlace {
+	found: boolean;
+	pid: number | null;
+	/** `work/<label>`, `other` or `none`. */
+	folder: string;
+	session: string | null;
+	surface: string | null;
+	under_app: boolean;
+	under_zmx: boolean;
+	/** The socket of its surface under the home the app used: `socket`, `absent` or `none`. */
+	socket: string;
+	path_bytes: number | null;
+}
+
 export interface SessionCaseRecord {
 	kind: string;
 	id: string;
@@ -158,6 +174,10 @@ export interface SessionCaseRecord {
 	ephemeral: Ephemeral | null;
 	faults: { label: string; fault: string; state: string }[];
 	apple_events: { requests: number; prompts: number };
+	/** The shells the find steps saw, by `<stage>.<label>`; absent in records of the first families. */
+	found?: Record<string, FoundShell>;
+	/** The reaper's last sweep, by stage, as the app's preference held it. */
+	stamps?: Record<string, string | null>;
 	facts: FactResult[];
 }
 
@@ -691,12 +711,240 @@ const judgeLimit: Judge = (r, plan) => {
 	];
 };
 
+// ---- the operations a person does ----
+
+const NO_SHELL: FoundShell = {
+	installed_sha256: null,
+	running_pid: null,
+	found: false,
+	pid: null,
+	folder: "none",
+	session: null,
+	surface: null,
+	under_app: false,
+	under_zmx: false,
+	socket: "none",
+	path_bytes: null,
+};
+const foundOf = (r: SessionCaseRecord, key: string): FoundShell =>
+	r.found?.[key] ?? NO_SHELL;
+const listed = (r: SessionCaseRecord, stage: string) =>
+	(r.layouts?.[stage] ?? []).flat(2);
+const foundText = (f: FoundShell) =>
+	f.found
+		? `session ${f.session ?? "none"} surface ${f.surface ?? "none"} folder ${f.folder}, under zmx ${f.under_zmx}, under the app ${f.under_app}, socket ${f.socket}`
+		: "not found";
+
+/** A split and a tab made from a persistent pane each run in a session of their own. */
+function ownSessionFact(r: SessionCaseRecord): FactResult {
+	const a = r.answers?.open?.a?.info ?? null;
+	const first = sessionOf(r, "open", "a");
+	const made = [foundOf(r, "open.s"), foundOf(r, "open.t")];
+	const ids = [a?.session ?? null, ...made.map((m) => m.session)];
+	const holds =
+		a !== null &&
+		a.surface === a.session &&
+		first.socket === "socket" &&
+		made.every(
+			(m) =>
+				m.found &&
+				m.surface === m.session &&
+				m.under_zmx &&
+				m.socket === "socket",
+		) &&
+		ids.every((x) => x !== null) &&
+		new Set(ids).size === ids.length;
+	return facts("run", "open")(
+		"own-session",
+		holds,
+		`${new Set(ids.filter(Boolean)).size} distinct sessions; split: ${foundText(made[0] as FoundShell)}; tab: ${foundText(made[1] as FoundShell)}`,
+	);
+}
+
+/** Undo within the window brings back the pane, and its session outlives the window. */
+function undoFact(r: SessionCaseRecord): FactResult {
+	const pane = paneOf(r, "u");
+	const s = sessionOf(r, "closed", "u");
+	const id = pane.session ?? "none";
+	const closed = listed(r, "closed-u");
+	const back = listed(r, "undo");
+	const holds =
+		closed.length > 0 &&
+		!closed.includes(id) &&
+		back.includes(id) &&
+		s.daemon.alive &&
+		same(s.daemon.pid, pane.daemon_pid) &&
+		s.shell.alive &&
+		same(s.shell.pid, pane.pid) &&
+		s.socket === "socket" &&
+		s.client.under_app >= 1;
+	return facts("u", "closed")(
+		"undo-keeps",
+		holds,
+		`closed ${r.layouts?.["closed-u"] ? (closed.includes(id) ? "kept" : "left") : "never"}, undo ${back.includes(id) ? "brought it back" : "did not"}; ${shown(s.daemon)}, shell ${shown(s.shell)}, socket ${s.socket}, ${s.client.under_app} client under the app`,
+	);
+}
+
+const recordsText = (s: SessionLook) =>
+	`socket ${s.socket}, records ${s.records.zmx} ${s.records.owner} ${s.records.tty}`;
+
+/**
+ * Closing a pane ends its session once undo can no longer bring it back, and
+ * the next sweep removes the records of the ended session once they are old.
+ */
+function closeFact(r: SessionCaseRecord): FactResult {
+	const id = paneOf(r, "k").session ?? "none";
+	const s = sessionOf(r, "closed", "k");
+	const swept = sessionOf(r, "swept", "k");
+	const closed = listed(r, "closed-k");
+	const holds =
+		closed.length > 0 &&
+		!closed.includes(id) &&
+		!s.daemon.alive &&
+		!s.shell.alive &&
+		s.socket === "absent" &&
+		recordsGone(swept);
+	return facts("k", "swept")(
+		"close-ends",
+		holds,
+		`closed ${r.layouts?.["closed-k"] ? "yes" : "never"}; ${shown(s.daemon)}, shell ${s.shell.alive ? "alive" : "gone"}, socket ${s.socket}; after a sweep ${recordsText(swept)}`,
+	);
+}
+
+/** A pane closed inside the undo window before a quit is ended at quit and gets no window at the relaunch. */
+function quitFact(r: SessionCaseRecord): FactResult {
+	const id = paneOf(r, "q").session ?? "none";
+	const g = sessionOf(r, "g1", "q");
+	const closed = listed(r, "closed-q");
+	const after = listed(r, "t1");
+	const holds =
+		closed.length > 0 &&
+		!closed.includes(id) &&
+		!g.daemon.alive &&
+		g.socket === "absent" &&
+		after.length > 0 &&
+		!after.includes(id);
+	return facts("q", "t1")(
+		"quit-ends",
+		holds,
+		`closed ${r.layouts?.["closed-q"] ? "yes" : "never"}; after the quit ${shown(g.daemon)}, socket ${g.socket}; relaunch window ${after.includes(id) ? "yes" : "no"}`,
+	);
+}
+
+/** A restored pane whose session ended while no app ran gets a new shell in its saved folder. */
+function freshFact(r: SessionCaseRecord): FactResult {
+	const pane = paneOf(r, "d");
+	const kill = r.commands?.find((c) => c.command === "kill" && c.label === "d");
+	const g = sessionOf(r, "g1", "d");
+	const f = foundOf(r, "t1.d");
+	const holds =
+		kill?.asked === "yes" &&
+		kill.exit === 0 &&
+		!g.daemon.alive &&
+		g.socket === "absent" &&
+		f.found &&
+		f.pid !== null &&
+		f.pid !== pane.pid &&
+		f.folder === "work/d";
+	return facts("d", "t1")(
+		"fresh-shell",
+		holds,
+		`kill ${kill ? `exit ${kill.exit ?? "none"}` : "not run"}; after it ${shown(g.daemon)}, socket ${g.socket}; new shell ${f.found ? (f.pid === pane.pid ? "is the old one" : `in ${f.folder}`) : "not found"}`,
+	);
+}
+
+/** The owner record names the copy that shows the session, and the new process after a relaunch. */
+function ownerFact(r: SessionCaseRecord): FactResult {
+	const [first, second] = [r.launches?.[0]?.pid, r.launches?.[1]?.pid];
+	const was = sessionOf(r, "open", "a").owner;
+	const now = sessionOf(r, "t1", "a").owner;
+	const names = (o: SessionLook["owner"], pid: number | undefined) =>
+		o.id && o.path && same(o.pid, pid ?? null);
+	return facts("a", "t1")(
+		"owner-rewritten",
+		names(was, first) && names(now, second),
+		`first launch ${was.pid === first ? "named" : `pid ${was.pid ?? "none"}`}, relaunch ${now.pid === second ? "named" : now.pid === first ? "still the first launch" : `pid ${now.pid ?? "none"}`}, id ${now.id}, path ${now.path}`,
+	);
+}
+
+/** A tab made after the preference turned off runs with no session. */
+function newTabFact(r: SessionCaseRecord): FactResult {
+	const f = foundOf(r, "t2.n");
+	return facts("n", "t2")(
+		"new-tab-ephemeral",
+		f.found &&
+			f.session === null &&
+			f.surface !== null &&
+			!f.under_zmx &&
+			f.under_app &&
+			f.socket === "absent",
+		foundText(f),
+	);
+}
+
+/** With the preference off the reaper never sweeps, so another copy's orphan outlives three of its intervals. */
+function reaperOffFact(r: SessionCaseRecord, plan: SessionPlan): FactResult {
+	const pane = paneOf(r, "o");
+	const s = sessionOf(r, "t3", "o");
+	const [before, after] = [r.stamps?.g3 ?? null, r.stamps?.t3 ?? null];
+	const every = plan.lateReaper?.interval ?? Number.POSITIVE_INFINITY;
+	const need = Math.min(LAUNCH_SETTLE_SECONDS, every) + 3 * every;
+	const ran = lookOf(r, "t3").t - (r.launches?.[2]?.t ?? Number.NaN);
+	const holds =
+		before !== null &&
+		after === before &&
+		s.daemon.alive &&
+		same(s.daemon.pid, pane.daemon_pid) &&
+		s.socket === "socket" &&
+		ran >= need;
+	return facts("o", "t3")(
+		"reaper-off",
+		holds,
+		`last sweep ${before === null ? "none" : after === before ? "unchanged" : "changed"}, orphan ${shown(s.daemon)}, socket ${s.socket}, app ran ${Number.isFinite(ran) ? ran.toFixed(0) : "none"} s of ${need} s`,
+	);
+}
+
+/** A pane whose socket path would pass the limit stays ephemeral and makes no socket. */
+function longPathFact(r: SessionCaseRecord): FactResult {
+	const f = foundOf(r, "t4.l");
+	return facts("l", "t4")(
+		"long-path-ephemeral",
+		f.found &&
+			f.session === null &&
+			f.surface !== null &&
+			!f.under_zmx &&
+			f.under_app &&
+			f.socket === "absent" &&
+			(f.path_bytes ?? 0) > 103,
+		`${foundText(f)}, socket path ${f.path_bytes ?? "none"} bytes`,
+	);
+}
+
+const judgeOps: Judge = (r, plan) => [
+	ownSessionFact(r),
+	undoFact(r),
+	closeFact(r),
+	quitFact(r),
+	freshFact(r),
+	ownerFact(r),
+	newTabFact(r),
+	...survives(r, "p", ["t2", "t3"]),
+	facts("p", "t3")(
+		"client",
+		sessionOf(r, "t3", "p").client.under_app >= 1,
+		`${sessionOf(r, "t3", "p").client.under_app} client under the app with the preference off`,
+	),
+	reaperOffFact(r, plan),
+	longPathFact(r),
+];
+
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
 	faults: judgeFaults,
 	interrupt: judgeInterrupt,
 	limit: judgeLimit,
+	ops: judgeOps,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */
