@@ -174,6 +174,9 @@ const RELOAD_OWN_BUNDLE =
 const WEB_ANSWER_PLUTIL =
 	"yen web reads the app's JSON answer with /usr/bin/plutil instead of python3, which is a developer-tools shim on a Mac without the Command Line Tools; the printed text and exit statuses stay the same. The answer is a temporary file under /tmp for one command, so no file, preference or session record an upgrade carries changes.";
 
+const WEB_ANSWER_CLEANUP =
+	"yen web deletes its one-command answer file under /tmp after a rejected or unreadable answer, as it already did after an accepted one, and prints the error lines with printf; the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -365,6 +368,14 @@ export const DECISIONS: Record<string, Decision> = {
 	ab016bf0f225b2e4468fe4c5a6dc018a32404fe8: {
 		upg: [],
 		reason: WEB_ANSWER_PLUTIL,
+	},
+	"165dde1e3d1cf7062d3a4396146240464ae4b393": {
+		upg: [],
+		reason: WEB_ANSWER_CLEANUP,
+	},
+	"92f9775cb74102014364e4df02dc2ed0ecb1e4ab": {
+		upg: [],
+		reason: WEB_ANSWER_CLEANUP,
 	},
 };
 

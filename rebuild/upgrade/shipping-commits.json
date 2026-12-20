@@ -591,9 +591,31 @@
 			"surfaces": [],
 			"unchanged": {},
 			"upg": []
+		},
+		{
+			"commit": "165dde1e3d1cf7062d3a4396146240464ae4b393",
+			"paths": [
+				"yen-cli/commands/core/web"
+			],
+			"reason": "yen web deletes its one-command answer file under /tmp after a rejected or unreadable answer, as it already did after an accepted one, and prints the error lines with printf; the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.",
+			"subject": "Delete the yen web answer file after a rejected or unreadable answer",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "92f9775cb74102014364e4df02dc2ed0ecb1e4ab",
+			"paths": [
+				"yen-cli/commands/core/web"
+			],
+			"reason": "yen web deletes its one-command answer file under /tmp after a rejected or unreadable answer, as it already did after an accepted one, and prints the error lines with printf; the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.",
+			"subject": "Print the yen web error lines with printf",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
 		}
 	],
-	"count": 33,
+	"count": 35,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
