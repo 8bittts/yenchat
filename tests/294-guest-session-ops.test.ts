@@ -490,7 +490,7 @@ describe("the operations record", () => {
 			return { path: `${SESSIONS_DIR}/${name}.json`, text: canonicalJson(r) };
 		});
 	const findings = (list: CaseFile[]) =>
-		caseFindings(list, caseRows(list, []), pins, [], [], []).map((f) =>
+		caseFindings(list, caseRows(list, []), pins, [], [], {}).map((f) =>
 			f.replace(`${SESSIONS_DIR}/${RUN}.json: `, ""),
 		);
 
@@ -537,7 +537,7 @@ describe("the operations record", () => {
 			return { path: `${SESSIONS_DIR}/${name}.json`, text: canonicalJson(r) };
 		});
 		expect(
-			caseFindings(list, caseRows(list, []), pins, [], [], []).filter((f) =>
+			caseFindings(list, caseRows(list, []), pins, [], [], {}).filter((f) =>
 				f.startsWith("se-ops-candidate: found.t2.n differs"),
 			).length,
 		).toBe(1);
@@ -570,8 +570,10 @@ describe("runs awaiting their first record", () => {
 		text: canonicalJson(good(name)),
 	}));
 
+	const awaiting = Object.keys(AWAITING);
+
 	test("include the operations runs", () => {
-		expect(AWAITING).toEqual(
+		expect(awaiting).toEqual(
 			expect.arrayContaining([
 				"se-ops-candidate",
 				"se-ops-control",
@@ -583,13 +585,13 @@ describe("runs awaiting their first record", () => {
 	test("may lack a record, and the receipt counts them", () => {
 		const report = tree(
 			"awaiting",
-			all.filter((f) => !AWAITING.some((a) => f.path.endsWith(`/${a}.json`))),
+			all.filter((f) => !awaiting.some((a) => f.path.endsWith(`/${a}.json`))),
 		);
 		expect(report.errors).toEqual([]);
 		expect(report.receipt).toContain(
-			`records=${Object.keys(SESSION_RUNS).length - AWAITING.length} of ${Object.keys(SESSION_RUNS).length}`,
+			`records=${Object.keys(SESSION_RUNS).length - awaiting.length} of ${Object.keys(SESSION_RUNS).length}`,
 		);
-		expect(report.receipt).toContain(`awaiting=${AWAITING.length}`);
+		expect(report.receipt).toContain(`awaiting=${awaiting.length}`);
 	});
 
 	test("are judged once they have one", () => {
@@ -606,6 +608,40 @@ describe("runs awaiting their first record", () => {
 		expect(report.errors).toContain(
 			"FAIL se-faults-candidate: 0 committed records, not 1",
 		);
+	});
+
+	// Ruling 4 of the S9k resume note: the list holds only declared runs, each
+	// with the reason it has no record yet.
+	test("each name a declared run and the reason it has no record", () => {
+		for (const [run, reason] of Object.entries(AWAITING)) {
+			expect(SESSION_RUNS[run]).toBeDefined();
+			expect(reason.trim().length).toBeGreaterThan(0);
+		}
+	});
+
+	const some = all.filter((f) => !f.path.endsWith("/se-ops-release.json"));
+	const findingsWith = (awaiting: Record<string, string>) =>
+		caseFindings(some, caseRows(some, []), pins, [], [], awaiting);
+
+	test("fail the check for a listed run with no reason", () => {
+		expect(findingsWith({ "se-ops-release": " " })).toContain(
+			"se-ops-release: awaits its first record with no reason",
+		);
+	});
+
+	test("fail the check for a listed run the plan does not declare", () => {
+		expect(findingsWith({ "se-ops-release": "x", "se-none": "x" })).toEqual([
+			"se-none: awaits a first record but is not a declared run",
+		]);
+	});
+
+	test("excuse a listed run with a reason and nothing else", () => {
+		expect(
+			findingsWith({ "se-ops-release": "waits for its guest run" }),
+		).toEqual([]);
+		expect(findingsWith({})).toEqual([
+			"se-ops-release: 0 committed records, not 1",
+		]);
 	});
 });
 

@@ -75,7 +75,9 @@ describe("the loopback runs", () => {
 	});
 
 	test("await their first record", () => {
-		expect(AWAITING).toEqual(expect.arrayContaining([RUN, CONTROL]));
+		expect(Object.keys(AWAITING)).toEqual(
+			expect.arrayContaining([RUN, CONTROL]),
+		);
 	});
 
 	test("judge the loopback script's checks and the stale socket", () => {

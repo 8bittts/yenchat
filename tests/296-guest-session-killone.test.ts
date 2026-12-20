@@ -51,7 +51,7 @@ const files = (change: Change = () => undefined): CaseFile[] =>
 		return { path: `${SESSIONS_DIR}/${run}.json`, text: canonicalJson(r) };
 	});
 const findings = (list: CaseFile[]) =>
-	caseFindings(list, caseRows(list, []), pins, [], [], []).map((f) =>
+	caseFindings(list, caseRows(list, []), pins, [], [], {}).map((f) =>
 		f.replace(`${SESSIONS_DIR}/${RUN}.json: `, ""),
 	);
 
@@ -70,7 +70,7 @@ describe("the upgrade with one daemon killed", () => {
 	});
 
 	test("awaits its first record", () => {
-		expect(AWAITING).toContain(RUN);
+		expect(Object.keys(AWAITING)).toContain(RUN);
 	});
 
 	test("fails the killed session's survival facts and holds every other fact", () => {
