@@ -52,6 +52,7 @@ import {
 } from "../scripts/rebuild/lib/guest-upgrade-judge";
 import {
 	outcomeRow,
+	upgradeCheckFindings,
 	upgradeOutcomes,
 } from "../scripts/rebuild/lib/upgrade-outcomes";
 
@@ -986,5 +987,55 @@ describe("guest upgrade outcomes in the acceptance rows", () => {
 		expect(rows.map((r) => r.status)).toEqual(outcomes.map((r) => r.status));
 		expect(rows.filter((r) => r.status === "pass").length).toBeGreaterThan(0);
 		expect(rows.filter((r) => r.status === "fail")).toEqual([]);
+	});
+});
+
+describe("guest upgrade offline check", () => {
+	const pass = (id: string): Verdict => ({
+		id,
+		outcome: "pass",
+		reason: "",
+		run: "up-u4b",
+		facts: [],
+	});
+	const fail = (id: string, reason: string): Verdict => ({
+		id,
+		outcome: "fail",
+		reason,
+		run: "up-u4b",
+		facts: [],
+	});
+	const controls = [
+		fail("UPG-external.ssh-config", "digest changed"),
+		fail(
+			"UPG-pref.com.yenchat.yen.paneStyle",
+			"x: value missing after the transition",
+		),
+		fail("UPG-live-session", "daemon gone"),
+		fail("UPG-kept-shell-cli", "another shell answered"),
+	];
+
+	test("passes with no failed row, every control as expected and a current checklist", () => {
+		expect(
+			upgradeCheckFindings([pass("UPG-a")], controls, "list\n", "list\n"),
+		).toEqual([]);
+	});
+
+	test("fails closed on a failed row, a missing or failed control, and a stale checklist", () => {
+		expect(
+			upgradeCheckFindings([fail("UPG-a", "why")], controls, "l", "l"),
+		).toEqual(["UPG-a: fail: why"]);
+		expect(upgradeCheckFindings([], null, "l", "l")).toEqual([
+			"no control run record",
+		]);
+		expect(upgradeCheckFindings([], controls.slice(1), "l", "l")[0]).toContain(
+			"control ssh-byte",
+		);
+		expect(upgradeCheckFindings([], controls, "new", "old")).toEqual([
+			"rebuild/upgrade/display-checklist.md is stale",
+		]);
+		expect(upgradeCheckFindings([], controls, "new", null)).toEqual([
+			"rebuild/upgrade/display-checklist.md is stale",
+		]);
 	});
 });
