@@ -16,6 +16,8 @@
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
 //     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
 //     With --build 2 here and at --pack, the receipt is the second build's root-2.json.
+//     The root must have the candidate toolchain (CANDIDATE_TOOLCHAIN), not the
+//     reference toolchain that declared-inputs.json declares.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs. The archive
 //     is an input of later guest runs: keep it outside temporary storage.
@@ -34,7 +36,6 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import {
-	checkToolchain,
 	isolationFailures,
 	isolationRows,
 	listAll,
@@ -88,6 +89,7 @@ import {
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
 	canonicalCheckout,
+	checkCandidateToolchain,
 	ENGINE_BUILD_LINE,
 	HOST_BUNDLE,
 	HOST_WORK,
@@ -539,7 +541,7 @@ function buildMode(): void {
 	const { layout, canonical } = prepare();
 	const env = rootEnv(layout, zigDir());
 	const toolchain = toolchainFacts(env);
-	checkToolchain(toolchain, manifest);
+	checkCandidateToolchain(toolchain);
 	const ctx: Ctx = {
 		layout,
 		env,

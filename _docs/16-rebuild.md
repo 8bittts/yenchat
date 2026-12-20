@@ -1639,6 +1639,8 @@ bun scripts/rebuild/27-offline-rebuild.ts --root <empty dir> --release <dir> --c
 `86-candidate-root.ts` builds the candidate in a clean root: the engine from the declared inputs, then the tracked host (`yen-app/`, ReleaseLocal) with `54-tracked-build.ts`, both from one shallow fetch of the app commit.
 A clean candidate root holds the fetched commit, the declared inputs with the roles `engine-archive` and `vendored`, and what the build writes, and nothing else.
 It has the reference root's own home, temp folder, caches, `xcodebuild` shim, declared host tools and before-and-after listing of the operator's folders (`24-clean-root.ts`).
+Its toolchain is the candidate's own pin, `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` (Xcode 27C47, SDK 26C57, Zig 0.17.0), and `86` builds nothing on another Zig, Xcode or SDK build (`tests/231-rebuild-candidate-root.test.ts`).
+The toolchain in `declared-inputs.json` stays the reference's: `24` and the 1.313 rollback records bind it.
 The mirror comes from the engine archive through the same overlay and version-sync steps, and the engine builds with the `zig build` line of `04-build.sh` plus `-Demit-macos-app=false`, under `set -eo pipefail` as `build-release.sh` runs it.
 The built engine artifact must equal `yen-app/engine.json` by size and SHA-256 in every file except `macos-arm64/libyen-internal.a`.
 That library embeds the absolute paths of the tree and the Zig installation it was built in, so a library built in another root cannot have the declared digest.

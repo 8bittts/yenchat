@@ -33,6 +33,26 @@ export const HOST_BUNDLE = `${HOST_WORK}/dd/Build/Products/ReleaseLocal/YEN.app`
 export const ENGINE_BUILD_LINE =
 	'zig build -Doptimize=ReleaseFast -Dstrip=true -Dxcframework-target=native -Dversion-string="$VERSION_SEMVER"';
 
+/**
+ * The toolchain the candidate builds on. The reference keeps its own in
+ * `declared-inputs.json`, which the 1.313 rollback records bind.
+ */
+export const CANDIDATE_TOOLCHAIN = {
+	zig: "0.17.0",
+	xcode_build: "27C47",
+	sdk_build: "26C57",
+} as const;
+
+/** Throws when the root's Zig, Xcode or SDK build is not the candidate pin. */
+export function checkCandidateToolchain(facts: Record<string, string>): void {
+	for (const [key, pinned] of Object.entries(CANDIDATE_TOOLCHAIN)) {
+		if (facts[key] !== pinned)
+			throw new Error(
+				`toolchain ${key} is ${facts[key]}; the candidate pins ${pinned}`,
+			);
+	}
+}
+
 export const CANDIDATE_DEVIATIONS = [
 	"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
 	"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
