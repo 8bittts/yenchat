@@ -98,7 +98,7 @@ const children: ChildProcess[] = [];
 afterAll(() => {
 	for (const c of children) c.kill("SIGKILL");
 	rmSync(temp, { recursive: true, force: true });
-});
+}, 30_000);
 
 function program(name: string, text: string): string {
 	const path = join(temp, name);
