@@ -292,6 +292,25 @@ describe("guest runtime capture runner", () => {
 		}
 	});
 
+	test("the release domain is read before the launch and after the run", () => {
+		const steps = captureSteps("0".repeat(64), "1".repeat(64), {
+			role: "candidate",
+			sessionsOn: false,
+			entryShell: "zsh",
+		});
+		const tools = steps.find((s) => s.name === "rc-tools")?.script ?? "";
+		const logs = steps.find((s) => s.name === "rc-logs")?.script ?? "";
+		for (const [script, when] of [
+			[tools, "before"],
+			[logs, "after"],
+		] as const) {
+			expect(script).toContain(`domain_state ${when}`);
+		}
+		const capture = steps.find((s) => s.name === "rc-capture")?.script ?? "";
+		expect(tools.indexOf("domain_state before")).toBeGreaterThan(-1);
+		expect(capture).not.toContain("domain_state");
+	});
+
 	test("the log step keeps the Accessibility requests and the reload signal lines", () => {
 		const logs =
 			captureSteps("0".repeat(64), "1".repeat(64), {
