@@ -73,12 +73,11 @@ _p1_wait_snapshot() {
 }
 # In a guest run (lib/guest-capture.ts) the harness sends no Apple event: it
 # writes the copy's own dictionary script to relay-req, and this pane, the
-# copy's first, runs it and answers in relay-ans. A host run never relays.
+# copy's first, answers through the relay program that only a guest fixture
+# holds. A host fixture has no relay program, so its shell sends nothing.
 _p1_relay() {
-  [[ -e "$P1_OUT/guest" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
-  /usr/bin/osascript "$P1_OUT/relay-req" > "$P1_OUT/relay-ans.part" 2>&1
-  print -r -- "relay_exit=$?" >> "$P1_OUT/relay-ans.part"
-  /bin/mv "$P1_OUT/relay-ans.part" "$P1_OUT/relay-ans"
+  [[ -x "$P1_OUT/relay" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
+  "$P1_OUT/relay"
 }
 # The harness writes probe-go once it has counted exactly one terminal window,
 # so two shells never probe at once. With no go the probe runs nothing. A guest
@@ -364,10 +363,8 @@ _p1_histfile_exported() {
   export -p | grep -q 'declare -x HISTFILE=' && echo 1 || echo 0
 }
 _p1_bash_relay() {
-  [[ -e "$P1_OUT/guest" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
-  /usr/bin/osascript "$P1_OUT/relay-req" > "$P1_OUT/relay-ans.part" 2>&1
-  echo "relay_exit=$?" >> "$P1_OUT/relay-ans.part"
-  /bin/mv "$P1_OUT/relay-ans.part" "$P1_OUT/relay-ans"
+  [[ -x "$P1_OUT/relay" && -e "$P1_OUT/relay-req" && ! -e "$P1_OUT/relay-ans" ]] || return 0
+  "$P1_OUT/relay"
 }
 _p1_bash_wait_go() {
   local n=0 max=\${P1_GO_WAIT_TENTHS:-300}
@@ -396,6 +393,14 @@ _p1_bash_probe() {
   exec /bin/sleep 600
 }
 PROMPT_COMMAND=_p1_bash_probe
+`;
+
+// The guest fixture's relay: one request, the copy's own dictionary script
+// that the harness wrote after its one-copy check, answered once.
+const RELAY = `#!/bin/sh
+/usr/bin/osascript "$P1_OUT/relay-req" > "$P1_OUT/relay-ans.part" 2>&1
+echo "relay_exit=$?" >> "$P1_OUT/relay-ans.part"
+/bin/mv "$P1_OUT/relay-ans.part" "$P1_OUT/relay-ans"
 `;
 
 export type FixtureEntryShell = "zsh" | "bash";
@@ -463,7 +468,10 @@ export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
 	if (entryShell === "bash") {
 		writeFileSync(bashRc, BASHRC);
 	}
-	if (options.guest) writeFileSync(join(out, "guest"), "");
+	if (options.guest) {
+		writeFileSync(join(out, "guest"), "");
+		writeFileSync(join(out, "relay"), RELAY, { mode: 0o755 });
+	}
 	return { home, zdotdir, out, entryShell };
 }
 

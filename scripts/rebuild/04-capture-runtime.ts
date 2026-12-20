@@ -442,6 +442,8 @@ function stageReleaseApp(work: string): {
 }
 
 function makeVerifyCopy(work: string, zigOutApp: string, log: string): string {
+	// A guest run's copy was made by this script on the host and pushed.
+	if (guestMode()) return zigOutApp;
 	const verifyDir = madeDir(work, "verify");
 	const result = run(
 		"bash",
@@ -468,7 +470,19 @@ function makeVerifyCopy(work: string, zigOutApp: string, log: string): string {
 	return app;
 }
 
-/** A candidate capture: the signed copy (`--tar`) or a local app (`--app`). */
+/** The guest's verify copy: made on the host by 18-make-verify-copy.sh and pushed; only its own bundle names its source. */
+function guestCopy(): {
+	zigOutApp: string;
+	dmgSha256: string;
+	source: CaptureSource | null;
+} {
+	const app = realpathSync(argValue("--copy") ?? "");
+	if (!existsSync(join(app, "Contents/MacOS/yenverify")))
+		throw new Error("--copy has no yenverify executable");
+	return { zigOutApp: app, dmgSha256: "", source: appSource(app) };
+}
+
+/** A candidate capture: the signed copy (`--tar`), a local app (`--app`) or a pushed copy (`--guest --role candidate`). */
 function isCandidate(): boolean {
 	return (
 		process.argv.includes("--tar") ||
@@ -1241,10 +1255,8 @@ function stopCopy(state: RunState): string {
 	if (first || !state.target) return `refused: ${first}`;
 	recordLaunchTree(state, descendants(pid));
 	// A guest run sends no Apple event from the harness: SIGTERM only.
-	if (!guestMode()) {
-		const quit = quitByJxa(state, state.target);
-		if (quit) return quit;
-	}
+	const quit = guestMode() ? null : quitByJxa(state);
+	if (quit) return quit;
 	const second = refusal(state);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
@@ -1256,9 +1268,10 @@ function stopCopy(state: RunState): string {
 }
 
 /** Quit the recorded pid by JXA; the result when it ended or was refused, null to go on to SIGTERM. */
-function quitByJxa(state: RunState, target: TargetIdentity): string | null {
+function quitByJxa(state: RunState): string | null {
+	if (!state.target) return "refused: no recorded target";
 	try {
-		pathTell(target, jxaQuitScript(scriptTarget(target)), {
+		pathTell(state.target, jxaQuitScript(scriptTarget(state.target)), {
 			javascript: true,
 		});
 	} catch (error) {
@@ -1816,35 +1829,6 @@ const HOST_METHOD =
 const GUEST_METHOD =
 	"open -n -a <verify-copy> --env ... in a disposable guest clone with no other YEN; the probe shell in the app's first window, counted as one by the copy's own dictionary sent from that pane; no front app read; no focus, web, split or link step and no Apple event from the harness; the copy ended by SIGTERM to its recorded pid";
 
-/**
- * The launch block. A guest run reads no front app: lsappinfo answers nothing
- * over SSH, and the harness sends no Apple event to ask.
- */
-function launchFacts(state: RunState, clean: Sanitizer): Json {
-	const facts = {
-		copy_executable: clean(copyExecutable(state.app)),
-		executable_in_copy: state.executableInCopy,
-		copy_front_ms: state.frontMs,
-		copy_launched_to_front: state.launchedToFront,
-		front_app_after: publicFrontApp(state.frontAfter),
-		front_app_before: publicFrontApp(state.frontBefore),
-		launched: state.pid > 0,
-		method: HOST_METHOD,
-		probe_completed: state.probeDone,
-		window_count: state.windowCount,
-		window_created: state.windowCreated,
-	};
-	if (!guestMode()) return facts;
-	return {
-		...facts,
-		copy_front_ms: null,
-		copy_launched_to_front: null,
-		front_app_after: null,
-		front_app_before: null,
-		method: GUEST_METHOD,
-	};
-}
-
 function captureRecord(
 	state: RunState,
 	changed: string[],
@@ -1924,6 +1908,35 @@ function captureRecord(
 		},
 		raw_manifest: rawManifest([state.runDir, state.fixture.out]),
 		shell: shellFacts(state.fixture, clean),
+	};
+}
+
+/**
+ * The launch block. A guest run reads no front app: lsappinfo answers nothing
+ * over SSH, and the harness sends no Apple event to ask.
+ */
+function launchFacts(state: RunState, clean: Sanitizer): Json {
+	const facts = {
+		copy_executable: clean(copyExecutable(state.app)),
+		executable_in_copy: state.executableInCopy,
+		copy_front_ms: state.frontMs,
+		copy_launched_to_front: state.launchedToFront,
+		front_app_after: publicFrontApp(state.frontAfter),
+		front_app_before: publicFrontApp(state.frontBefore),
+		launched: state.pid > 0,
+		method: HOST_METHOD,
+		probe_completed: state.probeDone,
+		window_count: state.windowCount,
+		window_created: state.windowCreated,
+	};
+	if (!guestMode()) return facts;
+	return {
+		...facts,
+		copy_front_ms: null,
+		copy_launched_to_front: null,
+		front_app_after: null,
+		front_app_before: null,
+		method: GUEST_METHOD,
 	};
 }
 
@@ -2297,7 +2310,7 @@ function fixtureHookOscProbeProblems(shell: Json): [boolean, string][] {
  * The probe's web steps; a guest run sends none (lib/guest-capture.ts), so
  * its record holds no web fact and these problems do not apply to it.
  */
-function fixtureWebProbeProblems(
+function fixtureWebSplitProbeProblems(
 	shell: Json,
 	copyExecutable: string | undefined,
 ): [boolean, string][] {
@@ -2368,7 +2381,7 @@ function fixtureCliProbeProblems(
 			"y did not cd to the stub browse quit directory in the fixture shell",
 		],
 		...fixtureHookOscProbeProblems(shell),
-		...(guestMode() ? [] : fixtureWebProbeProblems(shell, copyExecutable)),
+		...(guestMode() ? [] : fixtureWebSplitProbeProblems(shell, copyExecutable)),
 		...(linkPhase ? terminalLinkRunProblems(shell) : []),
 	];
 }
@@ -2516,6 +2529,7 @@ function resolveCandidateApp(work: string): {
 	dmgSha256: string;
 	source: CaptureSource | null;
 } {
+	if (guestMode()) return guestCopy();
 	const tar = argValue("--tar");
 	const givenApp = argValue("--app");
 	if (tar && givenApp) throw new Error("--tar and --app exclude each other");
@@ -2773,9 +2787,8 @@ function captureRun(work: string): void {
 	preflight();
 	const runDir = madeDir(work, "runtime-run");
 	const before = snapshotOperatorState();
-	const { app, dmgSha256, source } = guestMode()
-		? guestCopy()
-		: hostCopy(work, runDir);
+	const { zigOutApp, dmgSha256, source } = resolveCandidateApp(work);
+	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
 	refuseUntargetedCopy(app);
 	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
 	const existed = exportDomainBeforeRun(backup);
@@ -2884,28 +2897,6 @@ function captureRun(work: string): void {
 		return;
 	}
 	commitCaptureRun(state, fixture, changed, guard, after);
-}
-
-/** The host's verify copy: made by 18-make-verify-copy.sh from the DMG, the signed tar or a local app. */
-function hostCopy(
-	work: string,
-	runDir: string,
-): { app: string; dmgSha256: string; source: CaptureSource | null } {
-	const { zigOutApp, dmgSha256, source } = resolveCandidateApp(work);
-	const app = makeVerifyCopy(work, zigOutApp, join(runDir, "verify-copy.log"));
-	return { app, dmgSha256, source };
-}
-
-/** The guest's verify copy: made on the host and pushed; only its own bundle names its source. */
-function guestCopy(): {
-	app: string;
-	dmgSha256: string;
-	source: CaptureSource | null;
-} {
-	const app = realpathSync(argValue("--copy") ?? "");
-	if (!existsSync(join(app, "Contents/MacOS/yenverify")))
-		throw new Error("--copy has no yenverify executable");
-	return { app, dmgSha256: "", source: appSource(app) };
 }
 
 /** The capture's work folder: outside the repository, and empty but for the supervisor's files. */
