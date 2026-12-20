@@ -32,6 +32,7 @@ import {
 	homeMediaOf,
 	homeTree,
 	showConfigValues,
+	wallpaperEntriesOf,
 } from "../scripts/rebuild/lib/guest-upgrade-facts";
 import {
 	CLI_DIR,
@@ -754,5 +755,109 @@ describe("guest upgrade named causes", () => {
 		expect(s).toContain("open -a TextEdit");
 		expect(s).not.toMatch(/YEN\.app|tell application/);
 		expect(controlAppQuitScript("launch1")).toContain("quit.js");
+	});
+});
+
+describe("guest upgrade wallpaper entries", () => {
+	const WROW = row("UPG-floor.wallpaper.schema-1-2", [
+		"UPF-wallpaper.schema-1-2",
+	]);
+	const SCHEMA = "com.yenchat.yen.movingWallpaper.persistenceSchemaVersion";
+	type Entry = Record<string, string | number | boolean>;
+	const one: Entry = {
+		displayID: 1,
+		spaceID: 1,
+		spaceIndex: 0,
+		path: "$HOME/a.mp4",
+		youtubeURL: "https://www.youtube.com/watch?v=a",
+		displayUUID: true,
+	};
+	const two: Entry = {
+		displayID: 2,
+		spaceID: 5,
+		path: "$HOME/a.mp4",
+		youtubeURL: "https://www.youtube.com/watch?v=b",
+		displayUUID: false,
+	};
+	function floor(name: string, entries: Entry[] | null): UpgradeRecord {
+		const r = record();
+		r.run = name;
+		r.prefs = { [SCHEMA]: { f3: "integer|3" } };
+		if (entries) r.wallpaper = { f3: entries };
+		return r;
+	}
+	const judgeFloor = (a: UpgradeRecord, b: UpgradeRecord) =>
+		judgeRow(
+			WROW,
+			{ main: null, floorRelease: a, floorCandidate: b, coverage },
+			ALT,
+		);
+
+	test("the same entries in another order pass; the display UUID counts only by presence", () => {
+		expect(
+			judgeFloor(floor("up-u2a", [one, two]), floor("up-u2b", [two, one]))
+				.outcome,
+		).toBe("pass");
+	});
+
+	test("a field other than the display UUID that differs fails", () => {
+		const v = judgeFloor(
+			floor("up-u2a", [one, two]),
+			floor("up-u2b", [{ ...one, spaceIndex: 1 }, two]),
+		);
+		expect(v.outcome).toBe("fail");
+		expect(v.reason).toContain("display 1");
+	});
+
+	test("a missing or extra entry fails", () => {
+		expect(
+			judgeFloor(floor("up-u2a", [one, two]), floor("up-u2b", [one])).reason,
+		).toContain("display 2");
+		expect(
+			judgeFloor(floor("up-u2a", [one]), floor("up-u2b", [one, two])).reason,
+		).toContain("display 2");
+	});
+
+	test("a display UUID on one side and none on the other fails", () => {
+		expect(
+			judgeFloor(
+				floor("up-u2a", [one, two]),
+				floor("up-u2b", [one, { ...two, displayUUID: true }]),
+			).reason,
+		).toContain("displayUUID");
+	});
+
+	test("a record without parsed entries cannot pass, and the schema version still counts", () => {
+		expect(
+			judgeFloor(floor("up-u2a", null), floor("up-u2b", [one])).reason,
+		).toContain("not recorded");
+		const b = floor("up-u2b", [one, two]);
+		(b.prefs[SCHEMA] as Record<string, string | null>).f3 = "integer|2";
+		expect(judgeFloor(floor("up-u2a", [one, two]), b).reason).toContain(SCHEMA);
+	});
+
+	test("the entries are read from an exported plist with the home as $HOME, data as a digest and the UUID as presence", () => {
+		const xml = `<plist><dict><key>com.yenchat.yen.movingWallpaper.desktopFiles</key><array><dict><key>displayID</key><integer>1</integer><key>displayUUID</key><string>73E2A962-9A54-43C8-880F-098E1CFB76E6</string><key>path</key><string>/Users/dev/a.mp4</string><key>bookmark</key><data>AAEC</data><key>muted</key><true/></dict><dict><key>displayID</key><integer>2</integer><key>spaceID</key><integer>5</integer></dict></array><key>other</key><string>x</string></dict></plist>`;
+		const e = wallpaperEntriesOf(xml, "/Users/dev");
+		expect(e).toEqual([
+			{
+				bookmark:
+					"sha256:ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc",
+				displayID: 1,
+				displayUUID: true,
+				muted: true,
+				path: "$HOME/a.mp4",
+			},
+			{ displayID: 2, displayUUID: false, spaceID: 5 },
+		]);
+		expect(
+			wallpaperEntriesOf("<plist><dict></dict></plist>", "/Users/dev"),
+		).toBeNull();
+		expect(() =>
+			wallpaperEntriesOf(
+				`<plist><dict><key>com.yenchat.yen.movingWallpaper.desktopFiles</key><array><dict><key>x</key><dict></dict></dict></array></dict></plist>`,
+				"/Users/dev",
+			),
+		).toThrow("unparsed");
 	});
 });
