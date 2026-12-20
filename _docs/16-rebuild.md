@@ -2055,6 +2055,11 @@ Every fact of the nine runs that hold the candidate holds, and every fact of 1.3
 - `relaunch`: both apps restore the two windows with their splits, and all four sessions have a client within 2.1 s of the launch; `se-upgrade` does the same within 5.1 s in both directions, with the scrollback, the wrapped rows and the XTVERSION reply.
 - `faults`: the session with a missing client record reattaches at once, those with an unreadable or a malformed record live on detached and reattach after the record is put back, and the stale socket is cleared.
   In the upgrade run, the candidate reaches the session with no record through its own `zmx` and the others through the copy that their record names; a run with two protocol versions does not exist.
+
+Old and new zmx protocol versions are closed by a decision made under the operator's delegation, not by a run.
+1.313 and the candidate ship the same zmx, v1.0.2 (`04-security.md` → `zmx_version`).
+v1.0.1 shipped only in 1.274 to 1.292, below the supported upgrade floor that [Upgrade from 1.313](#upgrade-from-1313) defines: an upgrade accepts the state, config and live sessions of 1.313 and every later release, and nothing older.
+So no supported upgrade source holds a session of the older protocol, and no older DMG is pinned for a run.
 - `interrupt`: a launch killed with one of seven sessions back loses none, and the next launch brings all seven back.
 - `limit`: the first sweep reopens the eight sessions with the lowest UUIDs, and the three past the limit wait for the grace and then end.
 
