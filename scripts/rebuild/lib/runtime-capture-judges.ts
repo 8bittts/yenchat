@@ -1,6 +1,7 @@
-// Which signed-app matrix rows the committed runtime captures answer
-// (rebuild/captures/candidate-runtime.json and candidate-runtime-sessions-on.json
-// from 04-capture-runtime.ts --app).
+// Which signed-app matrix rows the committed runtime captures answer: the web
+// and link rows read the host record (rebuild/captures/candidate-runtime.json
+// from 04-capture-runtime.ts --app), every other row a guest record
+// (rebuild/captures/guest/ from 102-guest-runtime-capture.ts).
 // Each judge returns human-readable failures; an empty list means the row passes.
 
 import { readFileSync } from "node:fs";
@@ -123,8 +124,9 @@ export interface RuntimeCapture {
 
 const VERIFY = "com.yenchat.yenverify";
 const CAPTURE_OFF = "rebuild/captures/candidate-runtime.json";
-const CAPTURE_ON = "rebuild/captures/candidate-runtime-sessions-on.json";
-const CAPTURE_BASH = "rebuild/captures/candidate-runtime-bash.json";
+const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
+const GUEST_ON = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
+const GUEST_BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
 const YEN_BASH_INJECT_VARS = [
 	"YEN_BASH_INJECT",
 	"YEN_BASH_ENV",
@@ -1079,45 +1081,45 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 
 /** Matrix row id → capture file that backs its judge. */
 export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
-	"ESS-default-off-in-other-identities": CAPTURE_OFF,
-	"ESS-marker-never-reaches-shell": CAPTURE_ON,
-	"ECA-shell-entry-bash": CAPTURE_BASH,
-	"ECA-shell-entry-zsh": CAPTURE_OFF,
-	"ECA-feature-cursor": CAPTURE_OFF,
-	"ECA-feature-title": CAPTURE_OFF,
-	"ECA-hook-osc133": CAPTURE_OFF,
-	"ECA-hook-report-pwd": CAPTURE_OFF,
-	"ECA-reload": CAPTURE_OFF,
+	"ESS-default-off-in-other-identities": GUEST_OFF,
+	"ESS-marker-never-reaches-shell": GUEST_ON,
+	"ECA-shell-entry-bash": GUEST_BASH,
+	"ECA-shell-entry-zsh": GUEST_OFF,
+	"ECA-feature-cursor": GUEST_OFF,
+	"ECA-feature-title": GUEST_OFF,
+	"ECA-hook-osc133": GUEST_OFF,
+	"ECA-hook-report-pwd": GUEST_OFF,
+	"ECA-reload": GUEST_OFF,
 	"ECA-web-status": CAPTURE_OFF,
-	"ECA-feature-sudo": CAPTURE_OFF,
-	"ECA-welcome-once": CAPTURE_OFF,
-	"ECA-y-cd-on-quit": CAPTURE_OFF,
+	"ECA-feature-sudo": GUEST_OFF,
+	"ECA-welcome-once": GUEST_OFF,
+	"ECA-y-cd-on-quit": GUEST_OFF,
 	"ECA-web-open": CAPTURE_OFF,
 	"ECA-web-open-split": CAPTURE_OFF,
 	"ECA-web-stateful-targets": CAPTURE_OFF,
 	"ECA-terminal-links": CAPTURE_OFF,
-	"ECA-pane-report-applied": CAPTURE_OFF,
-	"ECA-feature-path": CAPTURE_OFF,
-	"ESS-login-shell-under-zmx": CAPTURE_ON,
-	"ESS-surface-id-is-uuid": CAPTURE_ON,
-	"EID-no-credentials-in-env": CAPTURE_OFF,
-	"EID-no-other-yen-variables": CAPTURE_OFF,
-	"EID-yen-welcome-shown": CAPTURE_OFF,
-	"EID-colorterm": CAPTURE_OFF,
-	"EID-da1": CAPTURE_OFF,
-	"EID-da2": CAPTURE_OFF,
-	"EID-login-shell-chain": CAPTURE_OFF,
-	"EID-term": CAPTURE_OFF,
-	"EID-term-program": CAPTURE_OFF,
-	"EID-term-program-version": CAPTURE_OFF,
-	"EID-terminfo": CAPTURE_OFF,
-	"EID-xtversion": CAPTURE_OFF,
-	"EID-yen-bin-dir": CAPTURE_OFF,
-	"EID-yen-ide-last-status": CAPTURE_OFF,
-	"EID-yen-resources-dir": CAPTURE_OFF,
-	"EID-yen-shell-features": CAPTURE_OFF,
-	"EID-yen-surface-id": CAPTURE_OFF,
-	"EID-yen-version": CAPTURE_OFF,
+	"ECA-pane-report-applied": GUEST_OFF,
+	"ECA-feature-path": GUEST_OFF,
+	"ESS-login-shell-under-zmx": GUEST_ON,
+	"ESS-surface-id-is-uuid": GUEST_ON,
+	"EID-no-credentials-in-env": GUEST_OFF,
+	"EID-no-other-yen-variables": GUEST_OFF,
+	"EID-yen-welcome-shown": GUEST_OFF,
+	"EID-colorterm": GUEST_OFF,
+	"EID-da1": GUEST_OFF,
+	"EID-da2": GUEST_OFF,
+	"EID-login-shell-chain": GUEST_OFF,
+	"EID-term": GUEST_OFF,
+	"EID-term-program": GUEST_OFF,
+	"EID-term-program-version": GUEST_OFF,
+	"EID-terminfo": GUEST_OFF,
+	"EID-xtversion": GUEST_OFF,
+	"EID-yen-bin-dir": GUEST_OFF,
+	"EID-yen-ide-last-status": GUEST_OFF,
+	"EID-yen-resources-dir": GUEST_OFF,
+	"EID-yen-shell-features": GUEST_OFF,
+	"EID-yen-surface-id": GUEST_OFF,
+	"EID-yen-version": GUEST_OFF,
 };
 
 export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
@@ -1178,6 +1180,9 @@ export function runtimeCaptureJudgeIdsForFile(path: string): string[] {
 		.filter(([, p]) => p === path)
 		.map(([id]) => id);
 }
+
+export const PROVISIONAL_NOTE_GUEST =
+	"Provisional: the guest record's capture.provisional is true (a run problem its facts do not explain, or a clone not deleted); rerun before freezing.";
 
 export const PROVISIONAL_NOTE_OFF =
 	"Provisional: the capture ran with persistent sessions off (rebuild/captures/candidate-runtime.json → fixture.persistent_sessions); repeat with sessions on before freezing.";

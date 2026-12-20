@@ -64,7 +64,7 @@ describe("the row move", () => {
 
 	test("the generator reads every record a row cites", () => {
 		for (const path of new Set(Object.values(RUNTIME_CAPTURE_EVIDENCE)))
-			expect([...CAPTURE_FILES]).toContain(path);
+			expect(CAPTURE_FILES as readonly string[]).toContain(path);
 	});
 
 	test("each committed guest record satisfies the judges of the rows that read it", () => {

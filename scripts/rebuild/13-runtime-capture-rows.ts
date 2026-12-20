@@ -1,4 +1,7 @@
-// Judge signed-app matrix rows against the committed runtime captures.
+// Judge signed-app matrix rows against the committed runtime captures: the
+// web and link rows against the host record, every other row against a guest
+// record, citing the guest 1.313 record as its reference. A guest row carries
+// a provisional note only while its record's capture.provisional is true.
 //
 //   bun scripts/rebuild/13-runtime-capture-rows.ts --check
 //   bun scripts/rebuild/13-runtime-capture-rows.ts --apply
@@ -20,6 +23,7 @@ import { REPO_ROOT } from "./lib/host";
 import {
 	loadRuntimeCapture,
 	PROVISIONAL_NOTE_BASH,
+	PROVISIONAL_NOTE_GUEST,
 	PROVISIONAL_NOTE_OFF,
 	PROVISIONAL_NOTE_ON,
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
@@ -31,11 +35,24 @@ import {
 	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
 
-const CAPTURE_FILES = [
+export const CAPTURE_FILES = [
 	"rebuild/captures/candidate-runtime.json",
-	"rebuild/captures/candidate-runtime-sessions-on.json",
-	"rebuild/captures/candidate-runtime-bash.json",
+	"rebuild/captures/guest/candidate-runtime.json",
+	"rebuild/captures/guest/candidate-runtime-sessions-on.json",
+	"rebuild/captures/guest/candidate-runtime-bash.json",
 ] as const;
+
+const GUEST_DIR = "rebuild/captures/guest/";
+const HOST_REFERENCE = "rebuild/captures/reference-runtime.json";
+const GUEST_REFERENCE = "rebuild/captures/guest/reference-runtime.json";
+
+/** The provisional note the host reference record once gave the identity rows; a row that cites the guest reference drops it. */
+const PROVISIONAL_NOTE_HOST_REFERENCE =
+	"Provisional: the reference capture ran with persistent sessions off (rebuild/captures/reference-runtime.json → fixture.persistent_sessions); repeat with sessions on before freezing.";
+
+function isGuest(evidencePath: string): boolean {
+	return evidencePath.startsWith(GUEST_DIR);
+}
 
 export interface JudgedRow {
 	id: string;
@@ -43,6 +60,8 @@ export interface JudgedRow {
 	evidencePath: string;
 	/** What the capture observed, for a row it does not satisfy. */
 	observed?: string | undefined;
+	/** A guest record's capture.provisional; host records leave it out. */
+	provisional?: boolean | undefined;
 }
 
 function allJudged(root: string): JudgedRow[] {
@@ -54,7 +73,10 @@ function allJudged(root: string): JudgedRow[] {
 		const capture = loadRuntimeCapture(root, path);
 		for (const { id, findings } of runtimeCaptureFindings(capture, judgeIds)) {
 			const observed = RUNTIME_CAPTURE_OBSERVED[id]?.(capture);
-			out.push({ id, findings, evidencePath: path, observed });
+			const provisional = isGuest(path)
+				? capture.capture?.provisional !== false
+				: undefined;
+			out.push({ id, findings, evidencePath: path, observed, provisional });
 		}
 	}
 	return out;
@@ -91,19 +113,26 @@ function check(sets: Map<string, Row[]>, judged: JudgedRow[]): string[] {
 	return judged.flatMap((j) => checkOneRow(j, sets));
 }
 
-function provisionalNote(evidencePath: string): string {
+function provisionalNote(judged: JudgedRow): string {
+	const { evidencePath } = judged;
+	if (isGuest(evidencePath))
+		return judged.provisional === false ? "" : PROVISIONAL_NOTE_GUEST;
 	if (evidencePath.endsWith("sessions-on.json")) return PROVISIONAL_NOTE_ON;
 	if (evidencePath.endsWith("runtime-bash.json")) return PROVISIONAL_NOTE_BASH;
 	return PROVISIONAL_NOTE_OFF;
 }
 
+const PROVISIONAL_FRAGMENTS = [
+	PROVISIONAL_NOTE_OFF,
+	PROVISIONAL_NOTE_ON,
+	PROVISIONAL_NOTE_BASH,
+	PROVISIONAL_NOTE_GUEST,
+	PROVISIONAL_NOTE_HOST_REFERENCE,
+];
+
 function stripProvisionalNotes(notes: string): string {
 	let out = notes;
-	for (const fragment of [
-		PROVISIONAL_NOTE_OFF,
-		PROVISIONAL_NOTE_ON,
-		PROVISIONAL_NOTE_BASH,
-	]) {
+	for (const fragment of PROVISIONAL_FRAGMENTS) {
 		out = out.split(fragment).join(" ");
 	}
 	return out.replace(/\s+/g, " ").trim();
@@ -112,29 +141,39 @@ function stripProvisionalNotes(notes: string): string {
 /** Rows whose reference record holds none of the facts they judge. */
 const NO_REFERENCE_RECORD = new Set(["ECA-terminal-links"]);
 
-function referenceEvidence(row: Row): unknown {
+/** The row's reference: a guest row cites the guest 1.313 record where a host row cites the host one; any other reference stays. */
+function referenceEvidence(row: Row, evidencePath: string): unknown {
 	if (NO_REFERENCE_RECORD.has(String(row.id))) return null;
-	return row.reference_evidence ?? "rebuild/captures/reference-runtime.json";
+	const ref = row.reference_evidence ?? HOST_REFERENCE;
+	if (isGuest(evidencePath) && ref === HOST_REFERENCE) return GUEST_REFERENCE;
+	if (!isGuest(evidencePath) && ref === GUEST_REFERENCE) return HOST_REFERENCE;
+	return ref;
 }
 
-function passRow(row: Row, evidencePath: string): Row {
-	const note = provisionalNote(evidencePath);
-	const base = row.notes ? stripProvisionalNotes(String(row.notes)) : "";
-	const slice = RUNTIME_CAPTURE_APPLY_SLICE_NOTES[row.id as string];
-	const prefix = slice ? `${slice} ` : "";
-	const notes = base
-		? `${base} ${prefix}${note}`
-		: slice
-			? `${slice} ${note}`
-			: note;
+function passRow(row: Row, judged: JudgedRow): Row {
+	const { evidencePath } = judged;
+	const note = provisionalNote(judged);
+	const slice = RUNTIME_CAPTURE_APPLY_SLICE_NOTES[row.id as string] ?? "";
+	let base = row.notes ? stripProvisionalNotes(String(row.notes)) : "";
+	if (slice) base = base.split(slice).join(" ").replace(/\s+/g, " ").trim();
+	const notes = [base, slice, note].filter(Boolean).join(" ");
 	return {
 		...row,
 		status: "pass",
 		evidence: "executed",
 		candidate_evidence: evidencePath,
-		reference_evidence: referenceEvidence(row),
+		reference_evidence: referenceEvidence(row, evidencePath),
 		notes,
 	};
+}
+
+/** A guest row whose notes miss the provisional note its record gives, or keep one it does not give. */
+function provisionalNoteStale(row: Row, judged: JudgedRow): boolean {
+	if (!isGuest(judged.evidencePath)) return false;
+	const notes = String(row.notes ?? "");
+	const want = provisionalNote(judged);
+	if (want && !notes.includes(want)) return true;
+	return PROVISIONAL_FRAGMENTS.some((f) => f !== want && notes.includes(f));
 }
 
 /**
@@ -152,7 +191,7 @@ function pendingRow(row: Row, judged: JudgedRow): Row {
 		status: "pending",
 		evidence: "executed",
 		candidate_evidence: judged.evidencePath,
-		reference_evidence: referenceEvidence(row),
+		reference_evidence: referenceEvidence(row, judged.evidencePath),
 		notes:
 			`${pendingPrefix(judged.evidencePath)} ${judged.observed ?? ""} Not observed: ${judged.findings.join("; ")}. ${method}`
 				.replace(/\s+/g, " ")
@@ -184,18 +223,18 @@ function reconcileFailing(row: Row, judged: JudgedRow): Row | null {
 export function reconcileRow(row: Row, judged: JudgedRow): Row | null {
 	const { findings, evidencePath } = judged;
 	if (findings.length > 0) return reconcileFailing(row, judged);
-	if (row.status === "pending") return passRow(row, evidencePath);
+	if (row.status === "pending") return passRow(row, judged);
 	if (row.status !== "pass") return null;
-	if (row.candidate_evidence !== evidencePath)
-		return passRow(row, evidencePath);
+	if (row.candidate_evidence !== evidencePath) return passRow(row, judged);
 	const notes = String(row.notes ?? "");
 	if (
 		notes.includes(PROVISIONAL_NOTE_OFF) &&
 		notes.includes(PROVISIONAL_NOTE_ON)
 	)
-		return passRow(row, evidencePath);
-	if (row.reference_evidence !== referenceEvidence(row))
-		return passRow(row, evidencePath);
+		return passRow(row, judged);
+	if (row.reference_evidence !== referenceEvidence(row, evidencePath))
+		return passRow(row, judged);
+	if (provisionalNoteStale(row, judged)) return passRow(row, judged);
 	return null;
 }
 
