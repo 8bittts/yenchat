@@ -177,6 +177,9 @@ const WEB_ANSWER_PLUTIL =
 const WEB_ANSWER_CLEANUP =
 	"yen web deletes its one-command answer file under /tmp after a rejected or unreadable answer, as it already did after an accepted one, and prints the error lines with printf; the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.";
 
+const WEB_FIX_MERGE =
+	"Merges rebuild-webcli. Its diff against the first parent is the yen web change of 97f385e9, ab016bf0, 165dde1e and 92f9775c, each decided here: the answer is read with plutil, trimmed only at its ends and deleted after every answer, and the printed text and exit statuses stay the same. No file, preference or session record an upgrade carries changes.";
+
 const LSP_INIT_TIMEOUT =
 	"Adds YEN_IDE_LSP_INIT_TIMEOUT, the wait for a language server's answer to initialize; unset, it stays 8 seconds. The daemon script is written again at each start and its state file keeps its form, so no persisted state, config or session contract moves.";
 
@@ -376,6 +379,10 @@ export const DECISIONS: Record<string, Decision> = {
 	"92f9775cb74102014364e4df02dc2ed0ecb1e4ab": {
 		upg: [],
 		reason: WEB_ANSWER_CLEANUP,
+	},
+	"1fc35a92ff9a4add782df0062be3759bf49a20ed": {
+		upg: [],
+		reason: WEB_FIX_MERGE,
 	},
 };
 
