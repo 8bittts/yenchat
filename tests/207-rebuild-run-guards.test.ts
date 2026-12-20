@@ -820,6 +820,20 @@ describe("the plan guard refuses a plan before anything starts", () => {
 		);
 	});
 
+	test("a config line without an equals sign is not read as a config-file", () => {
+		const p = plan("p-include-noeq");
+		const ref = at(p, reference);
+		const decoy = join(folder("p-include-noeq", "shared"), "include");
+		writeFileSync(decoy, "font-size = 23\n");
+		writeFileSync(
+			join(dirname(ref.config), "config-fileX"),
+			`config-file = ${decoy}\n`,
+		);
+		const base = readFileSync(ref.config, "utf8");
+		writeFileSync(ref.config, `${base}config-fileX\n`);
+		expect(planProblems(p, needs)).toEqual([]);
+	});
+
 	test("a fixture config that does not turn the update feed off is refused", () => {
 		const p = plan("p-feed");
 		const config = at(p, reference).config;
