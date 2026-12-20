@@ -324,3 +324,34 @@ describe("ruling (a): zmx protocol versions", () => {
 		expect(security).toContain("zmx_version=v1.0.2");
 	});
 });
+
+describe("the lead's rulings on the stopped rows", () => {
+	test("ruling 5: the rollback row waits for a guest probe of the window names", () => {
+		expect(WAITS).toContain("a guest probe of the window names");
+		expect(ESS_JUDGES["ESS-rollback-after-candidate-state"]?.waits?.for).toBe(
+			"a guest probe of the window names",
+		);
+	});
+
+	test("ruling 1: the Quick Terminal row waits for a person, because its fixture is the global key", () => {
+		const qt = ESS_JUDGES["ESS-quick-terminal-reattach"];
+		expect(qt?.waits?.for).toBe("a person");
+		expect(qt?.waits?.reason).toContain("Ctrl + Backtick");
+	});
+
+	test("a remote pane opens only by a key or a click, so its rows wait for a person", () => {
+		for (const id of [
+			"ESS-quit-skips-remote-pane",
+			"ESS-remote-pane-restore",
+			"ESS-remote-pane-split-is-local",
+		]) {
+			expect({ id, for: ESS_JUDGES[id]?.waits?.for }).toEqual({
+				id,
+				for: "a person",
+			});
+			expect(ESS_JUDGES[id]?.waits?.reason).toContain(
+				"palette or the Hosts sidebar",
+			);
+		}
+	});
+});
