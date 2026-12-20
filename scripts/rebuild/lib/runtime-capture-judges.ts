@@ -18,9 +18,15 @@ export interface RuntimeCapture {
 	launch: { probe_completed: boolean; copy_executable?: string };
 	operator_state: { changed_paths: number; changed?: string[] };
 	/** A guest record's capture block (`lib/guest-capture.ts`); host records carry no host "guest". */
-	capture?: { host?: string; isolation_record?: string };
+	capture?: {
+		host?: string;
+		isolation_record?: string;
+		run_problems?: string[];
+		provisional?: boolean;
+	};
 	/** A guest record's runner block (`102-guest-runtime-capture.ts`). */
 	guest?: {
+		cleanup?: { deleted?: boolean | undefined };
 		release_domain?: {
 			before?: ReleaseDomainFacts;
 			after?: ReleaseDomainFacts;
@@ -215,17 +221,82 @@ export function dockTileReleaseDomainCause(r: RuntimeCapture): string[] {
 	return out;
 }
 
-/** A capture record, with a guest record's isolation judgment attached from the file it names. */
-export function loadRuntimeCapture(root: string, path: string): RuntimeCapture {
-	const r = JSON.parse(
-		readFileSync(join(root, path), "utf8"),
-	) as RuntimeCapture;
+/** The record with a guest record's isolation judgment attached from the file it names. */
+function attachGuestIsolation(r: RuntimeCapture, root: string): RuntimeCapture {
 	const named = r.capture?.host === "guest" ? r.capture.isolation_record : "";
 	if (!named) return r;
 	const iso = JSON.parse(readFileSync(join(root, named), "utf8")) as {
 		judgment?: { domain?: string };
 	};
 	return { ...r, guest_isolation: { domain: iso.judgment?.domain } };
+}
+
+/** A capture record, with a guest record's isolation judgment attached from the file it names. */
+export function loadRuntimeCapture(root: string, path: string): RuntimeCapture {
+	const r = JSON.parse(
+		readFileSync(join(root, path), "utf8"),
+	) as RuntimeCapture;
+	return attachGuestIsolation(r, root);
+}
+
+/** The run problems the copy's write of the release plist gives a guest run: the capture's line, then the run guard's. */
+export const GUEST_RUN_GUARD_LINES = [
+	`operator state changed: ${RELEASE_DOMAIN_PLIST}`,
+	`run guard: operator root changed: $HOME/${RELEASE_DOMAIN_PLIST}`,
+] as const;
+
+export interface GuestMark {
+	provisional: boolean;
+	explained_by: { cause: string; problems: string[] } | null;
+}
+
+/**
+ * A guest record's provisional mark: false only when the clone was deleted and
+ * every run problem is one of the run guard's two lines for the release plist,
+ * explained by dock-tile-release-domain from the record's own facts. Any other
+ * problem, an unmet condition or a missing cleanup fact keeps the mark.
+ */
+export function guestMark(r: RuntimeCapture): GuestMark {
+	const problems = r.capture?.run_problems ?? [];
+	const deleted = r.guest?.cleanup?.deleted === true;
+	const known: readonly string[] = GUEST_RUN_GUARD_LINES;
+	if (!deleted) return { provisional: true, explained_by: null };
+	if (problems.length === 0) return { provisional: false, explained_by: null };
+	const explained =
+		problems.every((p) => known.includes(p)) &&
+		dockTileReleaseDomainCause(r).length === 0;
+	return explained
+		? {
+				provisional: false,
+				explained_by: {
+					cause: DOCK_TILE_RELEASE_DOMAIN,
+					problems: [...problems],
+				},
+			}
+		: { provisional: true, explained_by: null };
+}
+
+/** The record with its capture block's mark derived from its facts and the isolation record it names; the run problems stay. */
+export function withGuestMark(
+	record: Record<string, unknown>,
+	root: string,
+): Record<string, unknown> {
+	const { guest_isolation: _attached, ...plain } = record;
+	const mark = guestMark(
+		attachGuestIsolation(plain as unknown as RuntimeCapture, root),
+	);
+	const { explained_by: _old, ...capture } = (plain.capture ?? {}) as Record<
+		string,
+		unknown
+	>;
+	return {
+		...plain,
+		capture: {
+			...capture,
+			provisional: mark.provisional,
+			...(mark.explained_by ? { explained_by: mark.explained_by } : {}),
+		},
+	};
 }
 
 function operatorStateFindings(r: RuntimeCapture): string[] {

@@ -369,10 +369,8 @@ describe("the provisional mark follows the cause", () => {
 	test("the record gets the mark from its own facts and the named isolation record", () => {
 		const dir = mkdtempSync(join(tmpdir(), "mark-290-"));
 		mkdirSync(join(dir, "rebuild/guest/isolation"), { recursive: true });
-		const { guest_isolation: _drop, ...record } = guestRecord() as Record<
-			string,
-			unknown
-		>;
+		const { guest_isolation: _drop, ...record } =
+			guestRecord() as unknown as Record<string, unknown>;
 		const write = (domain: string) =>
 			writeFileSync(
 				join(dir, "rebuild/guest/isolation/candidate.json"),

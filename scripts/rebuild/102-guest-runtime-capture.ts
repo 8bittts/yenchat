@@ -13,12 +13,16 @@
 // launch and after the run, so the record holds the facts the
 // dock-tile-release-domain cause (`lib/runtime-capture-judges.ts`) needs.
 // The record goes to `rebuild/captures/guest/` (`lib/guest-capture.ts`), apart
-// from the host records.
+// from the host records. Its `capture.provisional` mark comes from its own
+// facts (`withGuestMark`): false only when the clone was deleted and the cause
+// explains every run problem, which stay in the record. `--mark` derives the
+// mark again for the committed records from their facts, without a run.
 //
 // Usage:
 //   bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate
 //     [--sessions on] [--entry-shell bash] --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> --verify <YENVerify.app>
+//   bun scripts/rebuild/102-guest-runtime-capture.ts --mark [--forbid <user>,<host>]
 //   bun scripts/rebuild/102-guest-runtime-capture.ts [--check] [--forbid <user>,<host>]
 
 import { spawnSync } from "node:child_process";
@@ -53,6 +57,7 @@ import {
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
+import { withGuestMark } from "./lib/runtime-capture-judges";
 
 const RC = `${RUN_DIR}/rc`;
 const APP = `${RC}/apps/YENVerify.app`;
@@ -336,24 +341,29 @@ function runOne(forbid: string[]): void {
 		readFileSync(join(work, "capture.json"), "utf8"),
 	) as Record<string, unknown>;
 	const record = canonicalJson(
-		withFactsDigest({
-			...capture,
-			guest: {
-				baseline: DEFAULT_BASELINE,
-				cleanup: ran.after,
-				clone: runId,
-				copy: {
-					commit: seen["rc-app"]?.verify_commit,
-					exe_sha256: seen["rc-app"]?.verify_exe_sha256,
-					team: seen["rc-app"]?.verify_team,
-					version: seen["rc-app"]?.verify_version,
+		withFactsDigest(
+			withGuestMark(
+				{
+					...capture,
+					guest: {
+						baseline: DEFAULT_BASELINE,
+						cleanup: ran.after,
+						clone: runId,
+						copy: {
+							commit: seen["rc-app"]?.verify_commit,
+							exe_sha256: seen["rc-app"]?.verify_exe_sha256,
+							team: seen["rc-app"]?.verify_team,
+							version: seen["rc-app"]?.verify_version,
+						},
+						generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
+						host_before: hostBefore,
+						release_domain: releaseDomainOf(seen),
+						steps: ran.steps,
+					},
 				},
-				generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
-				host_before: hostBefore,
-				release_domain: releaseDomainOf(seen),
-				steps: ran.steps,
-			},
-		}),
+				REPO_ROOT,
+			),
+		),
 	);
 	const findings = privateTokenFindings(record, {
 		privacy: machinePrivacyContext(),
@@ -374,14 +384,50 @@ function runOne(forbid: string[]): void {
 	);
 }
 
-/** Every committed guest record: its digest, its guest marker and no private token. */
-function check(forbid: string[]): void {
+function guestRecordFiles(): string[] {
 	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
-	const files = existsSync(dir)
+	return existsSync(dir)
 		? readdirSync(dir)
 				.filter((n) => n.endsWith(".json"))
 				.sort()
 		: [];
+}
+
+/** Each committed guest record with its mark derived again from its own facts; the run's facts are unchanged. */
+function mark(forbid: string[]): void {
+	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
+	const files = guestRecordFiles();
+	if (files.length === 0) throw new Error(`no guest records in ${dir}`);
+	const marks: string[] = [];
+	for (const file of files) {
+		const record = JSON.parse(readFileSync(join(dir, file), "utf8")) as Record<
+			string,
+			unknown
+		>;
+		if (record.facts_sha256 !== factsDigest(record))
+			throw new Error(`${file}: facts_sha256 differs from the record`);
+		const text = canonicalJson(
+			withFactsDigest(withGuestMark(record, REPO_ROOT)),
+		);
+		const findings = privateTokenFindings(text, {
+			privacy: machinePrivacyContext(),
+			forbid,
+		});
+		if (findings.length > 0)
+			throw new Error(`${file}: ${findings.map((f) => f.problem).join(", ")}`);
+		writeFileSync(join(dir, file), text);
+		const capture = JSON.parse(text).capture as Record<string, unknown>;
+		marks.push(`${file}:provisional=${String(capture.provisional)}`);
+	}
+	console.log(
+		`RAN|guest-runtime-capture|mark records=${files.length} ${marks.join(" ")}`,
+	);
+}
+
+/** Every committed guest record: its digest, its guest marker, the mark its facts give and no private token. */
+function check(forbid: string[]): void {
+	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
+	const files = guestRecordFiles();
 	const problems: string[] = [];
 	for (const file of files) {
 		const text = readFileSync(join(dir, file), "utf8");
@@ -391,6 +437,11 @@ function check(forbid: string[]): void {
 			problems.push(`${file}: facts_sha256 differs from the record`);
 		if (capture?.host !== "guest")
 			problems.push(`${file}: capture.host is not guest`);
+		const derived = withGuestMark(record, REPO_ROOT).capture;
+		if (canonicalJson(derived) !== canonicalJson(capture))
+			problems.push(
+				`${file}: capture's mark differs from the one its facts give`,
+			);
 		for (const f of privateTokenFindings(text, {
 			privacy: machinePrivacyContext(),
 			forbid,
@@ -405,5 +456,6 @@ function check(forbid: string[]): void {
 if (import.meta.main) {
 	const forbid = forbidFromArgs();
 	if (process.argv.includes("--run")) runOne(forbid);
+	else if (process.argv.includes("--mark")) mark(forbid);
 	else check(forbid);
 }
