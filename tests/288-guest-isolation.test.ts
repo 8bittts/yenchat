@@ -252,3 +252,18 @@ describe("the guest steps", () => {
 		}
 	});
 });
+
+describe("the committed records", () => {
+	test("each committed record's stored judgment is the judge's verdict on its facts", () => {
+		const r = spawnSync(
+			process.execPath,
+			["scripts/rebuild/101-guest-isolation.ts", "--check"],
+			{ encoding: "utf8" },
+		);
+		expect({ status: r.status, stderr: r.stderr }).toEqual({
+			status: 0,
+			stderr: "",
+		});
+		expect(r.stdout).toContain("RAN|guest-isolation|records=");
+	});
+});
