@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readRows } from "../scripts/rebuild/60-persisted-state";
 import { ACCEPTANCE_ROWS } from "../scripts/rebuild/63-upgrade-acceptance";
 import {
+	guestHomeOf,
+	tieFailures,
 	transitionOf,
 	UPGRADE_RUNS,
+	wallpaperOf,
 } from "../scripts/rebuild/103-guest-upgrade";
 import type { Sample, TrapAnswer } from "../scripts/rebuild/lib/guest-survival";
 import {
@@ -1037,5 +1042,71 @@ describe("guest upgrade offline check", () => {
 		expect(upgradeCheckFindings([], controls, "new", null)).toEqual([
 			"rebuild/upgrade/display-checklist.md is stale",
 		]);
+	});
+});
+
+describe("guest upgrade wallpaper facts from a collection", () => {
+	const KEY = "com.yenchat.yen.movingWallpaper.desktopFiles";
+	const plist = (path: string) =>
+		`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>${KEY}</key><array><dict><key>displayID</key><integer>1</integer><key>path</key><string>${path}</string></dict></array></dict></plist>\n`;
+	function collection(files: Record<string, string>): string {
+		const dir = mkdtempSync(join(tmpdir(), "up-collected-"));
+		for (const [rel, text] of Object.entries(files)) {
+			mkdirSync(join(dir, rel, ".."), { recursive: true });
+			writeFileSync(join(dir, rel), text);
+		}
+		return dir;
+	}
+
+	test("each label's entries come from its exported plist, with the guest home as $HOME", () => {
+		const dir = collection({ "up/prefs-f1.plist": plist("/Users/dev/a.mp4") });
+		expect(wallpaperOf(dir, ["f1"], "/Users/dev")).toEqual({
+			f1: [{ displayID: 1, displayUUID: false, path: "$HOME/a.mp4" }],
+		});
+		expect(() => wallpaperOf(dir, ["f1", "f2"], "/Users/dev")).toThrow(
+			"prefs-f2.plist",
+		);
+	});
+
+	test("the guest home is the one login keychain path the collection lists", () => {
+		const line = (u: string) =>
+			`    "/Users/${u}/Library/Keychains/login.keychain-db"\n`;
+		expect(
+			guestHomeOf(
+				collection({
+					"out/keychain-f0.txt": line("dev"),
+					"out/keychain-f1.txt": line("dev"),
+				}),
+			),
+		).toBe("/Users/dev");
+		expect(() =>
+			guestHomeOf(
+				collection({
+					"out/keychain-f0.txt": line("dev"),
+					"out/keychain-f1.txt": line("other"),
+				}),
+			),
+		).toThrow("one guest home");
+		expect(() =>
+			guestHomeOf(collection({ "out/keychain-f0.txt": "none\n" })),
+		).toThrow("one guest home");
+	});
+
+	test("a collection ties to a record only when every field derived from it is equal", () => {
+		const r = record();
+		const derived = {
+			entries: r.entries,
+			dirs: r.dirs,
+			domain_changes: r.domain_changes,
+			home_media: r.home_media ?? null,
+		};
+		expect(tieFailures(r, derived)).toEqual([]);
+		expect(
+			tieFailures(r, {
+				...derived,
+				home_media: { dirs: { Movies: 1 }, launches: {} },
+			}),
+		).toEqual(["home_media"]);
+		expect(tieFailures(r, { ...derived, entries: {} })).toEqual(["entries"]);
 	});
 });
