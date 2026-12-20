@@ -6,10 +6,11 @@
 // guest steps are `lib/guest-pane-contracts.ts`; the record goes to
 // `rebuild/guest/pane-contracts/<run>.json`. Without `--run`, the generator
 // writes the ECA rows its table names (`PANE_JUDGES`): the 9 rows that need a
-// pane of a running app, version, pane-hook and resources-missing. A row
-// passes only when its fact holds in `pc-candidate` and both records stand; a
-// failing fact keeps the row pending, because a fail goes to the lead before
-// it reaches a row.
+// pane of a running app, version, pane-hook and resources-missing, and the
+// EPV row of the token fact (`PANE_EPV_JUDGES`); the clipboard fact has no
+// row. A row passes only when its fact holds in `pc-candidate` and both
+// records stand; a failing fact keeps the row pending, because a fail goes to
+// the lead before it reaches a row.
 //
 // Usage:
 //   bun scripts/rebuild/104-guest-pane-contracts.ts --run <pc-run> --ssh <target>
@@ -37,6 +38,7 @@ import {
 	checksOf,
 	judgePane,
 	PANE_FACTS,
+	PANE_OTHER_ROWS,
 	type PaneRecord,
 	PC_RECORDS,
 	PC_RUNS,
@@ -46,6 +48,7 @@ import {
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript } from "./lib/guest-run";
 import { ECA_FILE } from "./lib/guest-sessions-eca";
+import { EPV_FILE } from "./lib/guest-sessions-epv";
 import {
 	type EssJudge,
 	judgedText,
@@ -56,17 +59,25 @@ import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 const AWAITS =
 	"coded and tested in the desk slice; waits for its first guest run";
 
+const judgeOf = (fact: string): EssJudge => ({
+	by: [
+		{ run: "pc-candidate", facts: [fact] },
+		{ run: "pc-control", facts: [] },
+	],
+});
+
 /** Each ECA row the pane runs judge: its own fact of `pc-candidate`, with the control `pc-control`. */
 export const PANE_JUDGES: Record<string, EssJudge> = Object.fromEntries(
-	Object.keys(PANE_FACTS).map((fact) => [
-		`ECA-${fact}`,
-		{
-			by: [
-				{ run: "pc-candidate", facts: [fact] },
-				{ run: "pc-control", facts: [] },
-			],
-		},
-	]),
+	Object.keys(PANE_FACTS)
+		.filter((fact) => !(fact in PANE_OTHER_ROWS))
+		.map((fact) => [`ECA-${fact}`, judgeOf(fact)]),
+);
+
+/** Each EPV row the pane runs judge, the same way (`PANE_OTHER_ROWS`). */
+export const PANE_EPV_JUDGES: Record<string, EssJudge> = Object.fromEntries(
+	Object.entries(PANE_OTHER_ROWS)
+		.filter((e): e is [string, string] => e[1]?.startsWith("EPV-") === true)
+		.map(([fact, id]) => [id, judgeOf(fact)]),
 );
 
 /** The commit the signed candidate carries, which the pushed copy must carry too. */
@@ -84,6 +95,24 @@ export function paneRowsText(
 	text: string,
 	records: PaneRecord[],
 	commit = signedCommit(),
+): string {
+	return judgedRows(text, records, commit, PANE_JUDGES);
+}
+
+/** The EPV rows file with each row of the EPV table judged from the pane records. */
+export function paneEpvText(
+	text: string,
+	records: PaneRecord[],
+	commit = signedCommit(),
+): string {
+	return judgedRows(text, records, commit, PANE_EPV_JUDGES);
+}
+
+function judgedRows(
+	text: string,
+	records: PaneRecord[],
+	commit: string,
+	judges: Record<string, EssJudge>,
 ): string {
 	const scf: ScfRow[] = records.flatMap((r) =>
 		judgePane(r).map((f) => ({
@@ -111,7 +140,7 @@ export function paneRowsText(
 				`has ${n} findings in 104-guest-pane-contracts.ts --check`,
 			);
 	}
-	return judgedText(text, PANE_JUDGES, scf, notStanding);
+	return judgedText(text, judges, scf, notStanding);
 }
 
 /** The committed pane records. */
@@ -131,6 +160,25 @@ export function paneRowsFor(root = REPO_ROOT): string {
 		readPaneRecords(root),
 		signedCommit(root),
 	);
+}
+
+/** The EPV rows file that the committed pane records give. */
+export function paneEpvFor(root = REPO_ROOT): string {
+	return paneEpvText(
+		readFileSync(join(root, EPV_FILE), "utf8"),
+		readPaneRecords(root),
+		signedCommit(root),
+	);
+}
+
+/** A finding when the committed EPV rows differ from what the table gives. */
+export function paneEpvFindingsOf(root = REPO_ROOT): string[] {
+	const text = readFileSync(join(root, EPV_FILE), "utf8");
+	return text === paneEpvFor(root)
+		? []
+		: [
+				`${EPV_FILE} is stale: run bun scripts/rebuild/104-guest-pane-contracts.ts`,
+			];
 }
 
 /** A finding when the committed ECA rows differ from what the table gives. */
@@ -245,15 +293,19 @@ function runOne(forbid: string[]): void {
 
 /** Judge the committed records offline; without `--check`, write the judged ECA rows first. */
 function check(write: boolean): void {
-	if (write) writeChecked(ECA_FILE, paneRowsFor());
+	if (write) {
+		writeChecked(ECA_FILE, paneRowsFor());
+		writeChecked(EPV_FILE, paneEpvFor());
+	}
 	const records = readPaneRecords();
 	const commit = signedCommit();
 	const errors = [
 		...records.flatMap((r) => paneFindings(r, commit)),
 		...paneFindingsOf(),
+		...paneEpvFindingsOf(),
 	];
 	for (const e of errors) console.error(`FAIL ${e}`);
-	const receipt = `guest-pane-contracts|records=${records.length} of ${Object.keys(PC_RUNS).length} rows=${Object.keys(PANE_JUDGES).length} findings=${errors.length}`;
+	const receipt = `guest-pane-contracts|records=${records.length} of ${Object.keys(PC_RUNS).length} rows=${Object.keys(PANE_JUDGES).length + Object.keys(PANE_EPV_JUDGES).length} findings=${errors.length}`;
 	if (errors.length > 0) console.error(`FAIL|${receipt}`);
 	else console.log(`RAN|${receipt}`);
 	process.exitCode = errors.length > 0 ? 1 : 0;

@@ -2065,11 +2065,13 @@ The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact
 `lib/guest-sessions-eca.ts` is the judge table of the 25 ECA rows of the other facts, and `lib/guest-sessions-epv.ts` of the three EPV rows of the privacy facts (`CLI_PRIVACY_ROWS`); `99-guest-sessions.ts` writes both with the ESS rows.
 Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
 
-`104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, and three launches that differ only in `shell-integration-features` (`lib/guest-pane-contracts.ts`).
+`104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, three launches that differ only in `shell-integration-features`, and a fourth privacy launch (`lib/guest-pane-contracts.ts`).
 Each pane opens through LaunchServices in its own folder, and its `.zshrc` feeds the folder's lines to the line editor from `zle-line-init`, so each line runs as a typed command with a real prompt between lines; no key, mouse or clipboard event is sent.
 It judges the 9 pane rows, version, pane-hook and resources-missing: the version comes from the copy's Info.plist, and the hook's directory must be `/tmp` or `/private/tmp`, which a listener reads from the posted report.
 Before the first launch, the copy's `bin/yen` runs alone from a new folder with no `YEN_LIB` and a home without an Applications folder; the step also checks that this clone has no `/Applications/YEN.app`, because the pane run never installs one.
-The generator writes those 12 ECA rows through its own table (`PANE_JUDGES`) and leaves every other row alone; no run has a record yet.
+The privacy launch turns Show Token Usage on with a synthetic Claude Code record, samples the copy's internet sockets with `lsof` while it waits for the token report, and reads the report's total, its modes and whether it holds the record's text; that fact judges `EPV-token-sources`.
+Its clip pane asks for the clipboard by OSC 52 with `clipboard-read = deny`, and the fact is that no reply carries clipboard data; the allow control puts the run's own fixture on the clipboard with `pbcopy`, so it proves a reply can be seen. That fact has no row, and the `ask` case waits for a person.
+The generator writes those 12 ECA rows and the EPV row through its own table (`PANE_JUDGES`) and leaves every other row alone; no run has a record yet.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.

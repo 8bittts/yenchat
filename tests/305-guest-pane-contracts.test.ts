@@ -578,7 +578,7 @@ describe("the token and clipboard facts of the pane run", () => {
 		expect(after).toHaveLength(before.length);
 		for (const [i, line] of after.entries()) {
 			const row = JSON.parse(line) as Row;
-			if (row.id !== "EPV-token-sources") expect(line).toBe(before[i]);
+			if (row.id !== "EPV-token-sources") expect(line).toBe(before[i] ?? "");
 			else expect(row.status).toBe("pending");
 		}
 		expect(paneEpvFindingsOf(ROOT)).toEqual([]);

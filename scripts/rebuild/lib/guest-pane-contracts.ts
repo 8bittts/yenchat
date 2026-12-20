@@ -106,17 +106,87 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		yes("res-missing.text"),
 		eq("res-missing.solutions", "3"),
 	],
+	"token-sources": [
+		yes("token.report"),
+		eq("token.total", "1234"),
+		eq("token.dir-mode", "700"),
+		eq("token.file-mode", "600"),
+		eq("token.text", "absent"),
+		eq("token.remote", "0"),
+		yes("token.sampled"),
+	],
+	"clipboard-deny": [yes("clip.ran"), eq("clip.data", "none")],
+};
+
+/**
+ * The facts whose row is not `ECA-<fact>`: the token fact judges its EPV row,
+ * and the clipboard fact has no row (the deny half of OSC 52; the ask half
+ * waits for a person), so it stays in the record only.
+ */
+export const PANE_OTHER_ROWS: Record<string, string | null> = {
+	"token-sources": "EPV-token-sources",
+	"clipboard-deny": null,
 };
 export const PANE_LABELS = new Set(
 	Object.values(PANE_FACTS).flatMap((c) => c.map((x) => x.label)),
 );
 
-/** The three launches: the panes each opens, in order, and its shell features (none keeps the copy's default). */
-export const LAUNCHES: { panes: string[]; features: string | null }[] = [
+/**
+ * The four launches: the panes each opens, in order, its shell features (none
+ * keeps the copy's default), and whether it is the privacy launch, which turns
+ * Show Token Usage on with synthetic records and sets `clipboard-read`.
+ */
+export const LAUNCHES: {
+	panes: string[];
+	features: string | null;
+	privacy?: boolean;
+}[] = [
 	{ panes: ["res", "main", "alias", "ide", "hist", "exit"], features: null },
 	{ panes: ["sshenv"], features: "ssh-env" },
 	{ panes: ["sshti"], features: "ssh-terminfo" },
+	{ panes: ["clip"], features: null, privacy: true },
 ];
+
+/** The text of the synthetic record that the token report must never hold; the control puts it in the record's folder. */
+const RECORD_TEXT = "pv-record-text-5c1a";
+const CLIP_FIXTURE = "pv-clip-fixture-3b9d";
+const TOKEN_KEY = "com.yenchat.yen.showTokenUsage";
+
+/** Ask the terminal for the clipboard by OSC 52 and print what comes back within 5 s; the terminal mode is restored after. */
+export const OSC52_PL = `use IO::Select;
+open(my $t, "+<", "/dev/tty") or exit 1;
+my $saved = qx(stty -g < /dev/tty);
+chomp $saved;
+system("stty raw -echo < /dev/tty") == 0 or exit 1;
+syswrite($t, "\\e]52;c;?\\a");
+my $s = IO::Select->new($t);
+my $buf = "";
+my $end = time + 5;
+while (time < $end) {
+  last unless $s->can_read(2);
+  my $n = sysread($t, my $c, 4096);
+  last unless $n;
+  $buf .= $c;
+  last if $buf =~ /\\e\\]52;[^\\a\\e]*(?:\\a|\\e\\\\)/;
+}
+system("stty $saved < /dev/tty");
+print $buf;
+exit 0;`;
+
+/** Read an OSC 52 reply: `none` without clipboard data, `fixture` for the control's fixture, `other` for any other data. */
+export const OSC52_DATA_PL = `use MIME::Base64;
+my $out = "none";
+if (open(my $f, "<", $ARGV[0])) {
+  local $/;
+  my $t = <$f> // "";
+  while ($t =~ /\\e\\]52;[a-z]*;([A-Za-z0-9+\\/=]*)(?:\\a|\\e\\\\)/g) {
+    my $v = decode_base64($1);
+    next if $v eq "";
+    $out = $v eq "${CLIP_FIXTURE}" ? "fixture" : "other";
+    last;
+  }
+}
+print "$out\\n";`;
 
 const P = PC_DIR;
 const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
@@ -260,6 +330,13 @@ const done = (label: string) => `: > "$PC/out/${label}.done"`;
 /** The lines each pane's shell runs, one prompt each; the control changes one input of each fact. */
 export function paneLines(label: string, control: boolean): string[] {
 	switch (label) {
+		case "clip":
+			return [
+				control ? `printf '${CLIP_FIXTURE}' | pbcopy` : ":",
+				'perl "$PC/bin/osc52.pl" > "$PC/out/clip.reply" && _pc_put clip.ran yes || _pc_put clip.ran no',
+				'_pc_put clip.data "$(perl "$PC/bin/osc52-data.pl" "$PC/out/clip.reply")"',
+				done("clip"),
+			];
 		case "res":
 			return [
 				"sleep 3",
@@ -394,6 +471,8 @@ export function filesOf(control: boolean): Record<string, string> {
 		[`${P}/bin/retired.sh`]: RETIRED_SH,
 		[`${P}/bin/bashrc`]: BASHRC,
 		[`${P}/bin/listen.js`]: LISTEN_JS,
+		[`${P}/bin/osc52.pl`]: OSC52_PL,
+		[`${P}/bin/osc52-data.pl`]: OSC52_DATA_PL,
 		[`${P}/stub/yen`]: STUB_YEN,
 		[`${P}/stub/ssh`]: STUB_SSH,
 		[`${P}/fake/bios`]: marker("fake-bios"),
@@ -431,6 +510,7 @@ for f in "${P}"/stub/* "${P}"/fake/* "${P}"/pathres/* "${P}/bin/retired.sh"; do 
 /bin/zsh -n "$HOME/.zshrc"; /bin/zsh -n "$HOME/.zshenv"
 for f in "${P}"/job/*.lines; do /bin/zsh -n "$f"; done
 osacompile -l JavaScript -o "${P}/out/listen.scpt" "${P}/bin/listen.js"
+perl -c "${P}/bin/osc52.pl" 2> /dev/null; perl -c "${P}/bin/osc52-data.pl" 2> /dev/null
 echo "files=${writes.length}"
 echo "marker=pc-tools"
 `;
@@ -466,7 +546,47 @@ export function configLines(n: number, control: boolean): string[] {
 		...(launch.features && !control
 			? [`shell-integration-features = ${launch.features}`]
 			: []),
+		...(launch.privacy
+			? [`clipboard-read = ${control ? "allow" : "deny"}`]
+			: []),
 	];
+}
+
+/** The synthetic Claude Code record of the privacy launch, dated now; the control names a folder that carries the record's text. */
+function tokenRecord(control: boolean): string {
+	const cwd = control ? `/tmp/${RECORD_TEXT}` : "/tmp/pv-token";
+	return `mkdir -p "$HOME/.claude/projects/-tmp-pv-token"
+ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '{"type":"assistant","requestId":"req_pv1","timestamp":"%s","cwd":"${cwd}","sessionId":"pv-session","message":{"model":"pv-model","id":"msg_pv1","usage":{"input_tokens":1000,"output_tokens":234},"content":[{"type":"text","text":"${RECORD_TEXT}"}]}}\\n' "$ts" > "$HOME/.claude/projects/-tmp-pv-token/pv-session.jsonl"
+`;
+}
+
+/**
+ * The privacy launch's token report: for at least 30 s and up to 90 s, sample
+ * the copy's internet sockets every 0.5 s and wait for the report; then read
+ * its total, the folder and file modes, and whether it holds the record's
+ * text. Only counts leave the guest.
+ */
+export function tokenScript(n: number): string {
+	return `pid=$(cat "${P}/out/app-pid-${n}")
+R="$HOME/.local/state/yen/token-usage.json"
+: > "${P}/out/token-remote.lst"
+k=0
+while [ $k -lt 180 ]; do
+  lsof -a -p "$pid" -i -n -P -F n 2> /dev/null | grep -- '->' | grep -vE -- '->(127\\.|\\[::1\\])' >> "${P}/out/token-remote.lst" || true
+  k=$((k+1))
+  if [ -s "$R" ] && [ $k -ge 60 ]; then break; fi
+  sleep 0.5
+done
+if [ $k -ge 60 ]; then echo "p_token.sampled=yes"; else echo "p_token.sampled=no"; fi
+echo "p_token.remote=$(sort -u "${P}/out/token-remote.lst" | grep -c . || true)"
+if [ -s "$R" ]; then echo "p_token.report=yes"; else echo "p_token.report=no"; fi
+echo "p_token.total=$(perl -MJSON::PP -0777 -ne 'my $j = eval { decode_json($_) }; print defined $j && defined $j->{total} ? $j->{total} : "none"' "$R" 2> /dev/null || echo none)"
+echo "p_token.dir-mode=$(stat -f %Lp "$HOME/.local/state/yen" 2> /dev/null || echo none)"
+echo "p_token.file-mode=$(stat -f %Lp "$R" 2> /dev/null || echo none)"
+if grep -qF -- '${RECORD_TEXT}' "$R" 2> /dev/null; then echo "p_token.text=present"; else echo "p_token.text=absent"; fi
+echo "marker=pc-token"
+`;
 }
 
 /** Write the launch's config and preferences, then open the copy in its first pane's folder and record its pid. */
@@ -483,6 +603,8 @@ printf '%s\\n' ${lines.map((l) => `'${l}'`).join(" ")} > "$C/config.yen"
 defaults write ${PC_DOMAIN} SUEnableAutomaticChecks -bool false
 defaults write ${PC_DOMAIN} ${SESSIONS_KEY} -bool false
 echo "sessions_${n}=$(defaults read ${PC_DOMAIN} ${SESSIONS_KEY})"
+defaults write ${PC_DOMAIN} ${TOKEN_KEY} -bool ${LAUNCHES[n - 1]?.privacy ? "true" : "false"}
+${LAUNCHES[n - 1]?.privacy ? tokenRecord(control) : ""}
 open -a "${PC_APP}" "${P}/work/${first}"
 pid=""
 i=0
@@ -591,6 +713,9 @@ export function paneSteps(appSha: string, control: boolean): PaneStep[] {
 				script: panesScript(i + 1),
 				seconds: 180 * l.panes.length + 60,
 			},
+			...(l.privacy
+				? [{ name: "pc-token", script: tokenScript(i + 1), seconds: 120 }]
+				: []),
 			{ name: `pc-end-${i + 1}`, script: endScript(i + 1), seconds: 120 },
 		]),
 		{ name: "pc-collect", script: collectScript(), seconds: 60 },
