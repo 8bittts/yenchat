@@ -28,6 +28,7 @@ export const WAITS = [
 	"another signed identity",
 	"the candidate build that carries 2.000",
 	"a guest run that is not coded",
+	"a guest probe of the window names",
 ] as const;
 export type Wait = (typeof WAITS)[number];
 
@@ -94,6 +95,9 @@ const toolsWith = (by: EssBy[]) =>
 		by,
 	);
 const tools = (what: string) => waits("the tools base", `${TOOLS} ${what}`);
+/** RemotePanes.open is called only from the palette and the Hosts sidebar, and prepare honors only a token issued in the process. */
+const REMOTE_PANE =
+	"A remote pane opens only from the palette or the Hosts sidebar, by a key or a click; no Apple event, action or environment makes one.";
 
 export const ESS_JUDGES: Record<string, EssJudge> = {
 	// Judged by the session operations runs (R1).
@@ -236,21 +240,16 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"The row attaches to a session on a consenting second Mac on the same tailnet.",
 	),
 	// A guest run that is not coded: each goes to the lead as a question.
-	"ESS-quit-skips-remote-pane": waits(
-		"a guest run that is not coded",
-		"No run opens a remote pane in the app on the loopback peer.",
-	),
+	"ESS-quit-skips-remote-pane": waits("a person", REMOTE_PANE),
 	"ESS-remote-pane-restore": waits(
-		"a guest run that is not coded",
-		"No run restores saved remote panes against the loopback peer.",
+		"a person",
+		`${REMOTE_PANE} The saved state that restores one is written by the app from such a pane.`,
 	),
-	"ESS-remote-pane-split-is-local": waits(
-		"a guest run that is not coded",
-		"No run opens a remote pane in the app on the loopback peer.",
-	),
+	"ESS-remote-pane-split-is-local": waits("a person", REMOTE_PANE),
+	// Ruling 5.
 	"ESS-rollback-after-candidate-state": waits(
-		"a guest run that is not coded",
-		"Ruling 5: the window names after the rollback are read from a pane, with a bad config line as the control; no run does this yet.",
+		"a guest probe of the window names",
+		"The window names after the rollback are read from a pane, with a bad config line that must show the Configuration Errors window as the control; nothing is coded until the probe.",
 		[{ run: "se-upgrade", facts: SURVIVAL }, RELAUNCH_CONTROL],
 	),
 	"ESS-zmx-build-per-session": waits(

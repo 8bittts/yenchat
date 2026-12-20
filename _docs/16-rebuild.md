@@ -2044,7 +2044,7 @@ The first launch is watched past its first sweep, the app quits for 45 s, so the
 The control quits for 5 s, so observation goes on and `o` ends sooner, and gives `x` this copy's owner record (`own-owner`), so the first sweep reopens it; all three facts must fail.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
-Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, or a guest run that is not coded.
+Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, a guest run that is not coded, or a guest probe of the window names.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.
 A row passes only when every named fact holds and every named record stands; otherwise it stays pending with the reason, and a failing fact keeps it pending, because a fail goes to the lead before it reaches a row file.
 A row that waits names the half a run observes, and its notes say how that half stands.
