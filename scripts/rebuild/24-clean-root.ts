@@ -467,7 +467,7 @@ function toolLocations(ctx: Ctx): ToolLocations {
 
 // ---------------------------------------------------------------- host tools
 
-export function traceLog(ctx: Ctx): string {
+function traceLog(ctx: Ctx): string {
 	return join(ctx.layout.logs, "host-tools.log");
 }
 
@@ -486,7 +486,7 @@ function versionLine(path: string): string {
 }
 
 /** Prove the trace wrappers log: one wrapper run in the root's temp folder must leave its name. */
-export function traceSelfTest(ctx: Ctx): void {
+function traceSelfTest(ctx: Ctx): void {
 	const dir = join(ctx.layout.tmp, "trace-self-test");
 	const log = join(dir, "log");
 	writeTraceFolder(join(dir, "bin"), log, [
@@ -544,7 +544,7 @@ function recheckHostTools(ctx: Ctx): void {
 }
 
 /** The trace build's record: the tools the build ran, each declared by name, file, version line and digest. */
-export function traceRecord(ctx: Ctx): Record<string, unknown> {
+function traceRecord(ctx: Ctx): Record<string, unknown> {
 	const log = traceLog(ctx);
 	const calls = tracedNames(existsSync(log) ? readFileSync(log, "utf8") : "");
 	const candidates = traceCandidates();

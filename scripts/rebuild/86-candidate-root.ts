@@ -47,9 +47,6 @@ import {
 	NEUTRALIZE,
 	rootSpellings,
 	toolchainFacts,
-	traceLog,
-	traceRecord,
-	traceSelfTest,
 	UNREDIRECTABLE,
 	zigDir,
 } from "./24-clean-root";
@@ -111,6 +108,7 @@ import { codeDifferences } from "./lib/engine-code";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
+import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -225,10 +223,10 @@ function step(
  */
 function hostTools(ctx: Ctx): void {
 	if (ctx.trace) {
-		traceSelfTest(ctx);
+		traceSelfTest(ctx.layout);
 		const n = writeTraceFolder(
 			ctx.layout.tools,
-			traceLog(ctx),
+			traceLog(ctx.layout),
 			traceCandidates(),
 		);
 		ctx.steps.push({
@@ -643,7 +641,7 @@ function buildMode(): void {
 	if (trace) {
 		writeOrCheck(
 			REPO_ROOT,
-			[[CANDIDATE_HOST_TOOLS, canonicalJson(traceRecord(ctx))]],
+			[[CANDIDATE_HOST_TOOLS, canonicalJson(traceRecord(ctx.layout))]],
 			false,
 		);
 		console.log(
