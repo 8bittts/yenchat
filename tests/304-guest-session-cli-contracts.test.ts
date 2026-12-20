@@ -16,6 +16,18 @@ import {
 	cliContractsScript,
 } from "../scripts/rebuild/lib/guest-sessions-cli";
 import {
+	ECA_FILE,
+	ECA_JUDGES,
+	ECA_REMARKS,
+	ecaFindings,
+	ecaText,
+} from "../scripts/rebuild/lib/guest-sessions-eca";
+import {
+	type EssJudge,
+	essJudgment,
+	type ScfRow,
+} from "../scripts/rebuild/lib/guest-sessions-ess";
+import {
 	judge,
 	type SessionCaseRecord,
 } from "../scripts/rebuild/lib/guest-sessions-judge";
@@ -30,6 +42,7 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
+import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { pairPins } from "./fixtures/candidate-pair";
 import { CliBundle } from "./fixtures/cli-bundle";
 import { simulatedRecord } from "./fixtures/session-case-sim";
@@ -443,5 +456,165 @@ describe("the CLI contract script against the checkout's CLI", () => {
 				.filter((f) => f.holds)
 				.map((f) => `${f.fact}: ${f.observed}`),
 		).toEqual([]);
+	});
+});
+
+// Ruling Q6: the ECA rows the CLI contract run observes take their outcome
+// from a judge table like the ESS one, written by the same writer; a failing
+// fact keeps its row pending, because a fail goes to the lead first.
+
+describe("the ECA judge table of the CLI contract runs", () => {
+	const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
+	type EcaRow = Record<string, unknown> & { id: string; notes?: string };
+	const ecaRows = (): EcaRow[] =>
+		readFileSync(join(ROOT, ECA_PATH), "utf8")
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as EcaRow);
+	const CAPTURED_ECA = Object.entries(RUNTIME_CAPTURE_ROW_SETS)
+		.filter(([, set]) => set === "entry-shell-cli")
+		.map(([id]) => id);
+	const RUN = "se-cli-contracts";
+	const CONTROL = "se-cli-contracts-control";
+	const scf = (fact: string, over: Partial<ScfRow> = {}): ScfRow => ({
+		run: RUN,
+		session: "cli",
+		stage: "run",
+		fact,
+		result: "holds",
+		cause: "none",
+		observed: "label yes",
+		record: `${SESSIONS_DIR}/${RUN}.json`,
+		...over,
+	});
+	const allHold = (): ScfRow[] => [
+		...Object.keys(CLI_FACTS).map((f) => scf(f)),
+		...Object.keys(CLI_FACTS).map((f) =>
+			scf(f, {
+				run: CONTROL,
+				result: "fails",
+				record: `${SESSIONS_DIR}/${CONTROL}.json`,
+			}),
+		),
+	];
+
+	test("names exactly the 18 rows of the CLI facts, each by its fact and the control", () => {
+		expect(ECA_FILE).toBe(ECA_PATH);
+		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
+			Object.keys(CLI_FACTS)
+				.map((f) => `ECA-${f}`)
+				.sort(),
+		);
+		expect(Object.keys(ECA_JUDGES)).toHaveLength(18);
+		for (const [id, j] of Object.entries(ECA_JUDGES)) {
+			expect(j.by).toEqual([
+				{ run: RUN, facts: [id.replace(/^ECA-/, "")] },
+				{ run: CONTROL, facts: [] },
+			]);
+			expect(j.waits).toBeUndefined();
+		}
+	});
+
+	test("leaves the rows the runtime captures own alone", () => {
+		expect(CAPTURED_ECA.length).toBeGreaterThan(0);
+		for (const id of CAPTURED_ECA) expect(ECA_JUDGES[id]).toBeUndefined();
+	});
+
+	test("keeps each authored remark after the outcome", () => {
+		expect(Object.keys(ECA_REMARKS).sort()).toEqual([
+			"ECA-init-fish",
+			"ECA-suggest-hidden-builtin",
+			"ECA-suggest-list-baseline",
+		]);
+		for (const [id, remark] of Object.entries(ECA_REMARKS)) {
+			expect(ECA_JUDGES[id]?.remark).toBe(remark);
+			expect(
+				ecaRows()
+					.find((r) => r.id === id)
+					?.notes?.endsWith(remark),
+			).toBe(true);
+		}
+		expect(ECA_REMARKS["ECA-init-fish"]).toContain("Code supports fish");
+	});
+
+	test("passes a row when its fact holds and both records stand", () => {
+		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
+		const rows = ecaText(text, allHold(), new Map())
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l) as EcaRow);
+		const row = rows.find((r) => r.id === "ECA-config-reset");
+		expect(row).toMatchObject({
+			status: "pass",
+			evidence: "executed",
+			candidate_evidence: `${SESSIONS_DIR}/${RUN}.json, ${SESSIONS_DIR}/${CONTROL}.json`,
+			notes: `Judged by ${RUN} (config-reset) and ${CONTROL} (the control stands).`,
+		});
+		expect(
+			rows
+				.find((r) => r.id === "ECA-init-fish")
+				?.notes?.startsWith("Judged by"),
+		).toBe(true);
+	});
+
+	test("keeps a row pending, never fail, when its fact fails", () => {
+		const scfRows = allHold().map((r) =>
+			r.run === RUN && r.fact === "macos-floor"
+				? { ...r, result: "fails", observed: "macos-floor.exit 0" }
+				: r,
+		);
+		const got = essJudgment(
+			ECA_JUDGES["ECA-macos-floor"] as EssJudge,
+			scfRows,
+			new Map(),
+		);
+		expect(got.status).toBe("pending");
+		expect(got.notes).toBe(
+			`Pending: ${RUN} cli.run.macos-floor fails (macos-floor.exit 0); a fail goes to the lead before it reaches this row.`,
+		);
+	});
+
+	test("keeps every row pending while the runs await their first record", () => {
+		const got = essJudgment(
+			ECA_JUDGES["ECA-pane-cwd"] as EssJudge,
+			[],
+			new Map([[RUN, `awaits its first record: ${AWAITING[RUN]}`]]),
+		);
+		expect(got.status).toBe("pending");
+		expect(got.notes).toContain(`${RUN} awaits its first record`);
+	});
+
+	test("changes only the 18 rows, and only their outcome fields", () => {
+		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
+		const before = new Map(ecaRows().map((r) => [r.id, r]));
+		for (const line of ecaText(text, allHold(), new Map()).trim().split("\n")) {
+			const row = JSON.parse(line) as EcaRow;
+			const old = before.get(row.id) as EcaRow;
+			const strip = (r: EcaRow) => {
+				const {
+					status: _s,
+					evidence: _e,
+					candidate_evidence: _c,
+					notes: _n,
+					...rest
+				} = r;
+				return rest;
+			};
+			expect(strip(row)).toEqual(strip(old));
+			if (!ECA_JUDGES[row.id]) expect(row).toEqual(old);
+		}
+	});
+
+	test("is what the table gives for the committed records", () => {
+		expect(ecaFindings(ROOT)).toEqual([]);
+	});
+
+	test("is written by the session writer, and its check is in the receipt", () => {
+		const src = readFileSync(
+			join(ROOT, "scripts/rebuild/99-guest-sessions.ts"),
+			"utf8",
+		);
+		expect(src).toContain("writeChecked(ECA_FILE, ecaFor(REPO_ROOT));");
+		expect(src).toContain('eca=${eca.length === 0 ? "current" : "stale"}');
 	});
 });
