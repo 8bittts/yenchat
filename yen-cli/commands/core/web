@@ -156,7 +156,7 @@ read_response() {
     local error message accepted acknowledged_executable_path
 
     if ! error=$(/usr/bin/plutil -convert xml1 -o /dev/null "${response_path}" 2>&1); then
-        echo "yen web: could not read app response: ${error}" >&2
+        printf "yen web: could not read app response: %s\n" "${error}" >&2
         return 3
     fi
     message=$(response_field message "${response_path}")
@@ -172,9 +172,9 @@ read_response() {
         return 0
     fi
     if [[ -n "${message}" ]]; then
-        echo "yen web: ${message}" >&2
+        printf "yen web: %s\n" "${message}" >&2
     else
-        echo "yen web: command was rejected" >&2
+        printf "yen web: command was rejected\n" >&2
     fi
     return 2
 }
