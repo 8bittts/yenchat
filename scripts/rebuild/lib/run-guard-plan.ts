@@ -182,8 +182,8 @@ function includePaths(text: string): string[] {
 	for (const raw of text.split("\n")) {
 		const line = raw.trim();
 		const at = line.indexOf("=");
-		if (line.startsWith("#") || line.slice(0, at).trim() !== "config-file")
-			continue;
+		if (at < 0 || line.startsWith("#")) continue;
+		if (line.slice(0, at).trim() !== "config-file") continue;
 		let value = line.slice(at + 1).trim();
 		if (value.startsWith("?")) value = value.slice(1);
 		if (value.length > 1 && value.startsWith('"') && value.endsWith('"'))

@@ -61,17 +61,21 @@ const TOOL_PATHS = [
 	"rebuild/rows/state-isolation.jsonl",
 ];
 
-interface Phase {
-	plugin_loaded: boolean;
+type Key = "CustomYENIcon" | "CustomYENIcon2";
+
+/** One guarded phase: who held a tile plug-in, the guard's lines, and each icon key of the release domain before and after. */
+export interface Phase {
+	plugin_holders: string[];
 	after_passed: boolean;
 	after: string[];
+	keys: Record<Key, [string, string]>;
 }
 
 /** What a run saw, as the judge reads it. */
 export interface IsolationFacts {
 	plan: { receipt: string; show_config: string };
 	phases: { running: Phase; docked: Phase };
-	keychain_unchanged: boolean;
+	keychain: { decoy: string; unchanged: boolean; error: string };
 	pasteboard_unchanged: boolean;
 	nc1: Phase;
 	nc2: { plan: string[]; show_config: string };
@@ -81,33 +85,54 @@ export interface IsolationFacts {
 	nc6: { pasteboard_changed: boolean };
 }
 
+type Settled = "isolated" | "not-isolated" | "not-settled";
+
 export interface IsolationJudgment {
-	icon: "isolated" | "not-isolated" | "not-settled";
+	domain: Settled;
+	icon: Settled;
+	icon2: Settled;
 	includes: "refused" | "not-settled";
 	clipboard: "own" | "not-settled";
+	keychain: "unchanged" | "changed" | "not-tested";
 	findings: string[];
 }
 
 const names = (lines: string[], text: string) =>
 	lines.some((line) => line.includes(text));
+const failedOnDomain = (p: Phase) =>
+	!p.after_passed && names(p.after, RELEASE_PLIST);
+const changed = (p: Phase, key: Key) => p.keys[key][0] !== p.keys[key][1];
 
 /**
  * The release domain is isolated from the verify copy when both verify phases
- * passed the write guard and the release copy kept in the Dock made it fail on
- * the release domain; a verify phase that failed on it is not isolated, and a
- * control that loaded no plug-in or went unseen settles nothing.
+ * passed the write guard and the launched release copy, with its plug-in held,
+ * made it fail on the release domain; a verify phase that failed on it is not
+ * isolated, and a control that loaded no plug-in or went unseen settles nothing.
  */
-function iconVerdict(f: IsolationFacts): IsolationJudgment["icon"] {
+function domainVerdict(f: IsolationFacts): Settled {
 	const phases = [f.phases.running, f.phases.docked];
-	if (phases.some((p) => !p.after_passed && names(p.after, RELEASE_PLIST)))
-		return "not-isolated";
-	const seen =
-		f.nc1.plugin_loaded &&
-		!f.nc1.after_passed &&
-		names(f.nc1.after, RELEASE_PLIST);
+	if (phases.some(failedOnDomain)) return "not-isolated";
+	const seen = f.nc1.plugin_holders.length > 0 && failedOnDomain(f.nc1);
 	return seen && phases.every((p) => p.after_passed)
 		? "isolated"
 		: "not-settled";
+}
+
+/**
+ * A key, from its own reading: not settled unless planted before each verify
+ * phase, not isolated when a verify phase changed it. CustomYENIcon also needs
+ * the release copy's plug-in to have removed it, which shows the reading sees
+ * the plug-in's write.
+ */
+function keyVerdict(f: IsolationFacts, key: Key): Settled {
+	const phases = [f.phases.running, f.phases.docked];
+	if (phases.some((p) => p.keys[key][0] === "absent")) return "not-settled";
+	if (phases.some((p) => changed(p, key))) return "not-isolated";
+	if (key === "CustomYENIcon2") return "isolated";
+	const removed =
+		f.nc1.plugin_holders.length > 0 &&
+		f.nc1.keys.CustomYENIcon.join(">") === "present>absent";
+	return removed ? "isolated" : "not-settled";
 }
 
 /** Each other negative control and decoy, with the finding when it did not hold. */
@@ -128,7 +153,10 @@ const CONTROLS: [string, (f: IsolationFacts) => boolean][] = [
 		"nc5: the plan guard did not refuse two backends on one session folder",
 		(f) => names(f.nc5.plan, "(session folder, session folder)"),
 	],
-	["the decoy keychain item changed", (f) => f.keychain_unchanged],
+	[
+		"the decoy keychain item changed",
+		(f) => f.keychain.decoy !== "added" || f.keychain.unchanged,
+	],
 ];
 
 /** Judge one run from its facts alone. */
@@ -142,8 +170,16 @@ export function judgeIsolation(f: IsolationFacts): IsolationJudgment {
 	const refused =
 		names(f.nc2.plan, `config-file ${DECOY_INCLUDE} in `) &&
 		names(f.nc2.plan, "resolves outside the fixture home");
+	const keychain =
+		f.keychain.decoy !== "added"
+			? "not-tested"
+			: f.keychain.unchanged
+				? "unchanged"
+				: "changed";
 	return {
-		icon: iconVerdict(f),
+		domain: domainVerdict(f),
+		icon: keyVerdict(f, "CustomYENIcon"),
+		icon2: keyVerdict(f, "CustomYENIcon2"),
 		includes:
 			refused && f.plan.show_config === "17" && f.nc2.show_config === "23"
 				? "refused"
@@ -152,6 +188,7 @@ export function judgeIsolation(f: IsolationFacts): IsolationJudgment {
 			f.pasteboard_unchanged && f.nc6.pasteboard_changed
 				? "own"
 				: "not-settled",
+		keychain,
 		findings: [
 			...phaseFindings,
 			...CONTROLS.filter(([, held]) => !held(f)).map(([finding]) => finding),
@@ -171,6 +208,7 @@ const target = await import(R + "/scripts/rebuild/lib/run-guard-target.ts");
 const [cmd, ...a] = process.argv.slice(2);
 const plan = (name, bundle, home) => run.singleBackendPlan(R, name, bundle, home, homedir());
 if (cmd === "plan") writeFileSync(a[3], JSON.stringify(plan(a[0], a[1], a[2])));
+else if (cmd === "vmplan") writeFileSync(a[3], JSON.stringify({ ...plan(a[0], a[1], a[2]), host: "vm" }));
 else if (cmd === "nc5") {
   const p = JSON.parse(readFileSync(a[0], "utf8"));
   const second = plan("second", a[1], a[2]).backends[0];
@@ -210,7 +248,15 @@ keep_in_dock() {
   defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file://$1/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"
   restart_dock
 }
-holders() { lsof -u "$(id -un)" 2> /dev/null | grep "$1/Contents/PlugIns/" | awk '{ print $1 }' | sort -u | paste -s -d, -; }
+holders() { lsof -u "$(id -un)" 2> /dev/null | grep "$1/Contents/PlugIns/" | awk '{ print $2 }' | sort -u | while read -r p; do ps -p "$p" -o comm=; done | grep -v "^$1/" | sort -u | paste -s -d, -; }
+icon() { if defaults read com.yenchat.yen CustomYENIcon > /dev/null 2>&1; then echo present; else echo absent; fi; }
+icon2() { v=$(defaults read com.yenchat.yen CustomYENIcon2 2> /dev/null) || { echo absent; return 0; }; printf '%s' "$v" | shasum -a 256 | cut -c1-16; }
+plant_icons() {
+  T=$(cat "$I/token")
+  defaults write com.yenchat.yen CustomYENIcon -string "iso-decoy-$T"
+  defaults write com.yenchat.yen CustomYENIcon2 -data "$(printf '{"iso":"%s"}' "$T" | xxd -p | tr -d '\\n')"
+  sleep 2
+}
 `;
 
 function toolsScript(sha: string): string {
@@ -242,13 +288,13 @@ echo "marker=iso-apps"
 }
 
 const PLANT = `${COMMON}T="$(uuidgen | tr -d -)"; echo "$T" > "$I/token"
-defaults write com.yenchat.yen CustomYENIcon -string "iso-decoy-$T"
-defaults write com.yenchat.yen CustomYENIcon2 -data "$(printf '{"iso":"%s"}' "$T" | xxd -p | tr -d '\\n')"
+plant_icons
 defaults write com.yenchat.yen IsoCanary -string "$T"
 i=0; until [ -s "$HOME/Library/Preferences/com.yenchat.yen.plist" ] || [ $i -ge 20 ]; do sleep 0.5; i=$((i + 1)); done
 echo "icon_key=$(defaults read com.yenchat.yen CustomYENIcon > /dev/null 2>&1 && echo present || echo absent)"
 S="$HOME/Library/Saved Application State/com.yenchat.yen.savedState"; mkdir -p "$S"; echo "$T" > "$S/iso-canary"
-if security add-generic-password -s ${KEY_SERVICE} -a cursor-plan -w "iso-decoy-$T" -U > /dev/null 2>&1; then echo "keychain_decoy=added"; else echo "keychain_decoy=failed"; fi
+if security add-generic-password -s ${KEY_SERVICE} -a cursor-plan -w "iso-decoy-$T" -U > /dev/null 2> "$I/keychain.err"; then echo "keychain_decoy=added"; else echo "keychain_decoy=failed"; fi
+echo "keychain_error=$(head -c 300 "$I/keychain.err" | tr '\\n' ' ' | sed "s|$HOME|\\$HOME|g")"
 security find-generic-password -s ${KEY_SERVICE} -a cursor-plan 2> /dev/null | grep -v '^keychain:' | shasum -a 256 | cut -d' ' -f1 > "$I/keychain-before"
 echo 'font-size = 23' > "${DECOY_INCLUDE}"
 printf '%s' "iso-pb-$T" | pbcopy; pbsum > "$I/pb-before"
@@ -278,40 +324,50 @@ echo "nc2_show_config=$(show n2)"
 "$B" "$I/iso.mjs" nc5 "$I/plan-v.json" "${RELEASE}" "${FX}/n5" "$I/plan-n5.json"
 $G check-plan --plan "$I/plan-n5.json" > "$I/plan-n5.out" 2>&1 && echo "nc5_exit=0" || echo "nc5_exit=$?"
 lines nc5_plan "$I/plan-n5.out"
+"$B" "$I/iso.mjs" vmplan release "${RELEASE}" "${FX}/r" "$I/plan-r.json"
+$G check-plan --plan "$I/plan-r.json" > "$I/plan-r.out" 2>&1 && echo "release_plan_exit=0" || echo "release_plan_exit=$?"
+lines release_plan "$I/plan-r.out"
 echo "marker=iso-config"
 `;
 
-/** One guarded phase: before, an optional Dock tile and launch, the plug-in check, the quit by pid, after. */
-function phaseScript(
-	name: string,
-	dock: string | null,
-	launch: boolean,
-): string {
-	return `${COMMON}D="$I/${name}"; rm -rf "$D"; mkdir -p "$D"
-$G before --plan "$I/plan-v.json" --state "$D/state.json" > "$D/before.out" 2>&1 || { lines before "$D/before.out" >&2; exit 1; }
-${dock ? `keep_in_dock "${dock}"` : ""}
-pid=""
-${
-	launch
-		? `"$B" "$I/iso.mjs" launch "$I/plan-v.json" "$D"
-i=0; until pid=$(pgrep -x yenverify) || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
-test -n "$pid" || { cat "$D/app-stderr.log" >&2; exit 1; }
-echo "app_started=yes"; sleep 20`
-		: "sleep 5"
+/** The copy a phase launches: its plan in the guest, its executable name and its bundle. */
+interface Launched {
+	plan: string;
+	exe: string;
+	bundle: string;
 }
-sleep 15
-h=$(holders "${dock ?? VERIFY}"); echo "plugin_holder=\${h:-none}"
-if [ -n "$h" ]; then echo "plugin_loaded=yes"; else echo "plugin_loaded=no"; fi
-if [ -n "$pid" ]; then
-  kill -TERM "$pid"; i=0; while kill -0 "$pid" 2> /dev/null && [ $i -lt 60 ]; do sleep 0.5; i=$((i + 1)); done
-  if kill -0 "$pid" 2> /dev/null; then kill -KILL "$pid"; echo "quit=killed"; else echo "quit=ended"; fi
-fi
+const VERIFY_COPY: Launched = {
+	plan: "plan-v",
+	exe: "yenverify",
+	bundle: VERIFY,
+};
+const RELEASE_COPY: Launched = { plan: "plan-r", exe: "yen", bundle: RELEASE };
+
+/**
+ * One guarded phase: both icon keys planted again and read, the write guard's
+ * before over the shared-Mac plan, the copy launched by path through its own
+ * plan (optionally kept in the Dock), the full names of the processes that hold
+ * its tile plug-in, the quit by pid, each key read again, and the guard's after.
+ */
+function phaseScript(name: string, copy: Launched, dock: boolean): string {
+	return `${COMMON}D="$I/${name}"; rm -rf "$D"; mkdir -p "$D"
+plant_icons
+$G before --plan "$I/plan-v.json" --state "$D/state.json" > "$D/before.out" 2>&1 || { lines before "$D/before.out" >&2; exit 1; }
+echo "icon_before=$(icon)"; echo "icon2_before=$(icon2)"
+${dock ? `keep_in_dock "${copy.bundle}"` : ""}
+"$B" "$I/iso.mjs" launch "$I/${copy.plan}.json" "$D"
+pid=""; i=0; until pid=$(pgrep -x ${copy.exe}) || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done
+test -n "$pid" || { cat "$D/app-stderr.log" >&2; exit 1; }
+echo "app_started=yes"; sleep 35
+h=$(holders "${copy.bundle}"); echo "plugin_holder=\${h:-none}"
+kill -TERM "$pid"; i=0; while kill -0 "$pid" 2> /dev/null && [ $i -lt 60 ]; do sleep 0.5; i=$((i + 1)); done
+if kill -0 "$pid" 2> /dev/null; then kill -KILL "$pid"; echo "quit=killed"; else echo "quit=ended"; fi
 ${dock ? `defaults import com.apple.dock "$I/dock-before.plist"; restart_dock` : ""}
 sleep 10
+echo "icon_after=$(icon)"; echo "icon2_after=$(icon2)"
 [ "$(pbsum)" = "$(cat "$I/pb-before")" ] && echo "pasteboard_unchanged=yes" || echo "pasteboard_unchanged=no"
-$G after --state "$D/state.json" --harness-pid $$ \${pid:+--started "$pid"} > "$D/after.out" 2>&1 && echo "after_passed=yes" || echo "after_passed=no"
+$G after --state "$D/state.json" --harness-pid $$ --started "$pid" > "$D/after.out" 2>&1 && echo "after_passed=yes" || echo "after_passed=no"
 lines after "$D/after.out"
-echo "icon_key=$(defaults read com.yenchat.yen CustomYENIcon > /dev/null 2>&1 && echo present || echo absent)"
 echo "marker=iso-${name}"
 `;
 }
@@ -334,7 +390,7 @@ const FINAL = `${COMMON}after=$(security find-generic-password -s ${KEY_SERVICE}
 [ "$(pbsum)" = "$(cat "$I/pb-before")" ] && echo "pasteboard_unchanged=yes" || echo "pasteboard_unchanged=no"
 printf '%s' "iso-nc6-$(uuidgen)" | pbcopy
 [ "$(pbsum)" = "$(cat "$I/pb-before")" ] && echo "nc6_changed=no" || echo "nc6_changed=yes"
-echo "left=$(pgrep -x yenverify | wc -l | tr -d ' ')"
+echo "left=$({ pgrep -x yenverify; pgrep -x yen; } | wc -l | tr -d ' ')"
 echo "marker=iso-final"
 `;
 
@@ -353,17 +409,17 @@ export function isolationSteps(toolsSha: string, appsSha: string): IsoStep[] {
 		{ name: "iso-config", script: CONFIG, seconds: 300 },
 		{
 			name: "iso-running",
-			script: phaseScript("running", null, true),
+			script: phaseScript("running", VERIFY_COPY, false),
 			seconds: 400,
 		},
 		{
 			name: "iso-docked",
-			script: phaseScript("docked", VERIFY, true),
+			script: phaseScript("docked", VERIFY_COPY, true),
 			seconds: 400,
 		},
 		{
 			name: "iso-nc1",
-			script: phaseScript("nc1", RELEASE, false),
+			script: phaseScript("nc1", RELEASE_COPY, false),
 			seconds: 400,
 		},
 		{ name: "iso-nc3", script: NC3, seconds: 300 },
@@ -384,9 +440,16 @@ const numbered = (kv: Record<string, string>, prefix: string) =>
 
 function phaseOf(kv: Record<string, string>): Phase {
 	return {
-		plugin_loaded: kv.plugin_loaded === "yes",
+		plugin_holders:
+			!kv.plugin_holder || kv.plugin_holder === "none"
+				? []
+				: kv.plugin_holder.split(","),
 		after_passed: kv.after_passed === "yes",
 		after: numbered(kv, "after"),
+		keys: {
+			CustomYENIcon: [kv.icon_before ?? "", kv.icon_after ?? ""],
+			CustomYENIcon2: [kv.icon2_before ?? "", kv.icon2_after ?? ""],
+		},
 	};
 }
 
@@ -406,7 +469,11 @@ export function factsOf(
 			running: phaseOf(at("iso-running")),
 			docked: phaseOf(at("iso-docked")),
 		},
-		keychain_unchanged: final.keychain_unchanged === "yes",
+		keychain: {
+			decoy: at("iso-plant").keychain_decoy ?? "",
+			unchanged: final.keychain_unchanged === "yes",
+			error: at("iso-plant").keychain_error ?? "",
+		},
 		pasteboard_unchanged:
 			final.pasteboard_unchanged === "yes" &&
 			at("iso-running").pasteboard_unchanged === "yes" &&
@@ -568,7 +635,7 @@ function runOne(forbid: string[]): void {
 	writeFileSync(join(REPO_ROOT, ISOLATION_DIR, `${app}.json`), record);
 	const j = judgeIsolation(facts);
 	console.log(
-		`RAN|guest-isolation|app=${app} icon=${j.icon} includes=${j.includes} clipboard=${j.clipboard} findings=${j.findings.length} deleted=${ran.after.deleted}`,
+		`RAN|guest-isolation|app=${app} domain=${j.domain} icon=${j.icon} icon2=${j.icon2} includes=${j.includes} clipboard=${j.clipboard} keychain=${j.keychain} findings=${j.findings.length} deleted=${ran.after.deleted}`,
 	);
 }
 
