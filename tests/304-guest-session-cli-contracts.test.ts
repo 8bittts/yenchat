@@ -498,14 +498,14 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		),
 	];
 
-	test("names exactly the 18 rows of the CLI facts, each by its fact and the control", () => {
+	test("names exactly the 22 rows of the CLI facts, each by its fact and the control", () => {
 		expect(ECA_FILE).toBe(ECA_PATH);
 		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
 			Object.keys(CLI_FACTS)
 				.map((f) => `ECA-${f}`)
 				.sort(),
 		);
-		expect(Object.keys(ECA_JUDGES)).toHaveLength(18);
+		expect(Object.keys(ECA_JUDGES)).toHaveLength(22);
 		for (const [id, j] of Object.entries(ECA_JUDGES)) {
 			expect(j.by).toEqual([
 				{ run: RUN, facts: [id.replace(/^ECA-/, "")] },
@@ -523,6 +523,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 	test("keeps each authored remark after the outcome", () => {
 		expect(Object.keys(ECA_REMARKS).sort()).toEqual([
 			"ECA-init-fish",
+			"ECA-init-wrapper-set",
 			"ECA-suggest-hidden-builtin",
 			"ECA-suggest-list-baseline",
 		]);
@@ -584,7 +585,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		expect(got.notes).toContain(`${RUN} awaits its first record`);
 	});
 
-	test("changes only the 18 rows, and only their outcome fields", () => {
+	test("changes only the 22 rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of ecaText(text, allHold(), new Map()).trim().split("\n")) {
@@ -616,5 +617,155 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		);
 		expect(src).toContain("writeChecked(ECA_FILE, ecaFor(REPO_ROOT));");
 		expect(src).toContain('eca=${eca.length === 0 ? "current" : "stale"}');
+	});
+});
+
+// Ruling Q2: the wrapper rows state what the 1.313 integration does, which
+// the candidate keeps: each wrapper passes its own name to the YEN CLI, the
+// CLI routes the alias, and the in-app set adds yenide and yenwhy by name.
+// The CLI contract run judges them with four more facts.
+
+describe("the wrapper rows (ruling Q2)", () => {
+	const ZSH = readFileSync(
+		join(
+			ROOT,
+			"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
+		),
+		"utf8",
+	);
+	const BASH = readFileSync(
+		join(
+			ROOT,
+			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+		),
+		"utf8",
+	);
+	const CLI = readFileSync(join(ROOT, "yen-cli/bin/yen"), "utf8");
+	const row = (id: string) => {
+		const r = ECA.find((x) => x.id === `ECA-${id}`);
+		return `${r?.contract} ${r?.expected} ${r?.fixture}`;
+	};
+	const GROUPS = {
+		"wrapper-btop": { target: "btop", names: ["btop", "monitor", "resources"] },
+		"wrapper-fastfetch": {
+			target: "fastfetch",
+			names: ["fastfetch", "fetch", "fast"],
+		},
+		"wrapper-yengit": {
+			target: "lazygit",
+			names: ["yengit", "lazygit", "gitlazy", "gityen"],
+		},
+	} as const;
+	const NOT_FOUND =
+		"YEN CLI not found (YEN_BIN_DIR/YEN_RESOURCES_DIR unavailable)";
+
+	test("each wrapper passes its own name in both integrations, as the row says", () => {
+		for (const [id, g] of Object.entries(GROUPS)) {
+			const text = row(id);
+			for (const name of g.names) {
+				expect(ZSH).toContain(
+					`${name}() { _yen_run_app_command ${name} "$@"; }`,
+				);
+				expect(BASH).toContain(
+					`function ${name} { _yen_run_app_command ${name} "$@"; }`,
+				);
+				expect({ id, name, said: text.includes(`\`${name}\``) }).toEqual({
+					id,
+					name,
+					said: true,
+				});
+			}
+			expect(text).toContain("`yen <name> <args>`");
+			expect(text).toContain(`\`<name>: ${NOT_FOUND}\``);
+			expect(text).toContain(`bin/${g.target}`);
+			expect(text).not.toMatch(/\$YEN_BIN_DIR\/yen (btop|fastfetch|yengit) </);
+		}
+		expect(ZSH).toContain(`"\${app_cmd}: ${NOT_FOUND}"`);
+		expect(BASH).toContain(`"\${app_cmd}: ${NOT_FOUND}"`);
+	});
+
+	test("the CLI routes each alias, as the rows say", () => {
+		expect(CLI).toContain(
+			'monitor|resources)\n            # Alias: monitor/resources → btop\n            route_command "btop" "$@"',
+		);
+		expect(CLI).toContain(
+			'fetch|fast)\n            # Alias: fetch/fast → fastfetch\n            route_command "fastfetch" "$@"',
+		);
+		expect(CLI).toContain(
+			'gitlazy|gityen)\n            # Alias: gitlazy/gityen → yengit\n            route_command "yengit" "$@"',
+		);
+		expect(row("wrapper-btop")).toContain(
+			"routes `monitor` and `resources` to `btop`",
+		);
+		expect(row("wrapper-fastfetch")).toContain(
+			"routes `fetch` and `fast` to `fastfetch`",
+		);
+		expect(row("wrapper-yengit")).toContain(
+			"routes `lazygit`, `gitlazy` and `gityen` to `yengit`",
+		);
+	});
+
+	test("the wrapper set names yenide and yenwhy, and gives no count", () => {
+		const text = row("init-wrapper-set");
+		for (const name of [...CLI_WRAPPERS, "yenide", "yenwhy"])
+			expect({ name, said: text.includes(name) }).toEqual({ name, said: true });
+		expect(ZSH).toContain('yenide() { _yen_run_app_command ide "$@"; }');
+		expect(ZSH).toContain(
+			'yenwhy() { _yen_run_app_command ide explain --last "$@"; }',
+		);
+		expect(text).toContain("except yenide and yenwhy");
+		expect(text).not.toMatch(/\b\d+ (app )?wrappers\b/);
+		expect(text).not.toContain("equals the in-app wrapper list");
+	});
+
+	test("the CLI contract run judges the four rows", () => {
+		expect(CLI_FACTS["wrapper-btop"]?.map((c) => c.label)).toEqual([
+			"zsh-integration-btop.calls",
+			"bash-integration-btop.calls",
+			"zsh-init-btop.calls",
+			"bash-init-btop.calls",
+			"zsh-unset-btop.refused",
+			"bash-unset-btop.refused",
+			"monitor.exit",
+			"monitor.bundled",
+			"resources.exit",
+			"resources.bundled",
+		]);
+		expect(CLI_FACTS["wrapper-fastfetch"]?.map((c) => c.label)).toEqual([
+			"zsh-integration-fastfetch.calls",
+			"bash-integration-fastfetch.calls",
+			"zsh-init-fastfetch.calls",
+			"bash-init-fastfetch.calls",
+			"zsh-unset-fastfetch.refused",
+			"bash-unset-fastfetch.refused",
+			"fetch.exit",
+			"fetch.bundled",
+			"fast.exit",
+			"fast.bundled",
+		]);
+		expect(CLI_FACTS["wrapper-yengit"]?.map((c) => c.label)).toEqual([
+			"zsh-integration-yengit.calls",
+			"bash-integration-yengit.calls",
+			"zsh-init-yengit.calls",
+			"bash-init-yengit.calls",
+			"zsh-unset-yengit.refused",
+			"bash-unset-yengit.refused",
+			"lazygit-route.exit",
+			"lazygit-route.bundled",
+			"gitlazy-route.exit",
+			"gitlazy-route.bundled",
+			"gityen-route.exit",
+			"gityen-route.bundled",
+		]);
+		expect(CLI_FACTS["init-wrapper-set"]).toEqual([
+			{ label: "set.zsh-integration", expect: "yes" },
+			{ label: "set.bash-integration", expect: "yes" },
+			{ label: "set.zsh-init", expect: "yes" },
+			{ label: "set.bash-init", expect: "yes" },
+		]);
+		expect(expectOf("wrapper-btop", "zsh-unset-btop.refused")).toBe("3");
+		expect(expectOf("wrapper-yengit", "bash-unset-yengit.refused")).toBe("4");
+		expect(expectOf("wrapper-btop", "monitor.bundled")).toBe("yes");
+		expect(expectOf("wrapper-btop", "monitor.exit")).toBe("0");
 	});
 });
