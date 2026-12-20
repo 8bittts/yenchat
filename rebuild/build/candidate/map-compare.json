@@ -241,6 +241,7 @@
 		}
 	],
 	"evidence": "executed",
+	"linked_compared": "install names and weak flags: the recorded toolchains differ",
 	"sides": {
 		"candidate": 75,
 		"reference": 117
