@@ -42,6 +42,7 @@ import { cliOf } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	AWAITING,
 	CLI_FACTS,
+	CLI_JOINT_ROWS,
 	CLI_PRIVACY_ROWS,
 	CLI_WRAPPERS,
 	CONTROL_FAILS,
@@ -122,11 +123,12 @@ describe("the CLI contract runs", () => {
 		);
 	});
 
-	test("judge one fact per pending ECA row, or per EPV row for a privacy fact", () => {
+	test("judge one fact per pending ECA row, or per EPV row for a privacy fact or a fact shared with another run", () => {
 		expect([...FAMILY_FACTS.cli].sort()).toEqual(Object.keys(CLI_FACTS).sort());
 		const rows = [...ECA, ...rowsOf("entry-privacy.jsonl")];
 		for (const fact of FAMILY_FACTS.cli) {
-			const id = CLI_PRIVACY_ROWS[fact] ?? `ECA-${fact}`;
+			const id =
+				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
 			expect([fact, row?.status, row?.check]).toEqual([
 				fact,
@@ -409,6 +411,9 @@ describe("the CLI contract script against the checkout's CLI", () => {
 			join(app.resources, "bin/browse"),
 		);
 		app.script(join(app.resources, "bin/yazi"), "exit 0");
+		// The bundled zmx the session commands look for; the directory-mode
+		// checks run the digest-named stub each session record names.
+		app.script(join(app.resources, "bin/zmx"), "exit 0");
 		// The bundle names its executable, as the installed app does, so the
 		// web commands look for that process; none runs.
 		app.infoPlist({ CFBundleExecutable: "yen" });
@@ -522,11 +527,11 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		),
 	];
 
-	test("names exactly the 25 rows of the CLI facts that are not privacy facts, each by its fact and the control", () => {
+	test("names exactly the 25 rows of the CLI facts that are not privacy or shared facts, each by its fact and the control", () => {
 		expect(ECA_FILE).toBe(ECA_PATH);
 		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
 			Object.keys(CLI_FACTS)
-				.filter((f) => !(f in CLI_PRIVACY_ROWS))
+				.filter((f) => !(f in CLI_PRIVACY_ROWS) && !(f in CLI_JOINT_ROWS))
 				.map((f) => `ECA-${f}`)
 				.sort(),
 		);
